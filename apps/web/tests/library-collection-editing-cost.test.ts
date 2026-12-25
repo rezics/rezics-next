@@ -66,9 +66,16 @@ test('collection editing stays within its bound as the collection grows', async 
             return new Response(null, { status: 204 });
           }
           if (url.pathname === `/v1/collections/${collectionId}/members/${memberId}:move`) {
-            return Response.json({ member: { id: memberId, subjectId: 'subject', note: null, addedAt: stamp } });
+            expect(request.headers.get('if-match')).toBe('"1"');
+            return Response.json(
+              { member: { id: memberId, subjectId: 'subject', note: null, addedAt: stamp } },
+              {
+                headers: { 'Library-Collection-Revision': '3' },
+              },
+            );
           }
           if (request.method === 'PATCH' && url.pathname === `/v1/collections/${collectionId}/members/${memberId}`) {
+            expect(request.headers.get('if-match')).toBe('"1"');
             return Response.json({ member: { id: memberId, subjectId: 'subject', note: 'note', addedAt: stamp } });
           }
           if (request.method === 'DELETE' && url.pathname === `/v1/collections/${collectionId}/members/${memberId}`) {
@@ -205,6 +212,7 @@ test('collection editing stays within its bound as the collection grows', async 
         moveCollectionMemberRecord(client, write(), env, {
           collectionId,
           memberId,
+          revision: 1,
           after: '0192f3a0-6c1e-7b2a-9d4e-000000000022',
           idempotencyKey,
         }),
@@ -213,7 +221,13 @@ test('collection editing stays within its bound as the collection grows', async 
       path: `PATCH /v1/collections/${collectionId}/members/${memberId}`,
       id: memberId,
       run: () =>
-        updateMemberNoteRecord(client, write(), env, { collectionId, memberId, note: 'A note', idempotencyKey }),
+        updateMemberNoteRecord(client, write(), env, {
+          collectionId,
+          memberId,
+          revision: 1,
+          note: 'A note',
+          idempotencyKey,
+        }),
     },
     {
       path: `DELETE /v1/collections/${collectionId}/members/${memberId}?revision=1`,
@@ -247,7 +261,11 @@ test('collection editing stays within its bound as the collection grows', async 
     // Each change is one kernel write after the session read, whatever the collection holds.
     for (const operation of writes) {
       reset(scale);
-      expect(await operation.run()).toEqual({ ok: true, id: operation.id });
+      expect(await operation.run()).toEqual({
+        ok: true,
+        id: operation.id,
+        ...(operation.path.endsWith(':move') ? { revision: 3 } : {}),
+      });
       expect(paths).toEqual([operation.path]);
       expect(counts).toEqual({ D: 1, K: 1, R: 0, A: 0 });
       expect(maxPending).toBe(1);

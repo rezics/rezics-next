@@ -14,12 +14,16 @@ import { useSession } from '../session';
 import { searchContentSubjects } from '../threads/content-subject-search';
 import { addCollectionMember } from './collection-edit';
 import { CollectionEditionLinkPaste } from './collection-edition-link-paste';
+import { visibilityLabel } from './collection-visibility-field';
+import type { CollectionVisibility } from './reads';
 
 type CollectionAddMembersProps = {
   collectionId: string;
+  title: string;
+  visibility: CollectionVisibility;
+  onReview: () => Promise<CollectionVisibility>;
   onAdded: (item?: { id: string; title: string }) => Promise<void>;
   onClose: () => void;
-  pasteAllowed?: boolean;
   /** Rejection from the enclosing page's native action/read lifetime. */
   isCurrent?: () => boolean;
 };
@@ -44,16 +48,24 @@ export function CollectionAddMembers(props: CollectionAddMembersProps) {
 type AddReceipt = {
   sender: typeof addCollectionMember;
   headers: { 'X-CSRF-Token': string };
-  data: { collectionId: string; subjectId: string; note: string | null; idempotencyKey: string };
+  data: {
+    collectionId: string;
+    subjectId: string;
+    expectedVisibility: CollectionVisibility;
+    note: string | null;
+    idempotencyKey: string;
+  };
   accepted: { id: string } | null;
   uncertain: boolean;
 };
 
 function CollectionAddMembersForm({
   collectionId,
+  title,
+  visibility,
+  onReview,
   onAdded,
   onClose,
-  pasteAllowed = false,
   currentCsrf: admittedCsrf,
   retained,
   ready,
@@ -81,17 +93,53 @@ function CollectionAddMembersForm({
   const note = (subject && notes.get(subject.id)) ?? '';
   const [textSubmitted, setTextSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
+  const [reviewed, setReviewed] = useState<CollectionVisibility | null>(visibility);
+  const review = useRef<HTMLParagraphElement>(null);
+  const focusReview = useRef(false);
   const [failure, setFailure] = useState('');
   const [pasting, setPasting] = useState(false);
   const locked = useRef<object | null>(null);
   const receipt = useRef<AddReceipt | null>(null);
   const accepted = receipt.current?.accepted ?? false;
   const frozen = Boolean(receipt.current?.uncertain || accepted);
+  const needsReview = !frozen && reviewed !== visibility;
+  const pasteAllowed = visibility === 'private' && !needsReview;
+  const audience = frozen ? receipt.current!.data.expectedVisibility : visibility;
+
+  useLayoutEffect(() => {
+    if (!focusReview.current || needsReview || pending || !ready) return;
+    focusReview.current = false;
+    const target = review.current ?? form.current?.querySelector<HTMLElement>('[role=combobox]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'start' });
+  }, [needsReview, pending, ready]);
+
+  async function reviewLatest() {
+    if (!currentCsrf() || locked.current || !needsReview) return;
+    const request = {};
+    locked.current = request;
+    setPending(true);
+    setFailure('');
+    try {
+      const latest = await onReview();
+      if (!currentCsrf()) return;
+      receipt.current = null;
+      focusReview.current = true;
+      setReviewed(latest);
+    } catch {
+      if (currentCsrf()) setFailure(m.collection_save_basis_unavailable());
+    } finally {
+      if (locked.current === request) {
+        locked.current = null;
+        if (retained()) setPending(false);
+      }
+    }
+  }
 
   async function add(event: FormEvent) {
     event.preventDefault();
     const csrfToken = currentCsrf();
-    if (!csrfToken || locked.current || !subject) return;
+    if (!csrfToken || locked.current || !subject || needsReview) return;
     if (!receipt.current) {
       setTextSubmitted(true);
       if (collectionTextIssue('note', note)) {
@@ -110,7 +158,13 @@ function CollectionAddMembersForm({
       const captured: AddReceipt = (receipt.current ??= {
         sender: addCollectionMember,
         headers: { 'X-CSRF-Token': csrfToken },
-        data: { collectionId, subjectId: subject.id, note: note || null, idempotencyKey: crypto.randomUUID() },
+        data: {
+          collectionId,
+          subjectId: subject.id,
+          expectedVisibility: visibility,
+          note: note || null,
+          idempotencyKey: crypto.randomUUID(),
+        },
         accepted: null,
         uncertain: true,
       });
@@ -132,13 +186,10 @@ function CollectionAddMembersForm({
         if (!result.ok) {
           // Only a known refusal permits correcting this command. An unknown outcome keeps its exact input/key.
           captured.uncertain = result.reason === 'unavailable';
-          setFailure(
-            result.reason === 'full'
-              ? m.library_collection_full()
-              : result.reason === 'conflict'
-                ? m.library_collection_conflict()
-                : m.error_message(),
-          );
+          if (result.reason === 'conflict') {
+            receipt.current = null;
+            setReviewed(null);
+          } else setFailure(result.reason === 'full' ? m.library_collection_full() : m.error_message());
           return;
         }
       }
@@ -210,12 +261,20 @@ function CollectionAddMembersForm({
       />
       {subject ? (
         <div className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3" data-collection-add-review>
-          <p className="font-medium">{m.collection_review_heading()}</p>
+          <p ref={review} tabIndex={-1} className="scroll-mt-24 text-sm" aria-live="polite">
+            <span className="font-medium">{title}</span>
+            {!needsReview && <> · {visibilityLabel(audience)}</>}
+          </p>
           <p className="whitespace-pre-wrap font-medium">{subject.title}</p>
           <div className="text-sm text-muted-foreground">
             <MetaLine items={[subject.typeLabel, subject.year == null ? '' : String(subject.year)]} />
           </div>
           <p className="text-sm text-muted-foreground">{m.collection_review_add_help()}</p>
+          {!needsReview && (
+            <p className="text-sm">
+              {audience === 'private' ? m.library_visibility_private_note() : m.collection_sharing_notes()}
+            </p>
+          )}
         </div>
       ) : null}
       {subject ? (
@@ -224,7 +283,7 @@ function CollectionAddMembersForm({
             {m.library_member_note()}
           </LibraryDisclosureSummary>
           <Field className="min-w-0">
-            <FieldLabel htmlFor={noteId} className="min-w-0 whitespace-normal">
+            <FieldLabel htmlFor={noteId} className="sr-only">
               {m.library_member_note()}
             </FieldLabel>
             <Textarea
@@ -244,25 +303,41 @@ function CollectionAddMembersForm({
           </Field>
         </details>
       ) : null}
+      {needsReview && (
+        <p role="alert" className="text-sm">
+          {m.collection_save_conflict_help()}
+        </p>
+      )}
       {failure ? (
         <p id={`${noteId}-error`} role="alert" className="min-w-0">
           {failure}
         </p>
       ) : null}
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <Button
-          type="submit"
-          className="ui-control min-w-0"
-          disabled={!ready || pending || selected.length === 0}
-          aria-busy={pending}
-          aria-describedby={failure ? `${noteId}-error` : undefined}
-        >
-          {accepted
-            ? m.library_collection_reload()
-            : receipt.current?.uncertain
-              ? m.library_collection_add_retry_action()
-              : m.library_collection_add_selected()}
-        </Button>
+        {needsReview ? (
+          <Button
+            type="button"
+            disabled={!ready || pending}
+            className="ui-control min-w-0"
+            onClick={() => void reviewLatest()}
+          >
+            {m.collection_save_review_current()}
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            className="ui-control min-w-0"
+            disabled={!ready || pending || selected.length === 0}
+            aria-busy={pending}
+            aria-describedby={failure ? `${noteId}-error` : undefined}
+          >
+            {accepted
+              ? m.library_collection_reload()
+              : receipt.current?.uncertain
+                ? m.library_collection_add_retry_action()
+                : m.library_collection_add_selected()}
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"

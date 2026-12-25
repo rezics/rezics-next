@@ -235,18 +235,49 @@ function selectionOf(input: CollectionPresentationSelection): CollectionPresenta
   };
 }
 
+function validCollectionRevision(revision: number) {
+  return Number.isSafeInteger(revision) && revision >= 1 && revision <= 2_147_483_647;
+}
+
+function memberReceipt(
+  result: LibraryFailure & { response?: Response },
+  id: string,
+  previousRevision?: number,
+): CollectionWriteResult {
+  const problem = result.error?.value;
+  if (isRecord(problem) && (problem.effect_status === 'unknown' || problem.effect_status === 'applied'))
+    return { ok: false, reason: 'unavailable' };
+  const outcome = fromKernel(result, id);
+  if (!outcome.ok || previousRevision === undefined) return outcome;
+  const receipt = result.response?.headers.get('Library-Collection-Revision');
+  const revision = receipt && /^[1-9][0-9]{0,9}$/.test(receipt) ? Number(receipt) : 0;
+  return revision > previousRevision && validCollectionRevision(revision)
+    ? { ...outcome, revision }
+    : { ok: false, reason: 'unavailable' };
+}
+
 export async function addCollectionMemberRecord(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { collectionId: string; subjectId: string; note: string | null; idempotencyKey: string; revision?: number },
+  input: {
+    collectionId: string;
+    subjectId: string;
+    note: string | null;
+    idempotencyKey: string;
+    revision?: number;
+    expectedVisibility?: CollectionVisibility;
+  },
 ): Promise<CollectionWriteResult> {
   const expected = input.revision;
+  const expectedVisibility = visibilityOf(input.expectedVisibility);
   if (
     !input.collectionId ||
     !input.subjectId ||
     !uuid.test(input.idempotencyKey) ||
-    (expected !== undefined && (!Number.isSafeInteger(expected) || expected < 1 || expected > 2_147_483_647))
+    (expected === undefined
+      ? !expectedVisibility
+      : !validCollectionRevision(expected) || input.expectedVisibility !== undefined)
   ) {
     return { ok: false, reason: 'invalid' };
   }
@@ -260,23 +291,15 @@ export async function addCollectionMemberRecord(
       ...kernelHeaders(session.authorization, input.idempotencyKey),
       ...(expected === undefined ? {} : { 'if-match': `"${expected}"` }),
     };
-    const result = await client
-      .collections({ collectionId: input.collectionId })
-      .members.post({ subjectId: input.subjectId, ...(input.note === null ? {} : { note: input.note }) }, { headers });
-    const problem = result.error?.value;
-    if (
-      expected !== undefined &&
-      isRecord(problem) &&
-      (problem.effect_status === 'unknown' || problem.effect_status === 'applied')
-    )
-      return { ok: false, reason: 'unavailable' };
-    const outcome = fromKernel(result, createdMemberId(result.data));
-    if (!outcome.ok || expected === undefined) return outcome;
-    const receipt = result.response?.headers.get('Library-Collection-Revision');
-    const revision = receipt && /^[1-9][0-9]{0,9}$/.test(receipt) ? Number(receipt) : 0;
-    return revision > expected && revision <= 2_147_483_647
-      ? { ...outcome, revision }
-      : { ok: false, reason: 'unavailable' };
+    const result = await client.collections({ collectionId: input.collectionId }).members.post(
+      {
+        subjectId: input.subjectId,
+        ...(expectedVisibility ? { expectedVisibility } : {}),
+        ...(input.note === null ? {} : { note: input.note }),
+      },
+      { headers },
+    );
+    return memberReceipt(result, createdMemberId(result.data), expected);
   } catch (error) {
     return refused(error);
   }
@@ -308,11 +331,14 @@ export async function moveCollectionMemberRecord(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { collectionId: string; memberId: string; after?: string | null; idempotencyKey: string },
+  input: { collectionId: string; memberId: string; revision: number; after?: string | null; idempotencyKey: string },
 ): Promise<CollectionWriteResult> {
   if (
     !isRecord(input) ||
-    Object.keys(input).some((key) => !['collectionId', 'memberId', 'after', 'idempotencyKey'].includes(key)) ||
+    !validCollectionRevision(input.revision) ||
+    Object.keys(input).some(
+      (key) => !['collectionId', 'memberId', 'revision', 'after', 'idempotencyKey'].includes(key),
+    ) ||
     ![input.collectionId, input.memberId].every((id) => typeof id === 'string' && id.length > 0 && id.length <= 128) ||
     !uuid.test(input.idempotencyKey)
   ) {
@@ -334,10 +360,12 @@ export async function moveCollectionMemberRecord(
       body: { after?: string | null },
       options: Parameters<typeof post>[1],
     ) => ReturnType<typeof post>;
-    const result = await move(input.after === undefined ? {} : { after: input.after }, {
-      headers: kernelHeaders(session.authorization, input.idempotencyKey),
-    });
-    return fromKernel(result, input.memberId);
+    const headers = {
+      ...kernelHeaders(session.authorization, input.idempotencyKey),
+      'if-match': `"${input.revision}"`,
+    };
+    const result = await move(input.after === undefined ? {} : { after: input.after }, { headers });
+    return memberReceipt(result, input.memberId, input.revision);
   } catch (error) {
     return refused(error);
   }
@@ -347,20 +375,29 @@ export async function updateMemberNoteRecord(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { collectionId: string; memberId: string; note: string | null; idempotencyKey: string },
+  input: { collectionId: string; memberId: string; revision: number; note: string | null; idempotencyKey: string },
 ): Promise<CollectionWriteResult> {
-  if (!input.collectionId || !input.memberId || !uuid.test(input.idempotencyKey)) {
+  if (
+    !input.collectionId ||
+    !input.memberId ||
+    !validCollectionRevision(input.revision) ||
+    !uuid.test(input.idempotencyKey)
+  ) {
     return { ok: false, reason: 'invalid' };
   }
   if (input.note !== null && typeof input.note !== 'string') return { ok: false, reason: 'invalid' };
   const session = await writeSession(request, sessionEnv);
   if (!asSession(session)) return session;
   try {
+    const headers = {
+      ...kernelHeaders(session.authorization, input.idempotencyKey),
+      'if-match': `"${input.revision}"`,
+    };
     const result = await client
       .collections({ collectionId: input.collectionId })
       .members({ memberId: input.memberId })
-      .patch({ note: input.note }, { headers: kernelHeaders(session.authorization, input.idempotencyKey) });
-    return fromKernel(result, input.memberId);
+      .patch({ note: input.note }, { headers });
+    return memberReceipt(result, input.memberId);
   } catch (error) {
     return refused(error);
   }
