@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { ReadingDomainContext } from './reading-overview';
-import { CircleX, Star } from 'lucide-react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { CircleX, Pencil, Star } from 'lucide-react';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { websiteSignInHref } from '../../session/return-target';
@@ -77,6 +77,32 @@ export function ReviewScore({ value, locale }: { value: number; locale: string }
   );
 }
 
+export const ratingTriggerClass =
+  'h-auto min-h-11 w-full gap-1 px-0.5 text-sm tabular-nums whitespace-normal wrap-anywhere';
+
+export function RatingTriggerLabel({ text }: { text: string }) {
+  return (
+    <>
+      <span>{text}</span>
+      <Pencil aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+    </>
+  );
+}
+
+export function GuestRatingLink({ locale, returnTo }: { locale: string; returnTo: string }) {
+  const options = { locale: locale as never };
+  const book = useContext(ReadingDomainContext) === 'book';
+  return (
+    <a
+      data-slot="personal-rating-trigger"
+      href={websiteSignInHref(returnTo)}
+      className={cn(buttonVariants({ variant: 'ghost' }), ratingTriggerClass)}
+    >
+      <RatingTriggerLabel text={book ? m.subject_book_rate_label({}, options) : m.work_rating_rate({}, options)} />
+    </a>
+  );
+}
+
 export function BookRatingStars({
   choices,
   scale,
@@ -149,12 +175,7 @@ export function BookRatingStars({
       className="flex min-w-0 flex-col items-center gap-1.5 text-center"
     >
       {state.kind === 'signed-out' ? (
-        <a
-          className="flex w-full max-w-full flex-col items-center gap-1.5 rounded-md text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          href={websiteSignInHref(returnTo)}
-        >
-          <span className="text-sm wrap-anywhere">{m.subject_rating_control_signed_out({}, options)}</span>
-        </a>
+        <GuestRatingLink locale={locale} returnTo={returnTo} />
       ) : (
         <>
           <div role="group" aria-label={label} hidden={!marks} className="grid w-full grid-cols-7 gap-1">

@@ -269,11 +269,9 @@ nativeTest(
     await check(page.locator('html[data-hydrated]')).toHaveCount(1);
     await check(page.getByRole('link', { name: 'Sign in to save', exact: true })).toBeVisible();
     await check(page.locator('[data-book-action="collection"]')).toHaveCount(0);
-    await check(
-      rating.getByRole('link', { name: 'Rate this book Sign in to read or change your rating.', exact: true }),
-    ).toBeVisible();
+    await check(rating.getByRole('link', { name: 'Rate this book', exact: true })).toBeVisible();
     await check(page.getByText('Your rating: 8.00 / 10', { exact: true })).toHaveCount(0);
-    await check(rating.locator('[data-slot="personal-rating-trigger"]')).toHaveCount(0);
+    await check(rating.locator('button[data-slot="personal-rating-trigger"]')).toHaveCount(0);
   },
   lifecycle,
 );

@@ -50,7 +50,6 @@ import {
 } from './subject-community-navigation';
 import { subjectVisitReturn, withSubjectVisitReturn } from './subject-visit-navigation';
 import { websiteSignInHref } from '../../session/return-target';
-import { SignInPrompt } from '../../threads/write-prompts';
 import { SubjectCommunityPreview } from './subject-community-preview';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { linkClass, linkColor, type LinkProps } from './shared';
@@ -219,7 +218,7 @@ function CommunityEntryPanel({
       data-state={entry.action}
       className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground"
     >
-      {entry.action === 'allowed' && (
+      {(entry.action === 'allowed' || entry.action === 'sign-in') && (
         <a
           data-slot="community-entry-start"
           className={
@@ -227,7 +226,7 @@ function CommunityEntryPanel({
               ? cn(buttonVariants(), 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]')
               : actionClass
           }
-          href={composer}
+          href={entry.action === 'sign-in' ? websiteSignInHref(composer) : composer}
         >
           {direct
             ? m.board_start_thread({}, options)
@@ -235,9 +234,6 @@ function CommunityEntryPanel({
               ? m.subject_community_review({}, options)
               : m.subject_community_discuss({}, options)}
         </a>
-      )}
-      {entry.action === 'sign-in' && (
-        <SignInPrompt returnTo={composer} label={m.board_sign_in_to_start({}, options)} compact />
       )}
       {entry.action === 'denied' && (
         <p role="status" data-slot="community-entry-denied">
@@ -462,11 +458,7 @@ function WriteReviewLink({
         else if (!guest) followReviewLink(router, true, event);
       }}
     >
-      {guest
-        ? m.thread_review_sign_in({}, options)
-        : literary
-          ? m.subject_book_review_write({}, options)
-          : m.subject_community_review({}, options)}
+      {literary ? m.subject_book_review_write({}, options) : m.subject_community_review({}, options)}
     </a>
   );
 }

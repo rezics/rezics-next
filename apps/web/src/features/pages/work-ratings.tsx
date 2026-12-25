@@ -4,6 +4,7 @@ import { Star } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { cn } from '@rezics/ui/utils';
+import { websiteSignInHref } from '../../session/return-target';
 import { m } from '../../paraglide/messages.js';
 import { BookRatingAverage, formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
@@ -188,6 +189,13 @@ export function WorkRatings({
           new Date(measured),
         )
       : undefined;
+  const rateClass = cn(buttonVariants({ variant: 'outline' }), 'ui-control inline-flex cursor-pointer self-start');
+  const rateLabel = (
+    <>
+      <Star aria-hidden="true" data-icon="inline-start" />
+      {active.key === 'audience' ? m.work_rating_rate({}, options) : m.work_rating_rate_audience({}, options)}
+    </>
+  );
   return (
     <OverviewSection
       id={anchor}
@@ -402,48 +410,53 @@ export function WorkRatings({
           ))}
         </div>
       )}
-      {personal && sources && (
-        <details ref={personalDetails} data-slot="book-rating-personal" className="min-w-0">
-          <summary
-            onClick={() => {
-              if (active.key !== 'audience') {
-                select('audience');
-                if (personalDetails.current) personalDetails.current.open = false;
-              }
-            }}
-            className={cn(buttonVariants({ variant: 'outline' }), 'ui-control inline-flex cursor-pointer')}
-          >
-            <Star aria-hidden="true" data-icon="inline-start" />
-            {active.key === 'audience' ? m.work_rating_rate({}, options) : m.work_rating_rate_audience({}, options)}
-          </summary>
-          <div className="mt-3 max-w-xl">
-            <RatingSourceStatus
-              source="question"
-              locale={locale}
-              outcome={sources.question}
-              owner={{ subject: subjectId }}
-              retry={recover ? () => recover('question') : undefined}
+      {personal &&
+        sources &&
+        (personal.session === 'signed-out' && question ? (
+          <a className={rateClass} data-slot="book-rating-personal" href={websiteSignInHref(personal.returnTo)}>
+            {rateLabel}
+          </a>
+        ) : (
+          <details ref={personalDetails} data-slot="book-rating-personal" className="min-w-0">
+            <summary
+              onClick={() => {
+                if (active.key !== 'audience') {
+                  select('audience');
+                  if (personalDetails.current) personalDetails.current.open = false;
+                }
+              }}
+              className={rateClass}
             >
-              {question && (
-                <SubjectRatingControl
-                  {...(personal.result !== undefined
-                    ? { initialResult: personal.result }
-                    : personal.failure
-                      ? { initialFailure: true }
-                      : {})}
-                  question={question}
-                  locale={personal.locale}
-                  own={personal.own}
-                  {...(personal.binding ? { binding: personal.binding } : {})}
-                  returnTo={personal.returnTo}
-                  session={personal.session}
-                  subjectId={subjectId}
-                />
-              )}
-            </RatingSourceStatus>
-          </div>
-        </details>
-      )}
+              {rateLabel}
+            </summary>
+            <div className="mt-3 max-w-xl">
+              <RatingSourceStatus
+                source="question"
+                locale={locale}
+                outcome={sources.question}
+                owner={{ subject: subjectId }}
+                retry={recover ? () => recover('question') : undefined}
+              >
+                {question && (
+                  <SubjectRatingControl
+                    {...(personal.result !== undefined
+                      ? { initialResult: personal.result }
+                      : personal.failure
+                        ? { initialFailure: true }
+                        : {})}
+                    question={question}
+                    locale={personal.locale}
+                    own={personal.own}
+                    {...(personal.binding ? { binding: personal.binding } : {})}
+                    returnTo={personal.returnTo}
+                    session={personal.session}
+                    subjectId={subjectId}
+                  />
+                )}
+              </RatingSourceStatus>
+            </div>
+          </details>
+        ))}
       {details}
     </OverviewSection>
   );
