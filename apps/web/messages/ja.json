@@ -16893,6 +16893,8 @@
   "zone_editor_reapply": "自分の編集を適用し直す",
   "zone_editor_refresh": "最新の版と選択肢を再読み込み",
   "zone_editor_reload": "再読み込みして編集を破棄",
+  "zone_editor_remove_title": "/{path} を削除しますか？",
+  "zone_editor_remove_note": "このページの未保存の変更は失われます。サイトを保存すると読者もこのページを閲覧できなくなります。",
   "zone_editor_remove": "ページを削除",
   "zone_editor_retry": "再試行",
   "zone_editor_retry_after": "{seconds} 秒後に再試行してください。",

@@ -16893,6 +16893,8 @@
   "zone_editor_reapply": "Réappliquer mes modifications",
   "zone_editor_refresh": "Recharger la dernière version et les choix",
   "zone_editor_reload": "Recharger et abandonner les modifications",
+  "zone_editor_remove_title": "Supprimer /{path} ?",
+  "zone_editor_remove_note": "Les modifications non enregistrées de cette page seront perdues. Après enregistrement du site, les lecteurs ne verront plus cette page.",
   "zone_editor_remove": "Retirer la page",
   "zone_editor_retry": "Réessayer",
   "zone_editor_retry_after": "Réessayez après {seconds} secondes.",

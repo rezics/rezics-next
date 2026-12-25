@@ -16893,6 +16893,8 @@
   "zone_editor_reapply": "Reapply my edits",
   "zone_editor_refresh": "Reload the latest version and choices",
   "zone_editor_reload": "Reload and discard edits",
+  "zone_editor_remove_title": "Remove /{path}?",
+  "zone_editor_remove_note": "Unsaved work on this page will be lost. Saving the site will also remove the page from the reader.",
   "zone_editor_remove": "Remove page",
   "zone_editor_retry": "Retry",
   "zone_editor_retry_after": "Retry after {seconds} seconds.",

@@ -16893,6 +16893,8 @@
   "zone_editor_reapply": "重新套用我的編輯",
   "zone_editor_refresh": "重新載入最新版本與選項",
   "zone_editor_reload": "重新載入並捨棄編輯",
+  "zone_editor_remove_title": "移除 /{path}？",
+  "zone_editor_remove_note": "此頁面尚未儲存的變更會遺失。儲存網站後，讀者也將無法查看此頁面。",
   "zone_editor_remove": "移除頁面",
   "zone_editor_retry": "重試",
   "zone_editor_retry_after": "請於 {seconds} 秒後重試。",

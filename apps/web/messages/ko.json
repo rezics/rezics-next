@@ -16893,6 +16893,8 @@
   "zone_editor_reapply": "내 편집 다시 적용",
   "zone_editor_refresh": "최신 버전과 선택 항목 다시 불러오기",
   "zone_editor_reload": "다시 불러오고 편집 버리기",
+  "zone_editor_remove_title": "/{path} 페이지를 삭제할까요?",
+  "zone_editor_remove_note": "이 페이지의 저장하지 않은 변경 사항이 사라집니다. 사이트를 저장하면 독자도 이 페이지를 볼 수 없습니다.",
   "zone_editor_remove": "페이지 제거",
   "zone_editor_retry": "다시 시도",
   "zone_editor_retry_after": "{seconds}초 후 다시 시도하세요.",
