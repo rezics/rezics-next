@@ -169,7 +169,13 @@ journey. Execution, original Books URL, phone/desktop/theme/locale/keyboard and 
 to the separate verifier; source completion does not establish those results.
 
 The [Collection Comparison stories](../stories/lists/collections/collection-comparison.stories.tsx) use an
-original reading-group fixture. `CollectionReadingWithContributors` mounts Collection identity, curator link,
+original reading-group fixture. `ReadingEntrance` and `RecoveredComparison` open the list and grid in the
+routed shell. The novel appears before and after a screening with separate notes. Its credits open catalogue
+subjects with an exact occurrence return. `UnavailableActions` keeps the same reading available when the
+signed-in permissions request fails. `SparseSignedOutReading` offers continuation from an empty page.
+
+Direct interaction stories keep scripted transitions separate from those visits.
+`CollectionReadingWithContributors` mounts Collection identity, curator link,
 description, member count, filters, both layouts and continuation. Its
 duplicate Book occurrences have distinct notes, including long and short text, and the first occurrence exposes
 two independent author links. A Screen release contributes a separate director link. Roles come from the
@@ -178,8 +184,7 @@ The installed `schema:Book` list presentation selects author, publication date a
 `release.types['schema:Book'].listPresentation.keyFacts` of the recorded definitions, so this Collection
 member view has no editor credit section.
 `CollectionPageData.curator` carries one account, so the example resolves multiple contributors on the appropriate
-member occurrence. `SparseSignedOutReading` covers an empty continuing window and omitted curator. `UnavailableActions`
-keeps failure copy and the readable window independent. `RecoveredComparison` recovers the member window and retains
+member occurrence. `OmittedCurator` covers the absent curator. `SameCursorRecovery` recovers the member window and retains
 a withheld `CollectionMember.subject` slot as an unavailable item.
 
 ## Collection occurrence inspection
