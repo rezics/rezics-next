@@ -27,7 +27,7 @@
   }
 
   // A published entry can be a one-line import. Check its runtime and styles without fetching hundreds of preloads.
-  async function ready(address, current) {
+  async function readyModule(address, current) {
     const options = { cache: 'no-store', signal: AbortSignal.timeout(5000) };
     const response = await fetch(address, options);
     if (!response.ok) return false;
@@ -37,9 +37,9 @@
     const assets = new Set([available]);
     for (const link of fresh.querySelectorAll('link[rel="modulepreload"],link[rel="stylesheet"]')) {
       const href = new URL(link.getAttribute('href'), entry).href;
-      if (href.startsWith(directory) && (link.rel === 'stylesheet' || bootstrap.test(href.slice(directory.length)))) {
-        assets.add(href);
-      }
+      if (!href.startsWith(directory)) continue;
+      // A new publication can reuse a preload whose immutable 404 is still cached.
+      if (link.rel === 'stylesheet' || bootstrap.test(href.slice(directory.length)) || failed.has(href)) assets.add(href);
     }
     if (current === available) {
       for (const url of failed) assets.add(url);
@@ -63,7 +63,8 @@
       const checks = await Promise.all(urls.slice(i, i + 8).map(availableAsset));
       if (!checks.every(Boolean)) return false;
     }
-    return current !== available || failed.size === 0;
+    if (current === available && failed.size) return false;
+    return available;
   }
 
   let notice;
@@ -108,7 +109,7 @@
           const address = addressOfPreview();
           event.currentTarget.disabled = true;
           // Restore cached misses even when storage was blocked or the automatic attempt expired.
-          await ready(address, previewModule(document)).catch(() => false);
+          await readyModule(address, previewModule(document)).catch(() => false);
           if (notice === currentNotice && addressOfPreview() === address) location.reload();
         },
         active,
@@ -157,12 +158,15 @@
       const previous = JSON.parse(sessionStorage.getItem(key) ?? 'null');
       if (active() || (previous?.entry === address && Date.now() - previous.at < 60000)) return;
       showStatus(true, false);
+      let candidate = current;
       for (const delay of [500, 1500, 3500, 7500, 12000]) {
         await new Promise((resolve) => setTimeout(resolve, delay));
         if (addressOfPreview() !== address || active()) return;
-        try {
-          if (!(await ready(address, current))) continue;
-        } catch {
+        const available = await readyModule(address, current).catch(() => false);
+        // During propagation the next navigation can switch back to the broken publication.
+        // Spend the one automatic reload only after two matching observations.
+        if (!available || available !== candidate) {
+          candidate = available || current;
           continue;
         }
         if (addressOfPreview() !== address || active()) return;

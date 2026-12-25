@@ -213,13 +213,18 @@ revalidation policy.
 
 A preview can open during a publication or outlive one. All six static catalogues include a small recovery
 script before the entry module. A missing entry, stylesheet or [lazy import](https://vite.dev/guide/build.html#load-error-handling)
-during startup triggers a bounded retry. Probe the available entry, its runtime and styles. If the entry is
-unchanged, also check all known failed imports, preloads and dependencies in small batches. A module named
+during startup triggers a bounded retry. Probe the available entry, its runtime and styles. If the entry module
+is unchanged, also check all known failed imports, preloads and dependencies in small batches. A module named
 in an error may already be available while its dependencies are still missing. For each failed file fetch a
 fresh copy into the browser cache before automatic or manual reload. The immutable headers can also apply
 to a temporary 404, which a successful HEAD request cannot replace. A browser check for this failure needs
-a real HTTP cache across two visits. Discard the old dependency list when the entry changes. Once ready,
-reload the same address at most once a minute, preserving the query and fragment.
+a real HTTP cache across two visits.
+
+When the entry module changes, refresh failed files still linked by the new preview, including shared
+module preloads. Ignore retired files. A single probe can see the replacement while the next navigation
+still receives the old HTML. Wait for the same replacement to pass two consecutive checks within the
+existing retry budget. The original module can recover on its first successful check. Reload the
+same address at most once a minute, preserving the query and fragment.
 Offer manual retry if storage is unavailable or the problem persists. Once a story
 is running or the user has interacted, keep their work in place and let them decide whether to reload.
 Leave application errors to Storybook.
