@@ -15,7 +15,6 @@ type Story = StoryObj<typeof meta>;
 
 /** Uses AppShell's default owner and recorded page boundary; this is not native search evidence. */
 export const KeyboardEntry: Story = {
-  parameters: { __id: 'patterns-header-search--keyboard-entry' },
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -55,7 +54,6 @@ export const KeyboardEntry: Story = {
 
 /** Exercises the signed-in Subject route through AppShell's actual default HeaderSearch owner. */
 export const SubjectDefaultCompositionNaming: Story = {
-  parameters: { __id: 'patterns-header-search--subject-default-composition-naming' },
   globals: {},
   render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,
   play: async (context) => {

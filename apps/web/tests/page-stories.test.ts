@@ -321,6 +321,28 @@ const visits = [
 ] as const;
 
 test(
+  'the personal shelf opens the selected work and Back returns to that shelf',
+  async () => {
+    for (const { locale, size } of visits) {
+      await withPreviews(size, async (open) => {
+        const page = await open('pages-library-entries--mixed-shelf', locale);
+        const title = size === 'phone390' ? 'I Am a Cat' : 'Signals from Home';
+        const work = page.locator('a[href*="/subjects/"]').filter({ hasText: title }).first();
+        const href = await work.getAttribute('href');
+        expect(href).toContain(`/${locale}/subjects/`);
+        await work.click();
+        await atRoute(page, 'Signed In', href!);
+        await page.getByRole('heading', { name: title, exact: true }).first().waitFor();
+        await page.evaluate(() => history.back());
+        await atRoute(page, 'Signed In', `/${locale}/library`);
+        await work.waitFor();
+      });
+    }
+  },
+  timeout,
+);
+
+test(
   'the preview keeps Collection access and browser history inside the selected Library visitor',
   async () => {
     const { collection } = collectionRecord;

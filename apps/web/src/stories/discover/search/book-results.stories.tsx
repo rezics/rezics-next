@@ -27,7 +27,6 @@ const bookSearchPath = '/search?type=schema%3ABook';
 
 export const CompleteBookList: Story = {
   name: 'Book Results',
-  parameters: { __id: 'pages-books-catalogue--complete-book-list' },
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} />,
 };
 export const MemberCriteria: Story = {
@@ -35,7 +34,6 @@ export const MemberCriteria: Story = {
   render: () => <BookListVisit member key={getLocale()} path={bookSearchPath} />,
 };
 export const Empty: Story = {
-  parameters: { __id: 'pages-books-catalogue--empty' },
   render: () => <BookListVisit key={getLocale()} path="/search?q=unwritten&type=schema%3ABook" scenario="empty" />,
   play: async ({ canvasElement }) => {
     const results = within(await searchStoryResults(canvasElement));
@@ -45,16 +43,13 @@ export const Empty: Story = {
   },
 };
 export const Sparse: Story = {
-  parameters: { __id: 'pages-books-catalogue--sparse' },
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario="sparse" />,
 };
 export const LargeBookList: Story = {
   name: 'Book list with 240 results',
-  parameters: { __id: 'pages-books-catalogue--large-book-list' },
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario="large" />,
 };
 export const UnavailableRecovery: Story = {
-  parameters: { __id: 'pages-books-catalogue--unavailable-recovery' },
   render: () => (
     <BookListVisit
       key={getLocale()}

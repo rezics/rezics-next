@@ -136,6 +136,8 @@ const config: StorybookConfig = {
         ['Realm - Readers Across Languages', 'Realm - Little Prince Readers'],
         'Library',
         [
+          'Personal Library',
+          ['Books and reading progress', 'Shelf States', 'Navigation', '*', 'Archive Recovery'],
           'Collections',
           [
             'My Collections',
@@ -151,7 +153,7 @@ const config: StorybookConfig = {
         'Subjects',
         [
           'Music',
-          ['Overview', 'Edition and Tracks', 'Recording Details', 'Album Contents', '*', 'Recording Recovery'],
+          ['Albums and performances', 'Edition and Tracks', 'Recording Details', 'Album Contents', '*', 'Recording Recovery'],
           'Games',
           ['Works', 'Game Work Sections', 'Release Comparison', 'System Requirements', 'Game Work Recovery'],
           'Subject Page',

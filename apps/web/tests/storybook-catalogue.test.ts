@@ -281,7 +281,7 @@ describe('Storybook catalogue', () => {
       }
       const paths = links.map(({ path }) => path);
       for (const path of [
-        '/story/pages-books-catalogue--anonymous-browse',
+        '/story/zones-books--index',
         '/story/pages-library-books--rich-member',
         '/story/book-works-review-composer--write-a-review',
         '/story/patterns-collection-editor--details',

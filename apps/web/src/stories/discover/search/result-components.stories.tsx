@@ -174,6 +174,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Subjects: Story = {
+  name: 'Book, film and person hits',
   render: () => (
     <ResultList
       hits={subjects}

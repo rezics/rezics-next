@@ -23,27 +23,18 @@ const windowState = (status: number): Story => {
   const input = grainExample();
   return { args: { ...input, windows: [{ ...input.windows[0]!, status }] } };
 };
-export const Preparing: Story = {
-  parameters: { __id: 'pages-subjects-literary-grain--preparing' },
-  ...windowState(202),
-};
-export const Withheld: Story = { parameters: { __id: 'pages-subjects-literary-grain--withheld' }, ...windowState(403) };
-export const Unavailable: Story = {
-  parameters: { __id: 'pages-subjects-literary-grain--unavailable' },
-  ...windowState(503),
-};
+export const Preparing: Story = windowState(202);
+export const Withheld: Story = windowState(403);
+export const Unavailable: Story = windowState(503);
 const { next: _next, ...terminal } = literaryGrainExample().windows[0]!;
 const { status: _status, ...loading } = literaryGrainExample().windows[0]!;
 export const Empty: Story = {
-  parameters: { __id: 'pages-subjects-literary-grain--empty' },
   args: { windows: [{ ...terminal, rows: [], complete: true }] },
 };
 export const Unsupported: Story = {
-  parameters: { __id: 'pages-subjects-literary-grain--unsupported' },
   args: { descriptorState: 'unsupported', definitions: undefined },
 };
 export const Loading: Story = {
-  parameters: { __id: 'pages-subjects-literary-grain--loading' },
   args: { windows: [loading] },
 };
 const multipleStreams = () => {
@@ -81,6 +72,5 @@ const multipleStreams = () => {
   };
 };
 export const MultipleStreams: Story = {
-  parameters: { __id: 'pages-subjects-literary-grain--multiple-streams' },
   args: multipleStreams(),
 };

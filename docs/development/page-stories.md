@@ -34,7 +34,7 @@ The public envelopes are illustrative. The member shelf uses the recorded Librar
 All eight locale, phone390/desktop1280 and light/dark globals apply. Native acceptance is tracked separately.
 
 The illustrated Books Zone index is `apps/web/src/stories/zones/discovery/books.stories.tsx#Index`
-at `pages-books-catalogue--anonymous-browse`.
+at `zones-books--index`.
 
 `apps/web/src/stories/book/works/the-meridian-register.stories.tsx#InlineChapterReturnsToPublishedWindow`
 uses the installed Reader and the synthetic Meridian catalogue. Story
