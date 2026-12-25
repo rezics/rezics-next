@@ -172,6 +172,20 @@ test('received destination: exact supplied facts, missing projections and delibe
   expect(host.querySelectorAll('button[data-collection-inspect]')).toHaveLength(1);
 });
 
+test('cancelling a repeat after refresh keeps the accepted occurrence beyond the preview', async () => {
+  const id = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  const memberId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+  const receipt = { id, title: 'Reading club', visibility: 'private' as const, addedMemberId: memberId };
+  await paint({ addedId: id, receipt, collections: [row(id, { ...receipt, memberCount: 4 })] });
+  const choose = () => click(host.querySelector<HTMLButtonElement>('[data-collection-rows] button')!);
+  await choose();
+  await paint({ addedId: null, receipt: null });
+  await click(button(m.action_cancel()));
+  expect(host.querySelector('[data-collection-rows] a')?.getAttribute('href')).toEndWith(`#find-member-${memberId}`);
+  await choose();
+  expect(button(m.library_subject_chooser_repeat()).disabled).toBe(false);
+});
+
 test('lifetime: page-local inspection retires while captured add target survives paging and detached callbacks fail', async () => {
   await paint({ collections: [row('one', { visibility: 'private' }), row('two', { visibility: 'public' })] });
   await inspect();

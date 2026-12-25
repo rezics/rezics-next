@@ -184,9 +184,15 @@ export function validateSubjectLabelMutation(input: unknown): SubjectLabelMutati
 export const readSubjectLibraryCollections = createServerFn({ method: 'POST' })
   .validator((input: unknown) => {
     const base = validateCollectionsInput(input);
+    const { subjectType } = input as { subjectType?: unknown };
+    if (
+      subjectType !== undefined &&
+      (typeof subjectType !== 'string' || !subjectType.trim() || subjectType.length > 128 || subjectType.includes('\0'))
+    )
+      throw new Error('Invalid collection subject type');
     const address = admitMineCollectionsAddress(input);
     if (address.addressError) throw new Error('Invalid collection search');
-    return { ...base, ...(address.title ? { title: address.title } : {}) };
+    return { ...base, ...(subjectType ? { subjectType } : {}), ...(address.title ? { title: address.title } : {}) };
   })
   .handler(async ({ data }): Promise<Awaited<ReturnType<typeof loadSubjectLibraryCollections>>> => {
     setResponseHeader('cache-control', 'private, no-store');

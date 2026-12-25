@@ -246,6 +246,11 @@ export const ChangedCollectionVisibility: Story = {
     await expect(await view.findByRole('alert')).toHaveTextContent(m.library_subject_add_destination_changed());
     await expect(add).toBeDisabled();
     await expect(view.queryByText(m.library_subject_collection_added())).toBeNull();
+    await waitFor(() =>
+      expect(view.getByRole('button', { name: /To read this winter/, pressed: false })).toHaveTextContent(
+        m.library_visibility_public(),
+      ),
+    );
   },
 };
 
@@ -278,9 +283,12 @@ export const FindCollection: Story = {
     const sheet = await openCollectionMenu(context);
     await within(sheet).findByRole('searchbox', { name: m.library_collections_search() });
     await waitFor(() => {
-      const included = sheet.querySelector('[data-collection-rows] a');
-      expect(included).toHaveTextContent(m.library_subject_multiplicity({ count: 2 }));
-      expect(included).toHaveTextContent('Adaptations');
+      const rows = within(sheet.querySelector<HTMLElement>('[data-collection-rows]')!);
+      expect(rows.getByText(m.library_subject_multiplicity({ count: 2 }), { exact: false })).toHaveTextContent(
+        'Adaptations',
+      );
+      expect(rows.getByText('Read in chapter order.').closest('li')?.querySelector('a')).toBeNull();
+      expect(rows.getByText('Compare the translations.').closest('li')?.querySelector('a')).toBeTruthy();
     });
   },
 };
@@ -329,9 +337,7 @@ export const FindGameCollection: Story = {
     const sheet = await openCollectionMenu(context, pageReady);
     const choices = within(sheet);
     await choices.findByRole('searchbox', { name: m.library_collections_search() });
-    await waitFor(() =>
-      expect(sheet.querySelector('[data-collection-rows] li')).toHaveTextContent('Play together on Sundays.'),
-    );
+    await waitFor(() => expect(sheet.querySelector('[data-collection-rows] li')).toHaveTextContent('Harbour club'));
     await expect(choices.getByText('For a rainy day')).toBeVisible();
   },
 };
