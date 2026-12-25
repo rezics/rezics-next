@@ -50,6 +50,29 @@ export const Owner = {
     </AuthStory>
   ),
 };
+export const SignOutEverywhereInterrupted = {
+  render: () => (
+    <AuthStory>
+      <SecurityPage
+        identitySource={identitySource}
+        initial={otherSessionsInitial}
+        inventorySource={emptyInventory}
+        securitySource={{
+          revokeAll: async () => {
+            throw new TypeError('No acknowledgement');
+          },
+          load: async () => ({ kind: 'signed-out' }),
+          read: async () => ({ kind: 'signed-out' }),
+          act: async () => ({ kind: 'unknown' }),
+        }}
+      />
+    </AuthStory>
+  ),
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    (await waitFor(() => button(canvasElement, m.auth_security_all_sessions()))).click();
+    await waitFor(() => canvasElement.querySelector('[role="dialog"]'));
+  },
+};
 export const NextInventoryPage = {
   tags: ['!dev', 'interaction'],
   render: Owner.render,

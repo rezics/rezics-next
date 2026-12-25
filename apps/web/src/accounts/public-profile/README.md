@@ -2,6 +2,11 @@
 
 ## Reading a profile
 
+A contribution can be publicly readable without a current observation of that reader’s controls.
+Point to the contribution for current options when no valid action proof is supplied. A failed read
+still has a retry. Opening the discussion makes its own reply and reaction decision. Neither a
+matching author nor a linked Realm establishes permission.
+
 At `/@handle`, show verified representation, automation and the operator with the identity before Follow.
 Keep the biography and public links above published previews. Show the contribution title first, then the
 kind, author link and date together. Place missing review context after the excerpt. Keep Overview,

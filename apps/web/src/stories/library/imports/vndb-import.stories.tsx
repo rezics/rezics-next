@@ -124,7 +124,8 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
     let firstApply = true;
     let firstCleanup = true;
     const base = vndbLifecyclePort(page);
-    return vndbLifecyclePort(page, {
+    return {
+      ...base,
       async apply(command) {
         if (firstApply) {
           firstApply = false;
@@ -143,7 +144,7 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
         }
         return { kind: 'deleted' };
       },
-    });
+    } satisfies typeof base;
   }, [scenario]);
   const visit = useMemo<VndbVisit>(() => {
     const controller = new AbortController();
@@ -161,9 +162,9 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
       <aside className="mx-auto max-w-5xl space-y-2 border-b p-4 text-sm">
         {scenario.startsWith('cleanup-') ? (
           <p>
-            Choose Replace upload and submit the sample. The first removal is uncertain or unavailable. Retry that
-            removal, choose a newer replacement, or withdraw replacement while removal remains pending. Cleanup never
-            reopens the old review or reverses acknowledged Library and score effects.
+            Choose Replace XML export and submit the sample. The first removal is not acknowledged. Retry that removal,
+            choose a newer replacement, or withdraw replacement while removal remains pending. Cleanup never reopens the
+            old review or reverses acknowledged Library and score effects.
           </p>
         ) : null}
         <p>

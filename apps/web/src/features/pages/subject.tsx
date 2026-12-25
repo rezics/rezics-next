@@ -43,6 +43,7 @@ import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/sof
 import { MusicAlbumOverview } from '../catalogue/music-reader-view';
 import { MusicReleaseOverview } from '../catalogue/music-release-reader/entry';
 import { musicReleaseEntry } from '../catalogue/music-release-reader/model';
+import { eventPlaces } from '../catalogue/music-location-reader/event-places';
 import { MusicLocationOverview } from '../catalogue/music-location-reader/entry';
 import { musicLocationEntry } from '../catalogue/music-location-reader/model';
 import { AlbumTrackOverview } from '../catalogue/album-track-reader/entry';
@@ -1766,6 +1767,10 @@ export function SubjectPage({
     detailTop && read && !bookTop
       ? {
           family,
+          eventPlaces:
+            music && !page.account && !read.account && read.subject.context === factsContext
+              ? eventPlaces(read, page.catalogue, publicationReader, locale, realm)
+              : null,
           typeLabel: !readingDomain ? workTypeLabel : undefined,
           workPublication,
           audience,

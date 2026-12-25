@@ -207,7 +207,10 @@ test('selected exact inspection sends one native query and never falls back on d
 });
 
 test('public exact citation compares immutable source digest while showing only independently verified projected text', async () => {
-  const projected = dto({ body: fromPlainText('Disclosed theorem assumptions.', 'blocks'), references: [] });
+  const body = structuredClone(fromPlainText('Disclosed theorem assumptions.\nSeparate commentary.', 'blocks'));
+  const passage = body.doc.content![0]!;
+  passage.content!.push({ type: 'text', text: 'Unrevealed answer', marks: [{ type: 'spoiler' }] });
+  const projected = dto({ body, references: [] });
   const sourceSha256 = createHash('sha256')
     .update(serializeDocument(fromPlainText('Original private theorem notes.', 'blocks')))
     .digest('hex');
@@ -227,7 +230,13 @@ test('public exact citation compares immutable source digest while showing only 
   const check = (href: string) => inspectPastedReference(href, 'https://site.test', 'en',
     (input) => inspectKnowledgeReference(native.client, input));
   expect(await check(link)).toEqual({ state: 'ready', target, title: projected.document.title });
-  expect((await check(link.replace(publicationId, otherRevision))).state).toBe('unavailable');
+  const blockId = passage.attrs!.id as string;
+  const cited = knowledgeExactHref('en', documentId, revisionId, { sha256: sourceSha256, publicationId, blockId });
+  expect(await check(cited)).toEqual({
+    state: 'ready', target: { ...target, blockId }, title: projected.document.title,
+    excerpt: 'Disclosed theorem assumptions.',
+  });
+  expect(await check(cited.replace(publicationId, otherRevision))).toEqual({ state: 'unavailable' });
   expect(read.sha256).toBe(sourceSha256);
   expect(JSON.stringify(read.body)).toContain('Disclosed theorem assumptions.');
   expect(JSON.stringify(read.body)).not.toContain('Original private theorem notes.');

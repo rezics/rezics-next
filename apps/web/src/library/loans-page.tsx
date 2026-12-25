@@ -24,11 +24,13 @@ export function LoansPage({
   address,
   originating,
   onRefresh,
+  refreshing = false,
 }: {
   page: LoansPageData;
   address: LoansAddress;
   originating: LoansOrigin;
   onRefresh: () => void;
+  refreshing?: boolean;
 }) {
   const [source, setSource] = useState({ page, address, guard: originating.isCurrent });
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -278,6 +280,7 @@ export function LoansPage({
                   originating={originating}
                   today={page.boundary?.today ?? null}
                   onRefresh={refreshCurrent}
+                  refreshing={refreshing}
                   onLockChange={lockChanged}
                 />
               ) : null}
@@ -388,6 +391,7 @@ function SelectedLoan({
   originating,
   today,
   onRefresh,
+  refreshing,
   onLockChange,
 }: {
   panelId: string;
@@ -399,6 +403,7 @@ function SelectedLoan({
   today: string | null;
   onRefresh: (trigger: HTMLButtonElement, reason?: 'holding') => void;
   onLockChange: (locked: boolean) => void;
+  refreshing: boolean;
 }) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -414,6 +419,7 @@ function SelectedLoan({
     <section
       id={panelId}
       hidden={!expanded}
+      aria-busy={refreshing}
       aria-labelledby={id}
       className="min-w-0 space-y-4 border-t border-border pt-4"
     >
@@ -451,6 +457,7 @@ function SelectedLoan({
         today={today}
         originating={originating}
         onRefresh={onRefresh}
+        disabled={refreshing}
         onLockChange={onLockChange}
       />
     </section>

@@ -17,11 +17,10 @@ import { searchPageHref } from '../search/search-address';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels } from '../subject/public-labels';
 import { readBenchmarks } from './api';
-import { Identity } from './evidence';
+import { Identity, Summary } from './evidence';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { openVersion, type returnedChoices } from './navigation';
-import { Summary } from './rankings';
 import { readSelection, type Selection } from './selection';
 import { columns, date, heading, help, href, link, modes, number, row, SubjectField, Text } from './shared';
 

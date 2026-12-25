@@ -512,7 +512,15 @@ export const Edit: Story = {
     await expect(ui.getAllByRole('button', { name: m.review_rating_remove() })).toHaveLength(2);
     await userEvent.click(selectedRow(canvasElement, questions[0].label).getByRole('button'));
     await expect(ui.getAllByRole('button', { name: m.review_rating_remove() })).toHaveLength(1);
-    await expect(selectedRow(canvasElement, questions[1].label).getByRole('button')).toBeEnabled();
+    const retained = selectedRow(canvasElement, questions[1].label);
+    await expect(retained.getByRole('button')).toBeEnabled();
+    await expect(
+      retained.getByText(
+        m.discussion_provenance_details_rating_units({
+          units: new Intl.NumberFormat(getLocale()).format(questions[1].units),
+        }),
+      ),
+    ).toBeVisible();
     await expect(body).toHaveTextContent(initialText);
     await expect(save).toBeEnabled();
     await userEvent.click(save);

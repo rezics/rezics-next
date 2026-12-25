@@ -1,3 +1,5 @@
+import { useRouter } from '@tanstack/react-router';
+import { leaveVersion, versionReturn, type AnswerChoice, type VersionChoices } from './version-visit';
 import { ExportAnswers } from './conversation';
 import {
   cohortKey,
@@ -9,7 +11,7 @@ import {
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { defaults, filterLabel, rankingRows, Rankings } from './rankings';
+import { defaults, filterLabel, rankingRows, Rankings, type RankingOrder } from './rankings';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -107,7 +109,9 @@ function Rating({ detail, index, send, locked }: Actions & { index: number }) {
   );
 }
 
-function Results({ rows, selected, ...props }: Props & { rows: BenchmarkRanking[]; selected: string[] }) {
+type Answers = { choice: AnswerChoice | undefined; remember: (choice: AnswerChoice) => void };
+
+function Results({ rows, selected, ...props }: Props & Answers & { rows: BenchmarkRanking[]; selected: string[] }) {
   const { detail, labels } = props;
   const allowed = new Set(rows.map(cohortKey));
   const runs = detail.runs.filter((run) => allowed.has(cohortKey(run)));
@@ -116,7 +120,7 @@ function Results({ rows, selected, ...props }: Props & { rows: BenchmarkRanking[
   const tasks = detail.tasks.flatMap((_, index) =>
     groups.every((group) => group.some((run) => run.task === index)) ? [index] : [],
   );
-  const [index, choose] = useState(tasks[0]);
+  const [index, choose] = useState(props.choice?.task ?? tasks[0]);
   if (!tasks.length && !selected.length && !rows.length) return <p className={help}>{m.benchmark_empty()}</p>;
   if (!tasks.length)
     return (
@@ -151,9 +155,14 @@ function Results({ rows, selected, ...props }: Props & { rows: BenchmarkRanking[
   );
 }
 
-function Compare({ groups, ...props }: Props & { groups: BenchmarkRun[][] }) {
-  const [left, setLeft] = useState(groups[0]![0]!.id);
-  const [right, setRight] = useState(groups[1]?.[0]?.id ?? '');
+function Compare({ groups, choice, remember, ...props }: Props & Answers & { groups: BenchmarkRun[][] }) {
+  const task = groups[0]![0]!.task;
+  const previous = choice?.task === task ? choice : undefined;
+  const [left, setLeft] = useState(previous?.left ?? groups[0]![0]!.id);
+  const [right, setRight] = useState(previous?.right ?? groups[1]?.[0]?.id ?? '');
+  useLayoutEffect(() => {
+    if (!previous || previous.left !== left || previous.right !== right) remember({ task, left, right });
+  }, [previous, remember, task, left, right]);
   const first = groups[0]!.find((run) => run.id === left);
   const other = groups[1] ?? groups[0]!.filter((run) => run.id !== left);
   const second = other.find((run) => run.id === right);
@@ -214,14 +223,20 @@ function Compare({ groups, ...props }: Props & { groups: BenchmarkRun[][] }) {
 }
 
 // Keep the user's comparison intent when an evidence page fails and the results unmount.
-export function useResultSelection(cohort: string | undefined) {
-  const [preferred, setPanel] = useState<string | undefined>(cohort ? 'evidence' : undefined);
-  const [filters, change] = useState(defaults);
-  const [selected, select] = useState<string[]>(cohort ? [cohort] : []);
-  return { preferred, setPanel, filters, change, selected, select };
+export function useResultSelection(cohort: string | undefined, saved: VersionChoices | undefined) {
+  const [preferred, setPanel] = useState<string | undefined>(saved?.panel ?? (cohort ? 'evidence' : undefined));
+  const [filters, change] = useState(saved?.filters ?? defaults);
+  const [selected, select] = useState<string[]>(saved?.selected ?? (cohort ? [cohort] : []));
+  const [sort, order] = useState<RankingOrder>(saved?.order ?? 'score');
+  const [page, setPage] = useState(saved?.page ?? 0);
+  const [answers, setAnswers] = useState(() => saved?.answers ?? new Map<string, AnswerChoice>());
+  return { preferred, setPanel, filters, change, selected, select, sort, order, page, setPage, answers, setAnswers };
 }
 
 export function Version({
+  accountId,
+  history,
+  visit,
   detail,
   providers,
   releaseId,
@@ -231,6 +246,9 @@ export function Version({
   send,
   locked,
 }: Actions & {
+  accountId: string | null;
+  history: string[];
+  visit: ReturnType<typeof versionReturn>;
   providers: Providers;
   releaseId: string | undefined;
   pager: ReactNode;
@@ -238,7 +256,20 @@ export function Version({
   cursor: string | undefined;
 }) {
   const arena = detail.mode === 'arena';
-  const { preferred, setPanel, filters, change, selected, select } = selection;
+  const router = useRouter();
+  const { preferred, setPanel, filters, selected, sort, order, page, setPage, answers, setAnswers } = selection;
+  function select(next: string[]) {
+    if (selected.length !== next.length || selected.some((key, i) => key !== next[i])) setAnswers(new Map());
+    selection.select(next);
+  }
+  function change(next: typeof filters) {
+    setAnswers(new Map());
+    selection.change(next);
+  }
+  const windowKey = cursor ?? '';
+  function remember(choice: AnswerChoice) {
+    setAnswers((previous) => new Map(previous).set(windowKey, choice));
+  }
   const [initial] = useState(
     arena && detail.battles.length
       ? 'evidence'
@@ -249,7 +280,20 @@ export function Version({
           : 'tasks',
   );
   const panel = preferred ?? initial;
-  const [task, setTask] = useState(0);
+  const [task, setTask] = useState(visit?.choices.task ?? 0);
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!visit || versionReturn(router, accountId) !== visit || !root.current) return;
+    const document = root.current.ownerDocument;
+    if (document.activeElement !== document.body && document.activeElement?.id !== 'main-content') return;
+    const answer = Array.from(root.current.querySelectorAll<HTMLElement>('[data-answer-id]')).find(
+      (node) => node.dataset.answerId === visit.run,
+    );
+    const target =
+      answer?.querySelector('a') ?? root.current.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }, [visit, router, accountId]);
   const rows = rankingRows(detail, releaseId, filters);
   const opener = useRef<HTMLButtonElement | null>(null);
   const landing = useRef<HTMLButtonElement>(null);
@@ -283,7 +327,22 @@ export function Version({
   const common = { detail, labels, send, locked };
   const instruction = detail.mode === 'judgment' ? judgmentInstruction : detail.instruction;
   return (
-    <>
+    <div
+      className="contents"
+      ref={root}
+      onClick={(event) =>
+        leaveVersion(router, event, accountId, {
+          history,
+          panel,
+          filters,
+          selected,
+          order: sort,
+          page,
+          task,
+          answers,
+        })
+      }
+    >
       <header className="grid min-w-0 gap-2">
         <PageHeading>
           {detail.title} · {detail.version}
@@ -361,6 +420,10 @@ export function Version({
         </div>
         <TabsContent value="rankings" keepMounted={visited.includes('rankings')}>
           <Rankings
+            sort={sort}
+            order={order}
+            page={page}
+            setPage={setPage}
             detail={detail}
             filtered={rows}
             filters={filters}
@@ -421,7 +484,14 @@ export function Version({
                   {instruction}
                 </p>
               )}
-              <Results key={JSON.stringify([cursor, selected, filters])} {...common} rows={rows} selected={selected} />
+              <Results
+                choice={answers.get(windowKey)}
+                remember={remember}
+                key={JSON.stringify([cursor, selected, filters])}
+                {...common}
+                rows={rows}
+                selected={selected}
+              />
             </div>
           )}
           {pager}
@@ -465,6 +535,6 @@ export function Version({
           </div>
         </TabsContent>
       </Tabs>
-    </>
+    </div>
   );
 }

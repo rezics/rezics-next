@@ -83,6 +83,18 @@ export const SparseAlbum: Story = { args: { entry: 'sparse' } };
 export const Edition: Story = { args: { entry: 'edition' } };
 export const Recording: Story = { args: { entry: 'recording' } };
 export const Concert: Story = { args: { entry: 'event' } };
+export const SummerSessions: Story = {
+  name: 'One festival, two stages',
+  args: { entry: 'festival' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Find the outdoor stage, visit its page, return and check the indoor venue. The lead names only the places a visitor can see without revealing spoilers.',
+      },
+    },
+  },
+};
 export const Venue: Story = { args: { entry: 'venue' } };
 export const Area: Story = { args: { entry: 'area' } };
 export const Instrument: Story = { args: { entry: 'instrument' } };

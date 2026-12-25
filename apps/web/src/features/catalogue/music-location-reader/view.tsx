@@ -15,7 +15,7 @@ import type { SubjectRead } from '@rezics/client';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { ReadingValue } from './reading/value';
-import { contextHref } from '../../pages/context-navigation';
+import { addressedMusicSubject } from '../music-navigation';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 
 import type { MusicLocationRead, MusicLocationTransport } from './model';
@@ -215,7 +215,11 @@ export function MusicLocationWindow({
                   (snak) => !['schema:position', 'rezics:spoilerLevel'].includes(snak.property.id),
                 ) ?? [];
               const href = summary
-                ? contextHref(subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href, realm)
+                ? addressedMusicSubject(
+                    subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href,
+                    context,
+                    realm,
+                  )
                 : undefined;
               return (
                 <li key={`${row.holder}:${row.statementId}`} data-slot="music-location-row" className="min-w-0">

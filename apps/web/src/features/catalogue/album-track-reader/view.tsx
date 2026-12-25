@@ -6,7 +6,7 @@ import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-dis
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
-import { MusicListingRow } from '../music-listing-row';
+import { MusicListingRow, musicListingIdentity } from '../music-listing-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
@@ -283,10 +283,7 @@ export function AlbumTrackWindow({
         </a>
       );
     };
-    const targetLabel =
-      page.stream.direction === 'forward'
-        ? { text: summary.label?.value, lang: summary.label?.language }
-        : page.album.label;
+    const targetLabel = page.album.label;
     return (
       <section
         data-slot="album-track-inspection"
@@ -295,23 +292,14 @@ export function AlbumTrackWindow({
         aria-labelledby={inspectionHeadingId}
         className="my-3 min-w-0 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
       >
-        <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-          <h3
-            id={inspectionHeadingId}
-            ref={inspectionHeading}
-            tabIndex={-1}
-            className="font-semibold [overflow-wrap:anywhere]"
-          >
-            {summary?.label?.value || m.work_parts_unresolved({}, o)}
-          </h3>
-          <button
-            type="button"
-            className={cn(buttonVariants({ variant: 'outline' }), action, 'shrink-0')}
-            onClick={closeInspection}
-          >
-            {m.candidate_close({}, o)}
-          </button>
-        </header>
+        <h3
+          id={inspectionHeadingId}
+          ref={inspectionHeading}
+          tabIndex={-1}
+          className="scroll-mt-20 font-semibold [overflow-wrap:anywhere]"
+        >
+          {musicListingIdentity(selected, page, locale)}
+        </h3>
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a className={cn(link, 'px-0')} href={targetHref} target="_blank" rel="noopener" onClick={returnFocus}>
@@ -331,10 +319,12 @@ export function AlbumTrackWindow({
                 ? m.work_parts_order_forward({}, o)
                 : m.work_parts_order_inverse({}, o)}
             </p>
-            <div>
-              <p className="text-sm text-muted-foreground">{m.album_tracks_target({}, o)}</p>
-              <p lang={targetLabel.lang ?? undefined}>{targetLabel.text || m.subject_value_unlabelled({}, o)}</p>
-            </div>
+            {page.stream.direction === 'inverse' && (
+              <div>
+                <p className="text-sm text-muted-foreground">{m.album_tracks_target({}, o)}</p>
+                <p lang={targetLabel.lang ?? undefined}>{targetLabel.text || m.subject_value_unlabelled({}, o)}</p>
+              </div>
+            )}
             {selected.statement.qualifiers.length ? (
               <dl className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                 {selected.statement.qualifiers.map((snak, index) => (

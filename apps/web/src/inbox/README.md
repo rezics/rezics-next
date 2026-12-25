@@ -46,7 +46,8 @@ cursor permits individual actions only. Distinguish retrying the original range 
 reloading the current page. Each command uses its original account, identity and
 idempotency key for an explicit retry; an uncertain result does not change unread rows or subtract from the badge. The badge preserves the native basis,
 capped state and disclosure witness, and lower bounds are labelled as lower bounds. The Inbox page shows the same
-viewer-scoped native summary and a deliberate retry when that read fails. A valid Retry-After is stored once as an
+viewer-scoped native summary and a deliberate retry when that read fails or its exact total falls below the unread
+rows on the current page. Only another summary read can supply the total. A valid Retry-After is stored once as an
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
@@ -70,8 +71,9 @@ The header's general notification settings link uses the same private same-tab r
 After fresh admission, return focus to that link without selecting a row or reporting a missing notice.
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
-runs only when a control is expanded. Muting gates future optional delivery without acknowledging an existing
-notice or changing the account's unread summary calculation.
+runs on expansion and on explicit status checks. A change hands focus to Check mute status. If a receipt is lost,
+only a fresh read can offer another change. Muted discussions opens Settings for inventory management.
+Muting gates future optional delivery without acknowledging an existing notice or changing the account's unread summary calculation.
 
 **Decision:** Inbox publishes the same Library consumer port and adapter as Settings so the web-performance/web-library pair has one typed Collection/Shelf contract. Inbox pages do not mount Collection privacy or Shelf editors; `/settings` composition binds `adapters/library.ts` and `adapters/library-view.tsx`.
 

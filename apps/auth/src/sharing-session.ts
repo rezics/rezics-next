@@ -35,6 +35,9 @@ export function useSharing(
   const client_id = target?.client_id;
   const account_id = target?.account_id;
   const [view, setView] = useState<View>(loading);
+  // The selected-app flow already records its own history in Security.
+  const [uncertain, setUncertain] = useState(false);
+  const sending = useRef(false);
   const [review, setReview] = useState<SharingChange | null>(null);
   const accepted = useRef<Ready | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -56,9 +59,12 @@ export function useSharing(
       setReview(null);
       const signal = operation?.signal ? AbortSignal.any([controller.signal, operation.signal]) : controller.signal;
       if (change) {
+        sending.current = client_id === undefined;
         operation?.record('dispatched');
         const result = await stopSharing(transport, signal, change).catch(() => 'unconfirmed' as const);
         if (active.current !== controller || signal.aborted) return;
+        sending.current = false;
+        if (client_id === undefined && result !== 'confirmed') setUncertain(true);
         // A viewer change during the final session check can follow a committed write.
         operation?.record(result === 'confirmed' ? 'acknowledged' : 'unknown');
         if (result !== 'confirmed') {
@@ -108,14 +114,17 @@ export function useSharing(
     }
     function retire() {
       visible.current = false;
+      sending.current = false;
       accepted.current = null;
       initiator.current = null;
       active.current?.abort();
       active.current = null;
     }
     function hide() {
+      const interrupted = sending.current;
       retire();
       flushSync(() => {
+        if (interrupted) setUncertain(true);
         setView(loading);
         setReview(null);
       });
@@ -153,6 +162,11 @@ export function useSharing(
   const after = view.kind === 'ready' ? view.next : null;
   return {
     view,
+    uncertain,
+    dismiss() {
+      setUncertain(false);
+      heading.current?.focus();
+    },
     heading,
     review,
     select,

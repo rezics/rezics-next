@@ -82,8 +82,13 @@ export type StudioSearch = v.InferOutput<typeof searchSchema>;
 
 export const Route = createFileRoute('/studio')({
   beforeLoad: requireSignedIn,
+  // Leaving a chapter can change the outline. Re-enter the Book with a fresh owner observation.
+  gcTime: 0,
+  staleTime: 0,
   validateSearch: (search: unknown) => v.parse(searchSchema, search),
   loaderDeps: ({ search }) => ({
+    chapter: search.chapter,
+    outlineRevision: search.outlineRevision,
     catalogueId: search.catalogueId ?? null,
     eraseDocument: search.eraseDocument,
     eraseRevision: search.eraseRevision,

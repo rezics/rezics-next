@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { DiscussionMuteActions, type MuteChoice } from './discussion-mute-actions';
 import { forInboxViewer, type InboxViewer } from './inbox-viewer';
 
 export type ConversationMuteOwner = Readonly<{
@@ -44,20 +45,10 @@ export function ConversationMute({
   );
 }
 
-type Choice = { kind: 'loading' } | { kind: 'current'; muted: boolean } | { kind: 'unavailable' };
-type MuteVisit = { controller: AbortController; pending: boolean };
-
-function muteStatus(choice: Choice, pending: boolean) {
-  if (pending && choice.kind === 'current') return m.rwmutevisit_updating();
-  if (pending || choice.kind === 'loading') return m.inbox_conversation_mute_loading();
-  if (choice.kind === 'unavailable') return m.inbox_conversation_mute_unavailable();
-  return choice.muted ? m.rwmutevisit_muted() : m.rwmutevisit_unmuted();
-}
+type MuteVisit = { controller: AbortController; pending: boolean; uncertain: boolean };
 
 function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
-  const statusId = useId();
-  const [choice, setChoice] = useState<Choice>({ kind: 'loading' });
-  const [pending, setPending] = useState(false);
+  const [choice, setChoice] = useState<MuteChoice>({ kind: 'checking' });
   const visit = useRef<MuteVisit | null>(null);
   const latest = useRef(owner);
   latest.current = owner;
@@ -75,7 +66,9 @@ function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
 
       if (current.pending || !admitted()) return;
       current.pending = true;
-      setPending(true);
+      if (muted !== undefined) current.uncertain = true;
+      setChoice({ kind: muted !== undefined ? 'updating' : current.uncertain ? 'rechecking' : 'checking' });
+      let next: MuteChoice = { kind: current.uncertain ? 'uncertain' : 'unavailable' };
       try {
         const { requestConversationMute } = await import('./conversation-mute-transport');
         if (!admitted()) return;
@@ -89,20 +82,22 @@ function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
             }),
           signal,
         );
-        if (admitted()) setChoice(result);
+        if (admitted() && result.kind === 'current') {
+          current.uncertain = false;
+          next = result;
+        }
       } catch {
         // Re-read before offering another write after an uncertain response.
-        if (admitted()) setChoice({ kind: 'unavailable' });
       } finally {
         current.pending = false;
-        if (admitted()) setPending(false);
+        if (admitted()) setChoice(next);
       }
     },
     [admission, csrfToken, noticeId, threadId, viewer],
   );
 
   useEffect(() => {
-    const current = { controller: new AbortController(), pending: false };
+    const current = { controller: new AbortController(), pending: false, uncertain: false };
     visit.current = current;
     void request(current);
     return () => {
@@ -112,30 +107,13 @@ function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
   }, [request]);
 
   return (
-    <div className="min-w-0 space-y-2 text-sm">
-      <p className="wrap-anywhere text-muted-foreground">{m.inbox_conversation_mute_help()}</p>
-      <p id={statusId} role="status" aria-atomic="true" className="wrap-anywhere font-medium">
-        {muteStatus(choice, pending)}
-      </p>
-      {choice.kind !== 'loading' ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          aria-describedby={statusId}
-          aria-disabled={pending}
-          onClick={() => {
-            if (!pending && visit.current)
-              void request(visit.current, choice.kind === 'current' ? !choice.muted : undefined);
-          }}
-        >
-          {choice.kind === 'unavailable'
-            ? m.inbox_retry()
-            : choice.muted
-              ? m.inbox_conversation_unmute()
-              : m.inbox_conversation_mute()}
-        </Button>
-      ) : null}
+    <div className="min-w-0 max-w-prose space-y-2 text-sm wrap-anywhere">
+      <DiscussionMuteActions
+        choice={choice}
+        request={(muted) => {
+          if (visit.current) void request(visit.current, muted);
+        }}
+      />
     </div>
   );
 }

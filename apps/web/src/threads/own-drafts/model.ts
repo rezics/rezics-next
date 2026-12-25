@@ -172,6 +172,16 @@ export function admittedOwnDraftAction(
   return entry.actions[action] === expected ? expected : null;
 }
 
+/** A Studio opener always points to this account’s resumable discussion opening. */
+export function isStudioDraft(entry: OwnDraftEntry, accountId: string): boolean {
+  return (
+    entry.kind === 'discussion' &&
+    entry.documentKind === 'opening' &&
+    entry.id === entry.firstPostId &&
+    !!admittedOwnDraftAction(entry, accountId, 'resume')
+  );
+}
+
 export function ownDraftIdentityKey(identity: OwnDraftIdentity): string {
   return JSON.stringify([
     identity.accountId,

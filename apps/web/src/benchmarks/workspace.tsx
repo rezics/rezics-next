@@ -8,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { BrowserSession } from '../session/browser-state';
 import { useRouter } from '@tanstack/react-router';
+import { versionReturn } from './version-visit';
 import { DirectoryLink, origin, returnedChoices } from './navigation';
 import { PageHeading } from '../shell/page-heading';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
@@ -88,9 +89,10 @@ function Workspace({
 }) {
   const { publish, compare, ...filter } = search;
   const router = useRouter();
-  const selection = useResultSelection(origin(router, accountId)?.cohort);
+  const [visit] = useState(() => (search.id ? versionReturn(router, accountId) : undefined));
+  const selection = useResultSelection(origin(router, accountId)?.cohort, visit?.choices);
   const [returned] = useState(() => returnedChoices(router, accountId));
-  const [history, setHistory] = useState<string[]>(returned?.history ?? []);
+  const [history, setHistory] = useState<string[]>(visit?.choices.history ?? returned?.history ?? []);
   const cursor = history.at(-1);
   const query = { ...filter, ...(cursor ? { cursor } : {}) };
   const [busy, setBusy] = useState(false);
@@ -228,6 +230,9 @@ function Workspace({
         <Publish providers={page.providers} subjectId={search.subjectId} send={send} locked={locked} />
       ) : page.detail ? (
         <Version
+          accountId={accountId}
+          history={history}
+          visit={visit}
           detail={page.detail}
           pager={pager}
           cursor={read.data?.cursor}

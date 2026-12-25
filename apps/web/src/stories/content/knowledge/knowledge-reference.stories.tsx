@@ -246,8 +246,10 @@ function CitingAPassage() {
   }));
   const publicationId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
   const sha256 = 'a'.repeat(64);
-  const [source] = useState(() => fromPlainText('The foghorn sounded as Mara closed the door behind her.', 'blocks'));
-  const blockId = source.doc.content![0]!.attrs!.id as string;
+  const [source] = useState(() => fromPlainText(
+    'The crossing was quiet.\nThe foghorn sounded as Mara closed the door behind her.\nThe road was empty.', 'blocks',
+  ));
+  const blockId = source.doc.content![1]!.attrs!.id as string;
   return (
     <KnowledgeReferenceAuthoring
       draft={draft}
@@ -272,16 +274,21 @@ function CitingAPassage() {
   );
 }
 
+export const ReviewPassage: Story = { render: () => <CitingAPassage /> };
+
 export const CitePublishedPassage: Story = {
   render: () => <CitingAPassage />,
   play: async ({ canvas, userEvent }) => {
     const copy = referenceCopy(getLocale());
     await userEvent.click(canvas.getByRole('button', { name: copy.cite }));
     await expect(await canvas.findByText('The last ferry')).toBeVisible();
+    await expect(canvas.getByText('The foghorn sounded as Mara closed the door behind her.')).toBeVisible();
+    await expect(canvas.queryByText('The crossing was quiet.')).toBeNull();
     await expect(canvas.queryByRole('textbox', { name: copy.digest })).toBeNull();
     await userEvent.type(canvas.getByRole('textbox', { name: copy.label }), 'The sound of the foghorn');
     await userEvent.click(canvas.getByRole('button', { name: copy.apply }));
-    await expect(canvas.getByText('The sound of the foghorn')).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /The sound of the foghorn/ })).toBeVisible();
+    await expect(canvas.queryByText('The foghorn sounded as Mara closed the door behind her.')).toBeNull();
     await expect(canvas.getByRole('link')).toHaveAttribute('href', expect.stringContaining('blockId='));
   },
 };

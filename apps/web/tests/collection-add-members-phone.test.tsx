@@ -72,7 +72,6 @@ const csrfOne = 'A'.repeat(22);
 const csrfTwo = 'B'.repeat(22);
 const subject = members.members[0]!.subject;
 const replacementSubject = members.members[1]!.subject;
-const replacementTitle = 'Corrected subject';
 const success: CollectionWriteResult = { ok: true, id: 'new-occurrence' };
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -168,12 +167,12 @@ async function mounted() {
         {
           id: selected.id,
           type: selected.type,
-          labels: { en: corrected ? replacementTitle : title },
+          labels: { en: title },
           facts: {},
           summary: null,
         },
       ],
-      types: { [selected.type]: { en: 'Book' } },
+      types: { [selected.type]: { en: corrected ? 'Video game' : 'Book' } },
     });
   });
   const render = () =>
@@ -225,8 +224,10 @@ async function mounted() {
     await until(() => !!document.querySelector('[role="option"]'));
     await settle(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
     expect(input().value).toBe(title);
-    expect(host.querySelector('p')!.textContent).toBe(title);
-    await settle(() => host.querySelector('summary')!.click());
+    const review = host.querySelector('[data-collection-add-review]')!;
+    expect(review.textContent).toContain(title);
+    expect(review.textContent).toContain(query === 'Corrected' ? 'Video game' : 'Book');
+    if (!host.querySelector('details')!.open) await settle(() => host.querySelector('summary')!.click());
   };
   const changeNote = (value: string) =>
     settle(() => {
@@ -374,6 +375,8 @@ test('actual selected subject, note, error and footer preserve full text and cor
     await ui.outcome(1, { ok: false, reason: 'conflict' });
     expect(ui.host.querySelector('[role="alert"]')!.textContent).toBe(m.library_collection_conflict());
     await ui.choose('Corrected');
+    expect(ui.note().value).toBe('');
+    expect(ui.form().hasAttribute('aria-describedby')).toBe(false);
     await ui.changeNote('Corrected note 1');
     await ui.click();
     expect(ui.calls[2]!.data).toMatchObject({

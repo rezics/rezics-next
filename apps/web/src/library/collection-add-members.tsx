@@ -2,6 +2,7 @@ import { LibraryDisclosureSummary } from './disclosure-summary';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -73,8 +74,11 @@ function CollectionAddMembersForm({
     onClose();
   }
   const noteId = useId();
+  const disclosure = useRef<HTMLDetailsElement>(null);
   const [selected, setSelected] = useState<EntityPickerSubject[]>([]);
-  const [note, setNote] = useState('');
+  const subject = selected[0];
+  const [notes, setNotes] = useState(() => new Map<string, string>());
+  const note = (subject && notes.get(subject.id)) ?? '';
   const [textSubmitted, setTextSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -87,10 +91,16 @@ function CollectionAddMembersForm({
   async function add(event: FormEvent) {
     event.preventDefault();
     const csrfToken = currentCsrf();
-    if (!csrfToken || locked.current || !selected[0]) return;
+    if (!csrfToken || locked.current || !subject) return;
     if (!receipt.current) {
       setTextSubmitted(true);
-      if (collectionTextIssue('note', note)) return;
+      if (collectionTextIssue('note', note)) {
+        if (disclosure.current) {
+          disclosure.current.open = true;
+          disclosure.current.querySelector('textarea')?.focus();
+        }
+        return;
+      }
     }
     const request = {};
     locked.current = request;
@@ -100,7 +110,7 @@ function CollectionAddMembersForm({
       const captured = (receipt.current ??= {
         sender: addCollectionMember,
         headers: { 'X-CSRF-Token': csrfToken },
-        data: { collectionId, subjectId: selected[0].id, note: note || null, idempotencyKey: crypto.randomUUID() },
+        data: { collectionId, subjectId: subject.id, note: note || null, idempotencyKey: crypto.randomUUID() },
         accepted: false,
         uncertain: true,
       });
@@ -194,19 +204,24 @@ function CollectionAddMembersForm({
         onValueChange={(value) => {
           if (!currentCsrf() || locked.current || receipt.current?.accepted || receipt.current?.uncertain) return;
           receipt.current = null;
+          setFailure('');
+          setTextSubmitted(false);
           setSelected(value);
         }}
         disabled={!ready || pending || frozen}
       />
-      {selected[0] ? (
+      {subject ? (
         <div className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3" data-collection-add-review>
           <p className="font-medium">{m.collection_review_heading()}</p>
-          <p className="whitespace-pre-wrap font-medium">{selected[0].title}</p>
+          <p className="whitespace-pre-wrap font-medium">{subject.title}</p>
+          <div className="text-sm text-muted-foreground">
+            <MetaLine items={[subject.typeLabel, subject.year == null ? '' : String(subject.year)]} />
+          </div>
           <p className="text-sm text-muted-foreground">{m.collection_review_add_help()}</p>
         </div>
       ) : null}
-      {selected.length ? (
-        <details className="min-w-0" open={textSubmitted && !!collectionTextIssue('note', note) ? true : undefined}>
+      {subject ? (
+        <details ref={disclosure} key={subject.id} className="min-w-0" open={notes.has(subject.id) ? true : undefined}>
           <LibraryDisclosureSummary className="text-sm text-primary">
             {m.library_member_note()}
           </LibraryDisclosureSummary>
@@ -223,7 +238,8 @@ function CollectionAddMembersForm({
               onChange={(event) => {
                 if (!currentCsrf() || locked.current || receipt.current?.accepted || receipt.current?.uncertain) return;
                 receipt.current = null;
-                setNote(event.target.value);
+                const value = event.target.value;
+                setNotes((previous) => new Map(previous).set(subject.id, value));
               }}
             />
             <CollectionTextInputHelp id={noteId} field="note" value={note} submitted={textSubmitted} />

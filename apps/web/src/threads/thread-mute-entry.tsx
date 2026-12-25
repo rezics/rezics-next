@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { DiscussionMuteActions, type MuteChoice as Choice } from '../inbox/discussion-mute-actions';
 import { browserObservation, readerSessionSource } from '../reader/lifetime/index';
 
 type ThreadMuteProps = {
@@ -10,26 +10,6 @@ type ThreadMuteProps = {
   viewerId: string;
   isCurrent: () => boolean;
 };
-
-type Choice =
-  | { kind: 'checking' | 'rechecking' | 'updating' | 'unavailable' | 'uncertain' }
-  | { kind: 'current'; muted: boolean };
-
-function status(choice: Choice) {
-  switch (choice.kind) {
-    case 'checking':
-    case 'rechecking':
-      return m.inbox_conversation_mute_loading();
-    case 'updating':
-      return m.rwmutevisit_updating();
-    case 'unavailable':
-      return m.inbox_conversation_mute_unavailable();
-    case 'uncertain':
-      return m.thread_mute_uncertain();
-    case 'current':
-      return choice.muted ? m.rwmutevisit_muted() : m.rwmutevisit_unmuted();
-  }
-}
 
 export function ThreadMuteEntry({ threadId, viewerId, isCurrent }: ThreadMuteProps) {
   const client = useQueryClient();
@@ -70,13 +50,11 @@ function MuteControl({
   isCurrent,
 }: ThreadMuteProps & { csrfToken: string; readers: ReturnType<typeof browserObservation> }) {
   const panelId = useId();
-  const statusId = useId();
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Choice>({ kind: 'checking' });
   const active = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const confirmed = useRef<Choice | null>(null);
-  const checkButton = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -132,7 +110,11 @@ function MuteControl({
         headers: { 'X-CSRF-Token': csrfToken },
         signal: controller.signal,
       });
-      if (result.kind === 'current' && typeof result.muted === 'boolean' && (muted === undefined || result.muted === muted))
+      if (
+        result.kind === 'current' &&
+        typeof result.muted === 'boolean' &&
+        (muted === undefined || result.muted === muted)
+      )
         next = result;
     } catch {
       // A lost response never authorizes a retry or an inverse change.
@@ -145,7 +127,6 @@ function MuteControl({
     }
   }
 
-  const busy = choice.kind === 'checking' || choice.kind === 'rechecking' || choice.kind === 'updating';
   return (
     <div className="min-w-0 max-w-full space-y-2 text-sm wrap-anywhere">
       <Button
@@ -165,44 +146,7 @@ function MuteControl({
       </Button>
       {open ? (
         <div id={panelId} className="max-w-prose space-y-2">
-          <p className="text-muted-foreground">{m.thread_mute_help()}</p>
-          <p role="status" id={statusId} aria-atomic="true" className="font-medium">
-            {status(choice)}
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            {choice.kind === 'current' ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={actionClass}
-                aria-describedby={statusId}
-                onClick={(event) => {
-                  if (event.currentTarget === document.activeElement) checkButton.current?.focus();
-                  void request(!choice.muted);
-                }}
-              >
-                {choice.muted ? m.inbox_conversation_unmute() : m.inbox_conversation_mute()}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              ref={checkButton}
-              variant={choice.kind === 'current' ? 'ghost' : 'outline'}
-              size="sm"
-              className={actionClass}
-              aria-describedby={statusId}
-              aria-disabled={busy}
-              onClick={() => {
-                if (!busy) void request();
-              }}
-            >
-              {m.thread_mute_check()}
-            </Button>
-            <a href={`/${getLocale()}/settings#watches`} className="underline underline-offset-4">
-              {m.settings_muted_discussions_heading()}
-            </a>
-          </div>
+          <DiscussionMuteActions choice={choice} request={request} />
         </div>
       ) : null}
     </div>

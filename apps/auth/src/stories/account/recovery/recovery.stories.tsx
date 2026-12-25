@@ -181,6 +181,7 @@ const story = (mode: Mode) => ({
   render: () => <Page mode={mode} />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => returned(canvasElement),
 });
+export const RequestLink = { render: () => <Page mode="start-acknowledged" /> };
 export const ChooseMethod = { render: () => <Page mode="start-unknown" /> };
 export const CheckInbox = {
   render: () => <Page mode="inbox" />,

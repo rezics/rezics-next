@@ -23,6 +23,7 @@ type Mode =
   | 'saved'
   | 'list-failed'
   | 'retained'
+  | 'interrupted'
   | 'passkey'
   | 'current'
   | 'switching'
@@ -60,6 +61,7 @@ function Page({ mode }: { mode: Mode }) {
   useLayoutEffect(() => {
     const original = globalThis.fetch;
     let reads = 0;
+    const chooser = ['saved', 'retained', 'list-failed', 'interrupted'].includes(mode);
     const accounts = [
       { id: 'first', ...readerAccount },
       ...['east', 'west'].map((region) => ({
@@ -74,7 +76,7 @@ function Page({ mode }: { mode: Mode }) {
       if (input === '/signin/passkey/options') return new Response(null, { status: 503 });
       if (mode === 'list-failed' && input === '/signin/accounts' && reads === 1)
         return new Response(null, { status: 503 });
-      if ((mode === 'saved' || mode === 'retained' || mode === 'list-failed') && input === '/signin/accounts') {
+      if (chooser && input === '/signin/accounts') {
         const { action, target } = JSON.parse(String(init?.body));
         if (action === 'list')
           return Response.json({
@@ -90,10 +92,11 @@ function Page({ mode }: { mode: Mode }) {
         if (!next || next === current) return new Response(null, { status: 400 });
         if (action === 'select') current = next;
         if (action === 'forget') accounts.splice(accounts.indexOf(next), 1);
+        if (mode === 'interrupted') throw new TypeError('Lost browser account response');
         return Response.json({});
       }
       if (input === '/signin/page') {
-        if (mode === 'saved' || mode === 'retained' || mode === 'list-failed') {
+        if (chooser) {
           reads++;
           return Response.json(
             {
@@ -160,6 +163,13 @@ const submit = async (canvas: HTMLElement) => {
   button(canvas, m.auth_login_heading())!.click();
 };
 export const SavedAccounts = { render: () => <Page mode="saved" /> };
+export const InterruptedSelection = {
+  render: () => <Page mode="interrupted" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    (await waitFor(() => button(canvasElement, 'international-reading-community.editor@west.example.test'))).click();
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_login_saved_unknown()));
+  },
+};
 export const NoActiveAccount = { render: () => <Page mode="retained" /> };
 export const SavedAccountsUnavailable = { render: () => <Page mode="list-failed" /> };
 export const ManageSavedAccounts = {

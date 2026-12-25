@@ -50,6 +50,14 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
             </AuthButton>
           ) : null}
         </nav>
+        {session.uncertain && view.kind !== 'unconfirmed' && view.kind !== 'loading' ? (
+          <AuthNotice role="status" className="gap-2">
+            <p>{t.earlier}</p>
+            <AuthButton size="sm" variant="outline" className="justify-self-start" onClick={session.dismiss}>
+              {m.auth_security_target_return_dismiss()}
+            </AuthButton>
+          </AuthNotice>
+        ) : null}
         {restricted ? (
           <EmptyState
             title={view.kind === 'signedOut' ? m.auth_account_operation_sign_in_required() : m.auth_inventory_denied()}

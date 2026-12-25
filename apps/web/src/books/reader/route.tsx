@@ -913,7 +913,10 @@ export function HostedBookVisitView({
                         locale={locale}
                         isCurrent={isCurrent}
                         reload={reload}
-                        navigate={navigate}
+                        navigate={(href, keyboard) => {
+                          coordinates.captureFocus(keyboard ? { kind: 'heading' } : null);
+                          navigate(href);
+                        }}
                       />
                     )}
                     {chapter && page.kind === 'chapter' && passageOwner && (

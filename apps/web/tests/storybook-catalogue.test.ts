@@ -378,13 +378,14 @@ describe('Storybook catalogue', () => {
 
   test('opens the canonical UI foundations from the Web sidebar and combines independent filters', async () => {
     await withPage(async (page) => {
-      const docs = await overview(page);
+      const docs = await overview(page, 'theme:dark');
       await page.locator('#storybook-explorer-tree').getByText('Design Foundations', { exact: true }).first().click();
       await docs.getByRole('link', { name: 'Open Design Foundations' }).click();
       await page.waitForURL(
         (url) => url.searchParams.get('path') === '/story/ui_design-foundations-overview--foundations',
       );
       const preview = page.frameLocator('#storybook-ref-ui');
+      await preview.locator('html.dark').waitFor();
       const unread = preview.getByRole('button', { name: 'Unread', exact: true });
       await unread.click();
       await unread.click();

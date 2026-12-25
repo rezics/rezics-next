@@ -143,13 +143,15 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
   const rows = (parent: Element) => Array.from(parent.querySelectorAll<HTMLElement>('[data-slot="rating-comparison"]'));
   const titles = (parent: Element) => rows(parent).map((row) => row.querySelector('h3, h4')!.textContent);
   const summaryRow = (parent: Element, name: string, level: 3 | 4) => {
-    const row = rows(parent).find((row) => row.querySelector(`h${level}`)?.textContent === name)!;
+    const title = level === 4 ? m.work_rating_members({ name }, options) : name;
+    const row = rows(parent).find((row) => row.querySelector(`h${level}`)?.textContent === title)!;
     expect(row).toBeDefined();
     expect(row.tagName).toBe('LI');
     expect(row.parentElement?.tagName).toBe('UL');
     const heading = row.querySelector(`h${level}`)!;
     expect(heading.closest('[aria-hidden="true"]')).toBeNull();
     expect(row.querySelector('a')).toBeNull();
+    expect(row.querySelector('[data-content-item-slot="preview"]')!.textContent).not.toContain(name);
     return row;
   };
   try {
@@ -179,7 +181,7 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     expect(host.textContent).not.toContain('Duplicate Global');
     expect(host.textContent).not.toContain('Duplicate Realm');
     const mean = m.rating_public_mean({ mean: number(8.4), maximum: number(10) }, options);
-    const count = m.subject_ratings_realm_count({ count: number(1205), population: leading.name }, options);
+    const count = m.work_rating_count({ count: number(1205) }, options);
     const remaining = m.subject_ratings_remaining({ count: number(2) }, options);
     const suppliedMean = summaryRow(disclosure, leading.name, 3);
     expect(suppliedMean.textContent).toContain(mean);
@@ -264,7 +266,7 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     await until(() => rows(selected()).length === 4 && selected().getAttribute('aria-busy') === 'false');
     expect(window.document.activeElement).toBe(legend);
     expect(box(leading.name).checked).toBe(false);
-    expect(titles(selected())).not.toContain(leading.name);
+    expect(titles(selected())).not.toContain(m.work_rating_members({ name: leading.name }, options));
     expect(requests.slice(beforeRemove)).toEqual([
       {
         id: subject,

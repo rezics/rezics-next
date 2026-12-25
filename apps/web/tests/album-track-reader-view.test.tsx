@@ -92,12 +92,11 @@ test('native rows open one exact membership inspection and accepted navigation c
     ).toEqual(['2', '1', '1']);
     for (const [index, button] of rowButtons.entries()) {
       const row = initial.rows[index]!;
-      expect(button.getAttribute('aria-label')).toBe(`${m.album_tracks_inspect()}: ${row.summary?.label?.value}`);
+      expect(button.getAttribute('aria-label')).toContain(m.album_tracks_inspect());
+      expect(button.getAttribute('aria-label')).toContain(row.summary!.label!.value);
       expect(button.closest('li')?.textContent).not.toContain(row.statementId);
-      expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toContain(
-        row.summary!.label!.value,
-      );
     }
+    expect(new Set(rowButtons.map((button) => button.getAttribute('aria-label'))).size).toBe(3);
     const firstTitle = rowButtons[0]?.closest('li')?.querySelector('a');
     expect(firstTitle?.target).toBe('_blank');
     expect(firstTitle?.href).toContain(initial.rows[0]!.summary!.id);
@@ -143,7 +142,7 @@ test('native rows open one exact membership inspection and accepted navigation c
     window.dispatchEvent(new Event('focus'));
     expect(document.activeElement).toBe(correction);
     expect(mounted.host.textContent).toBe(selectedText);
-    await mounted.click(m.candidate_close());
+    await inspect(firstIndex);
     expect(mounted.host.querySelector('[data-slot="album-track-inspection"]')).toBeNull();
     expect(document.activeElement).toBe(firstOpener);
     const secondOpener = await inspect(secondIndex);
@@ -172,7 +171,7 @@ test('native rows open one exact membership inspection and accepted navigation c
     selectedTarget.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
     window.dispatchEvent(new Event('focus'));
     expect(document.activeElement).toBe(selectedTarget);
-    await mounted.click(m.candidate_close());
+    await inspect(secondIndex);
     expect(document.activeElement).toBe(secondOpener);
     await mounted.click(m.work_parts_more());
     expect(mounted.host.textContent).toContain(m.album_tracks_next_unavailable());

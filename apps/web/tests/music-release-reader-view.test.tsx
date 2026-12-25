@@ -190,7 +190,7 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     await mounted.select(0);
     expect(inspection().textContent).not.toContain('independent group');
     expect(inspection().querySelector('[data-occurrence]')?.getAttribute('data-occurrence')).not.toContain(original.id);
-    await mounted.click(m.candidate_close());
+    await mounted.select(0);
     expect(document.activeElement).toBe(mounted.host.querySelectorAll('[data-slot="music-release-row"] button')[0]);
     await mounted.select(1);
     await mounted.click(m.work_parts_more());

@@ -69,9 +69,11 @@ export const creatorLineFixture: CreatorStatementLine = {
   netReceiptsMinor: 750,
   royaltyBasisPoints: 9000,
 };
-const refund: CreatorStatementLine = {
+export const creatorRefundFixture: CreatorStatementLine = {
   ...creatorLineFixture,
   balanceTransactionId: 'txn_creatorRefund',
+  orderId: id(31),
+  offerId: id(41),
   kind: 'refund',
   created: '2026-10-06T12:00:00Z',
   recordedAt: '2026-10-06T12:01:00Z',
@@ -92,6 +94,9 @@ export const historicalCreatorStatementFixture: CreatorStatement = {
 };
 export const historicalCreatorLineFixture: CreatorStatementLine = {
   ...creatorLineFixture,
+  balanceTransactionId: 'txn_historicalCharge',
+  orderId: id(32),
+  offerId: id(42),
   statementId: historicalCreatorStatementFixture.id,
   period: historicalCreatorStatementFixture.period,
   created: '2025-09-30T23:30:00Z',
@@ -164,7 +169,17 @@ export const routes: FakeRoute[] = [
         statementId,
         currency: statement.currency,
         period: statement.period,
-        ...(statement.id === paidCreatorStatementFixture.id ? { recordedAt: '2026-09-30T23:31:00Z' } : {}),
+        ...(statement.id === euro.id
+          ? { balanceTransactionId: 'txn_euroCharge', orderId: id(33), offerId: id(43) }
+          : {}),
+        ...(statement.id === paidCreatorStatementFixture.id
+          ? {
+              balanceTransactionId: 'txn_septemberCharge',
+              orderId: id(34),
+              offerId: id(44),
+              recordedAt: '2026-09-30T23:31:00Z',
+            }
+          : {}),
       };
       return {
         status: 200,
@@ -176,7 +191,7 @@ export const routes: FakeRoute[] = [
               : later
                 ? [
                     {
-                      ...refund,
+                      ...creatorRefundFixture,
                       statementId,
                       currency: statement.currency,
                       period: statement.period,

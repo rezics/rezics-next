@@ -2,6 +2,7 @@ import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 import { fixedEditionTerms, mappedEntitlement, setPurchaseHistory } from './entitlements';
 import { fixedOfferTerms, postSubjectOffer } from './subject-offers';
+import history from '../recorded/thread-history-thread.json';
 import pending from '../recorded/order-pending.json';
 import paid from '../recorded/order-paid.json';
 import failed from '../recorded/order-failed.json';
@@ -58,6 +59,11 @@ export function setMappedOrderStory(enabled: boolean) {
   mappedOrder = enabled;
 }
 
+// Tie one captured Post to the existing Content history, including its exact author and route.
+const source = history.thread.firstPost;
+const postTerms = postSubjectOffer.contentPost!;
+const purchaseTime = '2026-10-30T11:40:00.000Z';
+
 // Same subject, price and minute. The capture is the useful difference.
 const purchases = [
   mappedEntitlement,
@@ -65,9 +71,13 @@ const purchases = [
     ...mappedEntitlement,
     id: '0192f3a0-6c1e-7b2a-9d4e-000000000031',
     orderId: '0192f3a0-6c1e-7b2a-9d4e-000000000032',
-    offerId: postSubjectOffer.id,
+    offerId: '0192f3a0-6c1e-7b2a-9d4e-000000000033',
     contentEdition: null,
-    contentPost: postSubjectOffer.contentPost,
+    contentPost: {
+      ...postTerms,
+      creatorAccountId: source.authorId,
+      benefit: { ...postTerms.benefit, resource: { id: source.id, route: source.route } },
+    },
   },
   {
     ...mappedEntitlement,
@@ -87,6 +97,7 @@ const purchases = [
 const purchaseOrders = purchases.map(({ id, orderId, offerId, contentEdition, contentPost }) => ({
   ...paid.order,
   ...receiptStoryMoney,
+  createdAt: purchaseTime,
   id: orderId,
   entitlementId: id,
   offerId,
@@ -98,7 +109,7 @@ const purchaseOrders = purchases.map(({ id, orderId, offerId, contentEdition, co
 let similar = false;
 export function similarPurchases() {
   similar = true;
-  setPurchaseHistory(purchases);
+  setPurchaseHistory(purchases.map((record) => ({ ...record, grantedAt: purchaseTime })));
   return () => {
     similar = false;
     setPurchaseHistory();
@@ -159,12 +170,14 @@ export const routes: FakeRoute[] = [
       if (!match) return;
       const id = decodeURIComponent(match[1]!);
       const post = id === postSubjectOffer.id;
-      const recording = post
-        ? recordings.offer
-        : Object.values(recordings).find((candidate) => {
-            const offer = candidate.offer;
-            return !!offer && typeof offer === 'object' && (offer as Record<string, unknown>).id === id;
-          });
+      const sold = similar ? purchases.find((record) => record.offerId === id) : undefined;
+      const recording =
+        post || sold
+          ? recordings.offer
+          : Object.values(recordings).find((candidate) => {
+              const offer = candidate.offer;
+              return !!offer && typeof offer === 'object' && (offer as Record<string, unknown>).id === id;
+            });
       if (!recording?.offer || typeof recording.offer !== 'object') return;
       const offer = recording.offer as Record<string, unknown>;
       const labels = demoSubjectLabels(recordings);
@@ -178,11 +191,19 @@ export const routes: FakeRoute[] = [
         (currency === 'usd' || currency === 'jpy' || currency === 'eur');
       return {
         ...recording,
-        offer: post
-          ? { ...localized, ...postSubjectOffer }
-          : current
-            ? { ...localized, ...fixedOfferTerms(currency) }
-            : localized,
+        offer: sold
+          ? {
+              ...localized,
+              ...fixedOfferTerms('usd'),
+              id,
+              contentEdition: sold.contentEdition,
+              contentPost: sold.contentPost,
+            }
+          : post
+            ? { ...localized, ...postSubjectOffer }
+            : current
+              ? { ...localized, ...fixedOfferTerms(currency) }
+              : localized,
       };
     },
   },

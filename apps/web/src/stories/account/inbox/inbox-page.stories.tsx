@@ -69,7 +69,14 @@ function InboxStory({ fixture }: { fixture: string }) {
 
 export const Mixed: Story = {
   name: 'Mixed replies and moderation',
-  render: () => <InboxStory fixture="mixed" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId="01a17a3b-0884-721b-91ef-d7ffd7bb58f6"
+      credentialMode="session"
+      path="/inbox?fixture=mixed"
+    />
+  ),
   play: async ({ canvasElement }) => {
     await readablePostAnchor({ canvasElement });
     const list = await inboxNoticeList(canvasElement);

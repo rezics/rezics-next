@@ -74,7 +74,7 @@ export const CheckReplyAccess: Story = {
     await userEvent.keyboard('{Enter}');
     await mountedReplyEditor(canvas);
     await expect(canvas.queryByText(m.thread_reading_participation_unavailable())).toBeNull();
-    await expect(await canvas.findByRole('button', { name: m.conversation_write_reply() })).toBeEnabled();
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
   },
 };
 export const ReadingSpoilers: Story = {
@@ -272,7 +272,7 @@ export const AcceptedAnswer: Story = {
     );
     await expect(canvas.queryByRole('button', { name: m.thread_answer_clear() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.thread_answer_replace() })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.conversation_write_reply() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.thread_reply_placeholder() })).toBeNull();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };

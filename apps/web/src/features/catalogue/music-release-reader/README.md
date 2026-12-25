@@ -37,8 +37,12 @@ A disclosed title opens its Subject in a new tab directly from the album or edit
 keep the same return address as inspection, including the exact occurrence even for repeated recordings.
 Only the detail control opens evidence. Slot labels remain plain text.
 
-A listener selects one exact holder/assertion pair in the accepted window. Repeated targets keep separate inspect
-controls; selecting a recording never selects another occurrence sharing its target. The inspector shows native
+A listener selects one exact holder/assertion pair in the accepted window. The title link, detail toggle and focused
+heading distinguish repeated recordings by the supplied position and named slot. If neither is readable, name the
+entry on this page without inferring track order. The toggle and Escape close the same inspection and restore its
+opener. The row names the selected target once. For a forward assertion its relation, direction and holder are in
+catalogue details, leaving qualifiers and sources first. Inverse membership names its distinct holder and endpoint
+beside the evidence. The inspector shows native
 property/direction, holder, assertion, source qualifiers, separate reference groups, rank, revision and pinned accepting
 release using the existing value renderer. Earlier accepting meaning remains separate from current configuration.
 Only a disclosed summary supplies a recording destination. The exact holder supplies the existing membership editor.

@@ -1,6 +1,6 @@
 import recordedLibrary from '../../kernel/recorded/library-entries.json';
 import { createVndbJourney, type VndbJourneySnapshot } from './controller';
-import type { VndbPage, VndbPort, VndbPreview, VndbRow } from './contract';
+import type { VndbPage, VndbPort, VndbPreview, VndbReviewInput, VndbRow } from './contract';
 import type { ImportLibraryPage } from '../showcase-import-return/read';
 import type { ImportLibrarySnapshot } from '../showcase-import-return/browser';
 import type { VndbVisit } from './visit';
@@ -204,55 +204,80 @@ function visit(): VndbVisit {
 
 const unavailable = async () => ({ kind: 'unavailable' as const, status: 503 });
 
-function vndbLifecycleReviewed(command: {
-  body: { action?: string };
-}): Extract<Awaited<ReturnType<VndbPort['review']>>, { kind: 'reviewed' }> {
-  return command.body.action === 'score'
-    ? {
-        kind: 'reviewed',
-        value: {
-          reviewId: VNDB_LIFECYCLE_SCORE_REVIEW,
-          status: 'reviewed',
-          targetId: VNDB_LIFECYCLE_TARGET,
-          action: 'vote',
-          units: 14,
-          question: VNDB_LIFECYCLE_QUESTION,
-          currentVote: { state: 'absent' },
-          consent: 'adopt-native-vote',
-          sourceReason: nativeScore.sourceReason,
-          nativeAdmission: 'conditional',
-        },
-      }
-    : {
-        kind: 'reviewed',
-        value: {
-          reviewId: VNDB_LIFECYCLE_REVIEW,
-          status: 'reviewed',
-          targetId: VNDB_LIFECYCLE_TARGET,
-          state: 'playing',
-          baseline: null,
-          replace: false,
-          action: 'state',
-          progress: null,
-        },
-      };
+function vndbLifecycleReviewed(
+  body: VndbReviewInput,
+  row: VndbRow,
+): Extract<Awaited<ReturnType<VndbPort['review']>>, { kind: 'reviewed' }> {
+  if (body.action === 'score') {
+    const { question, currentVote, sourceReason } = row.nativeScore;
+    if (!body.targetId || !question || currentVote.state === 'unavailable')
+      return { kind: 'reviewed', value: { status: 'unavailable', reason: 'native-current-vote-unavailable' } };
+    return {
+      kind: 'reviewed',
+      value: {
+        reviewId: VNDB_LIFECYCLE_SCORE_REVIEW,
+        status: 'reviewed',
+        targetId: body.targetId,
+        action: body.selection.kind,
+        units: body.selection.kind === 'vote' ? body.selection.units : null,
+        question,
+        currentVote,
+        consent: body.consent,
+        sourceReason,
+        nativeAdmission: 'conditional',
+      },
+    };
+  }
+  return {
+    kind: 'reviewed',
+    value: {
+      reviewId: VNDB_LIFECYCLE_REVIEW,
+      status: body.action === 'skip' ? 'skipped' : body.action === 'retain' ? 'unsupported' : 'reviewed',
+      targetId: body.targetId ?? row.target?.targetId ?? null,
+      state: body.action === 'state' ? body.state : null,
+      baseline: row.target?.baseline ?? null,
+      replace: body.action === 'state' && body.replace === true,
+      action: body.action,
+      progress: null,
+    },
+  };
 }
 
 export function vndbLifecyclePort(page: VndbPage, overrides: Partial<VndbPort> = {}): VndbPort {
+  let rows = page.rows;
   return {
-    preview: async () => ({ kind: 'previewed', value: { ...VNDB_LIFECYCLE_PREVIEW, rows: page.total } }),
-    page: async (command) => ({ kind: 'page', value: { ...page, uploadId: command.uploadId } }),
+    preview: async () => {
+      rows = page.rows;
+      return { kind: 'previewed', value: { ...VNDB_LIFECYCLE_PREVIEW, rows: page.total } };
+    },
+    page: async (command) => ({ kind: 'page', value: { ...page, rows, uploadId: command.uploadId } }),
     source: async () => ({ kind: 'source', xml: VNDB_LIFECYCLE_XML }),
-    review: async (command) => vndbLifecycleReviewed(command),
+    review: async ({ body }) => {
+      const row = rows.find((item) => item.ordinal === body.ordinal);
+      if (!row) return unavailable();
+      const result = vndbLifecycleReviewed(body, row);
+      const value = result.value;
+      if ('reason' in value) return result;
+      const updated = 'state' in value ? { ...row, decision: value } : { ...row, scoreDecision: value };
+      rows = rows.map((item) => (item === row ? updated : item));
+      return result;
+    },
     apply: async (command) => ({
       kind: 'applied',
       value: {
         uploadId: page.uploadId,
-        outcomes: command.body.rows.map((row) =>
-          row.scoreReviewId
-            ? { ordinal: row.ordinal, scoreReviewId: row.scoreReviewId, status: 'unavailable' as const }
-            : { ordinal: row.ordinal, reviewId: row.reviewId!, status: 'applied' as const },
-        ),
+        outcomes: command.body.rows.map((row) => {
+          if (row.scoreReviewId)
+            return { ordinal: row.ordinal, scoreReviewId: row.scoreReviewId, status: 'unavailable' as const };
+          const action = rows.find((item) => item.ordinal === row.ordinal)?.decision?.action;
+          const status =
+            action === 'skip'
+              ? ('skipped' as const)
+              : action === 'retain'
+                ? ('unsupported' as const)
+                : ('applied' as const);
+          return { ordinal: row.ordinal, reviewId: row.reviewId!, status };
+        }),
         stopped: null,
       },
     }),

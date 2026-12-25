@@ -38,7 +38,11 @@ use the unfiltered version.
 The workspace reads through session-bound server functions. A command with an uncertain result keeps
 the same payload and request key for retry. Changing account, locale or address retires the local
 workspace. A single in-memory return to the same directory history entry, locale and viewer restores
-the page, query, versions, weights and opener. All results require fresh reads. No tasks or reader
+the page, query, versions, weights and opener. A version has its own in-memory position when following
+an internal link. Returning to the same entry, viewer, session and locale restores its panel, ranking
+order, page, filters, conditions, task and selected sample IDs for each visited evidence page.
+A sibling version or a fresh address starts independently. A missing answer needs another explicit
+choice. All results require fresh reads. No tasks or reader
 responses are persisted in browser storage.
 
 Sort rankings by score, coverage, mean cost, duration or throughput. Filter by evidence origin and
@@ -46,6 +50,8 @@ set a cost or latency ceiling to exclude unmeasured rows. Score sorting puts com
 Filters apply to rankings and their identified evidence. Changing filters in Rankings clears the prior selection.
 **Best value by budget** filters to the price frontier within each evidence source.
 The weighted index always uses the underlying version data.
+Each answer identifies its condition and score. Overall score, task coverage and sample count come
+from that condition’s ranking across the version. HTTPS claims show their destination before opening.
 
 Use **Export JSON** on selected answers or a revealed pair. The [Conversation](../../../../docs/conversations.md)
 file preserves the common input as a parent turn, each reply's release and available token and time

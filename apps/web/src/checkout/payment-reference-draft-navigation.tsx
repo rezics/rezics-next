@@ -186,9 +186,15 @@ export function PaymentReferenceDraftNavigation({
         {open && protectedNow() ? (
           <AlertDialogContent
             initialFocus={stayButton}
-            finalFocus={() =>
-              !discarded.current && protectedNow() && returnFocus.current?.isConnected ? returnFocus.current : false
-            }
+            finalFocus={() => {
+              const field = returnFocus.current;
+              if (discarded.current || !protectedNow() || !field?.isConnected) return false;
+              // The dialog restores focus without scrolling. Refresh can be far above the draft.
+              requestAnimationFrame(() => {
+                if (document.activeElement === field && protectedNow()) field.scrollIntoView?.({ block: 'center' });
+              });
+              return field;
+            }}
           >
             <AlertDialogHeader>
               <AlertDialogTitle>{m.payment_reference_draft_navigation_title()}</AlertDialogTitle>

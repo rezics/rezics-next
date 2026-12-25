@@ -5,7 +5,11 @@ import { chapterReaderId, prepareReadingShelf } from '../../../kernel/fake/libra
 import { releaseStoryChapter } from '../../../kernel/fake/hosted-book-release-story';
 import { prepareIndependentSession } from '../../../kernel/fake/library-continue';
 import { PageStory, pageReady } from '../../page';
-import { catalogueStressVolumeSubject, novelCatalogueStress } from '../../../kernel/fixtures/book-catalogue-stress';
+import {
+  catalogueStressChapterTitle,
+  catalogueStressVolumeSubject,
+  novelCatalogueStress,
+} from '../../../kernel/fixtures/book-catalogue-stress';
 
 const meta = {
   title: 'Library/Continue/Continue Page',
@@ -34,6 +38,31 @@ export const Reading: Story = {
       }}
     />
   ),
+};
+
+export const ResumeAfterTurn: Story = {
+  ...Reading,
+  name: 'Return to a saved passage after trying the next chapter',
+  play: async ({ canvas }) => {
+    const selected = { name: /The Meridian Register, Volume 01.*Chapter 2/ };
+    const book = await canvas.findByRole('link', selected);
+    book.focus();
+    await userEvent.keyboard('{Enter}');
+    const nextChapter = catalogueStressChapterTitle(novelCatalogueStress, 3);
+    const steps = await canvas.findAllByRole('link', { name: `${m.book_reader_next()} ${nextChapter}` });
+    steps[0]!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: nextChapter })).toBeVisible();
+    const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    await expect(resume).toHaveAttribute('aria-description', expect.stringContaining('Chapter 2'));
+    resume.focus();
+    await userEvent.keyboard('{Enter}');
+    const passage = await canvas.findByText(/^A narrow line for the winter tide/, { selector: '[data-block-id]' });
+    await waitFor(() => expect(passage).toHaveFocus());
+    await userEvent.click(await canvas.findByRole('link', { name: m.library_hosted_return() }));
+    const returned = await canvas.findByRole('link', selected);
+    await waitFor(() => expect(returned).toHaveFocus());
+  },
 };
 
 export const Unavailable: Story = {
