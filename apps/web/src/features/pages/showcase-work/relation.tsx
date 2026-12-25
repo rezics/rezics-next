@@ -1,6 +1,6 @@
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import type { Related } from '../../../subject/types';
@@ -41,6 +41,14 @@ export function kindLabel(kind: DirectedWorkRelation['kind'], locale: string) {
 const action =
   'inline-flex max-w-full items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
+// The session can resolve while a reader is on a link. Keep its component identity until its destination changes.
+function useWorkLink(Link: PageLink, returnTo: string, locale: string) {
+  return useMemo<PageLink>(
+    () => (props) => <Link {...props} href={withSubjectVisitReturn(props.href, returnTo, locale)} />,
+    [Link, returnTo, locale],
+  );
+}
+
 /** Work assertions use ordinary cards and values, never the qualified-credit inspector. */
 export function WorkRelation({
   relation,
@@ -50,17 +58,17 @@ export function WorkRelation({
   returnHref,
   grouped = false,
   connectionsHref,
-  returnToFor,
+  evidenceReturn = returnHref,
   restoreFocus,
 }: {
   relation: DirectedWorkRelation;
   item: Item;
   value: OverviewValue;
   label: string;
-  returnHref?: string;
+  returnHref: string;
   grouped?: boolean;
   connectionsHref?: string;
-  returnToFor?: ((focus: 'browse' | 'evidence') => string) | undefined;
+  evidenceReturn?: string;
   restoreFocus?: WorkReturnFocus | undefined;
 }) {
   const heading = useId();
@@ -78,15 +86,8 @@ export function WorkRelation({
   const o = { locale: value.locale as never };
   const holderLabel = relation.direction === 'in' ? relation.label : (value.subjectLabel ?? value.unlabelled);
   const holder = subjectHref({ id: relation.holder, label: holderLabel }, value.locale);
-  const BaseLink = value.link;
-  const EndpointLink: PageLink = (props) => <BaseLink {...props} />;
-  const evidenceReturn = returnToFor?.('evidence') ?? returnHref;
-  const Link: PageLink = (props) => (
-    <BaseLink
-      {...props}
-      href={evidenceReturn ? withSubjectVisitReturn(props.href, evidenceReturn, value.locale) : props.href}
-    />
-  );
+  const EndpointLink = useWorkLink(value.link, returnHref, value.locale);
+  const Link = useWorkLink(value.link, evidenceReturn, value.locale);
   const HolderLink = relation.direction === 'in' ? EndpointLink : Link;
   const metadata: unknown = Reflect.get(relation.statement, 'rezics');
   const related: Related = {
@@ -146,6 +147,7 @@ export function WorkRelation({
               gated: false,
             }}
             value={value}
+            returnTo={returnHref}
           />
         </div>
         {relation.statement.qualifiers.length > 0 && (
@@ -237,7 +239,7 @@ export function WorkRelation({
           </Link>
           <ValueExplanationEntry
             link={Link}
-            {...(evidenceReturn ? { returnTo: evidenceReturn } : {})}
+            returnTo={evidenceReturn}
             id={relation.holder}
             title={holderLabel}
             property={relation.property}

@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
@@ -5,7 +6,9 @@ import recorded from '../../../kernel/recorded/definitions-release.json';
 import { relationDefinitions } from '../../../subject/relations';
 import type { Related, Subject } from '../../../subject/types';
 import { OverviewContext, type OverviewValue } from '../../../features/pages/overview';
-import { PlainLink } from '../../../features/pages/shared';
+import type { LinkProps } from '../../../features/pages/shared';
+import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';
+import { m } from '../../../paraglide/messages.js';
 import { kindLabel } from '../../../features/pages/showcase-work/relation';
 import { WorkFranchiseOverview } from '../../../features/pages/showcase-work/overview';
 import type { ProfileRelationWindow } from '../../../features/pages/views';
@@ -91,8 +94,49 @@ function work(
   } as unknown as Subject;
 }
 
-function FamiliesJourney({ entry = 'series' }: { entry?: 'series' | 'adaptation' | 'novel' }) {
+type Entry = 'series' | 'adaptation' | 'novel';
+
+function FamiliesJourney({ entry = 'series' }: { entry?: Entry }) {
+  return <FamilyReading key={getLocale() + entry} initial={entry} />;
+}
+
+function FamilyReading({ initial }: { initial: Entry }) {
   const locale = getLocale();
+  // Only this pair has both readings in the fixture. Follow the real destination and its validated return.
+  const [visit, setVisit] = useState<{ entry: Entry; href: string; back?: string }>();
+  const entry = visit?.entry ?? initial;
+  const FamilyLink = useCallback(
+    (props: LinkProps) => (
+      <a
+        {...props}
+        onClick={(event) => {
+          if (
+            event.defaultPrevented ||
+            event.button ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            event.shiftKey ||
+            props.target
+          )
+            return;
+          const url = new URL(props.href, location.origin);
+          const [, language, section, id, slug, extra] = url.pathname.split('/');
+          if (url.origin !== location.origin || language !== locale || section !== 'subjects' || !slug || extra) return;
+          if (id !== kara && id !== anime) return;
+          const back = subjectVisitReturn(url.searchParams.get('via'), locale);
+          if (!back && !url.hash.startsWith('#work-franchise?')) return;
+          event.preventDefault();
+          setVisit({
+            entry: id === anime ? 'adaptation' : 'series',
+            href: url.pathname + url.hash,
+            ...(back ? { back } : {}),
+          });
+        }}
+      />
+    ),
+    [locale],
+  );
   const definitions = relationDefinitions(recorded.release, properties, locale);
   const related = {
     [volumeGirl]: { type: 'schema:Book', types: ['schema:Book'], labels: { und: '“文学少女”と死にたがりの道化' } },
@@ -195,7 +239,7 @@ function FamiliesJourney({ entry = 'series' }: { entry?: 'series' | 'adaptation'
     subject: subject.id,
     subjectLabel: title,
     subjectType: subject.type,
-    link: PlainLink,
+    link: FamilyLink,
     reader: { spoilerLevel: 0, suitability: 'show' },
     labels: { cover: {}, spoilerHide: 'Hide' },
     unlabelled: 'Unlabelled',
@@ -209,9 +253,15 @@ function FamiliesJourney({ entry = 'series' }: { entry?: 'series' | 'adaptation'
   } as unknown as OverviewValue;
   const route = `/${locale}/subjects/${subject.id}/${slug}`;
   return (
-    <PatternStory path={route} visitor="Signed Out">
+    <PatternStory key={subject.id} path={visit?.href ?? route} visitor="Signed Out">
       <AppShell>
         <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-8">
+          {visit?.back && (
+            <FamilyLink href={visit.back} className="inline-flex items-center gap-2 text-primary">
+              <span aria-hidden="true">←</span>
+              {m.subject_connections_return()}
+            </FamilyLink>
+          )}
           <h1 className="flex flex-wrap items-baseline gap-x-3 text-3xl font-semibold">
             <span lang="und">{title}</span>
             <span className="text-base font-medium text-muted-foreground">
@@ -225,6 +275,8 @@ function FamiliesJourney({ entry = 'series' }: { entry?: 'series' | 'adaptation'
               definitions={definitions}
               locale={locale}
               returnTo={route}
+              link={FamilyLink}
+              currentHref={visit?.href}
               readerSpoiler={value.reader.spoilerLevel}
               windows={windows}
             />
@@ -278,6 +330,10 @@ export const WorkFamiliesReading: Story = {
     await expect(within(row).getByText('https://bgm.tv/subject/233')).toBeVisible();
     await userEvent.click(why);
     await destination(canvasElement, publisherKara, '講談社');
+    await userEvent.click(adaptation);
+    await destination(canvasElement, episode, '俯瞰風景');
+    await userEvent.click(within(canvasElement).getByRole('link', { name: m.subject_connections_return() }));
+    await expect(await destination(canvasElement, anime, '空の境界')).toHaveFocus();
   },
 };
 

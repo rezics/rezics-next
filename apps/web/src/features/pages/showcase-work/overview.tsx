@@ -223,21 +223,17 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                       holder: relation.holder,
                       focus,
                     });
-                  const rowReturn = returnToFor('browse');
                   // The opener belongs to this original stream, even when its assertion is incoming.
-                  const WorkLink: PageLink = (props) => (
-                    <Link {...props} href={withSubjectVisitReturn(props.href, rowReturn, locale)} />
-                  );
                   return (
                     <WorkRelation
                       key={JSON.stringify([relation.holder, relation.statement.id, relation])}
                       grouped
                       relation={relation}
                       item={item}
-                      value={{ ...value, link: WorkLink }}
+                      value={{ ...value, link: Link }}
                       label={group.label!}
-                      returnHref={rowReturn}
-                      returnToFor={returnToFor}
+                      returnHref={returnToFor('browse')}
+                      evidenceReturn={returnToFor('evidence')}
                       restoreFocus={journey.focusFor(stream, window.node, relation.statement.id, relation.holder)}
                       connectionsHref={connections}
                     />
@@ -292,9 +288,6 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
             const href = connectionReturnHref(subject.id, value.subjectLabel ?? value.unlabelled, locale, value.realm, {
               stream: `out:${destination.property}`,
             });
-            const WorkLink: PageLink = (props) => (
-              <Link {...props} href={withSubjectVisitReturn(props.href, href, locale)} />
-            );
             const title = pickText(destination.target.labels, locale);
             return (
               <WorkRelation
@@ -322,7 +315,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                   notes: [],
                   gated: false,
                 }}
-                value={{ ...value, link: WorkLink }}
+                value={{ ...value, link: Link }}
                 label={destination.relation.forwardLabel ?? ''}
                 returnHref={href}
               />
@@ -348,9 +341,6 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
           const href = connectionReturnHref(subject.id, value.subjectLabel ?? value.unlabelled, locale, value.realm, {
             stream: `out:${destination.property}`,
           });
-          const WorkLink: PageLink = (props) => (
-            <Link {...props} href={withSubjectVisitReturn(props.href, href, locale)} />
-          );
           const title = pickText(destination.target.labels, locale);
           return (
             <WorkRelation
@@ -378,7 +368,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                 notes: [],
                 gated: false,
               }}
-              value={{ ...value, link: WorkLink }}
+              value={{ ...value, link: Link }}
               label={destination.relation.forwardLabel ?? ''}
               returnHref={href}
             />
