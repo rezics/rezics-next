@@ -180,6 +180,28 @@ test('Continue accepts independent measures and labels only the active primary u
   expect(receive([...measures, { ...measures[1], privateNote: 'not disclosed' }])).toEqual({ state: 'unavailable' });
 });
 
+test('a primary historical presentation labels a standalone session and never leaks a private extension', () => {
+  const row = page.subjects[1]!;
+  const active = { ...row.activeProgressSession!, unit: 'page', amount: '42', total: null };
+  const presentation = {
+    meaning: 'known',
+    unitLabel: '葉',
+    unitLabelLanguage: 'zh-Hant',
+    structure: 'unverified',
+    recording: { state: 'unavailable' },
+  };
+  const receive = (value: unknown) =>
+    presentContinuePage({
+      subjects: [{ ...row, activeProgressSession: { ...active, presentation: value } }],
+      next: null,
+    });
+  expect(receive(presentation)).toMatchObject({
+    state: 'loaded',
+    entries: [{ progress: { sessionId: active.id, amount: '42', unitLabel: '葉', unitLabelLanguage: 'zh-Hant' } }],
+  });
+  expect(receive({ ...presentation, privateNote: 'not disclosed' })).toEqual({ state: 'unavailable' });
+});
+
 test('real Continue retains FULL order, historical decimals, literal zero, original session links and opaque navigation without render/focus reads', async () => {
   const calls: Request[] = [];
   const kernel = createKernelClient('https://kernel.example.test', {

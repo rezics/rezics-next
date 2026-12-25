@@ -210,6 +210,12 @@ different versions, languages and positions. A session card opens its own record
 remains reachable even when Continue has no active works. For a multi-measure session the card uses the primary
 unit's supplied meaning and leaves the other measures in the record.
 
+Pass the page language through the private read and refresh. FULL Continue, the ordered shelf and the
+Progress record select labels and count forms from the same saved release. A reader may see an older
+name or another language if their language was missing in that release. Keep that exact label with
+its own count forms. Missing meaning stays unknown, even for a familiar unit ID. Home uses the same
+Continue presentation. None of these labels grant recording permission.
+
 Continue keeps chapter paging independent of active works, replacing at most 20 native
 checkpoint rows with at most eight accepted predecessor cursors. Books paging never changes the Entry cursor,
 URL, persistent storage or QueryClient page cache. Retry repeats the failed cursor. Refresh rereads the
