@@ -1,3 +1,4 @@
+export { builtinCollectionId } from './builtin-identity.ts';
 /** Library-owned discovery producer entry. Search adapts these ports without taking Collection authority. */
 export type { FollowDiscovery } from './follow-discovery.ts';
 export {

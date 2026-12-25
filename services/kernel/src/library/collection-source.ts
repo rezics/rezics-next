@@ -21,7 +21,7 @@ import {
 } from './collection-source-work-native.ts';
 
 import { peekLibraryDomain, requireLibraryPresentation } from './domain-binding.ts';
-import { builtinCollectionId, type BuiltinCollectionKey } from './builtin-identity.ts';
+import { builtinCollectionId, type DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
 import type { LibrarySemanticObservationCapability } from './contract/semantic-observation.ts';
 import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';
@@ -145,7 +145,7 @@ function isCurrentLogicalBuiltin(metadata: NativeCollectionMetadata, actor: Acto
     metadata.curatorAccountId !== actor.accountId
   )
     return false;
-  let key: BuiltinCollectionKey;
+  let key: DynamicBuiltinCollectionKey;
   switch (metadata.builtinKind) {
     case 'everything':
       key = { kind: 'everything' };

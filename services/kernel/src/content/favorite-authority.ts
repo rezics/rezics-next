@@ -3,6 +3,7 @@ import { GrantDeniedError } from '../access/contract/errors.ts';
 import { principalCommandIdentity, type CommandAuthorization } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import type { ResourceReader } from '../resource/reader.ts';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { accessCheck, admitGroup, readAccount, resourceAuthorization } from './access-port.ts';
@@ -15,21 +16,10 @@ export const FAVORITE_MANAGE = 'content_favorite:manage';
 export const FAVORITE_COMMAND = 'content.favorite.change';
 export const FAVORITE_CHANGED_EVENT = 'com.rezics.content.favorite.changed.v1';
 
-export type FavoritePageKey = FavoriteLibraryKey | { resourceKind: 'conversation'; resourceId: string };
-export type FavoriteLibraryKey = { resourceKind: 'subject' | 'realm' | 'zone' | 'collection'; resourceId: string };
 export type FavoriteDependencies = ContentReadDependencies & {
   readonly routeKey: Uint8Array;
-  readonly favoriteDestination?: (
-    actor: Actor,
-    collectionId: string,
-    deadline: number,
-  ) => Promise<{ id: string; title: string } | null>;
-  /** Positional, bounded disclosure from the native page owners. No submitted label or URL is stored. */
-  readonly favoritePages?: (
-    actor: Actor,
-    keys: readonly FavoriteLibraryKey[],
-    deadline: number,
-  ) => Promise<({ title: string | null } | null)[]>;
+  readonly readResources: ResourceReader;
+  readonly favoriteCollectionId: (accountId: string) => string;
 };
 
 export function favoriteOwner(actor: Actor) {

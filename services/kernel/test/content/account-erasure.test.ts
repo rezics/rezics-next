@@ -314,9 +314,9 @@ test('Content erasure purges the deleted account’s private favorite and leaves
   }
 
   const path = '/v1/contentFavorites';
-  const target = { threadId: thread.id };
-  const saved = await f.call<{ id: string }>(person, 'PUT', `${path}/target`, target);
-  const kept = await f.call<{ id: string }>(survivor, 'PUT', `${path}/target`, target);
+  const target = { family: 'thread', id: thread.id };
+  const saved = await f.call<{ id: string }>(person, 'PUT', `${path}/target`, { target });
+  const kept = await f.call<{ id: string }>(survivor, 'PUT', `${path}/target`, { target });
   await f.call(person, 'PATCH', `${path}/${saved.id}`, { note: 'Private note to erase', expectedNote: null });
   await f.call(survivor, 'PATCH', `${path}/${kept.id}`, { note: 'Private note to retain', expectedNote: null });
 
@@ -335,7 +335,7 @@ test('Content erasure purges the deleted account’s private favorite and leaves
   expect(await ownedRows(person)).toEqual([]);
   expect(await ownedRows(survivor)).toEqual([{ id: kept.id, note: 'Private note to retain' }]);
   expect(await f.call(survivor, 'GET', path)).toMatchObject({
-    entries: [{ id: kept.id, note: 'Private note to retain', target: { threadId: thread.id } }],
+    entries: [{ id: kept.id, note: 'Private note to retain', target }],
   });
 });
 

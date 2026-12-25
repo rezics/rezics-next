@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { favoritePageQuery } from '../../src/content/favorites.ts';
+import type { CollectionTarget } from '@rezics/operations/resource';
+import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
+import { favoritePageQuery, type FavoriteEntry } from '../../src/content/favorites.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { checkStatement } from '../support/partition-binding.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
@@ -11,15 +13,7 @@ const favorites = '/v1/contentFavorites';
 const favoriteGate = 'gate:content_favorites';
 const exposurePath = '/v1/platform/exposure';
 
-type FavoriteEntry = {
-  id: string;
-  audience: 'public' | 'private';
-  note: string | null;
-  createdAt: string;
-  updatedAt: string;
-  target: { threadId: string; postId: string | null; title: string | null } | null;
-};
-type FavoritePage = { entries: FavoriteEntry[]; nextCursor: string | null };
+type FavoritePage = { collectionId: string; entries: FavoriteEntry[]; nextCursor: string | null };
 
 test('native private favorites preserve the owner’s notes and order through current Content revocation', async () => {
   const fixture = await replyNoticeFixture();
@@ -27,8 +21,8 @@ test('native private favorites preserve the owner’s notes and order through cu
     const { actor: owner, principal: peer, recipient: author, grant } = fixture.accounts;
     const { call } = fixture;
     const get = (actor: string | null, path = favorites) => call(actor, 'GET', path);
-    const save = (actor: string, body: { threadId: string; postId?: string }, key?: string) =>
-      call(actor, 'PUT', `${favorites}/target`, body, key);
+    const save = (actor: string, target: CollectionTarget, key?: string) =>
+      call(actor, 'PUT', `${favorites}/target`, { target }, key);
     const change = (
       actor: string,
       id: string,
@@ -41,10 +35,11 @@ test('native private favorites preserve the owner’s notes and order through cu
       const response = await get(actor, favorites + query);
       expect(response.status, JSON.stringify(response.value)).toBe(200);
       expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(response.value.collectionId).toBe(builtinCollectionId(actor, { kind: 'favorites' }));
       return response.value;
     };
     const states = (actor: string, threadId: string, postId: string) =>
-      get(actor, `${favorites}/states?threadId=${threadId}&postIds=${postId}`);
+      get(actor, `${favorites}/states?family=thread&id=${threadId}&postIds=${postId}`);
 
     await grant(owner, 'gate:any', PLATFORM_RESOURCE);
     expect(await get(null)).toMatchObject({ status: 403, value: { code: 'platform_closed' } });
@@ -66,63 +61,63 @@ test('native private favorites preserve the owner’s notes and order through cu
         'content_favorite.remove',
       ]),
     );
-    expect(await page(owner)).toEqual({ entries: [], nextCursor: null });
+    const empty = await page(owner);
+    expect(empty.entries).toEqual([]);
+    expect(empty.nextCursor).toBeNull();
 
-    const resource = { resourceKind: 'realm', resourceId: fixture.placeId };
+    const resource = { family: 'realm', id: fixture.placeId } as const;
     const state = (actor: string) => get(actor, favorites + '/states?' + new URLSearchParams(resource));
     await grant(owner, 'realm:read', { route: routeOf(fixture.placeId)!, id: fixture.placeId });
-    const saved = await call(owner, 'PUT', favorites + '/target', resource);
+    const saved = await save(owner, resource);
     expect(saved.status).toBe(200);
-    expect(await call(owner, 'PUT', favorites + '/target', resource)).toMatchObject({
-      status: 200,
-      value: saved.value,
+    expect(await save(owner, resource)).toMatchObject({ status: 200, value: saved.value });
+    expect((await state(owner)).value).toEqual({
+      available: true,
+      favorite: { id: saved.value.id, audience: 'private' },
+      posts: [],
     });
-    expect(await state(owner)).toMatchObject({ value: { resource: { ...resource, favoriteId: saved.value.id } } });
-    expect((await page(owner)).entries).toMatchObject([{ target: resource }]);
-
-    await grant(owner, 'gate:collections', PLATFORM_RESOURCE);
-    const create = async (title: string) => {
-      const response = await call(owner, 'POST', '/v1/collections', {
-        title,
-        description: 'Reference links',
-        visibility: 'private',
-      });
-      expect(response.status).toBe(201);
-      return response.value.collection.id as string;
-    };
-    const reading = await create('Reading');
-    const reference = await create('Reference');
-    const linked = { resourceKind: 'collection', resourceId: reference, collectionId: reading };
-    const inReading = '?collectionId=' + reading;
-    const inReference = '?collectionId=' + reference;
-    const inside = await call(owner, 'PUT', favorites + '/target', { ...resource, collectionId: reference });
-    expect(inside.status).toBe(200);
-    expect(inside.value.id).not.toBe(saved.value.id);
-    const link = await call(owner, 'PUT', favorites + '/target', linked);
-    expect(link.status).toBe(200);
-    expect((await call(owner, 'PUT', favorites + '/target', linked)).value).toEqual(link.value);
-    expect((await call(owner, 'PUT', favorites + '/target', { ...linked, collectionId: reference })).status).toBe(400);
-    expect((await get(peer, favorites + inReading)).status).toBe(404);
-    expect(await page(owner, inReading)).toMatchObject({
-      collectionId: reading,
-      entries: [
-        { id: link.value.id, target: { resourceKind: 'collection', resourceId: reference, title: 'Reference' } },
-      ],
-    });
-    expect((await get(owner, favorites + '/states?' + new URLSearchParams(linked))).value).toMatchObject({
-      collectionId: reading,
-      resource: { resourceKind: 'collection', resourceId: reference, favoriteId: link.value.id },
-    });
-    // No traversal into Reference. Removing the direct edge leaves both other locations intact.
-    expect((await remove(owner, link.value.id)).status).toBe(200);
-    expect((await page(owner, inReading)).entries).toEqual([]);
-    expect((await page(owner, inReference)).entries).toMatchObject([{ id: inside.value.id, target: resource }]);
-    expect((await page(owner)).entries).toMatchObject([{ id: saved.value.id, target: resource }]);
-    expect((await remove(owner, inside.value.id)).status).toBe(200);
-    expect((await page(peer)).entries).toEqual([]);
-    expect((await call(owner, 'PUT', favorites + '/target', { ...resource, threadId: fixture.placeId })).status).toBe(
+    expect((await page(owner)).entries).toMatchObject([{ target: resource, subjectId: null }]);
+    expect((await save(owner, { family: 'collection', id: empty.collectionId })).status).toBe(400);
+    expect((await call(owner, 'PUT', favorites + '/target', { target: resource, audience: 'public' })).status).toBe(
       400,
     );
+
+    await grant(owner, 'gate:collections', PLATFORM_RESOURCE);
+    await grant(peer, 'gate:collections', PLATFORM_RESOURCE);
+    const builtinMembers = '/v1/collections/' + empty.collectionId + '/members';
+    expect(await get(owner, builtinMembers)).toMatchObject({
+      status: 200,
+      value: { members: [{ id: saved.value.id, target: resource }], next: null },
+    });
+    expect((await get(peer, builtinMembers)).status).toBe(404);
+    const reference = await call(owner, 'POST', '/v1/collections', {
+      title: 'Reference',
+      description: 'Reading list',
+      visibility: 'private',
+    });
+    expect(reference.status).toBe(201);
+    const collectionId = reference.value.collection.id;
+    expect((await call(owner, 'PUT', favorites + '/target', { target: resource, collectionId })).status).toBe(400);
+    const linked = { family: 'collection', id: collectionId } as const;
+    const link = await save(owner, linked);
+    expect(link.status).toBe(200);
+    expect((await page(owner)).entries).toMatchObject([
+      { id: link.value.id, target: linked, resource: { ...linked, title: 'Reference' } },
+      { id: saved.value.id, target: resource },
+    ]);
+    expect((await remove(owner, link.value.id)).status).toBe(200);
+
+    // A curator can place a saved resource twice. Unsave leaves both placements and captions intact.
+    const members = '/v1/collections/' + collectionId + '/members';
+    const place = (note: string) =>
+      call(owner, 'POST', members, { target: resource, expectedVisibility: 'private', note });
+    const opening = await place('Introduction');
+    const closing = await place('Revisit');
+    expect(opening.status).toBe(201);
+    expect(closing.status).toBe(201);
+    expect(new Set([opening.value.member.id, closing.value.member.id, saved.value.id]).size).toBe(3);
+    expect((await page(owner)).entries).toMatchObject([{ id: saved.value.id, target: resource }]);
+
     // The public locator is opaque. A private draft and a withdrawn publication never open in Favorites.
     const draftBase = '/v1/accounts/' + author + '/conversations';
     const draft = await call(author, 'POST', draftBase, {
@@ -135,8 +130,7 @@ test('native private favorites preserve the owner’s notes and order through cu
     });
     expect(draft.status, JSON.stringify(draft.value)).toBe(200);
     const draftPath = draftBase + '/' + draft.value.id;
-    const saveConversation = (resourceId: string) =>
-      call(owner, 'PUT', favorites + '/target', { resourceKind: 'conversation', resourceId });
+    const saveConversation = (id: string) => save(owner, { family: 'conversation', id });
     expect((await saveConversation(draft.value.id)).status).toBe(404);
     async function publish(title: string, expectedPublicationId: string | null) {
       const input = {
@@ -155,16 +149,16 @@ test('native private favorites preserve the owner’s notes and order through cu
       return receipt.value;
     }
     const published = await publish('Reading notes', null);
-    const target = { resourceKind: 'conversation', resourceId: published.publicId };
+    const target = { family: 'conversation', id: published.publicId } as const;
     const conversationState = () => get(owner, favorites + '/states?' + new URLSearchParams(target));
     const bookmark = await saveConversation(published.publicId);
     expect(bookmark.status, JSON.stringify(bookmark.value)).toBe(200);
     expect(await conversationState()).toMatchObject({
       status: 200,
-      value: { resource: { ...target, favoriteId: bookmark.value.id } },
+      value: { favorite: { id: bookmark.value.id, audience: 'private' } },
     });
     expect((await page(owner)).entries).toMatchObject([
-      { id: bookmark.value.id, target: { ...target, title: 'Reading notes' } },
+      { id: bookmark.value.id, target, resource: { ...target, title: 'Reading notes' } },
       { id: saved.value.id, target: resource },
     ]);
     expect((await change(owner, bookmark.value.id, { note: 'Revisit', expectedNote: null })).status).toBe(200);
@@ -174,55 +168,18 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await get(null, shared)).value).toEqual({ entries: [], next: null });
     expect((await share(peer, 'public')).status).toBe(404);
     expect((await share(owner, 'public')).status).toBe(200);
-    // Duplicate saves preserve a deliberate audience. The public projection has no note, ID or location.
-    expect((await call(owner, 'PUT', favorites + '/target', { ...target, audience: 'private' })).value).toEqual(
-      bookmark.value,
-    );
-    expect((await get(null, shared)).value).toEqual({
-      entries: [{ target: { ...target, title: 'Reading notes' } }],
-      next: null,
-    });
-    // The same public source in a private Collection has a distinct record. Only the owner learns where.
-    const second = await call(owner, 'PUT', favorites + '/target', {
-      ...target,
-      collectionId: reference,
-      audience: 'public',
-    });
-    expect(second.status).toBe(200);
-    expect((await get(owner, favorites + '/records?audience=public')).value.entries).toMatchObject([
-      { id: second.value.id, destination: { kind: 'collection', id: reference, title: 'Reference' } },
-      { id: bookmark.value.id, destination: { kind: 'favorites' } },
-    ]);
-    const copies = () => get(owner, favorites + '/states?' + new URLSearchParams({ ...target, copies: 'first' }));
-    expect((await copies()).value.copies).toEqual({
-      selected: { id: bookmark.value.id, audience: 'public' },
-      entries: [
-        {
-          id: second.value.id,
-          audience: 'public',
-          destination: { kind: 'collection', id: reference, title: 'Reference' },
-        },
-        { id: bookmark.value.id, audience: 'public', destination: { kind: 'favorites' } },
-      ],
-      next: null,
-    });
+    // A fresh repeated save must keep the explicit audience, original identity and private note.
+    expect((await save(owner, target)).value).toEqual(bookmark.value);
     const publicEntry = { target: { ...target, title: 'Reading notes' } };
-    expect((await get(owner, shared)).value.entries).toEqual([publicEntry, publicEntry]);
-    expect((await page(owner)).entries[0]).toMatchObject({ id: bookmark.value.id, audience: 'public' });
-    expect((await page(owner, inReference)).entries[0]).toMatchObject({ id: second.value.id, audience: 'public' });
-    const revision = (await get(owner, '/v1/collections/' + reference)).value.collection.revision;
-    expect((await call(owner, 'DELETE', '/v1/collections/' + reference + '?revision=' + revision)).status).toBe(204);
-    expect((await get(owner, favorites + '/records?audience=public')).value.entries[0]).toMatchObject({
-      id: second.value.id,
-      destination: null,
+    expect((await get(null, shared)).value).toEqual({ entries: [publicEntry], next: null });
+    expect((await page(owner)).entries[0]).toMatchObject({
+      id: bookmark.value.id,
+      audience: 'public',
+      note: 'Revisit',
     });
-    expect((await call(owner, 'PATCH', favorites + '/' + second.value.id, { audience: 'private' })).status).toBe(200);
-    expect((await copies()).value.copies.entries).toMatchObject([
-      { id: second.value.id, audience: 'private', destination: null },
-      { id: bookmark.value.id, audience: 'public' },
+    expect((await get(owner, favorites + '/records?audience=public')).value.entries).toEqual([
+      { id: bookmark.value.id, audience: 'public', savedAt: expect.any(String), ...publicEntry },
     ]);
-    expect((await get(null, shared)).value.entries).toEqual([publicEntry]);
-    expect((await remove(owner, second.value.id)).status).toBe(200);
     expect((await get(owner, favorites + '/records?audience=private')).value.entries).toMatchObject([
       { id: saved.value.id, audience: 'private', target: resource },
     ]);
@@ -239,32 +196,48 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await share(owner, 'public')).status).toBe(200);
     const replacement = await publish('Second reading', published.publicationId);
     expect(replacement.publicId).toBe(published.publicId);
-    expect((await page(owner)).entries[0]).toMatchObject({ target: { ...target, title: 'Second reading' } });
+    expect((await page(owner)).entries[0]).toMatchObject({ resource: { ...target, title: 'Second reading' } });
     expect(
       (await call(author, 'POST', draftPath + '/withdraw', { expectedPublicationId: replacement.publicationId }))
         .status,
     ).toBe(200);
     expect((await page(owner)).entries[0]).toMatchObject({ id: bookmark.value.id, note: 'Revisit', target: null });
-    expect((await conversationState()).value.resource).toBeUndefined();
-    expect((await copies()).value.copies).toBeUndefined();
+    expect((await conversationState()).value).toEqual({ available: false, favorite: null, posts: [] });
     expect((await get(null, shared)).value).toEqual({ entries: [], next: null });
+    expect((await share(owner, 'private')).status).toBe(200);
+    expect((await share(owner, 'public')).status).toBe(404);
     expect((await saveConversation(published.publicId)).status).toBe(404);
     expect((await remove(owner, bookmark.value.id)).status).toBe(200);
 
     expect((await remove(owner, saved.value.id)).status).toBe(200);
-    expect(await state(owner)).toMatchObject({ value: { resource: { ...resource, favoriteId: null } } });
+    expect((await state(owner)).value).toEqual({ available: true, favorite: null, posts: [] });
+    expect(await page(owner)).toEqual(empty);
+    const items = (await get(owner, members)).value.members;
+    expect(items).toHaveLength(2);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: opening.value.member.id, target: resource, note: 'Introduction' }),
+        expect.objectContaining({ id: closing.value.member.id, target: resource, note: 'Revisit' }),
+      ]),
+    );
 
     const thread = await fixture.thread();
     const reply = await fixture.post(thread.id, author, thread.firstPost.id);
-    const unrelated = await fixture.thread();
-    const threadTarget = { threadId: thread.id };
-    const replyTarget = { threadId: thread.id, postId: reply.id };
+    const threadTarget = { family: 'thread', id: thread.id } as const;
+    const replyTarget = { family: 'post', id: reply.id } as const;
+    const replySummary = { ...replyTarget, threadId: thread.id, title: 'Reply notices' };
     const threadPath = `/v1/threads/${thread.id}`;
     const postPath = `/v1/posts/${reply.id}`;
     expect((await get(owner, threadPath)).status).toBe(200);
     const source = await get(owner, postPath);
     expect(source.status).toBe(200);
-    expect((await save(owner, { threadId: unrelated.id, postId: reply.id })).status).toBe(404);
+    expect(
+      (
+        await call(owner, 'PUT', favorites + '/target', {
+          target: { ...replyTarget, threadId: newId(routeOf(thread.id)!) },
+        })
+      ).status,
+    ).toBe(400);
 
     const replySaved = await save(owner, replyTarget);
     expect(replySaved).toMatchObject({ status: 200, value: { id: expect.any(String) } });
@@ -282,28 +255,25 @@ test('native private favorites preserve the owner’s notes and order through cu
       status: 200,
       value: {
         available: true,
-        threadId: thread.id,
-        threadFavoriteId: discussionId,
-        posts: [{ postId: reply.id, favoriteId: replyId }],
+        favorite: { id: discussionId, audience: 'private' },
+        posts: [{ postId: reply.id, favoriteId: replyId, audience: 'private' }],
       },
     });
-    const replyCopies = () =>
-      get(owner, favorites + '/states?copies=first&threadId=' + thread.id + '&postIds=' + reply.id);
-    expect((await replyCopies()).value.copies).toEqual({
-      selected: { id: replyId, audience: 'private' },
-      entries: [{ id: replyId, audience: 'private', destination: { kind: 'favorites' } }],
-      next: null,
+    const replyState = () => get(owner, favorites + '/states?' + new URLSearchParams(replyTarget));
+    expect((await replyState()).value).toEqual({
+      available: true,
+      favorite: { id: replyId, audience: 'private' },
+      posts: [],
     });
     expect(await states(peer, thread.id, reply.id)).toMatchObject({
       status: 200,
       value: {
         available: true,
-        threadId: thread.id,
-        threadFavoriteId: null,
+        favorite: null,
         posts: [],
       },
     });
-    expect(await page(peer)).toEqual({ entries: [], nextCursor: null });
+    expect((await page(peer)).entries).toEqual([]);
     const absentId = newId(routeOf(peer)!);
     const foreign = await change(peer, replyId, { note: 'Foreign change', expectedNote: null });
     const absent = await change(peer, absentId, { note: 'Foreign change', expectedNote: null });
@@ -338,11 +308,11 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await get(owner, favorites + '/records?audience=public')).value.entries).toMatchObject([
       {
         id: replyId,
-        target: { ...replyTarget, post: { authorId: author, createdAt: source.value.post.createdAt, isReply: true } },
+        target: { ...replySummary, post: { authorId: author, createdAt: source.value.post.createdAt, isReply: true } },
       },
     ]);
     // Visiting one's own public links must still omit the private note and owner-only Post metadata.
-    expect((await get(owner, shared)).value.entries).toEqual([{ target: { ...replyTarget, title: 'Reply notices' } }]);
+    expect((await get(owner, shared)).value.entries).toEqual([{ target: replySummary }]);
     expect((await publishReply('private')).status).toBe(200);
     // Both saves display in one millisecond. The date cursor must retain their distinct microseconds,
     // while the later move still controls the independent manual rank.
@@ -359,11 +329,12 @@ test('native private favorites preserve the owner’s notes and order through cu
         id: replyId,
         audience: 'private',
         note,
-        createdAt: expect.any(String),
+        addedAt: expect.any(String),
         updatedAt: expect.any(String),
-        target: {
-          ...replyTarget,
-          title: 'Reply notices',
+        target: replyTarget,
+        subjectId: null,
+        resource: {
+          ...replySummary,
           post: { authorId: author, createdAt: source.value.post.createdAt, isReply: true },
         },
       },
@@ -376,7 +347,7 @@ test('native private favorites preserve the owner’s notes and order through cu
       value: { code: 'invalid_cursor' },
     });
     expect(next.entries).toMatchObject([
-      { id: discussionId, note: null, target: { ...threadTarget, postId: null, title: 'Reply notices' } },
+      { id: discussionId, note: null, target: threadTarget, resource: { ...threadTarget, title: 'Reply notices' } },
     ]);
     expect(next.nextCursor).toBeNull();
     const [replyFavorite] = first.entries;
@@ -388,7 +359,11 @@ test('native private favorites preserve the owner’s notes and order through cu
       expect(start.entries).toEqual([sort === 'oldest' ? replyFavorite : threadFavorite]);
       expect(start.nextCursor).toBeString();
       const end = await page(owner, `${query}&cursor=${encodeURIComponent(start.nextCursor!)}`);
-      expect(end).toEqual({ entries: [sort === 'oldest' ? threadFavorite : replyFavorite], nextCursor: null });
+      expect(end).toEqual({
+        collectionId: empty.collectionId,
+        entries: [sort === 'oldest' ? threadFavorite : replyFavorite],
+        nextCursor: null,
+      });
     }
     for (const sort of ['manual', 'oldest', 'newest'] as const) {
       const statement = favoritePageQuery(sort, { at: '2000-01-01 00:00:00.000123Z', id: replyId }, 1);
@@ -408,11 +383,11 @@ test('native private favorites preserve the owner’s notes and order through cu
     await seedResourceDenial(fixture.db.pool, routeOf(reply.id)!, reply.id, owner, ['post:read']);
     expect((await secondDevice(postPath)).status).toBe(404);
     expect((await secondDevice(threadPath)).status).toBe(200);
-    expect((await page(owner)).entries).toEqual([{ ...replyFavorite, target: null }, threadFavorite]);
-    expect((await replyCopies()).value.copies).toBeUndefined();
+    expect((await page(owner)).entries).toEqual([{ ...replyFavorite, target: null, resource: null }, threadFavorite]);
+    expect((await replyState()).value).toEqual({ available: false, favorite: null, posts: [] });
     expect(await states(owner, thread.id, reply.id)).toMatchObject({
       status: 200,
-      value: { threadId: thread.id, threadFavoriteId: discussionId, posts: [] },
+      value: { favorite: { id: discussionId }, posts: [] },
     });
 
     const restorePostRead = (postId: string) =>
@@ -430,8 +405,8 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await secondDevice(threadPath)).status).toBe(404);
     expect((await secondDevice(postPath)).status).toBe(404);
     expect((await page(owner)).entries).toEqual([
-      { ...replyFavorite, target: null },
-      { ...threadFavorite, target: null },
+      { ...replyFavorite, target: null, resource: null },
+      { ...threadFavorite, target: null, resource: null },
     ]);
     expect((await save(owner, threadTarget)).status).toBe(404);
     expect((await save(owner, replyTarget)).status).toBe(404);
@@ -444,8 +419,8 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await get(author, threadPath)).status).toBe(200);
     const redacted = await page(owner);
     expect(redacted.entries).toEqual([
-      { ...replyFavorite, target: null },
-      { ...threadFavorite, target: null },
+      { ...replyFavorite, target: null, resource: null },
+      { ...threadFavorite, target: null, resource: null },
     ]);
     for (const secret of [thread.id, reply.id, 'Reply notices']) {
       expect(JSON.stringify(redacted)).not.toContain(secret);
@@ -454,13 +429,13 @@ test('native private favorites preserve the owner’s notes and order through cu
     const unknownPost = newId(routeOf(reply.id)!);
     const hiddenState = await states(peer, thread.id, reply.id);
     expect(hiddenState.value).toEqual((await states(peer, unknownThread, unknownPost)).value);
-    expect(hiddenState.value).toEqual({ available: true, threadId: null, threadFavoriteId: null, posts: [] });
+    expect(hiddenState.value).toEqual({ available: false, favorite: null, posts: [] });
     const hiddenSave = await save(peer, replyTarget);
-    const absentSave = await save(peer, { threadId: unknownThread, postId: unknownPost });
+    const absentSave = await save(peer, { family: 'post', id: unknownPost });
     expect(hiddenSave).toMatchObject({ status: 404, value: { code: 'not_found' } });
     expect(absentSave).toMatchObject({ status: hiddenSave.status, value: { code: hiddenSave.value.code } });
     expect((await save(owner, threadTarget, saveKey)).status).toBe(404);
-    expect(await page(peer)).toEqual({ entries: [], nextCursor: null });
+    expect((await page(peer)).entries).toEqual([]);
 
     expect((await change(owner, replyId, { note: 'Updated after loss of access', expectedNote: note })).status).toBe(
       200,
@@ -480,7 +455,7 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
     expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
     expect(await remove(owner, replyId)).toMatchObject({ status: 200, value: {} });
-    expect((await page(owner)).entries).toEqual([{ ...threadFavorite, target: null }]);
+    expect((await page(owner)).entries).toEqual([{ ...threadFavorite, target: null, resource: null }]);
   } finally {
     await fixture.close();
   }

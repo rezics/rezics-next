@@ -13,12 +13,13 @@ import { knowledgeCollaborationRoutes } from './knowledge-collaboration-routes.t
 import { revisionDisclosureRoutes } from './revision-disclosure-routes.ts';
 import { communityPollDirectoryRoutes } from './community-poll-directory-routes.ts';
 import { NATIVE_CONTENT_ACTIONS } from './actions.ts';
+import type { FavoriteDependencies } from './favorite-authority.ts';
 import { favoriteRoutes } from './favorite-routes.ts';
 
 /** Explicit operands for Content's HTTP surface. The trusted kernel composition constructs each object; no
  * route reads the environment, the network, a UUID source or a clock by itself. */
 export type ContentHttpDependencies = Readonly<{
-  content: ContentDependencies;
+  content: ContentDependencies & FavoriteDependencies;
   notice: NoticeDependencies;
   media: MediaDependencies;
 }>;

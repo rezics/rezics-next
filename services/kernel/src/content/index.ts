@@ -143,3 +143,5 @@ export type {
   KnowledgeDiscoveryCurrent,
   KnowledgeDiscoverySource,
 } from './knowledge-discovery.ts';
+
+export { listFavorites } from './favorites.ts';

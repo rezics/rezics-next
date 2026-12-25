@@ -22,9 +22,9 @@ publication places, threads, posts, media and Realms.
   Realm or Global publication authority governs each discussion. Each place owns its discussion and review publication
   policies, moderation queues, pin order, posting interval and opening watches.
   [Subject discussions and retirement acceptance](../../services/kernel/src/content/README.md#realm-subject-discussion)
-- People with an explicit platform grant save a discussion or post from its ordinary page, edit a private note,
-  change its order, remove it, and open the current source from another signed-in device. Source revocation keeps
-  the owner's record and withholds source metadata. [Private Content favorites](../../services/kernel/src/content/private-favorites.md)
+- People with an explicit platform grant save a resource once in their private Favorites Collection. They can edit
+  a note, reorder a save or share its target, and open it on another signed-in device. Unsave leaves curated
+  placements intact. Source withdrawal hides the target and preserves the owner's note. [Favorites](../../services/kernel/src/content/private-favorites.md)
   owns the rollout, disclosure and account-erasure contract.
 - Writers publish [interactive maps](../../apps/web/src/threads/subject-boards/maps.md) with a Post. Readers can locate a Subject on the drawing or in the list, control spoilers and follow current links from an admitted revision.
 - Authors and Realm managers publish [world atlases](../atlas.md) that connect exact map revisions.

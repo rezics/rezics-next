@@ -1,9 +1,11 @@
 import { derivedId, routeOf } from '../route/route.ts';
 
-export type BuiltinCollectionKey =
+export type DynamicBuiltinCollectionKey =
   | Readonly<{ kind: 'everything' }>
   | Readonly<{ kind: 'liked' }>
   | Readonly<{ kind: 'state'; profileId: string; stateSetId: string; stateId: string }>;
+
+export type BuiltinCollectionKey = DynamicBuiltinCollectionKey | Readonly<{ kind: 'favorites' }>;
 
 function assertMetadataId(value: unknown): asserts value is string {
   // Require the absolute end of input, including rejecting a trailing newline.
@@ -18,9 +20,9 @@ export function builtinCollectionId(ownerAccountId: string, key: BuiltinCollecti
 
   switch (key.kind) {
     case 'everything':
-      return derivedId(ownerAccountId, JSON.stringify(['library.collection.builtin', 1, 'everything']), route);
     case 'liked':
-      return derivedId(ownerAccountId, JSON.stringify(['library.collection.builtin', 1, 'liked']), route);
+    case 'favorites':
+      return derivedId(ownerAccountId, JSON.stringify(['library.collection.builtin', 1, key.kind]), route);
     case 'state': {
       const { profileId, stateSetId, stateId } = key;
       assertMetadataId(profileId);

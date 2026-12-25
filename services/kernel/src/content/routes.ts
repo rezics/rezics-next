@@ -1,3 +1,4 @@
+import type { ResourceReader } from '../resource/reader.ts';
 import { reserveIngressBody } from '../http/body.ts';
 import type { BookReviewStarBand } from '@rezics/composition';
 import { memoizedValue } from '../memoized.ts';
@@ -197,6 +198,7 @@ export type Dependencies = ContentCommandDependencies &
   ContentRuntime &
   Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> &
   Readonly<{
+    readResources?: ResourceReader;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
     now: () => number;
     id: () => string;

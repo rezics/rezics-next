@@ -14,7 +14,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { activeRelease } from '../semantic/definitions.ts';
-import { builtinCollectionId, type BuiltinCollectionKey } from './builtin-identity.ts';
+import { builtinCollectionId, type DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 import { createBuiltinRuntime } from './builtin-runtime.ts';
 import { readBuiltinStateReference } from './builtin-reference-store.ts';
 import type { CollectionChanges } from './collection-model.ts';
@@ -23,7 +23,7 @@ import { enterShelfWrite } from './shelf-counter-owner.ts';
 import { createShelfCounters } from './shelf-counters.ts';
 
 type Client = Pick<PoolClient, 'query'>;
-type Key = Exclude<BuiltinCollectionKey, { kind: 'liked' }>;
+type Key = Exclude<DynamicBuiltinCollectionKey, { kind: 'liked' }>;
 export type BuiltinPublicationRule = Readonly<{ key: Key; rule: SavedCollectionRule }>;
 export type BuiltinMaterialization = Readonly<{
   key: Key;
