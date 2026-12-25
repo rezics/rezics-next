@@ -150,7 +150,7 @@ export function FollowingInspection({
     >
       <header className="space-y-4">
         <div className="flex min-w-0 items-start gap-4">
-          {followingVisual(follow.target, true)}
+          {followingVisual(follow, true)}
           <div className="min-w-0 flex-1 space-y-2">
             <h2
               ref={heading}

@@ -4771,6 +4771,7 @@
   "following_reading_refresh": "Refresh this page",
   "following_reading_remove_meaning": "Removing this follow does not leave a community, delete a Library entry or change thread watches.",
   "following_reading_retired": "This community can no longer be viewed here. Your follow is kept.",
+  "following_reading_return_missing": "The item you opened is no longer on this page.",
   "following_reading_return_preparing": "Updating this page before opening the next one…",
   "following_reading_subject_id": "Followed Subject ID",
   "following_reading_unavailable": "This community’s identity could not be loaded. Try again when you are ready.",

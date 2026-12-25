@@ -50,8 +50,8 @@ export function FollowingPageTools({
   const sortable = total > 1;
   if (inHeader && !sortable && !view.query && view.order === 'original') return null;
   return (
-    <div className={inHeader ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : 'min-w-0 space-y-2'}>
-      <div className={inHeader ? 'order-last ms-auto min-w-0' : 'flex min-w-0 flex-wrap items-center gap-2'}>
+    <div className={inHeader ? 'contents' : 'min-w-0 basis-full space-y-2 pb-2'}>
+      <div className={inHeader ? 'ms-auto min-w-0 max-w-[45%]' : 'flex min-w-0 flex-wrap items-center gap-2'}>
         {!inHeader && (
           <Input
             ref={input}
@@ -83,7 +83,7 @@ export function FollowingPageTools({
         )}
       </div>
       {view.query || view.order !== 'original' ? (
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-sm">
+        <div className="flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 text-sm">
           <p role="status" className="min-w-0 wrap-anywhere text-muted-foreground">
             {inHeader && view.query && <bdi className="me-2 wrap-anywhere font-medium">{view.query}</bdi>}
             {shown ? m.favorites_filter_count({ shown, total }) : m.thread_saved_discussions_no_matches()}

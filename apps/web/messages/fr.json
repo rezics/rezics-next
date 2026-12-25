@@ -4771,6 +4771,7 @@
   "following_reading_refresh": "Actualiser cette page",
   "following_reading_remove_meaning": "Ne plus suivre ne quitte pas la communauté, ne supprime pas d’entrée de bibliothèque et ne modifie pas la surveillance des fils.",
   "following_reading_retired": "Cette communauté ne peut plus être consultée ici. Votre suivi est conservé.",
+  "following_reading_return_missing": "L’élément que vous avez ouvert ne figure plus sur cette page.",
   "following_reading_return_preparing": "Mise à jour de cette page avant d’ouvrir la suivante…",
   "following_reading_subject_id": "Identifiant du sujet suivi",
   "following_reading_unavailable": "L’identité de cette communauté n’a pas pu être chargée. Réessayez lorsque vous êtes prêt.",

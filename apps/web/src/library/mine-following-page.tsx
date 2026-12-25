@@ -626,6 +626,7 @@ function MineFollowingPageState({
     focusAfterRefollow.current = null;
     if (id && document.activeElement === document.body) followingReturnTrigger(article.current, id)?.focus();
   }, [removedIds]);
+  const [missingReturn, setMissingReturn] = useState<string | null>(null);
   const [pageView, setPageView] = useState(originalPageView);
   const visible = useMemo(() => displayedFollows(prepared.rows, pageView, locale), [prepared, pageView, locale]);
   const displayed = visible.filter((row) => !removedIds.has(row.follow.targetId));
@@ -664,9 +665,10 @@ function MineFollowingPageState({
   const restoreFollowingFrontier = () => {
     const frontier = matchingReturn();
     if (!frontier) return reading.restoreFocus();
-    clearFollowingReturn();
     const trigger = followingReturnTrigger(article.current, frontier.targetId);
+    // Only the fresh list can tell us whether a missing row has moved off this page.
     if (!trigger) return;
+    clearFollowingReturn();
     trigger.focus();
     if (document.activeElement === trigger) returnFocus.current = { targetId: frontier.targetId, admission };
   };
@@ -693,7 +695,15 @@ function MineFollowingPageState({
     const trigger = followingReturnTrigger(article.current, targetId);
     // The shell can focus the persistent main region before the returning list has loaded.
     const active = document.activeElement;
-    if (trigger && (active === document.body || active === trigger.closest('main#main-content'))) {
+    if (!trigger) {
+      if (!prepared.byId.has(targetId)) {
+        setMissingReturn(changesVisit);
+        if (active === document.body || active === article.current?.closest('main#main-content'))
+          listHeading.current?.focus();
+      }
+      return;
+    }
+    if (active === document.body || active === trigger.closest('main#main-content')) {
       trigger.focus({ preventScroll: true });
       // Browser scroll restoration runs after popstate and can leave the control under the bottom bar.
       window.requestAnimationFrame(() => {
@@ -782,6 +792,9 @@ function MineFollowingPageState({
         <p role="status">{m.library_collections_cursor_reset()}</p>
       ) : null}
       {reading.suspended ? <p role="status">{m.following_reading_return_preparing()}</p> : null}
+      {missingReturn === changesVisit && !reading.suspended && !status && !addressRejected && !page.forbidden ? (
+        <p role="status">{m.following_reading_return_missing()}</p>
+      ) : null}
       {nextUnavailable && !addressRejected && !page.forbidden ? (
         <p role="status">{m.following_navigation_unavailable()}</p>
       ) : null}
@@ -841,20 +854,6 @@ function MineFollowingPageState({
   const directory =
     !addressRejected && !page.forbidden && (active.length || removed) ? (
       <>
-        {active.length > 0 && !status && !reading.suspended ? (
-          <FollowingPageTools
-            current={reading.current}
-            view={pageView}
-            shown={displayed.length}
-            total={active.length}
-            disabled={navigationDisabled}
-            change={(next) => {
-              if (!reading.current()) return;
-              if (next.query !== pageView.query) reading.close(false);
-              setPageView(next);
-            }}
-          />
-        ) : null}
         <ul
           className="min-w-0 list-none divide-y divide-border empty:hidden"
           aria-label={m.library_following_heading()}
@@ -1085,6 +1084,22 @@ function MineFollowingPageState({
       onMove={navigate}
       onRefresh={refreshAction}
       refreshDisabled={!!status || navigationDisabled}
+      tools={
+        !addressRejected && !page.forbidden && active.length > 0 && !status && !reading.suspended ? (
+          <FollowingPageTools
+            current={reading.current}
+            view={pageView}
+            shown={displayed.length}
+            total={!addressRejected && !page.forbidden && active.length}
+            disabled={navigationDisabled}
+            change={(next) => {
+              if (!reading.current()) return;
+              if (next.query !== pageView.query) reading.close(false);
+              setPageView(next);
+            }}
+          />
+        ) : null
+      }
       windowStatus={windowStatus}
       directory={
         <>

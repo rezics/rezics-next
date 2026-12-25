@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -30,6 +30,7 @@ export function FollowingReadingRow({
   controls: ReactNode;
 }) {
   const { follow, title, actionTitle, kind, destination } = row;
+  const kindId = useId();
   const collectionWithdrawn = destination?.kind === 'collection' && !canReadCollection;
   const href = suspended || collectionWithdrawn ? undefined : destination?.href;
   const admission = suspended
@@ -47,7 +48,7 @@ export function FollowingReadingRow({
       data-follow-target={follow.targetId || undefined}
       data-follow-target-type={follow.targetType}
       data-following-selected={selected || undefined}
-      className={`scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-1 sm:px-3 ${selected ? 'bg-muted/60' : ''}`}
+      className={`scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] items-center px-1 sm:px-3 focus-within:bg-muted/50 ${selected ? 'bg-muted/60' : ''}`}
       title={title.text}
       {...(actionTitle !== title.text ? { primaryLinkLabel: actionTitle } : {})}
       {...(title.lang ? { titleLang: title.lang } : {})}
@@ -56,11 +57,33 @@ export function FollowingReadingRow({
         if (event.target instanceof Element && event.target.closest('a'))
           followingDestinationClick(event, current, frontier);
       }}
-      visual={followingVisual(follow.target)}
+      visual={<div className="flex w-12 justify-center">{followingVisual(follow)}</div>}
       railPlacement="beside"
       metadata={
         <>
-          {row.handle ? <bdi className="wrap-anywhere">{row.handle}</bdi> : <span>{kind}</span>}
+          <Button
+            data-following-inspect=""
+            size="sm"
+            title={m.following_reading_inspect()}
+            className="-my-1 h-auto min-h-8 gap-1 px-0 text-inherit hover:underline"
+            variant={selected ? 'secondary' : 'ghost'}
+            disabled={disabled}
+            aria-disabled={suspended || undefined}
+            aria-expanded={selected}
+            aria-describedby={row.handle ? undefined : kindId}
+            aria-controls={selected ? 'following-inspection' : undefined}
+            aria-label={m.following_reading_inspect_target({ title: actionTitle })}
+            onClick={(event) => inspect(event.currentTarget)}
+          >
+            {row.handle ? (
+              <bdi className="whitespace-normal wrap-anywhere">{row.handle}</bdi>
+            ) : (
+              <span id={kindId} className="whitespace-normal">
+                {kind}
+              </span>
+            )}
+            <Info className="size-3.5" aria-hidden />
+          </Button>
           {row.reference && <bdi className="font-mono wrap-anywhere">{row.reference}</bdi>}
           {follow.target &&
           !follow.target.accountKind &&
@@ -77,27 +100,7 @@ export function FollowingReadingRow({
           </p>
         ) : undefined
       }
-      actions={
-        <div className="flex min-w-0 flex-wrap items-center justify-end">
-          <Button
-            data-following-inspect=""
-            size="icon-sm"
-            title={m.following_reading_inspect()}
-            className="ui-touch-target text-muted-foreground"
-            variant={selected ? 'secondary' : 'ghost'}
-            disabled={disabled}
-            aria-disabled={suspended || undefined}
-            aria-expanded={selected}
-            aria-controls={selected ? 'following-inspection' : undefined}
-            aria-label={m.following_reading_inspect_target({ title: actionTitle })}
-            onClick={(event) => inspect(event.currentTarget)}
-          >
-            <Info aria-hidden />
-            <span className="sr-only">{m.following_reading_inspect()}</span>
-          </Button>
-          {controls}
-        </div>
-      }
+      actions={controls}
     />
   );
 }

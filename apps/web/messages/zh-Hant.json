@@ -4771,6 +4771,7 @@
   "following_reading_refresh": "重新整理此頁",
   "following_reading_remove_meaning": "取消這項追蹤不會退出社群、刪除書庫項目，也不會變更討論串關注。",
   "following_reading_retired": "已無法再在這裡查看此社群。你的追蹤仍會保留。",
+  "following_reading_return_missing": "你開啟的項目已不在此頁。",
   "following_reading_return_preparing": "正在更新此頁，然後再開啟下一個…",
   "following_reading_subject_id": "已追蹤的主題 ID",
   "following_reading_unavailable": "無法載入此社群的身分。準備好時請再試一次。",
