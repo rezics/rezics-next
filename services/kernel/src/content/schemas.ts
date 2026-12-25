@@ -310,7 +310,10 @@ export const ReportResponseSchema = t.Object(
               },
               closed,
             ),
-            viewer: t.Object({ canDismiss: t.Boolean(), canTakeDown: t.Boolean() }, closed),
+            viewer: t.Object(
+              { canDismiss: t.Boolean(), canTakeDown: t.Boolean(), canRestrictRevision: t.Optional(t.Literal(true)) },
+              closed,
+            ),
             notes: t.Optional(TriageNotesSchema),
             relatedCases: t.Optional(
               t.Array(

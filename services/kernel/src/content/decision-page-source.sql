@@ -1,5 +1,6 @@
 -- An exact retained decision and its current native placement, never target text.
-SELECT d.decision_id, d.target_kind, d.target_id, d.action, d.manuscript_revision_id,
+SELECT d.decision_id, d.target_kind, d.target_id, d.action,
+       COALESCE(d.manuscript_revision_id, d.revision_id) AS revision_id, r.mode AS post_restriction,
        CASE WHEN d.decider_account_id IS NULL AND d.decided_at + interval '183 days' <= CURRENT_TIMESTAMP
             THEN '' ELSE d.statement END AS statement,
        d.decided_at::text, a.appeal_id, a.outcome, a.resolver_account_id, a.resolver_statement, a.resolved_at::text,
@@ -13,7 +14,7 @@ SELECT d.decision_id, d.target_kind, d.target_id, d.action, d.manuscript_revisio
             WHEN d.target_kind = 'thread' THEN t.availability = 'available'
             ELSE p.availability = 'available' AND parent.availability = 'available' END AS available,
        jsonb_build_array(
-         d.route, d.decision_id, d.target_kind, d.target_id, d.action, d.manuscript_revision_id, d.statement,
+         d.route, d.decision_id, d.target_kind, d.target_id, d.action, d.manuscript_revision_id, d.revision_id, r.mode, d.statement,
          d.decider_account_id, d.decided_at, d.security_revision, d.recorded_transaction_id, d.board_id,
          a.appeal_id, a.decision_id, a.appellant_account_id, a.statement, a.thread_id, a.board_id,
          a.created_at, a.outcome, a.resolver_account_id, a.resolver_statement, a.resolved_at,
@@ -31,6 +32,8 @@ SELECT d.decision_id, d.target_kind, d.target_id, d.action, d.manuscript_revisio
          END
        )::text AS witness
 FROM content.moderation_decision d
+LEFT JOIN content.post_revision_restriction r
+  ON r.route=d.route AND r.decision_id=d.decision_id AND r.revision_id=d.revision_id AND r.post_id=d.target_id
 LEFT JOIN content.moderation_appeal a ON a.route = d.route AND a.decision_id = d.decision_id
 LEFT JOIN content.publication_policy b
   ON d.target_kind = 'board' AND b.route = d.route AND b.board_id = d.target_id

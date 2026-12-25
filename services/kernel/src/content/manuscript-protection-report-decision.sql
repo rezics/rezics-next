@@ -3,7 +3,7 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :target_id::uuid AS id, :revision_id::uuid AS revision_id
 )
-SELECT decision_id,decider_account_id,manuscript_revision_id,
+SELECT decision_id,decider_account_id,manuscript_revision_id AS revision_id,
        to_char(decided_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS decided_at
 FROM (
   (SELECT d.decision_id,d.decider_account_id,d.manuscript_revision_id,d.decided_at,d.security_revision

@@ -473,6 +473,37 @@ describe('report outcomes through HTTP and committed effects', () => {
     );
     expect(lateResult[0].outcome).toBe('actioned');
   }, 600_000);
+  test('a revision restriction only settles reports of that Post version in either relay order', async () => {
+    const { id, revisionId } = (await create()).firstPost;
+    const target = { kind: 'post' as const, id };
+    const resource = { route: routeOf(id)!, id };
+    await fixture.grant(fixture.principal, 'moderation:takedown', resource);
+    await fixture.grant(fixture.principal, 'moderation:read_reports', resource);
+    await fixture.grant(fixture.actor, 'report:create', resource);
+    const submit = async (exact: boolean) => {
+      const result = await call('POST', '/v1/reports', { target, reason: 'spam', ...(exact ? { revisionId } : {}) });
+      expect(result.response.status).toBe(201);
+      return result.body.reportId as string;
+    };
+    const early = await submit(true);
+    const late = await submit(true);
+    const whole = await submit(false);
+    await deliver('content_report_target', early);
+    const inspection = await call('GET', `/v1/reports/${early}`, undefined, undefined, fixture.principal);
+    expect(inspection.body.inspection.viewer.canRestrictRevision).toBe(true);
+    const result = await call('POST', `/v1/posts/${id}:restrictRevision`,
+      { revisionId, mode: 'hard', ...reason }, undefined, fixture.principal);
+    expect(result.response.status).toBe(200);
+    await deliver('content_report_outcome', id);
+    for (const submitted of [late, whole]) {
+      await deliver('content_report_target', submitted);
+      await deliver('content_report_outcome', submitted);
+    }
+    const status = async (reportId: string) => (await call('GET', `/v1/reports/${reportId}?view=reporter`)).body.report.outcome;
+    expect(await status(early)).toBe('actioned');
+    expect(await status(late)).toBe('actioned');
+    expect(await status(whole)).toBeNull();
+  });
   test('post takedowns resolve that post and preserve reports of other targets', async () => {
     const thread = await create();
     const post = { kind: 'post' as const, id: thread.firstPost.id as string };

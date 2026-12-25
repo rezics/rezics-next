@@ -18,7 +18,7 @@ import {
 export type ReportInspection = Readonly<{
   reportedRevision: ReportTargetInspection;
   currentTarget: ReportTargetInspection;
-  viewer: Readonly<{ canDismiss: boolean; canTakeDown: boolean }>;
+  viewer: Readonly<{ canDismiss: boolean; canTakeDown: boolean; canRestrictRevision?: true }>;
   notes?: TriageNotes;
   relatedCases?: readonly RelatedReportCase[];
 }>;
@@ -76,7 +76,11 @@ export async function readReportInspection(
       inspection: {
         reportedRevision: target.reportedRevision,
         currentTarget: target.current,
-        viewer: { canDismiss: advice.dismiss, canTakeDown: advice.takeDown },
+        viewer: {
+          canDismiss: advice.dismiss,
+          canTakeDown: advice.takeDown,
+          ...(advice.takeDown && target.unrestrictedPostRevision ? { canRestrictRevision: true as const } : {}),
+        },
         ...(notes.length ? { notes } : {}),
         ...(relatedCases == null ? {} : { relatedCases }),
       },
