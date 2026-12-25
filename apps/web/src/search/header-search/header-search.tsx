@@ -11,6 +11,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useEffectEvent,
   useId,
   useImperativeHandle,
   useLayoutEffect,
@@ -47,7 +48,7 @@ import {
   type HeaderSearchFilterRegion,
   type SearchEditor,
 } from './filter-region';
-import { ScopeChip, SearchChip } from './scope-chip';
+import { ScopeAvatar, ScopeChip, SearchChip } from './scope-chip';
 import {
   headerSearchScopeKey,
   initialHeaderSearchState,
@@ -120,6 +121,12 @@ type HeaderSuggestionOwner = {
   fieldsKey: string;
   loader: HeaderSuggestionLoader | undefined;
 };
+
+function compactScopeName(name: string) {
+  if (name.length <= 32) return name;
+  const parts = Array.from(new Intl.Segmenter().segment(name), ({ segment }) => segment);
+  return parts.length <= 32 ? name : parts.slice(0, 19).join('') + '…' + parts.slice(-12).join('');
+}
 
 function resourceScope(scope?: SearchScope): SearchResourceScope | undefined {
   if (!scope || (scope.kind !== 'Realm' && scope.kind !== 'Collection')) return undefined;
@@ -260,7 +267,7 @@ type ViewProps = Pick<
   onClear?(): void;
   conditions?: SearchChoice[];
   choices?: SearchChoice[];
-  switchScope?: Pick<SearchChoice, 'label' | 'select'> | undefined;
+  switchScope?: (Pick<SearchChoice, 'label' | 'select'> & { scope?: SearchScope }) | undefined;
   editingRealmDraft?: boolean;
   hideFilters?: boolean;
   state: HeaderSearchState;
@@ -783,12 +790,22 @@ export function HeaderSearchView({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="ui-touch-target ms-auto h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+                            className="ui-touch-target ms-auto h-auto min-h-9 min-w-0 max-w-full whitespace-normal wrap-anywhere"
+                            title={switchScope.label}
+                            aria-label={switchScope.label}
                             disabled={list?.disabled}
                             onClick={switchScope.select}
                           >
                             {list ? <Globe aria-hidden="true" /> : <ArrowLeft aria-hidden="true" />}
-                            {switchScope.label}
+                            {switchScope.scope && <ScopeAvatar scope={switchScope.scope} />}
+                            <span className="line-clamp-2 min-w-0 text-start">
+                              {switchScope.scope
+                                ? m.header_search_in_scope(
+                                    { scope: compactScopeName(switchScope.scope.name) },
+                                    messageOptions,
+                                  )
+                                : switchScope.label}
+                            </span>
                           </Button>
                         )}
                         {!modal && !inlineField && submit}
@@ -1353,8 +1370,21 @@ function HeaderSearchController({
     showSuggestions,
     operatorExpression,
   ]);
+  const resetListSelection = (next: string | null | undefined) => {
+    setEditorSeed(undefined);
+    setQuickType(undefined);
+    setQueryLimitError(false);
+    setSyntaxRejection(undefined);
+    setSelection(next);
+    dispatch({ type: 'sync-scope', scope: undefined });
+    dispatch({ type: 'sync-query', query: next === undefined ? (list?.query ?? '') : '' });
+  };
   const close = (reason: 'escape' | 'outside', restore = false) => {
     request.current?.();
+    // A global detour must not become the next input target over a still-filtered list.
+    if (list && selected === null && presetIsCurrent()) {
+      resetListSelection(undefined);
+    }
     dispatch({ type: reason });
     // A new opening reads current native data; no result survives dismissal or account navigation.
     dispatch({ type: 'invalidate' });
@@ -1363,6 +1393,7 @@ function HeaderSearchController({
     pendingRetryEntry.current = false;
     if (!restore) priorFocus.current = null;
   };
+  const closeOutside = useEffectEvent(() => close('outside'));
   const open = () => {
     if (isCurrentPreset?.() === false) return;
     if (!state.expanded) {
@@ -1484,7 +1515,7 @@ function HeaderSearchController({
   useEffect(() => {
     if (!state.expanded || editorOpen) return;
     const outside = (event: PointerEvent) => {
-      if (!form.current?.contains(event.target as Node)) close('outside');
+      if (!form.current?.contains(event.target as Node)) closeOutside();
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
@@ -1553,7 +1584,7 @@ function HeaderSearchController({
     };
   }, [local, state.phoneSheet, editorOpen]);
   useEffect(() => {
-    const discard = () => close('outside');
+    const discard = () => closeOutside();
     const hidden = () => {
       if (document.hidden) discard();
     };
@@ -1637,15 +1668,9 @@ function HeaderSearchController({
   const switchList = (next: string | null | undefined) => {
     if (!presetIsCurrent() || composing) return;
     request.current?.();
-    setEditorSeed(undefined);
-    setQuickType(undefined);
-    setQueryLimitError(false);
-    setSyntaxRejection(undefined);
     // Crossing a list boundary starts a separate search. Never use the list text as a global prefix.
     open();
-    setSelection(next);
-    dispatch({ type: 'sync-scope', scope: undefined });
-    dispatch({ type: 'sync-query', query: next === undefined ? (list?.query ?? '') : '' });
+    resetListSelection(next);
   };
   const removeSearchScope = () => {
     if (composing) return;
@@ -1782,6 +1807,7 @@ function HeaderSearchController({
     };
   } else if (!requestScope && scope && !committed) {
     switchScope = {
+      scope,
       label: m.header_search_in_scope({ scope: scope.name }, options),
       select() {
         if (!presetIsCurrent() || composing) return;
