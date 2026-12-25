@@ -8486,6 +8486,7 @@
   "library_loans_context_unsupported": "不支持此作品信息",
   "library_loans_context_withheld": "作品信息已隐藏",
   "library_loans_copies": "副本",
+  "library_loans_copy_changed": "此副本已更改。请先查看最新的借阅详情。",
   "library_loans_copy_deleted": "副本已删除",
   "library_loans_copy_id": "副本标识",
   "library_loans_copy_missing": "找不到副本",

@@ -11,6 +11,8 @@ import { LibraryTitle } from './title';
 
 type Holding = Pick<CopyItem, 'location' | 'note' | 'source' | 'subject'>;
 
+type Lookup = Holding | 'changed' | 'unavailable';
+
 /** Only the inspected loan can ask for private holding details. A later copy revision needs fresh review. */
 export function useLoanHolding(
   item: LoanItem | undefined,
@@ -18,7 +20,7 @@ export function useLoanHolding(
   inspectedCopy?: CopyItem,
 ) {
   const locale = getLocale();
-  const [read, setRead] = useState<{ item: LoanItem; isCurrent: LoansOrigin['isCurrent']; holding: Holding | null }>();
+  const [read, setRead] = useState<{ item: LoanItem; isCurrent: LoansOrigin['isCurrent']; holding: Lookup }>();
   const allowed =
     item &&
     item.copy.state === 'available' &&
@@ -29,7 +31,7 @@ export function useLoanHolding(
     if (!allowed || !item || inspectedCopy) return;
     const controller = new AbortController();
     const id = item.copy.id;
-    function settle(holding: Holding | null) {
+    function settle(holding: Lookup) {
       if (!controller.signal.aborted && isCurrent('copy.get') && item) setRead({ item, isCurrent, holding });
     }
     void readCopyDetailCurrent({ data: { id }, signal: controller.signal })
@@ -39,36 +41,27 @@ export function useLoanHolding(
           value.id !== id ||
           !sameCopiesAddress(value.requested, copiesAddress({}, locale)) ||
           !value.result.ok ||
-          value.result.copy.id !== id ||
-          value.result.copy.revision !== item.copy.revision
+          value.result.copy.id !== id
         )
-          return settle(null);
+          return settle('unavailable');
+        if (value.result.copy.revision !== item.copy.revision) return settle('changed');
         const { location, note, source, subject } = value.result.copy;
         settle({ location, note, source, subject });
       })
-      .catch(() => settle(null));
+      .catch(() => settle('unavailable'));
     return () => controller.abort();
   }, [allowed, inspectedCopy, isCurrent, item, locale, viewer]);
   if (!allowed || !item) return null;
   const holding = inspectedCopy
-    ? inspectedCopy.id === item.copy.id && inspectedCopy.revision === item.copy.revision
-      ? inspectedCopy
-      : null
+    ? inspectedCopy.id !== item.copy.id
+      ? 'unavailable'
+      : inspectedCopy.revision !== item.copy.revision
+        ? 'changed'
+        : inspectedCopy
     : read?.item === item && read.isCurrent === isCurrent
       ? read.holding
-      : undefined;
-  if (holding === undefined)
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {m.library_copy_detail_loading()}
-      </p>
-    );
-  if (!holding)
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {m.library_copy_detail_unavailable()}
-      </p>
-    );
+      : 'loading';
+  if (typeof holding === 'string') return holding;
   const { location, note, source, subject } = holding;
   return (
     <div className="min-w-0 space-y-1 wrap-anywhere empty:hidden">

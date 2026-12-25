@@ -8486,6 +8486,7 @@
   "library_loans_context_unsupported": "La información de la obra no es compatible",
   "library_loans_context_withheld": "La información de la obra está oculta",
   "library_loans_copies": "Ejemplares",
+  "library_loans_copy_changed": "Este ejemplar cambió. Revisa los datos actuales del préstamo antes de continuar.",
   "library_loans_copy_deleted": "Ejemplar eliminado",
   "library_loans_copy_id": "ID del ejemplar",
   "library_loans_copy_missing": "Ejemplar ausente",

@@ -8486,6 +8486,7 @@
   "library_loans_context_unsupported": "작품 정보를 지원하지 않습니다",
   "library_loans_context_withheld": "작품 정보가 숨겨져 있습니다",
   "library_loans_copies": "복본",
+  "library_loans_copy_changed": "이 소장본이 변경되었습니다. 계속하기 전에 최신 대출 정보를 확인하세요.",
   "library_loans_copy_deleted": "복본 삭제됨",
   "library_loans_copy_id": "복본 ID",
   "library_loans_copy_missing": "복본 없음",

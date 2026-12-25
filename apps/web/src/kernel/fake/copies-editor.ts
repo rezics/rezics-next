@@ -1,7 +1,13 @@
 import type { FakeRoute } from '../fake-modules';
 import recording from '../recorded/library-copies.json';
 import { storyAccountId, storyViewerId } from './identities';
-import { hasOpenStoryLoan, illustrativeLoanPage, resetLoansStoryMode, setLoansStoryMode } from './loans';
+import {
+  updateStoryLoanCopy,
+  hasOpenStoryLoan,
+  illustrativeLoanPage,
+  resetLoansStoryMode,
+  setLoansStoryMode,
+} from './loans';
 import { setCopiesStoryMode } from './copies-page-stories';
 
 const edition = recording.copies[0]!;
@@ -21,7 +27,7 @@ const travelling = {
 };
 export const pairedCopies = [reference, travelling] as const;
 type Holding = typeof reference;
-type Mode = 'pair' | 'interrupted' | 'later';
+type Mode = 'changed' | 'pair' | 'interrupted' | 'later';
 const conflict = { status: 409, code: 'conflict' };
 const missing = { status: 404, code: 'not_found' };
 const unavailable = { status: 503, code: 'unavailable' };
@@ -59,6 +65,11 @@ function scenario(mode: Mode) {
     if (!owner) return missing;
     const id = url.pathname.split('/')[3]?.replace(/:restore$/, '') ?? '';
     const copy = holdings.get(id);
+    if (mode === 'changed' && copy?.id === travelling.id && copy.revision === travelling.revision) {
+      copy.revision++;
+      copy.note = 'Paperback with a repaired spine and a red bookmark.';
+      updateStoryLoanCopy(copy);
+    }
     if (request.method === 'GET')
       return copy
         ? {
@@ -111,6 +122,7 @@ function scenario(mode: Mode) {
     if (!copy || input.revision !== copy.revision) return conflict;
     const saved = { ...copy, ...input, revision: copy.revision + 1 };
     holdings.set(id, saved);
+    updateStoryLoanCopy(saved);
     if (failSave) {
       failSave = false;
       retry = { key, id, body, copy: saved };
@@ -124,7 +136,7 @@ function scenario(mode: Mode) {
 let respond: FakeRoute['story'];
 export function preparePairedCopies(mode: Mode) {
   setCopiesStoryMode('many');
-  setLoansStoryMode(mode === 'pair' ? 'open' : 'uncertain');
+  setLoansStoryMode(mode === 'changed' ? 'inventory' : mode === 'pair' ? 'open' : 'uncertain');
   respond = scenario(mode);
   return () => {
     respond = undefined;

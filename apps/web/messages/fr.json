@@ -8486,6 +8486,7 @@
   "library_loans_context_unsupported": "Les informations sur l’œuvre ne sont pas prises en charge",
   "library_loans_context_withheld": "Les informations sur l’œuvre sont masquées",
   "library_loans_copies": "Exemplaires",
+  "library_loans_copy_changed": "Cet exemplaire a changé. Vérifiez les détails actuels du prêt avant de continuer.",
   "library_loans_copy_deleted": "Exemplaire supprimé",
   "library_loans_copy_id": "ID de l’exemplaire",
   "library_loans_copy_missing": "Exemplaire manquant",

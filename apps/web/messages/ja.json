@@ -8486,6 +8486,7 @@
   "library_loans_context_unsupported": "作品情報は対応していません",
   "library_loans_context_withheld": "作品情報は非表示です",
   "library_loans_copies": "コピー",
+  "library_loans_copy_changed": "この所蔵本の情報が変更されました。最新の貸し借りの詳細を確認してから続けてください。",
   "library_loans_copy_deleted": "コピーは削除済み",
   "library_loans_copy_id": "コピー ID",
   "library_loans_copy_missing": "コピーが見つかりません",
