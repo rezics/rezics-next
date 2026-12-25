@@ -428,6 +428,7 @@
   "auth_login_autofill": "Passkey-Autovervollständigung im Browser",
   "auth_login_continue": "Weiter",
   "auth_login_saved_failed": "Gespeicherte Konten konnten nicht geladen werden.",
+  "auth_login_saved_unknown": "Die Änderung deiner gespeicherten Konten konnte nicht bestätigt werden. Prüfe vor einem neuen Versuch, welche Konten noch angemeldet sind.",
   "auth_login_saved_full": "Melde zuerst ein gespeichertes Konto ab, um ein weiteres zu speichern.",
   "auth_login_replace_help": "Die Anmeldung beendet die aktuelle Sitzung in diesem Browser.",
   "auth_login_forget_help": "Die gespeicherte Sitzung in diesem Browser wird beendet. Du musst dich für dieses Konto erneut anmelden.",

@@ -308,7 +308,10 @@ or choose credentials again; neither step claims the uncertain request failed or
 credentials, invalidates conditional mediation and never automatically starts another ceremony. No private choice or
 credential data survives pagehide; BFCache restoration starts with one fresh native observation.
 
-Sign-in history uses the mounted lifetime above, with generic method/phase only. Idle autofill alone does not
+Sign-in history uses the mounted lifetime above, with generic method/phase only.
+An active request has one warning. After departure, retain unresolved sign-in or saved-account changes
+in history without names or identifiers. An interrupted saved-account change requires a fresh observation.
+Retire saved rows with their viewer even if Continue observes a different viewer directly. Idle autofill alone does not
 warn on departure; possibly sent autofill does. Switch retires previous autofill, Continue and completions
 synchronously. Button and autofill passkeys remain separate browser choices even when they share cached options.
 A deliberate new authentication needs current advice; retained return never starts autofill. Existing exact

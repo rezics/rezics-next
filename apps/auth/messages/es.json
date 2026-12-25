@@ -428,6 +428,7 @@
   "auth_login_autofill": "Autocompletado de llaves de acceso del navegador",
   "auth_login_continue": "Continuar",
   "auth_login_saved_failed": "No se pudieron cargar las cuentas guardadas.",
+  "auth_login_saved_unknown": "No se pudo confirmar el cambio en tus cuentas guardadas. Comprueba qué cuentas siguen conectadas antes de volver a intentarlo.",
   "auth_login_saved_full": "Para guardar otra cuenta, primero cierra la sesión de una cuenta guardada.",
   "auth_login_replace_help": "Al iniciar sesión, se cerrará la sesión actual en este navegador.",
   "auth_login_forget_help": "Se cerrará la sesión guardada en este navegador. Tendrás que volver a iniciar sesión para usar esta cuenta.",

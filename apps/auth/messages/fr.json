@@ -428,6 +428,7 @@
   "auth_login_autofill": "Saisie automatique de clé d’accès du navigateur",
   "auth_login_continue": "Continuer",
   "auth_login_saved_failed": "Impossible de charger les comptes enregistrés.",
+  "auth_login_saved_unknown": "La modification de vos comptes enregistrés n’a pas pu être confirmée. Vérifiez quels comptes sont encore connectés avant de réessayer.",
   "auth_login_saved_full": "Pour enregistrer un autre compte, déconnectez d’abord un compte enregistré.",
   "auth_login_replace_help": "La connexion mettra fin à la session actuelle dans ce navigateur.",
   "auth_login_forget_help": "La session enregistrée dans ce navigateur prendra fin. Vous devrez vous reconnecter pour utiliser ce compte.",

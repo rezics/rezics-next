@@ -428,6 +428,7 @@
   "auth_login_autofill": "Browser passkey autofill",
   "auth_login_continue": "Continue",
   "auth_login_saved_failed": "Couldn’t load saved accounts.",
+  "auth_login_saved_unknown": "We couldn’t confirm the change to your saved accounts. Check which accounts are still signed in before trying again.",
   "auth_login_saved_full": "To save another account, sign out of a saved account first.",
   "auth_login_replace_help": "Signing in will end the current session on this browser.",
   "auth_login_forget_help": "This ends the saved session on this browser. You’ll need to sign in again to use this account.",

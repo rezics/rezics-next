@@ -428,6 +428,7 @@
   "auth_login_autofill": "ブラウザーのパスキー自動入力",
   "auth_login_continue": "続行",
   "auth_login_saved_failed": "保存したアカウントを読み込めませんでした。",
+  "auth_login_saved_unknown": "保存済みのアカウントの変更を確認できませんでした。再試行する前に、ログイン中のアカウントを確認してください。",
   "auth_login_saved_full": "別のアカウントを保存するには、保存済みのアカウントからログアウトしてください。",
   "auth_login_replace_help": "ログインすると、このブラウザの現在のセッションが終了します。",
   "auth_login_forget_help": "このブラウザに保存したセッションが終了します。このアカウントを使うには再度ログインが必要です。",

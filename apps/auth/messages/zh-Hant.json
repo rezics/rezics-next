@@ -428,6 +428,7 @@
   "auth_login_autofill": "瀏覽器密碼金鑰自動填入",
   "auth_login_continue": "繼續",
   "auth_login_saved_failed": "無法載入已儲存的帳號。",
+  "auth_login_saved_unknown": "無法確認對已儲存帳號的變更。請先檢查哪些帳號仍處於登入狀態，再試一次。",
   "auth_login_saved_full": "請先登出一個已儲存的帳號，再儲存其他帳號。",
   "auth_login_replace_help": "登入後，此瀏覽器的目前工作階段將結束。",
   "auth_login_forget_help": "這會結束此瀏覽器中已儲存的工作階段。你需要重新登入才能使用此帳號。",
