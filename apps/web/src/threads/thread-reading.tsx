@@ -18,7 +18,8 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { useLocation, useRouter } from '@tanstack/react-router';
+import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { ChevronDownIcon, MessageSquarePlusIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { ThreadPageNavigation } from './thread-page-navigation';
@@ -268,6 +269,7 @@ export function ThreadReading({
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
   const location = useLocation();
+  const visitRealm = useDiscussionRealmVisit();
   const router = useRouter();
   const { cursor, post: linkedPost, placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
@@ -846,7 +848,7 @@ export function ThreadReading({
           }}
         >
           <MessageSquarePlusIcon aria-hidden="true" />
-          {replyTarget.parentId ? m.conversation_resume_reply() : m.conversation_write_reply()}
+          {replyTarget.parentId ? m.conversation_resume_reply() : m.thread_reply_placeholder()}
         </Button>
       ) : pageCurrent && !guestReplyBlocked && session === 'signed-out' ? (
         <div className="ms-auto min-w-0">{signedOut}</div>
@@ -1277,12 +1279,14 @@ export function ThreadReading({
             <h2 id="thread-community-heading" className="mb-3 text-sm font-semibold">
               {m.thread_reading_about()}
             </h2>
-            <a
-              href={`/${getLocale()}/realms/${encodeURIComponent(realm.id)}`}
+            <Link
+              to="/realms/$id"
+              params={{ id: realm.id }}
+              onClick={(event) => visitRealm(event, realm.id)}
               className="font-semibold underline-offset-4 hover:underline"
             >
               {realm.title}
-            </a>
+            </Link>
             <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{summary}</p>
           </aside>
         ) : null}

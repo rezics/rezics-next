@@ -260,6 +260,13 @@ return. The breadcrumb focuses the returning thread link or the results if that 
 cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
 exact post locator. A matching Subject or Realm home return still belongs to its own source.
 
+When the conversation opens its Realm directly, **Back to conversation** on that Home visit
+pops back to the original entry, including an exact reply. Both the breadcrumb and community summary
+use the router. Only a completed same-tab departure in the current browser session can supply the
+return, including a Realm ID that resolves to its public address. The Realm URL carries no post,
+profile or discussion coordinates. Separate windows, direct visits and other accounts get no inferred
+origin. **Write a reply** checks the current discussion independently of membership.
+
 Read the opening before the accepted answer preview. The preview links to the selected revision even when the
 reply is on another page. Only a matching readable post and revision get the local jump and marker. First and
 last reply refer to the displayed tree on this page. Jumps reveal collapsed ancestors without reading another page.
