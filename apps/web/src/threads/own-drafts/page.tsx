@@ -1085,9 +1085,13 @@ function BoundOwnDraftsPage({
           <div className="space-y-1">
             <DraftDestination entry={selection.entry} locale={locale} />
             <p className="text-sm text-muted-foreground">
-              {m.own_drafts_saved_at({}, { locale })}{' '}
-              <time dateTime={selection.entry.savedAt}>{timestamp(selection.entry.savedAt, locale)}</time>
-              {' · '}
+              {!editingSource ? (
+                <>
+                  {m.own_drafts_saved_at({}, { locale })}{' '}
+                  <time dateTime={selection.entry.savedAt}>{timestamp(selection.entry.savedAt, locale)}</time>
+                  {' · '}
+                </>
+              ) : null}
               {m.own_drafts_language({}, { locale })}{' '}
               {selection.entry.language ?? m.own_drafts_language_unknown({}, { locale })}
               {' · '}
@@ -1142,6 +1146,12 @@ function BoundOwnDraftsPage({
                   entry={selection.entry}
                   selection={selection.selection}
                   source={editingSource}
+                  sourceDate={timestamp(
+                    editingSource === 'browser' && localWriting?.state === 'ready'
+                      ? new Date(localWriting.writing.updated).toISOString()
+                      : selection.entry.savedAt,
+                    locale,
+                  )}
                   browserWriting={localWriting?.state === 'ready' ? localWriting.writing : null}
                   commands={commands}
                   authority={selection.selection}

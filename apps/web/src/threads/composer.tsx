@@ -1999,6 +1999,17 @@ function InlinePostEditorContent({
     !draftHasMediaIssues(failure, body) &&
     !editIntent.current.unresolved &&
     !acknowledged;
+  // A revision counter advances even on Undo. Describe the submitted content separately
+  // from the conservative lifetime check that guards acknowledgement and departure.
+  const changedAfterRequest = ownDraftContext
+    ? uncertainChanged || snapshotPhase !== 'ready' || pendingUploads > 0
+    : uncertainChanged || writingRevision.current !== request.current?.workingRevision;
+  function draftStatus() {
+    if (acknowledged) return m.thread_recovery_acknowledged();
+    if (editIntent.current.unresolved)
+      return changedAfterRequest ? m.own_drafts_editor_later() : m.own_drafts_editor_uncertain();
+    return m.own_drafts_editor_unsaved();
+  }
   const liveHostDirtyRef = useRef(false);
   function liveEditorHost() {
     return (
@@ -2472,6 +2483,11 @@ function InlinePostEditorContent({
         departure.requestDiscard(onCancel);
       }}
     >
+      {ownDraftContext ? (
+        <p role="status" className="border-s-2 border-foreground ps-3 text-sm font-medium">
+          {draftStatus()}
+        </p>
+      ) : null}
       {foreignPendingRef.current > 0 ? (
         <p
           className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]"
@@ -2625,7 +2641,7 @@ function InlinePostEditorContent({
           <WritingRequestRecovery
             command={editIntent.current.original()!}
             request={request.current}
-            changed={uncertainChanged || writingRevision.current !== request.current.workingRevision}
+            changed={changedAfterRequest}
             submitting={submitting}
             acknowledged={Boolean(acknowledged)}
             onRetry={() => void submit(undefined, true)}

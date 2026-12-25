@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { fromMarkdown, fromPlainText, withDocumentIds } from '@rezics/document';
 import { prepareWriting } from '../src/threads/local-writing-draft';
 import { m } from '../src/paraglide/messages.js';
-import { getLocale, localizeHref } from '../src/paraglide/runtime.js';
+import { localizeHref } from '../src/paraglide/runtime.js';
 import { subjectHref } from '../src/subject/subject-href';
 import {
   readSelectedOwnDraft,
@@ -283,9 +283,8 @@ test('browser writing stays separate until the person names it as the editor sou
     expect(fixture.host.textContent).toContain('Independent browser body');
     expect([listReads, selectedReads, localReads, writes.length]).toEqual([1, 1, 1, 0]);
     await fixture.click(m.own_drafts_use_browser({}, { locale }));
-    expect(fixture.host.textContent).toContain(m.own_drafts_browser_source({}, { locale: getLocale() }));
     expect(fixture.host.textContent).toContain('Independent browser body');
-    expect(fixture.window.document.activeElement?.textContent).toBe(m.own_drafts_browser_source());
+    expect(fixture.window.document.activeElement?.textContent).toContain(m.own_drafts_started_browser());
     expect(fixture.host.textContent).not.toContain('Server-saved body');
     expect(writes).toHaveLength(0);
   } finally {
@@ -320,7 +319,7 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
   const labels = { locale: identity.locale };
   const inspect = m.own_drafts_inspect({}, labels);
   const sourceLabel = (source: 'server' | 'browser') =>
-    source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source();
+    source === 'server' ? m.own_drafts_started_server() : m.own_drafts_started_browser();
   const editor = () =>
     [...fixture.host.querySelectorAll<HTMLElement>('[role="textbox"][contenteditable="true"]')].find(
       (node) => node.getAttribute('aria-label') === m.own_drafts_body_heading(),
