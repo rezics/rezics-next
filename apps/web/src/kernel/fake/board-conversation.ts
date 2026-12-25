@@ -297,10 +297,12 @@ function largeBoardThread(index: number): Thread {
   const value = thread(
     threadIndexStart + index,
     index % 17 === 16 ? null : index < boardTopics.length ? subject : `${subject} · ${index + 1}`,
-    index % 4 === 2
-      ? 'We paired each passage with notes from the reading group. The translators make different choices about where a sentence ends.\n\n' +
+    index === 0
+      ? 'On page six of the blue edition the ferryman asks “Going home?” Our library copy just says “Home?” Which lines changed when you read the two side by side?'
+      : index % 4 === 2
+        ? 'We paired each passage with notes from the reading group. The translators make different choices about where a sentence ends.\n\n' +
           'Which version sounds more natural when you read it aloud?'
-      : 'Share a passage with the group so we can compare editions.',
+        : 'Share a passage with the group so we can compare editions.',
   );
   return {
     ...value,
@@ -312,24 +314,82 @@ function largeBoardThread(index: number): Thread {
 
 export const largeConversationThread = largeBoardThread(0);
 
-const replyTexts = [
-  'I kept coming back to the first sentence.',
-  'Our group borrowed both editions. We started by reading the short passages aloud, then compared where each translator paused.',
-  'The illustration is placed before the passage in my copy, which changes how I read the last line.',
-  'I checked the printing date. It is a different edition.',
+// Start with a few real exchanges. The remaining pages compare the same scenes in several editions.
+const comparisons = [
+  'In mine he asks “Back again?” It sounds like they already know each other.',
+  'That fits the little drawing of two tickets on the page before. Which edition do you have?',
+  'The green paperback with a boat on the spine. The tickets are on the title page in that one.',
+  'I just checked. Both tickets are for Tuesday, so she came back the same day.',
+  'The first line gave me trouble. Is the river “still” in both copies?',
+  'Only in the blue one. The other translator has “quiet”, even though a boat is moving.',
+  'We tried reading that passage aloud. It sounds like the whole town has gone to bed.',
+  'Try it again with the next sentence. You can hear the oars!',
+  'On page 16 the dock has a name in one copy and a number in the other.',
+  'North Pier? My library copy has a map on the inside cover with both.',
+  'Yes! Do the other stops on the map have names?',
+  'Just North Pier and the market. Everything across the river has a number.',
+  'Can someone check whether the letter in chapter three has a date?',
+  'Blue edition, second printing. July 8. There’s a tea stain across the year in the drawing.',
+  'No date in the first printing. I thought she wrote it on the boat.',
+  'That was my reading too. She folds the letter just as they pass the market.',
+  'I borrowed the audiobook and the narrator sings the bit about the bell.',
+  'We read that as a counting rhyme. Does she repeat the last line?',
+  'Twice. The second time there’s another voice answering her.',
+  'I wish our book had kept that. The whole last page is blank in my copy.',
+  'The lamplighter calls her by her first name in the library edition.',
+  'I missed that. Where do we learn her name in the blue one?',
+  'On the envelope. You can just make out the address under the postmark.',
+  'Found it! I needed a magnifying glass to read it.',
 ];
+const editions = [
+  'illustrated edition',
+  'paperback',
+  'hardback',
+  'school edition',
+  'large print edition',
+  'pocket edition',
+];
+const scenes = [
+  'market',
+  'boathouse',
+  'bridge',
+  'lighthouse',
+  'bakery',
+  'garden',
+  'station',
+  'orchard',
+  'town hall',
+  'inn',
+];
+function readingNote(index: number) {
+  if (comparisons[index]) return comparisons[index]!;
+  const group = Math.floor((index - comparisons.length) / 4);
+  const edition = editions[Math.floor(group / scenes.length)];
+  const scene = scenes[group % scenes.length];
+  return [
+    `In the ${edition}, is there a picture of the ${scene}?`,
+    `I have the ${edition} open. The ${scene} is visible in the distance in the foldout map.`,
+    `Look on the back too. There’s a sketch of the ${scene} in the corner.`,
+    `Thanks, I’ll take a closer look when we compare the maps at our next meeting.`,
+  ][index % 4]!;
+}
 
 function largeThreadReply(index: number): AvailablePost {
-  const previous = index > 0 && index % 4 !== 0;
+  // The second answer to the chapter three question follows a sibling, rather than its parent.
+  const previous = index === 14 ? 12 : index % 4 === 0 ? null : index - 1;
   return {
     ...post(
       largeConversationThread.id,
       replyIndexStart + index,
-      `${replyTexts[index % replyTexts.length]} (Reading note ${index + 1})`,
-      previous ? id(1000 + replyIndexStart + index - 1) : largeConversationThread.firstPost.id,
+      readingNote(index),
+      previous === null ? largeConversationThread.firstPost.id : id(1000 + replyIndexStart + previous),
     ),
     boardId: largeConversationBoardId,
-    createdAt: new Date(Date.UTC(2026, 10, 30, 12) + index * 60_000).toISOString(),
+    authorId: [discussionAuthors.mira, discussionAuthors.jonas, discussionAuthors.mira, discussionAuthors.ana][
+      index % 4
+    ]!.id,
+    reactions: { upvote: Math.max(0, 24 - index), downvote: index % 5 === 3 ? 1 : 0 },
+    createdAt: new Date(Date.UTC(2026, 10, 30, 12) + (index + 1) * 60_000).toISOString(),
   };
 }
 

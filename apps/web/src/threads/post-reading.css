@@ -499,7 +499,11 @@
 @container conversation (width < 28rem) {
   [data-conversation-part='reply'] {
     --reply-gutter: calc(var(--avatar-diameter) + 0.75rem);
-    --reply-step: clamp(0.5rem, (100cqi - 16.5rem) / var(--branch-columns), 1.625rem);
+    --reply-step: clamp(0.375rem, (100cqi - 19rem) / var(--branch-columns), 0.875rem);
+  }
+
+  [data-conversation-part='reply'][data-reply-parent] {
+    padding-inline-start: calc(0.5rem + var(--reply-depth) * var(--reply-step));
   }
 
   [data-conversation-part='reply'] [data-slot='post-conversation-actions'] {
@@ -513,6 +517,21 @@
 
   [data-conversation-part='reply'] [data-slot='feed-action-bar'] {
     column-gap: 0;
+  }
+}
+
+/* Keep the path control at the byline edge when its links expand below the author. */
+.post-reading-header:has([data-slot='conversation-row-controls'] details[open]):not(
+    :has([data-slot='accepted-reply'])
+  ) {
+  > div:first-child {
+    padding-inline-end: 3.75rem;
+  }
+
+  [data-slot='conversation-row-controls'] details[open] summary {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-start: 0;
   }
 }
 

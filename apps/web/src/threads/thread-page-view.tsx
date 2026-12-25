@@ -928,6 +928,7 @@ export function ThreadReadingPost({
   onMutation,
   onPageRefresh,
   onOpeningPostChange,
+  parentInPath,
   replyParents,
   replyParentReader,
   replyPending,
@@ -972,6 +973,7 @@ export function ThreadReadingPost({
   onMutation: () => Promise<void>;
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onOpeningPostChange: (restored: boolean) => void;
+  parentInPath?: boolean;
   replyParents: ReplyParents;
   replyParentReader?: ReplyParentReader | undefined;
   replyPending: boolean;
@@ -1639,7 +1641,7 @@ export function ThreadReadingPost({
         </PostInspection>
       }
       context={
-        post.parentId ? (
+        post.parentId && post.parentId !== post.id && !parentInPath ? (
           <ReplyContext parentId={post.parentId} parents={replyParents} authors={authors} reader={replyParentReader} />
         ) : null
       }

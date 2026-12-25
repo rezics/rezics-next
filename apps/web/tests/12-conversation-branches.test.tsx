@@ -152,8 +152,11 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   expect(composerContext.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(4)}`);
   const path = row(3).querySelector<HTMLDetailsElement>('details')!;
   expect(path.open).toBe(false);
-  expect(path.querySelector('summary')?.getAttribute('aria-label')).toBe(m.conversation_reply_path());
+  expect(path.querySelector('summary')?.getAttribute('aria-label')).toBe(`#4 ${m.conversation_reply_path()}`);
   await click(path.querySelector('summary')!);
+  await act(async () => {
+    path.dispatchEvent(new browser.Event('toggle') as unknown as Event);
+  });
   const follow = row(3).querySelector<HTMLAnchorElement>(`a[href="#post-${id(2)}"]`)!;
   follow.focus();
   await click(follow);
@@ -168,7 +171,8 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   const back = button(host, m.thread_branch_return({ position: 4 }));
   await click(back);
   expect(row(3).hidden).toBe(false);
-  expect(browser.document.activeElement).toBe(follow);
+  expect(path.open).toBe(false);
+  expect(browser.document.activeElement).toBe(path.querySelector('summary'));
   expect(browser.location.hash).toBe(`#post-${id(4)}`);
   expect(browser.history.state).toEqual(entryState);
   expect(navigation).not.toHaveBeenCalled();
@@ -201,7 +205,11 @@ test('external deep links reveal collapsed rows, modified parent clicks remain n
   await click(button(comments(), m.thread_branch_collapse({ count: 2 })));
   await paint({ hash: `#post-${id(4)}` });
   expect(row(3).hidden).toBe(false);
-  await click(row(3).querySelector<HTMLElement>('details summary')!);
+  const path = row(3).querySelector<HTMLDetailsElement>('details')!;
+  await click(path.querySelector('summary')!);
+  await act(async () => {
+    path.dispatchEvent(new browser.Event('toggle') as unknown as Event);
+  });
   const link = row(3).querySelector<HTMLAnchorElement>(`a[href="#post-${id(2)}"]`)!;
   await act(async () =>
     link.dispatchEvent(

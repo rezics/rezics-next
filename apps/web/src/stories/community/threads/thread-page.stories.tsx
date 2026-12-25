@@ -315,6 +315,10 @@ export const SaveAsGuest: Story = {
   },
 };
 
+export const LongDiscussionMember: Story = {
+  args: { ...participant, path: threadHref(largeConversationThread) },
+};
+
 export const LargeConversation: Story = {
   name: '237 replies',
   args: { path: threadHref(largeConversationThread), visitor: 'Signed Out', credentialMode: 'anonymous' },

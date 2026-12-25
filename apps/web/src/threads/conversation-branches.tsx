@@ -7,7 +7,6 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   CircleCheckIcon,
-  GitBranchIcon,
   ListTreeIcon,
 } from 'lucide-react';
 import {
@@ -33,6 +32,7 @@ import { ConversationPostVisible, ConversationRowControls } from './conversation
 import { PageSort, type PageOrder } from '../features/feed/page-sort';
 import { ReplyLine, useReplyLines } from './reply-lines';
 import { conversationTree } from './conversation-tree';
+import { ConversationPath } from './conversation-path';
 import { ConversationTool } from './conversation-tool';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
 import {
@@ -124,7 +124,7 @@ export function ConversationBranches({
   isCurrent: () => boolean;
   hash: string;
   listRef: RefObject<HTMLOListElement | null>;
-  renderPost: (row: ConversationRow) => ReactNode;
+  renderPost: (row: ConversationRow, parentInPath: boolean) => ReactNode;
   placeReturn?: string | undefined;
   openingPostId?: string | undefined;
   afterOpening?: ReactNode;
@@ -225,6 +225,10 @@ export function ConversationBranches({
     const destination = model.byId.get(id);
     if (!destination || (origin === 'matches' ? !destination.readable : destination.index === origin?.index)) return;
     event.preventDefault();
+    // A path can displace the entire reply on a phone. Return to its numbered trigger, with the writing visible.
+    const disclosure = link.closest<HTMLDetailsElement>('[data-slot="conversation-row-controls"] details');
+    const control = disclosure?.querySelector('summary') ?? link;
+    if (disclosure) disclosure.open = false;
     setVisit((previous) => {
       if (previous.scope !== scope || !ownsVisit()) return previous;
       return {
@@ -234,7 +238,7 @@ export function ConversationBranches({
           origin === 'matches'
             ? [{ index: null, element: link }]
             : origin
-              ? [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: link }]
+              ? [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: control }]
               : [],
         focus: { index: destination.index, element: null },
       };
@@ -296,6 +300,26 @@ export function ConversationBranches({
     return Math.max(max, row.ancestors.length - (includesOpening ? 1 : 0));
   }, 1);
   const readableReplies = current ? tree.map(({ row }) => row).filter((row) => row.readable && row !== openingRow) : [];
+  // Respect visible sibling order. A missing parent or an indentation restart at the depth limit
+  // is not evidence of another top-level reply.
+  const nextBranch = new Map<number, ConversationRow>();
+  const parentInPath = new Set<number>();
+  let next: ConversationRow | undefined;
+  let following: ConversationRow | undefined;
+  for (let i = tree.length - 1; i >= 0; i--) {
+    const { row, hidden } = tree[i]!;
+    if (hidden) continue;
+    // The opening is already the context of every top-level reply. Keep the inline target
+    // when siblings or their children interrupt an exchange farther down.
+    if (findPage && row.readable && openingRow?.readable && row.ancestors[0] === openingRow.index)
+      parentInPath.add(row.index);
+    if (findPage && row.readable && following?.readable && following.ancestors[0] === row.index)
+      parentInPath.add(following.index);
+    following = row;
+    if (!row.readable || row === openingRow || row.stop !== 'root') continue;
+    if (next) nextBranch.set(row.index, next);
+    if (!row.parentId || row.ancestors[0] === openingRow?.index) next = row;
+  }
   const roots = current ? conversationBranchRoots(model, openingRow) : null;
   const folded =
     roots !== null && roots.size === visit.collapsed.size && [...roots].every((index) => visit.collapsed.has(index));
@@ -446,6 +470,7 @@ export function ConversationBranches({
   );
 
   function replyControls(row: ConversationRow) {
+    const nextRoot = nextBranch.get(row.index);
     const position = (
       <a
         href={`#${row.anchorId}`}
@@ -467,24 +492,8 @@ export function ConversationBranches({
             {acceptedAnswerLabel(getLocale())}
           </span>
         ) : null}
-        {row.ancestors.length > 1 ? (
-          <ConversationTool label={m.conversation_reply_path()} icon={GitBranchIcon} position={row.index + 1}>
-            <nav aria-label={m.thread_branch_path()} className="min-w-0">
-              <ol className="flex min-w-0 flex-wrap items-center gap-1">
-                {row.ancestors.map((index) => (
-                  <li key={index} className="min-w-0">
-                    <a
-                      href={`#${model.rows[index]!.anchorId}`}
-                      className={`${controlClass} inline-flex items-center underline underline-offset-4`}
-                    >
-                      {m.thread_branch_position({ position: index + 1 })}
-                    </a>
-                  </li>
-                ))}
-                <li>{position}</li>
-              </ol>
-            </nav>
-          </ConversationTool>
+        {row.ancestors.length || nextRoot ? (
+          <ConversationPath key={visit.generation} row={row} model={model} page={findPage} nextRoot={nextRoot} />
         ) : (
           position
         )}
@@ -548,7 +557,9 @@ export function ConversationBranches({
                         {m.thread_branch_continue()}
                       </a>
                     ) : null}
-                    {row.parentId !== null && ['missing', 'duplicate', 'cycle', 'unrelated'].includes(row.stop) ? (
+                    {row.parentId !== null &&
+                    !row.ancestors.length &&
+                    ['missing', 'duplicate', 'cycle', 'unrelated'].includes(row.stop) ? (
                       <p className="px-2 text-xs leading-relaxed text-muted-foreground">
                         {m.thread_branch_incomplete()}
                       </p>
@@ -560,7 +571,7 @@ export function ConversationBranches({
                       <ol role="presentation" className="min-w-0 list-none">
                         <ConversationPostVisible.Provider value={current && !hidden}>
                           <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
-                            {renderPost(row)}
+                            {renderPost(row, parentInPath.has(row.index))}
                           </ConversationRowControls.Provider>
                         </ConversationPostVisible.Provider>
                       </ol>
