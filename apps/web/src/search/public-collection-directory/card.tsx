@@ -35,7 +35,7 @@ export function CollectionDiscoveryCard({
     <CollectionPreview
       preview={card.preview}
       locale={locale}
-      directory={!search}
+      layout={search ? 'inline' : 'directory'}
       collectionHref={search ? undefined : href}
       subjectHrefFor={search?.subjectHrefFor}
       memberKindLabel={

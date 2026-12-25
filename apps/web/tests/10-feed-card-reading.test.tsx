@@ -122,10 +122,12 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
       expect(row.querySelector('a a, a button, button a')).toBeNull();
     }
     const reply = rows[2]!;
-    const postId = conversationDiscussionReplies[0]!.id;
+    const { id: postId, parentId } = conversationDiscussionReplies[1]!;
     expect(reply.querySelector('a')?.getAttribute('href')).toContain(`?post=${postId}#post-${postId}`);
     expect(reply.querySelector('[data-feed-card-preview]')?.textContent).toBeTruthy();
-    expect(reply.querySelector('[data-feed-card-parent]')).toBeNull();
+    expect(reply.querySelector('[data-feed-card-parent-post]')?.getAttribute('href')).toContain(
+      `?post=${parentId}#post-${parentId}`,
+    );
     const review = rows[3]!;
     expect(review.querySelector('a')?.getAttribute('href')).toContain('/threads/');
     expect(review.querySelectorAll('[data-feed-card-review-context]')).toHaveLength(1);
@@ -185,9 +187,7 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     const scale = m.subject_community_recorded_scale({ min: '0', max: '20', step: '1' }, { locale });
     expect(postRow.textContent).not.toContain(scale);
     expect(renderToStaticMarkup(feedReviewDetails(reviewReply(), locale))).toContain(scale);
-    expect(postRow.querySelector('[data-feed-card-parent] [inert][aria-hidden="true"]')?.textContent).toContain(
-      'The parent reveals the ending',
-    );
+    expect(postRow.textContent).not.toContain('The parent reveals the ending');
     expect(postRow.querySelector('[data-feed-card-parent-post]')?.getAttribute('href')).toContain(
       '?post=review-parent#post-review-parent',
     );
@@ -408,9 +408,7 @@ test('independent card controls survive long names, row retirement and review-po
       expect(host.querySelector('[data-question-id]')?.getAttribute('data-vote-revision')).toBe('4');
       const retiredReveal = reveal()!;
       expect(retiredReveal.disabled).toBe(false);
-      expect(parent().querySelector('[inert][aria-hidden="true"]')?.textContent).toContain(
-        'The parent reveals the ending',
-      );
+      expect(parent().textContent).not.toContain('The parent reveals the ending');
       await act(async () => retiredReveal.click());
       expect(parent().querySelector('[data-slot="spoiler-blur-content"][inert]')).toBeNull();
       expect(parent().textContent).toContain('The parent reveals the ending');
@@ -437,9 +435,7 @@ test('independent card controls survive long names, row retirement and review-po
       await act(async () => retiredReveal.click());
       expect(host.querySelector('[data-question-id]')?.getAttribute('data-units')).toBe('6');
       expect(host.querySelector('[data-question-id]')?.getAttribute('data-question-revision')).toBe('10');
-      expect(parent().querySelector('[inert][aria-hidden="true"]')?.textContent).toContain(
-        'The parent reveals the ending',
-      );
+      expect(parent().textContent).not.toContain('The parent reveals the ending');
       expect(reveal()?.disabled).toBe(false);
       const previousViewerReveal = reveal()!;
       await act(async () => {
@@ -474,9 +470,7 @@ test('independent card controls survive long names, row retirement and review-po
       expect(host.querySelector('[data-question-id]')?.getAttribute('data-units')).toBe('17');
       expect(host.querySelector('[data-question-id]')?.getAttribute('data-question-revision')).toBe('9');
       expect(reveal()?.disabled).toBe(false);
-      expect(parent().querySelector('[inert][aria-hidden="true"]')?.textContent).toContain(
-        'The parent reveals the ending',
-      );
+      expect(parent().textContent).not.toContain('The parent reveals the ending');
     } finally {
       await act(async () => root.unmount());
       client.clear();

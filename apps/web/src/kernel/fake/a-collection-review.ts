@@ -48,6 +48,7 @@ import {
 import definitions from '../recorded/definitions-release.json';
 import collectionRecording from '../recorded/library-collection.json';
 import { fixtureWindow } from './collection-search-window';
+import { communityAuthor } from './subject-community';
 import { storyViewerId } from './identities';
 
 /** Exact identities keep these illustrative responses separate from recordings and other Web owners. */
@@ -203,15 +204,18 @@ function reviewCollection(kind: ReviewCollection, all: ReturnType<typeof collect
       : undefined;
   const book = kind === 'books' || (typeof kind === 'number' && kind % 2 === 0);
   const owner = kind === 'owner';
+  const curator =
+    circle ??
+    (owner
+      ? { id: storyViewerId, handle: 'mira', displayName: 'Mira Okabe' }
+      : kind === 'readingGroup'
+        ? { id: communityAuthor.id, handle: communityAuthor.handle, displayName: communityAuthor.displayName }
+        : { id: reviewId(700), handle: 'harbour-library', displayName: 'Harbour Library' });
   return {
     ...collectionRecording.collection,
     id,
-    curatorAccountId: circle ? circle.id : owner ? storyViewerId : reviewId(700),
-    curator:
-      circle ??
-      (owner
-        ? { id: storyViewerId, handle: 'mira', displayName: 'Mira Okabe' }
-        : { id: reviewId(700), handle: 'harbour-library', displayName: 'Harbour Library' }),
+    curatorAccountId: curator.id,
+    curator,
     title:
       kind === 'readingGroup'
         ? 'The last ferry on page and screen'
@@ -465,7 +469,7 @@ export function collectionReviewCard(kind: ReviewCollection, members: ReturnType
       state: 'available' as const,
       id: item.curatorAccountId,
       label: item.curator.displayName,
-      destination: typeof kind === 'number' ? (`/@${item.curator.handle}` as const) : null,
+      destination: typeof kind === 'number' || kind === 'readingGroup' ? (`/@${item.curator.handle}` as const) : null,
     },
     membershipKind: 'curated' as const,
     memberCount: members.length,

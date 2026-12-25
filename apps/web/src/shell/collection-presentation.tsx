@@ -42,9 +42,10 @@ export function CollectionByline({
   const identity = name && (
     <span>
       <span className={presentation ? 'sr-only' : undefined}>{m.discovery_collection_curator({}, options)} </span>
-      {handle ? (
+      {handle && supplied ? (
         <a
           href={accountHref(locale, handle)}
+          data-collection-return-key={presentation ? undefined : JSON.stringify(['curator', supplied.id])}
           className={
             presentation
               ? 'inline-flex min-w-0 max-w-full flex-wrap gap-x-1 text-destination hover:underline'
@@ -52,7 +53,11 @@ export function CollectionByline({
           }
         >
           <bdi>{name}</bdi>
-          {presentation && name !== `@${handle}` && <bdi dir="ltr">@{handle}</bdi>}
+          {name !== `@${handle}` && (
+            <bdi dir="ltr" className={presentation ? undefined : 'ms-1'}>
+              @{handle}
+            </bdi>
+          )}
         </a>
       ) : (
         <bdi>{name}</bdi>
@@ -65,7 +70,10 @@ export function CollectionByline({
       <MetaLine items={[...presentation, count]} />
     </div>
   ) : (
-    <MetaLine className="text-sm wrap-anywhere text-muted-foreground" items={[identity, count]} />
+    <MetaLine
+      className="text-sm wrap-anywhere text-muted-foreground [&>span+span]:whitespace-nowrap"
+      items={[identity, count]}
+    />
   );
 }
 
@@ -74,25 +82,27 @@ export function CollectionPreview({
   preview,
   locale,
   collectionHref,
-  directory = false,
+  layout = 'inline',
   subjectHrefFor,
   memberKindLabel,
 }: {
   preview: DiscoveryCard['preview'];
   locale: string;
-  directory?: boolean;
+  layout?: 'inline' | 'directory' | 'feed';
   collectionHref?: string | undefined;
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
   memberKindLabel?: ((type: string) => string) | undefined;
 }) {
   if (preview.state !== 'available' || !preview.members.length) return null;
+  const rows = layout !== 'inline';
   const options = { locale: locale as Locale };
   return (
     <ul
       aria-label={m.discovery_collection_preview({}, options)}
       className={
-        directory
-          ? 'min-w-0 w-full text-sm divide-y divide-border/60 @min-[40rem]/content-item:w-[22rem]'
+        rows
+          ? 'min-w-0 w-full text-sm divide-y divide-border/60 ' +
+            (layout === 'directory' ? '@min-[40rem]/content-item:w-[22rem]' : '[&:not(:first-child)]:mt-2')
           : 'flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm'
       }
     >
@@ -111,24 +121,27 @@ export function CollectionPreview({
           >
             <a
               href={href}
+              data-collection-return-key={layout === 'feed' ? JSON.stringify(['member', id, subject.id]) : undefined}
               lang={subject.label?.language}
               className={
-                directory
+                rows
                   ? 'flex min-h-11 w-full items-center gap-2 py-1 font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9'
                   : 'text-primary underline underline-offset-4'
               }
             >
-              <bdi className={directory ? 'min-w-0 flex-1' : undefined}>
+              <bdi className={rows ? 'min-w-0 flex-1' : undefined}>
                 {target.label || m.subject_value_unlabelled({}, options)}
               </bdi>
-              {directory && kind && (
-                <span className="max-w-1/3 text-end text-xs font-normal text-muted-foreground">{kind}</span>
+              {rows && kind && (
+                <span lang={locale} className="max-w-1/3 text-end text-xs font-normal text-muted-foreground">
+                  {kind}
+                </span>
               )}
-              {directory && (
+              {rows && (
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
               )}
             </a>
-            {!directory && kind ? <span className="ms-2 text-muted-foreground">{kind}</span> : null}
+            {!rows && kind ? <span className="ms-2 text-muted-foreground">{kind}</span> : null}
           </li>
         );
       })}
