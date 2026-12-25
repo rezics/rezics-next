@@ -267,6 +267,8 @@ function CreateSubjectFormLive({
   /** A containing workspace composes creation state into its shared departure decision. */
   navigation?: (state: Parameters<typeof CreateSubjectLifetime>[0]) => ReactNode;
   typeAdmission?: {
+    /** The handoff creates an identity only. Further editing belongs to the specialist profile. */
+    identityOnly?: boolean;
     offered?: readonly CreateType[];
     unavailable?: readonly string[];
     admitType?: (type: CreateType) => boolean;
@@ -481,7 +483,9 @@ function CreateSubjectFormLive({
   const genericDescriptor = directoryMode ? genericCreateDescriptor(directoryType) : undefined;
   const genericFacts = directoryMode && directoryType ? (genericFactsByType[directoryType.id] ?? []) : [];
   const specializedCreatePath =
-    directoryMode && directoryType ? genericCreateSpecializedPath(directoryType) : undefined;
+    directoryMode && directoryType && !typeAdmission?.identityOnly
+      ? genericCreateSpecializedPath(directoryType)
+      : undefined;
   const selectedTypeName = selectedType?.label.trim();
   const showWorkHint =
     directoryMode &&
@@ -747,7 +751,7 @@ function CreateSubjectFormLive({
             setDirectoryCheckError('unavailable');
             return;
           }
-          if (genericCreateSpecializedPath(currentDescriptor)) {
+          if (!typeAdmission?.identityOnly && genericCreateSpecializedPath(currentDescriptor)) {
             setDirectoryType(result.type);
             setDirectoryDescriptorState('current');
             return;
@@ -763,7 +767,12 @@ function CreateSubjectFormLive({
             invalidateReview();
             return;
           }
-          const prepared = prepareGenericCreate(type, rows, genericFacts, currentDescriptor);
+          const prepared = prepareGenericCreate(
+            type,
+            rows,
+            typeAdmission?.identityOnly ? [] : genericFacts,
+            currentDescriptor,
+          );
           draft.item = prepared.item;
           draft.errors = prepared.errors;
           genericFactTargets.current = prepared.factTargets;
@@ -1474,7 +1483,7 @@ function CreateSubjectFormLive({
                   {profile.fields(type, disabled, edit.active, invalidateReview, discardTypeDraft)}
                 </CreateSubjectProfileDraft>
               )}
-              {directoryMode && selectedType && (
+              {directoryMode && selectedType && !typeAdmission?.identityOnly && (
                 <GenericCreateFactsWorkspace
                   key={selectedType.id}
                   type={selectedType.id}

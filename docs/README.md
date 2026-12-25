@@ -12,6 +12,10 @@ and page number. A listener can find a song on an album and add it to a playlist
 recording. When the text or audio becomes available, people can read or listen alongside everything
 that others have already contributed.
 
+The same assumption applies to relationships. A film can show a book. An episode can use a song
+twice. Several editions can include the same chapter. Name each work once when the evidence identifies
+the same thing. Keep the placement, role and timing on each use. Readers can start from either end.
+
 ## Why REZICS exists
 
 A player recognises a melody in a game. In REZICS they listen to the soundtrack, open an earlier
@@ -108,6 +112,11 @@ audio, open a track, follow an artist and save the track in a playlist. Return t
 Can a contributor add the missing part using only its identity and what they know about its placement?
 Repeat the visit after adding or withdrawing the text or recording. Existing references, contributions
 and personal choices must still lead to the same things, subject to their own access rules.
+
+Check a second journey in reverse. Start at the song and find the episode and the exact scene where
+it plays. Give the same recording two different positions. Hide one as a spoiler. A reader should
+be able to distinguish the two uses without revealing the hidden one. Repeat with an ordinary
+contributor creating the missing entry, returning to the draft and supplying the source.
 
 Use internal destinations for the things people explore. Keep outside links with the evidence or
 the explicit choice to use another service. The [architecture](architecture.md#providing-content-at-scale)

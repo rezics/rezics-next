@@ -7,8 +7,10 @@ properties:
   rezics:galleryCredit: 'video credit'
 propertyDescriptions:
   rezics:galleryImage: 'An uploaded image selected for this gallery. Its media record supplies the credit and licence.'
-  rezics:galleryVideo: 'The public watch URL of an external video selected for this gallery.'
+  rezics:galleryVideo: "Video work selected for this gallery."
   rezics:galleryImagePurpose: 'Use screenshot when the image shows what appears on screen.'
-  rezics:galleryVideoPurpose: 'Use trailer when the video is a preview of the work.'
+  rezics:galleryVideoPurpose: "Kind of video (trailer, mv, opening, ending, promo, clip)"
   rezics:galleryCaption: 'A short description of the media in the stated language.'
-  rezics:galleryCredit: 'The attribution for the external video. Record its evidence in the statement references.'
+  rezics:galleryCredit: "Credit for this video."
+inverseProperties:
+  rezics:galleryVideo: "Video galleries"

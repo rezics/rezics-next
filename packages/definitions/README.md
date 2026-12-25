@@ -58,17 +58,50 @@ retains no release, caller data or published authority. Publication and injected
 
 ## Catalogue parts
 
-Release 1.0.35 adds two CreativeWork types, `schema:Chapter` and `schema:MusicComposition`. A Book or
-Edition asserts `rezics:chapter`. An Album or MusicRelease asserts `schema:track` to a composition or
-a MusicRecording. These ordered relationships carry the supplied `schema:position`. A separate
-`wdt:P642` Concept distinguishes repeated placements of the same target. A recording can name its
-composition with `schema:recordingOf`. Every association has a reverse reading. Reuse an existing
-identity only when the contributor can identify it. A recording or edition requires its own evidence.
+The catalogue records works and their parts independently of hosting. Release 1.0.36 covers the
+following placements. A row is an assertion on its holder. Read its inverse from the target. Only a
+disclosed statement can establish an occurrence. The compiler emits target ranges, order, qualifiers
+and inverse names from [the catalogue](catalogue/parts.yaml).
 
-A Chapter can stand alone. Its optional `rezics:hostedChapter` values identify exact REZICS readings.
-The reader validates those addresses independently and resolves disclosure at use time.
-A Quotation can point to either new type via `schema:about`. The text's own references identify
-the edition and precise location when supplied.
+| Holder | Property | Target |
+| --- | --- | --- |
+| Book, edition, comic series, volume or document | `rezics:chapter` | Chapter, including a serial chapter before any volume exists |
+| Album or music release | `schema:track` | MusicComposition or MusicRecording |
+| Recording | `schema:recordingOf` | MusicComposition |
+| Season or episode | `schema:isPartOf` | TVSeries, or TVSeason for an episode only |
+| Movie, episode or video | `rezics:scene` | Scene or segment |
+| Story arc | `rezics:arcPart` | Chapter, Episode or Scene, including across seasons |
+| Game, add-on, route, quest or level | `rezics:gamePart` | Chapter, GameRoute, GameQuest, GameLevel or GameEnding |
+| Route, quest or level | `rezics:gameChoice` | A reachable part, with an optional branch condition |
+| GameEdition, GameBundle or add-on | `rezics:editionOfGame`, `rezics:bundleOfGame` or `wdt:P8646` | Base game |
+| GameEdition or GameBundle | `rezics:includedWork` | Identified included work, including an add-on |
+| Gallery owner | `rezics:galleryVideo` or `rezics:galleryArtwork` | VideoWork or CreativeAsset |
+| MusicEvent | `rezics:programme` | Another session or a Performance |
+| Performance | `rezics:performedWork` or `rezics:performanceRecording` | Set list entry or an audio or video recording |
+| Application, model, release or component | `rezics:softwarePart`, `rezics:documentation` | Module, extension, package or DocumentWork |
+| Software or model release | `rezics:releaseNotes` | DocumentWork |
+| Recipe | `rezics:recipeStep` | RecipeStep with an optional locator into the instructions |
+| Recipe or step | `rezics:relatedRecipe` | Another Recipe |
+
+A separate `wdt:P642` Concept distinguishes repeated placements of the same target on an ordered list.
+Keep `schema:position` editable independently. A series can contain a special directly. A Season
+cannot contain another Season. The picker, creation validator and candidate validator apply
+`effectiveRelationTargets` to this shared screen property.
+
+Use `rezics:usesMusic` for a composition, performance recording, album or release used by a work.
+The role distinguishes the opening, ending, theme, insert song, score, soundtrack, image song,
+character song, promotion or sample. Use `rezics:featuresWork` for a depiction, excerpt, sample,
+quotation, reference, adaptation or tribute. Record the identified part or version on `wdt:P518`,
+a supplied version description on `rezics:versionConstraint`, and credit spelling on `wdt:P1932`.
+A timecode, section locator, spoiler level and evidence apply to the individual use. Keep a directed
+adaptation claim separate from a general cross-media similarity.
+
+A Chapter's optional `rezics:hostedChapter` identifies an exact REZICS reading. VideoWork accepts
+`rezics:watchUrl` for an external watch destination and `schema:associatedMedia` for a catalogue
+file. A screenshot can remain an uploaded image. Assets and package releases keep their existing
+`rezics:hasFile`, inclusion and version relations. None of these references grants access.
+The released targets of `schema:about` admit direct quotations, including those about a component,
+recipe, event, application or model. Reference groups identify the edition and location consulted.
 
 ## Subject reading and citations
 
@@ -107,10 +140,9 @@ web article. A descriptive page uses `wdt:P973`. Either page can include `schema
 `schema:inLanguage` qualifiers. The Subject URL and equivalent identities retain `schema:url` and
 `schema:sameAs`. These destinations are independent of a store listing or a reference URL.
 
-Release 1.0.26 adds the note to every bundled Type. The 96-property cap leaves CreativeAsset room
-for work citations and web reading, and AssetVersion room for the note alone. Both retain ordinary
-statement references. All other profiles accept descriptive pages and both forms of further reading.
-CreativeWork profiles except AssetVersion accept work citations as main statements.
+Every bundled Type accepts an editorial note. A type may expose up to 104 properties. CreativeAsset
+and AssetVersion currently use 99 each, including work uses and both gallery relationships. The facet
+and release byte limits remain unchanged.
 
 ## Platforms and distribution
 
@@ -1059,7 +1091,7 @@ Source conventions:
   release definition. That fourth kind is a code: an identifier such as a language
   tag. A `string` without a pattern, and every other datatype, is refused at the
   same pointer and code as any other unfilterable facet. A slot may appear only
-  once in the inheritance chain. A type admits at most 96 properties and 96 facets. Historical release bytes and pins
+  once in the inheritance chain. A type admits at most 104 properties and 96 facets. Historical release bytes and pins
   remain unchanged. The type
   itself is always a facet and is not listed in this annotation.
 - A type's `bases` list contains its `is_a` ancestors that declare `class_uri`,
@@ -1838,7 +1870,7 @@ Publication does not enlarge the Release contract. Kernel stages immutable,
 root-keyed directory entries in resumable pages of at most 64 Type members, reading
 at most 65, then switches the head after completion. Label-prefix reads use bounded
 128-byte radix-edge B-tree ranges (21-key lookahead); exact descriptors use one
-Type point and at most 96 property points. The full admitted-ID depth and composed
+Type point and at most 104 property points. The full admitted-ID depth and composed
 read/write ceilings are derived in [Semantic's directory Cost section](../../services/kernel/src/semantic/README.md#type-directory-read-and-lifecycle-cost).
 Neither read enumerates Release membership or transfers whole Releases; a lifecycle
 step never rewrites the entire catalogue. Historical Releases and stored pins retain

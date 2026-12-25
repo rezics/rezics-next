@@ -7,3 +7,8 @@ export function typeExtends(release: Definitions, type: string, target: string, 
   seen.add(type);
   return (release.types[type]?.bases ?? []).some((base) => typeExtends(release, base, target, seen));
 }
+
+/** A source can receive a quotation exactly when the released quotation can name it. */
+export function quotationSource(release: Definitions, type: string) {
+  return !!release.properties['schema:about']?.targets?.some((base) => typeExtends(release, type, base));
+}

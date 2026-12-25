@@ -328,6 +328,7 @@ export function RelatedWorkCreate({
             {...(visibleHandoff
               ? {
                   typeAdmission: {
+                    identityOnly: true,
                     offered,
                     unavailable,
                     admitType: (type: CreateType) => {

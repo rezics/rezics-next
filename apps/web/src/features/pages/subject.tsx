@@ -88,7 +88,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { atlasListHref } from '../../atlas/address';
 import { DefaultReaderProvider } from '../../shell/current-reading';
-import { typeExtends } from './type-inheritance';
+import { quotationSource, typeExtends } from './type-inheritance';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { WorkAudienceStatus } from './work-audience';
 import { libraryProfile } from '../../library/profiles';
@@ -182,6 +182,7 @@ import { showcaseWorkKind } from './showcase-work/model';
 import {
   AlbumCurrentVisitReturn,
   CataloguePartEditor,
+  WorkConnections,
   CharacterAssociationBridge,
   HostedChapterEditor,
   SubjectQuotes,
@@ -1448,7 +1449,14 @@ export function SubjectPage({
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
   const subjectQuotes =
-    readingLayout && creativeWork && read && !read.account && workAddress && read.subject.context === factsContext ? (
+    overview &&
+    !framed &&
+    read &&
+    !read.account &&
+    workAddress &&
+    vocabulary &&
+    quotationSource(vocabulary, read.subject.type) &&
+    read.subject.context === factsContext ? (
       <SubjectQuotes
         key={JSON.stringify([read.subject.id, read.subject.release, factsContext, realm, locale, page.requestedReader])}
         id={read.subject.id}
@@ -2660,6 +2668,28 @@ export function SubjectPage({
           />
         ) : null}
 
+        {overview &&
+          !framed &&
+          !page.account &&
+          read &&
+          !read.account &&
+          vocabulary &&
+          read.subject.context === factsContext && (
+            <WorkConnections
+              id={read.subject.id}
+              type={read.subject.type}
+              label={subjectPageTitle(page, locale)}
+              context={read.subject.context}
+              locale={locale}
+              realm={realm ?? factsRealm}
+              digest={read.subject.release}
+              release={vocabulary}
+              populated={Object.entries(read.subject.statements)
+                .filter(([, rows]) => rows?.length)
+                .map(([id]) => id)}
+              spoiler={(reader ?? defaultReader).spoilerLevel}
+            />
+          )}
         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
           <SubjectCommunityContext.Provider
             value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
@@ -2756,7 +2786,7 @@ export function SubjectPage({
             </SubjectCommunityVerificationContext.Provider>
           </SubjectCommunityContext.Provider>
         </SubjectCommunityRefreshContext.Provider>
-        {detailCommunity && subjectQuotes}
+        {!readingOverview && subjectQuotes}
         {detailCommunity && viewNavigation && (
           <ReadingCommunity
             {...viewNavigation}

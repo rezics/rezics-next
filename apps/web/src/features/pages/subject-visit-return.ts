@@ -1053,6 +1053,11 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       fragment !== '#subject-heading' &&
       !(fullView && node !== null && fragment === `#${node}`) &&
       !(subject && !subject[2] && fragment === '#supplied-names') &&
+      !(
+        subject &&
+        fragment.startsWith('#work-parts?') &&
+        connectionReturnWindow(fragment.replace('#work-parts?', '#connections?'))
+      ) &&
       !(subject && connectionReturnWindow(fragment)) &&
       !(subject && workCastVisitReturn(fragment)) &&
       !(subject && summaryReadingReturn(fragment)) &&

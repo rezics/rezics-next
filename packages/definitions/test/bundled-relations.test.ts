@@ -232,7 +232,16 @@ test('story arcs are creative-work subjects held as ordered part ranges', () => 
     expect(properties[term]?.datatype).toBe('string');
     expect(properties[term]?.value).toEqual({ type: 'string', minLength: 1, maxLength: 1500 });
   }
-  expect(properties['wdt:P518']).toMatchObject({ datatype: 'wikibase-item', targets: ['wd:Q2620972'] });
+  expect(properties['wdt:P518']).toMatchObject({
+    datatype: 'wikibase-item',
+    targets: expect.arrayContaining([
+      'wd:Q2620972',
+      'schema:Chapter',
+      'schema:Episode',
+      'rezics:Scene',
+      'wd:Q20631656',
+    ]),
+  });
 });
 
 test('the anime staff profile admits the existing animation, editing and lyric roles', () => {

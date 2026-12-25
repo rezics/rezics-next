@@ -1,3 +1,4 @@
+import { workLinkProperty } from './work-lists';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
@@ -75,30 +76,35 @@ function isType(release: Definitions, type: string, target: string, seen = new S
 
 /** Directions, admission and editable order come from the current emitted definitions. */
 export function partStreams(release: Definitions, type: string, locale: string): PartStream[] {
-  return Object.entries(release.properties).flatMap(([id, property]) => {
-    const relation = property.relation;
-    if (!relation || relation.group !== 'membership' || property.datatype !== 'wikibase-item') return [];
-    const forward = contained.has(id) && release.types[type]?.properties.includes(id);
-    const inverse =
-      belongs.has(id) &&
-      relation.inverse &&
-      relation.inverse !== 'none' &&
-      property.targets?.some((target) => isType(release, type, target));
-    if (!forward && !inverse) return [];
-    return [
-      {
-        key: `${forward ? 'forward' : 'inverse'}:${id}`,
-        property: id,
-        direction: forward ? ('forward' as const) : ('inverse' as const),
-        label: pickText(forward ? property.labels : (relation.inverseLabels ?? {}), locale),
-        positionEditable:
-          relation.order === 'position' &&
-          property.qualifiers.includes('schema:position') &&
-          release.properties['schema:position']?.datatype === 'string',
-        ...(relation.slotKey ? { slotKey: relation.slotKey } : {}),
-      },
-    ];
-  });
+  const priority = (stream: PartStream) => (contained.has(stream.property) || belongs.has(stream.property) ? 0 : 1);
+  return Object.entries(release.properties)
+    .flatMap(([id, property]) => {
+      const relation = property.relation;
+      const ordered = relation?.order === 'position' && relation.slotKey === 'wdt:P642' && workLinkProperty(id);
+      if (!relation || (!ordered && relation.group !== 'membership') || property.datatype !== 'wikibase-item')
+        return [];
+      const forward = (contained.has(id) || ordered) && release.types[type]?.properties.includes(id);
+      const inverse =
+        belongs.has(id) &&
+        relation.inverse &&
+        relation.inverse !== 'none' &&
+        property.targets?.some((target) => isType(release, type, target));
+      if (!forward && !inverse) return [];
+      return [
+        {
+          key: `${forward ? 'forward' : 'inverse'}:${id}`,
+          property: id,
+          direction: forward ? ('forward' as const) : ('inverse' as const),
+          label: pickText(forward ? property.labels : (relation.inverseLabels ?? {}), locale),
+          positionEditable:
+            relation.order === 'position' &&
+            property.qualifiers.includes('schema:position') &&
+            release.properties['schema:position']?.datatype === 'string',
+          ...(relation.slotKey ? { slotKey: relation.slotKey } : {}),
+        },
+      ];
+    })
+    .sort((a, b) => priority(a) - priority(b));
 }
 
 export function partSlot(stream: PartStream, statement: RelationDraft): RelationSlot | undefined {

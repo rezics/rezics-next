@@ -400,6 +400,126 @@
       "zh-Hans": "用于音乐演出的具体地点，与在此举办的音乐活动分别识别。",
       "zh-Hant": "用於音樂演出的具體場所，與在此舉辦的音樂活動分別識別。"
     },
+    "rezics:DocumentWork": {
+      "de": "Eine separat zitierbare Anleitung, ein Handbuch oder ein Dokument mit Versionshinweisen.",
+      "en": "A guide, manual or release note that can be cited independently.",
+      "es": "Una guía, un manual o unas notas de versión que se pueden citar por separado.",
+      "fr": "Un guide, un manuel ou des notes de version que l’on peut citer séparément.",
+      "ja": "個別に引用できるガイド、マニュアル、リリースノート。",
+      "ko": "별도로 인용할 수 있는 가이드, 매뉴얼 또는 릴리스 노트입니다.",
+      "zh-Hans": "可独立引用的指南、手册或更新说明。",
+      "zh-Hant": "可獨立引用的指南、手冊或更新說明。"
+    },
+    "rezics:GameBundle": {
+      "de": "Eine benannte Zusammenstellung von Spielen oder Erweiterungen.",
+      "en": "A named collection of games or add-ons.",
+      "es": "Una colección identificada de juegos o expansiones.",
+      "fr": "Un ensemble nommé de jeux ou de contenus additionnels.",
+      "ja": "複数のゲームや追加コンテンツをまとめた名称のあるセット。",
+      "ko": "여러 게임이나 추가 콘텐츠를 묶은 이름 있는 모음입니다.",
+      "zh-Hans": "将多款游戏或追加内容组合在一起的具名合集。",
+      "zh-Hant": "將多款遊戲或追加內容組合在一起的具名合輯。"
+    },
+    "rezics:GameEdition": {
+      "de": "Eine nach ihrem Inhalt benannte Ausgabe, etwa eine Sonderedition mit einem zusätzlichen Kapitel.",
+      "en": "A named edition of a game with its own contents.",
+      "es": "Una edición identificada por su contenido, como una edición especial con un capítulo adicional.",
+      "fr": "Une édition identifiée par son contenu, comme une édition spéciale avec un chapitre supplémentaire.",
+      "ja": "追加章を含む特別版など、収録内容で区別するゲームの版。",
+      "ko": "추가 장이 포함된 특별판처럼 수록 내용으로 구분하는 에디션입니다.",
+      "zh-Hans": "以收录内容区分的命名版本，例如包含追加章节的特别版。",
+      "zh-Hant": "以收錄內容區分的具名版本，例如包含追加章節的特別版。"
+    },
+    "rezics:GameEnding": {
+      "de": "Ein bestimmtes Ende eines Spiels oder einer Visual Novel.",
+      "en": "An identifiable ending in a game or visual novel.",
+      "es": "Un desenlace concreto de un juego o novela visual.",
+      "fr": "Une fin précise d’un jeu ou d’un roman visuel.",
+      "ja": "ゲームやビジュアルノベルの特定の結末。",
+      "ko": "게임이나 비주얼 노벨의 특정 결말입니다.",
+      "zh-Hans": "游戏或视觉小说中可辨识的结局。",
+      "zh-Hant": "遊戲或視覺小說中可辨識的結局。"
+    },
+    "rezics:GameLevel": {
+      "de": "Ein einzelner spielbarer Abschnitt eines Spiels.",
+      "en": "An identifiable level in a game or visual novel.",
+      "es": "Un nivel o una etapa identificable de un juego.",
+      "fr": "Un niveau ou une étape identifiable d’un jeu.",
+      "ja": "ゲームで独立して遊べるステージや区間。",
+      "ko": "게임에서 구분되는 스테이지나 구간입니다.",
+      "zh-Hans": "游戏中可单独游玩的关卡或阶段。",
+      "zh-Hant": "遊戲中可單獨遊玩的關卡或階段。"
+    },
+    "rezics:GameQuest": {
+      "de": "Eine Aufgabe mit einem eigenen Ziel in einem Spiel.",
+      "en": "An identifiable quest in a game or visual novel.",
+      "es": "Una misión con un objetivo propio en un juego.",
+      "fr": "Une quête ayant son propre objectif dans un jeu.",
+      "ja": "ゲームで特定の目標を持つクエスト。",
+      "ko": "특정 목표가 있는 게임 퀘스트입니다.",
+      "zh-Hans": "游戏中有明确目标的独立任务。",
+      "zh-Hant": "遊戲中有明確目標的獨立任務。"
+    },
+    "rezics:GameRoute": {
+      "de": "Ein eigener Handlungsweg in einem Spiel oder einer Visual Novel.",
+      "en": "An identifiable route in a game or visual novel.",
+      "es": "Una ruta narrativa de un juego o novela visual.",
+      "fr": "Un parcours narratif dans un jeu ou un roman visuel.",
+      "ja": "ゲームやビジュアルノベルで区別できる物語のルート。",
+      "ko": "게임이나 비주얼 노벨에서 구별되는 이야기 경로입니다.",
+      "zh-Hans": "游戏或视觉小说里可单独识别的剧情路线。",
+      "zh-Hant": "遊戲或視覺小說裡可單獨識別的劇情路線。"
+    },
+    "rezics:Performance": {
+      "de": "Eine einzelne Darbietung bei einer Veranstaltung, zu der mehrere Aufnahmen gehören können.",
+      "en": "One performance at a particular event, independent of any recording.",
+      "es": "Una actuación concreta en un evento que puede tener varias grabaciones.",
+      "fr": "Une prestation précise lors d’un événement, qui peut avoir plusieurs enregistrements.",
+      "ja": "特定の公演での実演。複数の録音や映像を関連付けられます。",
+      "ko": "특정 행사에서 한 공연으로 여러 녹음이나 영상을 연결할 수 있습니다.",
+      "zh-Hans": "某次活动中的一场具体表演，可以关联多份录音或录像。",
+      "zh-Hant": "某次活動中的一場具體演出，可以關聯多份錄音或錄影。"
+    },
+    "rezics:RecipeStep": {
+      "de": "Ein einzeln diskutierbarer und zitierbarer Arbeitsschritt in einem Rezept.",
+      "en": "A named cooking step that can be discussed independently.",
+      "es": "Un paso de preparación que se puede comentar y citar por separado.",
+      "fr": "Une étape de préparation que l’on peut commenter et citer séparément.",
+      "ja": "個別に話し合ったり引用したりできる調理の一工程。",
+      "ko": "따로 토론하거나 인용할 수 있는 조리 단계입니다.",
+      "zh-Hans": "可以独立讨论和引用的一步烹饪操作。",
+      "zh-Hant": "可以獨立討論和引用的一個烹飪步驟。"
+    },
+    "rezics:Scene": {
+      "de": "Eine einzeln zitierbare Szene oder Sequenz eines Films oder Videos.",
+      "en": "An independently cited sequence or segment of a screen work.",
+      "es": "Una escena o secuencia que se puede citar por separado.",
+      "fr": "Une scène ou une séquence que l’on peut citer séparément.",
+      "ja": "個別に引用できる場面や映像の一部。",
+      "ko": "따로 인용할 수 있는 영상 속 장면이나 구간입니다.",
+      "zh-Hans": "可单独引用的影视场景或片段。",
+      "zh-Hant": "可單獨引用的影視場景或片段。"
+    },
+    "rezics:SoftwareComponent": {
+      "de": "Ein eigenständig benanntes Modul oder Plug-in.",
+      "en": "An independently named module or plug-in.",
+      "es": "Un módulo o complemento con nombre propio.",
+      "fr": "Un module ou une extension ayant son propre nom.",
+      "ja": "固有の名前を持つモジュールやプラグイン。",
+      "ko": "독립적인 이름이 있는 모듈이나 플러그인입니다.",
+      "zh-Hans": "有独立名称的软件模块或插件。",
+      "zh-Hant": "有獨立名稱的軟體模組或外掛。"
+    },
+    "rezics:VideoWork": {
+      "de": "Ein eigenständiges Video wie ein Trailer oder Musikvideo, auch ohne verfügbare Wiedergabe.",
+      "en": "An identified video such as a trailer or music video, with optional access links.",
+      "es": "Un vídeo identificable, como un tráiler o un vídeo musical, aunque no se pueda reproducir.",
+      "fr": "Une vidéo identifiable, comme une bande-annonce ou un clip, même si la lecture est indisponible.",
+      "ja": "予告編やミュージックビデオなど、再生できなくても個別に特定できる映像作品。",
+      "ko": "예고편이나 뮤직비디오처럼 재생 여부와 관계없이 구별할 수 있는 영상 작품입니다.",
+      "zh-Hans": "可单独识别的视频，例如预告片或音乐视频。暂时无法播放也可收录。",
+      "zh-Hant": "可單獨識別的影片，例如預告片或音樂錄影帶。暫時無法播放也可收錄。"
+    },
     "schema:Recipe": {
       "de": "Anleitung und Zutaten zur Zubereitung von Speisen; getrennt vom Lebensmittel selbst und vom persönlichen Kochvorgang.",
       "en": "Instructions and ingredients for preparing food; distinct from the food itself or a personal cooking session.",

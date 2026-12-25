@@ -7,8 +7,10 @@ properties:
   rezics:galleryCredit: 'crédit de la vidéo'
 propertyDescriptions:
   rezics:galleryImage: 'Une image téléversée pour cette galerie. Le crédit et la licence figurent dans la fiche du média.'
-  rezics:galleryVideo: 'L’adresse publique de visionnage d’une vidéo externe choisie pour cette galerie.'
+  rezics:galleryVideo: "Œuvre vidéo choisie pour cette galerie."
   rezics:galleryImagePurpose: 'Choisissez screenshot pour une image qui montre le contenu affiché à l’écran.'
-  rezics:galleryVideoPurpose: 'Choisissez trailer si la vidéo est une bande-annonce de l’œuvre.'
+  rezics:galleryVideoPurpose: "Type de vidéo (trailer, mv, opening, ending, promo, clip)"
   rezics:galleryCaption: 'Une courte description du média dans la langue indiquée.'
-  rezics:galleryCredit: 'L’attribution de la vidéo externe. Ajoutez les justificatifs aux références de l’affirmation.'
+  rezics:galleryCredit: "Crédit de cette vidéo."
+inverseProperties:
+  rezics:galleryVideo: "Galeries vidéo"

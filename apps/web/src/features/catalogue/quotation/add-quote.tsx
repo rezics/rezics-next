@@ -21,7 +21,7 @@ import { editorRequest } from '../editor-request';
 import type { CreateAuthority } from '../identity-intake';
 import { CreateAuthorityStatus } from '../identity-intake-view';
 import { useCatalogueTargetSearch } from '../relation-editor-search';
-import { blankQuote, createQuoteCommand, type QuoteDraft } from './create';
+import { blankQuote, createQuoteCommand, quotationSearchTargets, type QuoteDraft } from './create';
 
 type Entry = {
   locale: string;
@@ -61,9 +61,19 @@ export type QuoteTransport = {
 };
 
 function editionTargets(type?: string) {
+  if (type === 'schema:SoftwareApplication' || type === 'rezics:SoftwareRelease') return ['rezics:SoftwareRelease'];
+  if (type === 'rezics:AIModel' || type === 'rezics:AIModelRelease') return ['rezics:AIModelRelease'];
+  if (type === 'rezics:CreativeAsset' || type === 'rezics:AssetVersion') return ['rezics:AssetVersion'];
+  if (type === 'schema:ComicSeries' || type === 'schema:PublicationVolume') return ['schema:PublicationVolume'];
+  if (type === 'schema:Chapter')
+    return ['bf:Instance', 'schema:PublicationVolume', 'rezics:DocumentWork', 'wd:Q20631656'];
+  if (type === 'schema:VideoGame' || type === 'wd:Q689445' || type === 'wd:Q209163' || type?.startsWith('rezics:Game'))
+    return ['wd:Q20631656', 'rezics:GameEdition'];
+  if (type === 'rezics:Scene') return ['rezics:AnimeRelease', 'rezics:VideoWork'];
+  if (type === 'rezics:Performance' || type === 'schema:MusicEvent')
+    return ['schema:MusicRecording', 'rezics:VideoWork'];
   if (type?.startsWith('schema:Music')) return ['schema:MusicRelease'];
-  if (type === 'schema:Book' || type === 'schema:BookSeries' || type === 'schema:Chapter' || type === 'bf:Instance')
-    return ['bf:Instance'];
+  if (type === 'schema:Book' || type === 'schema:BookSeries' || type === 'bf:Instance') return ['bf:Instance'];
   if (type === 'rezics:Package' || type === 'rezics:PackageRelease') return ['rezics:PackageRelease'];
   if (
     type === 'rezics:AnimeRelease' ||
@@ -249,7 +259,7 @@ export function QuoteAction(props: Entry & QuoteTransport) {
                     label={m.quotation_work({}, o)}
                     src={coverSrc}
                     disabled={locked}
-                    search={(text, signal) => search(text, signal, ['schema:CreativeWork'])}
+                    search={(text, signal) => search(text, signal, quotationSearchTargets)}
                     value={source ? [source] : []}
                     onValueChange={([selected]) => {
                       setSource(selected);

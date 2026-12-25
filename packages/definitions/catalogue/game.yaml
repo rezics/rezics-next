@@ -27,8 +27,10 @@ classes:
       Shared video game work fields; source identifiers are declared on concrete profiles.
       Sources: https://schema.org/VideoGame and https://www.wikidata.org/wiki/Q7889.
     slots:
+      - gamePart
       - galleryImage
       - galleryVideo
+      - galleryArtwork
       - gamePlayUrl
       - gameDownloadUrl
       - gameStoreUrl
@@ -193,8 +195,10 @@ classes:
     exact_mappings:
       - wd:Q209163
     slots:
+      - gamePart
       - galleryImage
       - galleryVideo
+      - galleryArtwork
       - bangumiSubjectId
       - alternateName
       - gamePlatform

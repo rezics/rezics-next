@@ -24,6 +24,7 @@ classes:
     class_uri: schema:MusicEvent
     description: An identified music event with its own time and place, distinct from a performance or venue.
     slots:
+      - programme
       - performer
     annotations:
       schema_org_type: https://schema.org/MusicEvent

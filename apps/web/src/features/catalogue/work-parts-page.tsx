@@ -75,6 +75,7 @@ function WorkPartsPageLive({
   search,
   initial,
   child,
+  initialStream,
 }: {
   id: string;
   locale: string;
@@ -82,6 +83,7 @@ function WorkPartsPageLive({
   search: EntityPickerSearch;
   initial?: WorkPartsRead | undefined;
   child?: string | undefined;
+  initialStream?: string | undefined;
 }) {
   const streamId = useId();
   const addHeading = useRef<HTMLHeadingElement>(null);
@@ -89,8 +91,8 @@ function WorkPartsPageLive({
   const lifetime = useEditorLifetime();
   const o = { locale: locale as never };
   const query = useQuery({
-    queryKey: [...['work-parts', id, locale], lifetime.generation],
-    queryFn: () => transport.read(),
+    queryKey: ['work-parts', id, locale, initialStream, lifetime.generation],
+    queryFn: () => transport.read(initialStream),
     initialData: initial,
     retry: false,
     staleTime: Infinity,

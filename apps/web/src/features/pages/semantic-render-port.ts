@@ -17,6 +17,14 @@ export type CataloguePartEditorProps = {
   realm?: string | undefined;
 };
 
+export type WorkConnectionsProps = CataloguePartEditorProps & {
+  release?: Pick<Release, 'types' | 'properties'> | undefined;
+  only?: string | undefined;
+  digest?: string | undefined;
+  spoiler?: number | undefined;
+  populated?: string[] | undefined;
+};
+
 export type SubjectQuotesProps = {
   id: string;
   title: string;
@@ -156,6 +164,7 @@ export type GuideRelease = Pick<Release, 'types' | 'properties'> & { digest: str
 /** Concrete Web adapters implement these capabilities; callers depend only on this page-owned contract. */
 export type SemanticRenderPort = {
   components: {
+    workConnections: SemanticPageComponent<WorkConnectionsProps>;
     cataloguePartEditor: SemanticPageComponent<CataloguePartEditorProps>;
     hostedChapterEditor: SemanticPageComponent<CataloguePartEditorProps>;
     subjectQuotes: SemanticPageComponent<SubjectQuotesProps>;

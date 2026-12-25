@@ -36,6 +36,26 @@ Open a chapter, composition or recording to discuss it, collect it and add a quo
 A quotation from a printed edition can identify a page without a digital passage. An audio timestamp
 belongs to the identified recording. Later delivery and withdrawal preserve existing Subject links.
 
+### Follow a work in either direction
+
+Use the [released catalogue relations](../packages/definitions/README.md#catalogue-parts). The
+**Works and parts** section offers the relevant outgoing and incoming lists on the ordinary page.
+Prefer the work's contents, its versions or an identified use of a recording. The dedicated book,
+screen, gallery, game and music readers keep their own primary lists. A missing list entry can be
+added from the holder. An inverse release list can start a child draft with the parent selected.
+
+Keep the title as a same-tab internal destination. A second appearance keeps its own order, source,
+role, time and spoiler gate. A hidden placement reveals no destination until the reader chooses to
+show it. A return to `#work-parts?` restores the stream and bounded page history through the existing
+connection window, then rechecks the reading and exact holder and statement before focusing the row.
+Changed evidence requires a fresh window. The URL carries no private choice to reveal anything.
+
+A soundtrack album and the recording used in one scene can both be known. List each at the grain
+supported by the credits. A concert programme can lead to a session, the performance, its ordered
+songs and a recording. A release can lead to a plug-in, its manual or its change notes. From a file,
+show the associated edition or asset independently of any delivery address. A recipe can name a
+separately discussed step before it has a published method.
+
 ## Reading-first Overview
 
 Show what the subject is, why it matters and what the visitor can do. Use a single title, admitted
@@ -241,7 +261,7 @@ Open the field chooser from the Subject’s Contribute menu. [Authored contribut
 can return to the current section. Editorial actions require the Subject’s exact released Type and field.
 Mount private candidate comparison in Global Details only on an explicit review visit from Sources or
 the Subject tools. Signing in alone leaves the reading layout unchanged. CreativeAsset and AssetVersion
-retain their existing fields at the 96-property limit and use the same structured reader.
+retain their existing fields within the 104-property limit and use the same structured reader.
 
 Apply the [shared spoiler controls](../packages/ui/README.md#spoilers) once per fact or tag above the
 reader’s threshold. Blur the value and qualifiers together. Keep references, actions and original media
@@ -284,7 +304,7 @@ next read. This also clears a previously attached Type label when current metada
 For N supplied subject/Type slots, U distinct Types require at most U descriptor requests, U ≤ N; there are no
 registry, release or ancestor reads. Existing page limits bound N (for example Space's 12 publication slots or
 the shelf chooser's 20 Type slots); a subject frame needs one descriptor. Each descriptor retains the native
-1,024-Type/4 MiB Release bounds and at most 96 property points. Whole-release consumers and historical pinned
+1,024-Type/4 MiB Release bounds and at most 104 property points. Whole-release consumers and historical pinned
 readers keep their existing contracts, as do subject access, session/no-store handling, rendering and links.
 
 Decision: the anonymous whole-release display cache shared by Search's released controls and Subject relation labels
@@ -588,19 +608,17 @@ identified items. A software release identifies a particular distribution, such 
 Its version string describes that release. Preserve these distinct identities even when the names coincide.
 The Releases directory (`/editions`) and release comparison retain the distribution records.
 
-Use the Contents heading to open the work’s play, purchase and download choices. Show each included title
-beside its cover so readers can compare packages without hovering. Give covers a common height within the row.
-The Additional content heading opens the full list at `/contents#game-additional-content`. Keep the preview
-in a bounded, scrollable column. In Contents, let readers search long lists by title and return to the same
-overview heading. Show package names only for explicitly included add-ons.
+Open the internal edition, bundle or add-on from its title. Show only explicitly included works.
+The actual software release carries platform and distribution facts. Offer play, purchase and
+download separately. A missing provider, price or file leaves the contents and their discussion usable.
 
 Only the current disclosed, bounded inverse work-link window offers actual software-release destinations. Its exact
 holder, assertion, work target and summary must agree; no per-target hydration occurs. Qualifiers, references,
 accepting meaning and partial/TBA/unknown dates remain intact. Existing ordinary release reading and the `/release`
 companion own edition details and correction.
 
-Decision: Game destinations open in a new tab to preserve the source window, with keyboard return to its surviving
-opener or reader heading; replaced authority or source retires old results, cursors, reveal and focus intent.
+Game destinations open in the same tab. Return to the originating contents or release entry after
+checking its current disclosure. Retire expired results, cursors, reveals and focus intent.
 
 Decision: a failed release continuation retires release destinations while retaining the work reading; native cursor
 refusal, a repeated accepted cursor or 64 accepted windows requires an explicit fresh reading, never an exhaustion claim.
@@ -878,8 +896,8 @@ and exact sources. An arc member can show only that work’s appearances explici
 released filtering is unsupported with the existing Details path. Spoiler qualification gates the complete row,
 including target navigation. Unavailable continuation is not an ending, and replaced authority retires old controls.
 
-Decision: public destinations open in a new tab to preserve the exact originating work/arc window and keyboard
-return; at most one member appearance window opens inline, with Back restoring its member control.
+Public destinations keep the originating work or arc window in the same tab. Open one member
+appearance window at a time. Back restores the admitted member control.
 
 Decision: StoryArc correction entries carry the observed Context, admitted Realm, effective Definition digest and one
 same-locale immediate Subject return as bounded intent. Unsupported Context or Realm is explained before the
@@ -1327,7 +1345,7 @@ component byte ceilings above. The File controller retains its existing admissio
 | Component   | L_i (rows)                                       | B_i (bytes) | Source                                                                                                             |
 | ----------- | ------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------ |
 | descriptor  | 1,024 types                                      | 4 MiB       | `RELEASE_LIMITS.types` / `RELEASE_LIMITS.bytes` in [definitions portable](../packages/definitions/src/portable.ts) |
-| subject     | 96 properties per type                           | unavailable | `RELEASE_LIMITS.propertiesPerType`; subject-read bytes have no delivered cap                                       |
+| subject     | 104 properties per type                           | unavailable | `RELEASE_LIMITS.propertiesPerType`; subject-read bytes have no delivered cap                                       |
 | association | 20 (native default; producer admits at most 100) | unavailable | Kernel relations/links `limit` default 20, max 100                                                                 |
 | detail      | 1 selected subject                               | unavailable | one `GET /v1/subjects/{id}`                                                                                        |
 
@@ -2715,15 +2733,14 @@ The current definition release determines where the Gallery, System requirements
 The ordinary Subject route retains its canonical address and selected Context. A matching published presentation
 view takes precedence over the built-in document. Each built-in view has its own bounded read plan.
 
-Gallery collects explicitly selected images and external videos. Screenshots use the image role and trailers use the
-video role. Game, screen and software subjects share the same Gallery. The selector applies the reader's spoiler
-setting before showing entries. Selecting an image uses the existing native Artwork read, its suitability reveal and
-its image credit. Selecting a supported YouTube video, including the initial selection, connects to the
-privacy-enhanced player. The player loads the official YouTube IFrame API on selection. Playback starts when
-the reader presses Play. The separate controls below the video support seeking, mute and volume. When the
-reader opens or closes the viewer, the same video can resume near the last reported position on the next Play.
-A provider error or timeout leaves a retry
-and a labeled link to the source. Other admitted HTTPS sources open through their labeled outbound link.
+Gallery combines uploaded images, independently named artwork and video works. Select the occurrence
+by its statement. An artwork or video title opens its Subject even when no file is available. Show
+the supplied caption, credit and purpose on this occurrence. Apply spoiler and suitability controls
+before revealing the entry. Keep uploaded screenshots and their media credits on the attachment.
+
+Playback requires a separately admitted source. A video can have a REZICS delivery, a file selected
+on the device or an explicit external watch destination. A supported embedded player can resume near
+its last position. A provider failure leaves the internal title and other available choices intact.
 
 The game filmstrip keeps one ordered selection across the inline and expanded views. Readers can move between
 screenshots and trailers without closing the viewer. The thumbnail rail scrolls horizontally and follows the
@@ -2861,7 +2878,7 @@ Unlabelled or undisclosed Character targets stay unpaired and non-clickable. Reg
 their existing groups. The Character grouping and original credit order are both local presentations of the same native
 window; the scope label names that window, and the native continuation remains unchanged.
 
-Decision: inspect the exact forward cast holder/property/statement through the existing ValueExplanation entry; open disclosed Character and Person targets in same-locale new tabs with a validated Context/node/presentation/focus return carrying up to 16 opaque cursor addresses (16 KiB URL-encoded history cap), never old page data; each return or Previous route re-reads its selected current page, and a row that no longer qualifies reports the changed window and offers the current restart. An unlabelled or concealed target has no link.
+Decision: inspect the exact forward cast holder/property/statement through the existing ValueExplanation entry; open disclosed Character and Person targets in the same tab and locale with a validated Context/node/presentation/focus return carrying up to 16 opaque cursor addresses (16 KiB URL-encoded history cap), never old page data; each return or Previous route re-reads its selected current page, and a row that no longer qualifies reports the changed window and offers the current restart. An unlabelled or concealed target has no link.
 
 ### Work cast Cost
 
@@ -3861,7 +3878,7 @@ Decision: the authored fixture answers the optional `selectedSynopsis` query wit
 
 ### Cost and acceptance bounds
 
-Keep selector admission at 512 entries/262,144 UTF-8 bytes; never drop a choice to fit. Native definitions allow 96 properties/Type, 32 slot entries, 16 qualifiers and 16 references of 16 parts. Exact lookup examines at most 32 current slots and emits one fact; one statement has at most 273 snaks and 256 unique related targets. Charge the full exact component, labels included, against 262,144 bytes. Body limit remains 2,097,152 bytes; imported source references remain capped at 128.
+Keep selector admission at 512 entries/262,144 UTF-8 bytes; never drop a choice to fit. Native definitions allow 104 properties/Type, 32 slot entries, 16 qualifiers and 16 references of 16 parts. Exact lookup examines at most 32 current slots and emits one fact; one statement has at most 273 snaks and 256 unique related targets. Charge the full exact component, labels included, against 262,144 bytes. Body limit remains 2,097,152 bytes; imported source references remain capped at 128.
 
 Each exact attempt uses one Subject operation, one internal Content document admission and one final selected-slot validation, with no per-reference calls or alternative search. readPage stays within 16 native reads, cost 128 and 15 dependent documents; exact lookup cannot use those 15 to search alternatives. Definitions use at most two uncached pointer/release reads. SSR and hydration are distinct; together the exact path makes at most six external native requests. Pool concurrency is one. Attribute Source records to actual proof points; infer no universal 32/128 cap or broader Sources byte limit.
 

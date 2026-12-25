@@ -7,8 +7,10 @@ properties:
   rezics:galleryCredit: '影片署名'
 propertyDescriptions:
   rezics:galleryImage: '選入此圖庫的已上傳圖片。署名及授權資訊記錄在媒體項目中。'
-  rezics:galleryVideo: '選入此圖庫的外部影片的公開觀看網址。'
+  rezics:galleryVideo: "藝廊選用的影片作品。"
   rezics:galleryImagePurpose: '圖片用於呈現螢幕內容時，請選用 screenshot。'
-  rezics:galleryVideoPurpose: '影片用作作品預告時，請選用 trailer。'
+  rezics:galleryVideoPurpose: "影片類別 (trailer, mv, opening, ending, promo, clip)"
   rezics:galleryCaption: '以指定語言簡要描述這張圖片或這段影片。'
-  rezics:galleryCredit: '外部影片的署名資訊。請將依據記錄在該陳述的參考資料中。'
+  rezics:galleryCredit: "影片署名。"
+inverseProperties:
+  rezics:galleryVideo: "收錄此影片的藝廊"

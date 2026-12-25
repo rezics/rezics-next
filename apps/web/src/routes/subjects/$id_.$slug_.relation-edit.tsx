@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { partProperty } from '../../features/catalogue/catalogue-part-editor';
+import { partAction } from '../../features/catalogue/catalogue-part-editor';
 import { RelationSubject } from '../../features/catalogue/relation-visit';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { loadSubjectPage } from '../../features/pages/subject-page-load';
@@ -108,6 +108,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relation-edit')({
   staticData: { publicCache: false },
   validateSearch: (search: Record<string, unknown>) => ({
     realm: validatePageRealm(search.realm),
+    locator:
+      typeof search.locator === 'string' && /^[^\u0000-\u001f\u007f]{1,256}$/u.test(search.locator)
+        ? search.locator.trim()
+        : undefined,
     property: typeof search.property === 'string' ? search.property : undefined,
     target: typeof search.target === 'string' ? search.target : undefined,
     sameAs: typeof search.sameAs === 'string' ? search.sameAs : undefined,
@@ -181,8 +185,15 @@ function RelationEditRoute() {
   const newRelation =
     visit.kind === 'legacy' && !search.target && !search.key && !search.sameAs && !creditHandoff && !relatedWorkHandoff;
   const addArtist = newRelation && search.property === 'schema:contributor';
-  const part = partProperty(frame.type);
-  const addPart = newRelation && search.property === part ? part : undefined;
+  const part = search.property;
+  const addPart =
+    newRelation &&
+    part &&
+    partAction(part, getLocale()) &&
+    page.catalogue?.state === 'released' &&
+    page.catalogue.definitions?.types[frame.type]?.properties.includes(part)
+      ? part
+      : undefined;
   const observedUnsupported = visit.kind === 'origin' && !supported;
   const freshReturn =
     visit.kind === 'fresh' ? visit.returnHref : visit.kind === 'origin' ? visit.origin.returnHref : undefined;
@@ -198,6 +209,7 @@ function RelationEditRoute() {
     JSON.stringify(visit),
     addArtist,
     addPart,
+    search.locator,
     via ?? '',
     creditHandoff ?? '',
     relatedWorkHandoff ?? '',
@@ -241,6 +253,11 @@ function RelationEditRoute() {
           locale={getLocale()}
           addArtist={addArtist}
           addPart={addPart}
+          locator={
+            addPart && page.catalogue?.definitions?.properties[addPart]?.qualifiers.includes('rezics:chapterLocator')
+              ? search.locator
+              : undefined
+          }
           initialSlot={initialSlot}
           {...(creditHandoff ? { creditHandoffToken: creditHandoff } : {})}
           {...(relatedWorkHandoff ? { relatedWorkHandoffToken: relatedWorkHandoff } : {})}
