@@ -1,0 +1,64 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../paraglide/messages.js';
+import { PageStory, pageReady } from '../page';
+import { prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
+
+const prepare = () => prepareBenchmarks();
+const recover = () => prepareBenchmarks(true);
+const meta = {
+  title: 'Pages/Discover/Benchmarks',
+  parameters: { layout: 'fullscreen' },
+  render: () => <PageStory visitor="Signed Out" path="/benchmarks" prepareFixture={prepare} />,
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Versions: Story = {};
+export const Rankings: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={prepare} />,
+};
+export const Release: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?releaseId=' + kestrel} prepareFixture={prepare} />,
+};
+export const WeightedVersions: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={prepare} />,
+};
+
+// The same release has three distinct conditions. The first run on the page is an unrelated declaration.
+export const MeasuredAnswers: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/discover" prepareFixture={prepare} />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const canvas = within(canvasElement);
+    const page = within(canvas.getByRole('main'));
+    await userEvent.click(await page.findByRole('link', { name: m.discover_benchmarks() }));
+    await userEvent.click(await page.findByRole('link', { name: 'Timetable extraction · 2.0' }));
+    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.candidate_source() }), 'platform');
+    const [first, second] = page.getAllByRole('button', { name: m.board_compare_action() });
+    await userEvent.click(first!);
+    await userEvent.click(second!);
+    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_evidence_task() }), '1');
+    const answers = page.getAllByRole('article');
+    await expect(answers).toHaveLength(2);
+    await expect(within(answers[0]!).getByText('05:40')).toBeVisible();
+    await expect(within(answers[1]!).getByText('23:45')).toBeVisible();
+    answers[0]!.scrollIntoView({ block: 'center' });
+  },
+};
+
+export const RetryEvidence: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={recover} />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.candidate_source() }), 'external');
+    await userEvent.click(page.getByRole('button', { name: m.authored_evidence() }));
+    await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
+    await userEvent.click(await page.findByRole('button', { name: m.knowledge_retry() }));
+    const answer = await page.findByRole('article');
+    await expect(within(answer).getByRole('link', { name: /example\.org/ })).toBeVisible();
+    answer.scrollIntoView({ block: 'center' });
+  },
+};

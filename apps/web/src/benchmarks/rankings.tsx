@@ -1,0 +1,279 @@
+import {
+  benchmarkPriceFrontier,
+  cohortKey,
+  type BenchmarkDetail,
+  type BenchmarkRanking,
+} from '@rezics/document/benchmarks';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { useSubjectLabels } from '../subject/public-labels';
+import { Identity, originName } from './evidence';
+import { help, number, row, Select, Text } from './shared';
+
+export const defaults = { source: '', cost: '', time: '', efficient: false };
+export type Filters = typeof defaults;
+
+export function rankingRows(
+  detail: BenchmarkDetail,
+  releaseId: string | undefined,
+  { source, cost, time, efficient }: Filters,
+) {
+  const candidates = detail.rankings.filter(
+    (item) =>
+      (!releaseId || releaseId === item.releaseId) &&
+      (!source || item.origin === source) &&
+      (!cost || (item.costUsd !== null && item.costUsd <= Number(cost))) &&
+      (!time || (item.durationMs !== null && item.durationMs <= Number(time))),
+  );
+  return efficient ? benchmarkPriceFrontier(detail, candidates) : candidates;
+}
+
+export function filterLabel({ source, cost, time, efficient }: Filters) {
+  return [
+    source && originName(source as BenchmarkRanking['origin']),
+    cost && m.benchmark_cost() + ' ≤ ' + cost,
+    time && m.benchmark_duration() + ' ≤ ' + time,
+    efficient && m.benchmark_value(),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+export function Summary({ item, total }: { item: BenchmarkRanking; total: number }) {
+  return (
+    <span className={help + ' flex flex-wrap gap-x-3 tabular-nums'}>
+      <span className={item.tasks < total ? 'font-medium text-foreground' : undefined}>
+        {m.benchmark_coverage()} {item.tasks} / {total}
+      </span>
+      <span>
+        {m.benchmark_samples()} {number(item.samples)}
+      </span>
+    </span>
+  );
+}
+
+type Props = {
+  detail: BenchmarkDetail;
+  filtered: BenchmarkRanking[];
+  filters: Filters;
+  change: (next: Filters) => void;
+  selected: string[];
+  select: (keys: string[]) => void;
+  inspect: (keys: string[], opener: HTMLButtonElement) => void;
+};
+
+export function Rankings({ detail, filtered, filters, change, selected, select, inspect }: Props) {
+  const [page, setPage] = useState(0);
+  const [sort, order] = useState<'score' | 'durationMs' | 'costUsd' | 'tokensPerSecond' | 'tasks'>('score');
+  const { source, cost, time, efficient } = filters;
+  const ascending = sort === 'durationMs' || sort === 'costUsd' || (sort === 'score' && detail.lowerIsBetter);
+  const sorted = filtered.toSorted((a, b) => {
+    if (sort === 'score') {
+      const coverage = Number(b.tasks === detail.taskCount) - Number(a.tasks === detail.taskCount);
+      if (coverage) return coverage;
+    }
+    const x = a[sort],
+      y = b[sort];
+    if (x === null || y === null) return Number(x === null) - Number(y === null);
+    return ascending ? x - y : y - x;
+  });
+  const offset = Math.min(page, Math.max(0, Math.ceil(sorted.length / 12) - 1)) * 12;
+  const rankings = sorted.slice(offset, offset + 12);
+  const labels = useSubjectLabels([...new Set(rankings.map((item) => item.releaseId))]);
+  const apply = (update: Partial<Filters>) => {
+    setPage(0);
+    change({ ...filters, ...update });
+  };
+  const active = !!(source || cost || time || efficient);
+  const arena = detail.mode === 'arena';
+  const score = detail.metric ?? m.benchmark_score();
+  return (
+    <section className="grid min-w-0 gap-2 @2xl:gap-3" aria-label={m.benchmark_rankings()}>
+      {detail.rankings.length > 0 && (
+        <>
+          <div className="grid min-w-0 grid-cols-2 items-end gap-3 @2xl:grid-cols-[1fr_1fr_auto]">
+            <Select
+              label={m.library_sort_by()}
+              value={sort}
+              onChange={(e) => {
+                order(e.currentTarget.value as typeof sort);
+                setPage(0);
+              }}
+              options={{
+                score,
+                costUsd: m.benchmark_cost(),
+                durationMs: m.benchmark_duration(),
+                tokensPerSecond: m.benchmark_speed(),
+                tasks: m.benchmark_coverage(),
+              }}
+            />
+            <Select
+              label={m.candidate_source()}
+              value={source}
+              onChange={(e) => apply({ source: e.currentTarget.value })}
+              options={{
+                '': m.favorites_filter_all(),
+                platform: m.benchmark_platform(),
+                external: m.benchmark_external(),
+                declared: m.benchmark_declared(),
+              }}
+            />
+            <div className="col-span-full flex flex-wrap items-center gap-x-3 empty:hidden @2xl:col-auto">
+              {active && (
+                <Button variant="ghost" size="sm" onClick={() => apply(defaults)}>
+                  {m.refinement_clear()}
+                </Button>
+              )}
+            </div>
+          </div>
+          <NativeDisclosure
+            label={
+              <>
+                {[m.search_filters(), filterLabel({ ...filters, source: '' })].filter(Boolean).join(' · ')}{' '}
+                <span className={help + ' ms-1 tabular-nums'} role="status">
+                  · {m.search_results()} {filtered.length}
+                </span>
+              </>
+            }
+          >
+            <div className="grid gap-3 @xl:grid-cols-2">
+              <Text
+                type="number"
+                min={0}
+                step="any"
+                label={m.guide_maximum() + ' · ' + m.benchmark_cost()}
+                value={cost}
+                onChange={(e) => apply({ cost: e.currentTarget.value })}
+              />
+              <Text
+                type="number"
+                min={0}
+                step="any"
+                label={m.guide_maximum() + ' · ' + m.benchmark_duration()}
+                value={time}
+                onChange={(e) => apply({ time: e.currentTarget.value })}
+              />
+              <div className={row + ' col-span-full'}>
+                <Button
+                  size="sm"
+                  variant={efficient ? 'default' : 'outline'}
+                  aria-pressed={efficient}
+                  onClick={() => apply({ efficient: !efficient })}
+                >
+                  {m.benchmark_value()}
+                </Button>
+                <p className={help}>{m.benchmark_value_help()}</p>
+              </div>
+            </div>
+          </NativeDisclosure>
+        </>
+      )}
+      <div className={row + ' justify-between'}>
+        <p className={help}>
+          {detail.lowerIsBetter ? m.benchmark_lower() : m.benchmark_higher()}
+          {sort === 'score' && ' · ' + m.benchmark_complete_first()}
+        </p>
+        {selected.length > 0 && (
+          <Button variant="outline" size="sm" onClick={() => select([])}>
+            {m.collection_workbench_clear_selection()}
+          </Button>
+        )}
+      </div>
+      {selected.length === 1 && filtered.length > 1 && (
+        <p role="status" className={help}>
+          {m.benchmark_pick_pair()}
+        </p>
+      )}
+      {!rankings.length ? (
+        <p>{m.benchmark_empty()}</p>
+      ) : (
+        <ol className="divide-y border-y tabular-nums">
+          {rankings.map((item) => {
+            const key = cohortKey(item);
+            const side = selected.indexOf(key);
+            const paired = selected.length === 1 && side === -1;
+            return (
+              <li
+                key={key}
+                className={
+                  'grid min-w-0 gap-x-5 gap-y-2 py-3 @2xl:gap-y-3 @2xl:py-4 @2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] @2xl:items-center ' +
+                  (side >= 0 ? 'bg-muted/55' : '')
+                }
+              >
+                <Identity model={item} labels={labels} />
+                <div className="grid gap-1">
+                  <div className={row + ' gap-x-2'}>
+                    <span className={help}>{score}</span>
+                    <strong className="text-xl">{number(item.score, 6)}</strong>
+                    {detail.mode !== 'reported' && item.score !== null && item.tasks === detail.taskCount && (
+                      <meter min={0} max={1} value={item.score} className="h-2 w-16" aria-label={score} />
+                    )}
+                  </div>
+                  <Summary item={item} total={detail.taskCount} />
+                </div>
+                <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm @2xl:grid">
+                  {[
+                    [m.benchmark_cost(), number(item.costUsd, 8)],
+                    [m.benchmark_duration(), number(item.durationMs, 1)],
+                    [m.benchmark_speed(), number(item.tokensPerSecond, 1)],
+                  ].map(([term, value]) => (
+                    <div key={term} className="flex flex-wrap justify-between gap-x-2">
+                      <dt className="text-muted-foreground">{term}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {!arena && (
+                  <div className="col-span-full flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="ui-control-sm"
+                      onClick={(e) => inspect([key], e.currentTarget)}
+                    >
+                      {m.authored_evidence()}
+                    </Button>
+                    {filtered.length > 1 && (
+                      <Button
+                        size="sm"
+                        variant={side >= 0 ? 'default' : 'ghost'}
+                        className="ui-control-sm"
+                        aria-pressed={side >= 0}
+                        onClick={(e) => {
+                          if (paired) inspect([...selected, key], e.currentTarget);
+                          else select(side >= 0 ? selected.filter((k) => k !== key) : [key]);
+                        }}
+                      >
+                        {side >= 0
+                          ? (side ? 'B' : 'A') + ' · ' + m.condition_remove()
+                          : paired
+                            ? m.board_compare_with()
+                            : m.board_compare_action()}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {(offset > 0 || offset + 12 < sorted.length) && (
+        <div className={row}>
+          {offset > 0 && (
+            <Button variant="outline" onClick={() => setPage(offset / 12 - 1)}>
+              {m.geography_previous()}
+            </Button>
+          )}
+          {offset + 12 < sorted.length && (
+            <Button variant="outline" onClick={() => setPage(offset / 12 + 1)}>
+              {m.geography_next()}
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
