@@ -459,7 +459,9 @@ To back up one world, pass `"selection": {"kind": "world", "id": "Exact world ID
 instance. To choose visual novel destinations, pass the preview's `visualNovel.choices` with the intended values
 as `choices` in another preview request. A `null` target leaves that source in the backup. Review the new
 `targets` before applying. If the approved preview contains `minecraftVersionRisk`, pass that object as
-`confirmation` when restoring. When a target changes, obtain a fresh preview.
+`confirmation` when restoring. If any target has `sharedWith`, review the other installations and
+overlapping paths with the player. Only after explicit approval add `"confirmShared": true` to
+`review` in the restore request. A changed target or sharing relationship requires a fresh preview.
 
 For an export, supply an existing parent folder. Launcher creates a new bundle inside it. For an import,
 supply the bundle folder itself. A relative `folder` is resolved from the request file's directory. Import

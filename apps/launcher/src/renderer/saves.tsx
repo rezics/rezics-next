@@ -1,6 +1,8 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   minecraftLoaderNames,
+  installSourceLabel,
+  type Instance,
   type AutomaticBackupStatus,
   type RestorePreview,
   type Snapshot,
@@ -22,6 +24,7 @@ import {
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Badge } from '@rezics/ui/shadcn/badge';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -120,18 +123,16 @@ export function useAutomaticBackup(
 }
 
 export function Saves({
-  instanceId,
-  instanceName,
+  instance,
   running,
-  minecraft,
   automatic,
 }: {
-  instanceId: string;
-  instanceName: string;
+  instance: Instance;
   running: boolean;
-  minecraft: boolean;
   automatic: ReturnType<typeof useAutomaticBackup>;
 }) {
+  const { id: instanceId, name: instanceName } = instance;
+  const minecraft = instance.kind === 'minecraft';
   const api = window.launcher;
   const labelId = useId();
   const scopeId = useId();
@@ -358,6 +359,9 @@ export function Saves({
                 ) : (
                   status.snapshot.minecraft && <p>Backup from Minecraft {status.snapshot.minecraft.version}</p>
                 )}
+                {status.targets.some((target) => target.sharedWith?.length) && (
+                  <p>The restore also changed saves used by other installations.</p>
+                )}
                 {recoveryNote(status, true)}
               </>
             )}
@@ -390,9 +394,7 @@ export function Saves({
       {preview && (
         <RestoreReview
           api={api}
-          instanceId={instanceId}
-          instanceName={instanceName}
-          minecraft={minecraft}
+          instance={instance}
           preview={preview}
           savesBusy={savesBusy}
           action={action}
@@ -527,9 +529,7 @@ function recoveryNote(preview: RestorePreview, restored = false) {
 
 export function RestoreReview({
   api,
-  instanceId,
-  instanceName,
-  minecraft,
+  instance,
   preview,
   savesBusy,
   action,
@@ -537,16 +537,24 @@ export function RestoreReview({
   restore,
 }: {
   api: Pick<DesktopApi, 'previewRestore'>;
-  instanceId: string;
-  instanceName: string;
-  minecraft: boolean;
+  instance: Instance;
   preview: RestorePreview;
   savesBusy: boolean;
   action: ReturnType<typeof useAction>;
   setPreview(value: RestorePreview | undefined): void;
   restore(preview: RestorePreview): Promise<void>;
 }) {
+  const { id: instanceId, name: instanceName } = instance;
+  const minecraft = instance.kind === 'minecraft';
   const versionRisk = preview.minecraftVersionRisk;
+  const shared = preview.targets.some((target) => target.sharedWith?.length);
+  const [confirmed, setConfirmed] = useState<RestorePreview>();
+  const confirmId = useId();
+  const approved = shared && confirmed === preview;
+  async function submit() {
+    if (!preview.review || (shared && !approved)) return;
+    await restore(approved ? { ...preview, review: { ...preview.review, confirmShared: true } } : preview);
+  }
   return (
     <div
       className="grid min-w-0 gap-3 border-t py-4 outline-offset-4 [overflow-wrap:anywhere]"
@@ -557,7 +565,21 @@ export function RestoreReview({
       <h3>Restore destinations</h3>
       <SnapshotDetails snapshot={preview.snapshot} />
       <p className="[overflow-wrap:anywhere]">
-        Restore to <strong>{instanceName}</strong>
+        Restore to{' '}
+        <strong>
+          <bdi>{instanceName}</bdi>
+        </strong>
+        {shared && (
+          <>
+            {instance.installSource && (
+              <>
+                {' '}
+                · <bdi>{installSourceLabel(instance.installSource)}</bdi>
+              </>
+            )}
+            <code className="block text-xs text-muted-foreground">{instanceId}</code>
+          </>
+        )}
       </p>
       {minecraft && !preview.snapshot.minecraft && (
         <p className="[overflow-wrap:anywhere]">
@@ -568,9 +590,10 @@ export function RestoreReview({
         <VisualNovelRestoreFolders
           plan={preview.visualNovel}
           disabled={savesBusy || action.pending}
-          change={(choices) =>
-            void action.run(async () => setPreview(await api.previewRestore(instanceId, preview.snapshot.id, choices)))
-          }
+          change={(choices) => {
+            setConfirmed(undefined);
+            void action.run(async () => setPreview(await api.previewRestore(instanceId, preview.snapshot.id, choices)));
+          }}
         />
       )}
       {versionRisk && (
@@ -585,11 +608,38 @@ export function RestoreReview({
         </Alert>
       )}
       <ul className="rows">
-        {preview.targets.map(({ path, files, bytes }) => {
+        {preview.targets.map(({ path, files, bytes, sharedWith }) => {
           const current = preview.currentSaves[path];
           return (
             <li key={path} className="target">
               <strong>{path}</strong>
+              {!!sharedWith?.length && (
+                <div className="grid gap-2 rounded-lg bg-muted/60 p-3 text-sm">
+                  <strong>Other installations using these saves</strong>
+                  <ul className="grid gap-2">
+                    {sharedWith.map((other) => (
+                      <li key={JSON.stringify([other.id, other.path])} className="grid min-w-0 gap-1">
+                        <span>
+                          <bdi>{other.name}</bdi>
+                          {other.installSource && (
+                            <>
+                              {' '}
+                              · <bdi>{installSourceLabel(other.installSource)}</bdi>
+                            </>
+                          )}
+                          {other.archived && ' · Archived'}
+                        </span>
+                        <code className="text-xs text-muted-foreground">{other.id}</code>
+                        {other.path !== path && (
+                          <span>
+                            Overlapping folder · <bdi>{other.path}</bdi>
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <dl className="grid gap-2 sm:grid-cols-2">
                 <div>
                   <dt className="font-medium">Current save</dt>
@@ -613,6 +663,20 @@ export function RestoreReview({
         })}
       </ul>
       {recoveryNote(preview) && <p>{recoveryNote(preview)}</p>}
+      {preview.visualNovel && !preview.targets.length && (
+        <p className="muted">Choose at least one destination to restore saves.</p>
+      )}
+      {shared && preview.review && (
+        <Field orientation="horizontal">
+          <Checkbox
+            id={confirmId}
+            checked={approved}
+            disabled={savesBusy || action.pending}
+            onCheckedChange={(value) => setConfirmed(value ? preview : undefined)}
+          />
+          <FieldLabel htmlFor={confirmId}>I understand this changes saves for the listed installations.</FieldLabel>
+        </Field>
+      )}
       <div className="actions">
         {versionRisk ? (
           <ConfirmAction
@@ -620,19 +684,21 @@ export function RestoreReview({
             label="Restore this backup"
             title="Restore to an older Minecraft version?"
             description={`Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`}
-            disabled={!preview.review || savesBusy || action.pending}
+            disabled={!preview.review || savesBusy || action.pending || (shared && !approved)}
             destructive
-            confirm={() => restore(preview)}
+            confirm={submit}
           />
         ) : (
           <Button
             variant="destructive"
-            disabled={!preview.review || savesBusy || action.pending}
-            onClick={() => void action.run(() => restore(preview))}
+            disabled={!preview.review || savesBusy || action.pending || (shared && !approved)}
+            onClick={() => void action.run(submit)}
           >
-            {preview.visualNovel?.choices.some(({ targetId }) => targetId === null)
-              ? 'Restore selected folders'
-              : 'Restore this backup'}
+            {shared
+              ? 'Restore shared saves'
+              : preview.visualNovel?.choices.some(({ targetId }) => targetId === null)
+                ? 'Restore selected folders'
+                : 'Restore this backup'}
           </Button>
         )}
         <Button variant="ghost" disabled={action.pending} onClick={() => setPreview(undefined)}>

@@ -377,6 +377,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       instance.kind === 'local'
         ? { game: instance, dataDir: root, activeGames: () => instances.activeRecords() }
         : undefined,
+      instance.kind === 'minecraft' ? undefined : { instances, instanceId: instance.id },
     );
   const modStore = (id: string) =>
     new InstalledStore(join(instances.directory(id), 'installed-mods'), join(instances.gamePath(id), 'mods'));

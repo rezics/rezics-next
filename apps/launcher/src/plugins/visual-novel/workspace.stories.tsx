@@ -199,3 +199,75 @@ export const MovedInstallation: Story = {
     await expect(canvas.getByRole('button', { name: 'Play' })).toBeDisabled();
   },
 };
+
+export const SharedSaves: Story = {
+  beforeEach: withDesktop('copies', () => {
+    const library = structuredClone(libraryFor('copies'));
+    const other = library.instances.find((game) => game.id === 'game-night-train-archive')!;
+    other.installSource = { platform: 'steam' };
+    const path = 'D:/Shared/Night Train/saves';
+    const presets = presetFixture();
+    const snapshots = [
+      { id: 'chapter', label: 'Harbor · Standalone', createdAt: '2026-05-12T10:00:00Z', files: 3, bytes: 500 },
+    ];
+    let current = { files: 5, bytes: 830 };
+    return {
+      readGameLibrary: async () => structuredClone(library),
+      readVisualNovelPresets: async (id) => ({ ...(await presets.readVisualNovelPresets(id)), saveDirectory: path }),
+      async readVisualNovelSettings(id) {
+        const game = library.instances.find((entry) => entry.id === id)!;
+        return {
+          name: game.name,
+          ...(game.installSource && { installSource: game.installSource }),
+          revision: '1',
+          executable: 'D:/Novels/' + id + '/story.exe',
+          saveDirectory: path,
+          metadata: null,
+        };
+      },
+      readSnapshotHistory: async (id) => ({ snapshots: id === 'game-night-train' ? [...snapshots] : [], issues: [] }),
+      previewRestore: async (_, id, choices = [{ sourceId: 'selected', targetId: 'selected' }]) => {
+        const snapshot = snapshots.find((row) => row.id === id)!;
+        const selected = choices[0]?.targetId === 'selected';
+        return {
+          snapshot,
+          targets: selected
+            ? [
+                {
+                  path,
+                  files: snapshot.files,
+                  bytes: snapshot.bytes,
+                  sharedWith: [{ id: other.id, name: other.name, installSource: other.installSource!, path }],
+                },
+              ]
+            : [],
+          currentSaves: selected ? { [path]: current } : {},
+          visualNovel: {
+            sources: [{ id: 'selected', files: snapshot.files, bytes: snapshot.bytes }],
+            destinations: [{ id: 'selected', path }],
+            choices,
+          },
+          ...(selected && { review: { revision: String(snapshots.length), choices } }),
+        };
+      },
+      restoreSnapshot: async (_, id, _risk, review) => {
+        if (!review.confirmShared || review.revision !== String(snapshots.length))
+          throw new Error('Review shared saves again.');
+        const snapshot = snapshots.find((row) => row.id === id)!;
+        snapshots.unshift({
+          id: 'recovery-' + snapshots.length,
+          label: 'Before restore',
+          createdAt: '2026-05-14T10:00:00Z',
+          ...current,
+        });
+        current = { files: snapshot.files, bytes: snapshot.bytes };
+      },
+    };
+  }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^Night Train/ }))[0]!);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Preview restore' }));
+    await expect(await canvas.findByRole('button', { name: 'Restore shared saves' })).toBeDisabled();
+  },
+};

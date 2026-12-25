@@ -228,9 +228,7 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
             {preview ? (
               <RestoreReview
                 api={api}
-                instanceId={instanceId}
-                instanceName={instance.name}
-                minecraft={minecraft}
+                instance={instance}
                 preview={preview}
                 savesBusy={false}
                 action={action}

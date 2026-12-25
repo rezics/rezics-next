@@ -330,11 +330,13 @@ export function isVisualNovelSaveRoot(value: unknown): value is VisualNovelSaveR
 }
 
 export type VisualNovelRestoreChoice = { sourceId: VisualNovelSaveRoot; targetId: VisualNovelSaveRoot | null };
-export type SaveRestoreReview = { revision: string; choices?: VisualNovelRestoreChoice[] };
+export type SaveRestoreReview = { revision: string; choices?: VisualNovelRestoreChoice[]; confirmShared?: true };
+
+export type SharedSaveLocation = Pick<Instance, 'id' | 'name' | 'installSource'> & { path: string; archived?: true };
 
 export type RestorePreview = {
   snapshot: Snapshot;
-  targets: { path: string; files: number; bytes: number }[];
+  targets: { path: string; files: number; bytes: number; sharedWith?: SharedSaveLocation[] }[];
   currentSaves: Partial<Record<string, { files: number; bytes: number }>>;
   review?: SaveRestoreReview;
   minecraftVersionRisk?: MinecraftRestoreVersionRisk;

@@ -29,7 +29,13 @@ import {
   readSaveBundle,
   type SnapshotRecord,
 } from './save-bundles.ts';
-import { inspectRestoreTargets, planSaveRestore, restoreReviewChanged } from './save-restore-plan.ts';
+import {
+  sharedDestinations,
+  type SaveRegistrations,
+  inspectRestoreTargets,
+  planSaveRestore,
+  restoreReviewChanged,
+} from './save-restore-plan.ts';
 import {
   confirmRestoreDirectory,
   confirmRestoreContents,
@@ -121,6 +127,7 @@ export class Saves {
     private readonly kind?: Instance['kind'],
     private readonly linuxRenameDirectory?: LinuxDirectoryRename,
     private readonly local?: LocalSaveContext,
+    private readonly registrations?: SaveRegistrations,
   ) {
     this.path = join(instanceDir, 'snapshots');
     this.journal = join(instanceDir, 'restore-journal.json');
@@ -446,14 +453,16 @@ export class Saves {
     const record = await this.read(id);
     await this.checkImportedTarget(record);
     const plan = planSaveRestore(record, roots, this.kind === 'visual-novel', choices);
-    const { checked, revision } = await inspectRestoreTargets(
+    const { checked, revision, shared } = await inspectRestoreTargets(
       id,
       plan.routes,
       this.snapshotPath(id),
       record.localSave?.imported,
+      this.registrations,
     );
     const targets = checked.map(({ saved, target }) => ({
       path: target.path,
+      ...(shared.has(target.id) && { sharedWith: shared.get(target.id)! }),
       files: saved.files,
       bytes: saved.bytes,
     }));
@@ -501,18 +510,22 @@ export class Saves {
     const isVisualNovel = this.kind === 'visual-novel';
     const plan = planSaveRestore(record, roots, isVisualNovel, review?.choices);
     if (!plan.complete) throw new Error('Preview this backup and choose the save destinations before restoring.');
-    const { checked, revision } = await inspectRestoreTargets(
+    const { checked, revision, shared } = await inspectRestoreTargets(
       id,
       plan.routes,
       review && this.snapshotPath(id),
       record.localSave?.imported,
+      this.registrations,
     );
     if (review && review.revision !== revision) throw new Error(restoreReviewChanged);
+    if (shared.size && review?.confirmShared !== true)
+      throw new Error('Preview this backup and confirm the shared save locations before restoring.');
     const confirmDestinations = async () => {
       await this.checkImportedTarget(record);
       const current = planSaveRestore(record, await this.saveRoots(record.selection), isVisualNovel, review?.choices);
       if (
         !current.complete ||
+        !isDeepStrictEqual(shared, await sharedDestinations(current.routes, this.registrations)) ||
         current.routes.length !== checked.length ||
         current.routes.some(
           ({ target }, index) =>

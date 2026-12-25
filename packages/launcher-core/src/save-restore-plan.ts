@@ -1,8 +1,13 @@
-import { isVisualNovelSaveRoot, type RestorePreview, type VisualNovelRestoreChoice } from '@rezics/launcher-contract';
+import {
+  isVisualNovelSaveRoot,
+  type RestorePreview,
+  type SharedSaveLocation,
+  type VisualNovelRestoreChoice,
+} from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { LocalSaveGuard } from './local-cloud-save.ts';
-import { pathOverlaps } from './instances.ts';
+import { pathOverlaps, pathContains, type Instances } from './instances.ts';
 import type { SnapshotRecord } from './save-bundles.ts';
 import { restoreDirectory } from './save-restore-journal.ts';
 import { hashSaveTree, matchesSaveTree, type SnapshotRoot } from './save-tree.ts';
@@ -15,6 +20,35 @@ export const restoreReviewChanged =
 type Route = { saved: SnapshotRoot; target: SaveRoot };
 type RestorePlan = { routes: Route[]; complete: boolean; visualNovel?: RestorePreview['visualNovel'] };
 type DirectoryIdentity = Awaited<ReturnType<typeof restoreDirectory>>;
+export type SaveRegistrations = { instances: Pick<Instances, 'localGameLocations' | 'saveRoots'>; instanceId: string };
+
+export async function sharedDestinations(routes: Route[], registrations?: SaveRegistrations) {
+  const result = new Map<string, SharedSaveLocation[]>();
+  if (!registrations || !routes.length) return result;
+  const { instances, instanceId } = registrations;
+  const games = await instances.localGameLocations();
+  games.sort((a, b) => a.id.localeCompare(b.id));
+  for (const game of games) {
+    if (routes.some(({ target }) => pathContains(target.path, game.executable))) {
+      throw new Error(
+        'The restore would replace a registered game executable. Choose a separate save folder in Settings.',
+      );
+    }
+    const { id, name, installSource, archived } = game;
+    if (id === instanceId && !archived) continue;
+    const roots = await instances.saveRoots(game);
+    for (const { target } of routes) {
+      for (const { path } of roots) {
+        if (!pathOverlaps(target.path, path)) continue;
+        const shared = result.get(target.id) ?? [];
+        shared.push({ id, name, path, ...(installSource && { installSource }), ...(archived && { archived }) });
+        result.set(target.id, shared);
+      }
+    }
+  }
+  return result;
+}
+
 type CheckedRoute = Route & {
   before: DirectoryIdentity;
   parent: DirectoryIdentity;
@@ -79,7 +113,9 @@ export async function inspectRestoreTargets(
   routes: Route[],
   snapshotDirectory?: string,
   localImport = false,
+  registrations?: SaveRegistrations,
 ) {
+  const shared = await sharedDestinations(routes, registrations);
   const checked: CheckedRoute[] = [];
   for (const { saved, target } of routes) {
     const path = resolve(target.path);
@@ -89,7 +125,9 @@ export async function inspectRestoreTargets(
     const [before, parent] = await Promise.all([restoreDirectory(path), restoreDirectory(dirname(path))]);
     // A review binds the live contents and any backup without a recorded digest.
     const current =
-      before && snapshotDirectory ? await hashSaveTree(path, localImport ? new LocalSaveGuard() : undefined) : undefined;
+      before && snapshotDirectory
+        ? await hashSaveTree(path, localImport ? new LocalSaveGuard() : undefined)
+        : undefined;
     let replacement = saved;
     if (snapshotDirectory && saved.sha256 === undefined) {
       const inspected = await hashSaveTree(join(snapshotDirectory, pathnameId(saved.id)));
@@ -98,6 +136,8 @@ export async function inspectRestoreTargets(
     }
     checked.push({ saved: replacement, target: { id: target.id, path }, before, parent, ...(current && { current }) });
   }
-  const revision = createHash('sha256').update(JSON.stringify({ snapshotId, checked })).digest('hex');
-  return { checked, revision };
+  const revision = createHash('sha256')
+    .update(JSON.stringify({ snapshotId, checked, shared: [...shared] }))
+    .digest('hex');
+  return { checked, revision, shared };
 }
