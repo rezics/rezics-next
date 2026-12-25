@@ -22,7 +22,10 @@ can open them after the chapter.
 
 **New chapter** opens a blank editor. **Save draft** stores a private working document. **Chapter drafts** lists the Book’s documents independently
 of the outline, including a chapter saved just before an interrupted placement. A page can be empty and still
-offer a continuation. Open a draft by title to edit its current saved version.
+offer a continuation. Choose **Preview** beside a draft to read the saved version listed on this page.
+This helps distinguish chapters with the same name and save time. Opening another preview closes the
+first. Escape returns to the same row. **Edit latest draft** and the title both fetch the current
+working text, which can be newer than the preview.
 Choose **Chapter drafts** in the editor to return to the same page and document, even if another
 chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
 recently updated drafts move to the top. If the page has expired, reload the first page to choose again.

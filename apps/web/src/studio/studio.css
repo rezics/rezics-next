@@ -512,6 +512,7 @@
 .studio-version-list .studio-technical {
   flex: 1 1 12rem;
 }
+.studio-preview > .rezics-document,
 .studio-preview > [data-slot='post-reading-body'] {
   inline-size: 100%;
   max-inline-size: 100%;

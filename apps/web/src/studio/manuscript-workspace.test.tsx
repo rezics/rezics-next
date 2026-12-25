@@ -94,6 +94,18 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
     await act(async () => button('Chapter drafts').click());
     await act(async () => button('Next drafts').click());
     expect(list.mock.calls.map(([data]) => data.cursor)).toEqual([null, 'next']);
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => button('Preview').click());
+    const listed = await waitFor(() => getByRole(screen.host, 'region', { name: 'Private draft preview' }));
+    expect(listed.textContent).toContain('A shower.');
+    expect(read.mock.calls[0]?.[0]).toMatchObject({
+      expectedViewer: viewer,
+      catalogueId,
+      documentId: head.documentId,
+      revisionId: head.revisionId,
+    });
+    await act(async () => button('Close preview').click());
+    expect(listed.isConnected).toBe(false);
     await act(async () => button('Edit chapter “Rain”').click());
     const field = (await waitFor(() =>
       getByRole(screen.host, 'textbox', { name: 'Document title' }),
@@ -116,7 +128,7 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
     await act(async () => inspect.click());
     await waitFor(() => expect(screen.host.textContent).toContain('A cloud over the valley.'));
     expect(field.value).toBe('Thunder');
-    expect(read.mock.calls.map(([data]) => data.revisionId)).toEqual([undefined, prior.revisionId]);
+    expect(read.mock.calls.map(([data]) => data.revisionId)).toEqual([head.revisionId, undefined, prior.revisionId]);
     expect(versions.mock.calls[0]?.[0]).toMatchObject({
       expectedViewer: viewer,
       documentId: head.documentId,
