@@ -52,7 +52,7 @@ async function start() {
   if (isLocal(item)) {
     const { LocalTab } = await import('./LocalTab');
     const owner = spaces.find((space) => space.items.includes(item));
-    root.render(<LocalTab item={item} spaceId={owner?.id} />);
+    root.render(<LocalTab item={item} spaceId={owner?.id} review={location.search === '?review'} />);
   } else if (isServer(item)) {
     const { RemoteTab } = await import('../remote/RemoteTab');
     container.className = 'remote-root';

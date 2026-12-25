@@ -1,0 +1,194 @@
+import { pageUrl } from '../agent/page';
+import { changed, errorText, isLocal, isServer } from './library';
+import { edit, readLibrary, workspace, type Item, type Layout, type Library, type Workspace } from './store';
+import { assertWorkspaceTab, createWorkspaceTab, TabAlreadyOpened } from './tabMembership';
+
+type Tab = chrome.tabs.Tab;
+export type Target = Item | Tab;
+export const layoutLimit = 16;
+
+export function supportsSplit() {
+  // The Android implementation rejects splitWithTabId even with the extension feature enabled.
+  return typeof globalThis.chrome?.tabs?.createSplit === 'function' && !/Android/i.test(navigator.userAgent);
+}
+
+export function canSplit(tab: Tab) {
+  if (
+    !supportsSplit() ||
+    tab.incognito ||
+    tab.id == null ||
+    tab.id < 0 ||
+    tab.pendingUrl ||
+    !tab.url ||
+    (tab.splitViewId ?? -1) >= 0
+  )
+    return false;
+  const url = URL.parse(tab.url);
+  if (!url || url.username || url.password) return false;
+  if (url.protocol === 'https:' || url.protocol === 'http:') return true;
+  return (
+    /^#(?:item|note)=[a-f\d-]{36}$/.test(url.hash) &&
+    tab.url ===
+      chrome.runtime.getURL(
+        'index.html' + (url.search === '?review' && url.hash.startsWith('#item=') ? '?review' : '') + url.hash,
+      )
+  );
+}
+
+export function layoutLink(item: Item) {
+  return (
+    /^[a-f\d-]{36}$/.test(item.id) && (item.kind === 'site' ? !!pageUrl(item.url) : isLocal(item) || isServer(item))
+  );
+}
+
+function currentSpace(data: Library, space: Workspace, layout?: Layout) {
+  const current = workspace(data, space.id);
+  if (data.current !== space.id || current.name !== space.name)
+    throw new Error('Your workspace changed. Review it again.');
+  if (layout && JSON.stringify(current.layouts?.find((l) => l.id === layout.id)) !== JSON.stringify(layout))
+    throw new Error('This layout changed in another tab. Reopen it to review the changes.');
+  return current;
+}
+
+function checkLinks(current: Workspace, links: Item[]) {
+  for (const item of links) {
+    const latest = current.items.find((link) => link.id === item.id);
+    if (!layoutLink(item) || changed(item, latest))
+      throw new Error('A link changed or was removed. Review the destinations again.');
+  }
+}
+
+function validOrder(ids: string[]) {
+  return ids.length >= 2 && ids.length <= layoutLimit && new Set(ids).size === ids.length;
+}
+
+export function saveLayout(space: Workspace, name: string, items: Item[], split: boolean, original?: Layout) {
+  return edit((data) => {
+    const current = currentSpace(data, space, original);
+    const layouts = (current.layouts ??= []);
+    const itemIds = items.map((item) => item.id);
+    if (!name || name.length > 60) throw new Error('Enter a layout name of up to 60 characters.');
+    if (layouts.some((l) => l.id !== original?.id && l.name.toLowerCase() === name.toLowerCase()))
+      throw new Error('Choose a different layout name.');
+    if (!validOrder(itemIds)) throw new Error('Choose 2–16 different links.');
+    checkLinks(current, items);
+    const layout = { id: original?.id ?? crypto.randomUUID(), name, itemIds, split };
+    if (original) layouts[layouts.findIndex((l) => l.id === original.id)] = layout;
+    else layouts.push(layout);
+  });
+}
+
+export function removeLayout(space: Workspace, layout: Layout) {
+  return edit((data) => {
+    const current = currentSpace(data, space, layout);
+    current.layouts = current.layouts?.filter((l) => l.id !== layout.id);
+  });
+}
+
+async function checkedTab(space: Workspace, target: Tab) {
+  const tab = await chrome.tabs.get(target.id!);
+  if (
+    tab.url !== target.url ||
+    tab.pendingUrl ||
+    tab.incognito ||
+    tab.windowId !== target.windowId ||
+    tab.splitViewId !== target.splitViewId ||
+    tab.pinned !== target.pinned ||
+    tab.groupId !== target.groupId
+  )
+    throw new Error('A tab changed. Choose the tabs again.');
+  await assertWorkspaceTab(space.id, tab);
+  return tab;
+}
+
+export async function separate(spaceId: string, tab: Tab) {
+  const id = tab.splitViewId;
+  if (id == null || id < 0) throw new Error('This split view has already closed.');
+  await assertWorkspaceTab(spaceId, tab);
+  if ((await chrome.tabs.get(tab.id!)).splitViewId !== id) throw new Error('This split view changed.');
+  await chrome.tabs.unsplit(id);
+}
+
+export function compatible(a: Target, b: Target) {
+  return (
+    a.id !== b.id &&
+    ('kind' in a || 'kind' in b || (a.windowId === b.windowId && a.pinned === b.pinned && a.groupId === b.groupId))
+  );
+}
+
+function destination(item: Item) {
+  if (item.kind === 'site') return pageUrl(item.url)!.href;
+  return chrome.runtime.getURL('index.html' + (isLocal(item) ? '?review' : '') + '#item=' + item.id);
+}
+
+export class PartialOpen extends Error {}
+
+// Only split actions take live tabs. Layouts always create fresh tabs from reviewed workspace links.
+export async function openTargets(space: Workspace, targets: Target[], split: boolean, layout?: Layout) {
+  const self = await chrome.tabs.getCurrent();
+  if (!self || self.incognito) throw new Error('Use a regular browser window.');
+  if (split && !supportsSplit()) throw new Error('Split view is unavailable. Choose separate tabs.');
+  const links = targets.filter((target): target is Item => 'kind' in target);
+  if (layout) {
+    if (
+      !validOrder(layout.itemIds) ||
+      targets.length !== links.length ||
+      links.length !== layout.itemIds.length ||
+      links.some((item, i) => item.id !== layout.itemIds[i])
+    )
+      throw new Error('A link is unavailable. Edit the layout first.');
+  } else if (targets.length !== 2 || !split || !compatible(targets[0]!, targets[1]!)) {
+    throw new Error('Choose two different tabs or links that can open together.');
+  }
+
+  const live = await Promise.all(targets.filter((t): t is Tab => !('kind' in t)).map((t) => checkedTab(space, t)));
+  if (live.some((tab) => !canSplit(tab) || tab.windowId !== self.windowId || tab.id === self.id))
+    throw new Error('Choose available tabs in this window.');
+  const review = async () => checkLinks(currentSpace(await readLibrary(), space, layout), links);
+  await review();
+
+  let [first, second] = live;
+  if (first && second) {
+    // Moving the right pane from an earlier index shifts the left pane one place to the left.
+    if (second.index !== first.index + 1)
+      await chrome.tabs.move(second.id!, { index: second.index < first.index ? first.index : first.index + 1 });
+    await chrome.tabs.createSplit([first.id!, second.id!]);
+    return chrome.tabs.update(first.id!, { active: true });
+  }
+
+  let opened = 0;
+  try {
+    for (const link of links) {
+      if (opened) await review();
+      const properties: chrome.tabs.CreateProperties = {
+        windowId: self.windowId,
+        active: false,
+        url: destination(link),
+      };
+      if (split && first && opened + live.length === 1) {
+        properties.splitWithTabId = first.id;
+        // Chromium places the new tab on the right unless given the target's own index.
+        if (live.length && 'kind' in targets[0]!) properties.index = first.index;
+      }
+      const tab = await createWorkspaceTab(space.id, properties);
+      opened++;
+      if (tab.id == null) throw new Error('The browser did not return a tab.');
+      if (properties.splitWithTabId != null && (tab.splitViewId ?? -1) < 0)
+        throw new Error('The tabs opened separately. Split view is unavailable.');
+      first ??= tab;
+    }
+    if (first) await chrome.tabs.update(first.id!, { active: true });
+  } catch (error) {
+    if (error instanceof TabAlreadyOpened) opened++;
+    if (!opened) throw error;
+    throw new PartialOpen(
+      'Opened ' +
+        opened +
+        ' of ' +
+        links.length +
+        ' new tabs. ' +
+        errorText(error) +
+        ' Check the tab strip before opening more.',
+    );
+  }
+}
