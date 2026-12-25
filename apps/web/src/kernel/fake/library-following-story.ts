@@ -30,6 +30,7 @@ export type LibraryFollowingStoryMode =
   | 'same-cursor-retry'
   | 'native-zone'
   | 'realm-categories'
+  | 'ambiguous'
   | 'zone-unavailable';
 
 type ListAdmission = 'ready' | 'denied' | 'unavailable';
@@ -110,6 +111,14 @@ function nativeRows(): FollowEdge[] {
           }
         : { id: source.target.id, type: source.target.type, label: source.target.label },
   }));
+  if (mode === 'ambiguous') {
+    const first = zoneRow();
+    return [
+      first,
+      zoneRow('00000000-0000-4000-8000-000000000085'),
+      ...rows.slice(0, 2).map((row) => ({ ...row, target: null })),
+    ];
+  }
   if (mode === 'native-zone') rows.unshift(zoneRow());
   if (mode === 'realm-sources') {
     rows.push({

@@ -223,6 +223,7 @@ export function FollowTargetControl({
           return (
             intentOwner.dispatch(
               input,
+              viewer,
               () => origin.credential(input.following ? 1 : 2),
               (command, credential) => setFollow({ data: command, headers: { 'X-CSRF-Token': credential } }),
             ) ?? Promise.resolve({ ok: false, reason: 'unavailable' })

@@ -46,3 +46,4 @@ export const PublicProfile: StoryObj = {
 export const Retry: StoryObj = { render: records('?audience=private', true) };
 export const FollowingRetry: StoryObj = { render: records('?kind=following', true) };
 export const Following: StoryObj = { render: records('?kind=following') };
+export const PublicFollows: StoryObj = { render: records('?kind=following&audience=public') };

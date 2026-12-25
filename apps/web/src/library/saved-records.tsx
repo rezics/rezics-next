@@ -8,6 +8,8 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { discoveryCollectionHref } from '../search/discovery-public-links';
 import { useSession } from '../session/query';
+import { followReferences } from './follow-references';
+import { readFollowVisibility } from './follow-visibility-server';
 import { LibrarySignInLink } from './page-status';
 import { recordHref, recordKindLabel } from './record-links';
 import { RecordVisibility, useRecordReturn } from './record-visibility';
@@ -51,10 +53,11 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const session = useSession();
   const publicView = accountId !== undefined;
   const canEdit = useOperationAdmission(
-    kind === 'following' ? 'follow.put' : 'content_favorite.update',
+    kind === 'following' ? 'follow.audience' : 'content_favorite.update',
     undefined,
     true,
   );
+  const canVerify = useOperationAdmission('follow.get', undefined, true);
   const [pages, setPages] = useState<string[]>([]);
   const flight = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -104,10 +107,16 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
       // A lost acknowledgement may still have changed this record or moved it out of the filter.
       const latest = await query.refetch();
       if (!reader.current() || !latest.isSuccess) return;
-      const actual = latest.data.entries.find((entry) => entry.id === id);
+      const listed = latest.data.entries.find((entry) => entry.id === id);
+      // Leaving the filter alone cannot confirm a change, especially after a lost response.
+      const actual =
+        !listed && kind === 'following' && canVerify === 'available'
+          ? await readFollowVisibility({ data: { subject: reader.subject, targetId: id } }).catch(() => null)
+          : listed;
+      if (!reader.current()) return;
       const confirmed = actual
         ? actual.transactionId === transactionId && actual.audience === next
-        : saved && audience !== 'all';
+        : kind === 'favorites' && saved && audience !== 'all';
       setOutcome(confirmed ? { audience: next, label } : 'failed');
     } finally {
       flight.current = false;
@@ -134,6 +143,13 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   if (!query.data || query.isFetching || (!publicView && !reader?.current()))
     return <p role="status">{m.candidate_loading()}</p>;
   const { entries, next } = query.data;
+  const links = entries.map(({ target }) => (target ? savedLink(target) : null));
+  const references =
+    !publicView && kind === 'following'
+      ? followReferences(
+          entries.map(({ id }, index) => ({ id, name: links[index]?.title ?? m.favorites_content_unavailable() })),
+        )
+      : [];
   const savedDates = entries.map(({ destination, savedAt }) =>
     destination === null && savedAt
       ? new Date(savedAt).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
@@ -165,9 +181,11 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         </p>
       )}
       <ul className="divide-y">
-        {entries.map(({ target, id, audience: value, transactionId, destination }, index) => {
-          const link = target ? savedLink(target) : null;
+        {entries.map(({ id, audience: value, transactionId, destination }, index) => {
+          const link = links[index];
+          const reference = references[index];
           const title = link?.title ?? m.favorites_content_unavailable();
+          const name = reference ? title + ' · ' + reference : title;
           const duplicate =
             destination?.kind === 'collection' &&
             entries.some(
@@ -188,6 +206,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                   <a
                     className="ui-control inline-flex max-w-full items-center font-medium hover:underline"
                     href={link.href}
+                    aria-label={reference ? name : undefined}
                     dir="auto"
                   >
                     {title}
@@ -195,6 +214,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                 ) : (
                   <span className="text-muted-foreground">{title}</span>
                 )}
+                {reference && <bdi className="ms-2 font-mono text-sm text-muted-foreground">{reference}</bdi>}
                 {location && (
                   <div className="text-sm text-muted-foreground">
                     {destination?.kind === 'collection' ? (
@@ -213,7 +233,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
               {!publicView && id && value && (
                 <RecordVisibility
                   id={id}
-                  title={title}
+                  title={name}
                   detail={location ?? recordKindLabel(kind)}
                   value={value}
                   disabled={
@@ -225,7 +245,12 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                   }
                   onSave={(selected) => {
                     if (selected !== value)
-                      void change(id, selected, transactionId, location ? title + ' · ' + location : undefined);
+                      void change(
+                        id,
+                        selected,
+                        transactionId,
+                        kind === 'following' ? name : location ? title + ' · ' + location : undefined,
+                      );
                   }}
                 />
               )}
