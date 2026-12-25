@@ -795,10 +795,8 @@ function GameWorkspace({
       content: (
         <Saves
           key={activeSession?.sessionId ?? 'closed'}
-          instanceId={instance.id}
-          instanceName={instance.name}
+          instance={instance}
           running={activeSession !== null}
-          minecraft={instance.kind === 'minecraft'}
           automatic={automaticBackup}
         />
       ),

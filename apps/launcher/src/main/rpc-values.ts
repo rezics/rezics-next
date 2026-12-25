@@ -256,12 +256,16 @@ export function visualNovelRestoreChoices(value: unknown): VisualNovelRestoreCho
 
 export function saveRestoreReview(value: unknown): SaveRestoreReview {
   if (!value) throw new Error('Preview this backup before restoring it.');
-  const { revision, choices } = record(value);
+  const { revision, choices, confirmShared } = record(value);
   if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/u.test(revision)) {
     throw new Error('Preview this backup before restoring it.');
   }
   const selected = visualNovelRestoreChoices(choices);
-  return { revision, ...(selected && { choices: selected }) };
+  return {
+    revision,
+    ...(selected && { choices: selected }),
+    ...(confirmShared === true && { confirmShared: true as const }),
+  };
 }
 
 export function minecraftRestoreConfirmation(value: unknown) {

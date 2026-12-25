@@ -50,8 +50,8 @@ test('cleans a staged visual novel restore if the configured destination changes
   const roots = [{ id: 'selected', path: destination }];
   const saves = new Saves(instance, async () => [{ id: 'selected', path: changed }], 'visual-novel');
   const snapshot = await saves.create(roots, undefined);
-  const review = (await saves.preview(snapshot.id, roots)).review!;
   await writeFile(join(destination, 'slot'), 'live save');
+  const review = (await saves.preview(snapshot.id, roots)).review!;
   await expect(saves.restore(snapshot.id, undefined, undefined, { review, allowedRoots: roots })).rejects.toThrow(
     'destinations changed',
   );
@@ -59,6 +59,57 @@ test('cleans a staged visual novel restore if the configured destination changes
   expect(await readFile(join(changed, 'slot'), 'utf8')).toBe('other contents');
   expect(await saves.list()).toEqual([snapshot]);
   expect((await readdir(directory)).some((name) => name.startsWith('.rezics-restore-'))).toBeFalse();
+  expect(await readdir(instance)).not.toContain('restore-journal.json');
+});
+
+test('a shared restore needs approval and stops if another edition moves its saves during staging', async () => {
+  const { directory, instance } = await setup();
+  const path = join(directory, 'shared');
+  const nested = join(path, 'chapter');
+  await mkdir(nested, { recursive: true });
+  const slot = join(nested, 'slot');
+  const roots = [{ id: 'selected', path }];
+  const peer = {
+    kind: 'visual-novel' as const,
+    id: 'game-translation',
+    name: 'Translation',
+    executable: join(directory, 'story'),
+    workingDirectory: directory,
+  };
+  let peerFolder = path;
+  const saves = new Saves(
+    instance,
+    async () => {
+      peerFolder = nested;
+      return roots;
+    },
+    'visual-novel',
+    undefined,
+    undefined,
+    {
+      instanceId: 'game-original',
+      instances: {
+        localGameLocations: async () => [peer],
+        saveRoots: async () => [{ id: 'selected', path: peerFolder }],
+      },
+    },
+  );
+  await writeFile(slot, 'old');
+  const backup = await saves.create(roots, undefined);
+  await writeFile(slot, 'latest');
+  const { review, targets } = await saves.preview(backup.id, roots);
+  expect(targets[0]?.sharedWith).toEqual([{ id: peer.id, name: peer.name, path }]);
+  await expect(
+    saves.restore(backup.id, undefined, undefined, { review: review!, allowedRoots: roots }),
+  ).rejects.toThrow('confirm the shared');
+  await expect(
+    saves.restore(backup.id, undefined, undefined, {
+      review: { ...review!, confirmShared: true },
+      allowedRoots: roots,
+    }),
+  ).rejects.toThrow('destinations changed');
+  expect(peerFolder).toBe(nested);
+  expect(await readFile(slot, 'utf8')).toBe('latest');
   expect(await readdir(instance)).not.toContain('restore-journal.json');
 });
 

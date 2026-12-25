@@ -120,6 +120,22 @@ and the identities of existing folders. The host rechecks the configured destina
 staged files. A changed destination requires another preview. The recovery backup contains the live folders
 the restore will replace.
 
+### Shared save folders
+
+Previewing a visual novel or a local game checks the selected destinations against the save
+folders Launcher can identify for other active and archived local installations. A shared folder
+can be the same path or a folder inside another game's saves. Each affected destination lists the
+other installation IDs and any overlapping paths. Check the platform and ID for same-name editions.
+Launcher refuses to restore over a registered game executable.
+
+To avoid changing shared files, choose **Leave in backup** for that visual novel folder or cancel
+and check the save settings. To replace the shared saves, acknowledge the affected installations
+and choose **Restore shared saves**. Changing a destination clears the acknowledgement. The host
+rechecks the sharing information before publishing files. A new or changed overlap requires a new
+preview. Look for **Before restore** in the history of the installation where you started the
+restore. Other installations keep their own histories. Launcher cannot identify every custom
+in-game path or an unregistered copy.
+
 ## Private cloud backups
 
 Open **Cloud saves** in the connected Library and choose the local installation linked in **Game profiles**.

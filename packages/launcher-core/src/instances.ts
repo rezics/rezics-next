@@ -206,13 +206,16 @@ export class Instances {
   }
 
   // Include archived registrations and explicit save folders when considering a directory share.
-  async localGameLocations(signal?: AbortSignal) {
+  async localGameLocations(signal?: AbortSignal): Promise<(LocalInstance & { archived?: true })[]> {
     await this.recoverLifecycle();
     return this.localChanges.run(
       'installations',
       async () => {
-        const records = [...(await this.recordsAt(this.root, signal)), ...(await this.recordsAt(this.archive, signal))];
-        return records.filter((game): game is LocalInstance => game.kind !== 'minecraft');
+        const local = (games: StoredInstance[]) =>
+          games.filter((game): game is LocalInstance => game.kind !== 'minecraft');
+        const active = local(await this.recordsAt(this.root, signal));
+        const archived = local(await this.recordsAt(this.archive, signal));
+        return [...active, ...archived.map((game) => ({ ...game, archived: true as const }))];
       },
       signal,
     );
