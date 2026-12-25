@@ -711,10 +711,13 @@ Library and Collection routes. Their owner document covers membership, route sta
 
 - `ShelfList` supplies list semantics. Each `ShelfListRow` displays one supplied entry with independent links,
   progress, selection and actions. [List row](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-list-row--independent-controls)
-- `ShelfTable` renders supplied cells, sortable headers and selection. `ShelfColumnPicker` changes the caller's
-  column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
+- `ShelfTable` keeps selected columns and sortable headers in one table across widths. Give row actions a
+  localized `actionsLabel` and supply `row.actions` independently of optional cells. Use
+  `selection.trigger = 'checkbox'` where titles still open their destinations during selection. On wide shelves
+  that fit, headers stay above the rows. Supply `--shelf-header-top` for a sticky page header. Narrow shelves
+  move labelled dates beneath the work. `ShelfColumnPicker` changes the caller's column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
 - `ShelfTabs`, `ShelfTypeChips` and `ShelfToolbar` take caller-owned options and report changes. The toolbar groups
-  sort, filter and display in the phone View sheet. `LayoutSelect` can be used on its own for a bounded set of layouts.
+  sort, filter and display in the phone View sheet and keeps all three layout choices available. `LayoutSelect` can be used on its own for a bounded set of layouts.
   [Toolbar](https://storybook.rezics.com/ui/?path=/story/data-display-shelf-page--configurable)
 - `ShelfEmpty` displays supplied copy and recovery actions for a new shelf, an empty status or a filtered result.
   `SelectionBar` keeps secondary actions in the phone More sheet when the caller supplies them.

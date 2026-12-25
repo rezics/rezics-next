@@ -28,7 +28,7 @@ import {
 import { SelectionBar as SharedSelectionBar } from '@rezics/ui/selection-bar';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { EllipsisIcon, ListChecksIcon } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
@@ -84,14 +84,6 @@ function failureText(reason: ShelfFailure): string {
   return m.error_message();
 }
 const densities: Record<ShelfSize, CoverDensity> = { s: 'small', m: 'medium', l: 'large' };
-const compactTableQuery = '(width < 40rem)';
-function subscribeToCompactTable(onChange: () => void) {
-  const query = window.matchMedia?.(compactTableQuery);
-  query?.addEventListener('change', onChange);
-  return () => query?.removeEventListener('change', onChange);
-}
-const isCompactTable = () => window.matchMedia?.(compactTableQuery)?.matches ?? false;
-const serverTable = () => false;
 function entryProgress(entry: PersonalLibraryEntry | LabelShelfEntry, locale: string) {
   return shelfProgress(entry.activeProgressSession, locale);
 }
@@ -120,6 +112,7 @@ type Controls = ReturnType<typeof useShelfRows> & {
   locale: string;
   hydrated: boolean;
   remember: ReturnType<typeof useShelfReturn>['remember'];
+  rememberSort: ReturnType<typeof useShelfReturn>['rememberSort'];
   shelfReturn: { viewer: string; view: ShelfSearch } | undefined;
   selecting: boolean;
   toggleSelection: () => void;
@@ -382,8 +375,13 @@ function ShelfSelectionBar({
               m.library_collection_cancel()
             ) : (
               <>
-                <ListChecksIcon className="min-[380px]:hidden" aria-hidden />
-                <span className="max-[380px]:sr-only">{m.library_selection_start()}</span>
+                <ListChecksIcon
+                  className={controls.layout === 'table' ? 'min-[420px]:hidden' : 'min-[380px]:hidden'}
+                  aria-hidden
+                />
+                <span className={controls.layout === 'table' ? 'max-[420px]:sr-only' : 'max-[380px]:sr-only'}>
+                  {m.library_selection_start()}
+                </span>
               </>
             )}
           </Button>
@@ -744,14 +742,10 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
   const progress = useOperation('progress_session.list');
   const sortable = entries && progress && !!controls.sort && !controls.filterSort?.titlePrefix;
   const chosen = (shelfColumns(controls.columns) ?? shelfColumnIds.join(',')).split(',');
-  const activityVisible = chosen.includes('lastActivity');
-  const statusVisible = chosen.includes('status');
-  // ShelfTable has no title action slot. Reuse its status cell for actions when activity is hidden;
-  // if status is hidden too, the cell contains only the labeled actions, never hidden status data.
   const columns: ShelfColumn[] = shelfColumnIds.map((id) => ({
     id,
-    label: id === 'status' && !statusVisible ? m.library_column_actions() : shelfColumnLabel(id),
-    visible: chosen.includes(id) || (id === 'status' && !activityVisible),
+    label: shelfColumnLabel(id),
+    visible: chosen.includes(id),
     sortable: sortable && ['added', 'finished', 'lastActivity'].includes(id),
   }));
   const tableRows: ShelfTableRow[] = rows.map((row) => {
@@ -764,59 +758,47 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
     return {
       id: entry.subjectId,
       href: entry.subject ? hrefOf(entry, locale) : '',
-      titleContext: (
-        <div className="min-w-0 space-y-1">
-          <ShelfSelectionControl label={title.text} selection={selection} className="w-fit" />
-          <ShelfEntryIdentity entry={entry} controls={controls} />
-        </div>
-      ),
+      ...selection,
+      selectable: !!selection,
+      selectLabel: title.text,
+      titleContext: <ShelfEntryIdentity entry={entry} controls={controls} />,
       title: title.text,
       ...(title.lang ? { titleLang: title.lang } : {}),
       cover: coverOf(entry),
       progress: progress ? <ProgressRow {...progress} /> : null,
       type: entry.subject?.typeLabel,
-      status: (
-        <span className="inline-flex min-w-20 flex-wrap items-center gap-1 wrap-break-word">
-          {!activityVisible ? (
-            <>
-              <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
-                {null}
-              </EntryMenu>
-              {controls.readEntry(row)}
-            </>
-          ) : null}
-          {statusVisible ? (
-            status && href ? (
-              <a href={href} className="underline">
-                {status}
-              </a>
-            ) : (
-              status
-            )
-          ) : null}
-        </span>
-      ),
+      status:
+        status && href ? (
+          <a href={href} className="ui-touch-target inline-flex max-w-full items-center underline">
+            {status}
+          </a>
+        ) : (
+          status
+        ),
       added: <RelativeTime value={entry.createdAt} locale={locale} timeZone="UTC" />,
       finished: entry.finishedAt ? (
         <RelativeTime value={entry.finishedAt} locale={locale} timeZone="UTC" />
       ) : (
-        m.library_shelf_no_finish()
+        <span className="text-muted-foreground" title={m.library_shelf_no_finish()}>
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">{m.library_shelf_no_finish()}</span>
+        </span>
       ),
-      lastActivity: (
-        <span className="flex flex-wrap items-center gap-1">
-          <span className="shrink-0 whitespace-nowrap">
-            <Updated entry={entry} locale={locale} />
-          </span>
-          {activityVisible ? controls.readEntry(row) : null}
+      lastActivity: <Updated entry={entry} locale={locale} />,
+      actions: (
+        <>
+          {controls.readEntry(row)}
           <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
             {null}
           </EntryMenu>
-        </span>
+        </>
       ),
     };
   });
   return (
     <ShelfTable
+      actionsLabel={m.library_column_actions()}
+      selection={{ label: m.library_selection_start(), trigger: 'checkbox' }}
       rows={tableRows}
       columns={columns}
       {...(controls.sort &&
@@ -844,6 +826,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
         )
           return;
         const orderBy = field === 'added' ? 'createdAt' : field === 'finished' ? 'finishedAt' : 'lastActivity';
+        controls.rememberSort(field);
         void navigate({
           to: '/library',
           search: (previous) => {
@@ -865,10 +848,6 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
   );
 }
 
-function ResponsiveTableView({ controls, state }: { controls: Controls; state?: string }) {
-  const compact = useSyncExternalStore(subscribeToCompactTable, isCompactTable, serverTable);
-  return compact ? <ListView controls={controls} /> : <TableView controls={controls} {...(state ? { state } : {})} />;
-}
 type ShelfEntriesProps = {
   filters?: ReactNode;
   compactSort?: ReactNode;
@@ -1022,6 +1001,7 @@ function ShelfEntriesPage({
   const controls: Controls = {
     ...shelfRows,
     remember: back.remember,
+    rememberSort: back.rememberSort,
     selecting: selecting || shelfRows.labelTargets.length > 0,
     toggleSelection: () => setSelecting((active) => !active),
     shelfReturn,
@@ -1184,13 +1164,13 @@ function ShelfEntriesPage({
         aria-label={m.library_heading()}
         onClick={back.openWork}
         data-personal-library-shelf-focus=""
-        className="min-w-0 outline-none"
+        className="min-w-0 outline-none [--shelf-header-top:var(--shell-header-height)]"
       >
         <fieldset disabled={shelfRows.pending} aria-busy={shelfRows.pending} className="min-w-0">
           <legend className="sr-only">{m.library_heading()}</legend>
           {layout === 'grid' ? <GridView controls={controls} size={size} /> : null}
           {layout === 'list' ? <ListView controls={controls} /> : null}
-          {layout === 'table' ? <ResponsiveTableView controls={controls} {...(state ? { state } : {})} /> : null}
+          {layout === 'table' ? <TableView controls={controls} {...(state ? { state } : {})} /> : null}
         </fieldset>
       </div>
       {reading.surface}
@@ -1302,7 +1282,7 @@ export function LabelShelfEntries(props: LabelShelfEntriesProps) {
     <div
       ref={reading.shelf}
       tabIndex={-1}
-      className="min-w-0 space-y-4 focus-visible:outline-ring"
+      className="min-w-0 space-y-4 focus-visible:outline-ring [--shelf-header-top:var(--shell-header-height)]"
       onClick={back.openWork}
       data-received-shelf=""
     >
@@ -1444,18 +1424,19 @@ function LabelShelfTiles({
     );
   const chosen = (shelfColumns(columns) ?? shelfColumnIds.join(',')).split(',');
   const statusVisible = chosen.includes('status');
-  // The endpoint supplies no dates or sort authority. Its display grammar has no progress column,
-  // so keep real progress in the status cell, alongside the family's existing action placement.
-  // The shared title cell requires a link. Its content-capable creator cell carries this table's
-  // title instead, preserving unlinkable tombstones without claiming a creator or a destination.
+  // Label assignments supply a combined reading state without dates or a client sort.
   const tableColumns: ShelfColumn[] = [
     { id: 'cover', label: m.library_column_cover(), visible: chosen.includes('cover') },
-    { id: 'creator', label: m.library_column_title(), visible: true },
-    { id: 'type', label: m.library_column_type(), visible: chosen.includes('type') },
+    { id: 'title', label: m.library_column_title(), visible: true },
+    {
+      id: 'type',
+      label: m.library_column_type(),
+      visible: chosen.includes('type') && entries.some((entry) => entry.subject?.typeLabel),
+    },
     {
       id: 'status',
-      label: statusVisible ? m.library_label_table_status_progress() : m.library_column_actions(),
-      visible: statusVisible || removeAdmitted,
+      label: m.library_label_table_status_progress(),
+      visible: statusVisible,
     },
   ];
   const tableRows: ShelfTableRow[] = entries.map((entry) => {
@@ -1464,44 +1445,36 @@ function LabelShelfTiles({
     const selectionForEntry = selection?.(entry);
     return {
       id: entry.id,
-      title: entryTitle.text,
+      title: entry.subject ? (
+        entryTitle.text
+      ) : (
+        <Tombstone shape="row" labels={{ unavailable: m.library_subject_unavailable() }} />
+      ),
+      ...(entryTitle.lang ? { titleLang: entryTitle.lang } : {}),
       href: entry.subject ? hrefOf(entry, locale) : '',
       cover: shelfCover(entry.subject),
-      creator: entry.subject ? (
-        <div className="min-w-0 space-y-1">
-          <ShelfSelectionControl label={entryTitle.text} selection={selectionForEntry} className="w-fit" />
-          <a
-            className="font-medium break-words hover:underline focus-visible:outline-ring"
-            href={hrefOf(entry, locale)}
-            lang={entryTitle.lang}
-          >
-            {entryTitle.text}
-          </a>
-          <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
-          {readingTrigger(entry)}
-        </div>
-      ) : (
-        <div className="min-w-0 space-y-2">
-          <ShelfSelectionControl label={entryTitle.text} selection={selectionForEntry} className="w-fit" />
-          <Tombstone shape="row" labels={{ unavailable: m.library_subject_unavailable() }} />
-          {readingTrigger(entry)}
-        </div>
-      ),
+      ...selectionForEntry,
+      selectLabel: entryTitle.text,
+      titleContext: entry.subject ? <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} /> : null,
       type: entry.subject?.typeLabel,
       status: (
-        <div className="flex flex-wrap items-center gap-2">
-          {statusVisible ? (
-            <div className="min-w-0 space-y-1">
-              {entry.state ? <span>{entry.stateLabel ?? m.library_other()}</span> : null}
-              {progress ? <ProgressRow {...progress} /> : null}
-            </div>
-          ) : null}
-          {assignmentMenu(entry, entryTitle.text)}
+        <div className="min-w-0 space-y-1">
+          {entry.state ? <span>{entry.stateLabel ?? m.library_other()}</span> : null}
+          {progress ? <ProgressRow {...progress} /> : null}
         </div>
       ),
+      actions: actions(entry, entryTitle.text),
     };
   });
-  return <ShelfTable rows={tableRows} columns={tableColumns} onSort={() => {}} />;
+  return (
+    <ShelfTable
+      rows={tableRows}
+      columns={tableColumns}
+      actionsLabel={m.library_column_actions()}
+      selection={{ label: m.library_selection_start(), trigger: 'checkbox' }}
+      onSort={() => {}}
+    />
+  );
 }
 
 /** Content currentness or voter standing refused this owner-wide score order. */

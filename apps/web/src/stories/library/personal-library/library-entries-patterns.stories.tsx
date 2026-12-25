@@ -63,7 +63,6 @@ function story(name: string, layout: ShelfLayout, size: ShelfSize = 'm', state?:
     play: async ({ canvasElement }) => {
       const view = within(canvasElement);
       await view.findByRole('heading', { name: m.library_heading() });
-      if (layout === 'table' && window.matchMedia('(max-width: 639px)').matches) return;
       const layoutGroup = within(await view.findByRole('group', { name: m.library_layout() }));
       const layoutLabel =
         layout === 'grid'

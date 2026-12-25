@@ -399,7 +399,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     await render();
     expect(host.querySelectorAll('[data-bulk-status-outcome]')).toHaveLength(0);
     expect(button(m.library_selection_review())).toBeUndefined();
-    // All layouts use the same bounded selection, including the table's phone list fallback.
+    // All layouts use the same bounded selection.
     for (const nextLayout of ['list', 'table'] as const) {
       layout = nextLayout;
       remount++;

@@ -463,11 +463,20 @@ In selection review a status change needs a current mutation credential, admissi
 confirmation and a state shared by every selected entry. Keep review available to readers who can only
 assign labels. Explain why they cannot change status and omit its controls.
 
-Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
-the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
-and survive that presentation change. The Library Entries stories exercise three entries, 637 entries and an 8,227-entry boundary, with
-separate interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
-Activity dates stay intact in table rows while nearby actions wrap. Status labels wrap at word boundaries.
+Table mode keeps one table for the current window, including the initial HTML and phone widths. The layout
+and column controls continue to describe that same table when a reader resizes or opens a saved view.
+Keep the title and its supplied identifying context together. The leading checkbox selects an entry without
+changing the title link. Details and admitted actions stay in their own trailing cell, including when the
+reader hides status and activity. Column changes preserve the current order, window and selection. Sorting
+starts a fresh window and returns keyboard focus to the activated header so the reader can reverse the order.
+
+Keep complete dates aligned in wide tables. A dash in the finish column means no recorded finish and carries
+that explanation for assistive technology. Narrow rows put labelled dates beneath the work. Progress keeps
+the supplied precision and unit information. A label shelf groups status and progress under its status choice
+and shows the type column only when type names are supplied. It offers no date order.
+The Library Entries stories exercise three entries, 637 entries and an 8,227-entry boundary, with separate
+interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
+
 An exhausted first page with an active Type or state filter offers the corresponding clear action in its
 empty panel. Each action resets the page position and keeps the other filter and explicit sort and display choices.
 
@@ -728,7 +737,7 @@ The adapter binds context to the original subject key, disclosed subject identit
 label shelf, exact assignment and label IDs. A changed binding or locale refuses old context. Reader/source
 replacement remains owned by the existing private-page lifetimes; context follows their currentness and links
 refuse activation from a retired visit. There is no delayed identifying-fact request that could revive an old Entry.
-The table keeps unlinkable tombstones and does not turn its content-capable title fallback into a creator claim.
+An unavailable assignment keeps its tombstone in the title cell without a link.
 
 One existing FULL page supplies context: 20 personal rows by default, at most 100 raw rows, at most four released
 properties and three values each per row, with at most four displayed values. Continuations repeat that bounded

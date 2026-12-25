@@ -245,15 +245,13 @@ export const ChronologicalOrder: Story = {
       `/${getLocale()}/library?orderBy=finishedAt&direction=asc&layout=table&cursor=constructed-next-page`,
     );
     // Unsupported columns are plain headings; the three native dates carry the only sort buttons.
-    if (window.matchMedia('(min-width: 640px)').matches) {
-      await expect(
-        canvas.getByRole('columnheader', { name: m.library_column_title() }).querySelector('button'),
-      ).toBeNull();
-      await expect(canvas.getByRole('columnheader', { name: m.library_sort_finished() })).toHaveAttribute(
-        'aria-sort',
-        'ascending',
-      );
-    }
+    await expect(
+      canvas.getByRole('columnheader', { name: m.library_column_title() }).querySelector('button'),
+    ).toBeNull();
+    await expect(canvas.getByRole('columnheader', { name: m.library_sort_finished() })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
   },
 };
 
@@ -551,21 +549,24 @@ export const ChosenColumns: Story = {
   name: 'Chosen table columns retained',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    if (!window.matchMedia('(min-width: 640px)').matches) {
-      await expect(await canvas.findByRole('link', { name: 'A new reading state' })).toBeVisible();
-      await expect(canvas.queryByRole('button', { name: m.library_columns() })).toBeNull();
-      return;
-    }
-    await expect(await canvas.findByRole('columnheader', { name: m.library_column_status() })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled());
+    await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
     await userEvent.click(await canvas.findByRole('button', { name: m.library_columns() }));
     const picker = within(await within(document.body).findByRole('dialog', { name: m.library_columns() }));
-    await expect(picker.getByRole('checkbox', { name: m.library_column_title() })).toBeDisabled();
+    await expect(picker.getByRole('checkbox', { name: m.library_column_title() })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await userEvent.click(picker.getByRole('checkbox', { name: m.library_column_cover() }));
+    await waitFor(() => expect(picker.getByRole('checkbox', { name: m.library_column_cover() })).toBeChecked());
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_columns() })).toHaveFocus());
     await userEvent.click(canvas.getByRole('button', { name: m.library_layout_list() }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_layout_table() }));
-    await expect(await canvas.findByRole('columnheader', { name: m.library_column_cover() })).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('columnheader', { name: m.library_column_cover() })).toBeInTheDocument(),
+    );
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
     await expect(
       canvas.getByRole('button', { name: m.library_entry_actions({ title: 'A new reading state' }) }),

@@ -35,8 +35,11 @@ export function ShelfColumnsControl({
         replaceShelfAddress(previous, { ...rest, ...(columns ? { columns, columnsExplicit: true } : {}) }),
     });
   };
+  // Each checkbox navigates. A separate sheet history entry would make Done
+  // traverse back over the most recent column change on the phone.
   return (
     <Menu
+      closeOnNavigation
       title={m.library_columns()}
       backLabel={m.library_menu_back()}
       trigger={
@@ -45,7 +48,7 @@ export function ShelfColumnsControl({
         </Button>
       }
       content={
-        <div className="space-y-3 p-1">
+        <div className="space-y-1 p-1">
           <p id={`${id}-required`} className="text-xs text-muted-foreground">
             {m.library_columns_title_required()}
           </p>
@@ -69,16 +72,12 @@ export function ShelfColumnsControl({
                   )
                 }
               />
-              <FieldLabel htmlFor={`${id}-${column}`}>{shelfColumnLabel(column)}</FieldLabel>
+              <FieldLabel className="ui-touch-target min-h-8" htmlFor={`${id}-${column}`}>
+                {shelfColumnLabel(column)}
+              </FieldLabel>
             </Field>
           ))}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ui-control-sm"
-            onClick={() => change(undefined)}
-          >
+          <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => change(undefined)}>
             {m.library_columns_reset()}
           </Button>
         </div>
