@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { realmHomePath } from '../community/realm-destination';
 import { accountOf } from '../features/pages/account-profile-reading';
 import { followListQuery, getFollowList, type FollowListKind } from '../library/follow-transport';
-import { libraryListQuery, readLibraryResult, type LibraryLabel } from '../library/reads';
+import { libraryListQuery, readLibraryResult, StaleCursorError, type LibraryLabel } from '../library/reads';
 import { m } from '../paraglide/messages.js';
 import { accountHref, subjectHref } from '../subject/subject-href';
 import { mergePages, scopedFeed, type FeedDefinition, type FeedPage, type FeedSource, type Frontier } from './model';
@@ -16,6 +16,14 @@ type Reader = {
   locale: string;
   signal: AbortSignal;
 };
+
+// A transport interruption can be retried in place. A withdrawn population must retire
+// the preceding private windows, even if another population can still answer.
+export class FeedAccessChanged extends Error {}
+
+function checkAccess(status: number) {
+  if (status === 401 || status === 403 || status === 404 || status === 410) throw new FeedAccessChanged();
+}
 
 type Page = { sources: FeedSource[]; next: string | null };
 const label = (value?: LibraryLabel) => (typeof value === 'string' ? value : value?.value)?.trim();
@@ -42,9 +50,9 @@ async function followed(
   size: number,
 ): Promise<Page> {
   const { client, authorization, signal, locale } = reader;
-  const page = readLibraryResult(
-    await getFollowList(client, authorization, followListQuery(cursor, size, kind), signal),
-  );
+  const result = await getFollowList(client, authorization, followListQuery(cursor, size, kind), signal);
+  checkAccess(result.status);
+  const page = readLibraryResult(result);
   const sources: FeedSource[] = [];
   for (const edge of page.follows) {
     const { target, targetType, targetId: id, destination } = edge;
@@ -83,6 +91,7 @@ async function members(reader: Reader, collectionId: string, cursor: string | un
     query: libraryListQuery(cursor, size),
     fetch: { signal, cache: 'no-store', redirect: 'manual' },
   });
+  checkAccess(result.status);
   const page = readLibraryResult(result);
   if (!('members' in page)) throw new Error('Collection preparing');
   return {
@@ -176,7 +185,17 @@ export async function readFeedPage(
     });
   const results = await Promise.allSettled(pages.map((page) => page.read));
   signal.throwIfAborted();
-  if (!results.some((result) => result.status === 'fulfilled')) throw new Error('Feed sources unavailable');
+  const admitted = results.some((result) => result.status === 'fulfilled');
+  // An initial mixed read can still show its independently admitted sources.
+  if (!admitted || Object.keys(cursor).length) {
+    for (const result of results)
+      if (
+        result.status === 'rejected' &&
+        (result.reason instanceof FeedAccessChanged || result.reason instanceof StaleCursorError)
+      )
+        throw result.reason;
+  }
+  if (!admitted) throw new Error('Feed sources unavailable');
   const page: FeedPage = { entries: [], sources: [], next: null, partial: false };
   const onPartial = () => {
     page.partial = true;

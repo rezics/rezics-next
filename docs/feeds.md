@@ -44,28 +44,40 @@ The [definition](../apps/web/src/feeds/model.ts) stores selectors and a pin. The
 custom feeds and preset overrides together. The compare-and-save operation preserves concurrent sidebar
 edits and unrelated account preferences. Personal feed URLs contain only the preset name or a private
 feed UUID and an optional `?view=sources`. An address selects a definition from the current viewer's
-own settings. Switching tabs replaces that query without discarding loaded sources. On a normal in-app
-return, read the bounded source window that supplied the opened row. The router keeps just its request
-cursor in memory under the entry, exact definition, locale and reader admission. Restore the surviving
-row only if the reader has not moved focus or scrolled. A later window offers First page, including
-when its cursor fails. Do not retain private rows for return or replay earlier windows.
+own settings. Activity uses the shared Continuous scrolling or Pagination preference. Sources is a
+directory with its own page controls. Switching tabs replaces the query and preserves the order and
+both reading positions. Number pages by successful forward steps from the beginning. Navigation can return
+to the beginning, revisit recent positions or use the next address supplied by the reader. No source
+cursor, event, page number or account identity belongs in the URL or browser history.
+
+On a normal in-app return, reread the bounded group that supplied the opened link. A viewport across
+a group boundary can also recover the adjacent group. Restore the surviving link and its viewport
+position only while the reader has not moved focus or scrolled. Keep one visit per router in memory,
+scoped to the history entry, definition, locale and reader admission. Keep only positions, order and
+opener identity for return. Discard private rows on exit.
 
 The [reader](../apps/web/src/feeds/read.ts) combines bounded current source pages. Channels advances actor
 and organization cursors independently. Other feeds use the narrowest common Follow target type and a
 separate Collection member cursor when selected. One activity read considers up to eight follows, or four
 when resolving works, and the same limit of selected members. Two sources resolve concurrently. An expanded
-sidebar reads up to twelve candidates per population without loading activity. A sparse read can advance
-over two additional empty pages. Load more sources to merge their activity into the timeline. Refresh
-rereads the loaded selection. A failed source is marked separately from an empty selection.
+sidebar or Sources view reads up to twelve candidates per population without loading activity.
+A sparse read can advance over two additional empty pages. Refresh rereads the current selection.
+On a transport error while moving, keep the displayed selection and offer retry. A withdrawn
+population during continuation retires earlier private results. An initial read can still show
+an independently admitted population with a partial result notice. Expired cursors offer a fresh start.
 
-Activity starts newest first. Oldest and Title reorder only the merged, loaded events. Additional sources
-can place events anywhere in that list. Switching tabs preserves the choice. Back restores the order and
-the source request containing the opened link for the same reader and definition. The timeline combines recent observations and does not
-provide a complete event archive. Authored and discussion reads request five rows per selected list.
+Activity starts newest first. Newest, Oldest and Title apply within each page or batch. Later
+sources may contribute newer releases. In continuous mode, advance on downward travel near the
+end, keep an explicit keyboard action and stop automatic movement for sparse, failed, partial or
+repeated results. Keep up to four batches and eight earlier positions per trail. A release found
+through multiple sources keeps its first position and distinct paths while those batches are
+present. Retiring the original batch cannot move an overlapping copy down the timeline.
+
+The timeline combines recent observations and does not provide a complete event archive.
+Authored and discussion reads request five rows per selected list.
 Released work evidence uses the current public catalogue, bounded inverse links, exact day precision
 and [Hosted chapter selection](../services/kernel/src/content/hosted-catalogue-subject.md). An edit
-timestamp cannot stand in for a release date. A single activity reached through several sources appears
-once. Keep its distinct source links and distinguish Following from selected Collection membership.
+timestamp cannot stand in for a release date. Distinguish Following from selected Collection membership.
 Show author, developer and publisher roles only for a confirmed credit or the author's own Hosted publication.
 An empty source page with more candidates offers continuation. A quiet set of sources leads to Sources.
 A partial or failed read keeps its own recovery. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
