@@ -3,6 +3,7 @@ import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { LibraryArt } from './library-art';
+import { useWorkspacePreferences, WorkspacePreferences } from './workspaces';
 
 const storageKey = 'rezics.launcher.appearance';
 const themes = ['system', 'light', 'dark'] as const;
@@ -39,15 +40,21 @@ const Preferences = createContext<{
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [appearance, setAppearance] = useState(readAppearance);
+  const workspaces = useWorkspacePreferences();
+  const theme = workspaces.active.theme === 'inherit' ? appearance.theme : workspaces.active.theme;
   const [temporary, setTemporary] = useState(false);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     // The shared UI follows the OS automatically when both classes are absent.
-    root.classList.toggle('light', appearance.theme === 'light');
-    root.classList.toggle('dark', appearance.theme === 'dark');
-    return () => root.classList.remove('light', 'dark');
-  }, [appearance.theme]);
+    root.classList.toggle('light', theme === 'light');
+    root.classList.toggle('dark', theme === 'dark');
+    root.dataset.workspaceAccent = workspaces.active.accent;
+    return () => {
+      root.classList.remove('light', 'dark');
+      delete root.dataset.workspaceAccent;
+    };
+  }, [theme, workspaces.active.accent]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -70,7 +77,11 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  return <Preferences.Provider value={{ appearance, temporary, change }}>{children}</Preferences.Provider>;
+  return (
+    <WorkspacePreferences.Provider value={workspaces}>
+      <Preferences.Provider value={{ appearance, temporary, change }}>{children}</Preferences.Provider>
+    </WorkspacePreferences.Provider>
+  );
 }
 
 function ThemeSample({ theme }: { theme: Appearance['theme'] }) {
@@ -88,6 +99,7 @@ function ThemeSample({ theme }: { theme: Appearance['theme'] }) {
 export function AppearanceSettings() {
   const id = useId();
   const preferences = useContext(Preferences);
+  const active = useContext(WorkspacePreferences)?.active;
   if (!preferences) throw new Error('AppearanceSettings requires AppearanceProvider.');
   const { appearance, temporary, change } = preferences;
   return (
@@ -95,8 +107,12 @@ export function AppearanceSettings() {
       <h2 id={id + '-heading'}>Appearance</h2>
       <div className="appearance-row">
         <div>
-          <h3 id={id + '-theme'}>Theme</h3>
-          <p>System follows your device.</p>
+          <h3 id={id + '-theme'}>Default theme</h3>
+          <p>
+            {active && active.theme !== 'inherit'
+              ? 'This workspace has its own theme. Change it in Manage workspaces.'
+              : 'System follows your device.'}
+          </p>
         </div>
         <RadioGroup
           aria-labelledby={id + '-theme'}
