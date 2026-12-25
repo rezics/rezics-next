@@ -2,12 +2,14 @@ import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { browserSessionOwner } from '../session/browser-state';
 import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
 import type { Selection } from './selection';
 import { href, link } from './shared';
 
 type Choices = { history: string[]; query: string; selected: Selection[] };
 type Visit = {
+  revision: number;
   accountId: string | null;
   locale: string;
   from: string;
@@ -26,6 +28,7 @@ export function returnedChoices(router: AnyRouter, accountId: string | null) {
   const current = router.history.location;
   if (
     visit?.accountId === accountId &&
+    visit.revision === browserSessionOwner.getSnapshot().revision &&
     visit.locale === getLocale() &&
     current.href === visit.from &&
     current.state.__TSR_key === visit.fromKey
@@ -42,6 +45,7 @@ export function openVersion(
   const target = event.currentTarget.getAttribute('href');
   const opener = event.currentTarget.dataset.historyReturnKey;
   const cohort = event.currentTarget.dataset.cohort;
+  const revision = browserSessionOwner.getSnapshot().revision;
   const from = router.history.location;
   const fromKey = from.state.__TSR_key;
   if (
@@ -63,7 +67,18 @@ export function openVersion(
       targetKey &&
       location.state.__TSR_index === from.state.__TSR_index + 1
     )
-      visits.set(router, { accountId, locale, from: from.href, fromKey, target, targetKey, choices, opener, cohort });
+      visits.set(router, {
+        revision,
+        accountId,
+        locale,
+        from: from.href,
+        fromKey,
+        target,
+        targetKey,
+        choices,
+        opener,
+        cohort,
+      });
   });
   void router.navigate({ href: target }).finally(stop);
 }
@@ -73,6 +88,7 @@ export function origin(router: AnyRouter, accountId: string | null) {
   const current = router.history.location;
   if (
     visit?.accountId === accountId &&
+    visit.revision === browserSessionOwner.getSnapshot().revision &&
     visit.locale === getLocale() &&
     current.href === visit.target &&
     current.state.__TSR_key === visit.targetKey

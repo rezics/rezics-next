@@ -17,10 +17,10 @@ import { searchPageHref } from '../search/search-address';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels } from '../subject/public-labels';
 import { readBenchmarks } from './api';
-import { Identity, Summary } from './evidence';
+import { conditions, Identity, originName, Summary } from './evidence';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { restoreHistoryReturnFocus } from '../shell/history-return-focus';
-import { openVersion, type returnedChoices } from './navigation';
+import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { openVersion, returnedChoices } from './navigation';
 import { readSelection, type Selection } from './selection';
 import { columns, date, heading, help, href, link, modes, number, row, SubjectField, Text } from './shared';
 
@@ -90,6 +90,11 @@ function Index({ selection, releaseId, open, restore, opener }: Scope & { select
                       >
                         <span>
                           {detail.title} · {detail.version} · {detail.publisher}
+                          <span className="sr-only">
+                            {' '}
+                            · {labels.get(model.releaseId) ?? model.releaseId} · {model.provider} ·{' '}
+                            {originName(model.origin)} · {conditions(model)} ·{' '}
+                          </span>
                         </span>
                         <span>
                           {number(item?.score, 6)}{' '}
@@ -319,8 +324,18 @@ export function Directory({
   const index = useRef<HTMLDivElement>(null);
   const restore = useCallback(
     (node: HTMLAnchorElement | null) => {
-      if (node && returned && node.dataset.historyReturnKey === returned.opener)
-        restoreHistoryReturnFocus(router, 'benchmark-versions', node, accountId ?? undefined, () => node);
+      if (!node || !returned || node.dataset.historyReturnKey !== returned.opener) return;
+      const owner = accountId ?? undefined;
+      if (!restoreHistoryReturnFocus(router, 'benchmark-versions', node, owner, () => node)) return;
+      // Forward can reopen the score without clicking. Only rearm a freshly admitted, focused row.
+      requestAnimationFrame(() => {
+        if (
+          node.isConnected &&
+          node.ownerDocument.activeElement === node &&
+          returnedChoices(router, accountId)?.opener === returned.opener
+        )
+          rememberHistoryReturnTarget(router, 'benchmark-versions', returned.opener, owner, node);
+      });
     },
     [router, accountId, returned],
   );

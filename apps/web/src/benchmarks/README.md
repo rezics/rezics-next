@@ -38,7 +38,7 @@ use the unfiltered version.
 
 The workspace reads through session-bound server functions. A command with an uncertain result keeps
 the same payload and request key for retry. Changing account, locale or address retires the local
-workspace. A single in-memory return to the same directory history entry, locale and viewer restores
+workspace. Repeated returns to the last directory entry in the same locale and session restore
 the page, query, versions, weights and opener. A version has its own in-memory position when following
 an internal link. Returning to the same entry, viewer, session and locale restores its panel, ranking
 order, page, filters, conditions, task and selected sample IDs for each visited evidence page.
