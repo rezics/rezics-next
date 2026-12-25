@@ -4,8 +4,9 @@ import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
 import { prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
 
+const extended = () => prepareBenchmarks('extended');
 const prepare = () => prepareBenchmarks();
-const recover = () => prepareBenchmarks(true);
+const recover = () => prepareBenchmarks('retry');
 const meta = {
   title: 'Pages/Discover/Benchmarks',
   parameters: { layout: 'fullscreen' },
@@ -92,4 +93,12 @@ export const SplitEvidence: Story = {
     await expect(within(answers[1]!).getByRole('link', { name: /example\.org\/model-report/ })).toBeVisible();
     answers[0]!.scrollIntoView({ block: 'center' });
   },
+};
+
+export const LongRankings: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={extended} />,
+};
+
+export const LongIndex: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={extended} />,
 };

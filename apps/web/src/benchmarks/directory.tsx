@@ -1,3 +1,4 @@
+import { rankingPage, useRankingPages } from './ranking-pages';
 import {
   compareBenchmarks,
   cohortKey,
@@ -35,16 +36,14 @@ type Scope = {
 };
 function Index({ selection, releaseId, open, restore, opener }: Scope & { selection: Comparison[] }) {
   const rows = compareBenchmarks(selection).filter((model) => !releaseId || model.releaseId === releaseId);
-  const [page, setPage] = useState(() =>
-    Math.max(0, Math.floor(rows.findIndex((row) => opener?.endsWith('-' + cohortKey(row))) / 12)),
-  );
+  const [page, setPage] = useState(() => rankingPage(rows.findIndex((row) => opener?.endsWith('-' + cohortKey(row)))));
   const byVersion = selection.map(({ detail }) => new Map(detail.rankings.map((item) => [cohortKey(item), item])));
-  const start = Math.min(page, Math.max(0, Math.ceil(rows.length / 12) - 1)) * 12;
-  const visible = rows.slice(start, start + 12);
+  const { visible, status, controls } = useRankingPages(rows, page, setPage);
   const labels = useSubjectLabels([...new Set(visible.map((model) => model.releaseId))]);
   if (!rows.length) return <p>{m.benchmark_empty()}</p>;
   return (
     <>
+      {status()}
       <ul className="divide-y border-y tabular-nums" aria-label={m.benchmark_index()}>
         {visible.map((model) => {
           const key = cohortKey(model);
@@ -115,18 +114,7 @@ function Index({ selection, releaseId, open, restore, opener }: Scope & { select
           );
         })}
       </ul>
-      <div className={row}>
-        {start > 0 && (
-          <Button variant="outline" onClick={() => setPage(start / 12 - 1)}>
-            {m.geography_previous()}
-          </Button>
-        )}
-        {start + 12 < rows.length && (
-          <Button variant="outline" onClick={() => setPage(start / 12 + 1)}>
-            {m.geography_next()}
-          </Button>
-        )}
-      </div>
+      {controls}
     </>
   );
 }

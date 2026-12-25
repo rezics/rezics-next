@@ -6,9 +6,11 @@ import {
 } from '@rezics/document/benchmarks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useRankingPages } from './ranking-pages';
+import { useId } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useSubjectLabels } from '../subject/public-labels';
-import { Identity, originName, Summary } from './evidence';
+import { conditions, Identity, originName, Summary } from './evidence';
 import { help, number, row, Select, Text } from './shared';
 
 export const defaults = { source: '', cost: '', time: '', efficient: false };
@@ -80,9 +82,16 @@ export function Rankings({
     if (x === null || y === null) return Number(x === null) - Number(y === null);
     return ascending ? x - y : y - x;
   });
-  const offset = Math.min(page, Math.max(0, Math.ceil(sorted.length / 12) - 1)) * 12;
-  const rankings = sorted.slice(offset, offset + 12);
-  const labels = useSubjectLabels([...new Set(rankings.map((item) => item.releaseId))]);
+  const { offset, visible: rankings, status, controls } = useRankingPages(sorted, page, setPage);
+  const outside = selected.flatMap((key, i) => {
+    if (rankings.some((item) => cohortKey(item) === key)) return [];
+    const item = filtered.find((item) => cohortKey(item) === key);
+    return item ? [{ item, side: i === 0 ? 'A' : 'B' }] : [];
+  });
+  const labels = useSubjectLabels([
+    ...new Set([...rankings, ...outside.map(({ item }) => item)].map((item) => item.releaseId)),
+  ]);
+  const prefix = useId();
   const apply = (update: Partial<Filters>) => {
     setPage(0);
     change({ ...filters, ...update });
@@ -182,6 +191,16 @@ export function Rankings({
           </Button>
         )}
       </div>
+      {status(
+        outside.map(({ item, side }) => (
+          <p key={side} className="text-sm">
+            <strong>
+              {side} · {labels.get(item.releaseId) ?? item.releaseId}
+            </strong>{' '}
+            · <bdi>{item.provider}</bdi> · {originName(item.origin)} · {conditions(item)}
+          </p>
+        )),
+      )}
       {selected.length === 1 && filtered.length > 1 && (
         <p role="status" className={help}>
           {m.benchmark_pick_pair()}
@@ -190,8 +209,9 @@ export function Rankings({
       {!rankings.length ? (
         <p>{m.benchmark_empty()}</p>
       ) : (
-        <ol className="divide-y border-y tabular-nums">
-          {rankings.map((item) => {
+        <ol start={offset + 1} className="divide-y border-y tabular-nums">
+          {rankings.map((item, i) => {
+            const description = prefix + i;
             const key = cohortKey(item);
             const side = selected.indexOf(key);
             const paired = selected.length === 1 && side === -1;
@@ -203,7 +223,9 @@ export function Rankings({
                   (side >= 0 ? 'bg-muted/55' : '')
                 }
               >
-                <Identity model={item} labels={labels} />
+                <div className="min-w-0" id={description}>
+                  <Identity model={item} labels={labels} />
+                </div>
                 <div className="grid gap-1">
                   <div className={row + ' gap-x-2'}>
                     <span className={help}>{score}</span>
@@ -232,6 +254,7 @@ export function Rankings({
                       size="sm"
                       variant="outline"
                       className="ui-control-sm"
+                      aria-describedby={description}
                       onClick={(e) => inspect([key], e.currentTarget)}
                     >
                       {m.authored_evidence()}
@@ -241,6 +264,7 @@ export function Rankings({
                         size="sm"
                         variant={side >= 0 ? 'default' : 'ghost'}
                         className="ui-control-sm"
+                        aria-describedby={description}
                         aria-pressed={side >= 0}
                         onClick={(e) => {
                           if (paired) inspect([...selected, key], e.currentTarget);
@@ -261,20 +285,7 @@ export function Rankings({
           })}
         </ol>
       )}
-      {(offset > 0 || offset + 12 < sorted.length) && (
-        <div className={row}>
-          {offset > 0 && (
-            <Button variant="outline" onClick={() => setPage(offset / 12 - 1)}>
-              {m.geography_previous()}
-            </Button>
-          )}
-          {offset + 12 < sorted.length && (
-            <Button variant="outline" onClick={() => setPage(offset / 12 + 1)}>
-              {m.geography_next()}
-            </Button>
-          )}
-        </div>
-      )}
+      {controls}
     </section>
   );
 }
