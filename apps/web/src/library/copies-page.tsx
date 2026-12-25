@@ -162,7 +162,9 @@ export function CopyForm({
   onKey: (key: string) => void;
 }) {
   const [copy, setCopy] = useState(initialCopy);
-  const [loanPresent, setLoanPresent] = useState(openLoan);
+  // Inventory can finish while editing. An exact review takes precedence once it arrives.
+  const [reviewedLoan, setLoanPresent] = useState<boolean>();
+  const loanPresent = reviewedLoan ?? openLoan;
   const [loanLocked, setLoanLocked] = useState(false);
   const [shellOpen, setShellOpen] = useState(true);
   const [conflicted, setConflicted] = useState(false);

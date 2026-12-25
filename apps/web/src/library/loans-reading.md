@@ -10,7 +10,9 @@ A nonempty Copies inventory makes one owner-scoped Open read of up to 100 loans 
 Return only the viewer, cursor coordinates, holding IDs, directions, due days and overdue flags to this
 surface. Keep matches by exact ID on the current inventory page. A matching loan can be shown immediately.
 Only exhaustion establishes that another holding has no open loan. Offer More for an unfinished lookup and
-Refresh for a failed one. A failed loan read leaves the inventory usable. Ignore retired visits, responses
+Refresh for a failed one. Keep known matches through a pending or interrupted continuation. Retry the same
+cursor or restart from the first window. A rejected viewer or mismatched response drops the matches.
+An admitted exact check takes precedence over inventory hints in an open editor. Ignore retired visits, responses
 for another viewer and replaced inventory pages. A fresh review supplies the actual commands.
 
 From Loans, Record a loan leads to Copies. Open the holding by its label or inventory row. Review loan on
@@ -48,7 +50,9 @@ visit, copy ID and revision. A Copy panel reuses its already admitted holding. W
 and out-of-scope rows do not trigger inspection. Show the saved location and note, or source when both are
 absent. Keep them with the selected operation and only a matching acknowledged pair. These are current
 holding details, not a snapshot of the binding or location on the loan date. A failed read leaves the paired
-references and independent loan permissions intact. Keep holding details out of URLs and calendar files.
+references and independent loan permissions intact. An admitted revision mismatch needs fresh review before a
+new command. Refreshing from the list returns focus to the same loan if present. Keep holding details out of
+URLs and calendar files.
 
 Review opens a contextual region. Choosing extend or return opens only those fields. Void opens an explicit
 confirmation for the selected open revision. The receipt and History show the void date and retain the original
