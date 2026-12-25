@@ -166,6 +166,8 @@ export type PublicationReview = Readonly<{
   target: PublicationTarget;
   /** Explicit author withdrawal of this admitted current release; never inferred from an empty selection. */
   withdrawal?: Readonly<{ publicationId: string; revision: string }>;
+  /** The admitted release observed while preparing a hosted Book review. */
+  currentRelease?: PublicationRecord | null;
   expectedPublicationRevision: string | null;
   expiresAt: string;
   /** Frozen selected book outline, including ancestor parts; articles carry no synthetic TOC. */

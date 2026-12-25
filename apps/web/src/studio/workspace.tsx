@@ -232,6 +232,7 @@ function StudioWorkbenchVisit({
     <HostedReleaseReaderLink
       binding={hostedReleaseReader}
       publication={state.currentBookPublication}
+      receipt={Boolean(state.published && chapterLanguageOwner)}
       selected={exact}
     />
   ) : null;
@@ -827,10 +828,10 @@ function StudioWorkbenchVisit({
         </p>
       ) : null}
       <div className="studio-status" aria-live="polite" aria-atomic="true">
-        {!localProgress && (state.busy || (state.result !== 'article-published' && state.message)) ? (
+        {!localProgress && (state.busy || (state.result !== 'article-published' && !(chapterLanguageOwner && state.published) && state.message)) ? (
           <p role="status">{state.busy || state.message}</p>
         ) : null}
-        {state.issue && !(selected?.conflicted && state.issue.kind === 'stale') ? (
+        {state.issue && !(chapterLanguageOwner && unresolved && state.review) && !(selected?.conflicted && state.issue.kind === 'stale') ? (
           <div role="alert" className="studio-stack">
             <p>{workspaceFailureMessage(state.issue.kind, locale)}</p>
             {state.issue.message !== workspaceFailureMessage(state.issue.kind, locale) ? (
@@ -1499,6 +1500,7 @@ function StudioWorkbenchVisit({
               {!input.publicationUnavailableReason || publicationTools || hostedReleaseReader ? (
                 <WorkbenchRegion
                   title={state.published?.readbackSelection ? m.studio_article_acknowledged({}, options) : copy.publication}
+                  initiallyOpen={Boolean(chapterLanguageOwner && state.currentBookPublication && !selected)}
                   revealRef={revealPublication}
                   attention={
                     Boolean(state.review || state.published) ||
@@ -1506,7 +1508,7 @@ function StudioWorkbenchVisit({
                     state.operation === 'withdraw-review'
                   }
                 >
-                  {!discussion ? <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p> : null}
+                  {!discussion && !chapterLanguageOwner ? <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p> : null}
                   {!input.publicationUnavailableReason ? (
                     <StudioPublication
                       controller={controller}

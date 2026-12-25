@@ -78,6 +78,7 @@ export function HostedReleaseReaderLink({
   publication,
   selected,
   selectedOccurrenceId,
+  receipt,
   point,
   locale = getLocale(),
 }: {
@@ -85,18 +86,25 @@ export function HostedReleaseReaderLink({
   publication?: PublicationRecord | null;
   selected?: BookDocument | undefined;
   selectedOccurrenceId?: string | undefined;
+  receipt?: boolean;
   point?: Point;
   locale?: Locale;
 }) {
   const address = useSyncExternalStore(binding.subscribe, binding.snapshot, binding.snapshot);
-  if (!address) return null;
-  const chapter = point
-    ? pointChapter(address, point)
-    : manifestChapter(
-        publishedChapterEntries(address.catalogueId, address.releaseRevisionId, publication),
-        selected,
-        selectedOccurrenceId,
-      );
+  const entries = address ? publishedChapterEntries(address.catalogueId, address.releaseRevisionId, publication) : [];
+  if (!address || (receipt && !entries.length))
+    return receipt && publication?.entries.length ? (
+      <ol className="max-w-prose list-decimal ps-5 wrap-anywhere">
+        {publication.entries.map((entry) => (
+          <li key={entry.occurrenceId}>{entry.title}</li>
+        ))}
+      </ol>
+    ) : null;
+  const chapter = receipt
+    ? null
+    : point
+      ? pointChapter(address, point)
+      : manifestChapter(entries, selected, selectedOccurrenceId);
   return (
     <div className="studio-stack">
       <div className="studio-action-row">
@@ -104,28 +112,56 @@ export function HostedReleaseReaderLink({
           {m.studio_hosted_view_published_book({}, { locale })}
           <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
         </HostedBookReaderLink>
-        {chapter?.occurrenceId ? (
-          <a
-            className={buttonVariants({
-              variant: 'outline',
-              className: 'ui-control text-start',
-            })}
-            href={hostedBookHref(address.catalogueId, locale, {
-              release: address.releaseRevisionId,
-              occurrence: chapter.occurrenceId,
-              view: 'chapter',
-              ...(chapter.bodyLanguage ? { bodyLanguage: chapter.bodyLanguage } : {}),
-              ...bodySearch(chapter.document),
-            })}
-            target="_blank"
-            rel="noopener"
-          >
-            {m.rw_studio_read_chapter({ title: chapter.title }, { locale })}
-            <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
-          </a>
-        ) : null}
+        {chapter ? <ReaderChapter chapter={chapter} address={address} locale={locale} /> : null}
       </div>
+      {receipt && entries.length > 0 ? (
+        <ol className="max-w-prose list-decimal ps-5 wrap-anywhere">
+          {entries.map((entry) => (
+            <li key={entry.occurrenceId}>
+              <ReaderChapter chapter={entry} address={address} locale={locale} row />
+            </li>
+          ))}
+        </ol>
+      ) : null}
       <PublicationIndexStatus locale={locale} />
     </div>
+  );
+}
+
+function ReaderChapter({
+  chapter,
+  address,
+  locale,
+  row,
+}: {
+  chapter: Chapter;
+  row?: boolean;
+  address: HostedReleaseReaderAddress;
+  locale: Locale;
+}) {
+  if (!chapter.occurrenceId) return null;
+  return (
+    <a
+      className={
+        row
+          ? 'inline-flex min-h-11 items-center text-start font-medium underline underline-offset-4'
+          : buttonVariants({
+              variant: 'outline',
+              className: 'ui-control h-auto max-w-full py-2 text-start whitespace-normal wrap-anywhere',
+            })
+      }
+      href={hostedBookHref(address.catalogueId, locale, {
+        release: address.releaseRevisionId,
+        occurrence: chapter.occurrenceId,
+        view: 'chapter',
+        ...(chapter.bodyLanguage ? { bodyLanguage: chapter.bodyLanguage } : {}),
+        ...bodySearch(chapter.document),
+      })}
+      target="_blank"
+      rel="noopener"
+    >
+      {m.rw_studio_read_chapter({ title: chapter.title }, { locale })}
+      <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
+    </a>
   );
 }

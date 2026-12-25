@@ -31,9 +31,13 @@ const books: HostedOwnerInventory = {
   nextCursor: null,
 };
 
-function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable' | 'drafts-unavailable') {
+function prepareStudio(
+  scenario: 'correction' | 'complete' | 'empty' | 'partial' | 'unavailable' | 'drafts-unavailable',
+) {
   return () => {
-    const releaseManuscript = prepareManuscript(scenario === 'empty' ? 'empty' : 'returning-author')();
+    const releaseManuscript = prepareManuscript(
+      scenario === 'empty' || scenario === 'correction' ? scenario : 'returning-author',
+    )();
     const previous = globalThis.fetch;
     let failed = false;
     const fetch: typeof globalThis.fetch = Object.assign(
@@ -196,6 +200,7 @@ function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable
 }
 
 const complete = prepareStudio('complete');
+const correction = prepareStudio('correction');
 const empty = prepareStudio('empty');
 const partial = prepareStudio('partial');
 const unavailable = prepareStudio('unavailable');
@@ -221,7 +226,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The signed-in Studio route with constructed account drafts and Book metadata. Check the workspace menu on a phone and the rail on desktop. History uses sample metadata. Opening an exact version, saving and publishing require an admitted native visit.',
+          'The signed-in Studio route with constructed account drafts and Book metadata. Check the workspace menu on a phone and the rail on desktop. History uses sample metadata. The original Book supports in-memory editing. In the correction example the first publication reply is interrupted.',
       },
     },
   },
@@ -248,6 +253,11 @@ export const Overview: Story = {
     );
     await expect(canvas.queryByRole('form', { name: m.studio_account_create() })).not.toBeInTheDocument();
   },
+};
+
+export const ReleasedBook: Story = {
+  name: 'Return to an existing release',
+  render: () => <StudioPage fixture={correction} />,
 };
 
 export const ResumeChapter: Story = {

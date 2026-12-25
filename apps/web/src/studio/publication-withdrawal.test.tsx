@@ -173,6 +173,7 @@ function markup(controller: StudioController) {
 test('explicit Book withdrawal reviews the exact release, confirms current removal, preserves drafts and allows republish', async () => {
   const f = await fixture();
   expect(markup(f.controller)).toContain('Review Book withdrawal');
+  f.controller.toggleOccurrence(occurrenceId, true);
   await f.controller.reviewWithdrawal();
   const review = f.controller.snapshot().review!;
   expect(review.withdrawal).toEqual({ publicationId: releaseId, revision: releaseId });
@@ -190,6 +191,7 @@ test('explicit Book withdrawal reviews the exact release, confirms current remov
   });
   expect(f.reads.at(-1)).toEqual({ catalogueId, kind: 'publication' });
   expect(f.controller.snapshot().published?.state).toBe('withdrawn');
+  expect(f.controller.snapshot().selectedOccurrences.size).toBe(0);
   expect(f.controller.snapshot().structure?.placements).toHaveLength(1);
   expect(f.controller.canWithdrawBook()).toBe(false);
   expect(markup(f.controller)).toContain(`Withdrawal release ${withdrawalId} confirmed`);

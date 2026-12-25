@@ -3,9 +3,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { bookReleaseCopy } from '../../../studio/book-release-copy';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
-import { author, bookPath, chapter, opening, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
+import { author, bookPath, chapter, correctionAddress, opening, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const fixtures = {
   conflict: prepareManuscript('conflict'),
@@ -16,6 +17,7 @@ const fixtures = {
   returning: prepareManuscript('placed'),
   published: prepareManuscript('published'),
   release: prepareManuscript('release'),
+  correction: prepareManuscript('correction'),
   endings: prepareManuscript('endings'),
   changed: prepareManuscript('changed-outline'),
 };
@@ -247,6 +249,43 @@ export const PublishOpening: Story = {
 export const ChapterRelease: Story = {
   name: 'Review or withdraw a chapter release',
   render: () => <ManuscriptPage scenario="release" />,
+};
+
+export const ChapterCorrection: Story = {
+  name: 'Correct a released chapter and recover an interrupted publication',
+  render: () => <ManuscriptPage scenario="correction" />,
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const labels = bookReleaseCopy[getLocale()];
+    const compare = await canvas.findByRole('button', { name: labels.compare });
+    await userEvent.click(compare);
+    await expect(await canvas.findByText(/Both tickets were for the midnight boat/)).toBeVisible();
+    await expect(canvas.queryByText(/One ticket bore my name/)).toBeNull();
+    await userEvent.click(compare);
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: m.studio_book_release_chapter({ title: chapter.title }) }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.studio_release_review() }));
+    const omitted = await canvas.findByRole('heading', { name: labels.removed });
+    await expect(omitted.parentElement).toHaveTextContent('The other bank');
+    await expect(canvas.getByRole('button', { name: m.studio_release_publish_chapters() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_move_cancel_review() }));
+    await userEvent.click(
+      await canvas.findByRole('checkbox', { name: m.studio_book_release_chapter({ title: 'The other bank' }) }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.studio_release_review() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.studio_release_publish_chapters() }));
+    const retry = await canvas.findByRole('button', { name: m.studio_workspace_retry() });
+    await waitFor(() => expect(retry.closest('[role="alert"]')).toHaveFocus());
+    await userEvent.click(retry);
+    const published = within(canvas.getByRole('main'));
+    const read = await published.findByRole('link', { name: /A ticket for two/ });
+    const address = new URL(read.getAttribute('href')!, canvasElement.ownerDocument.baseURI);
+    for (const [name, value] of Object.entries(correctionAddress))
+      await expect(address.searchParams.get(name)).toBe(value);
+    await expect(await published.findByRole('link', { name: /The other bank/ })).toBeVisible();
+  },
 };
 
 export const SameTitleDifferentEndings: Story = {

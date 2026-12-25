@@ -5,7 +5,8 @@ import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
-import { manuscriptPlacementHref, bookTocIndex, moveBookOccurrence, type BookTocIndex, type BookTocRow } from './book-toc';
+import { ShellPathLink } from '../shell/path-link';
+import { manuscriptPlacementLink, bookTocIndex, moveBookOccurrence, type BookTocIndex, type BookTocRow } from './book-toc';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { sameExact } from './contract';
@@ -293,14 +294,14 @@ function TocEntry({
             <span>{placement.title}</span>
           </Button>
         ) : target.kind === 'chapter' && manuscriptHref && state.structure && !state.busy && !controller.hasUnresolvedCommand() ? (
-          <a
+          <ShellPathLink
             className="ui-control-lg studio-navigation-row px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
-            href={manuscriptPlacementHref(manuscriptHref, placement.occurrenceId, state.structure.revision)}
+            {...manuscriptPlacementLink(manuscriptHref, placement.occurrenceId, state.structure.revision)}
             aria-label={m.studio_book_edit_chapter({ title: placement.title }, { locale })}
           >
             <FileText className="size-4" aria-hidden="true" />
             <span>{placement.title}</span>
-          </a>
+          </ShellPathLink>
         ) : target.kind === 'chapter' ? (
           <span className="studio-navigation-row">
             <FileText aria-hidden="true" />
