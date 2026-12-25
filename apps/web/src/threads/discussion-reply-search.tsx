@@ -2,12 +2,13 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { XIcon } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { ConversationInspection } from './conversation-presentation';
 import { isPublicationScopeId } from './publication-scope';
 import { readReplyPage, replySearchTerm } from './reply-search-page';
-import { ReplySearchResults, type ReplyPage, type ReplyPosition } from './reply-search-results';
+import { firstReplyPosition, ReplySearchResults, type ReplyPage, type ReplyPosition } from './reply-search-results';
 
 type Discussion = { id: string; title: string | null; subjectReturn?: string | undefined };
 type Props = {
@@ -19,7 +20,6 @@ type Props = {
   isCurrent: () => boolean;
 };
 const limit = 4;
-const first: ReplyPosition = { cursor: null, previous: [] };
 const control = 'ui-control';
 
 /** The list owner supplies the current reader and window. Opening the picker sends no requests. */
@@ -154,18 +154,18 @@ function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent }: Pro
         onSubmit={(event) => {
           event.preventDefault();
           if (busy || !current() || !query || invalid || !selected.length || requests.current.size) return;
-          for (const threadId of selected) void search(threadId, first);
+          for (const threadId of selected) void search(threadId, firstReplyPosition);
         }}
       >
         <FieldSet className="min-w-0 gap-1" aria-describedby={id + '-scope'}>
           <FieldLegend className="text-sm font-medium">{m.discussion_reply_search_choose()}</FieldLegend>
-          <div className="grid max-h-56 min-w-0 gap-x-4 overflow-y-auto overscroll-contain px-1 sm:grid-cols-2">
+          <div className="grid max-h-44 min-w-0 sm:max-h-56 gap-x-4 overflow-y-auto overscroll-contain border-y py-1 sm:grid-cols-2">
             {options.map(({ thread, label }) => {
               const checked = selected.includes(thread.id);
               return (
                 <label
                   key={thread.id}
-                  className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 py-1 has-disabled:cursor-default has-disabled:text-muted-foreground pointer-coarse:min-h-11"
+                  className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 hover:bg-muted has-aria-checked:bg-muted has-disabled:cursor-default has-disabled:text-muted-foreground pointer-coarse:min-h-11"
                 >
                   <Checkbox
                     checked={checked}
@@ -201,26 +201,45 @@ function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent }: Pro
           </div>
         </FieldSet>
         <div className="flex flex-wrap items-end gap-2">
-          <Field className="min-w-0 flex-[1_1_14rem] gap-1">
+          <Field className="min-w-0 flex-[1_1_11rem] gap-1">
             <FieldLabel htmlFor={id}>{m.gapreplysearch_field()}</FieldLabel>
-            <Input
-              ref={input}
-              id={id}
-              type="search"
-              dir="auto"
-              maxLength={256}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-invalid={invalid}
-              aria-describedby={id + '-scope ' + id + '-status'}
-              value={text}
-              onChange={(event) => {
-                reset();
-                setText(event.currentTarget.value);
-              }}
-            />
+            <div className="relative">
+              <Input
+                className="pe-11 [&::-webkit-search-cancel-button]:hidden"
+                ref={input}
+                id={id}
+                type="search"
+                dir="auto"
+                maxLength={256}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={invalid}
+                aria-describedby={id + '-scope ' + id + '-status'}
+                value={text}
+                onChange={(event) => {
+                  reset();
+                  setText(event.currentTarget.value);
+                }}
+              />
+              {text && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={m.discussion_reply_search_reset()}
+                  size="icon"
+                  className="ui-control-sm absolute end-0 top-1/2 -translate-y-1/2"
+                  onClick={() => {
+                    reset();
+                    setText('');
+                    input.current?.focus();
+                  }}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              )}
+            </div>
           </Field>
           <Button
             type="submit"
@@ -230,25 +249,11 @@ function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent }: Pro
           >
             {m.search_submit()}
           </Button>
-          {text && (
-            <Button
-              type="button"
-              variant="ghost"
-              className={control}
-              onClick={() => {
-                reset();
-                setText('');
-                input.current?.focus();
-              }}
-            >
-              {m.discussion_reply_search_reset()}
-            </Button>
-          )}
         </div>
         <p id={id + '-status'} role="status" aria-atomic="true" className="text-sm text-muted-foreground empty:m-0">
           {invalid
             ? m.gapreplysearch_invalid()
-            : finished
+            : finished && selected.length > 1
               ? m.discussion_reply_search_summary({
                   finished: String(finished),
                   count: String(selected.length),

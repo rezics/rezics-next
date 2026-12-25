@@ -1,4 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { Pagination, PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
+import { VisitedPages } from '../library/shelf-pagination';
 import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useRef, type Ref, type SyntheticEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -6,10 +8,10 @@ import { exactRevisionHref } from './exact-revision-href';
 import type { ReplySearchResult } from './reply-search-projection';
 import { threadLocation } from './thread-href';
 
-export type ReplyPosition = { cursor: string | null; previous: readonly (string | null)[] };
+export type ReplyPosition = { number: number; cursor: string | null; previous: readonly (string | null)[] };
 export type ReplyPage = { position: ReplyPosition; result: ReplySearchResult | { state: 'loading' } };
 
-const first: ReplyPosition = { cursor: null, previous: [] };
+export const firstReplyPosition: ReplyPosition = { number: 1, cursor: null, previous: [] };
 const control = 'ui-control';
 const link = 'ui-touch-target inline-flex min-h-9 items-center gap-1 underline underline-offset-4';
 const external = { target: '_blank', rel: 'noopener noreferrer', className: link } as const;
@@ -75,6 +77,13 @@ export function ReplySearchResults({
     navigate(position);
   }
 
+  function revisit(cursor: string | null) {
+    if (!page) return;
+    const { number, previous } = page.position;
+    const index = previous.indexOf(cursor);
+    if (index >= 0) go({ number: number - previous.length + index, cursor, previous: previous.slice(0, index) });
+  }
+
   return (
     <>
       <p
@@ -137,43 +146,52 @@ export function ReplySearchResults({
         </ol>
       )}
       {page && canPage && (page.position.cursor || next || page.result.state !== 'ready') && (
-        <nav className="flex flex-wrap gap-2" aria-label={name}>
-          {(page.position.cursor || page.result.state === 'expired') && (
-            <Button type="button" className={control} variant="ghost" onClick={() => go(first)}>
-              {m.board_directory_restart()}
-            </Button>
-          )}
-          {previous !== undefined && (
-            <Button
-              type="button"
-              className={control}
-              variant="outline"
-              onClick={() => go({ cursor: previous, previous: page.position.previous.slice(0, -1) })}
-            >
-              {m.public_account_previous_page()}
-            </Button>
-          )}
-          {page.result.state === 'unavailable' && (
-            <Button type="button" className={control} variant="outline" onClick={() => go(page.position)}>
-              {m.status_retry()}
-            </Button>
-          )}
-          {next && (
-            <Button
-              type="button"
-              className={control}
-              variant="outline"
-              onClick={() =>
-                go({
-                  cursor: next,
-                  previous: [...page.position.previous, page.position.cursor].slice(-8),
-                })
-              }
-            >
-              {m.threads_next_page()}
-            </Button>
-          )}
-        </nav>
+        <Pagination aria-label={name} className="justify-start">
+          <PaginationContent className="flex-wrap">
+            {((page.position.cursor && !page.position.previous.includes(null)) || page.result.state === 'expired') && (
+              <PaginationItem>
+                <Button type="button" className={control} variant="ghost" onClick={() => go(firstReplyPosition)}>
+                  {m.board_directory_restart()}
+                </Button>
+              </PaginationItem>
+            )}
+            {previous !== undefined && !(previous === null && page.result.state === 'expired') && (
+              <PaginationItem>
+                <Button type="button" className={control} variant="ghost" onClick={() => revisit(previous)}>
+                  {m.public_account_previous_page()}
+                </Button>
+              </PaginationItem>
+            )}
+            {page.result.state !== 'expired' && (
+              <VisitedPages current={page.position.number} visited={page.position.previous} choose={revisit} />
+            )}
+            {page.result.state === 'unavailable' && (
+              <PaginationItem>
+                <Button type="button" className={control} variant="outline" onClick={() => go(page.position)}>
+                  {m.status_retry()}
+                </Button>
+              </PaginationItem>
+            )}
+            {next && (
+              <PaginationItem>
+                <Button
+                  type="button"
+                  className={control}
+                  variant="ghost"
+                  onClick={() =>
+                    go({
+                      number: page.position.number + 1,
+                      cursor: next,
+                      previous: [...page.position.previous, page.position.cursor].slice(-8),
+                    })
+                  }
+                >
+                  {m.threads_next_page()}
+                </Button>
+              </PaginationItem>
+            )}
+          </PaginationContent>
+        </Pagination>
       )}
     </>
   );
