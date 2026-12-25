@@ -121,6 +121,7 @@
   gap: 5px;
 }
 .rail-home button:first-child {
+  min-width: 0;
   flex: 1;
   justify-content: flex-start;
   gap: 9px;
@@ -253,7 +254,15 @@
   background: var(--soft);
   color: var(--tint);
 }
+.rail-game-row {
+  display: flex;
+  align-items: center;
+}
+.rail-game-actions {
+  color: var(--muted-foreground);
+}
 .rail-game {
+  min-width: 0;
   padding: 4px 8px 4px 22px;
   display: flex;
   align-items: center;
@@ -433,6 +442,7 @@
 }
 .existing-games small {
   display: block;
+  font-size: 12px;
   color: var(--muted-foreground);
 }
 .edit-cover {
@@ -513,6 +523,23 @@
 .shelf-heading h1 {
   min-width: 0;
   flex: 1 1 10rem;
+}
+.tool-library + .installed-games {
+  margin-top: 28px;
+}
+.installed-tools h2 {
+  margin-inline-end: auto;
+  scroll-margin-block-start: 1.5rem;
+  font-size: 18px;
+  font-weight: 680;
+}
+.installed-tools:has(h2) .library-tools-line {
+  display: none;
+}
+@media (width < 860px) {
+  .shelf-archive span {
+    display: none;
+  }
 }
 .shelf-heading [data-slot='button'],
 .shelf-back {
@@ -736,6 +763,11 @@
 .game-tile:hover .tile-actions button,
 .tile-actions button[aria-expanded='true'] {
   opacity: 1;
+}
+@media (hover: none) {
+  .tile-actions button {
+    opacity: 1;
+  }
 }
 .collection-cover:hover,
 .collection-new:hover {

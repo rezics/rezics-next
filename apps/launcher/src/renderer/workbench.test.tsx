@@ -197,10 +197,13 @@ test('players choose a community library, keep local search and fall back when i
     };
     function Library() {
       const [query, setQuery] = useState('');
+      const [layout, setLayout] = useState<'grid' | 'list'>('grid');
       return (
         <WorkbenchLibrary api={api}>
           {(libraries) => (
             <InstalledGames
+              layout={layout}
+              onLayoutChange={setLayout}
               instances={instances}
               libraries={libraries}
               open={open}

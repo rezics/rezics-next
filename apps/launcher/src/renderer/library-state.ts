@@ -3,18 +3,33 @@ import { visualNovelPlugin } from '@rezics/launcher-contract';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { useAction, useRemote } from './actions';
-import { emptyLibrary, indexLibrary, predicate, type GameSort } from './library-model';
+import { emptyLibrary, indexLibrary, predicate, scopeLibrary, type GameSort } from './library-model';
 
 export type LibraryDialogState =
   | { type: 'new'; filter?: LibraryFilter; game?: Instance }
   | { type: 'manage'; game: Instance }
   | { type: 'rename' | 'delete' | 'add' | 'cover' | 'rules'; id: string };
 
-export function useLibraryState(api: DesktopApi, showLibrary: () => void) {
+type GameView = { filter: LibraryFilter; sort: GameSort; groupId: string | undefined };
+const initialView: GameView = { filter: {}, sort: 'title', groupId: undefined };
+
+export function useLibraryState(
+  api: DesktopApi,
+  showLibrary: (workspaceId: string) => void,
+  workspaceId: string,
+  includesGame: (game: Instance) => boolean,
+  collectionWorkspaceId: string,
+  gameWorkspace: boolean,
+) {
   const { data, accept, pending, error, reload } = useRemote(api.readGameLibrary);
-  const [filter, setFilter] = useState<LibraryFilter>({});
-  const [sort, setSort] = useState<GameSort>('title');
-  const [groupId, setGroupId] = useState<string>();
+  const [views, setViews] = useState(() => new Map<string, GameView>());
+  const view = views.get(workspaceId) ?? initialView;
+  const { groupId } = view;
+  const updateView = useCallback(
+    (changes: Partial<GameView>, id = workspaceId) =>
+      setViews((previous) => new Map(previous).set(id, { ...(previous.get(id) ?? initialView), ...changes })),
+    [workspaceId],
+  );
   const [dialog, setDialog] = useState<LibraryDialogState>();
   const summaries = useRemote(
     useCallback(async () => {
@@ -30,10 +45,19 @@ export function useLibraryState(api: DesktopApi, showLibrary: () => void) {
   );
   const journals = summaries.error ? undefined : summaries.data;
   const index = useMemo(() => indexLibrary(data ?? emptyLibrary, journals), [data, journals]);
-  const current = index.groups.find((group) => group.id === groupId);
+  const scope = useMemo(() => scopeLibrary(index, includesGame), [index, includesGame]);
+  const current =
+    collectionWorkspaceId === workspaceId ? scope.groups.find((group) => group.id === groupId) : undefined;
+  // After a rule change, the mixed home only exposes its search field.
+  const gameControls = gameWorkspace || !!current;
+  const filter = useMemo<LibraryFilter>(
+    () => (gameControls ? view.filter : { query: view.filter.query }),
+    [gameControls, view.filter],
+  );
+  const sort: GameSort = gameControls ? view.sort : 'title';
   const matched = useMemo(
-    () => index.all.filter(predicate(filter, index.favorites, index.lastPlayed, index.journals)),
-    [index, filter],
+    () => scope.all.filter(predicate(filter, index.favorites, index.lastPlayed, index.journals)),
+    [index, scope, filter],
   );
   const visible = useMemo(
     () => (current ? matched.filter((game) => current.members.has(game.id)) : matched),
@@ -42,8 +66,8 @@ export function useLibraryState(api: DesktopApi, showLibrary: () => void) {
   const action = useAction();
   useEffect(() => api.onExtensionsChanged(reload), [api, reload]);
   useEffect(() => {
-    if (data && !pending && !current && groupId) setGroupId(undefined);
-  }, [current, groupId, data, pending]);
+    if (data && !pending && !current && groupId) updateView({ groupId: undefined });
+  }, [current, groupId, data, pending, updateView]);
 
   const edit = useCallback(
     async (change: LibraryChange, revision = data?.revision): Promise<GameLibrary> => {
@@ -60,10 +84,9 @@ export function useLibraryState(api: DesktopApi, showLibrary: () => void) {
     [data, api, accept, reload],
   );
 
-  function browse(id?: string) {
-    setGroupId(id);
-    setFilter({});
-    showLibrary();
+  function browse(id?: string, targetWorkspaceId = id ? collectionWorkspaceId : workspaceId) {
+    updateView({ groupId: id, filter: {} }, targetWorkspaceId);
+    showLibrary(targetWorkspaceId);
   }
 
   function membership(id: string, instance: Instance, include: boolean) {
@@ -71,8 +94,8 @@ export function useLibraryState(api: DesktopApi, showLibrary: () => void) {
   }
 
   function change(filter: LibraryFilter) {
-    setFilter(filter);
-    showLibrary();
+    updateView({ filter });
+    showLibrary(workspaceId);
   }
   return {
     data,
@@ -81,13 +104,15 @@ export function useLibraryState(api: DesktopApi, showLibrary: () => void) {
     reload,
     summaries,
     index,
+    workspaceId,
+    scope,
     matched,
     visible,
     current,
     groupId,
     filter,
     sort,
-    setSort,
+    setSort: (sort: GameSort) => updateView({ sort }),
     change,
     dialog,
     setDialog,

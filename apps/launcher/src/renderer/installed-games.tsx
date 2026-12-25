@@ -7,7 +7,10 @@ import { ArrowDownWideNarrow, BookOpen, Box, Ellipsis, Heart, LayoutGrid, List, 
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@rezics/ui/shadcn/dropdown-menu';
 import { GameArt } from './library-covers';
@@ -21,7 +24,8 @@ import {
   kinds as kindNames,
 } from './library-model';
 import type { LibraryState } from './library-state';
-import { Fragment, memo, useRef, useState } from 'react';
+import type { Workspace } from './workspace-model';
+import { Fragment, memo, useRef, useState, type ReactNode } from 'react';
 import { bundledInstancePresentation } from '../plugins/builtin-plugins';
 
 export function GameIcon({ instance }: { instance: Instance }) {
@@ -38,15 +42,58 @@ export function instanceMetadata(instance: Instance, includeSource = true) {
   return includeSource && source && source.platform !== 'unknown' ? [...labels, installSourceLabel(source)] : labels;
 }
 
-const preference = 'rezics.launcher.libraryLayout';
 const builtIn = 'installed';
 
-function readLayout() {
+function readLayout(preference: string) {
   try {
     return window.localStorage.getItem(preference) ?? builtIn;
   } catch {
     return builtIn;
   }
+}
+
+export type GameShelfView = {
+  layout: Workspace['layout'];
+  onLayoutChange: (value: Workspace['layout']) => void;
+  embedded?: boolean;
+  renderActions?: (instance: Instance) => ReactNode;
+};
+
+export function LibraryLayoutSwitch({
+  application,
+  layout,
+  onLayoutChange,
+}: {
+  application?: boolean;
+  layout: Workspace['layout'] | undefined;
+  onLayoutChange: GameShelfView['onLayoutChange'];
+}) {
+  const grid = application ? 'Grid' : 'Cover grid';
+  const list = application ? 'List' : 'List view';
+  return (
+    <div role="group" aria-label={application ? 'Application layout' : 'Game view'} className="grid-switch">
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-pressed={layout === 'grid'}
+        aria-label={grid}
+        title={grid}
+        onClick={() => onLayoutChange('grid')}
+      >
+        <LayoutGrid />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-pressed={layout === 'list'}
+        aria-label={list}
+        title={list}
+        onClick={() => onLayoutChange('list')}
+      >
+        <List />
+      </Button>
+    </div>
+  );
 }
 
 export function InstalledGames({
@@ -58,7 +105,13 @@ export function InstalledGames({
   setQuery,
   open,
   library,
-}: {
+  layout: workspaceLayout,
+  onLayoutChange,
+  embedded,
+  renderActions,
+  withTools,
+}: GameShelfView & {
+  withTools?: boolean;
   library?: LibraryState;
   returnId?: string | undefined;
   libraries: WorkbenchContext['libraries'];
@@ -79,7 +132,8 @@ export function InstalledGames({
     setEarlier(0);
     setLater(0);
   }
-  const [selected, setSelected] = useState(readLayout);
+  const preference = 'rezics.launcher.gameLayout.' + (library?.workspaceId ?? 'all');
+  const [selected, setSelected] = useState(() => readLayout(preference));
   const [temporary, setTemporary] = useState(false);
   const layout = libraries.find((item) => item.id === selected);
   const layouts = [
@@ -87,12 +141,14 @@ export function InstalledGames({
     ...libraries.map(({ id, title, extension }) => ({ value: id, label: `${title} · ${extension}` })),
   ];
 
-  function changeLayout(view: string | null) {
+  function changeLayout(view: string | null, mode?: Workspace['layout']) {
     if (!view) return;
     startOver();
+    if (mode) onLayoutChange(mode);
     setSelected(view);
     try {
-      window.localStorage.setItem(preference, view);
+      if (view === builtIn) window.localStorage.removeItem(preference);
+      else window.localStorage.setItem(preference, view);
       setTemporary(false);
     } catch {
       setTemporary(true);
@@ -101,7 +157,6 @@ export function InstalledGames({
 
   const needle = query.trim().normalize('NFKC').toLowerCase();
   const games = instances.filter((game) => !needle || gameTerms(game).includes(needle));
-  const builtInList = selected === 'list';
   const lastPlayed = library?.index.lastPlayed ?? {};
   const sortOptions = [
     { value: 'title', label: 'Title' },
@@ -114,92 +169,88 @@ export function InstalledGames({
     games.sort((a, b) => direction * (kindsFirst ? byKind(a, b) : byName(a, b)));
   } else if (sort === 'recent') games.sort((a, b) => (lastPlayed[b.id] ?? 0) - (lastPlayed[a.id] ?? 0) || byName(a, b));
   else if (sort === 'kind') games.sort(byKind);
-  const mode = layout?.layout ?? (builtInList ? 'list' : 'grid');
+  const mode = layout?.layout ?? workspaceLayout;
   const grouped = layout?.groupBy === 'kind' || (!layout && sort === 'kind');
   const { from, to } = libraryWindow(games, anchor, earlier, later);
   return (
     <div className="installed-games">
-      <div className="installed-tools">
-        {!library && (
-          <label className="installed-search">
-            <Search aria-hidden="true" />
-            <span className="sr-only">Search installed games</span>
-            <Input
-              ref={search}
-              name="installedQuery"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search games"
+      {!embedded && (
+        <div className="installed-tools">
+          {withTools && (
+            <h2 id="app-games" tabIndex={-1}>
+              Games
+            </h2>
+          )}
+          {!library && (
+            <label className="installed-search">
+              <Search aria-hidden="true" />
+              <span className="sr-only">Search installed games</span>
+              <Input
+                ref={search}
+                name="installedQuery"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search games"
+              />
+            </label>
+          )}
+          {!layout && (
+            <Select
+              items={sortOptions}
+              value={sort}
+              onValueChange={(value) => {
+                if (value === 'title' || value === 'recent' || value === 'kind') {
+                  startOver();
+                  (library?.setSort ?? setDefaultSort)(value);
+                }
+              }}
+            >
+              <SelectTrigger className="sort-trigger" aria-label="Sort games">
+                <ArrowDownWideNarrow />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {sortOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          )}
+          <span className="library-tools-line" />
+          {libraries.length > 0 && (
+            <Select
+              name="libraryLayout"
+              items={layouts}
+              value={layout?.id ?? builtIn}
+              onValueChange={(value) => changeLayout(value)}
+            >
+              <SelectTrigger aria-label="Library layout" title={layout?.extension} className="library-layout-trigger">
+                <SelectValue className="min-w-0 truncate">{layout?.title ?? 'Default layout'}</SelectValue>
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {layouts.map(({ value, label }) => (
+                    <SelectItem key={value} value={value} className="max-w-80 whitespace-normal wrap-anywhere">
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          )}
+          {!withTools && (
+            <LibraryLayoutSwitch
+              layout={layout ? undefined : workspaceLayout}
+              onLayoutChange={(mode) => changeLayout(builtIn, mode)}
             />
-          </label>
-        )}
-        {!layout && (
-          <Select
-            items={sortOptions}
-            value={sort}
-            onValueChange={(value) => {
-              if (value === 'title' || value === 'recent' || value === 'kind') {
-                startOver();
-                (library?.setSort ?? setDefaultSort)(value);
-              }
-            }}
-          >
-            <SelectTrigger className="sort-trigger" aria-label="Sort games">
-              <ArrowDownWideNarrow />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {sortOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        )}
-        <span className="library-tools-line" />
-        {libraries.length > 0 && (
-          <Select name="libraryLayout" items={layouts} value={layout?.id ?? builtIn} onValueChange={changeLayout}>
-            <SelectTrigger aria-label="Library layout" title={layout?.extension} className="library-layout-trigger">
-              <SelectValue className="min-w-0 truncate">{layout?.title ?? 'Default layout'}</SelectValue>
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {layouts.map(({ value, label }) => (
-                  <SelectItem key={value} value={value} className="max-w-80 whitespace-normal wrap-anywhere">
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        )}
-        <div role="group" aria-label="Game view" className="grid-switch">
-          <Button
-            size="icon-sm"
-            aria-pressed={!layout && !builtInList}
-            aria-label="Cover grid"
-            variant="ghost"
-            title="Cover grid"
-            onClick={() => changeLayout(builtIn)}
-          >
-            <LayoutGrid />
-          </Button>
-          <Button
-            size="icon-sm"
-            aria-pressed={!layout && builtInList}
-            aria-label="List view"
-            variant="ghost"
-            title="List view"
-            onClick={() => changeLayout('list')}
-          >
-            <List />
-          </Button>
+          )}
         </div>
-      </div>
+      )}
       {temporary && (
         <p className="muted" role="alert">
           Could not save this layout for next time.
@@ -230,6 +281,7 @@ export function InstalledGames({
                     playing={instance.id === playing}
                     open={open}
                     library={library}
+                    renderActions={renderActions}
                   />
                 </Fragment>
               );
@@ -268,6 +320,7 @@ const GameTile = memo(function GameTile({
   playing,
   open,
   library,
+  renderActions,
 }: {
   instance: Instance;
   position: number;
@@ -277,6 +330,7 @@ const GameTile = memo(function GameTile({
   playing: boolean;
   open: (instance: Instance) => void;
   library: LibraryState | undefined;
+  renderActions: GameShelfView['renderActions'];
 }) {
   const favorite = library?.index.favorites.has(instance.id);
   const edition = library?.index.editionLabels.get(instance.id);
@@ -316,7 +370,7 @@ const GameTile = memo(function GameTile({
             size="icon-xs"
             variant="ghost"
             aria-pressed={favorite}
-            title={favorite ? 'Unfavorite' : 'Favorite'}
+            title={favorite ? 'Unfavorite across workspaces' : 'Favorite across workspaces'}
             aria-label={(favorite ? 'Unfavorite ' : 'Favorite ') + label}
             disabled={library.locked}
             onClick={() => library.membership('favorites', instance, !favorite)}
@@ -332,17 +386,23 @@ const GameTile = memo(function GameTile({
               <Ellipsis />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuItem onClick={() => library.setDialog({ type: 'manage', game: instance })}>
-                Collections and cover
-              </DropdownMenuItem>
-              {collection && collection.mode !== 'dynamic' && (
-                <DropdownMenuItem
-                  disabled={library.locked}
-                  onClick={() => library.membership(collection.id, instance, false)}
-                >
-                  Remove from {collection.title}
+              {renderActions?.(instance)}
+              {renderActions && <DropdownMenuSeparator />}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Across workspaces</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => library.setDialog({ type: 'manage', game: instance })}>
+                  Collections and cover
                 </DropdownMenuItem>
-              )}
+                {collection && collection.mode !== 'dynamic' && (
+                  <DropdownMenuItem
+                    className="wrap-anywhere"
+                    disabled={library.locked}
+                    onClick={() => library.membership(collection.id, instance, false)}
+                  >
+                    Remove from {collection.title}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

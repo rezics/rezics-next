@@ -9,6 +9,7 @@ import {
   predicate,
   railGroups,
   readingMetadata,
+  scopeLibrary,
 } from './library-model';
 
 const novel: Instance = { kind: 'visual-novel', name: 'Fólio 2', id: 'game-n1', subjectId: 'same' };
@@ -77,6 +78,25 @@ test('reading filters index active installations independently and distinguish a
   expect(archived.groups[0]?.games).toEqual([]);
   expect(archived.groups.at(-1)?.games).toEqual([]);
   expect(railGroups(index, 'collection', index.all, false).at(-1)?.games).toEqual([minecraft, game]);
+});
+
+test('workspace collections hide one copy from summaries but retain its identity and shared memberships', () => {
+  const index = indexLibrary(
+    {
+      ...data,
+      collections: [
+        ...data.collections,
+        { id: 'books', title: 'Books', mode: 'manual', members: [novel.id, second.id] },
+      ],
+    },
+    journals,
+  );
+  const scope = scopeLibrary(index, (game) => game.id === second.id);
+  expect(scope.byId.has(novel.id)).toBeFalse();
+  expect(scope.editionLabels.get(second.id)).toBe(second.id);
+  expect(scope.groups.map((group) => group.games)).toEqual([[], [second], [], [second]]);
+  expect(scope.groups.at(-1)?.members).toEqual(new Set([second.id]));
+  expect(index.groups.at(-1)?.members).toEqual(new Set([novel.id, second.id]));
 });
 
 test('facets match any choice inside a group and require all groups, including negative rules', () => {

@@ -65,12 +65,12 @@ function LibraryDialog({ library, dialog }: { library: LibraryState; dialog: Lib
             : 'New collection';
     description =
       mode === 'rename'
-        ? 'The games in this collection will stay in place.'
+        ? 'This changes the name in every workspace. Games stay in place.'
         : dynamic
-          ? 'Matching games join automatically as your library changes.'
+          ? 'These filters apply to your entire library. Matching games join automatically.'
           : dialog.type === 'new' && dialog.game
-            ? 'The selected game will also join this collection.'
-            : 'Choose which games to add after creating this collection.';
+            ? 'The selected game will join this collection across workspaces.'
+            : 'Collections are shared across workspaces. Choose games after creating this collection.';
     confirm = mode === 'new' ? 'Create collection' : 'Save changes';
     disabled ||= (mode !== 'rules' && !title.trim()) || (dynamic && !hasFilter(filter));
     submit = async () => {
@@ -117,7 +117,9 @@ function LibraryDialog({ library, dialog }: { library: LibraryState; dialog: Lib
           <>
             <FilterFields instances={index.all} filter={filter} change={setFilter} full />
             <p role="status" className="muted">
-              {hasFilter(filter) ? count + ' matching games' : 'Choose a filter or enter a search term.'}
+              {hasFilter(filter)
+                ? count + (count === 1 ? ' matching game' : ' matching games') + ' in your library'
+                : 'Choose a filter or enter a search term.'}
             </p>
           </>
         )}
@@ -125,7 +127,8 @@ function LibraryDialog({ library, dialog }: { library: LibraryState; dialog: Lib
     );
   } else if (mode === 'delete' && item) {
     heading = 'Delete ' + item.title + '?';
-    description = 'This removes the collection and its cover. All games, mods and saves stay where they are.';
+    description =
+      'This removes the collection and its cover from every workspace. Games, mods and saves stay in place.';
     confirm = 'Delete collection';
     submit = async () => {
       await apply({ action: 'delete', id: item.id });
@@ -133,7 +136,7 @@ function LibraryDialog({ library, dialog }: { library: LibraryState; dialog: Lib
     };
   } else if (mode === 'cover' && item) {
     heading = item.title;
-    description = 'Collection art is stored only on this device.';
+    description = 'This cover appears in every workspace on this device.';
     content = (
       <div className="flex items-center gap-4">
         <span className="edit-cover">
@@ -144,8 +147,10 @@ function LibraryDialog({ library, dialog }: { library: LibraryState; dialog: Lib
     );
   } else if (mode === 'manage') {
     const game = dialog.game;
-    heading = game.name;
-    description = 'A game can belong to several collections. Removing it keeps all files on this device.';
+    const edition = index.editionLabels.get(game.id);
+    heading = edition ? game.name + ' · ' + edition : game.name;
+    description =
+      'Collection and cover changes apply across workspaces. Removing a game from a collection keeps its files.';
     const choices = index.groups.filter(
       (group) => group.mode !== 'dynamic' && (!group.eligible || group.eligible.has(game.id)),
     );
@@ -186,7 +191,8 @@ function LibraryDialog({ library, dialog }: { library: LibraryState; dialog: Lib
     );
   } else if (mode === 'add' && item) {
     heading = 'Add existing instances';
-    description = 'Select games from your library to add to ' + item.title + '.';
+    description =
+      'Add games from your entire library to ' + item.title + '. This leaves workspace membership unchanged.';
     const available = index.all.filter(
       (game) => !item.members.has(game.id) && (!item.eligible || item.eligible.has(game.id)),
     );
@@ -223,7 +229,15 @@ function LibraryDialog({ library, dialog }: { library: LibraryState; dialog: Lib
               </span>
               <span>
                 <strong>{game.name}</strong>
-                <small>{instanceMetadata(game).filter(Boolean).join(' · ')}</small>
+                <small>
+                  {[
+                    index.editionLabels.get(game.id),
+                    ...instanceMetadata(game, !index.editionLabels.has(game.id)),
+                    !library.scope.byId.has(game.id) && 'Outside this workspace',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
               </span>
             </label>
           ))}
