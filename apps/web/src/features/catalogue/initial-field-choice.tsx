@@ -13,9 +13,19 @@ import {
 } from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { LANGUAGE_PROPERTY } from '../../subject/language';
 
 /** Consumers acknowledge an admitted row with its stable target and live admission. */
 type Addition = { targetId: string; current: () => boolean };
+
+// A draft can outlive a field definition. Its property still identifies the field even when we cannot preview the value.
+export function initialFieldName(property: string, locale: string) {
+  const o = { locale: locale as never };
+  if (property === LANGUAGE_PROPERTY) return m.catalogue_file_language({}, o);
+  if (property === 'schema:url') return m.correction_url({}, o);
+  return property;
+}
+
 type Handoff = {
   source: HTMLButtonElement;
   release: Release;
