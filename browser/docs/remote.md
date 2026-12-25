@@ -36,6 +36,8 @@ If the server confirmed creation but the connection ended before rename or clean
 
 A save picker can truncate an existing destination before any bytes arrive. The tab receives a complete browser-managed blob first. Large transfers require temporary space and can exceed browser storage limits. **Download interrupted** means no local save started. After reconnecting, choose **Open download folder** and check the source. The listing compares size and modification time when available. Matching details cannot confirm identical contents. Start a new download to try again.
 
+The server can confirm a change and then fail to return the updated folder. A **confirmed** notice means the server accepted the operation. The old listing is hidden until a folder opens successfully. Use **Open changed folder** to check the result without repeating the change. If a connection ends while creating a folder, renaming or deleting and the server has not yet replied, the result is **not confirmed**. Check the folder before trying again. A new file can reuse a deleted name.
+
 Reminders stay in the open tab for that SFTP address and username only. Switching accounts hides them. **Dismiss reminder** clears the notice without changing files. Reloading or closing the tab clears all reminders. Nothing reconnects, retries or deletes automatically.
 
 Create folders, rename entries or confirm permanent deletion of individual files and empty folders. Deletion never recurses. A listing shows up to 1,000 entries and flags incomplete results. Names must fit in 255 UTF-8 bytes without control characters or bidirectional overrides. Only regular files with a reported size can be downloaded.

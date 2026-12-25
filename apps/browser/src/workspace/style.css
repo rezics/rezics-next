@@ -2,6 +2,7 @@
 @import '@fontsource-variable/geist-mono';
 @import '@rezics/ui/styles.css';
 @source "./";
+@source "../remote";
 @source "../../../../packages/ui/src/**/*.{ts,tsx}";
 @source "../../../../packages/updater/src/check.tsx";
 

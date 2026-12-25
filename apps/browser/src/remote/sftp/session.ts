@@ -14,11 +14,16 @@ export interface Directory {
   incomplete: boolean;
 }
 
-type Request =
-  | { type: 'list'; path: string }
+export type FolderChange =
   | { type: 'mkdir'; name: string }
   | { type: 'rename'; name: string; to: string }
-  | { type: 'delete'; name: string; directory: boolean }
+  | { type: 'delete'; name: string; directory: boolean };
+
+export class ConnectionEnded extends RemoteError {}
+
+type Request =
+  | FolderChange
+  | { type: 'list'; path: string }
   | { type: 'upload' | 'download'; name: string; size: number }
   | { type: 'chunk'; data: string }
   | { type: 'next' | 'cancel' };
@@ -68,7 +73,7 @@ export class FileSession {
       },
       () => {
         uncertain();
-        this.pending?.reject(new RemoteError('Connection ended.'));
+        this.pending?.reject(new ConnectionEnded('Connection ended.'));
         this.pending = undefined;
       },
     );

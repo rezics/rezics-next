@@ -15,9 +15,9 @@ import {
   Upload,
 } from 'lucide-react';
 import { RemoteError, type PaneProps } from '../host';
-import { type Directory, type Entry, FileSession } from './session';
+import { ConnectionEnded, type Directory, type Entry, FileSession, type FolderChange } from './session';
 import { download, upload } from './transfers';
-import { InterruptedTransfers } from './reviews';
+import { FileReminders } from './reviews';
 import './files.css';
 
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -30,7 +30,7 @@ function bytes(value: number) {
 
 type Transfer = { name: string; total: number; value: number; controller: AbortController };
 
-export default function Files({ host: port, ended, transfers }: PaneProps) {
+export default function Files({ host: port, ended, reviews }: PaneProps) {
   const host = useMemo(() => new FileSession(port), [port]);
   const [directory, setDirectory] = useState<Directory>();
   const [address, setAddress] = useState('.');
@@ -39,7 +39,7 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
   const [error, setError] = useState('');
   const [transfer, setTransfer] = useState<Transfer>();
   const [ready, setReady] = useState<{ name: string; blob: Blob }>();
-  const { remember } = transfers;
+  const { remember } = reviews;
   const [stale, setStale] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const path = directory?.path ?? '.';
@@ -86,30 +86,41 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
     );
   }, [host, remember]);
 
+  // A server acknowledgement and the subsequent directory read are independent.
+  async function refreshAfter(change: FolderChange | { type: 'upload'; name: string }) {
+    try {
+      await list(path);
+    } catch (error) {
+      setStale(true);
+      remember({ folder: path, change, confirmed: true });
+      throw error;
+    }
+  }
+
+  async function changeFolder(change: FolderChange) {
+    try {
+      const reply = await host.file(change);
+      if (reply.type !== 'done') throw new ConnectionEnded('No confirmation from the server.');
+    } catch (error) {
+      if (error instanceof ConnectionEnded) {
+        setStale(true);
+        remember({ folder: path, change, confirmed: false });
+      }
+      throw error;
+    }
+    await refreshAfter(change);
+  }
+
   function createFolder() {
     const name = window.prompt('New folder name');
     if (!name) return;
-    void run(
-      'Creating folder…',
-      async () => {
-        await host.file({ type: 'mkdir', name });
-        await list(path);
-      },
-      'Folder created.',
-    );
+    void run('Creating folder…', () => changeFolder({ type: 'mkdir', name }), 'Folder created.');
   }
 
   function rename(entry: Entry) {
     const to = window.prompt('Rename to', entry.name);
     if (!to || to === entry.name) return;
-    void run(
-      'Renaming…',
-      async () => {
-        await host.file({ type: 'rename', name: entry.name, to });
-        await list(path);
-      },
-      'Renamed.',
-    );
+    void run('Renaming…', () => changeFolder({ type: 'rename', name: entry.name, to }), 'Renamed.');
   }
 
   function remove(entry: Entry) {
@@ -117,10 +128,7 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
     if (!window.confirm(question)) return;
     void run(
       'Deleting…',
-      async () => {
-        await host.file({ type: 'delete', name: entry.name, directory: entry.kind === 'folder' });
-        await list(path);
-      },
+      () => changeFolder({ type: 'delete', name: entry.name, directory: entry.kind === 'folder' }),
       'Deleted.',
     );
   }
@@ -137,7 +145,7 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
         async () => {
           await upload(host, file, controller.signal, update);
           setTransfer(undefined);
-          await list(path);
+          await refreshAfter({ type: 'upload', name });
         },
         'Uploaded ' + name,
       );
@@ -157,15 +165,16 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
     }
   }
 
-  if (ended && !directory && !transfers.pending.length)
+  if (ended && !directory && !reviews.pending.length)
     return <p className="remote-notice">Check your username and SSH agent before reconnecting.</p>;
 
-  const unavailable = !directory && !!error && !ended;
+  const visible = stale ? undefined : directory;
+  const unavailable = !visible && !!error && !ended;
   return (
     <div className="remote-files">
-      <InterruptedTransfers
-        reviews={transfers}
-        directory={ended || stale ? undefined : directory}
+      <FileReminders
+        reviews={reviews}
+        directory={ended ? undefined : visible}
         openFolder={ended ? undefined : go}
         busy={!!busy || editingPath || !!ready}
       />
@@ -250,7 +259,7 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
               Go
             </Button>
           </form>
-          <Button variant="outline" className="ui-control" disabled={!directory || editingPath} onClick={createFolder}>
+          <Button variant="outline" className="ui-control" disabled={!visible || editingPath} onClick={createFolder}>
             <FolderPlus />
             New folder
           </Button>
@@ -264,7 +273,7 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
               if (file) transferFile(file);
             }}
           />
-          <Button className="ui-control" disabled={!directory || editingPath} onClick={() => input.current?.click()}>
+          <Button className="ui-control" disabled={!visible || editingPath} onClick={() => input.current?.click()}>
             <Upload />
             Upload
           </Button>
@@ -272,9 +281,14 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
 
         <div className="remote-list">
           {unavailable && (
-            <p role="alert">{error} Enter another absolute path above or disconnect to check the account.</p>
+            <p role="alert">
+              {error}{' '}
+              {directory
+                ? 'Refresh this folder or open another path.'
+                : 'Enter another absolute path above or disconnect to check the account.'}
+            </p>
           )}
-          <table hidden={!directory}>
+          <table hidden={!visible}>
             <thead>
               <tr>
                 <th>Name</th>
@@ -284,7 +298,7 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
               </tr>
             </thead>
             <tbody>
-              {directory?.items.map((entry) => {
+              {visible?.items.map((entry) => {
                 const { name, kind, size, modified } = entry;
                 const Icon = kind === 'folder' ? Folder : kind === 'link' ? Link2 : FileIcon;
                 const label = (
@@ -352,8 +366,8 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
               })}
             </tbody>
           </table>
-          {directory && !directory.items.length && !directory.incomplete && <p>This folder is empty.</p>}
-          {directory?.incomplete && <p>Showing up to 1,000 items. Unsupported names are hidden.</p>}
+          {visible && !visible.items.length && !visible.incomplete && <p>This folder is empty.</p>}
+          {visible?.incomplete && <p>Showing up to 1,000 items. Unsupported names are hidden.</p>}
         </div>
       </fieldset>
       {!ready && !ended && !unavailable && (
@@ -364,7 +378,7 @@ export default function Files({ host: port, ended, transfers }: PaneProps) {
             busy ||
             (editingPath
               ? 'Select Go to open this path or Escape to restore the current folder.'
-              : notice || (directory?.items.length === 1 ? '1 item' : (directory?.items.length ?? 0) + ' items'))
+              : notice || (visible?.items.length === 1 ? '1 item' : (visible?.items.length ?? 0) + ' items'))
           )}
           {transfer && (
             <>

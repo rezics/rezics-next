@@ -3,6 +3,7 @@
 @import '../../browser-scripts/src/appearance.css';
 @source '../../../packages/ui/src/**/*.{ts,tsx}';
 @source '../../browser-scripts/src';
+@source '../../browser/src/remote';
 @source '../src';
 
 .browser-demo {

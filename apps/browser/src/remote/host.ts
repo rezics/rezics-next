@@ -1,4 +1,4 @@
-import type { TransferReviews } from './sftp/reviews';
+import type { FileReviews } from './sftp/reviews';
 import type { Connection } from './catalog';
 
 export const NATIVE_HOST = 'org.rezics.browser.remote';
@@ -7,7 +7,7 @@ export const BLOCK = 32 * 1024;
 export const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 export const decode = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 export class RemoteError extends Error {}
-export type PaneProps = { host: RemoteHost; ended: boolean; transfers: TransferReviews };
+export type PaneProps = { host: RemoteHost; ended: boolean; reviews: FileReviews };
 
 type Message = { type: string; message?: string };
 

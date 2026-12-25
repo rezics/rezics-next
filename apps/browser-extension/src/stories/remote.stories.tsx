@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
-import { InterruptedTransfers, type TransferReviews } from '../../../browser/src/remote/sftp/reviews';
+import { FileReminders, type FileReviews } from '../../../browser/src/remote/sftp/reviews';
 import '../../../browser/src/remote/sftp/files.css';
 import { useState, useRef } from 'react';
 import { RemoteView } from '../../../browser/src/remote/RemoteTab';
@@ -62,22 +62,40 @@ type Story = StoryObj<typeof meta>;
 export const SavedDestination: Story = {};
 export const DesktopConfirmation: Story = { args: { desktop: true } };
 
+type Interruption = 'upload' | 'download' | 'rename';
+
 function InterruptedSession({
   reviews,
   ended,
   interrupt,
-  download,
+  operation,
 }: {
-  reviews: TransferReviews;
+  reviews: FileReviews;
   ended: boolean;
   interrupt: () => void;
-  download: boolean;
+  operation: Interruption;
 }) {
   const [folder, open] = useState('/home/mira');
   const staged = '/recordings/.rezics-upload-003913741a547902cc616f43818daca9';
+  const names = {
+    upload: staged.slice(staged.lastIndexOf('/') + 1),
+    download: 'Morning tide.wav',
+    rename: 'Harbor.wav',
+  };
+  function simulate() {
+    const name = 'Morning tide.wav';
+    if (operation === 'rename') {
+      reviews.remember({ folder: '/recordings', change: { type: 'rename', name, to: names.rename }, confirmed: true });
+    } else if (operation === 'download') {
+      reviews.remember({ folder: '/recordings', name, size: 32768, modified: null });
+    } else {
+      reviews.remember({ staged, name });
+    }
+    interrupt();
+  }
   return (
     <>
-      <InterruptedTransfers
+      <FileReminders
         reviews={reviews}
         directory={
           ended
@@ -88,9 +106,14 @@ function InterruptedSession({
                 incomplete: false,
                 items:
                   folder === '/recordings'
-                    ? download
-                      ? [{ kind: 'file', name: 'Morning tide.wav', size: 65536, modified: null }]
-                      : [{ kind: 'file', name: staged.slice(staged.lastIndexOf('/') + 1), size: 32768, modified: null }]
+                    ? [
+                        {
+                          kind: 'file',
+                          name: names[operation],
+                          size: operation === 'download' ? 65536 : 32768,
+                          modified: null,
+                        },
+                      ]
                     : [],
               }
         }
@@ -100,18 +123,8 @@ function InterruptedSession({
         <div className="grid gap-3 p-4">
           <code>{folder}</code>
           {!reviews.pending.length && (
-            <Button
-              className="w-fit"
-              onClick={() => {
-                reviews.remember(
-                  download
-                    ? { folder: '/recordings', name: 'Morning tide.wav', size: 32768, modified: null }
-                    : { staged, name: 'Morning tide.wav' },
-                );
-                interrupt();
-              }}
-            >
-              Simulate interrupted {download ? 'download' : 'upload'}
+            <Button className="w-fit" onClick={simulate}>
+              {operation === 'rename' ? 'Simulate disconnect after rename' : 'Simulate interrupted ' + operation}
             </Button>
           )}
         </div>
@@ -120,7 +133,7 @@ function InterruptedSession({
   );
 }
 
-function interruption(download: boolean) {
+function interruption(operation: Interruption) {
   return (
     <RemoteView
       initial={{ name: 'Field recordings', kind: 'sftp', username: 'mira', host: 'audio.example.invalid', port: 2222 }}
@@ -129,7 +142,7 @@ function interruption(download: boolean) {
         close: () => {},
         pane: (ended, reviews) => (
           <InterruptedSession
-            download={download}
+            operation={operation}
             ended={ended}
             reviews={reviews}
             interrupt={() => end('Connection ended.')}
@@ -141,7 +154,7 @@ function interruption(download: boolean) {
 }
 
 export const InterruptedUpload: Story = {
-  render: () => interruption(false),
+  render: () => interruption('upload'),
   parameters: {
     docs: {
       description: {
@@ -163,7 +176,7 @@ export const InterruptedUpload: Story = {
 };
 
 export const InterruptedDownload: Story = {
-  render: () => interruption(true),
+  render: () => interruption('download'),
   parameters: {
     docs: {
       description: {
@@ -180,5 +193,28 @@ export const InterruptedDownload: Story = {
     await click('Reconnect');
     await click('Open download folder');
     await expect(await canvas.findByText(/Source · File details changed/)).toBeVisible();
+  },
+};
+
+export const ConfirmedRename: Story = {
+  render: () => interruption('rename'),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The simulated server confirms a rename, then disconnects before refreshing the folder. Reconnect to check both names without repeating the change.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    await click('Connect');
+    await click('Simulate disconnect after rename');
+    await expect(await canvas.findByText('Rename confirmed')).toBeVisible();
+    await click('Review connection');
+    await click('Reconnect');
+    await click('Open changed folder');
+    await expect(await canvas.findByText('Original name · Not listed')).toBeVisible();
+    await expect(canvas.getByText('New name · Listed')).toBeVisible();
   },
 };
