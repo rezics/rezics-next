@@ -171,7 +171,7 @@ export function WorkRelation({
         }}
       >
         <DisclosureSummary ref={evidence} data-work-action="evidence" className={`${action} cursor-pointer`}>
-          {m.value_why({}, o)}
+          {m.relation_evidence_title({}, o)}
         </DisclosureSummary>
         <h4 id={heading} className="font-semibold">
           {label} · {relation.direction === 'in' ? m.subject_connections_in({}, o) : m.subject_connections_out({}, o)}

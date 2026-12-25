@@ -1307,7 +1307,7 @@
   "book_overview_words": "{count} palabras",
   "book_contents_manga_chapters": "Capítulos",
   "book_contents_manga_volumes": "Volúmenes",
-  "book_contents_published_volumes": "Edición publicada",
+  "book_contents_published_volumes": "Volúmenes publicados",
   "book_contents_web": "Web",
   "book_curate_duplicate_day": "Ya hay una recomendación para ese día. Elige otra fecha UTC.",
   "book_curate_duplicate_work": "Esta obra ya está destacada. Elige otro libro.",
