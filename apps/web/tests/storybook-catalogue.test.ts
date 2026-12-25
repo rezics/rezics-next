@@ -170,6 +170,16 @@ describe('Storybook catalogue', () => {
     }
   });
 
+  test('each Web component manifest draws its description and props from one story file', () => {
+    const owners = new Map<string, string>();
+    for (const entry of Object.values(web)) {
+      if (entry.type !== 'story' || !entry.tags.includes('manifest')) continue;
+      const component = entry.id.split('--')[0]!;
+      if (!owners.has(component)) owners.set(component, entry.importPath);
+      expect(entry.importPath, entry.id).toBe(owners.get(component)!);
+    }
+  });
+
   test('keeps viewport aliases out of public and hidden outcomes', () => {
     // Phone can also refer to a credential device. Match sizes on the outcome, not the product area.
     const sizeAlias = /(?:^|[-\s])(?:phone|desktop|tablet|mobile|narrow)(?:[-\s]?\d{3,4}(?:px)?)?$/i;
@@ -220,10 +230,10 @@ describe('Storybook catalogue', () => {
       if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Catalogue'], title).toContain(entry.name);
     }
     const books = [...first.keys()].filter((title) => title.startsWith('Book/Works/'));
-    expect(books[0]).toBe('Book/Works/Complete Book Overview');
-    expect(first.get(books[0]!)?.id).toBe('pages-library-books--rich-member');
-    expect(web['pages-library-books--member-readback']?.title).toBe('Book/Works/Ratings and Reviews');
-    expect(web['pages-library-books--editions']?.title).toBe('Book/Works/Editions and Translations');
+    expect(books[0]).toBe('Book/Works/Dream of the Red Chamber');
+    expect(first.get(books[0]!)?.id).toBe('book-works-dream-of-the-red-chamber--signed-out');
+    expect(web['book-works-ratings-and-reviews--member-readback']?.title).toBe('Book/Works/Ratings and Reviews');
+    expect(web['pages-library-books--editions']?.title).toBe('Book/Works/The Atlas of Borrowed Days');
     for (const entry of stories) {
       if (entry.title.startsWith('Book/Works/') && entry.name === 'Home')
         expect(first.get(entry.title)?.id, entry.title).toBe(entry.id);
@@ -282,7 +292,9 @@ describe('Storybook catalogue', () => {
       const paths = links.map(({ path }) => path);
       for (const path of [
         '/story/zones-books--index',
-        '/story/pages-library-books--rich-member',
+        '/story/book-works-dream-of-the-red-chamber--signed-out',
+        '/story/book-works-dream-of-the-red-chamber--home',
+        '/story/pages-library-books--home',
         '/story/book-works-review-composer--write-a-review',
         '/story/patterns-collection-editor--details',
         '/story/zones-books--home',

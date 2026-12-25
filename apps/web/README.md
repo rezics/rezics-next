@@ -780,8 +780,9 @@ account authority, and no bearer is injected into a browser.
 
 ### Storybook and page recordings
 
-The Book showcase opens at **Book → Works → Complete Book Overview** with a signed-in reader.
-Use **Editions and Translations** to compare translated editions, **Series and Reading Order** to follow
+The Book showcase opens at **Book → Works → Dream of the Red Chamber → Book** as a visitor.
+Choose **Continue reading** to return to the same work as a member.
+Use **The Atlas of Borrowed Days** to compare translated editions, **Series and Reading Order** to follow
 volume links, and **Ratings and Reviews** to edit the same rating from either location. **Rate or write a review**
 opens at the Book invitation. **Write a Review** takes the reader to a dedicated page for that Book. Guests
 sign in before composing. Separate examples cover authors and similar books, manga chapters and volumes, long multilingual titles, missing metadata
@@ -792,8 +793,9 @@ uncommon states, including 1,000 nested Web chapters, published volumes, manga c
 and an independently navigable volume Subject. Shared locale, viewport and theme globals cover multilingual and
 responsive review. Web's existing publisher owns deployment and TG delivery of these entries.
 
-Decision: ordinary review entries render their named initial state and stay still until the reviewer acts.
-Their `play` functions only observe readiness and state; they do not navigate, paginate, retry, write, focus or resize.
+Ordinary review entries stay on the named page. **Edit a saved rating** opens the existing private score
+in the book’s rating dialog. The reviewer chooses whether to change it, save it or close the dialog.
+Keep demonstrations of navigation, pagination, recovery and writes separate from these starting points.
 Scripted journeys live in explicitly named **Interaction** entries tagged `interaction`, retaining their assertions.
 Theme and viewport changes preserve the current visit. Locale, entry, viewer, fixture or refreshed source changes
 start a fresh visit. Publication is independent of this source repair and the verifier's later manual checks.
@@ -801,15 +803,15 @@ start a fresh visit. Publication is independent of this source repair and the ve
 The composition and domain boundaries follow [Read a literary work](../../docs/subject-pages.md#read-a-literary-work)
 and [Subject pages, relations, editions and credits](../../docs/goals/web.capabilities.md#subject-pages-relations-editions-and-credits).
 
-Canonical entries for the existing publisher:
+Canonical entries for published Book examples
 
-- `pages-library-books--rich-member` is the main Book overview; `pages-library-books--rich-signed-out` is its public visit.
-- Direct tabs: `pages-library-books--editions`, `--contents`, `--characters`, `--credits`, `--relations`,
-  `--reviews`, `--discussion`, `--lists` and `--details` (each suffix uses the same `pages-library-books` prefix).
-- The edition return is `pages-library-books--edition-return`. The series return opens under
-  **Book → Works → Series and Reading Order** at `pages-library-books--series-return`.
-- Named edition and rating states include `pages-library-books--section-retry`,
-  `--permission-limited` and `--member-readback` (the same prefix applies).
+- Start at `book-works-dream-of-the-red-chamber--signed-out`. The same prefix offers `--home` for a member,
+  `--contents`, `--characters` and `--reviews`.
+- Start The Atlas of Borrowed Days at `pages-library-books--home`. Its tabs include `--editions`, `--credits`,
+  `--relations`, `--discussion`, `--lists` and `--details`. Use `--edition-return` to follow an edition back
+  to the work or `--section-retry` to recover an unavailable section.
+- The series return opens at `catalogue-series-reading-visit--contents`.
+- Open a saved rating in `book-works-ratings-and-reviews--member-readback` or inspect the limits in `--permission-limited`.
 - The Books Zone index is `zones-books--index`. Global Book results are under
   **Discover → Search → Book Results** at `discover-search-book-results--complete-book-list`. The Book Library visit
   opens under **Library → Reading**. [Book catalogue owner](src/books/catalogue/README.md)
@@ -821,10 +823,9 @@ Canonical entries for the existing publisher:
 - Complete Collection lists are `pages-collections-showcase--books` and `pages-collections-showcase--mixed-media`.
   They use the installed Collection reader and matching Subject destinations.
   [Collection presentation owner](src/library/showcase-collection/README.md)
-- Scripted scenarios: `pages-library-books--tab-navigation-interaction`, `--signed-out-navigation-interaction`,
-  `--editions-pagination-interaction`, `--review-return-interaction`, `--edition-return-interaction`,
-  `--series-return-interaction`, `--section-retry-interaction`, `--permission-limited-interaction` and
-  `--member-readback-interaction` (the same prefix applies).
+- Scripted examples include `pages-library-books--editions-pagination-interaction`,
+  `catalogue-series-reading-visit--series-return-interaction` and
+  `book-works-ratings-and-reviews--review-return-interaction`.
 
 The Book module answers the released read plans, including ordinary continuations; it keeps work, edition,
 series and catalogue interlude identities separate. Interlude metadata does not promise hosted chapter text.

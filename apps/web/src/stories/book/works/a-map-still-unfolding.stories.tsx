@@ -13,7 +13,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {
-  parameters: { __id: 'pages-library-books--sparse-data' },
   render: () => <BookStory state="sparse" />,
   play: async (context) => {
     await atView(context, 'overview');

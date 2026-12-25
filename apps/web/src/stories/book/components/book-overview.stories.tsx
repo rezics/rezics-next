@@ -10,6 +10,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Book: Story = {
+  name: 'The Little Prince',
   render: () => <LiteraryOverviewStory />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

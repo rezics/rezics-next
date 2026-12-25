@@ -96,8 +96,8 @@ const config: StorybookConfig = {
         [
           'Works',
           [
-            'Complete Book Overview',
-            'Editions and Translations',
+            'Dream of the Red Chamber',
+            'The Atlas of Borrowed Days',
             'Series and Reading Order',
             'Published and Web Novels',
             'Manga Chapters and Volumes',

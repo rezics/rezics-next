@@ -13,7 +13,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {
-  parameters: { __id: 'pages-library-books--long-multilingual-text' },
   render: () => <BookStory state="long" />,
   play: async (context) => {
     await atView(context, 'overview');

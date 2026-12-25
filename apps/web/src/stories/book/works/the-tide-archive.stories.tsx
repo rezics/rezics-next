@@ -30,7 +30,6 @@ export const Home: Story = {
 };
 
 export const Contents: Story = {
-  parameters: { __id: 'pages-library-books--series-return' },
   render: () => <BookStory subject="series" view="contents" realm />,
   play: async (context) => {
     await atView(context, 'contents');
@@ -42,7 +41,6 @@ export const Contents: Story = {
 
 export const SeriesReturnInteraction: Story = {
   name: 'Interaction · series → ordered Book → series',
-  parameters: { __id: 'pages-library-books--series-return-interaction' },
   render: () => <BookStory subject="series" view="contents" realm />,
   tags: ['!dev', 'interaction'],
   play: async (context) => {
