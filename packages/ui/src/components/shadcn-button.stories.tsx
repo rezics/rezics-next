@@ -133,6 +133,14 @@ export const WithIcon: Story = {
 export const Disabled: Story = {
   render: () => <Button disabled>Unavailable</Button>,
   async play({ canvasElement }) {
-    await expect(within(canvasElement).getByRole('button', { name: 'Unavailable' })).toBeDisabled();
+    const button = within(canvasElement).getByRole('button', { name: 'Unavailable' });
+    await expect(button).toBeDisabled();
+    const disabledOpacity = Number(getComputedStyle(button).opacity);
+    // Sample synchronously so an opacity transition cannot finish before the assertion.
+    button.removeAttribute('disabled');
+    const enabledOpacity = Number(getComputedStyle(button).opacity);
+    button.setAttribute('disabled', '');
+    await expect(enabledOpacity).toBe(1);
+    await expect(disabledOpacity).toBeLessThan(enabledOpacity);
   },
 };
