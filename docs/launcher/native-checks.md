@@ -103,9 +103,10 @@ home. Keep the SDK and generated game out of Git.
 REZICS_TEST_RENPY="$PWD/.temp/renpy-8.6.2-sdk.tar.bz2" bun run --cwd apps/launcher verify:renpy
 ```
 
-The first offline session scans the game, plays it and waits for the automatic backup after exit.
-With Electron closed, the driver removes both synthetic save directories. A second session restores
-them through **Saves**, compares both slots with the original bytes and launches the game again.
+The first offline session imports two editions sharing one Ren'Py profile, plays the first and waits
+for the automatic backup after exit.
+With Electron closed, the driver removes both synthetic save directories. A second session checks that **Saves** names the affected edition and blocks restoration until
+the player acknowledges it. It restores both slots, compares the bytes and launches the game again.
 Only Ren'Py's `after_load` label can report the saved story variable. Inspect `saved.png`,
 `destinations.png` and `returned.png` in the printed directory. This run covers the Linux runtime
 with a local save profile. Check patched releases and installed Windows builds separately.

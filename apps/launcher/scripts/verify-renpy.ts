@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, writeFile, realpath, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { _electron } from 'playwright';
 import { captureWindow, desktopBinary, desktopEnvironment, resize } from './desktop-fixture.ts';
@@ -20,6 +20,7 @@ const home = join(output, 'private');
 const profile = join(home, 'profile');
 const library = join(home, 'novels');
 const title = 'Lantern Crossing';
+const edition = 'Lantern Crossing Festival';
 const install = join(library, title);
 const game = join(install, 'game');
 const local = join(game, 'saves');
@@ -53,6 +54,11 @@ async function prepare() {
     await rename(join(install, file), join(install, file.replace('renpy', 'Lantern')));
   }
   await cp(resolve(root, '../../examples/launcher/renpy'), game, { recursive: true });
+  // Two independent distributions can declare the same config.save_directory.
+  const other = join(library, edition);
+  await cp(install, other, { recursive: true });
+  const options = join(other, 'game', 'options.rpy');
+  await writeFile(options, (await readFile(options, 'utf8')).replace(title, edition));
 }
 
 async function play(original?: Buffer) {
@@ -98,7 +104,7 @@ async function play(original?: Buffer) {
       await click('Add to Visual novels');
       await page.getByRole('menuitem', { name: 'Scan a visual novel folder' }).click();
       await click('Choose folder');
-      await click('Import selected (1)');
+      await click('Import selected (2)');
       await click('Back to Installed');
     }
     await tile.click();
@@ -106,9 +112,14 @@ async function play(original?: Buffer) {
     if (original) {
       await saves();
       await click('Preview restore');
-      await button('Restore this backup').waitFor();
+      const restore = button('Restore shared saves');
+      await restore.waitFor();
+      assert(await restore.isDisabled());
+      await main.locator('.target').getByText(edition, { exact: true }).waitFor();
+      await restore.scrollIntoViewIfNeeded();
       await captureWindow(app, page, join(output, 'destinations.png'));
-      await click('Restore this backup');
+      await main.getByRole('checkbox', { name: /I understand this changes saves/ }).click();
+      await restore.click();
       await main.getByText('Backup restored.').waitFor();
       assert.deepEqual(await slot(local), original);
       assert.deepEqual(await slot(user), original);
