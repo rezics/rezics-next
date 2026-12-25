@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Bookmark } from 'lucide-react';
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { AccountActionDialog } from '../session/account-action-dialog';
 import { m } from '../paraglide/messages.js';
 import { favoriteBatchLimit, type FavoriteStates } from './contract';
 import { SaveDialog } from './save-dialog';
@@ -73,8 +74,41 @@ export function ThreadFavoriteProvider({
   return <FavoritesContext.Provider value={context}>{children}</FavoritesContext.Provider>;
 }
 
-export function FavoriteButton({ postId }: { postId?: string }) {
+const threadAction = 'ui-control-sm px-2 sm:px-3';
+
+export function FavoriteButton({
+  postId,
+  guestHref,
+  source,
+}: {
+  postId?: string;
+  guestHref?: string | undefined;
+  source: string;
+}) {
   const context = useContext(FavoritesContext);
+  if (guestHref) {
+    const label = m.favorites_save();
+    return (
+      <AccountActionDialog
+        action={{ label, target: source }}
+        returnTo={guestHref}
+        trigger={
+          <Button
+            type="button"
+            data-slot="thread-save"
+            variant="ghost"
+            size="sm"
+            className={threadAction}
+            title={label}
+            aria-label={label}
+          >
+            <Bookmark aria-hidden />
+            <span className="hidden sm:inline">{label}</span>
+          </Button>
+        }
+      />
+    );
+  }
   if (!context?.reader.csrfToken) return null;
   const saved = postId
     ? !!context.states?.posts.some((post) => post.postId === postId && post.favoriteId)
@@ -86,12 +120,14 @@ export function FavoriteButton({ postId }: { postId?: string }) {
       threadId={context.threadId}
       postId={postId}
       saved={saved}
+      source={source}
       current={() => context.reader.current() && context.isCurrent()}
     />
   );
 }
 
 type ThreadSaveProps = {
+  source: string;
   threadId: string;
   postId?: string | undefined;
   current: () => boolean;
@@ -114,7 +150,7 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
         type="button"
         variant="ghost"
         size="sm"
-        className={card ? props.className : 'ui-control-sm px-2 sm:px-3'}
+        className={card ? props.className : threadAction}
         title={label}
         aria-label={label}
         aria-haspopup="dialog"
@@ -126,7 +162,14 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
         {!card && <span className="hidden sm:inline">{label}</span>}
       </Button>
       {open !== undefined && (
-        <SaveDialog open={open} onOpenChange={setOpen} save={save} current={current} triggerRef={trigger} />
+        <SaveDialog
+          source={props.source}
+          open={open}
+          onOpenChange={setOpen}
+          save={save}
+          current={current}
+          triggerRef={trigger}
+        />
       )}
     </>
   );

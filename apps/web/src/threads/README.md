@@ -245,6 +245,11 @@ Keep lookup and follow failures with that author. A fresh public lookup must mat
 the visible handle and account, rule out a move, and supply that account's own Subject. The account
 ID itself never becomes the follow target.
 
+Show visitors the same Save control as members on the opening and each reply. Name the page position,
+disclosed author and discussion in the picker and account prompt. After sign-in, return to the exact post
+without saving on the visitor’s behalf. Reader tools target the discussion. Keep one direct Save for a
+reply, outside More.
+
 Open Save to check Liked for the exact target. Discussion controls use the discussion ID. The opening
 post and each reply use their own post IDs. Keep Save available when the bookmark batch is missing.
 Voting and scrolling never load Like records. Opening Save reads the current audience and leaves both
