@@ -245,12 +245,11 @@ nativeTest(
             const detail = exactPage.locator('[data-slot="subject-sources-detail"]');
             await detail.waitFor({ state: 'visible' });
             const text = await detail.innerText();
-            expect(text).not.toContain(citations[0]!);
-            if (index === 1) expect(text).toContain(citations[1]!);
-            else {
-              expect(text).toContain(m.sources_no_citations());
-              expect(text).not.toContain(citations[1]!);
-            }
+            const references = detail.locator('[data-slot="source-statement"] ol a');
+            expect(await references.count()).toBe(index === 1 ? 1 : 0);
+            if (index === 1) expect(await references.getAttribute('href')).toBe(citations[1]!);
+            else expect(text).toContain(m.sources_no_citations());
+            expect(await detail.innerHTML()).not.toContain(citations[0]!);
             for (const secret of [binding.document, binding.digest, `Native synopsis ${index + 1}.`])
               expect(await detail.innerHTML()).not.toContain(secret);
             await exactPage.getByRole('link', { name: m.subject_synopsis_return(), exact: true }).click();
@@ -355,12 +354,14 @@ nativeTest(
         .filter({ hasText: m.sources_no_citations() });
       expect(await noCitationField.count()).toBe(1);
       expect(await noCitationField.innerText()).toContain('Japanese');
+      const urlCitation = 'https://example.org/catalogue-sources/url-citation';
       const urlField = page
         .locator('[data-slot="source-property"]')
-        .filter({ hasText: 'https://example.org/catalogue-sources/url-citation' });
+        .filter({ has: page.locator(`ol a[href="${urlCitation}"]`) });
       expect(await urlField.count()).toBe(1);
       const urlFieldText = await urlField.innerText();
-      expect(urlFieldText).toContain('https://example.org/catalogue-sources/url-citation');
+      expect(urlFieldText).toContain('example.org/catalogue-sources/url-citation');
+      expect(await page.getByText(m.sources_actions_unavailable()).count()).toBe(0);
       expect(urlFieldText).not.toContain(url);
       const metadataSection = page.locator('[data-slot="subject-sources"]');
       expect(await metadataSection.innerText()).toContain('CC-BY-SA-3.0');
@@ -376,7 +377,7 @@ nativeTest(
       await hydrate(contributor);
       const cited = contributor
         .locator('[data-slot="source-property"]')
-        .filter({ hasText: 'https://example.org/catalogue-sources/url-citation' });
+        .filter({ has: contributor.locator(`ol a[href="${urlCitation}"]`) });
       const compare = cited.getByRole('link', { name: m.sources_compare(), exact: true });
       await compare.waitFor({ state: 'visible' });
       const compareAddress = new URL((await compare.getAttribute('href'))!, stack.web);
@@ -397,7 +398,7 @@ nativeTest(
       await hydrate(contributor);
       await contributor
         .locator('[data-slot="source-property"]')
-        .filter({ hasText: 'https://example.org/catalogue-sources/url-citation' })
+        .filter({ has: contributor.locator(`ol a[href="${urlCitation}"]`) })
         .waitFor({ state: 'visible' });
       expect(
         await contributor
@@ -429,7 +430,7 @@ nativeTest(
         .waitFor({ state: 'visible' });
       const currentField = page
         .locator('[data-slot="source-property"]')
-        .filter({ hasText: 'https://example.org/catalogue-sources/korean-citation' });
+        .filter({ has: page.locator('ol a[href="https://example.org/catalogue-sources/korean-citation"]') });
       expect(await currentField.count()).toBe(1);
       expect(await currentField.innerText()).toContain('Korean');
       const currentText = await page.locator('body').innerText();

@@ -273,8 +273,8 @@ export const IndependentReaders: Story = {
     expect(new Set(ids).size).toBe(ids.length);
     const first = readers[0]!;
     const summary = within(first).getByText(m.candidate_choose_field());
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(summary);
+    expect(summary.closest('details')).toHaveAttribute('open');
     const index = within(within(first).getByRole('navigation', { name: m.candidate_choose_field() }));
     const linksToFields = index.getAllByRole('link');
     expect(linksToFields).toHaveLength(first.querySelectorAll('[data-slot="source-property"]').length);

@@ -1495,6 +1495,15 @@ badge. Values with no citations remain visible with an explicit notice. Related 
 labels, with no per-field target reads. Document and media locators are reading pointers, never rendered IDs, prose
 or externally fetched images.
 
+The overview opens the bibliography with the route fragment `#references`. Keep the overview preview
+collapsed. If the full reader has a single reference, show its uses immediately. **View fact** focuses the
+selected value and **Back to reference** returns to that exact use. The linked subject title returns to
+the same edition. Keep the dedicated return for an exact synopsis or a different reading position.
+Use the overview's localized dates at their declared precision in the fact list, notes and reference
+uses. Retain the full notation for uncertain dates and unsupported calendars. A named source can show
+its host beside the title. Keep the path visible on untitled citations and the full admitted destination
+on each link.
+
 Reuse the existing Sources presentation for any actually returned reviewed provider name, URL, licence and
 attribution and for separate cover credit. Provider metadata remains subject-level metadata, never evidence of a
 particular field's support. Missing metadata and unknown cover rights are explicit; a structured-data licence does
@@ -1503,7 +1512,10 @@ a citation URL.
 
 In the by-fact view, **Why this value?** opens the selected statement in its observed Global or matching Realm
 Context with a return to Sources. Keep focused synopsis visits separate. Offer a correction for an eligible
-value only with current permission. A supported descriptive field links to the existing Details candidate
+value only with current permission. A signed-out Global visit uses the anonymous loader result directly.
+Only a current member reading with admitted proposal advice can expose the correction or comparison links.
+Show member permission problems alongside the contribution controls after the evidence.
+A supported descriptive field links to the existing Details candidate
 comparison with `candidateField` selected.
 The private review remains explicitly opened after session preparation and uses its existing CSRF-protected BFF;
 no candidate or authenticated overlay enters the public sources response. Back to subject returns to that same

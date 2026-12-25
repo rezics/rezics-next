@@ -10,7 +10,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { CandidateValue } from '../pages/data';
+import { catalogueWebUrl } from '@rezics/definitions/contract';
+import { CitationAddress, SourceValue } from './source-value';
 import { SourcesSection, type OverviewValue } from '../pages/overview';
 import { isRecord, PlainLink, type PageLink } from '../pages/shared';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
@@ -57,6 +58,7 @@ type Props = {
   busy?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   readerHeadingId?: string;
+  routeFragment?: string;
   observation?: SourceObservationMount;
   reports?: SourceUpdateReportsPort;
   returnTo?: string;
@@ -75,16 +77,28 @@ function CitationPart({
   locale: string;
   link: PageLink;
 }) {
+  const { property, value } = part.snak;
+  const url =
+    property.id === 'schema:url' && property.data_type === 'url' && value.type === 'value'
+      ? catalogueWebUrl(value.content)
+      : undefined;
   return (
-    <div className="min-w-0 space-y-0.5 text-sm leading-relaxed wrap-anywhere">
+    <div dir="auto" className="min-w-0 text-sm leading-relaxed wrap-anywhere">
       {part.label.text && (
-        <p lang={part.label.lang} dir="auto" className="text-muted-foreground">
+        <bdi
+          lang={part.label.lang}
+          className={url && part.label.text.toUpperCase() === 'URL' ? 'sr-only' : 'text-muted-foreground'}
+        >
           {part.label.text}
-        </p>
+        </bdi>
+      )}{' '}
+      {url ? (
+        <CitationAddress url={url} />
+      ) : (
+        <bdi>
+          <SourceValue snak={part.snak} related={page.related} locale={locale} link={link} />
+        </bdi>
       )}
-      <div dir="auto" className="min-w-0">
-        <CandidateValue snak={part.snak} related={page.related} locale={locale} link={link} />
-      </div>
     </div>
   );
 }
@@ -97,22 +111,25 @@ export function SubjectSourcesPage({
   busy = false,
   headingRef,
   readerHeadingId = 'subject-sources-heading',
+  routeFragment,
   observation,
   reports,
   returnTo,
 }: Props) {
   const headingId = useId();
   const providers = useRef<HTMLDivElement>(null);
-  const [origin, setOrigin] = useState<SourceField | null>(null);
+  const [origin, setOrigin] = useState<SourceField | 'header' | null>(null);
+  const providerLink = useRef<HTMLButtonElement>(null);
   const reading = result.kind === 'ready' ? result.page : undefined;
   const bibliography = useMemo(() => bibliographyIndex(reading?.fields ?? []), [reading?.fields]);
   const indexVisit = useMemo(() => ({}), [reading, locale, returnTo, observation?.visitKey]);
   const [picked, setPicked] = useState<{ visit: object; index: number }>();
-  const fragment = useSyncExternalStore(
+  const windowFragment = useSyncExternalStore(
     watchFragment,
     () => window.location.hash,
     () => '',
   );
+  const fragment = routeFragment === undefined ? windowFragment : '#' + routeFragment;
   const visit = useMemo(() => ({}), [indexVisit, fragment]);
   const [selection, setSelection] = useState<{ visit: object; sources: boolean; from?: ReferenceReturn }>();
   const o = { locale: isLocale(locale) ? locale : getLocale() };
@@ -180,7 +197,8 @@ export function SubjectSourcesPage({
   );
   const mayProposeCorrection =
     !page.realm &&
-    page.viewer?.actions.state === 'available' &&
+    page.viewer?.state === 'signed-in' &&
+    page.viewer.actions.state === 'available' &&
     page.viewer.actions.actions.some(
       (entry) => entry.action === 'statement:propose' && entry.operations.includes('subject.propose'),
     );
@@ -206,7 +224,7 @@ export function SubjectSourcesPage({
     relations: {},
     relationNodes: [],
   };
-  const originIndex = origin ? page.fields.indexOf(origin) : -1;
+  const originIndex = origin && origin !== 'header' ? page.fields.indexOf(origin) : -1;
   const indexScope = JSON.stringify([page.id, page.realm, page.sourcesHref, locale, returnTo, observation?.visitKey]);
   const records = page.sources.records;
   const canGroup = bibliography.rows.length > 0;
@@ -225,7 +243,7 @@ export function SubjectSourcesPage({
       lang={locale}
       data-source-reader={page.viewer?.state}
       data-slot="subject-sources-detail"
-      className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 [overflow-wrap:anywhere]"
+      className="@container/reader mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 [overflow-wrap:anywhere]"
     >
       {page.selectedSynopsis && page.selectedSynopsis !== 'matched' && (
         <p role="status">
@@ -249,9 +267,6 @@ export function SubjectSourcesPage({
         view="details"
         navigation={
           <nav aria-label={m.subject_sources({}, o)} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            <a className={linkClassName} href={page.href}>
-              {m.sources_back({}, o)}
-            </a>
             {returnTo &&
               (page.selectedSynopsis || !summaryReadingReturn(new URL(returnTo, 'https://rezics.invalid').hash)) && (
                 <NamesReturnAnchor className={linkClassName} href={returnTo} locale={locale}>
@@ -261,6 +276,20 @@ export function SubjectSourcesPage({
             <a className={linkClassName} href={contextHref(`${page.href.split('?', 1)[0]}/details`, page.realm)}>
               {m.subject_details({}, o)}
             </a>
+            {!!records.length && (
+              <Button
+                ref={providerLink}
+                type="button"
+                variant="link"
+                className="ui-control px-0 underline underline-offset-4"
+                onClick={() => {
+                  setOrigin('header');
+                  if (providers.current) focusEvidence(providers.current);
+                }}
+              >
+                {m.wikievidence_providers({}, o)}
+              </Button>
+            )}
             {page.citedByHref && !page.realm && !page.selectedSynopsis && (
               <a className={linkClassName} href={page.citedByHref}>
                 {m.sources_cited_by({}, o)}
@@ -364,39 +393,13 @@ export function SubjectSourcesPage({
             onChoose={(index) => setPicked({ visit: indexVisit, index })}
           />
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm">
-          <p role="status" className="text-sm text-muted-foreground">
-            {page.realm
-              ? m.sources_scope_unavailable({}, o)
-              : page.viewer?.actions.state !== 'available'
-                ? m.sources_actions_unavailable({}, o)
-                : !mayProposeCorrection
-                  ? m.sources_correction_denied({}, o)
-                  : m.sources_current_reading({}, o)}
-          </p>
-          {!page.realm && page.viewer?.state === 'signed-out' && (
-            <a className={linkClassName} href={signInHref}>
-              {m.account_sign_in({}, o)}
-            </a>
-          )}
-          {reports && (
-            <a className={linkClassName} href={`#${headingId}-updates`}>
-              {m.sources_updates_title({}, o)}
-            </a>
-          )}
-          {reports && mayProposeCorrection && (
-            <a className={linkClassName} href={`${page.href}/edit`}>
-              {m.correction_title({}, o)}
-            </a>
-          )}
-        </div>
         {!page.fields.length && <p className="text-muted-foreground">{m.sources_empty({}, o)}</p>}
         {page.fields.map((field, index) => (
           <section key={field.property} aria-labelledby={`${headingId}-source-field-${index}`} className="min-w-0">
             <ContentItemFrame
               as="div"
               data-slot="source-property"
-              className="grid min-w-0 gap-x-8 gap-y-2 border-t border-border py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] md:py-6"
+              className="grid min-w-0 gap-x-6 gap-y-1 border-t border-border pt-4 md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]"
             >
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 md:flex-col md:items-start md:justify-start">
                 <ContentItemHeading
@@ -408,7 +411,7 @@ export function SubjectSourcesPage({
                 >
                   {field.label.text || unlabelled}
                 </ContentItemHeading>
-                {!!records.length && (
+                {!!records.length && picked?.visit === indexVisit && picked.index === index && (
                   <Button
                     type="button"
                     variant="link"
@@ -445,74 +448,77 @@ export function SubjectSourcesPage({
                     <ContentItemFrame
                       as="div"
                       data-slot="source-statement"
-                      className="min-w-0 space-y-2 py-3 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
+                      className="min-w-0 py-2 @3xl/reader:grid @3xl/reader:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] @3xl/reader:items-start @3xl/reader:gap-x-6 [overflow-wrap:anywhere] [&>a]:ms-0 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
                     >
-                      {evidence?.match?.fact === fact && (
-                        <a
-                          id={evidenceId}
-                          className={`${linkClassName} scroll-mt-32 flex-wrap gap-x-2 text-sm font-medium text-primary`}
-                          href={evidence.match.href}
-                        >
-                          {m.rwfieldwhy_return({}, o)}
-                          <bdi lang={field.label.lang} className="min-w-0">
-                            {field.label.text || unlabelled}
-                          </bdi>
-                        </a>
-                      )}
-                      <ContentItemHeading
-                        level={4}
-                        id={factId(index, factIndex)}
-                        tabIndex={-1}
-                        dir="auto"
-                        className="min-w-0 scroll-mt-32 text-[17px] font-semibold leading-snug wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring sm:text-lg md:text-xl"
-                      >
-                        {fact.display === 'document' ? (
-                          m.sources_authored({}, o)
-                        ) : fact.display === 'media' ? (
-                          m.sources_media({}, o)
-                        ) : (
-                          <CandidateValue snak={fact.snak} related={page.related} locale={locale} link={ContextLink} />
+                      <div className="min-w-0">
+                        {evidence?.match?.fact === fact && (
+                          <a
+                            id={evidenceId}
+                            className={`${linkClassName} scroll-mt-32 flex-wrap gap-x-2 text-sm font-medium text-primary`}
+                            href={evidence.match.href}
+                          >
+                            {m.rwfieldwhy_return({}, o)}
+                            <bdi lang={field.label.lang} className="min-w-0">
+                              {field.label.text || unlabelled}
+                            </bdi>
+                          </a>
                         )}
-                      </ContentItemHeading>
-                      {current?.from?.factId === factId(index, factIndex) && (
-                        <Button
-                          type="button"
-                          variant="link"
-                          className="ui-control px-0"
-                          onClick={(event) => {
-                            const trigger = event.currentTarget.ownerDocument.getElementById(current.from!.triggerId);
-                            if (!trigger) return;
-                            flushSync(() => setSelection({ visit, sources: true }));
-                            focusEvidence(trigger);
-                          }}
+                        <ContentItemHeading
+                          level={4}
+                          id={factId(index, factIndex)}
+                          tabIndex={-1}
+                          dir="auto"
+                          aria-describedby={`${headingId}-source-field-${index}`}
+                          className="min-w-0 scroll-mt-32 text-[17px] font-semibold leading-snug wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring sm:text-lg md:text-xl"
                         >
-                          {m.sources_return_reference({ number: String(current.from.number) }, o)}
-                        </Button>
-                      )}
-                      {!!fact.qualifiers.length && (
-                        <div data-content-item-slot="metadata" className="min-w-0 space-y-1 text-sm">
-                          {fact.qualifiers.map((part, i) => (
-                            <CitationPart key={i} part={part} page={page} locale={locale} link={ContextLink} />
-                          ))}
-                        </div>
-                      )}
+                          {fact.display === 'document' ? (
+                            m.sources_authored({}, o)
+                          ) : fact.display === 'media' ? (
+                            m.sources_media({}, o)
+                          ) : (
+                            <SourceValue snak={fact.snak} related={page.related} locale={locale} link={ContextLink} />
+                          )}
+                        </ContentItemHeading>
+                        {current?.from?.factId === factId(index, factIndex) && (
+                          <Button
+                            type="button"
+                            variant="link"
+                            className="ui-control px-0"
+                            onClick={(event) => {
+                              const trigger = event.currentTarget.ownerDocument.getElementById(current.from!.triggerId);
+                              if (!trigger) return;
+                              flushSync(() => setSelection({ visit, sources: true }));
+                              focusEvidence(trigger);
+                            }}
+                          >
+                            {m.sources_return_reference({ number: String(current.from.number) }, o)}
+                          </Button>
+                        )}
+                        {!!fact.qualifiers.length && (
+                          <div data-content-item-slot="metadata" className="min-w-0 space-y-1 text-sm">
+                            {fact.qualifiers.map((part, i) => (
+                              <CitationPart key={i} part={part} page={page} locale={locale} link={ContextLink} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
                       <div
                         data-content-item-slot="preview"
-                        className="min-w-0 space-y-2 border-s-2 border-border ps-4 text-sm leading-relaxed"
+                        className="min-w-0 text-sm leading-relaxed @3xl/reader:col-start-2 @3xl/reader:row-start-1 @3xl/reader:row-end-4"
                       >
                         {fact.citations.length ? (
-                          <div className="space-y-2">
-                            <p className="text-sm text-muted-foreground">{m.sources_citations({}, o)}</p>
-                            <ol className="min-w-0 list-decimal space-y-4 ps-5 marker:text-muted-foreground">
-                              {fact.citations.map((citation, i) => (
-                                <li key={i} value={bibliography.numbers.get(citation)} className="min-w-0 space-y-2">
-                                  {citation.map((part, j) => (
-                                    <CitationPart key={j} part={part} page={page} locale={locale} link={ContextLink} />
-                                  ))}
-                                </li>
-                              ))}
-                            </ol>
-                          </div>
+                          <ol
+                            aria-label={m.sources_citations({}, o)}
+                            className="min-w-0 list-decimal space-y-2 ps-5 marker:text-muted-foreground"
+                          >
+                            {fact.citations.map((citation, i) => (
+                              <li key={i} value={bibliography.numbers.get(citation)} className="min-w-0">
+                                {citation.map((part, j) => (
+                                  <CitationPart key={j} part={part} page={page} locale={locale} link={ContextLink} />
+                                ))}
+                              </li>
+                            ))}
+                          </ol>
                         ) : (
                           <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, o)}</p>
                         )}
@@ -543,6 +549,34 @@ export function SubjectSourcesPage({
             </ContentItemFrame>
           </section>
         ))}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm empty:hidden">
+          {(page.realm || page.viewer?.state === 'signed-in') && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {page.realm
+                ? m.sources_scope_unavailable({}, o)
+                : page.viewer?.actions.state !== 'available'
+                  ? m.sources_actions_unavailable({}, o)
+                  : !mayProposeCorrection
+                    ? m.sources_correction_denied({}, o)
+                    : m.sources_current_reading({}, o)}
+            </p>
+          )}
+          {!page.realm && page.viewer?.state === 'signed-out' && (
+            <a className={linkClassName} href={signInHref}>
+              {m.account_sign_in({}, o)}
+            </a>
+          )}
+          {reports && (
+            <a className={linkClassName} href={`#${headingId}-updates`}>
+              {m.sources_updates_title({}, o)}
+            </a>
+          )}
+          {reports && mayProposeCorrection && (
+            <a className={linkClassName} href={`${page.href}/edit`}>
+              {m.correction_title({}, o)}
+            </a>
+          )}
+        </div>
       </section>
       {!page.selectedSynopsis && (
         <SubjectResourceLinks fields={page.fields} related={page.related} locale={locale} link={ContextLink} />
@@ -555,22 +589,31 @@ export function SubjectSourcesPage({
         aria-describedby={`${headingId}-rights`}
         className="min-w-0 scroll-mt-32 space-y-3 border-t border-border pt-5 focus-visible:outline-2 focus-visible:outline-ring [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
       >
-        {origin && originIndex >= 0 && records.length > 0 && (
+        {origin && records.length > 0 && (origin === 'header' || (originIndex >= 0 && !grouped)) && (
           <Button
             type="button"
             variant="outline"
             className="ui-control flex-wrap justify-start gap-x-2 gap-y-0 text-start"
             onClick={(event) => {
               const id = `${headingId}-source-field-${originIndex}`;
-              const target = event.currentTarget.ownerDocument.getElementById(id);
+              const target =
+                !grouped && originIndex >= 0
+                  ? event.currentTarget.ownerDocument.getElementById(id)
+                  : providerLink.current;
               if (target) focusEvidence(target);
               setOrigin(null);
             }}
           >
-            {m.wikievidence_return({}, o)}
-            <bdi lang={origin.label.lang} className="min-w-0 font-semibold">
-              {origin.label.text || unlabelled}
-            </bdi>
+            {origin !== 'header' ? (
+              <>
+                {m.wikievidence_return({}, o)}
+                <bdi lang={origin.label.lang} className="min-w-0 font-semibold">
+                  {origin.label.text || unlabelled}
+                </bdi>
+              </>
+            ) : (
+              m.sources_back_to_text({}, o)
+            )}
           </Button>
         )}
         <p id={`${headingId}-rights`} className="text-sm text-muted-foreground">

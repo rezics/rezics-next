@@ -535,15 +535,13 @@ test('Sources uses the item family while retaining rich values, all qualifiers, 
     const citations = [...rich.querySelectorAll('ol > li')];
     expect(citations).toHaveLength(2);
     expect(citations[0]?.textContent).toContain('Collection conservée');
-    expect(citations[1]?.textContent).toContain(archiveUrl);
+    expect(citations[1]?.querySelector('a')?.getAttribute('href')).toBe(archiveUrl);
     for (const link of links) {
       link.focus();
       expect(host.ownerDocument.activeElement).toBe(link);
     }
-    const compare = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (node) => node.textContent === m.sources_compare(),
-    )!;
-    expect(compare.getAttribute('href')).toBe(page.fields[0]!.compareHref!);
+    expect(host.querySelector('a[href*="candidateField="]')).toBeNull();
+    expect(readingText(host)).toContain(m.sources_scope_unavailable());
     for (const message of [
       m.sources_no_citations(),
       m.sources_rights_scope(),

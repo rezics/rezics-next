@@ -4,7 +4,7 @@ import { validatePageRealm } from '../../features/pages/view-cursor';
 import { subjectRequestReader } from '../../features/pages/subject-queries';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
 import { useSession } from '../../session/query';
-import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
+import { createFileRoute, notFound, redirect, useLocation } from '@tanstack/react-router';
 import { loadSubjectSources, readCurrentSubjectSources } from '../../features/catalogue/subject-sources-actions';
 import { SubjectSourcesPage } from '../../features/catalogue/subject-sources-page';
 import { useSourcesRetry } from '../../features/catalogue/subject-sources-retry';
@@ -99,20 +99,29 @@ function SourcesRoute() {
       void (async () => {
         if ((await requestKey(original)) !== request || !live) return;
         const refreshed =
-          !realm &&
-          result.kind === 'ready' &&
-          (session.state === 'signed-out' || (session.state === 'signed-in' && session.subject))
+          !realm && result.kind === 'ready' && session.state === 'signed-in' && session.subject
             ? await readCurrentSubjectSources({
                 data: {
                   id: result.page.id,
                   locale: original.locale,
-                  expectedReader: session.subject ?? null,
+                  expectedReader: session.subject,
                   ...(original.via ? { via: original.via } : {}),
                 },
                 headers: csrfHeaders(),
               }).catch((): SourcesResult => ({ kind: 'unavailable' }))
             : result;
-        if (live) setCurrent({ source: result, scope, result: refreshed });
+        if (!live) return;
+        // The anonymous loader already has the selected reading. Only a member needs a second admission.
+        if (!realm && session.state === 'signed-out' && result.kind === 'ready') {
+          setCurrent({
+            source: result,
+            scope,
+            result: {
+              kind: 'ready',
+              page: { ...result.page, viewer: { state: 'signed-out', actions: { state: 'unavailable' } } },
+            },
+          });
+        } else setCurrent({ source: result, scope, result: refreshed });
       })();
     return () => {
       live = false;
@@ -146,6 +155,7 @@ function SourcesPresentation({
   returnTo?: string;
 }) {
   const search = Route.useSearch();
+  const fragment = useLocation({ select: (location) => location.hash });
   const { realm } = search;
   const locale = getLocale();
   const session = useSession();
@@ -192,6 +202,7 @@ function SourcesPresentation({
   return (
     <SubjectSourcesPage
       result={result}
+      routeFragment={fragment}
       locale={locale}
       {...(returnTo ? { returnTo } : {})}
       {...(observation ? { observation } : {})}
