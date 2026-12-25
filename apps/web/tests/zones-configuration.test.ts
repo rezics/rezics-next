@@ -37,6 +37,10 @@ test('reader links require the exact saved path and preview cannot bind a newer 
   await session.preview('notes/tides');
   expect(session.snapshot().preview).toEqual({ kind: 'changed' });
   expect(session.snapshot().draft).toEqual(local);
+  session.clearPreview();
+  expect(session.snapshot().preview?.kind).toBe('changed');
+  session.edit({ ...local, configuration: { ...local.configuration, labels: { en: 'A later draft' } } });
+  expect(session.snapshot().preview?.kind).toBe('changed');
   expect(session.snapshot().busy).toBe(false);
   expect(fixture.calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
 });

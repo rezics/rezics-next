@@ -329,10 +329,12 @@ that changes to a public or unlisted Zone become visible immediately. Publish ch
 returning to private uses that same command. Editing a Zone or changing its visibility never publishes,
 grants access to or changes a mounted Collection.
 
-The configuration editor offers Open and Copy only for a selected path present in the saved configuration.
-A new or renamed path has no reader link until saved. Inline preview requires a clean draft and the same
-Zone, revision and route. Its list details pair each active TypeList or Members block with its planned
-read key and filter, separately from Zone-wide filters. A shared read can supply several editable blocks.
+The editor offers Open and Copy for the exact saved path in the current disclosed navigation.
+A new or renamed path has no reader link until saved. The reader’s Copy link and Share use that same
+localized page address, omitting cursors, private return state and draft data. Follow targets the site.
+Inline preview requires a clean draft and the same Zone, revision and route. Its list details pair each
+active TypeList or Members block with its planned read key and filter, separately from Zone-wide filters.
+A shared read can supply several editable blocks.
 Returning selects the block by ID in the current page or restores the originating control. Draft content,
 editor selection and preview responses stay out of the reader link.
 
@@ -344,7 +346,12 @@ The linked saved page title opens the reader in a new tab. An inline preview ren
 including admitted source windows, and its appearance inside the editor. The editor keeps its own
 navigation and search scope. Show saved filters by localized name and identifier alongside mounted
 Collections. Keep other available filters in the expandable list until the new version is saved.
-When a preview reveals a different revision, withhold the outdated destination and offer a fresh read.
+Show the saved visibility alongside the link even while a different visibility is selected. A private
+link still requires access. For public and unlisted pages, a successful preview also checks that route
+once without credentials. Report whether the page opened, was inaccessible or could not be confirmed.
+The preview itself uses the editor’s access. Other readers can see different content. An inaccessible
+guest read withholds the copy action. A different revision withholds the outdated destination across
+page selections and edits until the editor can reconcile the saved version.
 
 Keep authored headings and paragraphs in a single reading column. On a brief Home introduction, the
 masthead can carry the visible heading when its name and language match the authored heading exactly.
@@ -556,8 +563,10 @@ this scope does not change registration defaults or auto-enable create for every
 under the existing public resource eligibility formula. Only `public` is eligible for discovery/sitemaps;
 unlisted direct links remain readable. A suspended valid bearer is refused with 403 `account_suspended` even if the same URL is anonymously readable. Missing, invalid or revoked credentials return 401 where required; they never silently downgrade to anonymous.
 Unknown, private-unreadable, deleted, wholly withheld and ineligible subject targets all return the same
-404 `not_found` problem apart from `request_id`. A known resource's unauthorized mutation/configuration
-request returns 403. No authorization failure reads a receipt to disclose a previous result.
+404 `not_found` problem apart from `request_id`. For a signed-out visitor, a missing configured page
+offers sign-in with the requested address as the return destination without identifying the Zone.
+A known resource's unauthorized mutation/configuration request returns 403. No authorization failure
+reads a receipt to disclose a previous result.
 
 `GET /v1/zones` is an owner index, not public discovery. `deleted=false` is the default; `true` selects only
 restorable deleted records. It uses opaque existing cursor sealing, binding account, route purpose, filters,
@@ -740,9 +749,11 @@ revision bases get new keys. Navigation away from dirty edits asks before discar
 document uses the browser's unsaved-changes prompt.
 
 Saved preview posts only a route and reader languages to `zones/{id}:readPage` using the current viewer, and
-passes the response to the existing Zone shell and common renderer. It never submits the local document or uses
-configure authority as fallback read authority. Missing, denied, preparing and source-runtime readiness responses
-remain real states with retry controls. Open/copy links address the actual `/zones/{id}/{relativeRoute}` reader.
+passes the response to the existing Zone shell and common renderer. The guest check uses the ordinary
+anonymous page reader without following continuations. Only its outcome reaches the editor.
+Preview never submits the local document or uses configure authority as fallback read authority.
+Missing, denied, preparing and source-runtime readiness responses remain real states with retry controls.
+Open and Copy address the actual `/zones/{id}/{relativeRoute}` reader.
 An unlisted link may be readable without signing in; visibility never grants mounted-source authority. Source
 execution remains subject to the existing exposure boundary above.
 

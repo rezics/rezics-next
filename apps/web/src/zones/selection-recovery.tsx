@@ -2,6 +2,8 @@ import { useLocation, type ErrorComponentProps } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { getLocale } from '../paraglide/runtime.js';
+import { useSession } from '../session/query';
+import { websiteSignInHref } from '../session/return-target';
 import { m } from '../paraglide/messages.js';
 import { ClosedErrorPage } from '../shell/closed';
 import { RouteState, routeStateControl } from '../shell/route-state';
@@ -24,7 +26,18 @@ function useSelectionRecovery() {
 
 // Initial reads throw to the router. A continuation instead renders inside ZoneReadBoundary.
 export function ZoneRouteNotFound() {
-  return <RouteState kind="missing" recovery={useSelectionRecovery()} />;
+  const { state } = useSession();
+  const href = useLocation({ select: (location) => location.publicHref });
+  const reset = useSelectionRecovery();
+  return (
+    <RouteState
+      kind="missing"
+      recovery={reset}
+      {...(state === 'signed-out' && !reset
+        ? { message: m.zone_reader_missing(), signInHref: websiteSignInHref(href) }
+        : {})}
+    />
+  );
 }
 
 // An initial 404 renders outside ZoneSubjectRoute. Continuations already share its withdrawal boundary.

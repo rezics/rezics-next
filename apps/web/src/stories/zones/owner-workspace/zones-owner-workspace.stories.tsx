@@ -5,10 +5,8 @@ import type { Scenario } from '../../../features/zones/manage/fixtures';
 import { starterChoices } from '../../../features/zones/manage/starters';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { PageStory } from '../../page';
 import { configuredStaticZoneHomeFake } from '../../../zones/static-fakes';
-import { enableFixtureWriting } from '../settings/routed-settings';
-import { installRoutedZoneFixture } from '../settings/routed-fixture';
+import { RoutedSettings } from '../settings/routed-settings';
 import { ZoneOwnerStory } from './owner-visit';
 
 function WorkspaceStory({ scenario = 'list' }: { scenario?: Scenario | 'loading' | 'signed-out' }) {
@@ -59,14 +57,9 @@ export const KeyboardActions: Story = {
 export const EditFromLaterPage: Story = {
   name: 'Retry a later page, edit a site and return',
   render: () => (
-    <PageStory
-      visitor="Signed In"
+    <RoutedSettings
       path="/my/zones?deleted=false&cursor=atlas%2Bnext"
-      previewNewTabs
-      onReady={enableFixtureWriting}
-      prepareFixture={() =>
-        installRoutedZoneFixture({ id: configuredStaticZoneHomeFake.zone.id, ownerPageCursor: 'atlas+next' })
-      }
+      fixture={{ id: configuredStaticZoneHomeFake.zone.id, ownerPageCursor: 'atlas+next' }}
     />
   ),
 };

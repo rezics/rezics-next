@@ -61,7 +61,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Existing application navigation and native refusal samples. Select locale, theme and phone390/desktop1280 through globals. Native acceptance and visual review are pending.',
+          'Open Contribute to review a selection, correct the current subject or create a related entry. History stays beside the menu.',
       },
     },
   },
@@ -82,7 +82,8 @@ async function open(canvasElement: HTMLElement, visitor: 'signed-in' | 'signed-o
   const trigger = await findTrigger();
   const actions = within(trigger.closest<HTMLElement>('[data-slot="subject-contribute"]')!);
   const history = actions.getByRole('link', { name: m.wikientry_history() });
-  const historyPath = history.getAttribute('href')!.split('?', 1)[0]!;
+  // History uses the router's encoded pathname. Menu anchors use the Subject's Unicode slug.
+  const historyPath = decodeURI(history.getAttribute('href')!.split('?', 1)[0]!);
   await expect(historyPath).toMatch(new RegExp(`^/${getLocale()}/subjects/[^/]+/[^/]+/changes$`));
   trigger.focus();
   await expect(trigger).toHaveFocus();
@@ -135,9 +136,15 @@ export const Review: Story = {
     <PageStory visitor="Signed In" path={subjectHref(book, getLocale()).href} prepareFixture={prepareBookShowcase} />
   ),
   play: async ({ canvasElement }) => {
-    const { panel, base } = await open(canvasElement);
+    const { panel, base, history } = await open(canvasElement);
+    const tools = history.closest<HTMLElement>('[data-slot="reading-overview-tools"]')!;
+    await expect(within(tools).queryByRole('link', { name: m.context_title(), hidden: true })).toBeNull();
+    await expect(within(tools).queryByRole('link', { name: m.relation_title(), hidden: true })).toBeNull();
     await expect(base).toContain(`/subjects/${book.id}/`);
-    await expect(firstLevelLink(panel, m.candidate_entry())).toHaveAttribute('href', `${base}/details#candidate-review`);
+    await expect(firstLevelLink(panel, m.candidate_entry())).toHaveAttribute(
+      'href',
+      `${base}/details#candidate-review`,
+    );
     await expect(firstLevelLink(panel, m.context_title())).toHaveAttribute(
       'href',
       `${base}/context-review?context=${candidateContext}`,
@@ -180,7 +187,9 @@ export const SignedOut: Story = {
   },
 };
 export const SignedOutReview: Story = {
-  args: { scenario: 'signed-out' },
+  render: () => (
+    <PageStory visitor="Signed Out" path={subjectHref(book, getLocale()).href} prepareFixture={prepareBookShowcase} />
+  ),
   play: async ({ canvasElement }) => {
     const { panel, base } = await open(canvasElement, 'signed-out');
     await expect(firstLevelLink(panel, m.wikientry_sources())).toHaveAttribute('href', `${base}/sources`);

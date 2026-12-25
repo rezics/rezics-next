@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import agentPageRecording from '../../../kernel/recorded/agent-page.json';
 import { expect, within } from 'storybook/test';
+import { conversationAuthor, discussionReaderId } from '../../../kernel/fake/board-conversation';
+import { prepareReplyVisit } from '../../support/linked-replies';
 import { communityAuthor } from '../../../kernel/fake/subject-community';
 import threadRecording from '../../../kernel/recorded/thread.json';
 import { PageStory, pageReady } from '../../page';
@@ -44,8 +46,17 @@ export const Reader: Story = {
   play: readerReady,
   render: () => <PageStory visitor="Signed Out" path={`/@${communityAuthor.handle}`} />,
 };
+const prepareReader = () => prepareReplyVisit({ id: discussionReaderId, ...conversationAuthor(discussionReaderId) });
 export const ReaderSignedIn: Story = {
   name: 'Reader, signed in',
   play: readerReady,
-  render: () => <PageStory visitor="Signed In" path={`/@${communityAuthor.handle}`} />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={discussionReaderId}
+      credentialMode="session"
+      prepareFixture={prepareReader}
+      path={`/@${communityAuthor.handle}`}
+    />
+  ),
 };

@@ -6,6 +6,8 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 
 export type RoutedZoneFixture = {
   id: string;
+  privateSite?: boolean;
+  guestUnavailable?: string;
   advanceBeforePreview?: boolean;
   concurrentPage?: ConfiguredPage;
   ownerPageCursor?: string;
@@ -37,7 +39,7 @@ function problem(status: number, code: string) {
   return Response.json({ status, code }, { status, headers: { 'cache-control': 'no-store' } });
 }
 
-const ownerAuthorization = 'Bearer recorded-story-token';
+export const ownerAuthorization = 'Bearer recorded-story-token';
 
 /** Bound to one mounted story. The existing reader recordings own the initial documents and data. */
 export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
@@ -90,11 +92,15 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
     const errors = configurationErrors({ configuration, mounts: [] }, new Set(initialScope));
     if (errors.length)
       throw new Error(`Invalid recorded configuration for Zone ${fixture.id}: ${JSON.stringify(errors)}`);
-    return { configuration, mounts: [], zone: home.zone };
+    return {
+      configuration,
+      mounts: [],
+      zone: fixture.privateSite ? { ...home.zone, visibility: 'private' } : home.zone,
+    };
   }
 
   let saved = fixture.created ? structuredClone(fixture.created) : undefined;
-  let changed = !!saved;
+  let changed = !!saved || !!fixture.privateSite;
   const current = async (request: Request) => (saved ??= await (starting ??= start(request)));
   const receipts = new Map<string, { signature: string; zone: ZonePublic }>();
 
@@ -165,7 +171,12 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       }
       if (pathname === readPath && method === 'POST') {
         const { target } = (await request.clone().json()) as { target?: { route?: string } };
-        if (saved?.zone.visibility === 'private' && !owner) return problem(404, 'not_found');
+        const privateSite = saved ? saved.zone.visibility === 'private' : fixture.privateSite;
+        if (
+          !owner &&
+          (privateSite || (fixture.guestUnavailable !== undefined && target?.route === fixture.guestUnavailable))
+        )
+          return problem(404, 'not_found');
         if (typeof target?.route !== 'string') {
           const result = await previous(input, init);
           if (!saved || !changed || !result.ok) return result;

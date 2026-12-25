@@ -394,6 +394,7 @@ export function HeaderSearchView({
   const retryable = onRetry !== undefined && retryableSuggestions.includes(suggestions);
   const retryWaiting = useRetryWait(retryable ? state.retryAt : undefined);
   const action = list ? undefined : headerSearchAction(locale, scope);
+  const results = expanded ? list?.results : undefined;
   const listName = list?.scopeLabel ?? list?.label;
   const listHint = plainList && list?.scopeLabel && !list.pattern && !list.disabled ? list.label : undefined;
   const clearLabel = list?.clearLabel ?? m.header_search_clear({}, { locale: locale as never });
@@ -430,7 +431,9 @@ export function HeaderSearchView({
             : 'ms-auto',
       )}
       disabled={
-        list ? list.disabled || (!query.trim() && !list.query) : !action || !hasSearchDraft(query, scope, retained)
+        list
+          ? list.disabled || results?.readOnly || results?.invalid || (!query.trim() && !list.query)
+          : !action || !hasSearchDraft(query, scope, retained)
       }
       aria-label={
         namedSubmit && scope
@@ -644,7 +647,7 @@ export function HeaderSearchView({
                   expanded && (conditions.length > 0 || (modal && (scope || list))) && 'flex-wrap gap-y-1',
                 )}
               >
-                {modal && (
+                {(modal || results) && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -708,6 +711,7 @@ export function HeaderSearchView({
                   data-native-search={nativeEntry || undefined}
                   type={plainList ? 'search' : 'text'}
                   disabled={list?.disabled}
+                  readOnly={list?.results?.readOnly}
                   spellCheck={list?.spellCheck}
                   pattern={list?.pattern}
                   autoCapitalize={list?.spellCheck === false ? 'none' : undefined}
@@ -725,10 +729,13 @@ export function HeaderSearchView({
                       : undefined
                   }
                   aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
-                  aria-invalid={showQueryLimitError || (expanded && Boolean(syntaxError)) || undefined}
+                  aria-invalid={
+                    results?.invalid || showQueryLimitError || (expanded && Boolean(syntaxError)) || undefined
+                  }
                   aria-describedby={
                     [
                       keyboardShortcut && !list && !inlineField && `${id}-keyboard-help`,
+                      results?.describedBy,
                       suggestionsOpen && !operatorExpression && status && `${id}-status`,
                       showQueryLimitError && `${id}-query-limit-error`,
                       expanded && syntaxError && `${id}-syntax-error`,
@@ -799,7 +806,12 @@ export function HeaderSearchView({
                     >
                       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-2">
                         {listHint && listHint !== listName && (
-                          <span className="min-w-0 flex-1 basis-40 px-2 text-sm text-muted-foreground wrap-anywhere">
+                          <span
+                            className={cn(
+                              'min-w-0 flex-1 px-2 text-sm text-muted-foreground wrap-anywhere',
+                              results ? 'basis-32' : 'basis-40',
+                            )}
+                          >
                             {listHint}
                           </span>
                         )}
@@ -898,6 +910,11 @@ export function HeaderSearchView({
                           </div>
                         )}
                       </div>
+                      {results && (
+                        <div tabIndex={-1} className="min-h-0 space-y-2 overflow-y-auto overscroll-contain p-3 text-sm">
+                          {results.content}
+                        </div>
+                      )}
                       {byteLimit && queryLimitError && (
                         <p id={`${id}-query-limit-error`} role="alert" className="px-4 pb-3 text-sm text-destructive">
                           {m.search_query_limit_error({}, messageOptions)}
@@ -1175,6 +1192,12 @@ function HeaderSearchController({
   const form = useRef<HTMLFormElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const listDraft = local === list ? requestState.query : list?.query;
+  useLayoutEffect(() => {
+    if (list?.results?.readOnly) {
+      setAlternate(undefined);
+      if (local === list) dispatch({ type: 'sync-query', query: list.query });
+    }
+  }, [list, local]);
   useLayoutEffect(() => {
     if (listDraft !== undefined) list?.onDraftChange?.(listDraft, local === list ? input.current : null);
   }, [list, listDraft, local, state.phoneSheet]);
@@ -1478,6 +1501,7 @@ function HeaderSearchController({
   const close = (reason: 'escape' | 'outside', restore = false) => {
     request.current?.();
     setAlternate(undefined);
+    if (local && (reason === 'escape' || local.results)) dispatch({ type: 'sync-query', query: local.query });
     // A global detour must not become the next input target over a still-filtered list.
     if (list && selected === null && presetIsCurrent()) {
       resetListSelection(undefined);
@@ -1491,6 +1515,10 @@ function HeaderSearchController({
     if (!restore) priorFocus.current = null;
   };
   const closeOutside = useEffectEvent(() => close('outside'));
+  const hide = useEffectEvent(() => {
+    // A result opens in another tab. Return to the same page of matches in this visit.
+    if (!local?.results) close('outside');
+  });
   const open = () => {
     if (isCurrentPreset?.() === false) return;
     if (!state.expanded) {
@@ -1683,7 +1711,7 @@ function HeaderSearchController({
   useEffect(() => {
     const discard = () => closeOutside();
     const hidden = () => {
-      if (document.hidden) discard();
+      if (document.hidden) hide();
     };
     window.addEventListener('pagehide', discard);
     document.addEventListener('visibilitychange', hidden);
@@ -1761,7 +1789,7 @@ function HeaderSearchController({
   const submitList = () => {
     if (!local || composing || !presetIsCurrent()) return;
     if (local.subjects && !validateDraft(requestState.query)) return;
-    close('outside');
+    if (!local.results) close('outside');
     local.onSubmit(local.subjects ? requestState.query : requestState.query.trim());
   };
   const switchList = (next: string | null | undefined) => {
@@ -1849,10 +1877,7 @@ function HeaderSearchController({
       effectiveFilters.open();
     },
   }));
-  const dismiss = () => {
-    if (local) dispatch({ type: 'sync-query', query: local.query });
-    close('escape', true);
-  };
+  const dismiss = () => close('escape', true);
   const commands = useRef<SearchEditor>(null);
   commands.current = {
     query: requestState.query,

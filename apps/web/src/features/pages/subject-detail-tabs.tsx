@@ -4,7 +4,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent } from '@rezics/ui/shadcn/tabs';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { RelationDefinition } from '../../subject/relations';
 import { LocalPanelPrefix } from './overview-context';
@@ -39,14 +39,16 @@ type PanelProps = {
 // this subject only when the destination declares the same property and direction.
 function populatedRoles(page: SubjectPageData, overview: SubjectPageData) {
   const windows = profileRelationWindows(overview);
-  return page.streams?.entries.filter(
-    (entry) =>
-      entry.direction === 'inverse' &&
-      windows.some(
-        ({ property, direction, status, valid, rows }) =>
-          direction === entry.direction && property === entry.property && status === 200 && valid && rows.length > 0,
-      ),
-  ) ?? [];
+  return (
+    page.streams?.entries.filter(
+      (entry) =>
+        entry.direction === 'inverse' &&
+        windows.some(
+          ({ property, direction, status, valid, rows }) =>
+            direction === entry.direction && property === entry.property && status === 200 && valid && rows.length > 0,
+        ),
+    ) ?? []
+  );
 }
 
 function populatedRole(page: SubjectPageData, roles: ReturnType<typeof populatedRoles>) {
@@ -226,6 +228,8 @@ export function SubjectDetailTabs({
   bar,
   classification,
   children,
+  overviewTools,
+  panelScope,
   ...panel
 }: Omit<PanelProps, 'navigation'> & {
   navigation: ViewNavigation | undefined;
@@ -235,6 +239,8 @@ export function SubjectDetailTabs({
   bar: ReactNode;
   classification: ReactNode;
   children: ReactNode;
+  overviewTools: ReactNode;
+  panelScope: string;
 }) {
   const active = selection === 'chapters' ? 'contents' : selection;
   const visited = useVisitedTabs(active);
@@ -251,7 +257,15 @@ export function SubjectDetailTabs({
       if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' });
     }
   }, [active]);
-  if (!navigation) return <>{children}</>;
+  const content = overviewTools ? (
+    <>
+      <Fragment key={panelScope}>{children}</Fragment>
+      {overviewTools}
+    </>
+  ) : (
+    children
+  );
+  if (!navigation) return <>{content}</>;
   const views = detailTabViews(navigation.tabs, !!classification);
   return (
     <Tabs
@@ -274,9 +288,14 @@ export function SubjectDetailTabs({
     >
       {bar}
       {views.map((view) => (
-        <TabsContent key={view} keepMounted={visited.includes(view)} className="min-w-0 text-base" value={view}>
+        <TabsContent
+          key={view === 'overview' ? view : view + panelScope}
+          keepMounted={visited.includes(view)}
+          className="min-w-0 text-base"
+          value={view}
+        >
           {view === 'overview' ? (
-            <div className="flex min-w-0 flex-col gap-8">{children}</div>
+            <div className="flex min-w-0 flex-col gap-8">{content}</div>
           ) : view === 'classification' ? (
             classification
           ) : (

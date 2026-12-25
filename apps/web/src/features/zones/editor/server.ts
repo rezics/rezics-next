@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { UI_LOCALES } from '@rezics/composition';
+import { readZonePage, zoneConfiguredRoute } from '../../../zones/zone-read';
 import { kernelClient } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../../session/request';
@@ -19,6 +20,7 @@ import {
   type LifecycleReading,
   type Loaded,
   type Mutation,
+  type Preview,
   type Result,
 } from './model';
 import type { OwnerReadObservation } from './owner-lifetime';
@@ -169,19 +171,43 @@ export const writeConfiguration = createServerFn({ method: 'POST' })
 export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
   .validator((value: { id: string; locale: string; route: string } & OwnerRequest) => {
     requestInput(value);
-    if (typeof value.route !== 'string' || value.route.length > 255) throw new Error('Invalid Zone route');
+    if (typeof value.route !== 'string' || zoneConfiguredRoute(value.route) !== value.route)
+      throw new Error('Invalid Zone route');
     return { ...value, ...ownerRequest(value) };
   })
   .handler(async ({ data }) => {
     let prepared: Awaited<ReturnType<typeof preparedReader>> | null = null;
     try {
       prepared = await preparedReader(data);
-      return prepared
-        ? observed(
-            await preview(kernelClient(data.locale), prepared.authorization, data.id, data.route, data.locale),
-            prepared.ownerObservation,
-          )
-        : denied;
+      if (!prepared) return denied;
+      const client = kernelClient(data.locale);
+      const result = await preview(client, prepared.authorization, data.id, data.route, data.locale);
+      if (result.kind !== 'ready' || result.value.zone.visibility === 'private')
+        return observed(result, prepared.ownerObservation);
+
+      // A configured public page may still depend on a source unavailable to guests.
+      // Use the ordinary reader without an owner credential. Only return the outcome.
+      const guest = await readZonePage(
+        client,
+        data.id,
+        { target: { route: data.route }, languages: [data.locale] },
+        { followContinuations: false },
+      );
+      if (
+        guest.kind === 'page' &&
+        (guest.page.zone.revision !== result.value.zone.revision ||
+          guest.page.zone.visibility !== result.value.zone.visibility ||
+          guest.page.template.scope !== 'route' ||
+          guest.page.template.key !== data.route)
+      )
+        return observed({ kind: 'changed' } as const, prepared.ownerObservation);
+      return observed<Preview>(
+        {
+          ...result,
+          guest: guest.kind === 'page' ? 'open' : guest.kind === 'missing' ? 'missing' : 'unconfirmed',
+        },
+        prepared.ownerObservation,
+      );
     } catch (error) {
       return observed(caught(error), prepared?.ownerObservation);
     }

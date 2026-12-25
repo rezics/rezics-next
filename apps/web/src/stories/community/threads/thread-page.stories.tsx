@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { exactRevisionHref } from '../../../threads/exact-revision-href';
+import { isPublicationScopeId } from '../../../threads/publication-scope';
+import { exactRevisionHref, isExactRevisionCitation } from '../../../threads/exact-revision-href';
 import { mountedReplyEditor } from './reply-editor-interaction';
 import {
   concludeDiscussion,
@@ -389,8 +390,34 @@ export const RetryPosition: Story = {
   },
 };
 
+// Admit the exact public reply or revision in a separate reader, leaving search and its position mounted.
+function largeReplyDestination(path: string) {
+  if (!path.startsWith(`/${getLocale()}/`)) return false;
+  const post = new URL(path, window.location.origin).searchParams.get('post');
+  return (
+    (isPublicationScopeId(post) && path === threadLocation(getLocale(), largeConversationThread, undefined, post)) ||
+    isExactRevisionCitation(window.location.origin + path, window.location.origin)
+  );
+}
+
+function largeReplyTab(destination: URL) {
+  const path = destination.pathname + destination.search + destination.hash;
+  if (!largeReplyDestination(path)) return;
+  const preview = new URL('iframe.html', window.location.href);
+  preview.searchParams.set('viewMode', 'story');
+  preview.searchParams.set('id', 'pages-community-thread-conversation--large-conversation');
+  preview.searchParams.set('globals', 'locale:' + getLocale());
+  preview.searchParams.set('reply', path);
+  return preview;
+}
+
 export const LargeConversation: Story = {
   name: '237 replies',
+  render: (args) => {
+    const target = new URLSearchParams(window.location.search).get('reply');
+    const path = target && largeReplyDestination(target) ? target : args.path;
+    return <PageStory {...args} path={path} prepareSessionOnEntry previewNewTabs={largeReplyTab} />;
+  },
   args: { path: threadHref(largeConversationThread), visitor: 'Signed Out', credentialMode: 'anonymous' },
   parameters: {
     docs: {
@@ -400,6 +427,8 @@ export const LargeConversation: Story = {
     },
   },
   play: async ({ canvasElement }) => {
+    const target = new URLSearchParams(window.location.search).get('reply');
+    if (target && largeReplyDestination(target)) return;
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-conversation-part="reply"]')).toHaveLength(conversationPageSize),
     );
@@ -517,23 +546,31 @@ export const ResumeDraftInteraction: Story = {
     await userEvent.keyboard('I missed that pause until our second reading.');
     await userEvent.tab();
     const tools = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-comments"]')!);
-    const search = tools.queryByRole('button', { name: m.gapreplysearch_title() });
-    const sort = tools.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
+    const field = await canvas.findByRole('searchbox', { name: m.gapreplysearch_title() });
+    await expect(tools.queryByRole('search', { name: m.gapreplysearch_title() })).toBeNull();
+    await expect(tools.queryByRole('button', { name: m.gapreplysearch_title() })).toBeNull();
     const tree = post.closest('.conversation-tree')!;
     const postTop = () => post.getBoundingClientRect().top - tree.getBoundingClientRect().top;
     const before = postTop();
-    if (search) await userEvent.click(search);
-    const field = await tools.findByRole('searchbox', { name: m.gapreplysearch_field() });
-    if (!search) {
-      await expect(field.getBoundingClientRect().left).toBeGreaterThan(sort.getBoundingClientRect().right);
-      await userEvent.click(field);
-    }
-    await waitFor(() => expect(field).toHaveFocus());
+    await userEvent.click(field);
+    await userEvent.keyboard('fox{Enter}');
+    const matches = await canvas.findByRole('list', { name: m.gapreplysearch_title() });
+    const [context, revision] = within(matches).getAllByRole('link');
+    await expect(context).toHaveAttribute(
+      'href',
+      threadLocation(getLocale(), conversationDiscussion, undefined, parent.id),
+    );
+    await expect(context).toHaveAttribute('target', '_blank');
+    await expect(revision).toHaveAttribute(
+      'href',
+      exactRevisionHref({ postId: parent.id, revisionId: parent.revisionId }, getLocale()),
+    );
     await expect(postTop()).toBe(before);
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(search ?? field).toHaveFocus());
+    await waitFor(() => expect(field).toHaveFocus());
+    await expect(field).toHaveValue('');
     await expect(postTop()).toBe(before);
-    await expect(tools.queryByRole('button', { name: m.header_search_close() })).toBeNull();
+    await expect(matches).not.toBeInTheDocument();
     await userEvent.click(tools.getByLabelText(m.conversation_scope(), { selector: 'summary' }));
     await userEvent.click(tools.getByRole('link', { name: m.rw_discussion_last_reply() }));
     await expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus();

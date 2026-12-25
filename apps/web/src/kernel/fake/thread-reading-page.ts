@@ -1,3 +1,4 @@
+import { readLinkedReplies } from './authored-replies';
 import { storyAccountId, storyViewerId } from './identities';
 import owned from '../recorded/thread-owned.json';
 import { conversationActivity } from '../../threads/activity';
@@ -42,38 +43,19 @@ export function authoredReadingPage(
 
 export const discussionReaderId = '0193c100-0000-7000-8000-000000000025';
 
-/** Only explicitly prepared example discussions share this viewer and participation response. */
-export function prepareDiscussionControls(page: ReadingPage, viewerId?: string, locked = false) {
+/** An open lock alone does not supply reply advice or any other operation. */
+function prepareDiscussionReply(
+  page: ReadingPage,
+  viewerId?: string,
+  locked = false,
+): 'available' | 'sign_in_required' {
   page.viewer = viewerId ? { kind: 'account', id: viewerId } : { kind: 'anonymous' };
-  const operationState: 'available' | 'sign_in_required' = viewerId ? 'available' : 'sign_in_required';
+  const operationState = viewerId ? 'available' : 'sign_in_required';
   page.actions = {
     state: 'current',
     retryable: false,
     reply: { state: locked ? 'denied' : operationState },
-    references: [page.thread.firstPost, ...page.replies.items].map((item, index) => ({
-      type: index === 0 ? 'content.thread' : 'content.post',
-      id: index === 0 ? page.thread.id : item.id,
-      ...(item.availability === 'available' ? { sourceRevisionId: item.revisionId } : {}),
-      state: 'current',
-      operations: [
-        {
-          operationId: `${index === 0 ? 'thread' : 'post'}.set_reaction`,
-          action: 'reaction:set',
-          state: operationState,
-        },
-        {
-          operationId: `${index === 0 ? 'thread' : 'post'}.clear_reaction`,
-          action: 'reaction:clear',
-          state: operationState,
-        },
-        ...(index === 0
-          ? [
-              { operationId: 'thread.watch', action: 'thread:watch', state: operationState },
-              { operationId: 'thread.unwatch', action: 'thread:watch', state: operationState },
-            ]
-          : []),
-      ],
-    })),
+    references: [],
   };
   page.currentness.actions = 'current';
   page.slowMode = {
@@ -87,6 +69,52 @@ export function prepareDiscussionControls(page: ReadingPage, viewerId?: string, 
     retryAfterSeconds: 0,
   };
   page.currentness.slowMode = 'current';
+  return operationState;
+}
+
+export function prepareLinkedDiscussion(request: Request, page: ReadingPage) {
+  const reader = readLinkedReplies(request, page);
+  if (!reader && request.headers.has('authorization')) return false;
+  const state = prepareDiscussionReply(page, reader);
+  page.actions.references.push({
+    type: 'content.thread',
+    id: page.thread.id,
+    state: 'current',
+    operations: [{ operationId: 'post.create', action: 'post:create', state }],
+  });
+  if (reader) {
+    page.watch = { state: 'unavailable', retryable: true };
+    page.currentness.watch = 'unavailable';
+  }
+  return true;
+}
+
+export function prepareDiscussionControls(page: ReadingPage, viewerId?: string, locked = false) {
+  const operationState = prepareDiscussionReply(page, viewerId, locked);
+  page.actions.references = [page.thread.firstPost, ...page.replies.items].map((item, index) => ({
+    type: index === 0 ? 'content.thread' : 'content.post',
+    id: index === 0 ? page.thread.id : item.id,
+    ...(item.availability === 'available' ? { sourceRevisionId: item.revisionId } : {}),
+    state: 'current',
+    operations: [
+      {
+        operationId: `${index === 0 ? 'thread' : 'post'}.set_reaction`,
+        action: 'reaction:set',
+        state: operationState,
+      },
+      {
+        operationId: `${index === 0 ? 'thread' : 'post'}.clear_reaction`,
+        action: 'reaction:clear',
+        state: operationState,
+      },
+      ...(index === 0
+        ? [
+            { operationId: 'thread.watch', action: 'thread:watch', state: operationState },
+            { operationId: 'thread.unwatch', action: 'thread:watch', state: operationState },
+          ]
+        : []),
+    ],
+  }));
 }
 
 const discussions = ['thread', 'thread-owned', 'board-realm-thread'];
@@ -151,6 +179,8 @@ export const routes: FakeRoute[] = [
       page.query.cursor = new URL(request.url).searchParams.get('cursor');
       const member =
         request.headers.get('authorization') === 'Bearer recorded-story-token' ? storyAccountId() : undefined;
+      if (recorded[0] === 'thread' && member && prepareLinkedDiscussion(request, page))
+        return { status: 200, __responseBody: page };
       const own = recorded[0] === 'thread-owned' && member === owned.thread.authorId;
       if (discussions.includes(recorded[0]) && (!member || own || member === discussionReaderId)) {
         // These complete recorded windows predate the public activity and personal action slots.

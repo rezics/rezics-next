@@ -344,7 +344,9 @@ controls use current action availability and exact Context retention state.
 Start in the [encyclopedia](../apps/web/src/features/catalogue/README.md#encyclopedia) or on a Subject.
 Where the header admits **History**, it sits beside **Contribute**. The menu leads directly to sources,
 Global proposals and review in the current Context when applicable. Edit and Create group the remaining
-destinations. Each preserves the underlying field, Recipe and publication conditions. The shared menu handles
+destinations. Keep Context review and relation editing in this menu on the reading overview so corrections
+carry the current Subject address. Preserve separate links where the menu is absent, including Realm review.
+Each entry preserves the underlying field, Recipe and publication conditions. The shared menu handles
 keyboard navigation, Escape, focus return and the phone sheet’s Back control.
 
 A proposal in History can already have a decision. Filter the loaded events by kind, open the recorded

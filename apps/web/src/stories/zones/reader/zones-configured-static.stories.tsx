@@ -149,8 +149,8 @@ export const GuideSectionReturn: Story = {
 };
 
 export const ConfiguredHeaderMode: Story = {
-  name: 'Tideglass Atlas with its saved header mode',
-  render: () => <PageStory visitor="Signed In" path={`/zones/${siteGuide.zone.id}/guide`} />,
+  name: 'A visitor opens a shared guide',
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${siteGuide.zone.id}/guide`} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
