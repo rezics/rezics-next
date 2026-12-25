@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { OrdersPage } from '../../../checkout/orders-page';
 import type { BuyerOrder, BuyerOrderPage } from '../../../checkout/orders';
-import { receiptStoryMoney, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import { receiptStoryMoney, setReceiptMoneyStory, similarPurchases } from '../../../kernel/fake/checkout';
 import paid from '../../../kernel/recorded/order-paid.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -222,4 +222,9 @@ export const UnknownViewer: Story = {
     await expect(canvasElement.querySelector('[aria-busy="true"]')).toBeInTheDocument();
     await expect(within(canvasElement).queryByText(m.orders_empty())).toBeNull();
   },
+};
+
+export const SimilarPurchases: Story = {
+  beforeEach: similarPurchases,
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/orders" />,
 };

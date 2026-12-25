@@ -21,6 +21,8 @@ export default {
 
 type Mode =
   | 'saved'
+  | 'list-failed'
+  | 'retained'
   | 'passkey'
   | 'current'
   | 'switching'
@@ -67,10 +69,12 @@ function Page({ mode }: { mode: Mode }) {
       })),
       { id: 'last', account_id: '58b9c810-e071-4d2f-a876-f77005630104', email: null },
     ];
-    let current: (typeof accounts)[number] | null = accounts[0]!;
+    let current: (typeof accounts)[number] | null = mode === 'retained' ? null : accounts[0]!;
     globalThis.fetch = (async (input, init) => {
       if (input === '/signin/passkey/options') return new Response(null, { status: 503 });
-      if (mode === 'saved' && input === '/signin/accounts') {
+      if (mode === 'list-failed' && input === '/signin/accounts' && reads === 1)
+        return new Response(null, { status: 503 });
+      if ((mode === 'saved' || mode === 'retained' || mode === 'list-failed') && input === '/signin/accounts') {
         const { action, target } = JSON.parse(String(init?.body));
         if (action === 'list')
           return Response.json({
@@ -89,7 +93,8 @@ function Page({ mode }: { mode: Mode }) {
         return Response.json({});
       }
       if (input === '/signin/page') {
-        if (mode === 'saved')
+        if (mode === 'saved' || mode === 'retained' || mode === 'list-failed') {
+          reads++;
           return Response.json(
             {
               methods: { password: true, passkey: false },
@@ -100,6 +105,7 @@ function Page({ mode }: { mode: Mode }) {
             },
             { headers: { 'X-Rezics-Account-Chooser': '1' } },
           );
+        }
         reads++;
         if (mode === 'unavailable' || (mode === 'retry' && reads === 1))
           return Response.json({ error: 'unavailable' }, { status: 503 });
@@ -154,6 +160,8 @@ const submit = async (canvas: HTMLElement) => {
   button(canvas, m.auth_login_heading())!.click();
 };
 export const SavedAccounts = { render: () => <Page mode="saved" /> };
+export const NoActiveAccount = { render: () => <Page mode="retained" /> };
+export const SavedAccountsUnavailable = { render: () => <Page mode="list-failed" /> };
 export const ManageSavedAccounts = {
   render: () => <Page mode="saved" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
@@ -169,8 +177,9 @@ export const DifferentAccount = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await waitFor(() => button(canvasElement, m.auth_login_switch_account())?.hasAttribute('aria-expanded'));
     button(canvasElement, m.auth_login_switch_account())!.click();
-    await waitFor(() => button(canvasElement, m.auth_login_add_account()));
-    if (!button(canvasElement, m.auth_login_replace())) throw new Error('Missing replacement option');
+    await waitFor(() => button(canvasElement.ownerDocument.body, m.auth_login_add_account()));
+    if (!button(canvasElement.ownerDocument.body, m.auth_login_replace()))
+      throw new Error('Missing replacement option');
   },
 };
 export const PasskeyOptionsUnavailable = { render: () => <Page mode="passkey" /> };
@@ -191,7 +200,6 @@ export const Pending = {
 export const ChangedViewer = {
   render: () => <Page mode="changed" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    (await waitFor(() => button(canvasElement, m.auth_login_manage()))).click();
     (await waitFor(() => button(canvasElement, m.auth_login_review_session()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_login_viewer_changed()));
     if (canvasElement.textContent?.includes('reader@example.test'))

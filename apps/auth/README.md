@@ -264,9 +264,11 @@ inspection and copying outside the selection button.
 
 Selecting a saved account returns focus to the identity read back from Auth. Warn if a different
 account comes back, even if it was the one active before selection. **Manage** switches the other
-rows to sign-out controls until **Done**. The session check lives there for a known account and
-stays directly available after an uncertain attempt or during replacement. **Use a different account**
-opens credentials directly unless retention is available. Then the visitor chooses replacement or addition.
+rows to sign-out controls until **Done**. Confirm the saved identity before ending its session.
+The session check lives there or appears directly without other accounts. Failed list reads offer a
+fresh review. **Use a different account** shows the affected identity and the effects of replacing or
+retaining it when the browser chooser is available. A full or unreadable list cannot offer retention.
+With no active account, show saved choices first on entry and credentials first after explicit addition.
 
 **Add an account** retains the current login on a trusted browser and starts an empty sign-in
 form. Up to four retained accounts can appear alongside the active account. Selecting one always

@@ -11,7 +11,7 @@ import {
 } from '../../../kernel/fake/entitlements';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { setMappedOrderStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import { setMappedOrderStory, setReceiptMoneyStory, similarPurchases } from '../../../kernel/fake/checkout';
 import { PageStory } from '../../page';
 import recordedReceipt from '../../../kernel/recorded/order-paid.json';
 
@@ -244,4 +244,9 @@ export const MixedAccessRecords: Story = {
     await expect(canvas.getByRole('heading', { name: m.entitlements_hidden_subject() })).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.buyer_history_next() })).toBeVisible();
   },
+};
+
+export const SimilarPurchases: Story = {
+  beforeEach: similarPurchases,
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/entitlements" />,
 };

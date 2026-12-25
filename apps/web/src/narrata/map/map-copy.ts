@@ -7,6 +7,8 @@ export interface NarrataMapLabels {
   readonly drillDown: string;
   readonly empty: string;
   readonly fitView: string;
+  readonly findOnMap: string;
+  readonly noMatches: string;
   readonly findChapter: string;
   readonly noChaptersFound: string;
   readonly mapGestures: string;
@@ -29,6 +31,8 @@ export function narrataMapLabels(locale: string): NarrataMapLabels {
     close: t('Close details', '关闭详情', '關閉詳細資料'),
     drillDown: t('Open detailed map', '打开详细地图', '開啟詳細地圖'),
     empty: t('There are no chapters to show yet.', '暂时没有可显示的章节。', '目前沒有可顯示的章節。'),
+    findOnMap: t('Find on this map', '在此地图上查找', '在此地圖上尋找'),
+    noMatches: t('No matches on this map', '此地图上没有匹配项', '此地圖上沒有符合的項目'),
     findChapter: t('Find a chapter', '查找章节', '尋找章節'),
     noChaptersFound: t('No matching chapters', '没有匹配的章节', '沒有符合的章節'),
     mapGestures: t('Scroll or pinch to zoom · Drag to move', '滚轮或双指缩放 · 拖动平移', '滾輪或雙指縮放・拖曳平移'),

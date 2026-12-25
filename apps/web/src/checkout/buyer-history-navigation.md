@@ -17,7 +17,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   A keyboard purchase that needs recovery announces the outcome before the next control.
   A changed revision requires a fresh review.
 - Orders identifies each payment by its recorded title, settlement and placement time. Purchased access
-  identifies each grant by the disclosed Subject, grant time and current state. Each row opens its own exact
+  identifies each grant by the disclosed Subject, grant time and current state. Both lists use the captured
+  delivery scope from the sale. Where the same title and scope cover different resources on this page, show
+  their compact references as in offer comparison and distinguish the links. Each row opens its own exact
   record. Offers, receipts and access records put disclosed cover credits in Sources after the record.
   Keep the image licence separate from edition terms. Leave cover credits out of history rows.
   Show Previous alone when it leads to the first page. A direct continuation still offers First.

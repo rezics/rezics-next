@@ -63,11 +63,23 @@ export const fixedEditionTerms: ContentEditionTerms = {
 };
 export const mappedEntitlement: BuyerEntitlement = { ...activeEntitlement, contentEdition: fixedEditionTerms };
 
+let purchases: BuyerEntitlement[] | undefined;
+export function setPurchaseHistory(records?: BuyerEntitlement[]) {
+  purchases = records;
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/entitlements(?:\/[^/]+)?$/,
     story: ({ request }) => {
+      if (purchases) {
+        if (!request.headers.has('authorization')) return { status: 401 };
+        const path = new URL(request.url).pathname;
+        if (path === '/v1/entitlements') return { status: 200, entitlements: purchases, next: null };
+        const entitlement = purchases.find((row) => path === '/v1/entitlements/' + row.id);
+        return entitlement ? { status: 200, entitlement } : { status: 404 };
+      }
       reads++;
       if (mode === 'denied') return { status: 404, code: 'not_found' };
       if (mode === 'unavailable' || (mode === 'retry' && reads === 1))
