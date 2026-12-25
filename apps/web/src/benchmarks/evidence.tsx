@@ -1,3 +1,4 @@
+import { cohortKey } from '@rezics/document/benchmarks';
 import { ExportAnswers } from './conversation';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import type {
@@ -91,6 +92,19 @@ export function Identity({ model, labels }: { model: Model; labels: Labels }) {
   );
 }
 
+export function Summary({ item, total }: { item: BenchmarkRanking; total: number }) {
+  return (
+    <span className={help + ' flex flex-wrap gap-x-3 tabular-nums'}>
+      <span className={item.tasks < total ? 'font-medium text-foreground' : undefined}>
+        {m.benchmark_coverage()} {item.tasks} / {total}
+      </span>
+      <span>
+        {m.benchmark_samples()} {number(item.samples)}
+      </span>
+    </span>
+  );
+}
+
 function Output({ text, type }: { text: string; type: BenchmarkDetail['outputType'] }) {
   const [allowed, allow] = useState(false);
   if (type === 'code')
@@ -123,11 +137,25 @@ function Output({ text, type }: { text: string; type: BenchmarkDetail['outputTyp
   );
 }
 
-function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels: Labels }) {
+function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels?: Labels }) {
   const source = catalogueWebUrl(evidence.source);
   return (
     <div className="grid gap-2">
-      <Identity model={evidence} labels={labels} />
+      {labels && <Identity model={evidence} labels={labels} />}
+      {source?.protocol === 'https:' && (
+        <a
+          className={link + ' min-w-0 justify-self-start'}
+          target="_blank"
+          rel="noopener noreferrer"
+          href={source.href}
+        >
+          {m.candidate_source()} ·{' '}
+          <bdi className="min-w-0 wrap-anywhere" dir="ltr">
+            {source.href}
+          </bdi>{' '}
+          ↗
+        </a>
+      )}
       <NativeDisclosure label={m.benchmark_settings()}>
         <div className={row + ' ' + help}>
           <span>
@@ -144,32 +172,43 @@ function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels:
           </span>
         </div>
       </NativeDisclosure>
-      {source?.protocol === 'https:' && (
-        <a className={link} target="_blank" rel="noopener noreferrer" href={source.href}>
-          {m.candidate_source()} · {source.host} ↗
-        </a>
-      )}
     </div>
   );
 }
 
 type EntryProps = { detail: BenchmarkDetail; labels: Labels; send: Send | null; locked: boolean };
 export function Answer({ detail, labels, run, send, locked, side }: EntryProps & { run: BenchmarkRun; side: string }) {
+  const condition = cohortKey(run);
+  const ranking = detail.rankings.find((item) => cohortKey(item) === condition);
   const ratings = detail.tasks[run.task]?.ratings;
   const samples = ratings?.reduce((sum, count) => sum + count, 0) ?? 0;
   const mean = (data: number[]) => data.reduce((total, n, i) => total + (i + 1) * n, 0);
   return (
     <article data-answer-id={run.id} className="grid min-w-0 content-start gap-2 border-t pt-3">
-      <div className={row + ' justify-between'}>
-        <span className="font-semibold tabular-nums">
-          {side} · {detail.metric ?? m.benchmark_score()} {number(run.score, 6)}
-        </span>
-        <time className={help}>{date(run.createdAt)}</time>
-      </div>
-      <div className="min-w-0 rounded-lg bg-muted/60 p-3">
+      <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
+        <h3 className="font-semibold">{side}</h3>
+        <Identity model={run} labels={labels} />
+      </header>
+      <div className="grid min-w-0 gap-1 rounded-lg bg-muted/60 p-3">
         <Output text={run.output} type={detail.outputType} />
+        <div className={row + ' justify-between text-sm tabular-nums'}>
+          <span>
+            {detail.metric ?? m.benchmark_answer_score()} <strong>{number(run.score, 6)}</strong>
+          </span>
+          <time className={help} dateTime={run.createdAt}>
+            {date(run.createdAt)}
+          </time>
+        </div>
       </div>
-      <Provenance evidence={run} labels={labels} />
+      {ranking && (
+        <div className={row + ' text-sm tabular-nums'}>
+          <span>
+            {m.benchmark_overall_score()} <strong>{number(ranking.score, 6)}</strong>
+          </span>
+          <Summary item={ranking} total={detail.taskCount} />
+        </div>
+      )}
+      <Provenance evidence={run} />
       {run.prediction && (
         <>
           <Table>
