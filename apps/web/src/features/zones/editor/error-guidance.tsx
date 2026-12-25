@@ -143,7 +143,7 @@ export function fieldGuidance(issue: FieldIssue, draft: ZoneConfigureInput | und
       });
     if (parts[2] === 'route' && parts.length === 3)
       return result(m.zone_recovery_route({ page: index + 1 }, options), m.zone_editor_route_help({}, options), {
-        id: page.route === '' ? 'zone-pages-heading' : 'zone-route',
+        id: index === 0 ? 'zone-pages-heading' : 'zone-route',
         pageIndex: index,
       });
     if (parts[2] === 'document' && documentPath(page.document, parts.slice(3)))
