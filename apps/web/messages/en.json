@@ -1528,6 +1528,7 @@
   "books_catalogue_kind": "Type",
   "books_catalogue_missing": "This type is not available to browse.",
   "books_catalogue_new_tab": "Opens in a new tab",
+  "books_catalogue_query": "Title or ISBN",
   "books_catalogue_retry": "Reload catalogue choices",
   "books_catalogue_series_hint": "See the books in a series",
   "books_catalogue_shelf": "My shelf for this type",

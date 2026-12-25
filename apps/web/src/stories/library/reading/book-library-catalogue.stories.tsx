@@ -1,5 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
+import { selectBookListReview } from '../../../kernel/fake/a-collection-review';
+import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
+import { bookEditions } from '../../../kernel/fixtures/book-showcase';
+import { PageStory } from '../../page';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { BookListVisit } from '../../book/book-list-visit';
@@ -39,4 +45,44 @@ export const PublicEntry: Story = {
 };
 export const MemberShelfHandoff: Story = {
   render: () => <BookListVisit key={getLocale()} member />,
+};
+
+function prepareComparison() {
+  const releaseRequests = prepareStoryServerRequests();
+  setCopiesStoryMode('none');
+  const release = prepareBookShowcase('isbn-comparison');
+  selectBookListReview('large');
+  return () => {
+    setCopiesStoryMode('many');
+    releaseRequests();
+    selectBookListReview(undefined, false);
+    release();
+  };
+}
+
+export const CompareEditions: Story = {
+  name: 'Choose a printing for my library',
+  render: () => (
+    <PageStory
+      path="/books"
+      visitor="Signed In"
+      credentialMode="session"
+      prepareFixture={prepareComparison}
+      previewNewTabs
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const input = await canvas.findByRole('searchbox', { name: (name) => name.includes(m.books_catalogue_new_tab()) });
+    await userEvent.click(input);
+    await userEvent.paste('ISBN-10: 4-9910000-2-5');
+    await userEvent.keyboard('{Enter}');
+    const rows = await canvas.findAllByRole('button', { name: (name) => name.startsWith(m.changes_current()) });
+    await expect(rows).toHaveLength(2);
+    for (const row of rows) await userEvent.click(row);
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-isbn-edition] dl')).toHaveLength(2));
+    for (const edition of [bookEditions[2]!, bookEditions[3]!]) {
+      const copy = canvasElement.querySelector(`[data-isbn-edition="${edition.id}"] [data-isbn-action="copy"]`);
+      await expect(copy).toHaveAttribute('href', `/${getLocale()}/library/copies?subjectId=${edition.id}`);
+    }
+  },
 };

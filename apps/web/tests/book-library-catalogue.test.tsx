@@ -182,6 +182,9 @@ test('entry resolves exactly three released Types, preserves partial metadata an
   expect(host.querySelector('[data-slot="book-catalogue-personal"] a[href*="type="]')).toBeNull();
 });
 
+const bookForm = () => host.querySelector<HTMLFormElement>('[data-slot="book-catalogue-search"]')!;
+const bookInput = () => bookForm().querySelector<HTMLInputElement>('input[name="q"]')!;
+
 test('Books offers an on-demand contribution only for the current complete empty ISBN result', async () => {
   const normalized = '9780804429573';
   const editions = bookEditions.slice(0, 2).map(({ id, labels }) => ({ id, label: labels.en! }));
@@ -193,15 +196,14 @@ test('Books offers an on-demand contribution only for the current complete empty
   await render(<BookCataloguePage locale="ja" choices={readyChoices} readIsbn={readIsbn} />);
 
   const user = userEvent.setup({ document });
-  const intake = host.querySelector('[data-slot="book-isbn-intake"]')!;
-  const input = intake.querySelector<HTMLInputElement>('input')!;
+  const intake = host.querySelector('[data-slot="book-catalogue"]')!;
+  const input = bookInput();
   const contribution = () => intake.querySelector<HTMLAnchorElement>('a[href*="/catalogue/publication"]');
   const status = () => intake.querySelector('[role="status"]')?.textContent;
   const submit = () => act(async () => user.click(intake.querySelector('button[type="submit"]')!));
   const options = { locale: 'ja' } as const;
   const origin = window.location.href;
 
-  await act(async () => user.click(intake.querySelector('summary')!));
   await act(async () => user.type(input, '0-8044-2957-x'));
   for (let attempt = 0; attempt < 2; attempt++) {
     await submit();
@@ -219,7 +221,7 @@ test('Books offers an on-demand contribution only for the current complete empty
   expect(contribution()).toBeNull();
   await submit();
   expect(contribution()).toBeNull();
-  expect([...intake.querySelectorAll('[data-isbn-edition] a:first-child')].map((link) => link.textContent)).toEqual(
+  expect([...intake.querySelectorAll('[data-isbn-action="edition"]')].map((link) => link.textContent)).toEqual(
     editions.map(({ label }) => label),
   );
   expect(readIsbn.mock.calls.map(([isbn, locale]) => [isbn, locale])).toEqual(
@@ -227,34 +229,34 @@ test('Books offers an on-demand contribution only for the current complete empty
   );
 });
 
-test('closing ISBN lookup retires a late unique match and leaves the number ready to retry', async () => {
+test('editing a submitted ISBN retires a late unique match and keeps the title draft', async () => {
   const response = deferred<Awaited<ReturnType<ReadBookIsbn>>>();
   const read = mock<ReadBookIsbn>(() => response.promise);
   await render(<BookCataloguePage locale="en" choices={readyChoices} readIsbn={read} />);
   const user = userEvent.setup({ document });
-  const intake = host.querySelector('[data-slot="book-isbn-intake"]')!;
-  const toggle = intake.querySelector('summary')!;
-  const input = intake.querySelector<HTMLInputElement>('input')!;
+  const input = bookInput();
   const origin = window.location.href;
+  await act(async () => user.type(input, '0-8044-2957-X{Enter}'));
   await act(async () => {
-    await user.click(toggle);
-    await user.type(input, '0-8044-2957-X{Enter}');
-    await user.click(toggle);
+    await user.clear(input);
+    await user.type(input, '1984');
   });
   expect(read.mock.calls[0]![2].aborted).toBe(true);
   const edition = bookEditions[0]!;
-  await act(async () => response.resolve({
-    state: 'ready',
-    complete: true,
-    editions: [{ id: edition.id, label: edition.labels.en! }],
-  }));
+  await act(async () =>
+    response.resolve({
+      state: 'ready',
+      complete: true,
+      editions: [{ id: edition.id, label: edition.labels.en! }],
+    }),
+  );
   expect(window.location.href).toBe(origin);
-  await act(async () => user.click(toggle));
-  expect(input.value).toBe('0-8044-2957-X');
-  expect(intake.querySelector('form')?.getAttribute('aria-busy')).toBe('false');
+  expect(input.value).toBe('1984');
+  expect(host.querySelector('[data-slot="book-isbn-intake"]')).toBeNull();
 });
 
 test('Books Back rechecks the ISBN and focuses the exact Edition or the withdrawal status', async () => {
+  client.setQueryData(['session'], viewer('A'));
   const [first, second] = bookEditions;
   const chosen = { id: first!.id, label: first!.labels.en! };
   const other = { id: second!.id, label: second!.labels.en! };
@@ -300,7 +302,10 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     path: '/catalogue/publication',
     component: () => <h1>Edition contribution</h1>,
   });
+  const { parseSearch, stringifySearch } = await import('../src/router-search');
   const visit = createRouter({
+    parseSearch,
+    stringifySearch,
     routeTree: parent.addChildren([books, edition, copies, contribution]),
     history: createMemoryHistory({ initialEntries: ['/en/books'] }),
     defaultPendingMs: 0,
@@ -316,7 +321,7 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
   });
   const user = userEvent.setup({ document });
   const intake = () => host.querySelector('[data-slot="book-isbn-intake"]');
-  const input = () => intake()!.querySelector<HTMLInputElement>('input')!;
+  const input = bookInput;
   const row = (editionId: string) => intake()?.querySelector(`[data-isbn-edition="${editionId}"]`);
   const observeReads = (count: number) =>
     expect(reads.map(({ isbn, locale }) => [isbn, locale])).toEqual(
@@ -328,11 +333,10 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
       window.history.back();
       await tick();
     });
-    expect(visit.state.location.publicHref).toBe('/en/books');
-    expect(intake()?.hasAttribute('open')).toBe(true);
+    expect(visit.state.location.publicHref).toBe(`/en/books?isbn=${normalized}`);
     expect(input().value).toBe(normalized);
     expect(intake()?.querySelector('[data-isbn-edition]')).toBeNull();
-    expect(intake()?.querySelector('form')?.getAttribute('aria-busy')).toBe('true');
+    expect(intake()?.getAttribute('aria-busy')).toBe('true');
   };
 
   try {
@@ -346,7 +350,6 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     });
     const initialInput = input();
     await act(async () => {
-      await user.click(intake()!.querySelector('summary')!);
       await user.type(initialInput, '0-8044-2957-X');
       await user.keyboard('{Enter}');
     });
@@ -390,14 +393,14 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     await back();
     observeReads(4);
     await reply([other]);
-    expect(visit.state.location.publicHref).toBe('/en/books');
+    expect(visit.state.location.publicHref).toBe(`/en/books?isbn=${normalized}`);
     expect(intake()?.querySelectorAll('[data-isbn-edition]')).toHaveLength(1);
     expect(row(other.id)?.querySelector('a')?.textContent).toBe(other.label);
     expect(row(chosen.id)).toBeNull();
     expect(intake()?.querySelector(`a[href*="${chosen.id}"]`)).toBeNull();
     expect(document.activeElement).toBe(intake()?.querySelector('[role="status"]'));
 
-    await act(async () => user.click(intake()!.querySelector('button[type="submit"]')!));
+    await act(async () => user.click(bookForm().querySelector('button[type="submit"]')!));
     await reply([]);
     const contribute = intake()!.querySelector('a[href*="/catalogue/publication"]')!;
     await act(async () => user.click(contribute));
@@ -405,7 +408,7 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     await back();
     observeReads(6);
     await reply([other]);
-    expect(visit.state.location.publicHref).toBe('/en/books');
+    expect(visit.state.location.publicHref).toBe(`/en/books?isbn=${normalized}`);
     expect(row(other.id)?.querySelector('a')?.textContent).toBe(other.label);
     expect(intake()?.querySelector('a[href*="/catalogue/publication"]')).toBeNull();
     expect(document.activeElement).toBe(intake()?.querySelector('[role="status"]'));
@@ -416,7 +419,8 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     await act(async () => user.clear(input()));
     await reply([current, other]);
     expect(input().value).toBe('');
-    expect(intake()?.querySelector('[data-isbn-edition]')).toBeNull();
+    expect(intake()).toBeNull();
+    await act(async () => user.click(bookForm().querySelector('button[type="submit"]')!));
     expect(visit.state.location.publicHref).toBe('/en/books');
   } finally {
     await act(async () => root.render(null));

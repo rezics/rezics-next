@@ -1528,6 +1528,7 @@
   "books_catalogue_kind": "Tipo",
   "books_catalogue_missing": "Este tipo no está disponible para explorar.",
   "books_catalogue_new_tab": "Se abre en otra pestaña",
+  "books_catalogue_query": "Título o ISBN",
   "books_catalogue_retry": "Recargar opciones del catálogo",
   "books_catalogue_series_hint": "Ver los libros de una serie",
   "books_catalogue_shelf": "Mi estantería de este tipo",

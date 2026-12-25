@@ -1528,6 +1528,7 @@
   "books_catalogue_kind": "유형",
   "books_catalogue_missing": "이 유형은 둘러볼 수 없습니다.",
   "books_catalogue_new_tab": "새 탭에서 열림",
+  "books_catalogue_query": "제목 또는 ISBN",
   "books_catalogue_retry": "카탈로그 선택지 새로고침",
   "books_catalogue_series_hint": "시리즈에 속한 책 보기",
   "books_catalogue_shelf": "이 유형의 내 책장",
