@@ -174,7 +174,14 @@ async function mounted(kind: 'page' | 'occurrence' = 'page', id = 'alpha') {
           {kind === 'page' ? (
             <CollectionPage {...props} />
           ) : (
-            <CollectionAddMembers collectionId={props.page.id} onAdded={onAdded} onClose={onClose} />
+            <CollectionAddMembers
+              collectionId={props.page.id}
+              title={props.page.title}
+              visibility="private"
+              onReview={async () => 'private'}
+              onAdded={onAdded}
+              onClose={onClose}
+            />
           )}
         </RouterContextProvider>
       </LibraryQueryProvider>

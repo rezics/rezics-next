@@ -114,7 +114,7 @@ const shelves = new Map<string, Shelf>([
   [packed.id, packed],
 ]);
 const follows = new Map<string, Follow>();
-const replay = new Map<string, { status: number; body: unknown }>();
+const replay = new Map<string, Response>();
 let uncertainNoteMember: string | null = null;
 
 type Call = {
@@ -159,8 +159,10 @@ function collectionView(item: Shelf, full: boolean) {
   const { members: _members, ...value } = item;
   return full ? value : { ...value, curator: undefined };
 }
-function remember(key: string | null, status: number, body: unknown) {
-  if (key) replay.set(key, { status, body });
+function remember(key: string | null, status: number, body: unknown, revision?: number) {
+  const response = json(body, status, status >= 400);
+  if (revision !== undefined) response.headers.set('Library-Collection-Revision', String(revision));
+  if (key) replay.set(key, response.clone());
   for (let index = calls.length - 1; index >= 0; index -= 1) {
     const call = calls[index]!;
     if (call.key === key && call.status === undefined) {
@@ -169,7 +171,7 @@ function remember(key: string | null, status: number, body: unknown) {
       break;
     }
   }
-  return json(body, status, status >= 400);
+  return response;
 }
 
 const fake = Bun.serve({
@@ -190,6 +192,30 @@ const fake = Bun.serve({
         body = raw;
       }
     }
+    if (url.pathname === '/v1/viewerActions' && request.method === 'POST') {
+      const who = website.actor(request);
+      const { resources } = body as { resources: { id: string; type: string }[] };
+      return json({
+        resources: resources.map((resource) => ({
+          ...resource,
+          viewerActions:
+            who && shelves.get(resource.id)?.curatorAccountId === who
+              ? [
+                  {
+                    action: 'collection:update',
+                    operations: [
+                      'collection.update',
+                      'collection_member.update',
+                      'collection_member.move',
+                      'collection_member.delete',
+                    ],
+                  },
+                  { action: 'collection:delete', operations: ['collection.delete'] },
+                ]
+              : [],
+        })),
+      });
+    }
     const header = request.headers.get('idempotency-key');
     let key: string | null = null;
     if (header !== null) {
@@ -209,8 +235,7 @@ const fake = Bun.serve({
       view: url.searchParams.get('view'),
     });
     if (key && replay.has(key) && request.method !== 'GET') {
-      const saved = replay.get(key)!;
-      return json(saved.body, saved.status, saved.status >= 400);
+      return replay.get(key)!.clone();
     }
     const who = website.actor(request) ?? null;
     const full = url.searchParams.get('view') === 'FULL';
@@ -347,6 +372,7 @@ const fake = Bun.serve({
       return remember(key, 204, null);
     }
     if (memberMatch && url.pathname.endsWith(':move') && request.method === 'POST') {
+      if (request.headers.get('if-match') !== `"${item.revision}"`) return remember(key, 409, problem(409, 'conflict'));
       const memberId = memberMatch[2]!;
       const after = (body as { after?: unknown })?.after;
       const index = item.members.findIndex((entry) => entry.id === memberId);
@@ -359,16 +385,23 @@ const fake = Bun.serve({
         if (afterIndex < 0) return remember(key, 404, problem(404, 'not_found'));
         item.members.splice(afterIndex + 1, 0, moved!);
       }
-      return remember(key, 200, {
-        member: {
-          id: moved!.id,
-          subjectId: moved!.subjectId,
-          note: moved!.note,
-          addedAt: moved!.addedAt,
+      item.revision++;
+      return remember(
+        key,
+        200,
+        {
+          member: {
+            id: moved!.id,
+            subjectId: moved!.subjectId,
+            note: moved!.note,
+            addedAt: moved!.addedAt,
+          },
         },
-      });
+        item.revision,
+      );
     }
     if (memberMatch && request.method === 'PATCH') {
+      if (request.headers.get('if-match') !== `"${item.revision}"`) return remember(key, 409, problem(409, 'conflict'));
       const current = item.members.find((entry) => entry.id === memberMatch[2]);
       if (!current) return remember(key, 404, problem(404, 'not_found'));
       const note = (body as { note?: unknown })?.note;
@@ -395,7 +428,11 @@ const fake = Bun.serve({
       if (index < 0) return remember(key, 404, problem(404, 'not_found'));
       item.members.splice(index, 1);
       item.memberCount = Math.max(0, item.memberCount - 1);
-      return remember(key, 204, null);
+      const response = remember(key, 204, null);
+      response.headers.set('Library-Collection-Member-Deletion-Id', randomUUID());
+      response.headers.set('Library-Collection-Member-Deletion-Revision', String(++item.revision));
+      if (key) replay.set(key, response.clone());
+      return response;
     }
     if (item.memberCount >= 5000 && membersId && request.method === 'POST')
       return remember(key, 409, problem(409, 'collection_full'));
@@ -761,10 +798,13 @@ test(
     try {
       const page = scripted.page;
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      calls.length = 0;
       await memberRow(page, 'Gamma story').getByRole('button', { name: 'Move up' }).click();
-      let order = await mainText(page);
+      const order = await mainText(page);
       expect(order.indexOf('Alpha story')).toBeLessThan(order.indexOf('Gamma story'));
       expect(order.indexOf('Gamma story')).toBeLessThan(order.indexOf('Beta story'));
+      expect(writes()).toHaveLength(0);
+      await page.getByRole('button', { name: 'Save collection' }).click();
       expect(await moved(gamma.id)).toMatchObject({
         method: 'POST',
         path: `/v1/collections/${shelf.id}/members/${gamma.id}:move`,
@@ -772,26 +812,12 @@ test(
         authorization: `Bearer ${scripted.access}`,
       });
       expect((await moved(gamma.id)).key).toMatch(uuid);
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
       expect(shelf.members.map((item) => item.id)).toEqual([alpha.id, gamma.id, beta.id]);
-
+      const noteBasis = shelf.revision;
       calls.length = 0;
-      await memberRow(page, 'Alpha story').getByRole('button', { name: 'Move down' }).click();
-      order = await mainText(page);
-      expect(order.indexOf('Gamma story')).toBeLessThan(order.indexOf('Alpha story'));
-      expect(order.indexOf('Alpha story')).toBeLessThan(order.indexOf('Beta story'));
-      expect(await moved(alpha.id)).toMatchObject({
-        path: `/v1/collections/${shelf.id}/members/${alpha.id}:move`,
-        body: { after: gamma.id },
-      });
-
-      calls.length = 0;
-      await memberRow(page, 'Beta story').getByRole('button', { name: 'Move to top' }).click();
-      order = await mainText(page);
-      expect(order.indexOf('Beta story')).toBeLessThan(order.indexOf('Gamma story'));
-      expect((await moved(beta.id)).body).toEqual({ after: null });
-      expect(shelf.members.map((item) => item.id)).toEqual([beta.id, gamma.id, alpha.id]);
-
-      calls.length = 0;
+      await memberRow(page, 'Beta story').getByRole('button', { name: 'Move up' }).click();
+      await memberRow(page, 'Beta story').getByRole('button', { name: 'Move up' }).click();
       const betaRow = memberRow(page, 'Beta story');
       const gammaRow = memberRow(page, 'Gamma story');
       await betaRow.locator('[data-collection-note-editor] summary').click();
@@ -810,10 +836,11 @@ test(
       await betaRow.locator(`[data-collection-note-saved="${beta.id}"]`).waitFor();
       await page.locator('main').getByRole('alert').waitFor();
       expect(await gammaRow.locator(`[data-collection-note-saved="${gamma.id}"]`).count()).toBe(0);
-      expect(await saveCollection.isEnabled()).toBe(true);
+      const retry = page.getByRole('button', { name: 'Retry the original change' });
+      await retry.waitFor();
       const uncertainKey = gammaNoteCalls()[0]!.key;
       expect(uncertainKey).toMatch(uuid);
-      await saveCollection.click();
+      await retry.click();
       await page.locator('[data-collection-save]').waitFor({ state: 'detached' });
       expect(gammaNoteCalls()).toHaveLength(2);
       expect(gammaNoteCalls().map((call) => call.key)).toEqual([uncertainKey, uncertainKey]);
@@ -827,21 +854,23 @@ test(
       });
       expect(shelf.members.find((member) => member.id === gamma.id)?.note).toBe('A second margin thought');
       expect(shelf.members.find((member) => member.id === alpha.id)?.note).toBeNull();
-      expect(shelf.members.map((member) => member.id)).toEqual([beta.id, gamma.id, alpha.id]);
+      expect(shelf.members.map((member) => member.id)).toEqual([beta.id, alpha.id, gamma.id]);
       expect(
         calls.find((call) => call.method === 'PATCH' && call.path === `/v1/collections/${shelf.id}`)?.body,
       ).toMatchObject({
-        revision: 1,
+        revision: noteBasis,
       });
-      await memberRow(page, 'Beta story').locator('p', { hasText: 'A margin thought' }).waitFor();
+      await page.locator(`[data-collection-member-id="${beta.id}"]`).getByText('A margin thought').waitFor();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
 
       calls.length = 0;
       const row = memberRow(page, 'Alpha story');
-      expect(await row.getByRole('button', { name: 'Remove member' }).isDisabled()).toBe(true);
-      await row.getByRole('checkbox', { name: 'Remove this member' }).check();
       await row.getByRole('button', { name: 'Remove member' }).click();
+      await page.getByRole('button', { name: 'Save collection' }).click();
+      expect(writes()).toHaveLength(0);
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Save collection' }).click();
       expect((await removed(alpha.id)).key).toMatch(uuid);
-      await row.waitFor({ state: 'detached' });
+      await page.locator('[data-collection-save]').waitFor({ state: 'detached' });
       expect(await mainText(page)).not.toContain('Alpha story');
       expect(shelf.members.map((item) => item.id)).toEqual([beta.id, gamma.id]);
     } finally {
@@ -855,39 +884,18 @@ test(
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
       const source = page.locator(`[data-member="${gamma.id}"] [data-drag-handle]`);
       const target = page.locator(`[data-member="${alpha.id}"]`);
-      await page.evaluate(() => {
-        const w = window as Window & { __collectionDragTrace?: string[] };
-        w.__collectionDragTrace = [];
-        for (const type of ['pointerdown', 'pointerup', 'dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
-          document.addEventListener(
-            type,
-            (event) => {
-              const element = event.target instanceof Element ? event.target : null;
-              const drag = event instanceof DragEvent ? event : null;
-              w.__collectionDragTrace?.push(
-                `${type}:${element?.closest('[data-member]')?.getAttribute('data-member') ?? element?.tagName ?? ''}:${drag?.dataTransfer?.getData('text/plain') ?? ''}:${drag?.clientX ?? ''},${drag?.clientY ?? ''}`,
-              );
-            },
-            true,
-          );
-        }
-      });
+      calls.length = 0;
       await source.dragTo(target);
-      const dragged = await moved(gamma.id).catch(async (error: Error) => {
-        const trace = await page.evaluate(
-          () => (window as Window & { __collectionDragTrace?: string[] }).__collectionDragTrace,
-        );
-        const draggable = await source.getAttribute('draggable');
-        throw new Error(`${error.message}; drag trace ${JSON.stringify({ draggable, trace, calls })}`, {
-          cause: error,
-        });
-      });
+      expect(writes()).toHaveLength(0);
+      await page.getByRole('button', { name: 'Save collection' }).click();
+      const dragged = await moved(gamma.id);
       expect(dragged).toMatchObject({
         method: 'POST',
         path: `/v1/collections/${shelf.id}/members/${gamma.id}:move`,
         body: { after: null },
       });
       expect(dragged.key).toMatch(uuid);
+      await page.locator('[data-collection-save]').waitFor({ state: 'detached' });
       const order = await mainText(page);
       expect(order.indexOf('Gamma story')).toBeLessThan(order.indexOf('Alpha story'));
       expect(order.indexOf('Alpha story')).toBeLessThan(order.indexOf('Beta story'));

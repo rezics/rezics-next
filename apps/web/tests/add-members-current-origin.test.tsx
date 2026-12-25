@@ -159,7 +159,15 @@ async function mountForm() {
         <StrictMode>
           <QueryClientProvider client={client}>
             <Suspense fallback={null}>
-              {visible ? <CollectionAddMembers collectionId={collectionId} {...handlers} /> : null}
+              {visible ? (
+                <CollectionAddMembers
+                  collectionId={collectionId}
+                  title="Summer reading"
+                  visibility="public"
+                  onReview={async () => 'public'}
+                  {...handlers}
+                />
+              ) : null}
               <CommitGate suspend={suspend} />
             </Suspense>
           </QueryClientProvider>
@@ -555,8 +563,15 @@ test('Accepted recovery reloads only; a healthy repeated subject and deliberate 
     expect(page.calls[3]!.data.note).toBe('Deliberate correction');
     expect(page.calls[3]!.data.idempotencyKey).not.toBe(page.calls[2]!.data.idempotencyKey);
     await page.settle(3, { ok: false, reason: 'conflict' });
-    expect(page.host.querySelector('[role="alert"]')!.textContent).toBe(page.m.library_collection_conflict());
+    expect(page.host.querySelector('[role="alert"]')!.textContent).toBe(page.m.collection_save_conflict_help());
     await page.changeNote('Correct again');
+    await page.submit();
+    expect(page.calls).toHaveLength(4);
+    await act(async () => {
+      [...page.host.querySelectorAll('button')]
+        .find((button) => button.textContent === page.m.collection_save_review_current())!
+        .click();
+    });
     await page.submit();
     expect(page.calls[4]!.data).toMatchObject({ subjectId: subjects[1]!.id, note: 'Correct again' });
     expect(page.calls[4]!.data.idempotencyKey).not.toBe(page.calls[3]!.data.idempotencyKey);

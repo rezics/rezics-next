@@ -617,6 +617,7 @@ async function writeStory(request: Request) {
   const match = /\/members\/([^/:]+)(?::(?:move|restore)|\/\$(?:move|restore))?$/.exec(path);
   let response: KernelRecording;
   if (mode === 'distance' && request.method === 'POST' && !match) {
+    if (body.expectedVisibility !== editedCollection.visibility) return { status: 409, code: 'conflict' };
     const book = members.find((row) => row.subjectId === body.subjectId);
     if (!book) return { status: 400, code: 'invalid_request' };
     const row = { ...clone(book), id: crypto.randomUUID(), note: typeof body.note === 'string' ? body.note : null };
@@ -686,9 +687,10 @@ async function writeStory(request: Request) {
           'Library-Collection-Member-Deletion-Revision': String(editedCollection.revision),
         },
       };
+    } else if (request.headers.get('if-match') !== `"${editedCollection.revision}"`) {
+      return { status: 409, code: 'conflict' };
     } else if (request.method === 'PATCH') {
       member.note = typeof body.note === 'string' ? body.note : null;
-      editedCollection.revision += 1;
       response = { status: 200, member: clone(member) };
     } else {
       const rest = editedMembers.filter((value) => value.id !== member.id);
@@ -702,7 +704,11 @@ async function writeStory(request: Request) {
       rest.splice(index, 0, member);
       editedMembers = rest;
       editedCollection.revision += 1;
-      response = { status: 200, member: clone(member) };
+      response = {
+        status: 200,
+        member: clone(member),
+        headers: { 'Library-Collection-Revision': String(editedCollection.revision) },
+      };
     }
   }
   receipts.set(key, clone(response));

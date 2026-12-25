@@ -107,6 +107,7 @@ async function mounted() {
   });
   await router.load();
   let collectionId = 'alpha';
+  let visibility: 'private' | 'public' = 'private';
   let visible = true;
   let closes = 0;
   const reloads: ReturnType<typeof deferred<void>>[] = [];
@@ -184,6 +185,12 @@ async function mounted() {
               {visible ? (
                 <CollectionAddMembers
                   collectionId={collectionId}
+                  title="Night crossings"
+                  visibility={visibility}
+                  onReview={async () => {
+                    visibility = 'public';
+                    return visibility;
+                  }}
                   onAdded={() => {
                     const reload = deferred<void>();
                     reloads.push(reload);
@@ -212,7 +219,8 @@ async function mounted() {
   };
   const form = () => host.querySelector('form')!;
   const submit = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-  const cancel = () => host.querySelector<HTMLButtonElement>('button[type="button"]')!;
+  const cancel = () =>
+    [...host.querySelectorAll('button')].find((button) => button.textContent === m.library_collection_cancel())!;
   const input = () => host.querySelector<HTMLInputElement>('[role="combobox"]')!;
   const note = () => host.querySelector<HTMLTextAreaElement>('textarea')!;
   const choose = async (query = 'Original') => {
@@ -250,6 +258,14 @@ async function mounted() {
     note,
     choose,
     changeNote,
+    review: async () => {
+      await settle(() =>
+        [...host.querySelectorAll('button')]
+          .find((button) => button.textContent === m.collection_save_review_current())!
+          .click(),
+      );
+      await render();
+    },
     admit,
     withdraw: () =>
       settle(() => {
@@ -349,6 +365,7 @@ test('actual selected subject, note, error and footer preserve full text and cor
     expect(ui.calls[0]!.data).toEqual({
       collectionId: 'alpha',
       subjectId: subject.id,
+      expectedVisibility: 'private',
       note: exactNote,
       idempotencyKey: expect.any(String),
     });
@@ -359,7 +376,7 @@ test('actual selected subject, note, error and footer preserve full text and cor
     expect(native.headers.get('authorization')).toBe('Bearer native-test');
     expect(native.headers.get('idempotency-key')).toBe(JSON.stringify(ui.calls[0]!.data.idempotencyKey));
     expect(native.headers.get('X-CSRF-Token')).toBe(csrfOne);
-    expect(await native.json()).toEqual({ subjectId: subject.id, note: exactNote });
+    expect(await native.json()).toEqual({ subjectId: subject.id, expectedVisibility: 'private', note: exactNote });
     expect(ui.submit().getAttribute('aria-busy')).toBe('true');
     expect(ui.input().disabled && note.disabled && ui.cancel().disabled).toBe(true);
     await ui.outcome(0, { ok: false, reason: 'full' });
@@ -373,7 +390,12 @@ test('actual selected subject, note, error and footer preserve full text and cor
     expect(ui.calls[1]!.data.note).toBe('Corrected note 0');
     expect(ui.calls[1]!.data.idempotencyKey).not.toBe(ui.calls[0]!.data.idempotencyKey);
     await ui.outcome(1, { ok: false, reason: 'conflict' });
-    expect(ui.host.querySelector('[role="alert"]')!.textContent).toBe(m.library_collection_conflict());
+    expect(ui.host.querySelector('[role="alert"]')!.textContent).toBe(m.collection_save_conflict_help());
+    expect(ui.submit()).toBeNull();
+    await ui.review();
+    expect(ui.note().value).toBe('Corrected note 0');
+    expect(ui.form().textContent).toContain(m.collection_sharing_notes());
+    expect(ui.calls).toHaveLength(2);
     await ui.choose('Corrected');
     expect(ui.note().value).toBe('');
     expect(ui.form().hasAttribute('aria-describedby')).toBe(false);
@@ -382,6 +404,7 @@ test('actual selected subject, note, error and footer preserve full text and cor
     expect(ui.calls[2]!.data).toMatchObject({
       collectionId: 'alpha',
       subjectId: replacementSubject.id,
+      expectedVisibility: 'public',
       note: 'Corrected note 1',
     });
     expect(ui.calls[2]!.data.idempotencyKey).not.toBe(ui.calls[1]!.data.idempotencyKey);
@@ -393,8 +416,8 @@ test('actual selected subject, note, error and footer preserve full text and cor
     expect(ui.reloads).toHaveLength(0);
     await settle(() => ui.cancel().click());
     expect(ui.closes).toBe(1);
-    await ui.click();
-    expect(ui.calls).toHaveLength(2);
+    await settle(() => ui.form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+    expect(ui.calls).toHaveLength(3);
   });
 });
 

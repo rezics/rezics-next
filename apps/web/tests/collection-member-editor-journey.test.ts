@@ -101,7 +101,9 @@ async function note(memberId: string) {
   const details = row(memberId).querySelector<HTMLDetailsElement>('[data-collection-note-editor]')!;
   if (!details.open) await click(details.querySelector('summary')!);
   const field = details.querySelector('textarea')!;
-  expect(field.getAttribute('aria-label')).toBe(m.library_member_note() + ': ' + original.subject.label.value);
+  expect(field.getAttribute('aria-label')).toBe(
+    m.library_member_note() + ': ' + row(memberId).getAttribute('aria-label'),
+  );
   return field;
 }
 async function save() {
@@ -134,8 +136,8 @@ function native(members: Member[]) {
   const writes: Write[] = [];
   const actions: unknown[] = [];
   const unexpected: string[] = [];
-  const receipts = new Map<string, Member>();
-  const faults = { loseNextReceipt: false, failNextRead: false, staleCursor: false };
+  const receipts = new Map<string, Response>();
+  const faults = { publishBeforeNote: false, loseNextReceipt: false, failNextRead: false, staleCursor: false };
   const unavailable = () => Response.json({ code: 'temporarily_unavailable' }, { status: 503 });
   const transport = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input instanceof Request ? input : new URL(String(input), window.location.href), init);
@@ -210,29 +212,41 @@ function native(members: Member[]) {
       return Response.json({ collection: parent });
     }
     if (path === list && method === 'POST') {
+      if (body.expectedVisibility !== parent.visibility) return Response.json({ code: 'conflict' }, { status: 409 });
       const member = { ...original, note: body.note as string };
       members.push(member);
       parent.memberCount++;
       parent.revision++;
       return Response.json({ member }, { status: 201 });
     }
-    if (key && receipts.has(key)) return Response.json({ member: receipts.get(key) });
+    if (key && receipts.has(key)) return receipts.get(key)!.clone();
     const move = method === 'POST' && path.endsWith(':move');
     const index = members.findIndex((member) => path === list + '/' + member.id + (move ? ':move' : ''));
     if (key && index >= 0 && (method === 'PATCH' || move)) {
+      if (faults.publishBeforeNote && method === 'PATCH') {
+        faults.publishBeforeNote = false;
+        parent.visibility = 'public';
+        parent.revision++;
+      }
+      if (headers.get('if-match') !== `"${parent.revision}"`)
+        return Response.json({ code: 'conflict' }, { status: 409 });
       const member = members[index]!;
       if (move) {
         members.splice(index, 1);
         if (body.after === null) members.unshift(member);
         else members.push(member);
+        parent.revision++;
       } else member.note = body.note as string;
-      parent.revision++;
-      receipts.set(key, { ...member });
+      const response = Response.json(
+        { member },
+        move ? { headers: { 'Library-Collection-Revision': String(parent.revision) } } : {},
+      );
+      receipts.set(key, response.clone());
       if (faults.loseNextReceipt) {
         faults.loseNextReceipt = false;
         return unavailable();
       }
-      return Response.json({ member });
+      return response;
     }
     unexpected.push(method + ' ' + path);
     return Response.json({}, { status: 404 });
@@ -318,7 +332,7 @@ test('An admitted curator can add a book, preserve a conflicted note and recover
   expect(writes[0]).toMatchObject({
     path: list,
     method: 'POST',
-    body: { subjectId: original.subjectId, note: 'Initial note' },
+    body: { subjectId: original.subjectId, expectedVisibility: 'private', note: 'Initial note' },
     authorization: 'Bearer recorded-story-token',
   });
 
@@ -395,6 +409,31 @@ test('An admitted curator can add a book, preserve a conflicted note and recover
   expect(writes).toHaveLength(5);
   expect(host.textContent).not.toContain('Saved note');
   expect(host.textContent).not.toContain(parent.title);
+});
+
+test('Publishing between the parent save and a private note stops the note until the curator reviews the audience', async () => {
+  const { writes, members, faults, parent } = await visit(
+    [recorded.members[1]!, { ...original }, { ...duplicate }],
+    true,
+  );
+  await edit();
+  const text = 'Private notes for the second reading';
+  await fill(await note(duplicate.id), text);
+  faults.publishBeforeNote = true;
+  await save();
+  await until(() => !!button(m.collection_save_review_current()));
+  expect(parent.visibility).toBe('public');
+  expect(members[2]!.note).toBe(duplicate.note);
+  await click(button(m.collection_save_review_current())!);
+  expect((await note(duplicate.id)).value).toBe(text);
+  expect(writes).toHaveLength(2);
+  expect(host.querySelector('[data-collection-save]')!.textContent).toContain('Public → Private');
+  await save();
+  await until(() => !editor() && !!occurrence(duplicate.id)?.textContent?.includes(text));
+  expect(writes[2]!.body.visibility).toBe('private');
+  expect(parent.visibility).toBe('private');
+  expect(members[1]!.note).toBe(original.note);
+  expect(members[2]!.note).toBe(text);
 });
 
 test('A later-page move addresses one occurrence, retries the same command, then reads only the requested page or one stale-cursor restart', async () => {

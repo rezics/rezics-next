@@ -15,6 +15,7 @@ const destinationClass = 'ui-control-lg rounded-md w-full min-w-0 justify-start 
 export function CollectionAuthoringWorkspace({
   editing,
   title,
+  shared,
   memberCanvas,
   metadata,
   review,
@@ -26,6 +27,7 @@ export function CollectionAuthoringWorkspace({
 }: {
   editing: boolean;
   title: string;
+  shared: boolean;
   memberCanvas: ReactNode;
   metadata?: ReactNode;
   review?: ReactNode;
@@ -144,9 +146,11 @@ export function CollectionAuthoringWorkspace({
       {review ? (
         <div className="min-w-0 [&_summary]:scroll-mt-24" data-collection-recovery-review-slot>
           {review}
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground" data-collection-save-help>
-            {m.collection_workbench_save_help()}
-          </p>
+          {shared && (
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground" data-collection-save-help>
+              {m.collection_workbench_save_help()}
+            </p>
+          )}
         </div>
       ) : null}
       {saveActions ? (
