@@ -77,6 +77,11 @@ also requires comparison before sending. Never replace the sealed comparison for
 Use the same private occurrence query for accepted readback and later reads so older responses cannot
 replace a newer revision.
 
+After a settled correction, offer a fresh timeline visit for the accepted finish month. A year without
+a month belongs in unallocated finishes. Sessions without a completed finish return to all time.
+Keep the original History return and its snapshot separate. Restarting an expired selection drops the
+old snapshot and cursor but can focus the same session if it still appears on the new first page.
+
 ## Journal departure
 
 Decision: register the journal in the existing Progress departure decision; a pending save offers Stay, while an

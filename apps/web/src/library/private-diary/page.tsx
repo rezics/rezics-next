@@ -464,6 +464,7 @@ export function PrivateDiaryPage({
                   search={{
                     year: address.year?.toString(),
                     month: address.month?.toString(),
+                    focus: address.focus,
                     returnTo: currentReturn,
                   }}
                 >

@@ -261,6 +261,14 @@ export const ConflictingRevision: Story = {
   ),
   name: 'Journal · compare after a revision conflict',
 };
+export const ConflictRefreshUnavailable: Story = {
+  ...diaryRoute(
+    'conflict-retry',
+    occurrencePath,
+    'Save a change, then cancel the conflicted draft. The first read fails. Read the current journal to recover the other device’s revision before starting a new correction.',
+  ),
+  name: 'Journal · recover a newer revision after discarding a draft',
+};
 export const HistoryUnavailable: Story = {
   ...diaryRoute(
     'unavailable',

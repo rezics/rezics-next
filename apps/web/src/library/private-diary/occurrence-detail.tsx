@@ -30,6 +30,7 @@ import {
   type ReactNode,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { diaryPeriodTitle } from './reading-period';
 import { useOperation } from '../application';
 import { useSession } from '../application';
 import type { ProgressSessionView } from '../progress-reads';
@@ -224,6 +225,7 @@ function OccurrenceControls({
   );
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
+  const listAllowed = useOperation('progress_session.list');
   const readAllowed = useOperation('progress_session.read');
   const journalReadAllowed = useOperation('progress_session_journal.read');
   const journalUpdateAllowed = useOperation('progress_session_journal.update');
@@ -262,6 +264,10 @@ function OccurrenceControls({
     },
   });
   const journal = currentJournal(query.data, session.id, currentViewer, csrfToken);
+  // A journal correction invalidates the old reported-period snapshot. Offer a new first page
+  // separately from the original return, which still identifies its exact period and cursor.
+  const finish = session.state === 'completed' ? journal?.finishDate : null;
+  const savedPeriod = finish ? { year: finish.year, month: finish.month ?? ('unallocated' as const) } : {};
   const retainedCommand = custody.command;
   const retained =
     retainedCommand &&
@@ -914,9 +920,21 @@ function OccurrenceControls({
             </div>
           ) : null}
           {journalNotice === 'saved' ? (
-            <p role="status">
-              {m.library_journal_saved()} {hasJournalDraft(draft) ? m.library_journal_saved_with_draft() : null}
-            </p>
+            <div className="space-y-2">
+              <p role="status">
+                {m.library_journal_saved()} {hasJournalDraft(draft) ? m.library_journal_saved_with_draft() : null}
+              </p>
+              {listAllowed && !hasJournalDraft(draft) ? (
+                <Link
+                  className="ui-touch-target inline-flex items-center font-medium text-primary underline underline-offset-4"
+                  to="/library/history"
+                  preload={false}
+                  search={diaryRouteSearch({ ...savedPeriod, focus: session.id, returnTo: address?.returnTo })}
+                >
+                  {m.library_diary_heading()} · {diaryPeriodTitle(savedPeriod)}
+                </Link>
+              ) : null}
+            </div>
           ) : null}
           {needsComparison ? (
             <div className="space-y-3 rounded-md border p-3">
