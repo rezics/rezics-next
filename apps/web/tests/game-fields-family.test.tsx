@@ -696,7 +696,11 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
     expect(oldCommands).toHaveLength(1);
     const frozenOld = structuredClone(oldCommands[0]);
     await render(profile(false), '');
-    await waitFor(() => expect(within(host).getByRole('status').textContent).toBe(m.relation_sign_in()));
+    await waitFor(() =>
+      expect(within(host).getByRole('link', { name: m.game_profile_facts() }).getAttribute('href')).toContain(
+        '/auth/sign-in?return_to=',
+      ),
+    );
     const callsAtRetirement = structuredClone(retiring.calls);
     await act(async () => {
       late.resolve({

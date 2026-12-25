@@ -123,7 +123,7 @@ export const PublicGameRoute: Story = {
     const canvas = within(canvasElement);
     const heading = await canvas.findByRole('heading', { name: game.label, level: 1 });
     await expect(heading).toBeVisible();
-    const link = await within(heading.closest('article')!).findByRole('link', { name: m.account_sign_in() });
+    const link = await within(heading.closest('article')!).findByRole('link', { name: m.game_profile_facts() });
     await expect(new URL(link.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
       `${subjectHref(game, getLocale()).href}/game`,
     );

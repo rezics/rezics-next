@@ -10,7 +10,10 @@ import type { StatementScenario } from '../../../kernel/fake/catalogue-statement
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
-import { pagePaths, PatternStory } from '../../page';
+import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
+import { book, bookSubjectMap } from '../../../kernel/fixtures/book-showcase';
+import { subjectHref } from '../../../subject/subject-href';
+import { PageStory, pagePaths, PatternStory } from '../../page';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { identifiersProfileFixture, identifiersCitation } from '../../../kernel/fake/catalogue-identifiers-profile';
 
@@ -107,6 +110,35 @@ async function submitFields(canvasElement: HTMLElement) {
   return canvas;
 }
 export const Current: Story = {};
+
+function publishedDatePath() {
+  const locale = getLocale();
+  const label = pickText(bookSubjectMap.get(book.id)!.labels, locale).text;
+  return `${subjectHref({ id: book.id, label }, locale).href}/edit`;
+}
+export const FindAPublishedDate: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareSessionOnEntry
+      prepareFixture={prepareBookShowcase}
+      path={publishedDatePath()}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const property = 'schema:datePublished';
+    const label = pickText(definitions.release.properties[property].labels, getLocale()).text;
+    const row = within(await within(canvasElement).findByRole('region', { name: label }));
+    const action = row.getByRole('link', { name: m.facts_edit_field() });
+    const entry = new URL(action.getAttribute('href')!, 'https://rezics.invalid');
+    expect(entry.pathname).toBe('/auth/sign-in');
+    const returnTo = new URL(entry.searchParams.get('return_to')!, entry);
+    expect(returnTo.pathname).toBe(new URL(publishedDatePath(), entry).pathname);
+    expect(returnTo.searchParams.get('property')).toBe(property);
+    expect(returnTo.searchParams.get('statement')).toBe(bookSubjectMap.get(book.id)!.statements[property]![0]!.id);
+    expect(row.queryByRole('textbox')).toBeNull();
+  },
+};
 export const AdditionalLanguage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -122,7 +154,9 @@ export const AdditionalLanguage: Story = {
     await userEvent.click(language.getByRole('button', { name: m.facts_compare() }));
     const review = within(canvas.getByRole('region', { name: m.facts_review_title() }));
     await expect(review.getByRole('region', { name: m.facts_review_current() })).toHaveTextContent('fr');
-    await expect(review.getByRole('region', { name: m.facts_addition() })).toHaveTextContent('https://example.org/editions/de');
+    await expect(review.getByRole('region', { name: m.facts_addition() })).toHaveTextContent(
+      'https://example.org/editions/de',
+    );
     await expect(review.getByRole('heading', { name: label, level: 3 })).toHaveFocus();
   },
 };
@@ -216,7 +250,9 @@ export const Conflict: Story = {
     open.focus();
     await userEvent.keyboard('{Enter}');
     const dateField = within(canvas.getByRole('region', { name: date }));
-    await expect(dateField.getByText(m.facts_private(), { exact: false, selector: '[data-fact-holder]' })).toHaveFocus();
+    await expect(
+      dateField.getByText(m.facts_private(), { exact: false, selector: '[data-fact-holder]' }),
+    ).toHaveFocus();
     const year = dateField.getByRole('textbox', { name: m.correction_year() });
     await userEvent.clear(year);
     await userEvent.type(year, '1947');

@@ -1,8 +1,10 @@
+import { CorrectionEntry } from './correction-entry';
 import { CreateSubjectActions } from './create-subject-layout';
 import { candidateContext } from '../pages/visit-host-port';
 import {
   recipeCurrentReturnHref,
   recipeSourceHref,
+  recipeCorrectionHref,
   type RecipeOccurrence,
   type RecipeReturnFocus,
   type RecipeVisit,
@@ -466,6 +468,7 @@ function RecipeEditorLive({
   const additionFocus = useRef<
     | {
         row: string;
+        keyboard: boolean;
         active: () => boolean;
         cancel: () => void;
       }
@@ -474,6 +477,7 @@ function RecipeEditorLive({
   const sourceCorrectionFocus = useRef<
     | {
         row: string;
+        keyboard: boolean;
         source: string;
         epoch: number;
         active: () => boolean;
@@ -498,6 +502,10 @@ function RecipeEditorLive({
     if (!admitted) return;
     const root = workspace.current?.ownerDocument.getElementById(recipeRowId(termsId, intent.row));
     if (!root?.isConnected || !workspace.current?.contains(root)) return;
+    if (!intent.keyboard) {
+      root.scrollIntoView?.({ block: 'start' });
+      return;
+    }
     const control = [
       ...root.querySelectorAll<HTMLElement>(
         'fieldset input, fieldset select, fieldset textarea, fieldset button, fieldset [contenteditable="true"]',
@@ -506,7 +514,7 @@ function RecipeEditorLive({
       (target) =>
         !target.matches(':disabled, [aria-disabled="true"], [type="hidden"]') && !target.closest('[hidden], [inert]'),
     );
-    (control ?? root.querySelector<HTMLElement>('h2'))?.focus();
+    (control ?? root.querySelector<HTMLElement>('h3'))?.focus();
   });
   useLayoutEffect(() => {
     const intent = sourceCorrectionFocus.current;
@@ -528,6 +536,10 @@ function RecipeEditorLive({
     if (!admitted) return;
     const root = workspace.current?.ownerDocument.getElementById(recipeRowId(termsId, intent.row));
     if (!root?.isConnected || !workspace.current?.contains(root)) return;
+    if (!intent.keyboard) {
+      root.scrollIntoView?.({ block: 'start' });
+      return;
+    }
     const control = [
       ...root.querySelectorAll<HTMLElement>(
         'fieldset input, fieldset select, fieldset textarea, fieldset button, fieldset [contenteditable="true"]',
@@ -536,12 +548,12 @@ function RecipeEditorLive({
       (target) =>
         !target.matches(':disabled, [aria-disabled="true"], [type="hidden"]') && !target.closest('[hidden], [inert]'),
     );
-    (control ?? root.querySelector<HTMLElement>('h2'))?.focus();
+    (control ?? root.querySelector<HTMLElement>('h3'))?.focus();
   }, [rows, read, readEpoch, lifetime]);
   function orientAddition(row: string, opener: HTMLButtonElement, keyboard: boolean) {
     additionFocus.current?.cancel();
     const document = opener.ownerDocument;
-    if (!keyboard || !opener.isConnected || document.activeElement !== opener) return;
+    if (!opener.isConnected || (keyboard && document.activeElement !== opener)) return;
     const cancel = () => {
       document.removeEventListener('focusin', cancel, true);
       document.removeEventListener('pointerdown', cancel, true);
@@ -550,8 +562,12 @@ function RecipeEditorLive({
     };
     additionFocus.current = {
       row,
+      keyboard,
       active: () =>
-        lifetime.active() && isReadEpochCurrent(readEpoch) && opener.isConnected && document.activeElement === opener,
+        lifetime.active() &&
+        isReadEpochCurrent(readEpoch) &&
+        opener.isConnected &&
+        (!keyboard || document.activeElement === opener),
       cancel,
     };
     document.addEventListener('focusin', cancel, true);
@@ -568,11 +584,10 @@ function RecipeEditorLive({
     sourceCorrectionFocus.current?.cancel();
     const document = opener.ownerDocument;
     if (
-      !keyboard ||
       !lifetime.active() ||
       !isReadEpochCurrent(epoch) ||
       !opener.isConnected ||
-      document.activeElement !== opener
+      (keyboard && document.activeElement !== opener)
     )
       return;
     const cancel = () => {
@@ -583,10 +598,14 @@ function RecipeEditorLive({
     };
     sourceCorrectionFocus.current = {
       row,
+      keyboard,
       source,
       epoch,
       active: () =>
-        lifetime.active() && isReadEpochCurrent(epoch) && opener.isConnected && document.activeElement === opener,
+        lifetime.active() &&
+        isReadEpochCurrent(epoch) &&
+        opener.isConnected &&
+        (!keyboard || document.activeElement === opener),
       cancel,
     };
     document.addEventListener('focusin', cancel, true);
@@ -839,6 +858,11 @@ function RecipeEditorLive({
       : undefined;
   const contextLabel =
     context === candidateContext ? m.recipe_visit_context_global({}, o) : m.recipe_visit_context_selected({}, o);
+  const guest = !!id && session === 'signed-out';
+  const guestRecipe =
+    guest && read?.public
+      ? { id: read.public.subject.id, label: pickText(read.public.subject.labels, locale).text }
+      : undefined;
   const Workspace = id ? 'div' : 'form';
   return (
     <article className="mx-auto min-w-0 w-full max-w-4xl space-y-6 px-4 py-8 [overflow-wrap:anywhere] sm:px-6">
@@ -862,7 +886,10 @@ function RecipeEditorLive({
                 locale={locale}
                 sections={[
                   { id: termsId + '-current', label: m.recipe_review_current({}, o) },
-                  { id: termsId + '-proposed', label: m.recipe_review_statement({}, o) },
+                  {
+                    id: termsId + '-proposed',
+                    label: guest ? m.character_add_fact({}, o) : m.recipe_review_statement({}, o),
+                  },
                 ]}
               />
             )}
@@ -902,7 +929,7 @@ function RecipeEditorLive({
         </a>
       )}
       {((observesCreate && !created) ||
-        session !== 'signed-in' ||
+        (session !== 'signed-in' && !guest) ||
         query.isPending ||
         query.isFetching ||
         readUnavailable ||
@@ -919,7 +946,7 @@ function RecipeEditorLive({
                 void refreshCreateEligibility();
               }}
             />
-          ) : session !== 'signed-in' ? (
+          ) : session !== 'signed-in' && !guest ? (
             <p role="status">
               {session === 'signed-out' ? m.catalogue_create_signed_out({}, o) : m.candidate_loading({}, o)}
             </p>
@@ -1173,51 +1200,65 @@ function RecipeEditorLive({
                                     locale={locale}
                                   />
                                 </div>
-                                {read.fields.includes(field) && (
-                                  <Button
-                                    data-content-item-slot="actions"
-                                    type="button"
-                                    variant="outline"
-                                    className={recipeActionClassName}
-                                    disabled={rows.some((row) => row.source?.id === source.id)}
-                                    onClick={(event) => {
-                                      const current = fieldAdmission.current;
-                                      if (
-                                        !lifetime.active() ||
-                                        !isReadEpochCurrent(readEpoch) ||
-                                        !current.read ||
-                                        current.read !== read ||
-                                        !current.read.fields.includes(field) ||
-                                        current.rows.some((row) => row.source?.id === source.id)
-                                      )
-                                        return;
-                                      const admittedSource = (
-                                        current.read.public?.subject.statements[field] ?? []
-                                      ).find((statement) => statement.id === source.id);
-                                      const definition = current.read.release.properties[field];
-                                      if (!admittedSource || !definition) return;
-                                      const row = {
-                                        id: crypto.randomUUID(),
-                                        source: admittedSource,
-                                        sourceFocus: event.detail === 0 ? ('keyboard' as const) : ('pointer' as const),
-                                        definition: structuredClone(definition),
-                                        statement: statementInput(admittedSource),
-                                      };
-                                      current.rows = [...current.rows, row];
-                                      setLatestCorrectionRow(row.id);
-                                      orientSourceCorrection(
-                                        row.id,
-                                        admittedSource.id,
-                                        readEpoch,
-                                        event.currentTarget,
-                                        event.detail === 0,
-                                      );
-                                      setRows(current.rows);
-                                    }}
-                                  >
-                                    {m.recipe_correct({}, o)}
-                                  </Button>
-                                )}
+                                {read.fields.includes(field) &&
+                                  (guestRecipe ? (
+                                    <CorrectionEntry
+                                      label={m.recipe_correct({}, o)}
+                                      className={recipeActionClassName}
+                                      returnTo={recipeCorrectionHref(guestRecipe, locale, {
+                                        ...(visit ?? { context }),
+                                        occurrence: { holder: guestRecipe.id, property: field, statement: source.id },
+                                      })}
+                                    />
+                                  ) : (
+                                    <Button
+                                      data-content-item-slot="actions"
+                                      type="button"
+                                      variant="outline"
+                                      className={recipeActionClassName}
+                                      disabled={
+                                        session !== 'signed-in' || rows.some((row) => row.source?.id === source.id)
+                                      }
+                                      onClick={(event) => {
+                                        const current = fieldAdmission.current;
+                                        if (
+                                          !lifetime.active() ||
+                                          !isReadEpochCurrent(readEpoch) ||
+                                          !current.read ||
+                                          current.read !== read ||
+                                          current.session !== 'signed-in' ||
+                                          !current.read.fields.includes(field) ||
+                                          current.rows.some((row) => row.source?.id === source.id)
+                                        )
+                                          return;
+                                        const admittedSource = (
+                                          current.read.public?.subject.statements[field] ?? []
+                                        ).find((statement) => statement.id === source.id);
+                                        const definition = current.read.release.properties[field];
+                                        if (!admittedSource || !definition) return;
+                                        const row = {
+                                          id: crypto.randomUUID(),
+                                          source: admittedSource,
+                                          sourceFocus:
+                                            event.detail === 0 ? ('keyboard' as const) : ('pointer' as const),
+                                          definition: structuredClone(definition),
+                                          statement: statementInput(admittedSource),
+                                        };
+                                        current.rows = [...current.rows, row];
+                                        setLatestCorrectionRow(row.id);
+                                        orientSourceCorrection(
+                                          row.id,
+                                          admittedSource.id,
+                                          readEpoch,
+                                          event.currentTarget,
+                                          event.detail === 0,
+                                        );
+                                        setRows(current.rows);
+                                      }}
+                                    >
+                                      {m.recipe_correct({}, o)}
+                                    </Button>
+                                  ))}
                               </div>
                             );
                             return (
@@ -1247,156 +1288,166 @@ function RecipeEditorLive({
                 </div>
               </section>
             )}
-            <section className="min-w-0 space-y-4" aria-label={m.recipe_review_statement({}, o)}>
-              <div className="min-w-0 space-y-2">
-                <ContentItemHeading
-                  id={id ? termsId + '-proposed' : undefined}
-                  tabIndex={id ? -1 : undefined}
-                  level={2}
-                  className={
-                    id
-                      ? `${workSectionTarget} border-t border-border pt-5 text-xl font-semibold`
-                      : 'text-lg font-semibold'
-                  }
-                >
-                  {m.recipe_review_statement({}, o)}
-                </ContentItemHeading>
-                <p className="max-w-prose text-sm text-muted-foreground">{m.recipe_ingredients_help({}, o)}</p>
-              </div>
-              {rows.map((row) => (
-                <RecipeField
-                  key={row.id}
-                  row={row}
-                  feedbackId={recipeRowId(termsId, row.id)}
-                  corrections={corrections}
-                  clearCorrection={(target) => clearCorrections((error) => error.target === target)}
-                  read={draftRead}
-                  currentRead={read}
-                  readEpoch={readEpoch}
-                  isReadEpochCurrent={isReadEpochCurrent}
-                  locale={locale}
-                  search={search}
-                  disabled={locked || session !== 'signed-in'}
-                  editAllowed={() => fieldEditAllowed(row.id)}
-                  removalAllowed={() => !running.current && !pending.current && !locked && !created}
-                  transport={transport}
-                  refreshDefinitions={() => refreshCurrentDefinitions(readEpoch)}
-                  onState={(patch) => {
-                    const returnVisit = patch.result?.ok ? crypto.randomUUID() : undefined;
-                    setRows((previous) =>
-                      previous.map((entry) =>
-                        entry.id === row.id
-                          ? {
-                              ...entry,
-                              ...patch,
-                              ...(returnVisit ? { returnVisit } : {}),
-                            }
-                          : entry,
-                      ),
-                    );
-                  }}
-                  {...(review ? { review } : {})}
-                  onChange={(update) => {
-                    if (!fieldEditAllowed(row.id)) return;
-                    const current = fieldAdmission.current.rows.find((entry) => entry.id === row.id)!;
-                    const next = update(current);
-                    if (next === current) return;
-                    if (next.statement.value.type !== current.statement.value.type) {
-                      const prefix = `${recipeRowId(termsId, row.id)}-fact-`;
-                      clearCorrections((error) => !!error.target?.startsWith(prefix));
-                    }
-                    fieldAdmission.current.rows = fieldAdmission.current.rows.map((entry) =>
-                      entry.id === row.id ? next : entry,
-                    );
-                    setRows((previous) => previous.map((entry) => (entry.id === row.id ? update(entry) : entry)));
-                  }}
-                  onOriginal={(original) => {
-                    if (!fieldEditAllowed(row.id)) return;
-                    setRows((previous) =>
-                      previous.map((entry) => (entry.id === row.id ? { ...entry, original } : entry)),
-                    );
-                  }}
-                  onRemove={() => {
-                    if (
-                      !lifetime.active() ||
-                      !isReadEpochCurrent(readEpoch) ||
-                      running.current ||
-                      pending.current ||
-                      locked ||
-                      created
-                    )
-                      return;
-                    setRows((previous) => previous.filter((entry) => entry.id !== row.id));
-                    clearCorrections((error) => error.owner === recipeRowId(termsId, row.id));
-                  }}
-                />
-              ))}
-              <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
-                <Field className="w-full min-w-0 sm:flex-1">
-                  <FieldLabel htmlFor={`${termsId}-recipe-field`}>{m.character_add_fact({}, o)}</FieldLabel>
-                  <Select
-                    disabled={locked}
-                    value={selectedAdditionalField === '' ? null : selectedAdditionalField}
-                    onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
-                  >
-                    <SelectTrigger
-                      id={`${termsId}-recipe-field`}
-                      className="w-full min-w-0 relative z-10 [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-2 [&:focus-visible]:outline-ring"
-                      aria-describedby={withdrawnChoice ? `${termsId}-recipe-field-stale` : undefined}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
-                        {offeredAdditionalFields.map((field) => (
-                          <SelectItem key={field} value={field}>
-                            {name(field)}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                {withdrawnChoice && (
-                  <p id={`${termsId}-recipe-field-stale`} role="status">
-                    {m.correction_stale({}, o)}
-                  </p>
-                )}
-                <Button
-                  type="button"
+            {guestRecipe ? (
+              <div id={termsId + '-proposed'} tabIndex={-1} className={workSectionTarget}>
+                <CorrectionEntry
+                  label={m.character_add_fact({}, o)}
                   className={recipeActionClassName}
-                  variant="outline"
-                  disabled={locked || session !== 'signed-in' || !selectedAdditionalField}
-                  onClick={(event) => {
-                    const current = fieldAdmission.current;
-                    if (
-                      !lifetime.active() ||
-                      !isReadEpochCurrent(readEpoch) ||
-                      !current.read ||
-                      current.locked ||
-                      current.created ||
-                      current.session !== 'signed-in' ||
-                      running.current ||
-                      pending.current ||
-                      current.property !== property
-                    )
-                      return;
-                    if (!availableAdditionalFields(current.read, current.rows).includes(property)) return;
-                    const definition = current.read.release.properties[property];
-                    if (!definition) return;
-                    const row = newRow(property, definition);
-                    orientAddition(row.id, event.currentTarget, event.detail === 0);
-                    current.rows = [...current.rows, row];
-                    current.property = '';
-                    setRows((previous) => [...previous, row]);
-                    setProperty('');
-                  }}
-                >
-                  {m.correction_add({}, o)}
-                </Button>
+                  returnTo={recipeCorrectionHref(guestRecipe, locale, visit ?? { context })}
+                />
               </div>
-            </section>
+            ) : (
+              <section className="min-w-0 space-y-4" aria-label={m.recipe_review_statement({}, o)}>
+                <div className="min-w-0 space-y-2">
+                  <ContentItemHeading
+                    id={id ? termsId + '-proposed' : undefined}
+                    tabIndex={id ? -1 : undefined}
+                    level={2}
+                    className={
+                      id
+                        ? `${workSectionTarget} border-t border-border pt-5 text-xl font-semibold`
+                        : 'text-lg font-semibold'
+                    }
+                  >
+                    {m.recipe_review_statement({}, o)}
+                  </ContentItemHeading>
+                  <p className="max-w-prose text-sm text-muted-foreground">{m.recipe_ingredients_help({}, o)}</p>
+                </div>
+                {rows.map((row) => (
+                  <RecipeField
+                    key={row.id}
+                    row={row}
+                    feedbackId={recipeRowId(termsId, row.id)}
+                    corrections={corrections}
+                    clearCorrection={(target) => clearCorrections((error) => error.target === target)}
+                    read={draftRead}
+                    currentRead={read}
+                    readEpoch={readEpoch}
+                    isReadEpochCurrent={isReadEpochCurrent}
+                    locale={locale}
+                    search={search}
+                    disabled={locked || session !== 'signed-in'}
+                    editAllowed={() => fieldEditAllowed(row.id)}
+                    removalAllowed={() => !running.current && !pending.current && !locked && !created}
+                    transport={transport}
+                    refreshDefinitions={() => refreshCurrentDefinitions(readEpoch)}
+                    onState={(patch) => {
+                      const returnVisit = patch.result?.ok ? crypto.randomUUID() : undefined;
+                      setRows((previous) =>
+                        previous.map((entry) =>
+                          entry.id === row.id
+                            ? {
+                                ...entry,
+                                ...patch,
+                                ...(returnVisit ? { returnVisit } : {}),
+                              }
+                            : entry,
+                        ),
+                      );
+                    }}
+                    {...(review ? { review } : {})}
+                    onChange={(update) => {
+                      if (!fieldEditAllowed(row.id)) return;
+                      const current = fieldAdmission.current.rows.find((entry) => entry.id === row.id)!;
+                      const next = update(current);
+                      if (next === current) return;
+                      if (next.statement.value.type !== current.statement.value.type) {
+                        const prefix = `${recipeRowId(termsId, row.id)}-fact-`;
+                        clearCorrections((error) => !!error.target?.startsWith(prefix));
+                      }
+                      fieldAdmission.current.rows = fieldAdmission.current.rows.map((entry) =>
+                        entry.id === row.id ? next : entry,
+                      );
+                      setRows((previous) => previous.map((entry) => (entry.id === row.id ? update(entry) : entry)));
+                    }}
+                    onOriginal={(original) => {
+                      if (!fieldEditAllowed(row.id)) return;
+                      setRows((previous) =>
+                        previous.map((entry) => (entry.id === row.id ? { ...entry, original } : entry)),
+                      );
+                    }}
+                    onRemove={() => {
+                      if (
+                        !lifetime.active() ||
+                        !isReadEpochCurrent(readEpoch) ||
+                        running.current ||
+                        pending.current ||
+                        locked ||
+                        created
+                      )
+                        return;
+                      setRows((previous) => previous.filter((entry) => entry.id !== row.id));
+                      clearCorrections((error) => error.owner === recipeRowId(termsId, row.id));
+                    }}
+                  />
+                ))}
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
+                  <Field className="w-full min-w-0 sm:flex-1">
+                    <FieldLabel htmlFor={`${termsId}-recipe-field`}>{m.character_add_fact({}, o)}</FieldLabel>
+                    <Select
+                      disabled={locked}
+                      value={selectedAdditionalField === '' ? null : selectedAdditionalField}
+                      onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
+                    >
+                      <SelectTrigger
+                        id={`${termsId}-recipe-field`}
+                        className="w-full min-w-0 relative z-10 [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-2 [&:focus-visible]:outline-ring"
+                        aria-describedby={withdrawnChoice ? `${termsId}-recipe-field-stale` : undefined}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
+                          {offeredAdditionalFields.map((field) => (
+                            <SelectItem key={field} value={field}>
+                              {name(field)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  {withdrawnChoice && (
+                    <p id={`${termsId}-recipe-field-stale`} role="status">
+                      {m.correction_stale({}, o)}
+                    </p>
+                  )}
+                  <Button
+                    type="button"
+                    className={recipeActionClassName}
+                    variant="outline"
+                    disabled={locked || session !== 'signed-in' || !selectedAdditionalField}
+                    onClick={(event) => {
+                      const current = fieldAdmission.current;
+                      if (
+                        !lifetime.active() ||
+                        !isReadEpochCurrent(readEpoch) ||
+                        !current.read ||
+                        current.locked ||
+                        current.created ||
+                        current.session !== 'signed-in' ||
+                        running.current ||
+                        pending.current ||
+                        current.property !== property
+                      )
+                        return;
+                      if (!availableAdditionalFields(current.read, current.rows).includes(property)) return;
+                      const definition = current.read.release.properties[property];
+                      if (!definition) return;
+                      const row = newRow(property, definition);
+                      orientAddition(row.id, event.currentTarget, event.detail === 0);
+                      current.rows = [...current.rows, row];
+                      current.property = '';
+                      setRows((previous) => [...previous, row]);
+                      setProperty('');
+                    }}
+                  >
+                    {m.correction_add({}, o)}
+                  </Button>
+                </div>
+              </section>
+            )}
             {!id && (
               <section
                 className="min-w-0 space-y-4 border-t border-border pt-5"
@@ -1845,7 +1896,7 @@ function RecipeFieldLive({
     }
   }
   return (
-    <section ref={section} id={fieldId} className="min-w-0">
+    <section ref={section} id={fieldId} className="min-w-0 scroll-mt-24">
       <ContentItemFrame as="div" className={recipePanelClassName}>
         <ContentItemHeading id={`${fieldId}-heading`} level={3} tabIndex={-1} className="max-w-prose font-semibold">
           {label}

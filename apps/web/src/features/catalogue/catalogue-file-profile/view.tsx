@@ -1,5 +1,6 @@
+import { CorrectionSubject } from '../correction-subject';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ProfileTask, specialistHeading, specialistPage, specialistTitle, specialistLink } from '../specialist-profile';
+import { ProfileTask, specialistHeading, specialistPage, specialistLink } from '../specialist-profile';
 import { FileMetadata } from './metadata';
 import { spoilerLevel } from '../../pages/shared';
 import { SpoilerBlur } from '../../pages/values';
@@ -347,18 +348,19 @@ function CatalogueFileProfileLive({
                     </Button>
                   </nav>
                 </div>
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-                  <h2 className={specialistTitle}>
-                    <a className={specialistLink} lang={title.lang ?? undefined} href={href}>
-                      {title.text || m.subject_value_unlabelled({}, o)}
-                    </a>
-                  </h2>
-                  {type.text && (
-                    <span lang={type.lang ?? undefined} className="text-sm text-muted-foreground">
-                      {type.text}
-                    </span>
-                  )}
-                </div>
+                <CorrectionSubject
+                  heading="h2"
+                  identity={{
+                    id: read.public.subject.id,
+                    href,
+                    summary: read.public.summary,
+                    typeId: read.public.subject.type,
+                    type: type.text,
+                    typeLang: type.lang ?? undefined,
+                    label: title.text || m.subject_value_unlabelled({}, o),
+                    lang: title.lang ?? undefined,
+                  }}
+                />
                 <p className="max-w-prose text-sm text-muted-foreground" data-slot="catalogue-file-disclaimer">
                   {m.catalogue_file_disclaimer({}, o)}
                 </p>

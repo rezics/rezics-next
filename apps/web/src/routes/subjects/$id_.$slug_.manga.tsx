@@ -1,3 +1,4 @@
+import { CorrectionFieldVisit } from '../../features/catalogue/correction-field-return';
 import { parseMangaPublicVisit, mangaPublicIntentFits } from '../../features/catalogue/manga-public-visit';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -50,5 +51,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/manga')({
 });
 function MangaRoute() {
   const data = Route.useLoaderData();
-  return <MangaProfileSession id={data.id} locale={getLocale()} visit={data.visit} address={data.address} />;
+  return (
+    <CorrectionFieldVisit>
+      <MangaProfileSession id={data.id} locale={getLocale()} visit={data.visit} address={data.address} />
+    </CorrectionFieldVisit>
+  );
 }

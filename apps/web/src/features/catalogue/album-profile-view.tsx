@@ -1,3 +1,5 @@
+import { CorrectionEntry } from './correction-entry';
+import { profileFieldTarget } from './correction-field-address';
 import { AddArtist } from './credit-fields';
 import {
   CatalogueCurrentReading,
@@ -56,6 +58,7 @@ export type AlbumEditors = {
 export const AlbumProfile = catalogueEditor(AlbumProfileLive);
 
 function AlbumProfileLive({
+  address,
   id,
   locale,
   session,
@@ -64,6 +67,7 @@ function AlbumProfileLive({
   editors,
 }: {
   id?: string;
+  address?: string | undefined;
   locale: string;
   session: string;
   transport: AlbumTransport;
@@ -165,7 +169,7 @@ function AlbumProfileLive({
         </header>
       )}
       {!id && <p className="text-sm text-muted-foreground">{m.album_scope({}, o)}</p>}
-      {session !== 'signed-in' && (id || !transport.eligibility || session !== 'signed-out') && (
+      {session !== 'signed-in' && ((!id && !transport.eligibility) || session !== 'signed-out') && (
         <p role="status">
           {session === 'signed-out'
             ? m.catalogue_create_signed_out({}, o)
@@ -216,6 +220,9 @@ function AlbumProfileLive({
         admitted &&
         (read.public && editors ? (
           <AlbumCorrections
+            key={session}
+            guest={session === 'signed-out'}
+            address={address}
             initial={read.correction ?? { ...read, public: read.public, source: null }}
             locale={locale}
             enabled={session === 'signed-in'}
@@ -235,12 +242,16 @@ function AlbumCorrections({
   initial,
   locale,
   enabled,
+  guest,
+  address,
   search,
   editors,
 }: {
   initial: FactsCurrent;
   locale: string;
   enabled: boolean;
+  guest: boolean;
+  address?: string | undefined;
   search: EntityPickerSearch;
   editors: AlbumEditors;
 }) {
@@ -335,6 +346,8 @@ function AlbumCorrections({
             read={read}
             locale={locale}
             enabled={enabled}
+            guest={guest}
+            address={address}
             search={search}
             editors={editors}
             reloadFields={reloadFields}
@@ -353,6 +366,8 @@ function AlbumCorrectionWorkspaceLive({
   read: current,
   locale,
   enabled,
+  guest,
+  address,
   search,
   editors,
   reloadFields,
@@ -362,6 +377,8 @@ function AlbumCorrectionWorkspaceLive({
   read: FactsCurrent;
   locale: string;
   enabled: boolean;
+  guest: boolean;
+  address?: string | undefined;
   search: EntityPickerSearch;
   editors: AlbumEditors;
   reloadFields: ReactNode;
@@ -399,6 +416,7 @@ function AlbumCorrectionWorkspaceLive({
   const fields = albumFields(current.release);
   const title = pickText(subject.labels, locale).text;
   const href = subjectHref({ id: subject.id, label: title }, locale).href;
+  const returnTo = address ?? `${href}/album`;
   const classifications = classificationFields(current.release, albumType, fields.classifications);
   const sections = [
     { label: m.album_facts({}, o), id: factsHeading },
@@ -530,13 +548,14 @@ function AlbumCorrectionWorkspaceLive({
             {m.album_facts({}, o)}
           </h2>
         )}
-        <fieldset disabled={!enabled || !visible} className="min-w-0">
+        <fieldset disabled={(!enabled && !guest) || !visible} className="min-w-0">
           {[...new Set([...orderedFields, ...drafts.map((draft) => draft.property)])].map((property) => {
             const draft = drafts.find((item) => item.property === property);
             return (
               <div key={property} className="space-y-2">
                 {admitted.has(property) && (
                   <FactField
+                    guestTarget={guest ? profileFieldTarget(returnTo) : undefined}
                     property={property}
                     read={current}
                     locale={locale}
@@ -554,7 +573,7 @@ function AlbumCorrectionWorkspaceLive({
                       setDrafts((previous) => changeAlbumSelection(previous, { kind: 'revise', draft }));
                     }}
                     onStage={(source) => {
-                      if (!lifetime.active() || running.current) return;
+                      if (!enabled || !lifetime.active() || running.current) return;
                       setDrafts((previous) =>
                         changeAlbumSelection(previous, { kind: 'stage', read: current, property, source }),
                       );
@@ -640,20 +659,25 @@ function AlbumCorrectionWorkspaceLive({
               ))}
           </>
         )}
-        <fieldset disabled={!enabled || !visible}>
-          <RelationEditor
-            id={subject!.id}
-            locale={locale}
-            search={search}
-            transport={editors.relations}
-            autoOpen={enabled && visible}
-            onSelected={async () => {
-              if (!lifetime.active()) return;
-              await Promise.all([onReload(), editors.onSelected?.()]);
-              if (!lifetime.active()) return;
-            }}
-          />
-        </fieldset>
+        {guest ? (
+          visible &&
+          !!fields?.relations.length && <CorrectionEntry returnTo={returnTo} label={m.relation_title({}, o)} />
+        ) : (
+          <fieldset disabled={!enabled || !visible}>
+            <RelationEditor
+              id={subject!.id}
+              locale={locale}
+              search={search}
+              transport={editors.relations}
+              autoOpen={enabled && visible}
+              onSelected={async () => {
+                if (!lifetime.active()) return;
+                await Promise.all([onReload(), editors.onSelected?.()]);
+                if (!lifetime.active()) return;
+              }}
+            />
+          </fieldset>
+        )}
       </section>
       {enabled ? (
         <ClassificationRecovery

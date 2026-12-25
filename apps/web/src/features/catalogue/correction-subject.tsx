@@ -1,7 +1,7 @@
 import { ContentItemFrame, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
 import { ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject, type SubjectSummary } from '../../media/summary';
 import { defaultReader } from '../../subject/reader';
@@ -21,11 +21,13 @@ export type CorrectionSubjectIdentity = {
 export function CorrectionSubject({
   identity,
   heading: Heading = 'div',
+  headingRef,
   children,
   actions,
 }: {
   identity: CorrectionSubjectIdentity;
   heading?: 'h1' | 'h2' | 'div';
+  headingRef?: Ref<HTMLHeadingElement>;
   children?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -43,7 +45,11 @@ export function CorrectionSubject({
       />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start justify-between gap-2">
-          <Heading className="min-w-0 text-xl font-semibold leading-tight tracking-tight wrap-anywhere sm:text-2xl">
+          <Heading
+            ref={headingRef}
+            tabIndex={headingRef ? -1 : undefined}
+            className="min-w-0 text-xl font-semibold leading-tight tracking-tight wrap-anywhere sm:text-2xl"
+          >
             <ContentItemTitleLink
               stretch={false}
               href={href}

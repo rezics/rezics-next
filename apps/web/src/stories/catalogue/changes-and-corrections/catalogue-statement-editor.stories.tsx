@@ -1,3 +1,4 @@
+import { pickText } from '@rezics/composition';
 import { catalogueEditor } from '../../../features/catalogue/editor-lifetime';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
@@ -20,7 +21,7 @@ import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { book, bookSubjectMap } from '../../../kernel/fixtures/book-showcase';
 import { subjectHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
-import { PageStory, pagePaths, PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 
 type ExampleProps = {
   scenario?: StatementScenario | 'loading' | 'empty';
@@ -130,37 +131,45 @@ export const WithdrawSubmittedProposal: Story = {
     await expect(canvasElement).not.toHaveTextContent('1946');
   },
 };
+function bookCorrection() {
+  const property = 'schema:datePublished';
+  const statement = bookSubjectMap.get(book.id)!.statements[property]![0]!.id;
+  const query = new URLSearchParams({ property, statement, returnTo: 'sources' });
+  const label = pickText(bookSubjectMap.get(book.id)!.labels, getLocale()).text;
+  const href = subjectHref({ id: book.id, label }, getLocale()).href;
+  return { property, statement, label, href, path: `${href}/edit?${query}` };
+}
+
 export const FromSources: Story = {
-  render: () => {
-    const property = 'schema:datePublished';
-    const statement = bookSubjectMap.get(book.id)!.statements[property]![0]!.id;
-    const query = new URLSearchParams({ property, statement, returnTo: 'sources' });
-    return (
-      <PageStory
-        visitor="Signed In"
-        prepareFixture={prepareBookShowcase}
-        accountId={accounts.accounts[0]!.id}
-        credentialMode="session"
-        path={`${subjectHref(book, getLocale()).href}/edit?${query}`}
-      />
-    );
-  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      prepareFixture={prepareBookShowcase}
+      accountId={accounts.accounts[0]!.id}
+      credentialMode="session"
+      path={bookCorrection().path}
+    />
+  ),
 };
+
 export const SignedOutFromSources: Story = {
-  render: () => {
-    const { property, statement } = statementFixture().address;
-    const query = new URLSearchParams({ property, statement, returnTo: 'sources' });
-    return <PageStory visitor="Signed Out" prepareSessionOnEntry path={`${pagePaths.subject}/edit?${query}`} />;
-  },
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareSessionOnEntry
+      prepareFixture={prepareBookShowcase}
+      path={bookCorrection().path}
+    />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const title = await canvas.findByRole('heading', { level: 1, name: m.correction_title() });
-    const gate = within(title.closest('article')!);
-    const link = gate.getByRole('link', { name: m.account_sign_in() });
+    const link = await canvas.findByRole('link', { name: m.facts_edit_field() });
+    const gate = within(link.closest('article')!);
+    const { property, statement, label, href } = bookCorrection();
+    expect(gate.getByRole('link', { name: label })).toHaveAttribute('href', href);
     const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
     const destination = new URL(signIn.searchParams.get('return_to')!, signIn);
-    const { id, property, statement } = statementFixture().address;
-    expect(destination.pathname).toContain(`/subjects/${id}/`);
+    expect(destination.pathname).toContain(`/subjects/${book.id}/`);
     expect(destination.pathname.endsWith('/edit')).toBe(true);
     expect(destination.searchParams.get('returnTo')).toBe('sources');
     expect(destination.searchParams.get('property')).toBe(property);

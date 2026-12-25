@@ -1,3 +1,4 @@
+import { CorrectionEntry } from './correction-entry';
 import { CorrectionIdentityDetails } from './correction-identity-details';
 import { cn } from '@rezics/ui/utils';
 import { isPostPlacement } from '@rezics/definitions/about-post';
@@ -1511,6 +1512,7 @@ function StatementEditorWorkspace(props: Parameters<typeof StatementEditorLive>[
 
 function StatementEditorLive({
   initial,
+  guestReturnTo,
   locale,
   transport,
   review,
@@ -1519,6 +1521,7 @@ function StatementEditorLive({
   sourceReturn,
 }: {
   initial: EditorRead;
+  guestReturnTo?: string | undefined;
   locale: string;
   transport: EditorTransport;
   review: (session: string | undefined) => CandidateTransport;
@@ -1530,8 +1533,10 @@ function StatementEditorLive({
   const o = { locale: locale as never };
   const feedbackId = useId();
   const [read, setRead] = useState(initial);
-  const [baseline, setBaseline] = useState<StatementInput | null>(() => initialEditorDraft(initial));
-  const [draft, setDraft] = useState<StatementInput | null>(() => initialEditorDraft(initial));
+  const [baseline, setBaseline] = useState<StatementInput | null>(() =>
+    guestReturnTo ? null : initialEditorDraft(initial),
+  );
+  const [draft, setDraft] = useState<StatementInput | null>(() => (guestReturnTo ? null : initialEditorDraft(initial)));
   const [failure, setFailure] = useState<Extract<ProposalResult, { ok: false }> | null>(null);
   const [result, setResult] = useState<Extract<ProposalResult, { ok: true }> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1638,7 +1643,7 @@ function StatementEditorLive({
       setRead(next.read);
       if (next.read.ok) {
         address.current ??= next.read;
-        if (next.draft) {
+        if (!guestReturnTo && next.draft) {
           setBaseline(next.baseline ?? next.draft);
           setDraft(next.draft);
         }
@@ -1655,7 +1660,7 @@ function StatementEditorLive({
   }
   async function submit() {
     if (!lifetime.active()) return;
-    if (!draft || !subject || running.current) return;
+    if (guestReturnTo || !draft || !subject || running.current) return;
     if (!pending.current) {
       const decision = proposalDecision(draft, current?.release, proposalAvailability);
       if ('blocked' in decision) return;
@@ -1696,6 +1701,40 @@ function StatementEditorLive({
       setBusy(false);
     }
   }
+  const evidence = current?.source && (
+    <section className="min-w-0 [overflow-wrap:anywhere]">
+      <ContentItemFrame as="div" className="min-w-0 space-y-3 border-y border-border py-5 @3xl:border-t-0 @3xl:pt-0">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <ContentItemHeading level={2} className={headingClassName}>
+            {m.candidate_current({}, o)} ·{' '}
+            {pageText(current.release.properties[current.source.property.id]?.labels, locale).text}
+          </ContentItemHeading>
+          {guestReturnTo && (
+            <CorrectionEntry className={actionClassName} returnTo={guestReturnTo} label={m.facts_edit_field({}, o)} />
+          )}
+        </div>
+        <PartValue part={current.source} read={current} locale={locale} />
+        {current.source.qualifiers.map((part, index) => (
+          <div key={index} className="grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3">
+            <span className="text-sm text-muted-foreground">
+              {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
+                m.subject_value_unlabelled({}, o)}
+              :{' '}
+            </span>
+            <div className="min-w-0">
+              <PartValue part={part} read={current} locale={locale} />
+            </div>
+          </div>
+        ))}
+        <StatementReferenceGroups
+          references={current.source.references}
+          locale={locale}
+          label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+          value={(part) => <PartValue part={part} read={current} locale={locale} />}
+        />
+      </ContentItemFrame>
+    </section>
+  );
   return (
     <article
       className="@container mx-auto min-w-0 w-full max-w-4xl space-y-6 p-4 [overflow-wrap:anywhere] [&_[tabindex='-1']:focus]:outline-2 [&_[tabindex='-1']:focus]:outline-offset-2 [&_[tabindex='-1']:focus]:outline-ring sm:p-6"
@@ -1723,11 +1762,16 @@ function StatementEditorLive({
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.correction_global({}, o)}</p>
           {subject && <CorrectionIdentityDetails subject={subject} locale={locale} />}
         </div>
-        {proposalAvailability === 'unavailable' && current && (
+        {!guestReturnTo && proposalAvailability === 'unavailable' && current && (
           <p role="status">{m.correction_actions_unavailable({}, o)}</p>
         )}
         {proposalAvailability === 'denied' && current && <p role="status">{m.correction_denied({}, o)}</p>}
-        {subject && <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: guideReturn }} />}
+        {subject && (
+          <DefinitionGuideLink
+            locale={locale}
+            address={{ type: subject.type, returnTo: guestReturnTo ?? guideReturn }}
+          />
+        )}
       </SubjectEditHeading>
       {!read.ok && !result && !busy && (
         <div ref={recovery} tabIndex={-1}>
@@ -1806,6 +1850,8 @@ function StatementEditorLive({
             />
           )}
         </section>
+      ) : guestReturnTo && evidence ? (
+        evidence
       ) : draft && current ? (
         <form
           ref={form}
@@ -1822,37 +1868,7 @@ function StatementEditorLive({
             void submit();
           }}
         >
-          {current.source && (
-            <section className="min-w-0 [overflow-wrap:anywhere]">
-              <ContentItemFrame
-                as="div"
-                className="min-w-0 space-y-3 border-y border-border py-5 @3xl:border-t-0 @3xl:pt-0"
-              >
-                <ContentItemHeading level={2} className={headingClassName}>
-                  {m.candidate_current({}, o)} · {pageText(definition?.labels, locale).text}
-                </ContentItemHeading>
-                <PartValue part={current.source} read={current} locale={locale} />
-                {current.source.qualifiers.map((part, index) => (
-                  <div key={index} className="grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3">
-                    <span className="text-sm text-muted-foreground">
-                      {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
-                        m.subject_value_unlabelled({}, o)}
-                      :{' '}
-                    </span>
-                    <div className="min-w-0">
-                      <PartValue part={part} read={current} locale={locale} />
-                    </div>
-                  </div>
-                ))}
-                <StatementReferenceGroups
-                  references={current.source.references}
-                  locale={locale}
-                  label={(id) => pageText(current.release.properties[id]?.labels, locale)}
-                  value={(part) => <PartValue part={part} read={current} locale={locale} />}
-                />
-              </ContentItemFrame>
-            </section>
-          )}
+          {evidence}
           <fieldset disabled={busy || !!pending.current} className="min-w-0 space-y-6">
             <legend className="text-xl font-semibold">{m.facts_private({}, o)}</legend>
             <StatementFields

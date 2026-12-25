@@ -1,3 +1,4 @@
+import { useLocation } from '@tanstack/react-router';
 import { MangaPublicVisitNotice } from './manga-profile-view';
 import { mangaUnsupportedVisit, type MangaPublicVisit } from './manga-public-visit';
 import { useCurrentReadingActive, useCurrentReadingVisible } from './editor-lifetime';
@@ -30,6 +31,7 @@ import { EditorFailure } from './statement-editor-view';
 
 function MangaProfileSessionLive({ id, locale, visit, address }: MangaProfileSessionProps) {
   const editorWork = useCatalogueLifetime('transport');
+  const currentAddress = useLocation({ select: (location) => location.publicHref });
   const { state, subject, csrfToken } = useSession();
   const session = useQuery({ ...sessionQuery, enabled: false });
   const search = useCatalogueTargetSearch(locale);
@@ -47,6 +49,7 @@ function MangaProfileSessionLive({ id, locale, visit, address }: MangaProfileSes
       locale={locale}
       visit={visit}
       address={address}
+      returnTo={currentAddress}
       session={state === 'unknown' && session.isError ? 'unavailable' : state}
       retrySession={() => session.refetch()}
       search={search}

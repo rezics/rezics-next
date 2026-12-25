@@ -67,6 +67,7 @@ function TermsRoute() {
         id={id}
         locale={locale}
         signInSearch={signInSearch}
+        returnLanguage={/^#?language-([a-zA-Z0-9-]{1,64})$/.exec(location.hash)?.[1]}
         returnToChanges={returnToChanges === true}
         via={via}
       />
