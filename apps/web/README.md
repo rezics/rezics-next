@@ -3207,6 +3207,11 @@ and unreadable containers hide the region. A missing dependency is unavailable w
 Image types come from the generated native producer declarations. Native image/rules disclosure remains the sole
 source authority; members remain unknown until Accounts' count source is covered. No member-count request is added.
 
+Appearance previews the member-facing icon and banner together with the Realm name. An absent banner occupies
+no space and an absent icon uses the member header’s initials. A manager can undo each changed slot independently
+until save. Resolve the appearance draft, upload or selection before opening the rules composer, since attaching
+a published revision submits the whole presentation. The inline post editor owns its own discard confirmation.
+
 Selection previews real derivative DTOs or initials. `none`, `unavailable` and failed image transport have distinct
 presentation; missing producer always stays unavailable. No object URL, original, hotlink, borrowed account avatar or
 browser token serves a preview. Optional metadata is used only when supplied; null stays null. The board/header owner
@@ -3259,13 +3264,13 @@ Story review uses the existing `phone390`/`desktop1280`, theme and locale global
 - `patterns-community-realm-appearance-settings--processed-image`
 - `pages-community-realm-appearance--management`
 
-The focused fixture interactions cover draft retry, canceled selection and processed references awaiting save.
-Native-source and management-page stories consume the mounted source adapter over explicit native HTTP DTO fixtures.
-Available image facts in stories are explicit
-fixtures using the existing derivative transport, not evidence of native Realm-media availability. New message keys use
-the configured English base-locale fallback until owner localization review. Web owns screenshots and visual review;
-this delivery runs only local typing. `tests/community-presentation.test.ts` records boundary assertions, without claiming
-native privacy, physical/growth, cleanup, browser or promoted-source acceptance. All later proofs remain required.
+The management example uses a populated Realm with permission to attach an existing revision and no permission
+to publish or revise a post. Follow `pages-community-realm-appearance--banner-without-writing` through the guarded
+banner change and back to the adopted revision on About. The rules composer’s
+`patterns-community-realm-rules-authoring--visit-local-draft-exit` covers undo and cancellation.
+Native-source and management-page stories consume the mounted source adapter over recorded HTTP DTOs.
+The existing derivative transport serves explicit fixtures. Native permissions and media availability still
+require verification against their producers.
 
 Cost: appearance read and selection
 

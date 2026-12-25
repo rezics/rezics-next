@@ -71,7 +71,8 @@ const paint = (initial: RealmAppearanceRead = { kind: 'ready', snapshot: availab
   act(async () =>
     root!.render(createElement(RealmAppearanceSettings, { realmId: available.realmId, initial, adapter })),
   );
-const selector = (index: number) => within(host).getAllByRole('button', { name: m.realm_appearance_choose() })[index]!;
+const selector = (index: number) =>
+  within(host).getAllByRole('button', { name: m.realm_appearance_from_link() })[index]!;
 
 afterAll(async () => {
   if (root) await act(async () => root!.unmount());
@@ -85,24 +86,21 @@ test('appearance selection and clear review keep focus on the matching slot cont
   const slots = [
     {
       choose: selector(0),
-      chooseButton: m.realm_appearance_choose(),
       field: m.realm_appearance_image_link(),
       href: `/media/${image.id}/webp-640`,
-      clearIndex: 0,
+      label: m.realm_appearance_icon(),
     },
     {
       choose: selector(1),
-      chooseButton: m.realm_appearance_choose(),
       field: m.realm_appearance_image_link(),
       href: `/media/${image.id}/webp-640`,
-      clearIndex: 1,
+      label: m.realm_appearance_banner(),
     },
     {
       choose: within(host).getByRole('button', { name: m.realm_appearance_select_rules() }),
-      chooseButton: m.realm_appearance_select_rules(),
       field: m.realm_appearance_rules_link(),
       href: `/posts/${image.id}/revisions/${revisionId}`,
-      clearIndex: 2,
+      label: m.realm_appearance_rules(),
     },
   ];
   for (const slot of slots) {
@@ -120,7 +118,8 @@ test('appearance selection and clear review keep focus on the matching slot cont
     await user.click(within(host).getByRole('button', { name: m.editor_cancel() }));
     expect(window.document.activeElement).toBe(slot.choose);
 
-    const clear = within(host).getAllByRole('button', { name: m.realm_appearance_clear() })[slot.clearIndex]!;
+    const group = within(host).getByRole('group', { name: slot.label });
+    const clear = within(group).getByRole('button', { name: m.realm_appearance_clear() });
     clear.focus();
     await user.keyboard('{Enter}');
     const review = within(host).getByRole('group', { name: m.realm_appearance_clear_confirm() });

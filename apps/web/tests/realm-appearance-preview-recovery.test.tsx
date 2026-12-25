@@ -7,6 +7,7 @@ import type {
   RealmAppearanceSnapshot,
 } from '../src/community/realm-presentation';
 import type { RealmAppearanceCallerLifetime } from '../src/community/realm-appearance-caller-lifetime';
+import { initials } from '@rezics/ui/avatar-initials';
 import { available, image } from '../src/kernel/fake/community';
 import { realmImageSource } from '../src/community/realm-presentation';
 
@@ -128,9 +129,7 @@ test('retry keeps the draft and fences replaced, cleared, revoked, and retired i
   const retried = preview(url);
   expect(retried).not.toBe(current);
   expect(retried.getAttribute('src')).toBe(url);
-  expect(retried.parentElement?.querySelector('span')?.textContent).toBe(
-    available.title.slice(0, 2).toLocaleUpperCase(),
-  );
+  expect(retried.parentElement?.querySelector('span')?.textContent).toBe(initials(available.title));
   expect(host.textContent).toContain(m.realm_appearance_image_unavailable());
   expect(host.textContent).toContain(m.realm_appearance_no_image());
   expect(host.textContent).not.toContain('A. Maker');

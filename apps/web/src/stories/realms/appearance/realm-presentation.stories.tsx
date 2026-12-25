@@ -7,6 +7,7 @@ import {
   configured,
   fixtureAdapter,
   imageLink,
+  managerFixture,
   rulesLink,
   revisionId,
   readFixtureAppearance,
@@ -38,8 +39,23 @@ const render: NonNullable<Story['render']> = (args) => (
     </div>
   </PatternStory>
 );
+const empty = {
+  realmId: configured.realmId,
+  initial: { kind: 'ready' as const, snapshot: configured },
+  adapter: fixtureAdapter(),
+};
 export const Manage: Story = {
-  args: { realmId: configured.realmId, initial: { kind: 'ready', snapshot: configured }, adapter: fixtureAdapter() },
+  args: {
+    realmId: available.realmId,
+    initial: { kind: 'ready', snapshot: available },
+    adapter: fixtureAdapter(available),
+  },
+  loaders: [async () => ({ adapter: managerFixture() })],
+  render: (args, context) => render({ ...args, adapter: context.loaded.adapter }, context),
+};
+export const Available: Story = {
+  name: 'Choose a published revision',
+  args: empty,
   render,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -49,34 +65,29 @@ export const Manage: Story = {
     await view.findByText('A thoughtful reading room');
     const read = view.getByRole('link', { name: m.realm_appearance_open_revision() });
     await expect(read).toHaveAttribute('href', expect.stringContaining(rulesLink));
-    await expect(view.getByText(m.rwrealmrevision_return())).toBeVisible();
     const reference = view.getByText(m.rwrealmrevision_address(), { selector: 'summary' });
-    reference.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(reference);
+    await expect(reference.closest('details')).toHaveAttribute('open');
     const address = view.getByRole('textbox', { name: m.rwrealmrevision_address() });
     await expect(address).toHaveValue(read.getAttribute('href'));
     await expect(address).toHaveAttribute('readonly');
     await userEvent.tab();
     await expect(address).toHaveFocus();
     await userEvent.tab({ shift: true });
-    await userEvent.keyboard('{Enter}');
-    await expect(view.queryByRole('textbox', { name: m.rwrealmrevision_address() })).toBeNull();
+    await userEvent.click(reference);
+    await expect(reference.closest('details')).not.toHaveAttribute('open');
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_use_selection() }));
   },
 };
-export const Available: Story = {
-  args: { ...Manage.args, initial: { kind: 'ready', snapshot: available }, adapter: fixtureAdapter(available) },
-  render,
-};
 export const Readonly: Story = {
-  args: { ...Available.args, initial: { kind: 'ready', snapshot: { ...available, canManage: false } } },
+  args: { ...Manage.args, initial: { kind: 'ready', snapshot: { ...available, canManage: false } } },
   render,
 };
-export const Cleared: Story = { args: Manage.args, render };
-export const Unavailable: Story = { args: { ...Manage.args, initial: { kind: 'unavailable' } }, render };
+export const Cleared: Story = { args: empty, render };
+export const Unavailable: Story = { args: { ...empty, initial: { kind: 'unavailable' } }, render };
 export const OptionalUnavailable: Story = {
   args: {
-    ...Manage.args,
+    ...empty,
     initial: {
       kind: 'ready',
       snapshot: {
@@ -90,7 +101,7 @@ export const OptionalUnavailable: Story = {
   render,
 };
 export const Uploading: Story = {
-  args: { ...Manage.args, adapter: { ...fixtureAdapter(), upload: () => new Promise(() => {}) } },
+  args: { ...empty, adapter: { ...fixtureAdapter(), upload: () => new Promise(() => {}) } },
   render,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -103,10 +114,14 @@ export const Uploading: Story = {
   },
 };
 export const Conflict: Story = {
-  args: { ...Available.args, adapter: { ...fixtureAdapter(available), change: async () => ({ kind: 'conflict' }) } },
+  args: { ...Manage.args, adapter: { ...fixtureAdapter(available), change: async () => ({ kind: 'conflict' }) } },
   render,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    const banner = within(view.getByRole('group', { name: m.realm_appearance_banner() }));
+    await userEvent.click(banner.getByRole('button', { name: m.realm_appearance_clear() }));
+    const confirm = within(view.getByRole('group', { name: m.realm_appearance_clear_confirm() }));
+    await userEvent.click(confirm.getByRole('button', { name: m.realm_appearance_clear() }));
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_save() }));
     await view.findByText(m.realm_appearance_conflict());
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_refresh() }));
@@ -139,7 +154,7 @@ function RetryExample() {
   );
 }
 export const UncertainRetry: Story = {
-  args: Manage.args,
+  args: empty,
   render: () => <RetryExample />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -155,21 +170,24 @@ export const UncertainRetry: Story = {
   },
 };
 export const SelectionCancelled: Story = {
-  args: Manage.args,
+  args: empty,
   render,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getAllByRole('button', { name: m.realm_appearance_choose() })[0]!);
+    const icon = within(view.getByRole('group', { name: m.realm_appearance_icon() }));
+    const choose = icon.getByRole('button', { name: m.realm_appearance_from_link() });
+    await userEvent.click(choose);
     await userEvent.type(view.getByRole('textbox', { name: m.realm_appearance_image_link() }), imageLink);
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_preview() }));
     await view.findByRole('button', { name: m.realm_appearance_use_selection() });
     await userEvent.click(view.getByRole('button', { name: m.editor_cancel() }));
-    await expect(view.getAllByText(m.realm_appearance_no_image())).toHaveLength(2);
+    await expect(choose).toHaveFocus();
+    await expect(view.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
   },
 };
 
 export const SelectionReopened: Story = {
-  args: Manage.args,
+  args: empty,
   render,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -189,16 +207,18 @@ export const SelectionReopened: Story = {
 };
 
 export const NativeSource: Story = {
-  args: Available.args,
+  args: Manage.args,
   loaders: [async () => ({ initial: await readFixtureAppearance() })],
   render: (args, context) => render({ ...args, initial: context.loaded.initial }, context),
 };
 export const ProcessedImage: Story = {
-  args: { ...Manage.args, adapter: fixtureAdapter(configured, true) },
+  args: { ...empty, adapter: fixtureAdapter(configured, true) },
   render,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getAllByRole('button', { name: m.realm_appearance_choose() })[0]!);
+    const icon = within(view.getByRole('group', { name: m.realm_appearance_icon() }));
+    const choose = icon.getByRole('button', { name: m.realm_appearance_from_link() });
+    await userEvent.click(choose);
     await userEvent.type(view.getByRole('textbox', { name: m.realm_appearance_image_link() }), imageLink);
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_preview() }));
     await view.findByText(m.realm_appearance_reference_pending());
@@ -214,7 +234,7 @@ export const ProcessedImage: Story = {
 /** The attached and selected posts have the same title. Only the exact revision changed. */
 export const SameTitleRevision: Story = {
   args: {
-    ...Available.args,
+    ...Manage.args,
     adapter: { ...fixtureAdapter(available), prepareRules: async () => ({ kind: 'denied' }) },
   },
   render,

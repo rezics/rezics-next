@@ -289,6 +289,16 @@ afterAll(async () => {
   restoreDomGlobals();
 });
 
+async function saveNewSelection() {
+  const view = within(host);
+  await user.click(view.getByRole('button', { name: m.realm_appearance_select_rules() }));
+  await user.type(view.getByRole('textbox', { name: m.realm_appearance_rules_link() }), rulesLink);
+  await user.click(view.getByRole('button', { name: m.realm_appearance_preview() }));
+  await view.findByText(`Rules ${imageId}`);
+  await user.click(view.getByRole('button', { name: m.realm_appearance_use_selection() }));
+  await user.click(view.getByRole('button', { name: m.realm_appearance_save() }));
+}
+
 describe('Complete Realm appearance caller and selection lifetime', () => {
   test('the default Panel binds its original CSRF caller, isolates same-account cache revisions and ignores late saves', async () => {
     await mountPanel();
@@ -296,7 +306,7 @@ describe('Complete Realm appearance caller and selection lifetime', () => {
 
     const oldWrite = deferred<RealmAppearanceResult>();
     operations.change = async () => oldWrite.promise;
-    await user.click(within(host).getByRole('button', { name: m.realm_appearance_save() }));
+    await saveNewSelection();
     expect(calls.changes).toHaveLength(1);
     expect(calls.changes[0]?.csrfToken).toBe('csrf-one');
     const oldCommand = structuredClone(calls.changes[0]!.command);
@@ -312,7 +322,7 @@ describe('Complete Realm appearance caller and selection lifetime', () => {
     expect(within(host).queryByText(m.realm_appearance_saved())).toBeNull();
 
     operations.change = async () => ({ kind: 'unavailable' });
-    await user.click(within(host).getByRole('button', { name: m.realm_appearance_save() }));
+    await saveNewSelection();
     expect(calls.changes).toHaveLength(2);
     expect(calls.changes[1]?.csrfToken).toBe('csrf-two');
     expect(calls.changes[1]?.command.key).not.toBe(oldCommand.key);
@@ -332,7 +342,7 @@ describe('Complete Realm appearance caller and selection lifetime', () => {
     const oldWrite = deferred<RealmAppearanceResult>();
     operations.change = async () => oldWrite.promise;
     await user.click(within(host).getByRole('button', { name: m.editor_cancel() }));
-    await user.click(within(host).getByRole('button', { name: m.realm_appearance_save() }));
+    await saveNewSelection();
     const oldCommand = structuredClone(calls.changes[0]!.command);
 
     panelRealmId = replacementRealmId;
@@ -348,7 +358,7 @@ describe('Complete Realm appearance caller and selection lifetime', () => {
 
     const currentWrite = deferred<RealmAppearanceResult>();
     operations.change = async () => currentWrite.promise;
-    await user.click(within(host).getByRole('button', { name: m.realm_appearance_save() }));
+    await saveNewSelection();
     const currentCommand = structuredClone(calls.changes.at(-1)!.command);
     await setVisitLocale('fr');
     await rerenderPanel();
@@ -383,7 +393,7 @@ describe('Complete Realm appearance caller and selection lifetime', () => {
     await rerenderPanel();
     await within(host).findByRole('region', { name: m.realm_appearance_heading() });
     expect(calls.changes).toHaveLength(0);
-    await user.click(within(host).getByRole('button', { name: m.realm_appearance_save() }));
+    await saveNewSelection();
     expect(calls.changes).toHaveLength(1);
     expect(calls.changes[0]?.csrfToken).toBe('csrf-one');
   });

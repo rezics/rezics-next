@@ -6,6 +6,7 @@ import type {
 } from '../../../../community/realm-presentation';
 import { createKernelClient } from '@rezics/client';
 import { coverSrc } from '../../../../media/cover-src';
+import { prepareRealmRules } from '../../../../community/realm-rules-authoring/native';
 import { readRealmAppearance } from '../../../../community/realm-presentation-native';
 import {
   available,
@@ -79,8 +80,8 @@ export function fixtureAdapter(snapshot = configured, pendingPreview = false): R
 }
 
 /** Exercise the same explicit native responses as the configured Storybook page host. */
-export async function readFixtureAppearance(snapshot = available) {
-  const client = createKernelClient('https://kernel.story', {
+function recordedClient(snapshot: RealmAppearanceSnapshot) {
+  return createKernelClient('https://kernel.story', {
     fetch: (async (input, init) => {
       const request = new Request(input, init);
       const recording = await appearanceRecording(request, snapshot);
@@ -89,5 +90,24 @@ export async function readFixtureAppearance(snapshot = available) {
       return Response.json(body, { status });
     }) as typeof fetch,
   });
-  return readRealmAppearance(client, 'Bearer recorded-story-token', snapshot.realmId);
+}
+
+export async function readFixtureAppearance(snapshot = available) {
+  return readRealmAppearance(recordedClient(snapshot), 'Bearer recorded-story-token', snapshot.realmId);
+}
+
+/** Keep the recorded rules and their permissions bound to this visit's saved presentation. */
+export function managerFixture(): RealmAppearanceAdapter {
+  let current = available;
+  return {
+    ...fixtureAdapter(current),
+    prepareRules: (realmId, signal) =>
+      prepareRealmRules(recordedClient(current), 'Bearer recorded-story-token', realmId, signal),
+    read: async () => ({ kind: 'ready', snapshot: current }),
+    change: async (command) => {
+      const result = await fixtureAdapter(current).change(command);
+      if (result.kind === 'confirmed') current = result.snapshot;
+      return result;
+    },
+  };
 }
