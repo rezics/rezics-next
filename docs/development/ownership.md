@@ -1,12 +1,10 @@
 # Direct ownership workflow
 
 The maintainer decides outcome-changing product choices and can work with owners directly or through a Supermanager.
-The Supermanager coordinates dispatch, evidence and cross-owner dependencies.
-[Discuss open outcomes](delivery.md#before-assigning-work) with the owner before assignment.
-Keep the active conversation for context. Each assignment has its own authority.
-
-Route new project worker sessions through the maintainer's designated Supermanager session.
-Bounded research may use temporary native subagents directly.
+The Supermanager coordinates priorities, capacity and cross-owner dependencies. Within their assignment,
+managers and product owners at every level can [open native threads](delivery.md#before-assigning-work)
+directly. Whoever opens one manages it and owns its contribution to the parent outcome. Escalate
+conflicts and work beyond that authority through the [dispatching manager](delivery.md#worker-questions).
 
 ## Owner communication
 

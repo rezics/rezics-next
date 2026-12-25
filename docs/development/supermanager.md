@@ -38,11 +38,13 @@ Keep a product owner across assignments. Give each native chat Goal a concrete u
 condition. Name who owns integration, publication and any remaining release evidence. Confirm that the Goal
 is active when work needs to continue across turns. An open chat or worktree alone tells you little.
 
-At a handoff, check the other owners for unfinished work that has gone idle. Resume it with its owner or
-resolve the dependency. A ready commit can leave part of the journey unfinished. Once all assigned outcomes
-are met, the owner completes the chat Goal. The manager ranks independent discoveries alongside unmet needs
-in other products before assigning more work. When retiring an unfinished assignment, preserve the remaining
-decision or check in a fresh brief.
+[Discuss consequential discoveries](delivery.md#before-assigning-work) when they arise. Opening a thread
+leaves the parent Goal with its owner. Decide separately whether the new owner needs a continuing Goal.
+
+At handoff, check for unfinished work that has gone idle. Resume it with its owner or resolve the
+dependency. Complete each chat Goal when its own outcomes are met, including contributions it needs
+from other threads. Rank independent discoveries alongside unmet needs in other products. When retiring
+an unfinished assignment, preserve the remaining decision or check in a fresh brief.
 
 ## Environment incidents
 

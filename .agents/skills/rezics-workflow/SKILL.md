@@ -7,7 +7,7 @@ description: Use when designing a REZICS feature, adopting a Goal, assigning acc
 
 - For visible journeys use [frontend design](../rezics-frontend-design/SKILL.md).
 - Define behaviour in the owner document. [Feature design](../../../docs/development/feature-design.md)
-- [Reuse prior decisions](../../../docs/development/delivery.md#reuse-a-decision) and [discuss open outcomes](../../../docs/development/delivery.md#before-assigning-work) before delegation.
+- [Reuse prior decisions](../../../docs/development/delivery.md#reuse-a-decision) and [decide when to involve another owner](../../../docs/development/delivery.md#before-assigning-work) throughout a Goal.
 - Assign [source and acceptance](../../../docs/development/delivery.md#implementation-and-acceptance). Adopt a [Goal](../../../docs/goals/README.md) when needed.
 - Follow [maximum efficiency mode](../../../docs/development/delivery.md#maximum-efficiency-mode) for development.
 - [Review test value](../../../docs/development/verification.md#test-value) at assignment, during edits and at integration.

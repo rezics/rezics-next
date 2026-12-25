@@ -2275,7 +2275,8 @@
       "path": "docs/research/parallel-discussions-codex.md",
       "topic": "parallel-discussions",
       "researcher": "codex",
-      "state": "open"
+      "state": "adopted",
+      "decision": "docs/development/delivery.md#before-assigning-work"
     }
   ]
 }

@@ -37,15 +37,28 @@ Link to that source. Skip extra records when the change explains itself.
 
 ## Before assigning work
 
-Assign directly only when the intended result is unambiguous. The owner can still choose how to get
-there. If two reasonable readings would solve different problems, discuss first.
+During a Goal, follow a discovery that could change what is worth doing next. Managers and owners
+can reorder work within scope. If a higher priority would displace an agreed outcome, tell the
+responsible manager what would slip and why.
 
-Start with what someone is trying to do and the moment that raised the question. Share the screen
-or example and real constraints. Leave room for the owner to challenge your interpretation.
-Ask what they would change, if anything, and why. The owner investigates, replies and stops.
-Hold implementation, further delegation and Goal creation for that issue. Independent work can continue.
+Before opening a native thread, ask what the other person could own after the first reply.
+If you would both read the same evidence to answer the same question, investigate once here.
+Take a problem in another area to its active owner. If it needs independent follow-through and
+has no owner, open a thread for it now. Share the evidence you have and keep advancing the
+independent part of your Goal.
 
-Read the full reply. Look for an assumption that would change the decision. If one remains, bring
+For example, while building a shared review section you discover that authors struggle to find
+their own reviews. The Ratings owner can pursue that problem while you finish the shared controls.
+If you already own Ratings, follow writing, finding, editing and withdrawing the review yourself.
+The same author may have reviewed the same book both globally and in a reading group.
+
+Assign directly when the intended result is clear. Otherwise start with what someone is trying to
+do and the moment that raised the question. Share the example, real constraints and what you suspect.
+Ask what the owner would change, if anything, and why. Leave room to overturn your interpretation.
+The owner investigates, replies and stops. Hold implementation, further delegation and Goal creation
+for that issue. [Parallel discussion cases](../research/parallel-discussions-codex.md)
+
+Read each full reply as it arrives. If an assumption could change the decision, bring
 a concrete case back to the same owner. For example, “Can I share my progress on one book while
 keeping another private?” distinguishes a single switch from visibility on each record. If the
 disagreement is visual, compare the same content in both layouts. Stop asking when the choice is clear.
@@ -103,9 +116,9 @@ Omit standing instructions, workflow reminders and skill lists already available
 revision and [contact details](#worker-questions) with the assignment. On follow-up send only what changed
 and what remains.
 
-Use subagents for independent journeys that can proceed with the supplied context.
-Open a separate native chat when the maintainer needs to follow that work independently or the assignment
-requires a dedicated desktop session. Reuse the owner and conversation for follow-ups.
+Use a subagent for a bounded independent contribution. For [ongoing ownership](#before-assigning-work),
+independent maintainer tracking or a dedicated desktop session, use a native chat. Continue with the
+same owner in that conversation when a discussion becomes an assignment.
 
 Record the user journey, owner, write boundary, source revision or check receipt, and next observable acceptance.
 Set concurrency by independent outcomes and available capacity. Count active writers from current source and
@@ -191,7 +204,7 @@ uncommitted changes. When evidence is missing, find the first blocker and fix th
 independent work or record the blocked operation's next step. Reuse existing progress events.
 [Direct source integration](#direct-source-integration)
 
-Use native subagents for independent implementation, review or verification. Give each a concrete deliverable and
+Use native subagents for bounded implementation, review or verification. Give each a concrete deliverable and
 only the necessary files. Keep advice read-only and concurrent writes disjoint. Select the intended helper profile
 when required. The parent keeps advancing independent work, owns integration and cross-journey acceptance,
 and records the useful result in the visible chat. Use managed capacity, allowance and check-host admission.

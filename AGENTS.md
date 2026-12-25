@@ -40,10 +40,11 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - Keep small, self-contained tasks with the parent. For independent subagent work, prefer `fork_turns="none"`
   with a short brief, relevant file paths and a clear deliverable. Use `fork_turns="all"` when the work depends
   on prior discussion that would be costly to reconstruct.
-- [Discuss first](docs/development/delivery.md#before-assigning-work) unless the outcome is clear. Read the owner's
-  full reply before deciding whether to assign work or open a Goal. Omit standing instructions and workflow reminders.
-  Supply the [manager and return path](docs/development/delivery.md#worker-questions). Workers escalate to that
-  manager. Only the top-level manager may prompt the user.
+- Managers and owners can open native threads during a Goal for independent work that needs a new owner.
+  Reuse existing owners and avoid duplicate investigations. [Discuss first](docs/development/delivery.md#before-assigning-work)
+  unless the outcome is clear. Read the full reply before assigning work or opening a Goal.
+- Omit standing instructions and workflow reminders. Supply the [manager and return path](docs/development/delivery.md#worker-questions).
+  Workers escalate to that manager. Only the top-level manager may prompt the user.
 - Follow the [worktree lifecycle](CONTRIBUTING.md#worktree-lifecycle) through automatic closeout and use the
   [development workflow](docs/development/README.md) for repository procedures. Use
   [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity) for ongoing work.
