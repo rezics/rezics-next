@@ -14,6 +14,7 @@ import {
   FolderPlus,
   Globe2,
   MoreHorizontal,
+  Moon,
   Pencil,
   Sparkles,
   Pin,
@@ -25,7 +26,14 @@ import {
 import { Dialog, field } from './common';
 import { errorText, selectSpace, siteLabel, type Run, type Workspace } from './library';
 import { canSplit, separate } from './pairing';
-import { assignWorkspaceTab, membershipKey, moveWorkspaceTab, readMembership } from './tabMembership';
+import { canSleep, sleepTab } from './tabSleep';
+import {
+  assignWorkspaceTab,
+  currentWorkspaceTab,
+  membershipKey,
+  moveWorkspaceTab,
+  readMembership,
+} from './tabMembership';
 
 type Group = chrome.tabGroups.TabGroup;
 type Tab = chrome.tabs.Tab & { id: number };
@@ -192,6 +200,14 @@ function isSplit(tab: Tab) {
   return (tab.splitViewId ?? -1) >= 0;
 }
 
+function tabIcon(tab: Tab) {
+  if (tab.discarded) return Moon;
+  if (tab.audible) return Volume2;
+  if (isSplit(tab)) return Columns2;
+  if (tab.pinned) return Pin;
+  return Globe2;
+}
+
 type Move = { tab: Tab; from: Workspace; to: Workspace };
 
 function BringTab({
@@ -273,6 +289,8 @@ export function Tabs({
 }) {
   const [editing, setEditing] = useState<{ group: Group } | { tab: Tab }>();
   const [bringing, bring] = useState(false);
+  const [sleeping, reviewSleep] = useState<Tab>();
+  const [discarding, setDiscarding] = useState(false);
   const [moved, setMoved] = useState<Move>();
   const receipt = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<number | 'bring' | null>(null);
@@ -283,20 +301,24 @@ export function Tabs({
     const from = byId.get(membership.get(tab.id) ?? spaces[0]!.id)!;
     if (from.id !== space.id) choices.push({ tab, from, to: space });
   }
-  const destination = moved && membership.get(moved.tab.id) === moved.to.id && byId.get(moved.to.id);
+  const destination = moved && membership.get(moved.tab.id) === moved.to.id ? byId.get(moved.to.id) : undefined;
   useEffect(() => {
-    if (restoreFocus.current == null) return;
+    if (destination && !bringing) receipt.current?.focus();
+  }, [moved, destination?.id, bringing]);
+  useEffect(() => {
+    if (sleeping || restoreFocus.current == null) return;
     const button = document.getElementById('workspace-tab-' + restoreFocus.current);
     if (button) {
       restoreFocus.current = null;
-      button.focus();
+      requestAnimationFrame(() => button.focus());
     }
   });
+  const reviewed = sleeping && tabs.find((tab) => tab.id === sleeping.id);
+  const changed = sleeping && !discarding && (!reviewed || !canSleep(reviewed) || reviewed.url !== sleeping.url);
   const recent = tabs.length > 1 && tabs.reduce((a, b) => (a.lastAccessed > b.lastAccessed ? a : b));
   async function move(choice: Move) {
     await moveWorkspaceTab(choice.tab, choice.from.id, choice.to.id, space.id);
     setMoved(choice);
-    requestAnimationFrame(() => receipt.current?.focus());
   }
   if (error) return <p role="alert">{error}</p>;
   const sections = new Map<number, Tab[]>();
@@ -334,7 +356,13 @@ export function Tabs({
           </Button>
         </div>
       )}
-      {!tabs.length && <p className="empty">No other tabs in this workspace.</p>}
+      {!chrome.storage.session && spaces.length > 1 ? (
+        <p className="empty">
+          This browser lists all live tabs in <bdi>{spaces[0]!.name}</bdi>.
+        </p>
+      ) : (
+        !tabs.length && <p className="empty">No other tabs in this workspace.</p>
+      )}
       {Array.from(sections, ([groupId, members]) => {
         const group = groups.find((g) => g.id === groupId);
         return (
@@ -363,6 +391,7 @@ export function Tabs({
                 const name = tabName(tab);
                 const path = url && siteLabel(url);
                 const destination = path ? name + ' · ' + path : name;
+                const Icon = tabIcon(tab);
                 const pin = tab.pinned ? 'Unpin tab' : 'Pin tab';
                 const entries: MenuEntry[] = [];
                 if (readableTab(tab))
@@ -400,6 +429,13 @@ export function Tabs({
                     icon: <FolderPlus />,
                     onSelect: () => setEditing({ tab }),
                   });
+                if (canSleep(tab))
+                  entries.push({
+                    type: 'item',
+                    label: 'Sleep tab',
+                    icon: <Moon />,
+                    onSelect: () => reviewSleep(tab),
+                  });
                 entries.push(
                   {
                     type: 'item',
@@ -412,7 +448,11 @@ export function Tabs({
                     type: 'destructive',
                     label: 'Close tab',
                     icon: <X />,
-                    onSelect: () => run(() => chrome.tabs.remove(tab.id)),
+                    onSelect: () =>
+                      run(async () => {
+                        await currentWorkspaceTab(space.id, tab);
+                        await chrome.tabs.remove(tab.id);
+                      }),
                   },
                 );
                 return (
@@ -423,14 +463,16 @@ export function Tabs({
                       className="row-main"
                       onClick={() => run(() => chrome.tabs.update(tab.id, { active: true }))}
                     >
-                      {tab.audible ? <Volume2 /> : isSplit(tab) ? <Columns2 /> : tab.pinned ? <Pin /> : <Globe2 />}
+                      <Icon />
                       <span className="row-label">
-                        <bdi>
-                          {name}
-                          {recent === tab && !!tab.lastAccessed && <small className="ms-2">Last active</small>}
-                        </bdi>
+                        <bdi>{name}</bdi>
                         {url && <small className="destination">{path}</small>}
                       </span>
+                      {tab.discarded ? (
+                        <small className="ms-auto shrink-0 font-medium">Sleeping</small>
+                      ) : (
+                        recent === tab && !!tab.lastAccessed && <small className="ms-auto shrink-0">Last active</small>
+                      )}
                     </Button>
                     {url && (
                       <Button
@@ -470,6 +512,45 @@ export function Tabs({
         <Button id="workspace-tab-bring" className="ui-control mt-2" variant="outline" onClick={() => bring(true)}>
           <ArrowRightLeft /> Bring a tab here
         </Button>
+      )}
+      {sleeping && (
+        <Dialog
+          title="Sleep tab?"
+          label="Sleep tab"
+          disabled={changed}
+          close={() => {
+            restoreFocus.current ??= sleeping.id;
+            setDiscarding(false);
+            reviewSleep(undefined);
+          }}
+          save={async () => {
+            // A successful discard can replace the tab before the dialog closes.
+            setDiscarding(true);
+            try {
+              restoreFocus.current = await sleepTab(space.id, sleeping);
+            } catch (e) {
+              setDiscarding(false);
+              throw e;
+            }
+          }}
+        >
+          <div>
+            <bdi className="font-medium">{tabName(sleeping)}</bdi>
+            {tabSite(sleeping) && (
+              <p>
+                <bdi dir="ltr">{siteLabel(tabSite(sleeping))}</bdi>
+              </p>
+            )}
+          </div>
+          {changed ? (
+            <p role="alert">This tab changed. Cancel and choose an inactive web tab.</p>
+          ) : (
+            <p>
+              The browser will unload this page to free memory. Unsaved changes may be lost. Select the tab to reload
+              it.
+            </p>
+          )}
+        </Dialog>
       )}
       {bringing && <BringTab space={space} choices={choices} move={move} close={() => bring(false)} />}
       {editing && <GroupEditor {...editing} groups={groups} close={() => setEditing(undefined)} />}
