@@ -260,10 +260,18 @@ values. Committed URL replacement, including Back and Forward, replaces the draf
 constraint links, sort, result-kind navigation and native option reads use the committed search.
 Untouched empty ranges add no predicate. Edited blank bounds are invalid. Remove range stages explicit removal.
 
-A successful exact Book catalogue read covers Subjects of the requested type. When the type is released,
-Filters offers its fields immediately and reads values on demand in the existing bounded batch. The executed
-type predicate belongs to the refinement key so switching types retires the old options. Mixed results require
-their own applicability metadata, even when every visible row is a Book.
+The [public Book catalogue](../../../../services/kernel/src/search/README.md#default-public-runtime-composition)
+accepts one positive Type predicate over Book, Book Series and Edition. A Browse link, a family recovery
+with repeated `f.type` values and a portable Type leaf all use that same native Subject request.
+Keep the submitted text, display languages and native cursor. The header removes the whole Type group.
+The results let readers remove individual alternatives. Filters edits the group in one released picker
+without requesting facet values. Separate predicates, exact result kinds and scoped searches keep their
+own admission. Kernel checks the text grammar and release gates.
+
+A successful catalogue read offers fields for the selected types when all are released. Filters reads
+values on demand in the existing bounded batch. The executed predicate belongs to the refinement key so
+switching types retires the old options. Mixed results require their own applicability metadata, even when
+every visible row is a Book.
 
 Reserve the existing language and type positions in the bounded value preview, then request released fields
 with selected values before optional choices. For example, a platform's **Client apps** link needs the

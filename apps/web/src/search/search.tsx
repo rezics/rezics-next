@@ -62,11 +62,17 @@ import { m } from '../paraglide/messages.js';
 import { kernelClient } from '../kernel/client.ts';
 import { requestLanguages } from '../kernel/languages.ts';
 import { readWithin } from '../kernel/read-deadline';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { PageHeading } from '../shell/page-heading';
 import { localizedLabel } from './results.tsx';
 
-import { discoveryRequest, isBookCatalogueSearch, realmSearchRequest } from './search-request.ts';
+import {
+  bookCatalogueSelection,
+  discoveryRequest,
+  isBookCatalogueSearch,
+  realmSearchRequest,
+} from './search-request.ts';
 import { applicableRefinementProperties, conditionFacets } from './refinement/model';
 import { Refinement } from './refinement/refinement';
 import { readRefinement } from './refinement/server';
@@ -296,6 +302,22 @@ function readPageRefinement(
   });
 }
 
+/** Portable links encode a Type list as a document. Give that one predicate the same
+ * editable choices as a broadened visit, without changing the incoming address or reader. */
+function catalogueControls(page: SearchPageData | undefined): SearchPageData | undefined {
+  const state = page?.queryState;
+  if (!page || !state || (!state.condition && !state.filter)) return page;
+  const types = bookCatalogueSelection(state);
+  if (!types) return page;
+  const { condition: _condition, ...rest } = page;
+  const facets = { type: [...types] };
+  return {
+    ...rest,
+    queryState: { ...state, filter: undefined, condition: undefined, facets },
+    selectedFacets: facets,
+  };
+}
+
 export function SearchPage({
   query,
   cursor,
@@ -344,9 +366,13 @@ export function SearchPage({
   onEditQuery?: ((range?: { start: number; end: number }) => void) | undefined;
   isCurrent?: (() => boolean) | undefined;
 }) {
-  const sourceData = data;
-  const currentData = useRef(data);
-  currentData.current = data;
+  const incoming = data;
+  const sourceData = useMemo(
+    () => (standalone && !localEditor ? catalogueControls(incoming) : incoming),
+    [incoming, standalone, localEditor],
+  );
+  const currentData = useRef(sourceData);
+  currentData.current = sourceData;
   const currentView = useRef(isCurrent);
   currentView.current = isCurrent;
   const locale = localeProp ?? getLocale();
@@ -498,6 +524,11 @@ export function SearchPage({
   const statementApplicability = filterApplicability?.statement ?? 'unknown';
   const typeRefinementAvailable = typeApplicability === 'all' || typeApplicability === 'partial';
   const statementRefinementAvailable = statementApplicability === 'all' || statementApplicability === 'partial';
+  // The recovery link selects alternatives in one Type predicate. Keep them in the
+  // released picker so narrowing never adds an intersecting predicate or needs live facets.
+  const catalogueAlternatives = Boolean(
+    standalone && typeRefinementAvailable && selectedFacets.type?.length && isBookCatalogueSearch(committedState),
+  );
   const simpleConditions = conditionFacets(committedState.condition);
   // A shared condition can encode the same controls as a native search. Repeated
   // statements are AND, while a multi-value facet is OR. Keep those trees intact.
@@ -705,7 +736,7 @@ export function SearchPage({
       key,
       `${
         property === 'type'
-          ? !type && (selectedFacets.type?.length ?? 0) < 2
+          ? !type && ((selectedFacets.type?.length ?? 0) < 2 || catalogueAlternatives)
             ? m.search_subject_type({}, options)
             : m.search_subject_types({}, options)
           : property === RESOURCE_LANGUAGE_PROPERTY
@@ -855,12 +886,35 @@ export function SearchPage({
     (labelCounts.get(text) ?? 0) > 1
       ? m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)
       : text;
-  // Share the same localized labels and clear-one addresses as the visible results.
+
+  const subjectPrefix = m.search_subject_type({}, options) + ': ';
+  const hasSubjectType = Boolean(
+    type || selectedFacets.type?.length || simpleConditions.some(({ property }) => property === 'type'),
+  );
+  const chipLabel = (text: string, index: number) =>
+    standalone &&
+    hasSubjectType &&
+    !committedState.kinds?.length &&
+    labelCounts.get(text) === 1 &&
+    text.startsWith(subjectPrefix)
+      ? text.slice(subjectPrefix.length)
+      : constraintLabel(text, index);
+  // The collapsed header has one slot. A single Book badge would misstate a family search.
+  const alternatives = catalogueAlternatives ? (selectedFacets.type?.length ?? 0) : 0;
   const first = standalone ? constraints[0] : undefined;
-  const second = standalone ? constraints[1] : undefined;
-  const firstText = first && constraintLabel(first.text, 0);
-  const secondText = second && constraintLabel(second.text, 1);
-  const firstHref = first && hrefFor(first.state);
+  const second = standalone ? constraints[alternatives || 1] : undefined;
+  const firstText =
+    alternatives === BOOK_CATALOGUE_TYPES.length
+      ? m.books_catalogue_title({}, options)
+      : alternatives
+        ? new Intl.ListFormat(locale, { type: 'disjunction' }).format(
+            constraints.slice(0, alternatives).map(({ text }, index) => chipLabel(text, index)),
+          )
+        : first && constraintLabel(first.text, 0);
+  const secondText = second && constraintLabel(second.text, alternatives || 1);
+  const firstHref = alternatives
+    ? hrefFor({ ...committedState, facets: {}, cursor: undefined })
+    : first && hrefFor(first.state);
   const secondHref = second && hrefFor(second.state);
   const filterRegion = useMemo(
     () => ({
@@ -975,9 +1029,6 @@ export function SearchPage({
       <SaveQuery id="catalogue-search" selection={savedQuery} />
     ));
   const saveByCriteria = standalone && constraints.length > 0 && !filtersOnly;
-  const hasSubjectType = Boolean(
-    type || selectedFacets.type?.length || simpleConditions.some(({ property }) => property === 'type'),
-  );
   const saveAction =
     saveByCriteria &&
     nativeObservation &&
@@ -1169,15 +1220,6 @@ export function SearchPage({
     navigate(anchor.getAttribute('href')!);
   };
   const visibleFilterCount = standalone || (hasSubjectType && committedState.kinds?.length === 1) ? 3 : 2;
-  const subjectPrefix = m.search_subject_type({}, options) + ': ';
-  const chipLabel = (text: string, index: number) =>
-    standalone &&
-    hasSubjectType &&
-    !committedState.kinds?.length &&
-    labelCounts.get(text) === 1 &&
-    text.startsWith(subjectPrefix)
-      ? text.slice(subjectPrefix.length)
-      : constraintLabel(text, index);
   const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
@@ -1386,7 +1428,7 @@ export function SearchPage({
     .filter(
       (entry) =>
         (entry.property === 'type' ? typeRefinementAvailable : statementRefinementAvailable) &&
-        (entry.mode !== 'types' || selectedFacets.type?.length) &&
+        (entry.mode !== 'types' || (selectedFacets.type?.length && !catalogueAlternatives)) &&
         !(
           entry.property === RESOURCE_LANGUAGE_PROPERTY &&
           resourceLanguage?.applicability !== 'applicable' &&
@@ -1414,6 +1456,7 @@ export function SearchPage({
       label: label(data?.typeLabels, m.search_constraint_identity_kind_unavailable({}, options)),
     });
 
+  const refinement = !initialOptionsPending && filterRefinementProperties.length ? data?.refinement : undefined;
   const filterContents = (surface: 'desktop' | 'mobile') => (
     <div className="min-w-0 space-y-4 pt-2">
       <p id={`${applyDescriptionId}-${surface}`} className="sr-only">
@@ -1505,19 +1548,12 @@ export function SearchPage({
           }
         />
       )}
-      {(initialOptionsPending ||
-        !data?.refinement ||
-        Object.entries(draftFacets).some(
-          ([property]) => !filterRefinementProperties.some((entry) => entry.property === property),
-        )) &&
+      {/* A mounted Refinement already submits every selected value outside its visible properties. */}
+      {!refinement &&
         Object.entries(draftFacets).flatMap(([property, values]) =>
-          initialOptionsPending ||
-          !data?.refinement ||
-          !filterRefinementProperties.some((entry) => entry.property === property)
-            ? values.map((value) => (
-                <input key={`${property}:${value}`} type="hidden" name={`f.${property}`} value={value} />
-              ))
-            : [],
+          values.map((value) => (
+            <input key={`${property}:${value}`} type="hidden" name={`f.${property}`} value={value} />
+          )),
         )}
       {(!typeRefinementAvailable || presentationPending) && draft.type && (
         <input type="hidden" name="type" value={draft.type} />
@@ -1562,12 +1598,17 @@ export function SearchPage({
             <Field>
               <FieldLabel htmlFor={`${typeControlId}-${surface}`}>{m.search_subject_type({}, options)}</FieldLabel>
               <p className="text-sm text-muted-foreground">{m.search_subject_type_help({}, options)}</p>
-              <Select
-                name="type"
+              <Select<string, boolean>
+                multiple={catalogueAlternatives}
+                name={catalogueAlternatives ? undefined : 'type'}
                 items={typeChoices}
-                value={draft.type || null}
-                onValueChange={(nextSelectValue) => {
-                  setDraft((previous) => ({ ...previous, type: nextSelectValue || undefined }));
+                value={catalogueAlternatives ? (draftFacets.type ?? []) : draft.type || null}
+                onValueChange={(next) => {
+                  setDraft((previous) =>
+                    Array.isArray(next)
+                      ? { ...previous, facets: { ...previous.facets, type: next } }
+                      : { ...previous, type: next || undefined },
+                  );
                 }}
               >
                 <SelectTrigger id={`${typeControlId}-${surface}`} className="ui-touch-target w-full min-w-0">
@@ -1575,7 +1616,9 @@ export function SearchPage({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value={null}>{m.search_all_subject_types({}, options)}</SelectItem>
+                    {!catalogueAlternatives && (
+                      <SelectItem value={null}>{m.search_all_subject_types({}, options)}</SelectItem>
+                    )}
                     {typeChoices.map(({ value, label }) => (
                       <SelectItem key={value} value={value}>
                         {label}
@@ -1593,17 +1636,17 @@ export function SearchPage({
           {m.candidate_loading({}, options)}
         </p>
       )}
-      {!initialOptionsPending && data?.refinement && filterRefinementProperties.length > 0 && (
+      {data && refinement && (
         <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
           <Refinement
-            key={`${surface}-${data.refinement.key}`}
+            key={`${surface}-${refinement.key}`}
             rangeDraftKey={stateKey}
             rangeDraftState={rangeDraftState}
             onRangeDraftChange={(property: string, draft: RangeDraft) =>
               setRangeDraftState((previous) => updateRangeDraft(previous, stateKey, property, draft))
             }
             data={{
-              ...data.refinement,
+              ...refinement,
               properties: filterRefinementProperties,
             }}
             showSummary={false}
