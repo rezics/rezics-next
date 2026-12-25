@@ -1,3 +1,4 @@
+import { AttachmentName } from './attachment-field';
 import { ManagePassword, type PasswordAction } from './login-password';
 import { useRef } from 'react';
 import { CertificateDetails } from './certificates';
@@ -156,7 +157,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
       {v.notes && <Value secret label={items.notes} value={v.notes} />}
       {file && (
         <div className="grid gap-2">
-          <span>{file.name}</span>
+          <AttachmentName file={file} />
           <Button
             type="button"
             variant="outline"

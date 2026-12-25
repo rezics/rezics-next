@@ -295,6 +295,10 @@ when your host does not report screen lock.
    issuer, algorithm, digits and period locally before saving. Treat the link like a password. Store
    recovery codes one per line and mark each used code. The count tracks the codes you have
    marked in Vault. Request replacements from the service when you run out.
+   For an **Attachment**, choose a file below the title. On another item, use **Attach file**.
+   Review the full filename and size. Canceling the picker keeps your selection. **Undo replacement**
+   returns to the saved file. An attachment item needs a file, while other items let you remove
+   the file and keep the item. Changes take effect on **Save**.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
 3. Open **Settings** to export an encrypted backup containing history. Choose a destination in the
    file picker or find the JSON file in browser downloads if the picker is unavailable. Keep it outside

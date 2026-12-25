@@ -1,3 +1,4 @@
+import { useAttachment } from './attachment-field';
 import { CertificateEditor, certificatePem } from './certificates';
 import { IdleWarning, useEditorActivity } from './editor-activity';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -214,6 +215,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const needsReview = readersChanged && confirmed !== audience.key;
   const change = (patch: Partial<Content>) => setValue((current) => ({ ...current, ...patch }));
   const { kind, fields = [], otp = defaultOtp } = value;
+  const upload = useAttachment(value.file, kind === 'attachment', pending || importing);
   const options = view.heads.filter((row) => !row.deleted && row.item !== draft.item);
   const folders = useMemo(() => folderChoices(groups, draft.item), [groups, draft.item]);
   const simple = ['folder', 'tag', 'collection', 'binding', 'attachment', 'note'].includes(kind);
@@ -299,11 +301,10 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
         spellCheck={false}
         onSubmit={(event) => {
           event.preventDefault();
-          if (importing || incomplete || needsReview || identity.blocked) return;
+          if (upload.blocked || importing || incomplete || needsReview || identity.blocked) return;
           if (duplicates.needsChoice) return duplicates.review();
           const trigger = document.activeElement;
           const data = new FormData(event.currentTarget);
-          const file = data.get('file');
           const choice = data.get('resolution');
           run(async () => {
             if (changed && ((choice !== 'merge' && choice !== 'separate') || !draft.parents.length || !current.length))
@@ -316,7 +317,8 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               delete content.username;
               delete content.url;
             }
-            const attachment = file instanceof File && file.name ? file : undefined;
+            if (upload.file === null) delete content.file;
+            const attachment = upload.file ?? undefined;
             if (content.kind === 'certificate') content.secret = certificatePem(content.secret);
             if (content.otp && (!content.localOtp || content.localOtp.seed !== undefined)) await client.otp(content);
             if (site && !(await client.siteAllowed(site.origin)))
@@ -456,6 +458,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             </Label>
           )}
         </FormFields>
+        {kind === 'attachment' && upload.field}
         {!simple && (
           <>
             <Field
@@ -639,20 +642,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               {items.addField}
             </Button>
           </div>
-          {value.file && (
-            <div>
-              {value.file.name}{' '}
-              <Button type="button" variant="ghost" onClick={() => change({ file: undefined })}>
-                {items.remove}
-              </Button>
-            </div>
-          )}
-          <Field
-            type="file"
-            label={value.file ? items.replace : items.attach}
-            name="file"
-            required={kind === 'attachment' && !value.file}
-          />
+          {kind !== 'attachment' && upload.field}
         </ExtraFields>
         {identity.review}
         {readersChanged && (
@@ -695,7 +685,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
           draft={draft}
           audience={audience}
           reviewMatches={duplicates.needsChoice ? duplicates.review : undefined}
-          disabled={pending || importing || incomplete || needsReview || identity.blocked}
+          disabled={pending || upload.blocked || importing || incomplete || needsReview || identity.blocked}
           review={changed && !incomplete ? current.map((row) => rows?.get(row.id) ?? row) : undefined}
         />
       </form>

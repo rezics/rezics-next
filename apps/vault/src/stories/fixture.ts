@@ -622,6 +622,15 @@ function initial(scenario: Scenario): State {
 }
 
 // One projected client per mounted story. No worker, persistence, credential handling or remote calls.
+// Only the generated files from the attachment story may enter preview history.
+const exampleFileKey = btoa('0'.repeat(32));
+const examples = new WeakSet<File>();
+export function exampleAttachment(name: string) {
+  const file = new File(['Sample ' + name], name, { type: 'text/plain' });
+  examples.add(file);
+  return file;
+}
+
 export function previewClient(scenario: Scenario): Client {
   let state = initial(scenario);
   let published = snapshot(state);
@@ -747,8 +756,25 @@ export function previewClient(scenario: Scenario): Client {
       publish({ siteExceptions: [...sites].sort(), siteBlock });
     },
     async save(key, edits) {
-      if (edits.some((edit) => edit.attachment)) return unavailable();
-      append(key, edits);
+      if (edits.some((edit) => edit.attachment && !examples.has(edit.attachment))) return unavailable();
+      append(
+        key,
+        edits.map(({ attachment, ...edit }) => {
+          if (!attachment) return edit;
+          const { name, type, size } = attachment;
+          const file = {
+            name,
+            type,
+            size,
+            vault: key,
+            item: edit.item,
+            id: crypto.randomUUID(),
+            revision: crypto.randomUUID(),
+            key: exampleFileKey,
+          };
+          return { ...edit, value: { ...edit.value, file } };
+        }),
+      );
     },
     async entries(key, ids) {
       const history = view(key).history;
@@ -939,8 +965,9 @@ export function previewClient(scenario: Scenario): Client {
     backup() {
       throw Error('Export needs a real Vault installation. Use only sample data in Storybook.');
     },
-    async *attachment() {
-      return unavailable();
+    async *attachment(file) {
+      if (file.key !== exampleFileKey) return unavailable();
+      yield new TextEncoder().encode('Sample ' + file.name);
     },
     async backupIssue(file) {
       if (file.size === 0 && file.name === 'storybook-sample.json') return;
