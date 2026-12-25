@@ -32,12 +32,22 @@ async function seed(home) {
     page.evaluate(async url => { await chrome.tabs.create({ url, active: true }) }, destination)
   ])
   await codes.waitForURL(destination)
-  await codes.waitForFunction(() => !document.hidden)
-  assert.ok(await page.evaluate(() => document.hidden))
+  // Android can keep the previous renderer visible during the tab animation.
+  // Verify actual native selection, including the original tab identity.
+  async function selected(tab) {
+    const until = Date.now() + 45000
+    while (Date.now() < until) {
+      if (await tab.evaluate(async () => (await chrome.tabs.getCurrent()).active)) return
+      await tab.waitForTimeout(150)
+    }
+    throw Error("The expected tab did not become active")
+  }
+  await selected(codes)
+  assert.ok(!(await page.evaluate(async () => (await chrome.tabs.getCurrent()).active)))
   console.log("workspace")
-  await home.waitForFunction(() => !document.hidden, null, { timeout: 60000 })
+  await selected(home)
   console.log(stage)
-  await page.waitForFunction(() => !document.hidden, null, { timeout: 60000 })
+  await selected(page)
   assert.equal(await page.evaluate(() => performance.timeOrigin), started)
   assert.equal(codes.url(), destination)
   assert.equal(page.context().pages().length, 3)

@@ -174,8 +174,12 @@ GitHub. Check the other paths below separately.
 
 Add `--fill` to the fresh launch command on an English phone emulator. Install Node.js
 and the Vault app's Playwright dependency first. Leave the emulator in the foreground
-and let the checker operate the native **Extensions** menu. It uses a disposable local
+and let the checker operate the browser menu and **Extensions** menu. It uses a disposable local
 profile, a random login secret and two intercepted HTTPS pages under `.invalid`.
+
+During setup the checker leaves a new login unfinished and opens Authenticator.
+The browser menu must return to the same Workspace and then to the original draft,
+without replacing Authenticator, reloading the editor or adding tabs.
 
 The checker opens the locked manager from the toolbar on a different origin, blocks
 the matching site, then allows it and reloads. A second reload at the same address
