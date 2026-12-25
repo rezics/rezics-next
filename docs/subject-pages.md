@@ -1571,10 +1571,18 @@ companion page starts reads after browser session preparation. It follows the na
 opaque continuation unchanged, including an empty page with another continuation. The current public subject
 read supplies its identity, title and return address; it is independent of the authorized revisions read.
 
+Public identity includes the current cover when the same Subject summary supplies one. A return to a work
+that opened Changes reopens its reading tools and focuses History. No decision, cursor or candidate payload
+travels in the return address. Guest review and correction links start sign-in at the exact revision. The next
+visit checks the reader and current permissions again.
+
 The adoption filter sits above the revisions it affects. A single explanation follows its revision in reading
 order and sits alongside it when space allows. Filtering out the selected revision hides its explanation. Clearing
 the filter restores that selection without another request. A return from correction, Terms or candidate review
-uses the saved revision and bounded history once, for the same Subject, reader and locale. The handoff must match
+uses the saved revision and bounded history once, for the same Subject, reader and locale. Long windows
+offer a jump to any loaded, matching revision at both ends. Jumping positions focus without making a read.
+A continuation appends admitted revisions. An evicted window offers a fresh start. An exact permalink or a
+link to the current decision revision opens separately so the original window stays in place. The handoff must match
 the current operation and its exact operands. A missing return explains the lost context without granting access
 to history or preselecting an assertion.
 
@@ -1592,6 +1600,14 @@ Loading, no revisions, denied, invalid, changed, unavailable/retry and limited s
 The generated client binds the served revision-detail read through the private/no-store session BFF. Consumer
 presentation examples do not establish native execution or visual acceptance. There is no guessed detail wire schema or
 successful runtime fallback. Definition labels use the existing locale fallback, independently of data languages.
+
+The revision producer supplies change identity and, for proposals and decisions, the current decision and
+selection in that Context. It supplies no historical value body, edit rationale or text diff. Display current
+public values separately for a disclosed Global property, using the public Sources rank, language, spoiler
+and value rules. Exclude media and documents. A public value can identify the proposal only when the producer
+also reports it selected and the exact statement, property, Subject and Global Context agree. Never infer
+identity from equal text or position, borrow Global values for a different Context, or use a private candidate
+lookup. A recorded selection describes its own revision even if the public field has since changed.
 
 ### Reading ownership and evidence
 

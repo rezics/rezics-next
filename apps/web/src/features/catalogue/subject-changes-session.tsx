@@ -127,6 +127,7 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
     <SubjectChanges
       locale={locale}
       transport={transport}
+      guest={observed.state === 'signed-out'}
       currentHref={currentHref}
       {...presentation}
       {...(lease ? { lease } : {})}

@@ -94,7 +94,10 @@ test('Changes filters adoption decisions locally and keeps the native continuati
             ...initial,
             page: {
               ...page,
-              revisions: [{ revision: 4, kind: 'reject' }, { revision: 3, kind: 'adopt' }],
+              revisions: [
+                { revision: 4, kind: 'reject' },
+                { revision: 3, kind: 'adopt' },
+              ],
               next: changesLastCursor,
             },
           };
@@ -120,9 +123,7 @@ test('Changes filters adoption decisions locally and keeps the native continuati
         button.textContent?.includes(m.changes_revision({ revision: String(value) })),
       );
     const more = () =>
-      [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-        (button) => button.textContent === m.changes_more(),
-      );
+      [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === m.changes_more());
     const loadMore = async () => {
       const button = more()!;
       expect(button.disabled).toBe(false);
@@ -216,7 +217,7 @@ test('Changes shows actual currentness, keeps limited evidence visible and prese
       await show(state, locale);
       const current = host.querySelector(`section[aria-label="${m.changes_current({}, o)}"]`)!;
       expect(current).not.toBeNull();
-      expect(current.textContent).toContain(m.context_accepted({}, o));
+      expect(current.textContent).toContain(m.relation_evidence_accepted({}, o));
       expect(current.textContent).toContain(m.context_selected({}, o));
       expect(current.textContent).toContain(m.candidate_rank_preferred({}, o));
       expect(readingText(host)).not.toContain(m.changes_current_notice({}, o));
@@ -277,10 +278,10 @@ test('Changes shows actual currentness, keeps limited evidence visible and prese
 
     await show({ ...state, detail: { kind: 'ready', detail: { ...detail, summary: { kind: 'limited' } } } });
     expect(readingText(host)).toContain(m.changes_limited());
-    expect(readingText(host)).toContain(m.changes_current_notice());
+    expect(readingText(host)).not.toContain(m.changes_current_notice());
     expect(host.querySelector(`section[aria-label="${m.changes_current()}"]`)).toBeNull();
     expect(host.querySelector<HTMLAnchorElement>('nav a')?.getAttribute('href')).toBe(list.page.href);
-    expect(readingText(host)).not.toContain(m.context_accepted());
+    expect(readingText(host)).not.toContain(m.relation_evidence_accepted());
 
     await show({
       ...state,
