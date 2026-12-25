@@ -41,16 +41,20 @@ export function LoansPage({
   const returnTrigger = useRef<HTMLButtonElement>(null);
   const pendingReturn = useRef(returnId);
   // The loader can replace a cached row after we have already focused its Review button.
-  const trackReturnTrigger = useCallback((button: HTMLButtonElement | null) => {
-    const previous = returnTrigger.current;
-    if (!button && previous && previous.ownerDocument.activeElement === previous) pendingReturn.current = returnId;
-    returnTrigger.current = button;
-  }, [returnId]);
+  const trackReturnTrigger = useCallback(
+    (button: HTMLButtonElement | null) => {
+      const previous = returnTrigger.current;
+      if (!button && previous && previous.ownerDocument.activeElement === previous) pendingReturn.current = returnId;
+      returnTrigger.current = button;
+    },
+    [returnId],
+  );
   const refreshFocus = useRef<{
     trigger: HTMLButtonElement;
     page: LoansPageData;
     address: LoansAddress;
     moved: boolean;
+    review?: HTMLButtonElement | undefined;
   } | null>(null);
   const current = originating.isCurrent();
   if (source.page !== page || source.address !== address || source.guard !== originating.isCurrent) {
@@ -96,11 +100,13 @@ export function LoansPage({
     if (pending.page === page) return;
     refreshFocus.current = null;
     if (pending.moved) return;
-    listHeading.current?.focus();
+    if (pending.review?.isConnected) pending.review.focus();
+    else listHeading.current?.focus();
   }, [address, originating, page]);
-  const refreshCurrent = (trigger: HTMLButtonElement) => {
+  const refreshCurrent = (trigger: HTMLButtonElement, reason?: 'holding') => {
     if (!originating.isCurrent('copy.list')) return;
-    refreshFocus.current = { trigger, page, address, moved: false };
+    const review = reason === 'holding' ? selected?.trigger : undefined;
+    refreshFocus.current = { trigger, page, address, moved: false, review };
     onRefresh();
   };
   const select = (item: LoanItem, trigger: HTMLButtonElement) => {
@@ -199,9 +205,7 @@ export function LoansPage({
       >
         {address.filter === 'history' ? m.library_loans_filter_history() : m.library_loans_open()}
       </h2>
-      {canCreate && emptyList ? (
-        <p className="text-sm text-muted-foreground">{m.library_loans_select_copy()}</p>
-      ) : null}
+      {canCreate && emptyList ? <p className="text-sm text-muted-foreground">{m.library_loans_select_copy()}</p> : null}
       {empty ? (
         page.inventoryState ? (
           <p role="status">{empty}</p>
@@ -393,7 +397,7 @@ function SelectedLoan({
   onClose: () => void;
   originating: LoansOrigin;
   today: string | null;
-  onRefresh: (trigger: HTMLButtonElement) => void;
+  onRefresh: (trigger: HTMLButtonElement, reason?: 'holding') => void;
   onLockChange: (locked: boolean) => void;
 }) {
   const id = useId();
@@ -437,12 +441,7 @@ function SelectedLoan({
               {m.library_loan_exact_heading()}
             </Link>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            onClick={onClose}
-          >
+          <Button type="button" variant="outline" className="ui-control" onClick={onClose}>
             {m.library_loans_close()}
           </Button>
         </div>

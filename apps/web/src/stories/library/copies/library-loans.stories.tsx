@@ -12,6 +12,7 @@ import {
   setLoansStoryMode,
   type LoansStoryMode,
 } from '../../../kernel/fake/loans';
+import { preparePairedCopies } from '../../../kernel/fake/copies-editor';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
@@ -58,6 +59,22 @@ function LoansStory({ mode, copy = false }: { mode: LoansStoryMode; copy?: boole
     />
   );
 }
+
+function prepareChangedCopy() {
+  const release = prepareStoryServerRequests();
+  const reset = preparePairedCopies('changed');
+  return () => {
+    reset();
+    release();
+  };
+}
+
+export const ChangedCopy: Story = {
+  name: 'Copy edited between loan list and review',
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path="/library/loans" prepareFixture={prepareChangedCopy} />
+  ),
+};
 
 export const OpenDueUndated: Story = {
   name: 'Return one of two copies lent to the same reader',

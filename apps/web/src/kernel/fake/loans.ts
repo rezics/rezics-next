@@ -147,6 +147,15 @@ let lost = false;
 let conflicted = false;
 const receipts = new Map<string, { body: string; loan: Loan }>();
 
+export function updateStoryLoanCopy(copy: { id: string; revision: number }) {
+  if (!page) return;
+  page.items = page.items.map((item) =>
+    item.copy.id === copy.id && item.copy.state === 'available'
+      ? { ...item, copy: { ...item.copy, revision: copy.revision } }
+      : item,
+  );
+}
+
 export function hasOpenStoryLoan(copyId: string) {
   return !!page?.items.some(({ loan }) => loan.copyId === copyId && loanIsOpen(loan));
 }

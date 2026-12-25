@@ -8487,6 +8487,7 @@
   "library_loans_context_unsupported": "Work context is unsupported",
   "library_loans_context_withheld": "Work context is hidden",
   "library_loans_copies": "Copies",
+  "library_loans_copy_changed": "This copy changed. Review the latest loan details before continuing.",
   "library_loans_copy_deleted": "Copy deleted",
   "library_loans_copy_id": "Copy ID",
   "library_loans_copy_missing": "Copy missing",
