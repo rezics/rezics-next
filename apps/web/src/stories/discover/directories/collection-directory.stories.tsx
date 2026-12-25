@@ -60,9 +60,19 @@ export const PreviewReturn: Story = {
     const collection = canvas.getByRole('link', { name: 'Stories for a slower afternoon' }).closest('li')!;
     const preview = within(collection).getByRole('link', { name: 'A Garden for the Rain' });
     const occurrence = preview.closest<HTMLElement>('[data-collection-member-id]')!.dataset.collectionMemberId;
+    const history = context.canvasElement.ownerDocument.defaultView!.history;
+    const detail = () => canvas.findByRole<HTMLAnchorElement>('link', { name: m.recording_reader_return() });
     preview.focus();
     await userEvent.keyboard('{Enter}');
-    const back = await canvas.findByRole<HTMLAnchorElement>('link', { name: m.recording_reader_return() });
+    for (let visit = 0; visit < 2; visit++) {
+      await detail();
+      history.back();
+      await waitFor(() =>
+        expect(context.canvasElement.querySelector(`[data-collection-member-id="${occurrence}"] a`)).toHaveFocus(),
+      );
+      history.forward();
+    }
+    const back = await detail();
     await expect(back.hash).toBe(`#collection-member-${occurrence}`);
     back.focus();
     await userEvent.keyboard('{Enter}');

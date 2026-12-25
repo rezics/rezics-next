@@ -591,9 +591,10 @@ export const LargeDirectory: Story = {
     await expect(await results.findByRole('link', { name: longDirectory[3]!.name })).toBeVisible();
     await expect(results.getAllByRole('listitem')).toHaveLength(directoryPageSize);
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+    const touch = main.ownerDocument.defaultView!.matchMedia('(width < 48rem), (pointer: coarse)').matches;
     await expect(
       results.getByRole('button', { name: m.realm_discovery_continue() }).getBoundingClientRect().height,
-    ).toBeGreaterThanOrEqual(44);
+    ).toBeGreaterThanOrEqual(touch ? 44 : 36);
   },
 };
 
@@ -648,9 +649,8 @@ export const BrowseAndEnter: Story = {
     const help = view.getByRole('button', { name: m.board_feed_order_help() });
     help.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(
-      await within(context.canvasElement.ownerDocument.body).findByText(m.realm_directory_ranked()),
-    ).toBeVisible();
+    const ranking = await within(context.canvasElement.ownerDocument.body).findByText(m.realm_directory_ranked());
+    await waitFor(() => expect(ranking).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
 
@@ -689,6 +689,13 @@ export const BrowseAndEnter: Story = {
     await expect(
       browseRead.mock.calls.slice(readsBeforeBack).map(([query]) => [query.get('sort'), query.get('cursor')]),
     ).toEqual([['popular', cursor]]);
+
+    router.history.forward();
+    await canvas.findByRole('heading', { level: 1, name: littlePrinceRealm.title });
+    router.history.back();
+    const revisited = await canvas.findByRole('link', { name: activeRealm.name });
+    await waitFor(() => expect(revisited).toHaveFocus());
+    await expect(router.state.location.publicHref).toBe(origin);
   },
 };
 

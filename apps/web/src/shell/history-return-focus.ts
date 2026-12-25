@@ -1,5 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
+import { browserSessionOwner } from '../session/browser-state';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
 type ReturnScope =
@@ -42,12 +43,14 @@ type Origin = {
   scope: ReturnScope;
   owner: string | undefined;
   viewportTop?: number;
+  sessionRevision?: number;
 };
 type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 
 const origins = new WeakMap<AnyRouter, Origin>();
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
+  ['public-collections', new WeakMap()],
   ['daily-activity', new WeakMap()],
   ['subject-conversation', new WeakMap()],
   ['home-explore', new WeakMap()],
@@ -116,6 +119,7 @@ export function rememberHistoryReturnTarget(
     href: current.publicHref,
     linkKey,
     scope,
+    ...(scope === 'public-collections' && { sessionRevision: browserSessionOwner.getSnapshot().revision }),
     owner,
     ...(link &&
       (scope === 'home-feed' ||
@@ -149,7 +153,12 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   });
   if (!pending) return;
   const origin = pending.get(router)!;
-  pending.delete(router);
+  // A preview can be revisited with Forward. Keep its occurrence, never the arrival listeners.
+  if (origin.scope !== 'public-collections') pending.delete(router);
+  else if (origin.sessionRevision !== browserSessionOwner.getSnapshot().revision) {
+    pending.delete(router);
+    return;
+  }
 
   const resting = (node: EventTarget | null) =>
     !node ||
@@ -183,6 +192,8 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   function restore(page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) {
     dispose();
     if (originalOwner !== owner) return;
+    if (origin.sessionRevision !== undefined && origin.sessionRevision !== browserSessionOwner.getSnapshot().revision)
+      return;
     if (resolve) {
       const target = resolve(linkKey);
       if (!moved && target && resting(document.activeElement)) {
