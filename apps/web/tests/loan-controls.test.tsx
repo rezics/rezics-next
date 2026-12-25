@@ -322,7 +322,7 @@ test('identical edition and borrower rows keep the second copy and loan together
     id,
     sessionSubject: viewer,
     requested: copiesAddress({}, 'en'),
-    result: { ok: true, copy: { id, revision: second.copy.revision, note } },
+    result: { ok: true, copy: { id, revision: second.copy.revision, note, subject: second.copy.holding?.subject } },
   });
   readHolding = async (id) => (id === first.copy.id ? delayed.promise : detail(id, 'Blue binding'));
   respond = async () => ({
@@ -343,6 +343,7 @@ test('identical edition and borrower rows keep the second copy and loan together
     await click(button(view.host, m.library_loans_inspect()));
     const review = button(view.host, m.library_loans_inspect(), 1);
     const identity = document.getElementById(review.getAttribute('aria-describedby')!)!;
+    expect(identity.textContent).toContain('Blue cloth binding');
     expect(identity.textContent).toContain(other.copyId);
     expect(identity.textContent).toContain(other.id);
     await click(review);

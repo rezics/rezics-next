@@ -309,7 +309,7 @@ function parseRemove(input: unknown): RemoveInput | undefined {
   return { id, revision, idempotencyKey };
 }
 
-export function copySubjectOf(subject: RawSubject | undefined): LibrarySubject | null {
+function copySubjectOf(subject: RawSubject | undefined): LibrarySubject | null {
   if (!subject || typeof subject.id !== 'string' || typeof subject.type !== 'string') return null;
   return presentSubject({ ...subject, id: subject.id, type: subject.type, label: subject.label ?? null });
 }
@@ -389,7 +389,7 @@ class CopyFilterUnavailableError extends Error {
 
 type CopyPageInput = CopiesLocationFilter & { subjectId?: string; kind?: string; status?: string; cursor?: string };
 
-export async function readCopyPage(client: KernelClient, authorization: string, input: CopyPageInput, recovered?: () => void) {
+async function readCopyPage(client: KernelClient, authorization: string, input: CopyPageInput, recovered?: () => void) {
   const read = async (pageCursor?: string) => {
     const query: NativeCopyListQuery = {
       ...libraryListQuery(pageCursor),

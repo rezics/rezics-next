@@ -1,4 +1,6 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { displayLibraryTitle } from './title';
+import { subjectOf } from './reads';
 import { SubjectCover, rowRatio } from './subject-row';
 import { subjectHref } from '../subject/subject-href';
 import type { ReactNode } from 'react';
@@ -67,12 +69,14 @@ export function LoanReferences({ loan, id }: { loan: Loan; id?: string | undefin
 export function LoanIdentity({
   item,
   id,
+  reviewed,
   confirmation,
   receiptId,
   children,
 }: {
   item: LoanItem;
   id?: string;
+  reviewed?: boolean;
   confirmation?: boolean;
   receiptId?: string;
   children?: ReactNode;
@@ -89,10 +93,11 @@ export function LoanIdentity({
         )
       : [];
   const Title = confirmation ? 'p' : 'h2';
-  const title = loanCopyTitle(item);
   const work = context?.state === 'available' ? context.work[0] : null;
-  const holding = work ? item.holding : null;
-  const subject = holding?.subject;
+  const holding = context?.state === 'available' || context?.state === 'unsupported' ? item.copy.holding : null;
+  const subject = subjectOf(holding?.subject);
+  const title = subject ? displayLibraryTitle(subject.label, locale) : loanCopyTitle(item);
+  const target = subject ?? work;
   const heading = <bdi>{title.text}</bdi>;
   return (
     <div id={id} className="flex min-w-0 items-start gap-3 [overflow-wrap:anywhere]">
@@ -108,10 +113,10 @@ export function LoanIdentity({
               lang={title.lang ?? undefined}
               className="text-base font-semibold leading-snug tracking-tight sm:text-lg"
             >
-              {work && !confirmation ? (
+              {target && !confirmation ? (
                 <a
                   className="underline-offset-4 hover:underline"
-                  href={subjectHref({ id: work.id, label: title.text }, locale).href}
+                  href={subjectHref({ id: target.id, label: title.text }, locale).href}
                 >
                   {heading}
                 </a>
@@ -151,13 +156,13 @@ export function LoanIdentity({
             </div>
           )}
         </div>
-        {!confirmation && holding && (
+        {holding && !reviewed && (!confirmation || !children) && (
           <div className="space-y-0.5 text-sm">
             {holding.note && <p className="line-clamp-2">{holding.note}</p>}
             {holding.location && <p className="line-clamp-1 text-muted-foreground">{holding.location}</p>}
           </div>
         )}
-        {work ? (
+        {target ? (
           <NativeDisclosure
             className="text-xs text-muted-foreground"
             label={
