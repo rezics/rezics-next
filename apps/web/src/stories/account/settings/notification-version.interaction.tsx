@@ -1,3 +1,4 @@
+import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { StoryObj } from '@storybook/react-vite';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -11,14 +12,13 @@ import type {
   NotificationWriteResult,
   ReadingPreferences,
 } from '../../../settings/preferences';
-import { SettingsPageView } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { selectSettingsCategory } from './category-navigation';
 
 type Story = StoryObj;
-type PreferenceIO = NonNullable<ComponentProps<typeof SettingsPageView>['preferenceIO']>;
+type PreferenceIO = NonNullable<ComponentProps<typeof SettingsWorkspacePage>['preferenceIO']>;
 
 function gate() {
   let release = () => {};
@@ -152,7 +152,7 @@ function NotificationVersionComposition() {
       }}
     >
       <AppShell>
-        <SettingsPageView page={page} csrfToken={null} preferenceIO={fixture.io} content={settingsContent} />
+        <SettingsWorkspacePage page={page} csrfToken={null} preferenceIO={fixture.io} content={settingsContent} />
       </AppShell>
     </div>
   );

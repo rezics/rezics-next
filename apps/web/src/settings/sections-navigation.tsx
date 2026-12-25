@@ -1,3 +1,4 @@
+import { dismissMenuForNavigation } from '@rezics/ui/menu';
 import {
   BadgeCheck,
   Bell,
@@ -15,7 +16,7 @@ import { ListRow } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { SettingsOperationAdmission } from './ports/shell';
-import { useSectionFinder } from './section-finder';
+import type { SectionSearchScope } from './section-finder';
 import type { DraftKind, SettingsNavigationDrafts } from './reading-navigation';
 
 const destinations = {
@@ -78,7 +79,14 @@ export function settingsSections({
   ];
 }
 
-export type SettingsWorkspaceProps = { current: string; children: ReactNode };
+export type SettingsWorkspaceProps = {
+  current: string;
+  children: ReactNode;
+  sections: readonly SettingsSection[];
+  scope: SectionSearchScope;
+  isCurrent: () => boolean;
+  onSelect: (id: SectionId, event: MouseEvent<HTMLAnchorElement>) => void;
+};
 
 export function selectedSettingsSection(sections: readonly SettingsSection[], hash: string, managed: boolean) {
   const requested = (!hash && managed) || hash === 'contribution-progress' ? 'account' : hash;
@@ -174,21 +182,13 @@ export function SectionsNavigation({
   sections,
   admission = 'unknown',
   selected = 'reading',
-  personal = false,
-  shelf = false,
-  gameSaves = false,
   onSelect,
 }: {
   sections: readonly SettingsSection[];
   admission?: SettingsOperationAdmission;
   selected?: SectionId;
-  personal?: boolean;
-  shelf?: boolean;
-  gameSaves?: boolean;
   onSelect?: (id: SectionId, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const finder = useSectionFinder(sections, { personal, shelf, gameSaves, inventory: admission === 'available' });
-  const first = finder.matches.keys().next().value;
   const groups: Record<Group, string> = {
     preferences: m.rw_settings_preferences(),
     updates: m.rw_settings_updates(),
@@ -197,9 +197,8 @@ export function SectionsNavigation({
   };
   return (
     <div data-settings-sections className="min-w-0 space-y-4">
-      {finder.control}
       {Object.entries(groups).map(([group, label]) => {
-        const rows = sections.filter(({ id }) => destinations[id].group === group && finder.matches.has(id));
+        const rows = sections.filter(({ id }) => destinations[id].group === group);
         if (!rows.length) return null;
         return (
           <div key={group}>
@@ -207,17 +206,16 @@ export function SectionsNavigation({
             <ul aria-label={label}>
               {rows.map(({ id, label, status }) => {
                 const Icon = destinations[id].icon;
-                const hint = finder.matches.get(id);
                 return (
                   <ListRow key={id}>
                     <a
-                      ref={id === first ? finder.first : undefined}
                       href={`#${id}`}
                       aria-current={selected === id ? 'location' : undefined}
+                      data-menu-navigation-selection
                       onClick={(event) => {
+                        // Let the router accept the fragment before the sheet retires its portal.
                         onSelect?.(id, event);
-                        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
-                          finder.reset();
+                        if (event.defaultPrevented) dismissMenuForNavigation(event.currentTarget);
                       }}
                       className={cn(
                         'ui-touch-target flex min-h-10 min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-start text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
@@ -227,7 +225,6 @@ export function SectionsNavigation({
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0">
                         {label}
-                        {hint ? <span className="block text-xs font-normal text-muted-foreground">{hint}</span> : null}
                         {status && selected !== id ? <span className="block text-xs font-normal">{status}</span> : null}
                       </span>
                     </a>
@@ -235,7 +232,7 @@ export function SectionsNavigation({
                 );
               })}
             </ul>
-            {!finder.searching && group === 'visibility' && admission !== 'available' ? (
+            {group === 'visibility' && admission !== 'available' ? (
               <p role="status" className="px-2 pt-1 text-xs wrap-anywhere text-muted-foreground">
                 {m.library_collections_heading()} ·{' '}
                 {admission === 'unknown'

@@ -741,9 +741,6 @@ function SettingsSections({
         selected={selected}
         onSelect={selectSection}
         admission={collectionsAdmission}
-        personal={managedTarget === undefined && !managedSelectionUnavailable}
-        shelf={'preferences' in page}
-        gameSaves={gameSavesAdmitted && owner.isCurrent()}
       />
     </>
   );
@@ -752,7 +749,22 @@ function SettingsSections({
       <header ref={header} tabIndex={-1} className="min-w-0 scroll-mt-20 space-y-2">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <PageHeading>{m.settings_heading()}</PageHeading>
-          {hydrated && Workspace ? <Workspace current={current.label}>{navigation}</Workspace> : null}
+          {hydrated && Workspace && (
+            <Workspace
+              current={current.label}
+              sections={sections}
+              onSelect={selectSection}
+              isCurrent={owner.readCurrent}
+              scope={{
+                personal: managedTarget === undefined && !managedSelectionUnavailable,
+                shelf: 'preferences' in page,
+                inventory: collectionsAdmitted,
+                gameSaves: gameSavesAdmitted && owner.isCurrent(),
+              }}
+            >
+              {navigation}
+            </Workspace>
+          )}
         </div>
         {(selected !== 'account' || managedTarget !== undefined || managedSelectionUnavailable) && (
           <SettingsViewer accountId={page.accountId} handle={viewerHandle} />

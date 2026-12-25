@@ -2,20 +2,23 @@
 
 ## Personal settings navigation
 
-The guarded route binds one [shell workspace](../shell/README.md#current-workspace-navigation).
+The guarded route and connected page examples use `SettingsWorkspacePage` to bind one [shell workspace](../shell/README.md#current-workspace-navigation).
 The heading identifies the signed-in reader even when the selected target is an organization. The personal
 Account panel places this identity at its own heading and uses its current profile read. Other panels use the
 route's current viewer. Only show a handle for that exact reader. Otherwise show the end of the account ID.
 The disclosure always makes the full ID selectable. Opening it never requests rename access.
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
-that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
+that same Menu. Accept a section link before dismissing the Menu so the drawer cannot unmount the link
+before its router handler runs. The navigation host can close or change size without owning an editor or
+issuing a personal read.
 
-Find a setting matches the current section names and a short list of translated control labels. For example,
+The header’s Find a setting field uses the signed-in workspace’s local list preset. It matches the current section names and a short list of translated control labels. For example,
 an avatar match points to Profile and a contrast match to Display. Only the existing sections are searchable.
 Password and passkey terms in the localized security guidance lead to Account.
-A managed account omits personal security shortcuts. The finder never searches user data or drafts. It keeps
-the query on the mounted navigation and clears it on selection. Enter activates the first match through the
-existing section link. Arrow Down focuses it. Escape clears the input before dismissing the menu.
+A managed account omits personal security shortcuts. The finder never searches user data or drafts. Matching sections
+appear above the selected editor. Enter activates the first match through the same section selection as the
+rail. Arrow Down focuses it. Selecting clears the query. Cancelling restores the reading position in the same
+section. The Watches title filter acts only on the current private page and stays with its rows.
 
 An admitted fragment selects one panel. Keep Search and the other known sections in the sign-in return
 for client navigation and cold document entry with scripts enabled. Reading is the default for unknown or unavailable sections.
@@ -451,7 +454,9 @@ advice.
 
 ## Watches
 
-`/settings#watches` is the existing private destination for a signed-in viewer. It reads one replaceable page for the selected `thread` or `publication` kind through the generated `accounts({accountId}).watches.get` operation, with the exact opaque cursor and a limit of 20. The page supplies the current viewer, page-level remove advice and the command identity for each row. Available rows link through the current localized discussion or publication route. A withheld row omits target identity, title and destination; removal still uses the owned subscription command when advice is available. Previous keeps up to eight exact addresses for the active kind and rereads only the selected address; switching kind or deliberately restarting from the first page clears them. A failed Previous or Next retains its exact kind and cursor for deliberate retry, with no prior page body or write authority retained.
+`/settings#watches` is the existing private destination for a signed-in viewer. It reads one replaceable page for the selected `thread` or `publication` kind through the generated `accounts({accountId}).watches.get` operation, with the exact opaque cursor and a limit of 20. The page supplies the current viewer, page-level remove advice and the command identity for each row. Available rows link through the current localized discussion or publication route. A withheld row omits target identity, title and destination; removal still uses the owned subscription command when advice is available. The sticky page controls number the traversal from its known start. Jump directly to a retained page by its
+address or restart at the first page. When returning to a partial trail without a known start, show the current
+page without inferring a number or total. Previous keeps up to eight exact addresses for the active kind and rereads only the selected address; switching kind or deliberately restarting from the first page clears them. A failed Previous or Next retains its exact kind and cursor for deliberate retry, with no prior page body or write authority retained.
 
 Removal uses the generated watch ID delete operation with the owner-supplied kind, expected revision, JSON-string idempotency key and the caller authorization on that same DELETE. KernelClient default authorization remains the inventory credential; an injected client still receives the selected removal credential on the explicit request headers. A confirmed removal applies only to that subscription episode; creating a later watch has a new identity. An uncertain result retains the original command, credential, idempotency key, expected revision and kind, and retries that episode rather than authority from a later render, row, session or kind selection. A refused replay also retains that original and its response-time retry deadline, but withdraws the current page disclosure and advice. A later deliberate read can reacquire advice without settling the original, even when the row is absent, present or revised; only its validated receipt settles it. Transient read failures retry the same kind and cursor; an invalid or expired cursor offers a deliberate first-page restart. Denied advice and native problem metadata stay visible. Refresh may update the visible page but never claims the command succeeded. Original retry requires current native removal advice plus the current session and its captured Retry-After deadline; read recovery has a separate captured deadline. The existing dirty-departure recovery guards a pending removal. Session, account or route retirement clears rows, unresolved intent and callbacks before another visit can act.
 

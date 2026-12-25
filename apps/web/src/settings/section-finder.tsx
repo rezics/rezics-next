@@ -1,15 +1,11 @@
-import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Search, X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { SettingsSection } from './sections-navigation';
 
 type Section = SettingsSection['id'];
-type Scope = { personal: boolean; shelf: boolean; gameSaves?: boolean; inventory?: boolean };
+export type SectionSearchScope = { personal: boolean; shelf: boolean; gameSaves?: boolean; inventory?: boolean };
 
 /** Match only section names and local control labels. Never index a panel's contents or form values. */
-function topics(id: Section, scope: Scope): string[] {
+function topics(id: Section, scope: SectionSearchScope): string[] {
   switch (id) {
     case 'reading':
       return [m.settings_spoiler_legend(), m.settings_reading_blur(), m.settings_suitability_title()];
@@ -85,7 +81,7 @@ function topics(id: Section, scope: Scope): string[] {
 
 const normalized = (text: string) => text.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ');
 
-export function matchingSections(sections: readonly SettingsSection[], query: string, scope: Scope) {
+export function matchingSections(sections: readonly SettingsSection[], query: string, scope: SectionSearchScope) {
   const needle = normalized(query);
   const matches = new Map<Section, string>();
   for (const section of sections) {
@@ -97,81 +93,4 @@ export function matchingSections(sections: readonly SettingsSection[], query: st
     }
   }
   return matches;
-}
-
-export function useSectionFinder(sections: readonly SettingsSection[], scope: Scope) {
-  const [query, change] = useState('');
-  const input = useRef<HTMLInputElement>(null);
-  const first = useRef<HTMLAnchorElement>(null);
-  const announce = useId();
-  const matches = matchingSections(sections, query, scope);
-  const searching = query.trim() !== '';
-  const reset = () => change('');
-  function clear() {
-    reset();
-    input.current?.focus();
-  }
-
-  return {
-    reset,
-    searching,
-    matches,
-    first,
-    control: (
-      <div role="search" aria-label={m.rwsettingsearch_label()} className="grid min-w-0 gap-1">
-        <div className="relative min-w-0">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            ref={input}
-            type="search"
-            autoComplete="off"
-            value={query}
-            maxLength={128}
-            placeholder={m.rwsettingsearch_label()}
-            aria-label={m.rwsettingsearch_label()}
-            aria-describedby={searching ? announce : undefined}
-            className="min-w-0 pe-11 ps-9 [&::-webkit-search-cancel-button]:hidden"
-            onChange={(event) => change(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-              if (event.key === 'Escape' && query) {
-                event.preventDefault();
-                event.stopPropagation();
-                clear();
-              } else if (event.key === 'Enter' && searching) {
-                event.preventDefault();
-                if (!event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey)
-                  first.current?.click();
-              } else if (event.key === 'ArrowDown' && first.current) {
-                event.preventDefault();
-                first.current.focus();
-              }
-            }}
-          />
-          {query && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="ui-touch-target absolute end-0 top-0"
-              aria-label={m.rwsettingsearch_clear()}
-              onClick={clear}
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          )}
-        </div>
-        <span id={announce} role="status" className="px-2 text-xs wrap-anywhere text-muted-foreground empty:sr-only">
-          {searching
-            ? matches.size
-              ? m.rwsettingsearch_count({ count: matches.size })
-              : m.rwsettingsearch_none()
-            : null}
-        </span>
-      </div>
-    ),
-  };
 }

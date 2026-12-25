@@ -1,3 +1,4 @@
+import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,7 +8,7 @@ import { setStoryRequestContext } from '../../../../.storybook/react-start';
 import { m } from '../../../paraglide/messages.js';
 import { localizeUrl } from '../../../paraglide/runtime.js';
 import { sessionQuery } from '../../../session/query';
-import { retrySettingsSession, SettingsPageView } from '../../../settings/settings-page';
+import { retrySettingsSession } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import type { SettingsPage } from '../../../settings/preferences';
 import { AppShell } from '../../../shell/shell';
@@ -26,7 +27,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The actual SettingsPageView in AppShell. Its Storybook session read moves from unavailable through a held retry to the signed-in page. The local recovery fixture records preference reads and writes; this illustrative journey does not establish native session or browser acceptance.',
+          'The actual SettingsWorkspacePage in AppShell. Its Storybook session read moves from unavailable through a held retry to the signed-in page. The local recovery fixture records preference reads and writes; this illustrative journey does not establish native session or browser acceptance.',
       },
     },
   },
@@ -118,7 +119,7 @@ function SettingsRecoveryComposition() {
 
   return (
     <AppShell>
-      <SettingsPageView page={page} csrfToken={null} preferenceIO={preferenceIO} content={settingsContent} />
+      <SettingsWorkspacePage page={page} csrfToken={null} preferenceIO={preferenceIO} content={settingsContent} />
     </AppShell>
   );
 }
@@ -241,7 +242,7 @@ export const UnavailableToSignedInRecovery: Story = {
       journey.releaseRetry();
     }
 
-    await main.findByRole('navigation', { name: m.settings_sections_label() });
+    await within(canvasElement).findByRole('searchbox', { name: m.rwsettingsearch_label() });
     await waitFor(() => expect(main.queryByText(m.settings_session_unavailable())).toBeNull());
     await expect(status).not.toBeInTheDocument();
     await expect(journey.sessionReads).toBe(1);

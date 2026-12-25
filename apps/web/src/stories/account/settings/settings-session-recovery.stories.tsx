@@ -1,3 +1,5 @@
+import { selectSettingsCategory } from './category-navigation';
+import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { StrictMode, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,7 +10,7 @@ import type { NotificationWriteResult } from '../../../settings/preferences';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { SettingsPageView, SettingsSessionRecovery, SignedOutSettings } from '../../../settings/settings-page';
+import { SettingsSessionRecovery, SignedOutSettings } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import { PageHeading } from '../../../shell/page-heading';
 import { AppShell } from '../../../shell/shell';
@@ -231,7 +233,7 @@ function ActualSessionPage() {
         <output aria-label="Last explicit token">{lastToken}</output>
       </div>
       <AppShell>
-        <SettingsPageView
+        <SettingsWorkspacePage
           key={generation}
           page={page}
           csrfToken={session.csrfToken}
@@ -305,7 +307,7 @@ export const ReadWithoutWriteCredential: Story = {
     await userEvent.click(main.getByRole('button', { name: m.settings_reload() }));
     await expect(canvas.getByLabelText('Preference reads')).toHaveTextContent('1');
     await expect(canvas.getByLabelText('Preference dispatches')).toHaveTextContent('0');
-    await userEvent.click(main.getByRole('link', { name: m.settings_reading_heading() }));
+    await selectSettingsCategory(canvasElement, m.settings_reading_heading());
     await expect(await main.findByRole('radiogroup')).toBeVisible();
     for (const radio of main.getAllByRole('radio')) await expect(radio).toBeDisabled();
     await expect(canvas.getByLabelText('Preference reads')).toHaveTextContent('1');
