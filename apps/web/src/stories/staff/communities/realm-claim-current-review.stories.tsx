@@ -26,12 +26,16 @@ function CurrentReview({
     if (uncertain) return reviewExample('uncertain');
     if (readbackUnavailable) {
       const success = reviewExample('success');
+      let lostQueue = false;
       return {
         ...success,
         adapter: {
           ...success.adapter,
-          read: async (input: Parameters<RealmClaimReviewAdapter['read']>[0]) =>
-            input.inspectRequestId ? success.adapter.read(input) : { kind: 'unavailable' as const },
+          read: async (input: Parameters<RealmClaimReviewAdapter['read']>[0]) => {
+            if (input.inspectRequestId || lostQueue) return success.adapter.read(input);
+            lostQueue = true;
+            return { kind: 'unavailable' as const };
+          },
         },
       };
     }
@@ -228,7 +232,8 @@ export const AcceptedApprovalWithUnavailableQueue: Story = {
     const receipt = await canvas.findByRole('status', { name: m.realm_review_success() });
     await expect(receipt).toBeVisible();
     await expect(canvas.getByText(m.realm_review_refresh_after_approval())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.realm_review_retry_page() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.realm_review_refresh() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.realm_review_restart() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.realm_review_retry() })).toBeNull();
   },
 };

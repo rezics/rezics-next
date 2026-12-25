@@ -105,6 +105,21 @@ function ClaimantName({ request, full }: { request: RealmClaimReviewRequest; ful
     name
   );
 }
+function ClaimantIdentity({ request, id }: { request: RealmClaimReviewRequest; id?: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {request.claimant?.label.trim() && request.claimant.label !== 'Claimant' && (
+        <AccountAvatar size="default" accountId={request.claimantAccountId}>
+          {initials(request.claimant.label)}
+        </AccountAvatar>
+      )}
+      <span className="min-w-0" id={id}>
+        <ClaimantName request={request} />
+      </span>
+    </span>
+  );
+}
+
 function RequestDetails({
   request,
   rowDetailsId,
@@ -119,7 +134,7 @@ function RequestDetails({
     <div className="@container w-full min-w-0 space-y-3">
       {!compact ? (
         <p className="font-medium">
-          <ClaimantName request={request} />
+          <ClaimantIdentity request={request} />
         </p>
       ) : null}
       <dl
@@ -255,7 +270,8 @@ function RealmClaimReviewContent({
     if (state.busy) return;
     if (intent.kind === 'queue') {
       pendingFocus.current = null;
-      if (state.read.kind === 'ready') queueBoundary.current?.focus();
+      if (state.read.kind === 'ready' && state.outcome === 'approved') receiptBoundary.current?.focus();
+      else if (state.read.kind === 'ready') queueBoundary.current?.focus();
       else (retryPageButton.current ?? refreshButton.current ?? recoveryBoundary.current)?.focus();
       return;
     }
@@ -328,6 +344,36 @@ function RealmClaimReviewContent({
     !receipt &&
     state.outcome !== 'sending' &&
     (denied || (state.outcome !== 'uncertain' && (state.outcome !== 'conflict' || canRestart)));
+  const refreshQueue = (
+    <Button
+      ref={refreshButton}
+      variant="outline"
+      className={claimAction}
+      disabled={!active}
+      aria-disabled={state.busy}
+      onClick={(event) => {
+        if (state.busy) return;
+        rememberQueueActivation(event.detail);
+        void control.refresh();
+      }}
+    >
+      <RefreshCw className={state.busy ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />
+      {state.busy ? m.realm_review_working() : m.realm_review_refresh()}
+    </Button>
+  );
+  const returnToQueue = (
+    <Button
+      variant="outline"
+      className={claimAction}
+      disabled={state.busy}
+      onClick={(event) => {
+        rememberQueueActivation(event.detail);
+        control.reviewCurrent();
+      }}
+    >
+      {m.realm_review_review_current()}
+    </Button>
+  );
   return (
     <article
       className="mx-auto w-full max-w-4xl min-w-0 space-y-5 pb-10 text-foreground [overflow-wrap:anywhere] [&_summary]:min-h-11 [&_summary]:min-w-11"
@@ -385,7 +431,7 @@ function RealmClaimReviewContent({
             >
               {m.realm_review_inspect_original()}
             </Button>
-          ) : confirming || state.outcome === 'uncertain' || state.outcome === 'sending' ? null : (
+          ) : confirming || receipt || state.outcome === 'uncertain' || state.outcome === 'sending' ? null : (
             <>
               {canRestart && !state.busy ? (
                 <div className="flex flex-wrap gap-3">
@@ -419,21 +465,7 @@ function RealmClaimReviewContent({
                   </Button>
                 </div>
               ) : (
-                <Button
-                  ref={refreshButton}
-                  variant="outline"
-                  className={claimAction}
-                  disabled={!active}
-                  aria-disabled={state.busy}
-                  onClick={(event) => {
-                    if (state.busy) return;
-                    rememberQueueActivation(event.detail);
-                    void control.refresh();
-                  }}
-                >
-                  <RefreshCw className={state.busy ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />
-                  {state.busy ? m.realm_review_working() : m.realm_review_refresh()}
-                </Button>
+                refreshQueue
               )}
             </>
           )}
@@ -635,12 +667,13 @@ function RealmClaimReviewContent({
           <section aria-label={m.realm_review_success()} className="space-y-4">
             <ContentItemFrame
               as="article"
-              role="status"
               aria-labelledby={`${id}-receipt`}
               className="min-w-0 space-y-5 text-sm leading-6 before:inset-0"
             >
               <div
                 ref={receiptBoundary}
+                role="status"
+                aria-labelledby={`${id}-receipt`}
                 tabIndex={-1}
                 className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
@@ -651,15 +684,22 @@ function RealmClaimReviewContent({
               </div>
               {state.intent ? (
                 <p className="text-base font-semibold">
-                  <ClaimantName request={state.intent.source} />
+                  <ClaimantIdentity request={state.intent.source} />
                 </p>
               ) : null}
               <dl>
                 <ManagementField label={m.realm_review_claimant()}>
-                  <Reference>{receipt.claimantAccountId}</Reference>
+                  <ResourceIdentifier value={receipt.claimantAccountId} />
                 </ManagementField>
               </dl>
-              <p>{m.realm_review_success_help()}</p>
+              {page ? (
+                returnToQueue
+              ) : (
+                <div className="space-y-2">
+                  <p role="status">{m.realm_review_refresh_after_approval()}</p>
+                  {refreshQueue}
+                </div>
+              )}
               {state.intent ? <ClaimHistory {...state.intent.source} approvedAt={receipt.approvedAt} /> : null}
               <ReferenceDetails
                 realmId={receipt.realmId}
@@ -667,43 +707,10 @@ function RealmClaimReviewContent({
                 claimant={state.intent?.source}
               />
             </ContentItemFrame>
-            {!page ? (
-              <div
-                ref={state.outcome === 'conflict' ? undefined : setRecoveryBoundary}
-                tabIndex={-1}
-                role="status"
-                className="space-y-3 text-sm leading-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <p>
-                  {state.busy
-                    ? m.realm_review_working()
-                    : state.read.kind === 'signed-out'
-                      ? m.realm_review_signed_out()
-                      : state.read.kind === 'closed'
-                        ? m.realm_review_closed()
-                        : denied
-                          ? m.realm_review_denied()
-                          : m.realm_review_unavailable()}
-                </p>
-                {!state.busy ? <p>{m.realm_review_refresh_after_approval()}</p> : null}
-              </div>
-            ) : null}
           </section>
         ) : null}
-        {page && ['approved', 'conflict', 'refused'].includes(state.outcome) ? (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              className={claimAction}
-              disabled={state.busy}
-              onClick={(event) => {
-                rememberQueueActivation(event.detail);
-                control.reviewCurrent();
-              }}
-            >
-              {m.realm_review_review_current()}
-            </Button>
-          </div>
+        {page && ['conflict', 'refused'].includes(state.outcome) ? (
+          <div className="flex flex-wrap gap-2">{returnToQueue}</div>
         ) : null}
         {showQueue && page ? (
           <>
@@ -712,18 +719,7 @@ function RealmClaimReviewContent({
                 {page.claimRequests.map((request) => (
                   <ManagementRow
                     key={request.requestId}
-                    title={
-                      <span className="flex min-w-0 items-center gap-2">
-                        {request.claimant?.label.trim() && request.claimant.label !== 'Claimant' && (
-                          <AccountAvatar size="default" accountId={request.claimantAccountId}>
-                            {initials(request.claimant.label)}
-                          </AccountAvatar>
-                        )}
-                        <span className="min-w-0" id={`${id}-${request.requestId}`}>
-                          <ClaimantName request={request} />
-                        </span>
-                      </span>
-                    }
+                    title={<ClaimantIdentity request={request} id={`${id}-${request.requestId}`} />}
                     metadata={
                       <RequestDetails
                         peers={page.claimRequests.map((item) => item.claimantAccountId)}

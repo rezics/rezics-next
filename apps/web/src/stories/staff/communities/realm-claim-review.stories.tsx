@@ -101,10 +101,19 @@ export const UncertainRetry: Story = { args: { scenario: 'uncertain' }, play: co
 export const Success: Story = {
   args: { scenario: 'success' },
   play: async (context) => {
-    await confirmReview(context);
     const view = within(await within(context.canvasElement).findByRole('main'));
-    const receipt = await view.findByRole('status', { name: m.realm_review_success() });
+    await userEvent.click(await view.findByRole('button', { name: m.realm_review_review() }));
+    (await view.findByRole('button', { name: m.realm_review_confirm() })).focus();
+    await userEvent.keyboard('{Enter}');
+    const receipt = await view.findByRole('article', { name: m.realm_review_success() });
+    await waitFor(() => expect(within(receipt).getByRole('status', { name: m.realm_review_success() })).toHaveFocus());
+    const short = shortenIdentifier(reviewRequest.claimantAccountId);
+    const reveal = within(receipt).getByRole('button', { name: `${m.resource_id_inspect()} · ${short}` });
+    await expect(reveal).toHaveAttribute('aria-expanded', 'false');
+    reveal.focus();
+    await userEvent.keyboard('{Enter}');
     await expect(within(receipt).getByText(reviewRequest.claimantAccountId)).toBeVisible();
+    await expect(within(receipt).getByRole('button', { name: `${m.resource_id_copy()} · ${short}` })).toBeEnabled();
     await expect(receipt.scrollWidth).toBeLessThanOrEqual(receipt.clientWidth);
     const resume = await view.findByRole('button', { name: m.realm_review_review_current() });
     resume.focus();

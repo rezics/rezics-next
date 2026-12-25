@@ -69,7 +69,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     });
   }
   function identity(region: ParentNode, value = reviewRequest.claimantAccountId) {
-    if ((region as Element).matches('li')) value = shortenIdentifier(value);
+    if ((region as Element).matches('li, article[aria-labelledby$="-receipt"]')) value = shortenIdentifier(value);
     const found = [...region.querySelectorAll('dd')].find(
       (node) => node.querySelector('[dir="ltr"]')?.textContent === value,
     );
@@ -338,17 +338,19 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await mount(success);
     await click(m.realm_review_review());
     await click(m.realm_review_confirm());
-    expect(host.querySelector('article[role="status"]')?.contains(window.document.activeElement)).toBe(true);
+    expect(host.querySelector('[role="status"][aria-labelledby$="-receipt"]') === window.document.activeElement).toBe(
+      true,
+    );
     expect(success.approvals).toHaveLength(1);
     expect(success.reads).toHaveLength(2);
-    const receipt = host.querySelector('article[role="status"]')!;
+    const receipt = host.querySelector('article[aria-labelledby$="-receipt"]')!;
     expect(receipt.querySelector('h3')?.textContent).toContain(m.realm_review_success());
     identity(receipt);
     expect(receipt.querySelector(`time[datetime="${reviewRequest.orphanedAt}"]`)).not.toBeNull();
     expect(receipt.querySelector('time[datetime="2026-10-31T10:05:00.000Z"]')).not.toBeNull();
     await references(receipt);
     await click(m.realm_review_review_current());
-    expect(host.querySelector('[role="status"]')).toBeNull();
+    expect(host.querySelector('[role="status"][aria-labelledby$="-receipt"]')).toBeNull();
     expect(success.reads).toHaveLength(2);
     expect(success.approvals).toHaveLength(1);
 
@@ -369,7 +371,9 @@ test('Realm claim review prioritizes the human request and preserves visible app
     expect(uncertain.approvals).toEqual([uncertain.approvals[0]!, uncertain.approvals[0]!]);
     expect(uncertain.reads).toHaveLength(3);
     expect(host.textContent).toContain(m.realm_review_success());
-    expect(host.querySelector('article[role="status"]')?.contains(window.document.activeElement)).toBe(true);
+    expect(host.querySelector('[role="status"][aria-labelledby$="-receipt"]') === window.document.activeElement).toBe(
+      true,
+    );
 
     const conflict = observed('conflict');
     await mount(conflict);
@@ -406,11 +410,15 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await click(m.realm_review_review());
     await click(m.realm_review_confirm());
     expect(host.textContent).toContain(m.realm_review_refresh_after_approval());
-    expect(host.querySelector('article[role="status"]')?.contains(window.document.activeElement)).toBe(true);
-    identity(host.querySelector('article[role="status"]')!);
-    await click(m.realm_review_retry_page());
+    expect(host.querySelector('[role="status"][aria-labelledby$="-receipt"]') === window.document.activeElement).toBe(
+      true,
+    );
+    identity(host.querySelector('article[aria-labelledby$="-receipt"]')!);
+    await click(m.realm_review_refresh());
+    expect(receiptReads).toBe(3);
+    expect(window.document.activeElement?.getAttribute('role')).toBe('status');
     expect(host.textContent).toContain(m.realm_review_success());
-    identity(host.querySelector('article[role="status"]')!);
+    identity(host.querySelector('article[aria-labelledby$="-receipt"]')!);
     expect(fetches).not.toHaveBeenCalled();
 
     const caller = createRealmClaimCallerLifetime(() => true);
@@ -435,7 +443,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       settlement.resolve(await retiredSuccess.adapter.approve(input!));
       await tick();
     });
-    expect(host.querySelector('[role="status"]')).toBeNull();
+    expect(host.querySelector('[role="status"][aria-labelledby$="-receipt"]')).toBeNull();
   } finally {
     if (root) await act(async () => root!.unmount());
     fetches.mockRestore();
