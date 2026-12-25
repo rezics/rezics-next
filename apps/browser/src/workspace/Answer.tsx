@@ -129,18 +129,14 @@ export function AnswerNote({
       .sort((a, b) => a.number - b.number),
   );
   const picked = matches.filter(({ site }) => selected.includes(site.id)).map(({ site }) => site);
-  const stale = picked.some((site) =>
-    changed(
-      site,
-      space.items.find((item) => item.id === site.id),
-    ),
-  );
+  const current = new Map(space.items.map((item) => [item.id, item]));
+  const stale = new Set(matches.filter(({ site }) => changed(site, current.get(site.id))).map(({ site }) => site.id));
   return (
     <Dialog
       title="Save as note"
       label="Save note"
       close={close}
-      disabled={!name.trim() || !body.trim() || stale}
+      disabled={!name.trim() || !body.trim() || selected.some((id) => stale.has(id))}
       save={async (_, event) => {
         if (!event.isTrusted || document.hidden) throw new Error('Review this note in the active tab.');
         setPending(true);
@@ -187,7 +183,7 @@ export function AnswerNote({
               <Label className="grid min-w-0 leading-snug" key={site.id}>
                 <Checkbox
                   checked={selected.includes(site.id)}
-                  disabled={pending}
+                  disabled={pending || (stale.has(site.id) && !selected.includes(site.id))}
                   onCheckedChange={(checked) =>
                     select(checked ? [...selected, site.id] : selected.filter((id) => id !== site.id))
                   }
@@ -199,11 +195,17 @@ export function AnswerNote({
                   <small dir="ltr" className="wrap-anywhere">
                     {site.url}
                   </small>
+                  {stale.has(site.id) && (
+                    <small className="text-destructive" role="status">
+                      {selected.includes(site.id)
+                        ? 'Link changed. Uncheck to continue.'
+                        : 'Link changed. Reopen to refresh.'}
+                    </small>
+                  )}
                 </span>
               </Label>
             ))}
           </div>
-          {stale && <p role="alert">A selected link changed. Uncheck it or reopen the review.</p>}
         </fieldset>
       ) : (
         <p>None of these sources are saved in this workspace. You can still save the note text.</p>

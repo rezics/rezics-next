@@ -54,7 +54,7 @@ export async function saveNote(
             ),
         )
       )
-        throw new Error('A saved source changed. Close the review and choose references again.');
+        throw new Error('A saved source changed before this note could be saved.');
     }
     const notes = (space.notes ??= []);
     const index = original ? checkRevision(notes, original) : notes.length;
