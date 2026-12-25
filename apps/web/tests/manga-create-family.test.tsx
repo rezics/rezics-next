@@ -57,7 +57,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
   const createAfterReview = async (scope: HTMLElement, inspect?: (review: HTMLElement) => void) => {
     const confirmed = () =>
       [...scope.querySelectorAll<HTMLElement>('section p[role="status"]')].some(
-        (status) => status.textContent?.trim() === m.identity_intake_continue(),
+        (status) => status.textContent?.trim() === m.identity_intake_draft(),
       );
     if (!confirmed()) {
       if (!within(scope).queryByRole('button', { name: m.identity_intake_continue() })) {

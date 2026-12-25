@@ -1,4 +1,8 @@
 import { ResourceDetails } from '../../resource-details';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { PartValue } from './statement-reading';
+import { StatementReferenceGroups } from './statement-reference-groups';
+import type { SnakInput } from './statement-editor-contract';
 import { CreateSubjectActions } from './create-subject-layout';
 import { CreateTermsReview } from './create-terms-review';
 import { candidateContext } from '../pages/visit-host-port';
@@ -351,6 +355,7 @@ function MangaCreate({
   const running = useRef(false);
   const [retired, setRetired] = useState(false);
   const reviewBoundary = useRef<HTMLElement>(null);
+  const receipt = useRef<HTMLElement>(null);
   // Both native Type holders belong to this workspace, including hidden authored values.
   // Inspect state only: preparing a command can validate or publish submission feedback.
   const dirty =
@@ -426,6 +431,10 @@ function MangaCreate({
   useLayoutEffect(() => {
     if (currentReview) reviewBoundary.current?.focus();
   }, [currentReview]);
+  useLayoutEffect(() => {
+    const target = receipt.current;
+    if (created && target && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+  }, [created]);
   const removalEpoch = useRef(0);
   const epoch = removalEpoch.current;
   const currentLocked = useRef(locked);
@@ -604,14 +613,33 @@ function MangaCreate({
     }
   }
   if (retired) return null;
-  if (created)
+  if (created) {
+    const identity =
+      created.reader.state === 'ready' && created.reader.identity?.id === created.id
+        ? created.reader.identity
+        : undefined;
     return (
-      <section className="min-w-0 [overflow-wrap:anywhere]">
+      <section
+        ref={receipt}
+        tabIndex={-1}
+        aria-label={m.manga_created({}, o)}
+        className="min-w-0 scroll-mt-24 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         <ContentItemFrame as="div" className="min-w-0 space-y-4 py-4">
           <ContentItemHeading className="font-sans text-xl font-semibold">
             <span role="status">{m.manga_created({}, o)}</span>
           </ContentItemHeading>
-          <p className="break-all font-mono text-sm">{created.id}</p>
+          <div className="space-y-1">
+            {identity?.label && (
+              <p className="text-lg font-medium">
+                <bdi>{identity.label}</bdi>
+              </p>
+            )}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              {identity && isMangaType(identity.type) && <span>{mangaTypeLabel(identity.type, locale)}</span>}
+              <ResourceIdentifier value={created.id} locale={locale} />
+            </div>
+          </div>
           {created.reader.state === 'ready' ? (
             <MangaNavigationLink
               className={buttonVariants({ className: 'ui-control text-start' })}
@@ -655,6 +683,7 @@ function MangaCreate({
         </ContentItemFrame>
       </section>
     );
+  }
   return (
     <>
       <MangaNavigationLink
@@ -1101,13 +1130,15 @@ function MangaCreateReviewView({
   boundaryRef: RefObject<HTMLElement | null>;
 }) {
   const o = { locale: locale as never };
+  const values = { release: read.release, public: { related: {} } };
+  const label = (id: string) => pickText(read.release.properties[id]?.labels ?? {}, locale);
   return (
     <section
       ref={boundaryRef}
       data-manga-create-review
       tabIndex={-1}
       aria-label={m.catalogue_create_review_title({}, o)}
-      className="min-w-0 space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="min-w-0 scroll-mt-24 space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ContentItemHeading className="font-sans text-xl font-semibold">
         {m.catalogue_create_review_title({}, o)}
@@ -1129,7 +1160,21 @@ function MangaCreateReviewView({
             const property = read.release.properties[propertyId];
             const propertyLabel = pickText(property?.labels ?? {}, locale);
             const row = review.rows.filter((candidate) => candidate.statement.property.id === propertyId)[index];
-            const targets = row?.targets?.[propertyId] ?? [];
+            function value(part: SnakInput) {
+              const id = part.property.id;
+              const reference = part.value.type === 'value' ? part.value.content : null;
+              if (read.release.properties[id]?.datatype === 'wikibase-item' && typeof reference === 'string') {
+                const target = row?.targets?.[id]?.find((item) => item.id === reference);
+                return (
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                    <span className="sr-only">{m.manga_review_target({}, o)}</span>
+                    <bdi>{target?.title || m.subject_value_unlabelled({}, o)}</bdi>
+                    <ResourceIdentifier value={reference} locale={locale} />
+                  </div>
+                );
+              }
+              return <PartValue part={part} read={values} locale={locale} />;
+            }
             const content = statement.value.type === 'value' ? statement.value.content : null;
             const authored = content && typeof content === 'object' ? (content as Record<string, unknown>) : null;
             return (
@@ -1137,18 +1182,6 @@ function MangaCreateReviewView({
                 <h4 className="font-medium" lang={propertyLabel.lang ?? undefined}>
                   {propertyLabel.text || propertyId}
                 </h4>
-                {targets.length > 0 && (
-                  <div className="space-y-1">
-                    <h5 className="text-sm font-medium">{m.manga_review_target({}, o)}</h5>
-                    <ul className="space-y-1 text-sm">
-                      {targets.map((target) => (
-                        <li key={target.id} className="break-all">
-                          <span>{target.title}</span> <code className="font-mono text-xs">{target.id}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
                 {property?.datatype === 'document' && authored && (
                   <div className="space-y-2">
                     <dl className="grid min-w-0 gap-1 text-sm sm:grid-cols-[max-content_1fr] sm:gap-x-3">
@@ -1174,13 +1207,29 @@ function MangaCreateReviewView({
                     )}
                   </div>
                 )}
-                {property?.datatype !== 'document' && statement.value.type === 'value' && (
-                  <p className="break-all text-sm">
-                    {typeof statement.value.content === 'string'
-                      ? statement.value.content
-                      : JSON.stringify(statement.value.content)}
-                  </p>
+                {property?.datatype !== 'document' && <div className="font-medium">{value(statement)}</div>}
+                {!!statement.qualifiers?.length && (
+                  <dl className="space-y-1 text-sm">
+                    {statement.qualifiers.map((part, at) => {
+                      const term = label(part.property.id);
+                      return (
+                        <div key={at} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                          <dt className="text-muted-foreground" lang={term.lang ?? undefined}>
+                            {term.text || part.property.id}
+                          </dt>
+                          <dd>{value(part)}</dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
                 )}
+                <StatementReferenceGroups
+                  references={statement.references}
+                  locale={locale}
+                  label={label}
+                  value={value}
+                  showPropertyIds={false}
+                />
                 <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
                   <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 font-mono text-xs">
                     {JSON.stringify(statement, null, 2)}

@@ -75,7 +75,7 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
   const createAfterReview = async (scope: HTMLElement = host) => {
     const confirmed = () =>
       [...scope.querySelectorAll<HTMLElement>('section p[role="status"]')].some(
-        (status) => status.textContent?.trim() === m.identity_intake_continue(),
+        (status) => status.textContent?.trim() === m.identity_intake_draft(),
       );
     if (!confirmed()) {
       if (!within(scope).queryByRole('button', { name: m.identity_intake_continue() })) {
