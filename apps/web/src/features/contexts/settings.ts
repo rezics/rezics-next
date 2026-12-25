@@ -4,7 +4,7 @@ import { checkSubjectStructure } from '@rezics/definitions/validate';
 export const SETTINGS_ID = /^[a-z][a-z0-9-]{0,63}$/;
 export const SETTINGS_CAP = 256;
 export const DEFAULTS_CAP = 64;
-export const SETTINGS_PAGE = 16;
+export const SETTINGS_PAGE = 8;
 export type DefaultMode = 'inherit' | 'suppress';
 export type SettingsChoice = {
   id: string;
@@ -101,20 +101,11 @@ export function filterSettings(snapshot: SettingsSnapshot, query: string, locale
   });
 }
 
-export function pageSettings(
-  items: readonly SettingsChoice[],
-  offset: number,
-  limit = SETTINGS_PAGE,
-): { items: SettingsChoice[]; offset: number; next: number | null; previous: number | null } {
-  const start = Number.isFinite(offset) ? Math.max(0, Math.min(items.length, Math.trunc(offset))) : 0;
-  const size = Math.min(SETTINGS_PAGE, Math.max(1, Math.trunc(limit)));
-  const sliced = items.slice(start, start + size);
-  return {
-    items: sliced,
-    offset: start,
-    next: start + size < items.length ? start + size : null,
-    previous: start > 0 ? Math.max(0, start - size) : null,
-  };
+export function pageSettings(items: readonly SettingsChoice[], requested: number) {
+  const pages = Math.ceil(items.length / SETTINGS_PAGE);
+  const page = Math.max(1, Math.min(pages, requested));
+  const offset = (page - 1) * SETTINGS_PAGE;
+  return { page, pages, items: items.slice(offset, offset + SETTINGS_PAGE) };
 }
 
 export function propertyCaption(

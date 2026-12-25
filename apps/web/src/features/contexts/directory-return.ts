@@ -1,6 +1,8 @@
-import type { AnyRouter } from '@tanstack/react-router';
-import type { MouseEvent } from 'react';
-import { detailHref } from './model';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useLayoutEffect, useMemo, type MouseEvent } from 'react';
+import type { PageTrail } from '../../search/visited-pages';
+import { DirectoryWindowNavigation } from './directory-window-navigation';
+import { detailHref, directoryHref, type DirectoryInput } from './model';
 import type { ContextAdmission } from './lifetime';
 
 export type DirectoryScope = { key: object; version: string };
@@ -15,6 +17,8 @@ type Origin = {
   directory: string;
   detail: string;
   keyboard: boolean;
+  top: number;
+  trail: PageTrail | undefined;
 };
 
 // Keep only the latest coordinates in memory. The detail entry gets just the originating history key.
@@ -40,6 +44,7 @@ export function openDirectoryContext(
   directory: string,
   locale: string,
   id: string,
+  trail?: PageTrail,
 ) {
   const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[data-content-item-link]');
   const detail = detailHref(locale, id);
@@ -56,6 +61,8 @@ export function openDirectoryContext(
     directory,
     detail,
     keyboard: event.detail === 0,
+    top: link.getBoundingClientRect().top,
+    trail,
   });
   void router.navigate({
     to: '/my/contexts/$id',
@@ -92,26 +99,51 @@ export function directoryReturn(router: AnyRouter, scope: DirectoryScope, detail
   };
 }
 
-export function restoreDirectoryRow(
-  router: AnyRouter,
-  scope: DirectoryScope,
-  directory: string,
-  heading: HTMLElement,
-) {
+function matchingOrigin(router: AnyRouter, scope: DirectoryScope, directory: string) {
   const origin = origins.get(scope.key);
+  const state = router.history.location.state;
   if (
-    !origin ||
-    origin.version !== scope.version ||
-    origin.directory !== directory ||
-    origin.key !== router.history.location.state.__TSR_key
+    origin &&
+    origin.version === scope.version &&
+    origin.directory === directory &&
+    origin.key === state.__TSR_key &&
+    origin.index === state.__TSR_index
   )
-    return;
+    return origin;
+}
+
+/** Cursor replacements keep their owner. A fresh mount may resume one exact row return. */
+export function useDirectoryWindow(scope: DirectoryScope, locale: string, input: DirectoryInput | undefined) {
+  const router = useRouter({ warn: false });
+  const navigation = useMemo(() => {
+    if (!input) return;
+    const origin = router && matchingOrigin(router, scope, directoryHref(locale, input));
+    return new DirectoryWindowNavigation(input.cursor, origin?.trail);
+  }, [router, scope.key, scope.version, locale, input?.query, input?.deleted]);
+  useLayoutEffect(() => () => navigation?.dispose(), [navigation]);
+  return navigation;
+}
+
+export function restoreDirectoryRow(router: AnyRouter, scope: DirectoryScope, directory: string, heading: HTMLElement) {
+  const origin = matchingOrigin(router, scope, directory);
+  if (!origin) return;
   origins.delete(scope.key);
   const document = heading.ownerDocument;
   const active = document.activeElement;
-  if (!origin.keyboard || (active && active !== document.body && active !== document.getElementById('main-content')))
-    return;
+  if (active && active !== document.body && active !== document.getElementById('main-content')) return;
   const rows = heading.closest('article')?.querySelectorAll<HTMLAnchorElement>('a[data-content-item-link]');
   const row = Array.from(rows ?? []).find((link) => link.getAttribute('href') === origin.detail);
-  (row ?? heading).focus();
+  const destination = row ?? heading;
+  if (origin.keyboard) destination.focus({ preventScroll: true });
+  // The shell finishes positioning the main region after the directory commits.
+  const view = document.defaultView;
+  view?.requestAnimationFrame(() => {
+    const focused = document.activeElement;
+    if (!destination.isConnected || router.history.location.state.__TSR_key !== origin.key) return;
+    if (focused !== destination && focused !== document.body && focused?.id !== 'main-content') return;
+    const box = destination.getBoundingClientRect();
+    if (row && origin.top >= 72 && origin.top + box.height <= view.innerHeight - 80)
+      view.scrollBy({ top: box.top - origin.top, behavior: 'instant' });
+    else destination.scrollIntoView?.({ block: 'center' });
+  });
 }

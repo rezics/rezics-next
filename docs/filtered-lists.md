@@ -480,10 +480,15 @@ contract and search by 256 characters; these finite consumer costs do not claim 
 History contains no DTOs, labels, credentials, permissions or command operands. Query, Active/Deleted selection,
 locale, admission, mode and actual departure begin a new visit; cursor address replacement preserves the visit.
 
-Decision: Previous rereads a retained native coordinate; First omits the cursor. Only exact successful admission
-commits movement. Failure retains the raw target for deliberate Retry and preserves predecessors; ordinary reload
-cannot commit that staged movement. Direct entry and browser Back/Forward invent no predecessors. Empty terminal
-pages retain backward controls; empty pages with native next remain traversable. Stale cursors require deliberate
-First recovery, without resets, chain walks, counts, hidden retries or reordering. Keyboard movement hands focus to
-the committed heading only while still eligible; failure, replacement, disposal or moved focus cancels it.
-Navigation uses existing localized Previous, First page, Next and Retry this page vocabulary in all released locales.
+Share the Accounts visited-position controls by the filters and below longer lists. Number from the first
+page and offer the first, two recent predecessors and the native continuation if distinct. A visited jump
+rereads its exact coordinate and trims subsequent positions on admission. An unranked direct link offers
+relative actions only. Browser history invents no rank. The latest Context opener can carry the bounded
+trail back to its exact directory history key, index and address under the same admission. No rows or
+authority cross this boundary.
+
+Failure retains the raw target for deliberate Retry and preserves predecessors. An ordinary reload cannot
+commit that staged movement. Empty pages retain backward controls and any native continuation. An expired
+cursor offers First page with the same query and filter. Never walk a chain, infer totals, retry silently or
+reorder. Keyboard movement hands focus to the committed heading only while still eligible. Failure,
+replacement, disposal or moved focus cancels it.

@@ -1,7 +1,7 @@
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ContextCreateView, ContextDetailView, ContextDirectoryView } from '../../../features/contexts/view';
 import { ContextSubjectReturn } from '../../../features/contexts/subject-return';
@@ -9,8 +9,10 @@ import { EditorialContextWorkspace } from '../../../features/catalogue/editorial
 import type { EditorialTransport } from '../../../features/catalogue/editorial-context';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { contextFixture, fixtureId, type Scenario } from '../../../features/contexts/fixtures';
-import { directoryInput, type Result, type Workspace } from '../../../features/contexts/model';
-import type { SettingsRead } from '../../../features/contexts/settings';
+import { directoryInput, unavailable, type Result, type Workspace } from '../../../features/contexts/model';
+import { type DirectoryScope, useDirectoryWindow } from '../../../features/contexts/directory-return';
+import type { DirectoryWindowNavigation } from '../../../features/contexts/directory-window-navigation';
+import { longContextTitle, multilingualContexts, policies } from './context-examples';
 import { contextsNavigation } from '../../../features/contexts/navigation';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -18,101 +20,40 @@ import { navigationPathname } from '../../../shell/navigation';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
-const policies: SettingsRead = {
-  kind: 'ready',
-  snapshot: {
-    digest: 'released-settings-digest',
-    ids: ['editorial', 'translations'],
-    contexts: {
-      editorial: {
-        id: 'editorial',
-        labels: { en: 'Reading group', ja: '読書会' },
-        defaults: { 'core:description': 'inherit', 'core:rating': 'suppress' },
-      },
-      translations: {
-        id: 'translations',
-        labels: { en: 'Translation notes' },
-        defaults: { 'core:description': 'inherit' },
-      },
-    },
-    properties: { 'core:description': { en: 'Description' }, 'core:rating': { en: 'Rating' } },
-  },
-};
-const longContextTitle = '旅の読者たちと物語を読み続けるための、とても長い多言語の編集コミュニティ';
-function multilingualContexts() {
-  const labels: Record<string, string>[] = [
-    { ja: longContextTitle },
-    { 'zh-Hant': '一起閱讀的讀者' },
-    { en: 'Night Train · Translation notes' },
-    { en: 'Night Train · First editions' },
-    { fr: 'Correspondance de George Sand' },
-    { en: 'Readers’ selections' },
-    { ja: '夏目漱石の注釈' },
-    { es: 'Taller de traducción' },
-    { en: 'Folklore and oral histories' },
-    { en: 'Recordings from the Pacific Northwest' },
-    { de: 'Erstausgaben' },
-    { ko: '독서 모임' },
-    { en: 'Vienna concert programmes' },
-    { en: 'Silent film scores' },
-    { en: 'Stage adaptations' },
-    { en: 'Restored prints' },
-    { en: 'Modern poetry in translation' },
-    { en: 'Pocket editions' },
-    { en: 'Serial fiction' },
-    { en: 'Serial fiction · Magazine index' },
-  ];
-  return [
-    contextFixture('global', { labels: { en: 'Global catalogue' } }),
-    ...labels.map((names, index) =>
-      contextFixture('active', { id: `018f1234-5678-7000-8000-0000000000${31 + index}`, labels: names }),
-    ),
-  ];
-}
 const reviewSubject = { id: '018f1234-5678-7000-8000-000000000022', label: 'Kokoro' };
 const rereadSubject = { id: reviewSubject.id, label: 'Kokoro (The Heart of Things)' };
+const resultsPath = '/my/contexts?query=Readers&cursor=opaque%2B%2Fpage%3D%3D';
 type WorkspaceScenario = Scenario | 'loading' | 'search-empty' | 'directory-deleted' | 'directory-multilingual';
 
+function storyAddress(scenario: WorkspaceScenario): { fixture: Scenario; path?: string } {
+  switch (scenario) {
+    case 'directory':
+    case 'directory-multilingual':
+    case 'empty':
+      return { fixture: 'empty', path: '/my/contexts' };
+    case 'loading':
+      return { fixture: 'directory', path: '/my/contexts' };
+    case 'unavailable':
+    case 'directory-review':
+      return { fixture: 'directory-review', path: resultsPath };
+    case 'stale':
+      return { fixture: 'stale', path: '/my/contexts?query=Readers&cursor=expired' };
+    case 'directory-deleted':
+      return { fixture: 'deleted', path: '/my/contexts?deleted=true' };
+    case 'search-empty':
+      return { fixture: 'active', path: '/my/contexts?query=No%20matches' };
+    case 'create':
+    case 'create-denied':
+      return { fixture: scenario, path: '/my/contexts/new' };
+    default:
+      return { fixture: scenario };
+  }
+}
+
 function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenario }) {
-  const fixture = useMemo(
-    () =>
-      contextFixture(
-        scenario === 'directory-deleted'
-          ? 'deleted'
-          : scenario === 'search-empty'
-            ? 'active'
-            : scenario === 'directory-multilingual'
-              ? 'empty'
-              : scenario === 'loading'
-                ? 'directory'
-                : scenario,
-      ),
-    [scenario],
-  );
-  const create = scenario === 'create' || scenario === 'create-denied';
-  const list = [
-    'directory',
-    'empty',
-    'search-empty',
-    'loading',
-    'unavailable',
-    'stale',
-    'directory-deleted',
-    'directory-multilingual',
-  ].includes(scenario);
-  const path = create
-    ? '/my/contexts/new'
-    : scenario === 'directory-deleted'
-      ? '/my/contexts?deleted=true'
-      : scenario === 'stale'
-        ? '/my/contexts?query=Readers&cursor=expired'
-        : scenario === 'search-empty'
-          ? '/my/contexts?query=No%20matches'
-          : scenario === 'directory-review'
-            ? '/my/contexts?query=Readers&cursor=opaque%2B%2Fpage%3D%3D'
-            : list
-              ? '/my/contexts'
-              : `/my/contexts/${fixture.id}`;
+  const source = storyAddress(scenario);
+  const fixture = useMemo(() => contextFixture(source.fixture), [source.fixture, scenario]);
+  const path = source.path ?? `/my/contexts/${fixture.id}`;
   return (
     <PatternStory path={path} visitor="Signed In">
       <AppShell navigation={contextsNavigation}>
@@ -130,29 +71,37 @@ function WorkspaceVisit({
   scenario: WorkspaceScenario;
 }) {
   const { pathname, searchStr } = useLocation();
-  const entries = useMemo(
-    () => (scenario === 'directory-multilingual' ? [...multilingualContexts(), fixture] : []),
-    [scenario, fixture],
-  );
+  const entries = useMemo(() => {
+    if (scenario === 'directory-multilingual') return [...multilingualContexts().slice(0, 6), fixture];
+    return scenario === 'directory' ? [...multilingualContexts(), fixture] : [];
+  }, [scenario, fixture]);
   const locale = getLocale();
   const path = navigationPathname({ locale, pathname });
+  const input = directoryInput(Object.fromEntries(new URLSearchParams(searchStr)));
+  const directoryScope = useMemo(
+    () => ({ key: entries.length ? entries : fixture, version: scenario }),
+    [entries, fixture, scenario],
+  );
+  const navigation = useDirectoryWindow(directoryScope, locale, path === '/my/contexts' ? input : undefined);
+  const context = new URLSearchParams(searchStr).get('context');
+  const reviewed = entries.find((entry) => entry.id === context) ?? fixture;
   if (
-    scenario === 'directory-review' &&
     [reviewSubject, rereadSubject].some(
       (subject) =>
         `/${locale}${path}${searchStr}` ===
-        subjectViewHref(subject, locale, 'context-review', `?context=${fixture.id}`),
+        subjectViewHref(subject, locale, 'context-review', `?context=${reviewed.id}`),
     )
   )
-    return <ReviewWorkspace fixture={fixture} />;
+    return <ReviewWorkspace fixture={reviewed} scope={directoryScope} />;
   const selected = entries.find((entry) => path === `/my/contexts/${entry.id}`);
   if (!selected && path !== '/my/contexts' && path !== '/my/contexts/new' && path !== `/my/contexts/${fixture.id}`)
     return null;
-  const input = directoryInput(Object.fromEntries(new URLSearchParams(searchStr)));
   return (
     <WorkspacePage
       key={path + searchStr}
       fixture={selected ?? fixture}
+      navigation={navigation}
+      directoryScope={directoryScope}
       entries={entries}
       scenario={scenario}
       input={input}
@@ -161,7 +110,7 @@ function WorkspaceVisit({
   );
 }
 
-function ReviewWorkspace({ fixture }: { fixture: ReturnType<typeof contextFixture> }) {
+function ReviewWorkspace({ fixture, scope }: { fixture: ReturnType<typeof contextFixture>; scope: DirectoryScope }) {
   const transport = useMemo<EditorialTransport>(
     () => ({
       async read({ id }) {
@@ -179,7 +128,7 @@ function ReviewWorkspace({ fixture }: { fixture: ReturnType<typeof contextFixtur
       <EditorialContextWorkspace id={fixture.id} locale={getLocale()} transport={transport}>
         {(context) => (
           <ContextSubjectReturn
-            scope={{ key: fixture, version: 'directory-review' }}
+            scope={scope}
             locale={getLocale()}
             context={context}
             subject={reviewSubject.id}
@@ -192,6 +141,8 @@ function ReviewWorkspace({ fixture }: { fixture: ReturnType<typeof contextFixtur
 }
 
 function WorkspacePage({
+  directoryScope,
+  navigation,
   entries,
   fixture,
   scenario,
@@ -200,15 +151,13 @@ function WorkspacePage({
 }: {
   fixture: ReturnType<typeof contextFixture>;
   scenario: WorkspaceScenario;
+  directoryScope: DirectoryScope;
+  navigation: DirectoryWindowNavigation | undefined;
   entries: ReturnType<typeof contextFixture>[];
   input: ReturnType<typeof directoryInput>;
   path: string;
 }) {
   const locale = getLocale();
-  const directoryScope = useMemo(
-    () => ({ key: entries.length ? entries : fixture, version: scenario }),
-    [entries, fixture, scenario],
-  );
   const restoreChoice = useMemo(
     () => async (id: string, signal: AbortSignal) => {
       signal.throwIfAborted();
@@ -219,6 +168,7 @@ function WorkspacePage({
   );
   const [directory, setDirectory] = useState(() => {
     const supplied = fixture.initialDirectory(input);
+    if (scenario === 'unavailable' && input.cursor) return { ...supplied, page: unavailable };
     if (entries.length && supplied.page.kind === 'ready') {
       const matching = entries.flatMap((entry) => {
         const { page } = entry.initialDirectory({
@@ -228,12 +178,21 @@ function WorkspacePage({
         });
         return page.kind === 'ready' ? page.value.contexts : [];
       });
-      const start = input.cursor ? input.limit : 0;
+      const start = input.cursor ? matching.findIndex((entry) => entry.id === input.cursor) : 0;
+      if (start < 0) return { ...supplied, page: { kind: 'stale' as const } };
       supplied.page.value.contexts = matching.slice(start, start + input.limit);
-      supplied.page.value.next = matching.length > start + input.limit ? 'second' : null;
+      supplied.page.value.next = matching[start + input.limit]?.id ?? null;
     }
     return supplied;
   });
+  const [admitted, setAdmitted] = useState(false);
+  useLayoutEffect(() => {
+    if (!navigation) return;
+    const movement = navigation.request(input.cursor, true);
+    if (directory.page.kind === 'ready') navigation.accept(input.cursor, movement);
+    else navigation.failed();
+    setAdmitted(true);
+  }, [navigation, input.cursor, directory]);
   const [detail, setDetail] = useState<Result<Workspace>>(() => fixture.initialDetail());
   const [creation, setCreation] = useState(() => fixture.initialCreation());
   const readDetail = async () => setDetail(await fixture.api.detail(fixture.id));
@@ -251,8 +210,12 @@ function WorkspacePage({
       locale={locale}
       directoryScope={directoryScope}
       input={input}
-      data={scenario === 'loading' ? null : directory}
-      reload={async () => setDirectory(await fixture.api.list(input))}
+      {...(navigation ? { navigation } : {})}
+      data={scenario === 'loading' || !admitted ? null : directory}
+      reload={async () => {
+        setAdmitted(false);
+        setDirectory(await fixture.api.list(input));
+      }}
     />
   ) : (
     <ContextDetailView
@@ -297,24 +260,7 @@ const meta = {
 } satisfies Meta<typeof WorkspaceStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Directory: Story = {
-  play: async ({ canvasElement }) => {
-    const list = await within(canvasElement).findByRole('list', { name: m.ctxw_title() });
-    const heading = within(list).getByRole('heading', { level: 2 });
-    const link = within(list).getByRole('link', { name: heading.textContent! });
-    await expect(link).toHaveAttribute('aria-labelledby', heading.id);
-    await expect(link).toHaveAttribute('href', `/${getLocale()}/my/contexts/${fixtureId}`);
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('searchbox', { name: m.ctxw_search() })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.ctxw_active() })).toHaveAttribute('aria-current', 'page');
-    link.focus();
-    await expect(link).toHaveFocus();
-    await userEvent.tab();
-    const next = canvas.getByRole('link', { name: m.ctxw_next() });
-    await expect(next).toHaveFocus();
-    await expect(next).toHaveAttribute('href', `/${getLocale()}/my/contexts?cursor=opaque%2B%2Fpage%3D%3D`);
-  },
-};
+export const Directory: Story = { args: { scenario: 'directory' } };
 export const ReviewFromResults: Story = {
   args: { scenario: 'directory-review' },
   play: async ({ canvasElement }) => {

@@ -1,8 +1,10 @@
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
+
 /** Coordinates only; page payloads and private authority belong to ContextVisit. */
 type Cursor = string | undefined;
-type Movement = { cursor: Cursor; direction: 'next' | 'previous' | 'first' };
+type Movement = { cursor: Cursor; direction: PageMove };
 export class DirectoryWindowNavigation {
-  private predecessors: Cursor[] = [];
+  private position: PageTrail;
   private current: Cursor;
   private admitted = false;
   target: Movement | undefined;
@@ -11,8 +13,13 @@ export class DirectoryWindowNavigation {
   private committedFocus = false;
   private armed = false;
 
-  get previous(): { cursor: Cursor } | undefined {
-    return this.predecessors.length ? { cursor: this.predecessors.at(-1) } : undefined;
+  constructor(cursor?: string, returning?: PageTrail) {
+    this.current = cursor;
+    this.position = returning ?? startTrail(cursor);
+  }
+
+  get trail() {
+    return this.position;
   }
 
   stage(direction: Movement['direction'], cursor: Cursor, keyboardOrigin?: HTMLElement) {
@@ -46,16 +53,15 @@ export class DirectoryWindowNavigation {
   accept(cursor: Cursor, movement: Movement | undefined) {
     if (movement !== this.target || (movement && cursor !== movement.cursor)) return;
     if (movement) {
-      if (movement.direction === 'next' && this.admitted)
-        this.predecessors = [...this.predecessors, this.current].slice(-8);
-      if (movement.direction === 'previous') this.predecessors.pop();
-      if (movement.direction === 'first') this.predecessors = [];
+      this.position = this.admitted
+        ? advanceTrail(this.position, this.current, cursor, movement.direction)
+        : startTrail(cursor);
       this.committedFocus = !!this.focus;
       this.target = undefined;
       this.armed = false;
     } else if (cursor !== this.current) {
       // Browser Back/Forward and direct addresses do not invent a traversal.
-      this.predecessors = [];
+      this.position = startTrail(cursor);
       this.cancelFocus();
     }
     this.current = cursor;
@@ -80,7 +86,7 @@ export class DirectoryWindowNavigation {
   }
   dispose() {
     this.cancelFocus();
-    this.predecessors = [];
+    this.position = startTrail(undefined);
     this.current = undefined;
     this.admitted = false;
     this.target = undefined;

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { personalRead } from '../../kernel/query';
@@ -14,8 +14,8 @@ import {
   readContextTargets,
   readContextWorkspace,
 } from './actions';
-import { DirectoryWindowNavigation } from './directory-window-navigation';
-import { directoryScopeFor } from './directory-return';
+import type { DirectoryWindowNavigation } from './directory-window-navigation';
+import { directoryScopeFor, useDirectoryWindow } from './directory-return';
 import type { SettingsRead } from './settings';
 import type { SubjectChoiceReader } from './subject-choice';
 import { ContextAdmissions, ContextWork, useContextVisit, type ContextAdmission } from './lifetime';
@@ -256,13 +256,16 @@ export function ContextRouteError() {
 }
 
 function DirectoryComposition(props: Mode & AdmissionProps) {
-  const navigation = useMemo(() => new DirectoryWindowNavigation(), []);
-  useLayoutEffect(() => () => navigation.dispose(), [navigation]);
+  const navigation = useDirectoryWindow(
+    directoryScopeFor(props.admission),
+    props.locale,
+    props.mode === 'directory' ? props.input : undefined,
+  );
   return (
     <VisitSession
       key={JSON.stringify(props.mode === 'directory' ? props.input : props.mode)}
       {...props}
-      {...(props.mode === 'directory' ? { navigation } : {})}
+      {...(navigation ? { navigation } : {})}
     />
   );
 }
