@@ -1403,16 +1403,27 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     },
     attachment(file) {
       const history = timeline(file.vault);
-      return (async function* () {
+      // A suspended picker or writer can resume before another tab's notifications.
+      // Keep the approved snapshot, including an explicitly chosen historical revision.
+      async function checkExport() {
+        if (checkLock()) throw Error('Vault locked.');
         history.check();
+        if (await store.load()) {
+          await changedElsewhere(history.reader.disk);
+          throw Error('Vault changed. Export again.');
+        }
+        if (checkLock()) throw Error('Vault locked.');
+        history.check();
+      }
+      return (async function* () {
+        await checkExport();
         const entry = await history.entry(file.revision);
         if (!entry?.value.file || entry.value.file.key !== file.key) throw Error('Attachment unavailable.');
         for await (const chunk of readAttachment(history.reader.objects, entry.value.file)) {
           history.check();
           yield chunk;
         }
-        // A destination write may have yielded to a lock during the final chunk.
-        history.check();
+        await checkExport();
       })();
     },
     backupIssue,
