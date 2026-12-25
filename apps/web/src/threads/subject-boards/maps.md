@@ -15,7 +15,8 @@ writing and local recovery retain the layout and discard the upload. Reattach a 
 
 The map and searchable list share one result set and selection. A numbered pin groups nearby
 markers at the current zoom. Open the number to choose a place from that group. **Locate** centers
-and enlarges the selected place. **Layers** shows which categories are visible.
+and enlarges the selected place. Expanding and closing the map preserves zoom and
+keeps the same location in view. **Layers** shows which categories are visible.
 
 Use **Find a place** even when the image cannot load. Down Arrow moves into the results. Use the
 arrow keys to move between places and Enter to select. Enter in search selects a single match

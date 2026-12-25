@@ -35,6 +35,7 @@ export function MapReader(props: Props) {
 
 function Explore({ map, source, immutable, editing }: Props) {
   const root = useRef<HTMLDivElement>(null);
+  const position = useRef<MapViewport | null>(null);
   const [view, change] = useState(() => initialMapView(map));
   const active = source && !editing ? postExplorationId(source) : null;
   const progress = useExploration(active);
@@ -62,6 +63,7 @@ function Explore({ map, source, immutable, editing }: Props) {
             editing={editing}
             expanded={expanded}
             view={view}
+            position={position}
             onChange={change}
             progress={active ? progress : undefined}
             details={(marker) => progress.note(marker.key)}
@@ -459,7 +461,7 @@ export function MapExplorer({
           onClick={() => toggleLayers(!showLayers)}
         >
           <Layers aria-hidden />
-          {m.subject_map_layers()}{' '}
+          <span className="@max-[19rem]/interactive-map:sr-only">{m.subject_map_layers()}</span>{' '}
           <span className="tabular-nums">
             {layers.size}/{map.layers.length}
           </span>
