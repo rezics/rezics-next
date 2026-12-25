@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
   Cover,
   listPresentationForCover,
@@ -9,9 +9,9 @@ import {
   type CoverSummary,
   type ListPresentation,
 } from './cover.tsx';
-import { ContentItem, ContentItemHeading } from './content-item.tsx';
+import { ContentItem, ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from './content-item.tsx';
 import { independentControlsClassName } from './content-interaction.ts';
-import { ListRow, ListRowControl, ListRowLink } from './list-row.tsx';
+import { ListRow, ListRowControl } from './list-row.tsx';
 import { CoverCard, type CoverCardProps } from './cover-card.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { cn } from '../utils.ts';
@@ -86,6 +86,8 @@ export function MemberListRow({
 
 export interface MemberReadingItemProps {
   layout: 'list' | 'grid';
+  /** The sole visible occurrence can use the entire reading width. */
+  standalone?: boolean;
   href?: string;
   title: string;
   titleLang?: string;
@@ -95,7 +97,8 @@ export interface MemberReadingItemProps {
   occurrenceLabel: string;
   position: ReactNode;
   metadata: ReactNode;
-  /** Evidence shown on grid items; the list uses a bounded summary and keeps this in the Inspect detail. */
+  /** Full note for a standalone occurrence, separate from the summary and optional disclosure. */
+  note?: ReactNode;
   evidence?: ReactNode;
   /** The one selected occurrence's supplied detail; rendered after its opener in normal flow. */
   detail?: ReactNode;
@@ -113,6 +116,7 @@ export interface MemberReadingItemProps {
  */
 export function MemberReadingItem({
   layout,
+  standalone,
   href,
   title,
   titleLang,
@@ -121,6 +125,7 @@ export function MemberReadingItem({
   occurrenceLabel,
   position,
   metadata,
+  note,
   evidence,
   detail,
   detailId,
@@ -129,7 +134,6 @@ export function MemberReadingItem({
   onInspect,
   onClose,
 }: MemberReadingItemProps) {
-  const titleId = useId();
   const opener = (
     <Button
       type="button"
@@ -140,7 +144,7 @@ export function MemberReadingItem({
       data-collection-detail-opener
       size="sm"
       className="ui-control-sm justify-start gap-1 px-0 text-start text-muted-foreground aria-expanded:text-foreground hover:text-foreground"
-      onClick={(event) => onInspect(event.currentTarget)}
+      onClick={(event) => (expanded && onClose ? onClose() : onInspect(event.currentTarget))}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && expanded && onClose && !event.defaultPrevented) {
           event.preventDefault();
@@ -159,8 +163,9 @@ export function MemberReadingItem({
     'data-collection-member-id': occurrenceId,
     'data-collection-occurrence-availability': cover ? 'available' : 'unavailable',
   };
-  if (layout === 'grid') {
-    // Keep every grid detail in the card's measured flow; siblings after a height-full card can overlap More.
+  const focus =
+    'min-w-0 scroll-my-20 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  if (layout === 'grid' && !standalone) {
     const gridDetails = (
       <div className="min-w-0 space-y-2 text-left">
         {metadata}
@@ -169,7 +174,6 @@ export function MemberReadingItem({
         </p>
         {evidence}
         {opener}
-        {detail}
       </div>
     );
     return (
@@ -177,7 +181,7 @@ export function MemberReadingItem({
         {...identity}
         role="listitem"
         data-slot="collection-member-card"
-        className="min-w-0 scroll-my-20 space-y-2 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className={cn(focus, 'row-span-2 grid grid-rows-subgrid')}
       >
         {cover ? (
           <CoverCard
@@ -193,28 +197,41 @@ export function MemberReadingItem({
             {gridDetails}
           </div>
         )}
+        {detail != null && <GridReadingDetail>{detail}</GridReadingDetail>}
       </div>
     );
   }
   const presentation = cover && listPresentationForCover(cover.subject, cover.listPresentation);
-  return (
-    <ListRow
-      {...identity}
-      className="scroll-my-20 max-w-4xl min-w-0 py-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <div data-slot="member-reading-summary" className="flex min-w-0 items-start gap-3 sm:gap-4">
-        {href && (
-          <ListRowLink href={href} lang={titleLang} aria-labelledby={titleId}>
-            {title}
-          </ListRowLink>
+  const landscape = presentation?.imageAspect === 'landscape';
+  const featured = layout === 'grid';
+  const className = cn(
+    focus,
+    'max-w-4xl py-3',
+    featured && 'col-span-full',
+    standalone && href && 'focus-visible:outline-hidden focus:[&_[data-slot=member-list-row-title]]:underline',
+  );
+  const content = (
+    <>
+      <div
+        data-slot="member-reading-summary"
+        className={cn(
+          'min-w-0 items-start gap-3 sm:gap-4',
+          note ? 'grid' : 'flex',
+          note && cover && 'grid-cols-[auto_minmax(0,1fr)] sm:grid-rows-[auto_1fr]',
+          featured && 'gap-4 sm:gap-6',
         )}
+      >
         {cover && (
-          <div data-content-item-slot="visual" className={cn('shrink-0', independentControlsClassName)}>
+          <div
+            data-content-item-slot="visual"
+            className={cn('shrink-0', note && 'sm:row-span-2', independentControlsClassName)}
+          >
             <div
               data-slot="member-list-row-cover"
               className={cn(
                 'shrink-0',
-                presentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : 'w-[72px] sm:w-[84px]',
+                landscape ? 'w-32 sm:w-48' : 'w-[72px] sm:w-[84px]',
+                featured && (landscape ? 'w-32 sm:w-60' : 'w-24 sm:w-44'),
               )}
             >
               <Cover {...cover} size="fill" decorative />
@@ -225,12 +242,25 @@ export function MemberReadingItem({
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               <ContentItemHeading
-                id={titleId}
                 lang={titleLang}
                 data-slot="member-list-row-title"
-                className="whitespace-normal text-[17px] leading-snug font-semibold wrap-anywhere sm:text-lg md:text-xl"
+                className={cn(
+                  'whitespace-normal leading-snug font-semibold wrap-anywhere',
+                  standalone ? 'text-xl sm:text-2xl' : 'text-[17px] sm:text-lg md:text-xl',
+                )}
               >
-                {title}
+                {href ? (
+                  <ContentItemTitleLink
+                    href={href}
+                    lang={titleLang}
+                    data-slot="list-row-link"
+                    className="focus-visible:underline"
+                  >
+                    {title}
+                  </ContentItemTitleLink>
+                ) : (
+                  title
+                )}
               </ContentItemHeading>
               {position != null && (
                 <span data-slot="collection-member-position" className="text-xs text-muted-foreground tabular-nums">
@@ -253,13 +283,58 @@ export function MemberReadingItem({
               </div>
             )}
           </div>
-          <ListRowControl data-content-item-slot="actions" className="mt-1 flex w-fit max-w-full">
+          {!note && (
+            <ListRowControl data-content-item-slot="actions" className="mt-1 flex w-fit max-w-full">
+              {opener}
+            </ListRowControl>
+          )}
+        </div>
+        {note && (
+          <ListRowControl className={cn('col-span-full min-w-0 space-y-2', cover && 'sm:col-start-2')}>
+            {note}
             {opener}
           </ListRowControl>
-        </div>
+        )}
       </div>
       {detail != null && <ListRowControl className="mt-5 min-w-0">{detail}</ListRowControl>}
+    </>
+  );
+  return featured ? (
+    <ContentItemFrame as="div" role="listitem" data-slot="collection-member-card" {...identity} className={className}>
+      {content}
+    </ContentItemFrame>
+  ) : (
+    <ListRow {...identity} className={className}>
+      {content}
     </ListRow>
+  );
+}
+
+/** Subgrid keeps all covers in place. Only the opened detail reaches across the second track under the cards. */
+function GridReadingDetail({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const detail = ref.current;
+    const card = detail?.parentElement;
+    const grid = card?.parentElement;
+    if (!detail || !card || !grid) return;
+    const align = () => {
+      const bounds = grid.getBoundingClientRect();
+      const item = card.getBoundingClientRect();
+      detail.style.marginLeft = `${bounds.left - item.left}px`;
+      detail.style.marginRight = `${item.right - bounds.right}px`;
+    };
+    // Reordering can move an occurrence to another column without changing its dimensions.
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(grid);
+    observer.observe(card);
+    return () => observer.disconnect();
+  });
+  return (
+    <div ref={ref} className="relative z-10 min-w-0 bg-background pb-4">
+      {children}
+    </div>
   );
 }
 

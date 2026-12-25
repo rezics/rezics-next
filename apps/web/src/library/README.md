@@ -248,8 +248,10 @@ a withheld `CollectionMember.subject` slot as an unavailable item.
 
 ## Collection occurrence inspection
 
-Decision: inspection supplies one occurrence-local detail outlet, after the selected compact list row or inside
-its grid card's normal flow, and preserves the opener's focus and viewport when opening.
+Inspection stays with the selected occurrence, below the list row or its row of covers. A single visible
+item uses the width of the reader and keeps the selected layout for browsing and return. The exact public
+landing shows its full note once before Details. Copy keeps keyboard focus while the clipboard is pending
+so Escape can return to the same opener.
 
 `CollectionReadMembers` keeps selection by exact native occurrence key, never by Subject ID. Duplicate Subjects
 retain their own notes, facts and exact `via` return anchors. Filtered projections without native occurrence IDs
