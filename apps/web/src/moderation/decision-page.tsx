@@ -715,9 +715,9 @@ function DecisionVisit({
               {m.decision_current_outcome()}
             </ContentItemHeading>
             <p className="text-xl font-semibold tracking-tight">{outcome}</p>
-            {appeal || revisionRestriction ? (
+            {reviewOutcome || revisionRestriction ? (
               <p className="max-w-prose text-sm leading-6 text-muted-foreground">
-                {appeal ? m.decision_outcome_independent() : m.decision_revision_effect()}
+                {reviewOutcome ? m.decision_outcome_independent() : m.decision_revision_effect()}
               </p>
             ) : null}
           </section>
