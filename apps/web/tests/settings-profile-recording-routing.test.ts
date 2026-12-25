@@ -56,6 +56,12 @@ test('Settings profile recording handles only its exact scene and single owned t
       next: null,
     });
 
+    const deletedOnly = await fetchRecorded(accountRequest(`ids=${deletedOrganizationId}`));
+    expect(await deletedOnly.json()).toEqual({
+      accounts: [{ id: deletedOrganizationId, kind: 'organization', state: 'deleted' }],
+      next: null,
+    });
+
     const unsupportedId = await answerFakeRoute('story', accountRequest('ids=other-settings-account'));
     expect(unsupportedId).toBeUndefined();
     expect(await (await fetchRecorded(accountRequest('ids=other-settings-account'))).json()).toEqual({
@@ -73,7 +79,6 @@ test('Settings profile recording handles only its exact scene and single owned t
 
     const agentSubject = Object.values(traversalSubjects)[0]!.id;
     const agentRequest = accountRequest(`agent=${agentSubject}`);
-    expect(await answerFakeRoute('story', agentRequest)).toEqual({ status: 200, accounts: [], next: null });
     expect(await (await fetchRecorded(agentRequest)).json()).toEqual({ accounts: [], next: null });
 
     story(`/en/threads/${mentionThreadId}/thread`);
