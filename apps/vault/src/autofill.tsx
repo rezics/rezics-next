@@ -5,10 +5,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { access } from './messages';
 import { NewItem, destinations } from './new-item';
 import { Account, SiteLoginPicker } from './site-login-picker';
+import { SiteConflicts, type LoginSelection } from './site-login-conflict';
 import { PasswordChange } from './login-password';
 import { origin } from './site-origin';
 import { SiteTrash } from './site-trash';
-import { matchesLogin, logins, trashedLogins, type Login } from './site-logins';
+import { matchesLogin, logins, siteConflicts, trashedLogins, type Login } from './site-logins';
 import { blocked, exceptionsUnavailable, revoked, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
 import { group, itemAudience, writable } from './model';
@@ -180,6 +181,7 @@ function fill(target: Target, username: string, password: string, purpose: Purpo
 }
 
 type SiteActions = {
+  openConflict?: (selection: LoginSelection) => void;
   active: () => boolean;
   state: State;
   site: string;
@@ -188,6 +190,7 @@ type SiteActions = {
 };
 
 function Choose({
+  openConflict,
   site,
   active,
   state,
@@ -217,7 +220,7 @@ function Choose({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [selected, select] = useState(updated?.open ? updated.id : undefined);
-  const [open, setOpen] = useState<Purpose | 'trash' | undefined>(
+  const [open, setOpen] = useState<Purpose | 'trash' | 'conflicts' | undefined>(
     retry ? 'signup' : updated?.open ? 'login' : undefined,
   );
   useEffect(() => {
@@ -232,6 +235,7 @@ function Choose({
   const views = destinations(state);
   const create = views.length > 0;
   const matches = useMemo(() => logins(state, site), [state, site]);
+  const conflicts = useMemo(() => siteConflicts(state, site), [state, site]);
   const trash = useMemo(() => trashedLogins(state, site), [state, site]);
   const changed = updated && matches.find((login) => login.id === updated.id && !login.readOnly && login.prior);
   const signup = matches.find(
@@ -241,12 +245,13 @@ function Choose({
     if (denied) select(undefined);
     if (
       (open === 'login' && !matches.length) ||
+      (open === 'conflicts' && (!conflicts.length || !openConflict)) ||
       (open === 'signup' && !signup) ||
       denied ||
       (open === 'trash' && state.delegation)
     )
       setOpen(undefined);
-  }, [matches.length, signup, open, denied, state.delegation]);
+  }, [matches.length, conflicts.length, openConflict, signup, open, denied, state.delegation]);
 
   async function run(login: Login, action: () => Promise<void>) {
     if (busy || document.hidden || !active()) return;
@@ -277,21 +282,32 @@ function Choose({
           </p>
         )}
         {state.siteExceptions === null && <p role="alert">{exceptionsUnavailable}</p>}
-        {!denied && !matches.length && (!create || state.vaults.some((vault) => vault.heads.length > 0)) && (
-          <p className="text-muted-foreground">
-            {trash.length
-              ? 'Check Trash before adding another login.'
-              : state.vaults.length === 0
-                ? state.signedIn && !state.lastSync
-                  ? 'Sync Vault to check for saved logins.'
-                  : 'Create a vault to save a login for this site.'
-                : create
-                  ? 'No matching login. Check Logins for missing details or conflicts before adding another.'
-                  : state.delegation
-                    ? 'No matching login. Open your own profile to add one.'
-                    : 'No writable vaults. Create one to save a login.'}
+        {!!conflicts.length && (
+          <p role="status" className="text-sm">
+            {conflicts.length === 1
+              ? 'One login has conflicting versions.'
+              : conflicts.length + ' logins have conflicting versions.'}{' '}
+            Vault can only fill resolved logins.
           </p>
         )}
+        {!denied &&
+          !conflicts.length &&
+          !matches.length &&
+          (!create || state.vaults.some((vault) => vault.heads.length > 0)) && (
+            <p className="text-muted-foreground">
+              {trash.length
+                ? 'Check Trash before adding another login.'
+                : state.vaults.length === 0
+                  ? state.signedIn && !state.lastSync
+                    ? 'Sync Vault to check for saved logins.'
+                    : 'Create a vault to save a login for this site.'
+                  : create
+                    ? 'No matching login. Check Logins for missing details or conflicts before adding another.'
+                    : state.delegation
+                      ? 'No matching login. Open your own profile to add one.'
+                      : 'No writable vaults. Create one to save a login.'}
+            </p>
+          )}
       </div>
       {signup && (
         <Button
@@ -332,6 +348,17 @@ function Choose({
           }}
         >
           {matches.length === 1 ? 'Review login' : 'Choose a login (' + matches.length + ')'}
+        </Button>
+      )}
+      {!!conflicts.length && openConflict && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            if (active()) setOpen('conflicts');
+          }}
+        >
+          Review conflicts ({conflicts.length})
         </Button>
       )}
       {!!trash.length && (
@@ -391,6 +418,15 @@ function Choose({
             </div>
           </div>
         </Prompt>
+      )}
+      {open === 'conflicts' && !!conflicts.length && openConflict && (
+        <SiteConflicts
+          site={site}
+          conflicts={conflicts}
+          active={active}
+          open={openConflict}
+          close={() => setOpen(undefined)}
+        />
       )}
       {open === 'trash' && !denied && !state.delegation && (
         <SiteTrash
@@ -505,6 +541,7 @@ export function useSiteRequest(): SiteRequest {
 }
 
 export function SiteLogins({
+  openConflict,
   createVault,
   state,
   view,
@@ -686,6 +723,17 @@ export function SiteLogins({
               login.audience.key === itemAudience(destination, state.profileId!, draft.item).key &&
               !login.readOnly,
           );
+          // A deliberately separate branch is still unresolved. The live
+          // conflict notice owns the next step until the user merges it.
+          if (
+            !result &&
+            siteConflicts(client.snapshot(), site).some(
+              (row) => row.item === draft.item && row.vault === destination.directory.id,
+            )
+          ) {
+            setEditor({ key: editor.key });
+            return;
+          }
           setEditor({
             created: !draft.parents.length && result?.initial ? result.id : undefined,
             updated:
@@ -724,6 +772,7 @@ export function SiteLogins({
   if (!site) return null;
   return (
     <Choose
+      openConflict={openConflict}
       saved={editor?.key === key ? editor?.saved : undefined}
       restore={editor?.key === key}
       retry={editor?.key === key ? editor?.retry : undefined}

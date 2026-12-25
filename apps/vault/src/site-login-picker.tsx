@@ -40,7 +40,7 @@ export function Account({
       {login.deleted && login.recorded && (
         <span className="text-xs text-muted-foreground">In trash · {date(login.recorded)}</span>
       )}
-      {(login.duplicate || showId || (login.deleted && review)) && (
+      {(login.duplicate || showId || ((login.deleted || login.repeatedVault) && review)) && (
         <span className="text-xs text-muted-foreground">
           {items.id} · <bdi className="font-mono">{review ? login.item : login.shortId}</bdi>
           {login.repeatedVault && (

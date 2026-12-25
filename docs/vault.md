@@ -105,6 +105,14 @@ before writing. After saving, check the original request again. If it ended, con
 save for the original site separately from any newer request, even on the same origin.
 Never transfer a shortcut or consent to the new page.
 
+Keep unresolved versions out of site filling. Match only readable, live Login summaries
+for the exact origin with current item or vault access. Count a conflict once per item,
+even if several branches match. For site creation, include matching conflict usernames
+in the separate-login decision and recheck profile, vault, epoch, audience, access and
+the set of current versions before saving. Show other addresses only after the user opens
+the item in the manual library. A merge grants no website action. Recompute the ordinary
+choices from the resulting single version, including its current HTTPS origin.
+
 Keep deleted logins separate from fill and edit choices. On an explicit site request,
 show matching Trash summaries for that exact HTTPS origin, including deletion times
 and IDs for repeated names. Search the original vault’s Trash by item ID as well.

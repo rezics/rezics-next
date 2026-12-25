@@ -5,6 +5,7 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Prompt, useClient } from './ui';
+import type { LoginSelection } from './site-login-conflict';
 import { SiteControl, exceptionsUnavailable } from './site-exceptions';
 import { loginFields, missingFields } from './site-origin';
 import { Editor, type Draft } from './editor';
@@ -90,8 +91,6 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
   return { rows, occurrences, sources, incompleteCount: rows.filter((row) => row.missing).length };
 }
 
-type Selection = { vault: string; item: string };
-
 function WebsiteHelp({ platform }: { platform: 'android' | 'desktop' }) {
   const [open, setOpen] = useState(false);
   return (
@@ -136,6 +135,8 @@ function WebsiteHelp({ platform }: { platform: 'android' | 'desktop' }) {
 }
 
 export function LoginLibrary({
+  selected,
+  select,
   state,
   current,
   createVault,
@@ -144,6 +145,8 @@ export function LoginLibrary({
   siteControls,
   requestSite,
 }: {
+  selected?: LoginSelection;
+  select: (target?: LoginSelection) => void;
   siteControls: boolean;
   requestSite?: string;
   fillPlatform?: 'android' | 'desktop';
@@ -176,7 +179,6 @@ export function LoginLibrary({
       })
       .sort((a, b) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name) || a.item.localeCompare(b.item));
   }, [rows, list.query, review]);
-  const [selected, select] = useState<Selection>();
   const [editing, edit] = useState<{ vault: string; draft: Draft }>();
   const detail = useRef<HTMLElement>(null);
   const origin = useRef<HTMLButtonElement>(null);

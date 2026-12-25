@@ -84,8 +84,9 @@ current vault unchanged. Vault takes only the exact HTTPS origin for the address
 hostname as the title. Enter your username and password in Vault, or choose **Generate password**.
 Save only after reviewing the details. A generated password still needs to be set at the website.
 
-If the same username is already saved for this exact origin, choose **Review saved logins**.
-Vault checks current usable logins across your vaults, including read-only matches. Usernames
+If the same username is already saved for this exact origin, choose **Review saved logins**
+to see usable matches, including read-only logins. Vault also warns you about unresolved
+versions with this username across your vaults. Usernames
 are case-sensitive. A different port is a different origin. Vault does not compare passwords.
 
 - To update a writable match, check the vault, folder and readers. **Discard draft and edit**
@@ -93,7 +94,7 @@ are case-sensitive. A different port is a different origin. Vault does not compa
   draft. Enter the changes and save them in the original vault.
 - To keep both, return to the draft, select **Save as a separate login** and save. Give the
   new entry a distinct title to make it easier to recognize. If the matches change, review
-  them again. Conflicting versions are excluded and can be reviewed in **Conflicts**.
+  them again. To resolve a conflict instead, cancel the draft and choose **Review conflicts**.
 
 Saving a new login never overwrites a match or fills a website. Choose a login
 and confirm separately. If the page changes or the fill request expires while you edit, you can
@@ -102,6 +103,19 @@ you save. **Login saved in Vault** confirms the save even when the page request 
 Choose **Done** and find the entry under **Logins**. To fill a sign-in form, open Vault from
 the sign-in page again. A new page request cannot resume the old sign-up review.
 Locking clears unsaved drafts. A change of vault access cancels the editor.
+
+## Resolve a login edited in two windows
+
+If you kept new versions separate, neither version can fill a form. Other accounts remain
+available. Open Vault from the site and choose **Review conflicts**. Choose the account and
+vault to open **Current versions** in Logins. A version may use a different site or port.
+
+Compare the versions and choose **Review and merge** on the one to start from. Check the
+website, username and readers before choosing **Save merged version**. The originals stay
+in History. For a read-only login, ask someone with write access to resolve the conflict.
+
+Saving a merge never fills a website. Only a login matching the current address can appear
+in the ordinary chooser. If the page request ended, open Vault from the website again.
 
 ## Create an account on a website
 
@@ -223,7 +237,7 @@ the browser's extension permissions to prevent that access altogether.
 ## Limits and cancellation
 
 Vault matches the exact HTTPS origin, including the effective port. A subdomain needs its own login.
-Deleted items and conflicting versions do not appear. A request expires in two minutes. Locking the
+Deleted items and conflicting versions cannot be filled. A request expires in two minutes. Locking the
 manager, dismissing the request or navigating, reloading or closing the target tab cancels it.
 
 The form must be in the top-level document and post to the same origin. The username or email
