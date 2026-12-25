@@ -35,17 +35,22 @@ const largeCatalogue = defineIconCatalogue([
 ]);
 
 function IconChoicePreview({ large = false }: { large?: boolean }) {
-  const [choice, setChoice] = useState<IconSelection<string>>();
+  const options = large ? largeCatalogue : catalogue;
+  const [choice, setChoice] = useState<IconSelection<string>>({ kind: 'icon', id: 'lucide:book-open' });
+  const selected = options.resolve(choice.id)!;
   return (
     <div className="max-w-xs space-y-3">
+      <div role="status" aria-label="Chosen icon" className="flex items-center gap-3">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted">
+          {selected.glyph}
+        </span>
+        <span className="text-sm font-medium">{selected.label}</span>
+      </div>
       <IconPicker
-        catalogue={large ? largeCatalogue : catalogue}
+        catalogue={options}
         labels={{ search: 'Search icons', empty: 'No matching icons' }}
         onSelect={setChoice}
       />
-      <div role="status" aria-label="Chosen icon">
-        {choice?.id}
-      </div>
     </div>
   );
 }
@@ -58,14 +63,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const PickLocalIcon: Story = {
+export const PickLocalIcon: Story = {};
+
+export const SelectByKeyword: Story = {
+  tags: ['!dev', '!autodocs'],
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const search = canvas.getByRole('combobox', { name: 'Search icons' });
     await userEvent.type(search, 'favorite');
     await expect(canvas.getByRole('option', { name: 'Heart' })).toBeVisible();
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    await expect(canvas.getByRole('status', { name: 'Chosen icon' })).toHaveTextContent('lucide:heart');
+    await expect(canvas.getByRole('status', { name: 'Chosen icon' })).toHaveTextContent('Heart');
     await userEvent.clear(search);
     await userEvent.type(search, '<svg>');
     await expect(canvas.getByText('No matching icons')).toBeVisible();
@@ -99,6 +107,8 @@ export const LargeCatalogueSearch: Story = {
     const result = await canvas.findByRole('option', { name: 'Orbital illustration for a field journal' });
     await expect(result).toBeVisible();
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    await expect(canvas.getByRole('status', { name: 'Chosen icon' })).toHaveTextContent('fixture:258');
+    await expect(canvas.getByRole('status', { name: 'Chosen icon' })).toHaveTextContent(
+      'Orbital illustration for a field journal',
+    );
   },
 };

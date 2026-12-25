@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
+import { Button } from '../shadcn/button';
 import { sharedRatio } from './cover.tsx';
 import { CoverCard, CoverGrid, CoverRow, type CoverCardLink } from './cover-card.tsx';
 
@@ -17,7 +18,7 @@ const subjects = [
   { id: 'screen', title: 'A film with wide artwork', types: ['schema:Movie'] },
 ];
 const ratio = sharedRatio(subjects);
-const cards = () =>
+const cards = (remove?: () => void) =>
   subjects.map((subject, index) => (
     <CoverCard
       key={subject.id}
@@ -47,7 +48,7 @@ const cards = () =>
       secondary={index < 2 ? 'A creator' : undefined}
       progress={index === 0 ? { value: 0.42, label: '42%' } : undefined}
       state={index === 1 ? 'Reading' : undefined}
-      menuEntries={index === 0 ? [{ type: 'destructive', label: 'Remove', onSelect: () => {} }] : undefined}
+      menuEntries={index === 0 && remove ? [{ type: 'destructive', label: 'Remove', onSelect: remove }] : undefined}
     />
   ));
 const meta = {
@@ -65,8 +66,25 @@ async function cardActions() {
   return { panel, remove: within(panel).getByRole(isSheet ? 'button' : 'menuitem', { name: 'Remove' }) };
 }
 
+function ShelfGrid() {
+  const [removed, setRemoved] = useState(false);
+  return (
+    <>
+      {removed && (
+        <div className="mb-4 flex items-center gap-3" role="status">
+          <span className="text-sm">Removed from this shelf</span>
+          <Button size="sm" variant="secondary" onClick={() => setRemoved(false)}>
+            Undo
+          </Button>
+        </div>
+      )}
+      <CoverGrid ratio={ratio}>{cards(() => setRemoved(true)).slice(removed ? 1 : 0)}</CoverGrid>
+    </>
+  );
+}
+
 export const Grid: Story = {
-  render: () => <CoverGrid ratio={ratio}>{cards()}</CoverGrid>,
+  render: () => <ShelfGrid />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const container = canvasElement.querySelector<HTMLElement>('.\\@container')!;
@@ -101,7 +119,12 @@ export const Grid: Story = {
     await dismissed(actions.panel);
     canvas.getByRole('button', { name: /More actions for/ }).focus();
     await userEvent.keyboard('{Enter}');
-    await expect((await cardActions()).remove).toBeVisible();
+    const menu = await cardActions();
+    await userEvent.click(menu.remove);
+    await dismissed(menu.panel);
+    await expect(articles[0]).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
+    await expect(canvas.getByRole('link', { name: subjects[0]!.title })).toBeVisible();
   },
 };
 export const Row: Story = {

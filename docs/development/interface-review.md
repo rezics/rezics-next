@@ -32,9 +32,10 @@ catalogue, story ID and canvas link. Keep the numbered draws together in the pri
 batch from its file. The links follow the live deployment, so check the revision again at review time.
 
 Each pass gives one turn to each distinct product and sidebar title, regardless of how many
-stories share that title. The first two sidebar levels group related titles. Draw from the
-least sampled groups with titles left in this pass. Rotate products and Web areas, then pick one
-title per group. A batch can be short at a group boundary. New titles join the earliest open pass.
+stories share that title. The first two sidebar levels group related titles. Rotate through products and
+top-level Web areas with unseen titles in the current pass. Give each one turn before repeating any.
+Within each area, pick a title from its least sampled group. Count turns in the current batch too.
+A batch ends early only at the end of a pass. New titles join the earliest open pass.
 The first visit favors a settled example over a loading screen. When a draw still lands on a transient
 state or an isolated control, open its populated caller alongside it. On later visits, try another state
 while any remain.
