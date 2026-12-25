@@ -44,7 +44,7 @@ export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu:
 }
 
 /** Load the personal slot only when the reader asks to save this exact post or thread. */
-export function ThreadCardSave({ threadId, postId, href, reader, origin, sourceIsCurrent }: Props) {
+export function ThreadCardSave({ threadId, postId, href, title, reader, origin, sourceIsCurrent }: Props) {
   const label = m.favorites_save();
   if (!reader)
     return (
@@ -62,6 +62,7 @@ export function ThreadCardSave({ threadId, postId, href, reader, origin, sourceI
     <ThreadSaveButton
       key={JSON.stringify([reader, origin.key, threadId, postId, href])}
       placement="card"
+      source={title}
       className={pillClass}
       threadId={threadId}
       postId={postId}

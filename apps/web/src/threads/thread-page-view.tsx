@@ -151,6 +151,7 @@ function readingDestinations({
 
 export function ThreadReaderTools(props: ReadingContextProps & { watch: ReactNode }) {
   const { page, title, watch, publicationReturnCurrent = true } = props;
+  const session = useSession();
   const { origin, directoryReturn, subjectReturn } = readingDestinations(props);
   return (
     <div
@@ -159,7 +160,14 @@ export function ThreadReaderTools(props: ReadingContextProps & { watch: ReactNod
     >
       {watch}
       {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
-        <FavoriteButton />
+        <FavoriteButton
+          source={title || m.threads_untitled()}
+          guestHref={
+            publicationReturnCurrent && session.state === 'signed-out'
+              ? threadLocation(getLocale(), { id: page.thread.id, title })
+              : undefined
+          }
+        />
       ) : null}
       {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
         <ThreadUnread
@@ -1546,7 +1554,6 @@ export function ThreadReadingPost({
                   <ResourceMoreActions
                     triggerRef={menuButton}
                     extraEntries={entries}
-                    favoriteThreadId={post.threadId}
                     target={target}
                     {...(post.revisionId ? { revisionId: post.revisionId } : {})}
                     canonicalHref={shareHref}
@@ -1565,7 +1572,23 @@ export function ThreadReadingPost({
                 />
               ) : null}
               {editing ? null : acceptedAnswerAction}
-              {editing ? null : <FavoriteButton postId={post.id} />}
+              {editing ? null : (
+                <FavoriteButton
+                  postId={post.id}
+                  source={[
+                    m.thread_branch_position({ position: pageIndex + 1 }),
+                    author && author.id === authorId && author.state !== 'deleted' ? author.displayName : null,
+                    threadTitle || m.threads_untitled(),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  guestHref={
+                    !signedIn && sessionKnown && sessionRecord?.state === 'signed-out'
+                      ? threadPostShareLocation(getLocale(), post, threadTitle)
+                      : undefined
+                  }
+                />
+              )}
               {acceptedAnswerFeedback ? <div className="basis-full">{acceptedAnswerFeedback}</div> : null}
             </FeedActionBar>
           )}

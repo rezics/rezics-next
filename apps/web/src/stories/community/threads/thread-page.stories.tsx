@@ -24,7 +24,8 @@ import {
   resetQuestionExamples,
   seedAcceptedQuestionAnswer,
 } from '../../../kernel/fake/board-conversation';
-import { threadHref } from '../../../threads/thread-href';
+import { threadHref, threadLocation } from '../../../threads/thread-href';
+import { websiteSignInHref } from '../../../session/return-target';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { prepareFavoriteChoices } from '../../../kernel/fake/favorite-defaults';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
@@ -201,6 +202,33 @@ export const SparseContinuation: Story = {
 };
 export const IndependentFailure: Story = { args: { ...participant, path: threadHref(conversationFailure) } };
 export const SignedOutDiscussion: Story = { args: { visitor: 'Signed Out', credentialMode: 'anonymous' } };
+
+export const SaveAsGuest: Story = {
+  ...SignedOutDiscussion,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    // The opening is a saveable post, independent of the discussion in Reader tools.
+    for (const post of [conversationDiscussion.firstPost, conversationDiscussionReplies[0]!]) {
+      const row = await waitFor(() => {
+        const article = canvasElement.querySelector<HTMLElement>('#post-' + post.id);
+        if (!article) throw new Error('Waiting for the post');
+        return article;
+      });
+      const save = await within(row).findByRole('button', { name: m.favorites_save() });
+      await userEvent.click(save);
+      const dialog = within(
+        await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.favorites_save() }),
+      );
+      const postAddress = threadLocation(getLocale(), conversationDiscussion, undefined, post.id);
+      await expect(dialog.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+        'href',
+        websiteSignInHref(postAddress),
+      );
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(save).toHaveFocus());
+    }
+  },
+};
 
 export const LargeConversation: Story = {
   name: '237 replies',

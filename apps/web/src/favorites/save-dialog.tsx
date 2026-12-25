@@ -73,12 +73,13 @@ function membership(states: FavoriteStates | undefined, save: Save) {
 }
 
 export function SaveDialog({
+  source,
   open,
   triggerRef,
   save,
   current,
   onOpenChange,
-}: Visit & { open: boolean; triggerRef: RefObject<HTMLButtonElement | null> }) {
+}: Visit & { source?: string; open: boolean; triggerRef: RefObject<HTMLButtonElement | null> }) {
   const preview = useContext(SavedPagesContext);
   const resource = 'resource' in save ? save.resource.resourceKind : undefined;
   const render = (row?: ReactNode, editing = false) => (
@@ -96,6 +97,11 @@ export function SaveDialog({
             </span>
           )}
         </div>
+        {source && (
+          <p dir="auto" className="line-clamp-3 text-sm font-medium wrap-anywhere">
+            {source}
+          </p>
+        )}
         {row}
         <div hidden={editing} className={row ? 'grid min-w-0 gap-3 border-t pt-3' : 'contents'}>
           <DialogDescription className="flex gap-2">
