@@ -13,6 +13,7 @@ const fixtures = {
   empty: prepareManuscript('empty'),
   saved: prepareManuscript('saved'),
   placed: prepareManuscript('placed'),
+  returning: prepareManuscript('placed'),
   published: prepareManuscript('published'),
   release: prepareManuscript('release'),
   endings: prepareManuscript('endings'),
@@ -22,7 +23,13 @@ const fixtures = {
 function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtures }) {
   return (
     <PageStory
-      path={scenario === 'many' || scenario === 'conflict' ? bookPath + '&chapter=drafts' : scenario === 'empty' ? '/studio?books=1' : scenario === 'placed' ? placedChapterPath : bookPath}
+      path={
+        scenario === 'many' || scenario === 'conflict' ? bookPath + '&chapter=drafts'
+          : scenario === 'empty' ? '/studio?books=1'
+          : scenario === 'placed' ? placedChapterPath
+          : scenario === 'returning' ? placedChapterPath.replace(`ownerEpoch=${author.authnEpoch}`, 'ownerEpoch=1')
+          : bookPath
+      }
       visitor="Signed In"
       accountId={author.accountId}
       credentialMode="session"
@@ -158,6 +165,22 @@ export const SavedChapter: Story = {
   name: 'Saved chapter outside the outline',
   play: async ({ canvasElement }) => {
     await openChapter(canvasElement);
+  },
+};
+
+export const ReturnToChapter: Story = {
+  name: 'Resume a chapter after a new sign-in',
+  render: () => <ManuscriptPage scenario="returning" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const resume = await canvas.findByRole('button', { name: m.rw_studio_resume() });
+    await expect(canvas.queryByText(chapter.text)).toBeNull();
+    resume.focus();
+    await userEvent.keyboard('{Enter}');
+    const workspace = await manuscript(canvasElement);
+    await expect(await workspace.findByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
+    await expect(await workspace.findByRole('textbox', { name: copy().chapterText })).toHaveTextContent(chapter.text);
+    await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
   },
 };
 
