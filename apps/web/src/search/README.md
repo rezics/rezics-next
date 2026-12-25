@@ -215,10 +215,13 @@ and preserve the full accessible name. Entering a page seeds its draft. A commit
 Back and Forward, supplies the committed values. Presentation changes preserve the reader's edits.
 
 On focus, offer admitted recent Realms and Collections alongside compatible types such as Book and
-Person. Keep recent scopes available while typing or choosing a quick type. Choosing a scope retains
-the prefix, ordered languages, syntax and quick type, keeps focus in the field and requests scoped
-suggestions. Removing it retires those suggestions. Never offer this shortcut over a private list,
-a supplied scope or an incompatible set of criteria. Opening Filters carries
+Person. Global search also offers Account as an exact result kind. An account search goes straight to
+results, with no catalogue Subject suggestions. Keep recent scopes available while typing or choosing a quick type. Standalone results can
+offer a different recently used resource alongside the current one. Choosing it retains the prefix,
+ordered languages, syntax, quick type and Top rated ordering. Keep focus in the field. Offer suggestions
+only when the prefix reader accepts the entire predicate. For other searches name the submit action
+in the panel and offer Search REZICS to leave a committed resource. Never offer recent scopes over a
+private list, an embedded resource, unapplied filter edits or incompatible criteria. Opening Filters carries
 that draft into the standard editor. Standalone results provide the first two applied condition labels
 and their clear-one links. An embedded Realm keeps its Filters button and count by the catalogue.
 Its header offers Edit search once the reader starts a new draft, independent of the embedded count.
@@ -238,7 +241,8 @@ and current reader admission.
 
 SearchPage owns one Filters draft. Apply submits exact result kinds, Subject type, facets, ranges,
 condition and ordered display languages with the composer’s current scope. The editor displays that
-scope without a separate resource selector. Closing Filters retains edits. Revert restores the initial
+scope without a separate resource selector. Closing Filters retains edits. The header identifies unapplied edits
+on the Filters button while showing committed conditions. Revert restores the initial
 values. Committed URL replacement, including Back and Forward, replaces the draft. Results, selected
 constraint links, sort, result-kind navigation and native option reads use the committed search.
 Untouched empty ranges add no predicate. Edited blank bounds are invalid. Remove range stages explicit removal.
