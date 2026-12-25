@@ -2,7 +2,7 @@ import { installDomGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { m } from '../src/paraglide/messages.js';
-import { mangaReaderAddress } from '../src/features/catalogue/manga-reader/navigation';
+import { mangaReaderAddress, mangaSeriesOrigin } from '../src/features/catalogue/manga-reader/navigation';
 import {
   subjectRouteSearchLimit,
   subjectVisitReturn,
@@ -93,6 +93,10 @@ test('an occurrence opener remains a finite single-hop intent through actual par
   });
   const origin = mangaSelectedAddress(address, occurrence);
   expect(subjectVisitReturn(origin, 'ja')).toBe(origin);
+  expect(mangaSeriesOrigin(origin, volumeId, realmId)).toEqual({ id: seriesId, href: origin });
+  expect(mangaSeriesOrigin(origin, realmId, realmId)).toBeUndefined();
+  expect(mangaSeriesOrigin(origin, volumeId)).toBeUndefined();
+  expect(mangaSeriesOrigin(address, volumeId, realmId)).toBeUndefined();
   expect(mangaOccurrenceFromFragment(new URL(origin, 'https://rezics.test').hash)).toEqual(occurrence);
   for (const destination of [
     `/ja/subjects/${volumeId}/volume-1`,
@@ -215,9 +219,11 @@ test('the mounted Entry re-admits an exact return and recovery never revives a r
     const partUrl = new URL(part.getAttribute('href')!, 'https://rezics.test');
     expect(partUrl.searchParams.get('via')).toBe(origin);
     expect(part.getAttribute('data-slot')).toBe('volume-cover');
-    expect(part.getAttribute('aria-label')).toBe('Volume 1');
+    expect(part.textContent).toBe('Volume 1');
     expect(partUrl.searchParams.get('realm')).toBe(realmId);
-    expect(selectedControl?.textContent).toBe('Volume 1');
+    expect(selectedControl?.getAttribute('aria-label')).toBe(
+      m.book_contents_chapters({}, { locale: 'ja' }) + ' · Volume 1',
+    );
     expect(selectedControl?.getAttribute('aria-expanded')).toBe('false');
     expect(host.querySelector('a[href*="relation-edit"]')).toBeNull();
 

@@ -1,4 +1,4 @@
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { mangaSelectedAddress } from '../../../features/catalogue/manga-reader/navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
@@ -161,12 +161,22 @@ type Story = StoryObj<typeof meta>;
 export const SeriesWithVolumesAndGenericChapterRelation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText('Printed contents page')).toBeVisible();
+    const first = canvas.getByRole('link', { name: 'Volume 1' }).closest('li')!;
+    await expect(first).toHaveAttribute('data-selected', 'true');
+    await expect(canvas.getAllByRole('link', { name: 'View contents' })).toHaveLength(1);
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(body.queryByRole('dialog')).toBeNull();
+    await userEvent.click(within(first).getByRole('button'));
+    const evidence = await body.findByText('Printed contents page');
+    await waitFor(() => expect(evidence).toBeVisible());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(first).getByRole('button')).toHaveFocus());
     const second = canvas.getByRole('link', { name: 'Volume 2' }).closest('li')!;
     await userEvent.click(within(second).getByRole('button'));
-    const correction = within(second).getByRole<HTMLAnchorElement>('link', { name: 'Propose correction' });
+    const dialog = await body.findByRole('dialog', { name: 'Volume 2' });
+    const correction = within(dialog).getByRole<HTMLAnchorElement>('link', { name: 'Propose correction' });
     await expect(new URL(correction.href).searchParams.get('via')).toContain('statement=assertion-volume-2');
-    await expect(canvas.getAllByRole('link', { name: 'Open Contents' })).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
   },
   args: {
     currentHref: mangaSelectedAddress(recoveryHref, {

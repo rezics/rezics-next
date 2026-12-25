@@ -59,6 +59,24 @@ export function mangaOccurrenceFromFragment(fragment: string): MangaOccurrence |
   return validMangaOccurrence(value) ? value : undefined;
 }
 
+/** Only a validated same-Realm Subject visit can take this volume back to its precise shelf. */
+export function mangaSeriesOrigin(href: string, volume: string, realm?: string) {
+  const url = new URL(href, 'https://rezics.invalid');
+  const occurrence = mangaOccurrenceFromFragment(url.hash);
+  const [, , resource, series] = url.pathname.split('/');
+  if (
+    resource === 'subjects' &&
+    series &&
+    uuid.test(series) &&
+    series !== volume &&
+    url.searchParams.get('realm') === (realm ?? null) &&
+    occurrence?.direction === 'inverse' &&
+    occurrence.holder === volume &&
+    occurrence.target === volume
+  )
+    return { id: series, href };
+}
+
 /** The exact supported current address stays finite; only its fragment describes an occurrence. */
 export function mangaReaderAddress({
   id,
