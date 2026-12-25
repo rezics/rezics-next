@@ -15,7 +15,8 @@ export function useRecoveryLifetime(address: string, locale: string) {
       observer.subscribe(() => {
         const next = observer.read();
         if (retained.current?.identity !== next.identity) retained.current?.retire();
-        notify();
+        // Retire in-stack, but never schedule a React render while a sibling initializes a query.
+        queueMicrotask(notify);
       }),
     observer.read,
     observer.read,

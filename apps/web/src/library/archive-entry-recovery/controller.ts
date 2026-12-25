@@ -59,7 +59,8 @@ export class ArchiveEntryRecoveryJourney {
   #preflight: NativeArchivePreflight | null = null;
   #preflightUnavailable = false;
   #reviewPreflight: NativeArchivePreflight | null = null;
-  #readback: { ordinal: number; value: unknown } | null = null;
+  #located: { subjectId: string; incarnationId: string; title: string | undefined } | null = null;
+  #readback: { row: ResultPage['rows'][number]; value: unknown; failed?: boolean } | null = null;
   #cancelRequest: RecoveryRequest | null = null;
   #cancelAcknowledged = false;
   #cancelNeedsReconcile = false;
@@ -102,7 +103,11 @@ export class ArchiveEntryRecoveryJourney {
       reviewOrdinals,
       canReview: reviewOrdinals.size > 0,
       reviewCurrent: !!state?.review && !!preflight && this.#reviewPreflight === preflight,
-      readback: state ? this.#readback : null,
+      located: activeEvidence ? this.#located : null,
+      readback:
+        this.#readback && state?.results?.rows.includes(this.#readback.row) && state.phase !== 'expired'
+          ? this.#readback
+          : null,
       canUpload:
         !!state &&
         !this.#busy &&
@@ -130,6 +135,7 @@ export class ArchiveEntryRecoveryJourney {
     this.#pendingUpload = null;
     this.#reviewed = [];
     this.#clearInspection();
+    this.#located = null;
     this.#readback = null;
     this.#listeners.clear();
   }
@@ -174,7 +180,7 @@ export class ArchiveEntryRecoveryJourney {
     const previous = state.results?.context.uploadId === page.context.uploadId ? state.results.rows : [];
     const accepted = previous.filter(
       (row) =>
-        row.status === 'acknowledged' &&
+        (row.status === 'acknowledged' || row.status === 'accepted' || (row.status === 'unchanged' && row.subjectId)) &&
         selection.some((choice) => choice.ordinal === row.ordinal && choice.section === row.section),
     );
     const rows = new Map(page.rows.map((row) => [row.ordinal, row]));
@@ -207,6 +213,7 @@ export class ArchiveEntryRecoveryJourney {
     this.#cancelRequest = null;
     this.#cancelAcknowledged = false;
     this.#cancelNeedsReconcile = false;
+    this.#located = null;
     this.#readback = null;
     this.#reviewed = [];
     this.#clearInspection();
@@ -245,6 +252,7 @@ export class ArchiveEntryRecoveryJourney {
     this.#expiry = setTimeout(
       () => {
         void this.visit.state;
+        this.#located = null;
         this.#readback = null;
         this.#reviewed = [];
         this.#clearInspection();
@@ -433,8 +441,8 @@ export class ArchiveEntryRecoveryJourney {
         selection,
       );
       const unresolved = reply.value.applied.some((row) => row.status === 'applying');
-      const changed = reply.value.applied.some((row) =>
-        ['current_conflict', 'unresolved', 'unsupported'].includes(row.status),
+      const changed = results.rows.some((row) =>
+        ['current_conflict', 'unresolved', 'unsupported', 'stale', 'failed', 'unknown'].includes(row.status),
       );
       if (cancelling && !unresolved) this.#cancelNeedsReconcile = false;
       this.visit.settleApply(
@@ -506,38 +514,68 @@ export class ArchiveEntryRecoveryJourney {
     }
     this.#emit();
   }
+  /** Resolve one candidate on request. The archived Subject is never an automatic mapping. */
+  async findAnnotationEntry(row: ArchiveRow, subjectId: string) {
+    const state = this.visit.state;
+    if (!state?.upload || this.#busy || row.section !== 'annotations' || !state.page?.rows.includes(row)) return null;
+    const reply = await this.#port.entry(subjectId).catch(() => null);
+    const current = this.visit.state;
+    if (!current?.upload || current.upload !== state.upload || current.page !== state.page || reply?.kind !== 'ok')
+      return null;
+    const entry = reply.value.libraryEntry;
+    if (entry.subjectId !== subjectId || !entry.incarnationId) return null;
+    const label = entry.subject?.id === subjectId ? entry.subject.label : null;
+    this.#located = {
+      subjectId,
+      incarnationId: entry.incarnationId,
+      title: typeof label === 'string' ? label : label?.value,
+    };
+    this.#emit();
+    return this.#located;
+  }
   async readCurrent(ordinal: number) {
-    const row = this.visit.state!.results!.rows.find((row) => row.ordinal === ordinal)!;
-    const uploadId = this.visit.state!.upload?.id;
+    const state = this.visit.state;
+    const row = state?.results?.rows.find((row) => row.ordinal === ordinal);
+    if (!row || this.#busy || state?.phase === 'expired' || !(row.subjectId || row.labelId)) return;
+    this.#readback = null;
     await this.#run(async () => {
       const accept = async <T>(replyPromise: Promise<ArchiveReply<T>>, select: (value: T) => unknown) => {
-        const reply = await replyPromise;
-        if (!this.#current() || this.visit.state!.upload?.id !== uploadId) return;
-        this.#feedback(reply);
-        if (reply.kind === 'ok') this.#readback = { ordinal, value: select(reply.value) };
+        const reply = await replyPromise.catch(() => null);
+        const current = this.visit.state;
+        if (!current?.results?.rows.includes(row) || current.phase === 'expired') return;
+        const value = reply?.kind === 'ok' ? select(reply.value) : null;
+        this.#readback = value == null ? { row, value: null, failed: true } : { row, value };
       };
       switch (row.section) {
         case 'entries':
         case 'assignments':
-          await accept(this.#port.entry(row.subjectId!), (value) => value);
+          await accept(this.#port.entry(row.subjectId!), (value) =>
+            value.libraryEntry.subjectId === row.subjectId ? value : null,
+          );
           break;
         case 'annotations':
-          await accept(this.#port.personal(row.subjectId!), (value) => value.personalEntry);
+          await accept(this.#port.personal(row.subjectId!), (value) =>
+            value.personalEntry.subjectId === row.subjectId ? value.personalEntry : null,
+          );
           break;
         case 'provenance':
-          await accept(
-            this.#port.personal(row.subjectId!),
-            (value) =>
-              value.personalEntry.sourceObservations.find(
-                (observation) => observation.provider === row.provider && observation.recordId === row.recordId,
-              ) ?? null,
+          await accept(this.#port.personal(row.subjectId!), (value) =>
+            value.personalEntry.subjectId !== row.subjectId
+              ? null
+              : (value.personalEntry.sourceObservations.find(
+                  (observation) => observation.provider === row.provider && observation.recordId === row.recordId,
+                ) ?? null),
           );
           break;
         case 'journals':
-          await accept(this.#port.journal(row.sessionId!), (value) => value.journal);
+          await accept(this.#port.journal(row.sessionId!), (value) =>
+            value.journal.sessionId === row.sessionId ? value.journal : null,
+          );
           break;
         default:
-          await accept(this.#port.label(row.labelId!), (value) => value);
+          await accept(this.#port.label(row.labelId!), (value) =>
+            'label' in value && value.label.id === row.labelId ? value : null,
+          );
       }
       // Current facts never checkpoint the original archive command.
     });
@@ -545,6 +583,7 @@ export class ArchiveEntryRecoveryJourney {
   restart() {
     if (!this.snapshot().canUpload) return;
     this.#reviewed = [];
+    this.#located = null;
     this.#readback = null;
     this.#clearInspection();
     this.#pendingUpload = null;

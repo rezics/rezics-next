@@ -10,10 +10,11 @@ import {
 
 type NativeResult = NativeArchiveResults['results'][number];
 type ResultContext = Omit<NativeArchiveResults, 'results'>;
-type SelectedResult = Pick<NativeResult, 'ordinal' | 'section' | 'status'> & {
+export type SelectedResult = Pick<NativeResult, 'ordinal' | 'section' | 'status'> & {
   subjectId: string | null;
   labelId?: string;
   sessionId?: string;
+  fields?: Record<string, 'accepted' | 'unchanged' | 'preserved' | 'cleared'>;
   provider?: string;
   recordId?: string;
 };
@@ -35,6 +36,54 @@ function destination(row: NativeResult): string | null {
   if (expected === null || row.result.effect !== expected) return null;
   const id = row.result.subjectId;
   return typeof id === 'string' && subjectId.test(id) ? id : null;
+}
+
+// Kernel publishes personal outcomes in place of the internal acknowledgement status.
+// A no-op without a checkpointed effect has no destination. Never infer one from archive IDs.
+function personalResult(row: NativeResult, choice: ArchiveReviewItem): SelectedResult | null {
+  if (!('fields' in choice)) return null;
+  const { ordinal, section, status, result } = row;
+  const item: SelectedResult = { ordinal, section, status, subjectId: null };
+  if (status !== 'accepted' && status !== 'unchanged') return item;
+  const unknown: SelectedResult = { ordinal, section, status: 'unknown', subjectId: null };
+  if (result?.outcome !== status || !subjectId.test(choice.subjectId)) return unknown;
+  const fields: NonNullable<SelectedResult['fields']> = {};
+  if (result.fields && typeof result.fields === 'object') {
+    for (const [field, operation] of Object.entries(choice.fields)) {
+      const outcome = (result.fields as Record<string, unknown>)[field];
+      if (outcome === 'unchanged' || outcome === 'preserved') fields[field] = outcome;
+      if (outcome === 'accepted' && operation === 'set') fields[field] = 'accepted';
+      if ((outcome === 'accepted' || outcome === 'cleared') && operation === 'clear') fields[field] = 'cleared';
+    }
+  }
+  if (Object.keys(fields).length) item.fields = fields;
+  if (status === 'unchanged' && !result.effect) return item;
+
+  if (choice.kind === 'journal') {
+    if (
+      result.effect !== 'progress_session.journal' ||
+      result.sessionId !== choice.sessionId ||
+      !subjectId.test(choice.sessionId)
+    )
+      return unknown;
+    item.sessionId = choice.sessionId;
+  } else {
+    if (result.subjectId !== choice.subjectId) return unknown;
+    if (choice.kind === 'annotation') {
+      if (result.effect !== 'entry.annotations.save' || result.incarnationId !== choice.incarnationId) return unknown;
+    } else {
+      if (
+        result.effect !== 'entry.source-observation.' + choice.action ||
+        result.provider !== choice.provider ||
+        result.recordId !== choice.recordId
+      )
+        return unknown;
+      item.provider = choice.provider;
+      item.recordId = choice.recordId;
+    }
+  }
+  item.subjectId = choice.subjectId;
+  return item;
 }
 
 /**
@@ -64,7 +113,11 @@ export function selectedArchiveRecoveryResults(
   for (const row of page.results) {
     const selectedChoice = selected.get(row.ordinal);
     if (selectedChoice?.section !== row.section) continue;
-    const reviewChoice = selectedChoice.choice;
+    const personal = personalResult(row, selectedChoice.choice);
+    if (personal) {
+      rows.push(personal);
+      continue;
+    }
     const labelId =
       row.status === 'acknowledged' &&
       row.section === 'labels' &&
@@ -72,31 +125,12 @@ export function selectedArchiveRecoveryResults(
       typeof row.result.labelId === 'string'
         ? row.result.labelId
         : undefined;
-    let currentSubjectId = destination(row);
-    let sessionId: string | undefined;
-    if (row.status === 'acknowledged' && row.result !== null) {
-      switch (reviewChoice.kind) {
-        case 'entry':
-        case 'assignment':
-          break;
-        case 'label':
-          break;
-        case 'annotation':
-          currentSubjectId = reviewChoice.subjectId;
-          break;
-        case 'journal':
-          currentSubjectId = reviewChoice.subjectId;
-          sessionId = reviewChoice.sessionId;
-          break;
-      }
-    }
     rows.push({
       ordinal: row.ordinal,
       section: row.section,
       status: row.status,
-      subjectId: currentSubjectId,
+      subjectId: destination(row),
       ...(labelId === undefined ? {} : { labelId }),
-      ...(sessionId === undefined ? {} : { sessionId }),
     });
   }
   const context: ResultContext = { uploadId: page.uploadId, state: page.state, next: page.next };
