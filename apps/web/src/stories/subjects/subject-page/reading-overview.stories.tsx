@@ -19,7 +19,9 @@ import {
   type ReadingExampleDomain,
   type ReadingExampleState,
 } from '../../../kernel/fake/reading-overview';
-import { PatternStory } from '../../page';
+import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
+import { game, gameSummary, gameSparse } from '../../../kernel/fixtures/game-showcase';
+import { PageStory, PatternStory } from '../../page';
 
 function CompleteReadingPage({ domain, state }: { domain: ReadingExampleDomain; state: ReadingExampleState }) {
   const [fixture] = useState(() => readingOverviewExample(domain, state));
@@ -143,8 +145,37 @@ function example(domain: ReadingExampleDomain, state: ReadingExampleState): Stor
 export const BookRich: Story = example('book', 'rich');
 export const BookSparse: Story = example('book', 'sparse');
 export const BookSectionFailure: Story = example('book', 'section-failure');
-export const GameRich: Story = example('game', 'rich');
-export const GameSparse: Story = example('game', 'sparse');
+function gameVisit(sparse: boolean): Story {
+  const id = sparse ? gameSparse.id : game.id;
+  const prepareFixture = () => prepareGameShowcase(sparse ? 'sparse' : 'small-community');
+  return {
+    render: () => {
+      const locale = getLocale();
+      const path = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale).href;
+      return (
+        <PageStory
+          visitor="Signed Out"
+          credentialMode="anonymous"
+          path={path}
+          prepareFixture={prepareFixture}
+          ratingsFixture={sparse ? 'subject-ratings-empty' : 'subject-ratings-global'}
+        />
+      );
+    },
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement);
+      await canvas.findByRole('heading', { level: 1, name: gameSummary(id, getLocale()).label.value });
+      await canvas.findByRole('link', { name: m.subject_community_review(), exact: true });
+      if (!sparse) {
+        await waitFor(() => expect(canvasElement.querySelectorAll('[data-star-band]')).toHaveLength(10));
+        await expect(canvasElement.querySelectorAll('[data-slot="subject-review"]')).toHaveLength(3);
+      }
+    },
+  };
+}
+
+export const GameRich = gameVisit(false);
+export const GameSparse = gameVisit(true);
 export const GameSectionFailure: Story = example('game', 'section-failure');
 export const AnimeRich: Story = example('anime', 'rich');
 export const AnimeSparse: Story = example('anime', 'sparse');
