@@ -151,3 +151,40 @@ The design follows [Web](../../../../../docs/goals/web.md), [Search](../../searc
 `legacy-final:apps/web/features/library/books-library-recorded-page.tsx` supplies the behavior floor of recognizable
 books, current personal state and useful Library entry. Its combined snapshot does not replace the installed native
 Search, literary and private Library authorities.
+
+## Check a proposed catalogue sample
+
+Run `bun run --cwd apps/web books:coverage "$KERNEL_ORIGIN" "$MANIFEST"` with an absolute path to a JSON
+array of selected public Subjects. The [reader coverage command](../../../scripts/book-coverage.ts) uses an
+anonymous Kernel client. Supply the bare origin and keep the input and report under the checkout's `.temp/`.
+This example describes the format. Replace the illustrative IDs with approved public identities.
+
+```json
+[
+  {
+    "id": "0192f3a0-6c1e-7b2a-9d4e-000000000001",
+    "type": "schema:Book",
+    "query": "Island",
+    "language": "en",
+    "chapter": {
+      "catalogueId": "0192f3a0-6c1e-7b2a-9d4e-000000000002",
+      "occurrenceId": "0192f3a0-6c1e-7b2a-9d4e-000000000003",
+      "language": "fr"
+    }
+  }
+]
+```
+
+Select 1–100 distinct Book, Book Series or Edition IDs per run, up to 1 MiB. Each row has 30 seconds.
+Check the exact current Subject and type, a label in the requested language and presence on the first page
+of a public title search. A continuation without a hit leaves the title outside this first window.
+Omit `chapter` for a bibliographic record. Only requested chapters enter the reading denominator.
+For those, check the Subject association before and after opening the exact current chapter with the
+reader's body, language and placement checks. Omitting the chapter language accepts the publication default.
+An unseen association after four pages of 20 remains incomplete if the last page still has a continuation.
+
+The report includes the selected IDs and results. It omits search text, chapter text and continuation tokens.
+Exit status 0 means every requested observation succeeded, 1 records gaps, and 2 indicates an invalid
+invocation. Record the chosen sample, locale and observation time with the report. Keep distinct runs for
+different language expectations. Counts apply only to the selection and establish neither rights clearance
+nor a complete inventory.
