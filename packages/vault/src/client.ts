@@ -94,6 +94,7 @@ export type State = {
   supportsDeviceLock: boolean;
   passwordProtected: boolean;
   profileId?: string;
+  profileName?: string | null;
   publicKey?: string;
   signingKey?: string;
   device: string;
@@ -170,6 +171,7 @@ export interface Client {
   disconnect(): Promise<void>;
   sync(): Promise<void>;
   audit(vault: string, after: number): Promise<AuditPage>;
+  nameProfile(id: string, expected: State['profileName'], name: string): Promise<void>;
   nameDevice(id: string, name: string): Promise<void>;
   revokeDevice(id: string): Promise<void>;
   // returns destruction code exactly once

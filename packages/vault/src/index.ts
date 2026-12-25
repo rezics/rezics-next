@@ -1,4 +1,5 @@
 import { changeException, siteExceptions } from './site-exceptions';
+import { readProfileName, sealProfileName } from './profile-name';
 import { labelDevice, readDevices } from './devices';
 import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
@@ -113,6 +114,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
   let transfer: State['transfer'];
   let cache: Summaries = new Map();
   let views: View[] = [];
+  let nickname: { sealed: string; name: State['profileName'] } | undefined;
   let exceptions: { sealed: string; sites: readonly string[] | null } | undefined;
   let devices: KnownDevice[] = [];
   let status: State['status'] = store.state.server ? 'sign-in' : 'local';
@@ -132,6 +134,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       unsent: store.state.unsent?.reduce((n, g) => n + g.batches.length, 0) ?? 0,
       locked: !unlocked,
       profileId: profile?.id,
+      profileName: unlocked && nickname?.sealed === store.state.profileName ? nickname?.name : undefined,
       deviceLock: !!store.state.deviceLock,
       supportsDeviceLock: deviceSupported,
       passwordProtected: !!profile?.wrappedKey,
@@ -175,7 +178,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         : undefined,
       emergency: unlocked ? store.state.emergency : undefined,
       pending: server ? pending : 0,
-      status,
+      // Retry and connectivity transitions must not hide a known browser account mismatch.
+      status: accountPaused && api?.account ? 'account-paused' : status,
       error,
     };
     for (const notify of listeners) notify();
@@ -223,6 +227,11 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         throw error;
       }
       if (started !== generation || store.state !== d) return;
+      if (d.profileName !== undefined && nickname?.sealed !== d.profileName) {
+        const name = await readProfileName(host, d);
+        if (started !== generation || store.state !== d) return;
+        nickname = { sealed: d.profileName, name };
+      } else if (d.profileName === undefined) nickname = undefined;
       if (d.siteExceptions !== undefined && exceptions?.sealed !== d.siteExceptions) {
         const sites = await siteExceptions(host, d);
         if (started !== generation || store.state !== d) return;
@@ -326,6 +335,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     };
   }
   function stop() {
+    accountPaused = false;
     detach();
     api?.controller.abort();
     api = undefined;
@@ -854,6 +864,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       cache = new Map();
       views = [];
       exceptions = undefined;
+      nickname = undefined;
       devices = [];
       emit();
       await host.lock();
@@ -1059,6 +1070,21 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         });
     },
     sync: synchronizeNow,
+    async nameProfile(id, expected, name) {
+      const profile = active();
+      const source = store.state;
+      const started = generation;
+      if (
+        source.delegation ||
+        profile.id !== id ||
+        source.profileName !== nickname?.sealed ||
+        nickname?.name !== expected
+      )
+        throw Error('The profile changed. Reopen it and check the nickname.');
+      const profileName = await sealProfileName(host, source, name);
+      if (started !== generation || source !== store.state) throw Error('Vault changed. Try again.');
+      await persist(source, { ...source, profileName });
+    },
     async nameDevice(id, name) {
       const server = remote();
       const label = await labelDevice(host, active(), id, name);

@@ -44,11 +44,11 @@ export function observeLifecycle(signal: AbortSignal, suspend: () => void, resum
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 export const date = (iso: string) => dates.format(new Date(iso));
 
-export function Brand() {
+export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2 font-bold tracking-tight">
       <RezicsMark product="vault" className="size-6 shrink-0" />
-      {text.app}
+      <span className={compact ? 'max-[449px]:sr-only' : undefined}>{text.app}</span>
     </div>
   );
 }

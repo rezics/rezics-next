@@ -324,6 +324,11 @@ function Credentials({
             {text.hostedAccount}
           </a>
         )}
+        {mode === 'unlock' && client.snapshot().status === 'account-paused' && (
+          <p role="status">
+            The browser account changed. Unlock the existing Vault profile to work offline. Sync is paused.
+          </p>
+        )}
         {help[mode] && <p className="text-muted-foreground">{help[mode]}</p>}
       </StepHeading>
       {!needsApproval && (
