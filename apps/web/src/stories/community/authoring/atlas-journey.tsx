@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { bindPreviewNavigation } from '../../support/preview-navigation';
 import { atlasView, type AtlasCard, type AtlasDetail } from '@rezics/document/atlas';
+import { AtlasMetadata } from '../../../atlas/detail';
 import { AtlasReader } from '../../../atlas/reader';
 import { AtlasSourcePreview } from '../../../atlas/sources';
 import type { AtlasDrawing } from '../../../atlas/source-model';
@@ -30,15 +31,27 @@ function editions(atlas: AtlasDetail): AtlasDetail[] {
       ? atlas
       : {
           ...atlas,
+          revision: 1 + (i % 5),
+          published: 1 + (i % 5),
+          latest: 1 + (i % 5),
+          version: 1 + (i % 5),
           id: '0193f000-0000-7000-8000-' + String(100 + i).padStart(12, '0'),
           title:
             'Lantern Bay · ' + titles[i % 7] + (i < 7 ? '' : i < 14 ? ' — Winter timetable' : ' — Summer timetable'),
-          description: '',
+          description: [
+            'Follow Mira from West Hill to the river crossing.',
+            'Walk from the old quarry to the library.',
+            'Find the market tram and the station entrance.',
+            'Compare the two approaches to the quays.',
+            'Trace the last trains across Lantern Bay.',
+            'Check when the gates to Old Town close.',
+            'Transfer from rail to the ferry at Old Town.',
+          ][i % 7]!,
         },
   );
 }
 
-function Results({ items }: { items: AtlasCard[] }) {
+function Results({ items, guest }: { items: AtlasCard[]; guest: boolean }) {
   const query = gallerySearch(useLocation().search);
   if ('invalid' in query) return null;
   const matches = items.filter(
@@ -52,7 +65,7 @@ function Results({ items }: { items: AtlasCard[] }) {
       <PageHeading>{query.realmId ? m.atlas_gallery_realm() : m.atlas_gallery_title()}</PageHeading>
       <GalleryContent
         query={query}
-        session={{ reader: items[0]!.ownerId, writable: true }}
+        session={{ reader: guest ? null : items[0]!.ownerId, writable: !guest }}
         remote={{
           status: 'ready',
           data: {
@@ -70,7 +83,9 @@ export function AtlasJourney({
   atlas: original,
   drawings,
   unavailable,
+  guest = false,
 }: {
+  guest?: boolean;
   unavailable: boolean;
   atlas: AtlasDetail;
   drawings: AtlasDrawing[];
@@ -83,6 +98,7 @@ export function AtlasJourney({
   const { pathname, search } = useLocation();
   const session = useProgressSession();
   const items = editions(original);
+  if (guest) items.push(items.shift()!);
   const atlas = items.find((item) => pathname.endsWith('/' + item.id)) ?? original;
   const library = pathname.endsWith('/library/exploration');
   const view = pathname.endsWith('/' + atlas.id) ? atlasView(atlas.id, search) : null;
@@ -100,7 +116,7 @@ export function AtlasJourney({
           )
             return;
           const link = event.target.closest('a');
-          if (!link) return;
+          if (!link || link.target === '_blank') return;
           const url = new URL(link.href);
           if (
             !['/atlases', '/library/exploration', ...items.map((item) => '/atlases/' + item.id)].some((path) =>
@@ -134,15 +150,14 @@ export function AtlasJourney({
                 ))}
           </article>
         ) : view ? (
-          <article className="mx-auto max-w-5xl space-y-3 px-3 py-6">
-            <PageHeading>{atlas.title}</PageHeading>
-            <p>{atlas.description}</p>
-            <AtlasSourcePreview value={drawings}>
+          <article className="mx-auto grid w-full max-w-6xl gap-5 px-3 py-6 sm:px-6">
+            <AtlasMetadata atlas={atlas} writable={!guest} />
+            <AtlasSourcePreview value={unavailable ? drawings.slice(0, 1) : drawings}>
               <AtlasReader atlas={atlas} view={view} />
             </AtlasSourcePreview>
           </article>
         ) : (
-          <Results items={items} />
+          <Results items={items} guest={guest} />
         )}
       </div>
     </AppShell>

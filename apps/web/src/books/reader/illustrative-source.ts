@@ -84,7 +84,7 @@ const dawnReview = [
   'By the time the town began to wake, the measurements were finished. She left a clean cup beside the instruments for the afternoon keeper, closed only the lower shutters, and carried the book of questions down the stair.',
 ];
 const harborOpening = [
-  '## The harbor at low water / 退潮後的港口',
+  '## Marks on the sea wall / 海堤上的刻痕',
   'By noon the mud below the quay had emerged in ridges. Ropes hung slack from the boats, and each hull rested at a slightly different angle. The keeper sat on the lowest dry step and opened the notebook she had brought from the observatory.',
   'The boatbuilder had promised to explain the marks on the sea wall. They were too regular to be accidental and too uneven to be a ruler. Some had dates beside them. Others carried only a small drawing of a door.',
   '### Reading the marks',
@@ -168,7 +168,11 @@ function illustrativeBody(markdown: readonly string[], postId: string, revisionI
 type IllustrativePostChapter = BookChapterAddress & { selection: { body: { postId: string } } };
 
 /** Review content is opt-in so existing regression operands and small fixtures stay unchanged. */
-export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nested', review = false) {
+export function createIllustrativeHostedBook(
+  state: IllustrativeBookState = 'nested',
+  review = false,
+  publicationTitle = 'The keeper of the eastern sky',
+) {
   const ids = illustrativeBookIds;
   const paged = state === 'multiple-pages' || state === 'failed-previous';
   let lastNestedCursor: string | undefined;
@@ -408,7 +412,16 @@ export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nes
         return { state: 'ready', value: { ...release, items: neighbour ? [neighbour] : [], nextCursor: null } };
       },
     };
-    return { api, first, reused, exactDocument, exact, night, nightExact: nightBody?.exact ?? exact };
+    return {
+      api,
+      first,
+      reused,
+      exactDocument,
+      exact,
+      harborExact: harborBody?.exact,
+      night,
+      nightExact: nightBody?.exact ?? exact,
+    };
   });
   const source: HostedBookSource = {
     getSnapshot: () => observation,
@@ -424,7 +437,7 @@ export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nes
       return readHostedBook(
         api,
         request,
-        'The keeper of the eastern sky',
+        publicationTitle,
         signal,
         () => observation === ownObservation && observation.state === 'current',
       );
@@ -446,6 +459,15 @@ export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nes
         kind: 'chapter',
         publication: illustrativePublication,
         selection: { occurrenceId: reused ? ids.reused : ids.first, body: (await body).exact },
+      };
+    },
+    async harborChapter(): Promise<IllustrativePostChapter> {
+      const { harborExact } = await ready;
+      if (!harborExact) throw new Error('The harbor chapter requires the review edition.');
+      return {
+        kind: 'chapter',
+        publication: illustrativePublication,
+        selection: { occurrenceId: ids.harbor, body: harborExact },
       };
     },
     async nightChapter(): Promise<IllustrativePostChapter> {

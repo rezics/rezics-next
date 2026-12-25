@@ -23,10 +23,22 @@ creates a new resource with its own revision history. A citation to its source a
 reader can open the original selection. A citation deliberately inserted into a Post is ordinary linked
 text and remains visible with the Post.
 
-Use a template from its page or at the current selection in the Post editor. Fill in the questions, review
-the result, then insert. A group of blocks is one editor operation. Answers handed to a new Post stay in
-the current tab for one navigation and expire on reader change or timeout. Review and publish the resulting
-Post separately. There is no automatic update or write back to its source.
+The gallery shows each template’s purpose, language, kind, selected revision and visibility. Open a title
+to try that exact version. Saving it to the library is separate. Return to the same gallery selection,
+including the current search and page. If a version no longer opens, offer the current version explicitly.
+An unavailable selection does not reveal the title or the reason for refusal.
+
+Use a template from its page or at the current selection in the Post editor. Answer the required questions
+to get a local preview. Starting from a template page opens the Global discussion composer. Answers stay
+in the current tab for one navigation and expire on reader change or timeout. The address identifies only
+the template and revision. Read that revision again before confirming insertion. Show the preview,
+destination, link choice and a way to edit the answers. A successful insertion creates editable blocks
+as one editor operation. Review and publish the resulting Post separately.
+
+Warn before abandoning answers to leave, search or choose another revision. Discarding answers leaves
+existing Post text intact. If the selected version becomes unavailable at insertion, the author can check
+the current version and its questions while retaining their answers. Starting over requires an explicit
+choice. Never apply answers to another revision, even if its field keys match. No use updates the source.
 
 ## Authority and versions
 

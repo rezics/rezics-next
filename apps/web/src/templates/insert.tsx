@@ -9,13 +9,14 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, FilePlus2, Plus, Save } from 'lucide-react';
-import { lazy, useState, type RefObject } from 'react';
+import { lazy, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
 import { boardInput } from '../threads/subject-boards/model';
 import { detailHref } from './address';
-import { readTemplate } from './api';
+import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
+import { readTemplate, TemplateError } from './api';
 import { TemplateInfo } from './common';
 import { TemplatePicker } from './gallery';
 import { TemplateFill } from './insert-fill';
@@ -26,10 +27,19 @@ export { TemplateFill } from './insert-fill';
 const Editor = lazy(() => import('./editor').then(({ TemplateEditor }) => ({ default: TemplateEditor })));
 
 type Inputs = Record<string, unknown>;
-type UseProps = TemplateSource & { inputs?: Inputs | undefined };
+type UseProps = TemplateSource & { inputs: Inputs; ready: boolean; transferring: RefObject<boolean> };
+
+export const answerMessages = () => ({
+  title: m.tpl_post_answer_leave(),
+  unsaved: m.tpl_post_answer_loss(),
+  pending: m.thread_authoring_leave_pending(),
+  discardTitle: m.tpl_post_answer_discard(),
+  discardAction: m.tpl_post_discard(),
+  discardUnsaved: m.tpl_post_answer_cancel(),
+});
 
 /** The destination requires its own admission. This action never publishes, saves or appends a Post. */
-export function TemplateUse({ id, revision, inputs }: UseProps) {
+export function TemplateUse({ id, revision, inputs, ready, transferring }: UseProps) {
   const visit = useTemplateVisit();
   const client = useQueryClient();
   const router = useRouter();
@@ -46,10 +56,16 @@ export function TemplateUse({ id, revision, inputs }: UseProps) {
     );
   if (!visit.writable) return null;
   async function start() {
-    if (!visit.current() || pending) return;
+    if (!visit.current() || pending || !ready || transferring.current) return;
     setPending(true);
     fail(false);
-    const retire = transferAnswers(client, { source: { id, revision }, ...(inputs ? { inputs } : {}) });
+    const retire = transferAnswers(client, { source: { id, revision }, inputs });
+    if (!retire) {
+      setPending(false);
+      fail(true);
+      return;
+    }
+    transferring.current = true;
     try {
       await router.navigate({
         to: '/discussions/new/$placeId',
@@ -57,21 +73,46 @@ export function TemplateUse({ id, revision, inputs }: UseProps) {
         hash: 'template=' + id + '.' + revision,
       });
     } catch {
-      retire?.();
+      retire();
       if (visit.current()) fail(true);
     } finally {
+      transferring.current = false;
       if (visit.current()) setPending(false);
     }
   }
   return (
     <div>
-      <Button type="button" className={actionClass} disabled={pending} onClick={() => void start()}>
+      <Button type="button" className={actionClass} disabled={!ready || pending} onClick={() => void start()}>
         <FilePlus2 aria-hidden />
         {m.tpl_post_new()}
       </Button>
       {error ? <p role="alert">{m.board_start_unavailable()}</p> : null}
     </div>
   );
+}
+
+/** The discard prompt can still own focus while the replacement finishes loading. */
+function useReplacementFocus<T extends HTMLElement>(ref: RefObject<T | null>, active: boolean) {
+  useLayoutEffect(() => {
+    const target = ref.current;
+    if (!target || !active) return;
+    const document = target.ownerDocument;
+    const prompt = document.activeElement?.closest('[role="alertdialog"]');
+    const focus = () => {
+      if (document.activeElement === document.body) target.focus();
+    };
+    if (!prompt) {
+      focus();
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (prompt.isConnected) return;
+      observer.disconnect();
+      focus();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [ref, active]);
 }
 
 type Insertion = { tools: EditorExtensionTools; close: () => void; initial?: Inputs | undefined };
@@ -83,21 +124,43 @@ function FillVersion({
   initial,
   choose,
   previous,
+  onInputs,
+  transferred,
+  search,
+  saving,
 }: Insertion & {
   detail: TemplateDetail;
-  choose: (revision: number) => void;
+  choose: (revision: number | undefined) => void;
+  onInputs: (next: Inputs) => void;
+  transferred: boolean;
+  search: () => void;
+  saving: RefObject<boolean>;
   previous: number;
 }) {
   const visit = useTemplateVisit();
   const command = useTemplateWrite();
   const visible = detail.visibility === 'public' && detail.published === detail.revision;
   const [cite, setCite] = useState(visible);
-  const [inputs, changeInputs] = useState<Inputs>(initial ?? {});
+  const inputs = initial ?? {};
+  const [confirming, confirm] = useState(transferred);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    saving.current = command.busy;
+    return () => {
+      saving.current = false;
+    };
+  }, [saving, command.busy]);
+  useReplacementFocus(heading, true);
   const [preview, show] = useState<DocumentSnapshot | null>(null);
   const [rejected, reject] = useState(false);
   const available = detail.editable ? detail.latest : detail.published;
   const alternate =
-    available && available > detail.revision ? available : previous !== detail.revision ? previous : null;
+    available && available > detail.revision
+      ? available
+      : detail.editable && previous !== detail.revision
+        ? previous
+        : null;
+  const stale = command.failure instanceof TemplateError && [404, 409].includes(command.failure.status);
   const enabled =
     visit.writable &&
     !detail.retired &&
@@ -126,8 +189,9 @@ function FillVersion({
               m.tpl_post_source({ name: detail.title, revision: detail.revision }),
             )
           : result.body;
-        if (insert(body)) close();
-        else reject(true);
+        if (insert(body)) {
+          close();
+        } else reject(true);
       } catch {
         reject(true);
       }
@@ -136,10 +200,22 @@ function FillVersion({
   return (
     <div className="grid min-w-0 gap-4">
       <div className="min-w-0 space-y-1">
-        <h3 lang={detail.language} className="text-xl font-semibold wrap-anywhere">
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="ui-control-sm px-0"
+          disabled={command.busy}
+          onClick={search}
+        >
+          <ArrowLeft aria-hidden />
+          {m.tpl_gallery_search()}
+        </Button>
+        <h2 tabIndex={-1} ref={heading} lang={detail.language} className="text-xl font-semibold wrap-anywhere">
           {detail.title}
-        </h3>
-        <TemplateInfo card={detail} />
+        </h2>
+        <TemplateInfo card={detail} compact />
+        {transferred && <p className="text-sm">{m.tpl_post_global()}</p>}
         {alternate ? (
           <Button
             type="button"
@@ -158,12 +234,26 @@ function FillVersion({
       ) : (
         <>
           <TemplateFill
+            guided
+            reviewOnly={confirming}
             definition={detail.definition}
             initial={initial}
             disabled={command.busy}
-            onInputs={changeInputs}
+            onInputs={onInputs}
             onChange={show}
           />
+          {confirming && preview && detail.definition.fields.length > 0 && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              disabled={command.busy}
+              className="ui-control-sm justify-self-start px-0"
+              onClick={() => confirm(false)}
+            >
+              {m.tpl_post_edit_answers()}
+            </Button>
+          )}
           {enabled ? (
             <div className="grid gap-2 border-t bg-popover py-3">
               <label className="inline-flex min-h-9 w-fit items-center gap-2 text-sm">
@@ -171,14 +261,22 @@ function FillVersion({
                 {m.tpl_post_cite()}
               </label>
               {!visible ? <p className="text-sm text-muted-foreground">{m.tpl_post_private()}</p> : null}
-              <div className="flex flex-wrap-reverse items-center gap-2">
-                <Button type="button" className={actionClass} disabled={!preview || command.busy} onClick={apply}>
-                  <Plus aria-hidden />
-                  {command.busy ? m.candidate_loading() : m.tpl_post_insert()}
-                </Button>
-                <p className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">{m.tpl_post_independent()}</p>
-              </div>
-              {command.notice}
+              {!stale && (
+                <div className="flex flex-wrap-reverse items-center gap-2">
+                  <Button type="button" className={actionClass} disabled={!preview || command.busy} onClick={apply}>
+                    <Plus aria-hidden />
+                    {command.busy ? m.candidate_loading() : m.tpl_post_insert()}
+                  </Button>
+                  {!transferred && (
+                    <p className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">{m.tpl_post_independent()}</p>
+                  )}
+                </div>
+              )}
+              {stale ? (
+                <CheckVersion detail={detail} choose={choose} retry={apply} canRetry={!!preview} />
+              ) : (
+                command.notice
+              )}
               {rejected ? (
                 <p role="alert" className="text-sm text-destructive">
                   {m.tpl_post_stale()}
@@ -194,9 +292,109 @@ function FillVersion({
   );
 }
 
-function Selected({ source, initial, ...insert }: Insertion & { source: TemplateSource }) {
+/** A refused use must not throw away the writer's answers just to check what changed. */
+function CheckVersion({
+  detail,
+  choose,
+  retry,
+  canRetry,
+}: {
+  detail: TemplateDetail;
+  choose: (revision: number) => void;
+  retry: () => void;
+  canRetry: boolean;
+}) {
+  const visit = useTemplateVisit();
+  const [checking, check] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const query = useQuery({
+    queryKey: [...templateReads, visit.key, 'compare', detail.id],
+    queryFn: ({ signal }) => readTemplate({ id: detail.id }, signal),
+    enabled: checking,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const next = query.data;
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!node) return;
+    if (document.activeElement === document.body) node.focus({ preventScroll: true });
+    if (node.contains(document.activeElement)) node.scrollIntoView({ block: 'nearest' });
+  }, [checking, next, query.error]);
+  return (
+    <div ref={panel} tabIndex={-1} className="grid min-w-0 gap-2 scroll-my-6 text-sm wrap-anywhere">
+      <p role="alert">{m.tpl_post_not_inserted()}</p>
+      {!checking ? (
+        <Button type="button" className={actionClass} onClick={() => check(true)}>
+          {m.tpl_post_latest()}
+        </Button>
+      ) : query.isError ? (
+        <ReadFailure error={query.error} retry={() => void query.refetch()} />
+      ) : !next ? (
+        <p role="status">{m.candidate_loading()}</p>
+      ) : next.id !== detail.id ||
+        next.retired ||
+        !visit.capabilities.kinds.includes(next.kind) ||
+        (!next.editable && next.published !== next.revision) ? (
+        <p role="alert">{m.tpl_gallery_missing()}</p>
+      ) : next.revision === detail.revision ? (
+        <Button type="button" className={actionClass} disabled={!canRetry} onClick={retry}>
+          {m.subject_view_retry()}
+        </Button>
+      ) : (
+        <>
+          <p className="font-semibold">
+            <span lang={next.language}>{next.title}</span> · {m.tpl_gallery_revision({ revision: next.revision })}
+          </p>
+          {next.definition.fields.length ? (
+            <ul className="max-h-32 list-disc overflow-auto ps-5" lang={next.language}>
+              {next.definition.fields.map((field) => (
+                <li key={field.key}>{field.label}</li>
+              ))}
+            </ul>
+          ) : null}
+          <Button type="button" className={actionClass} onClick={() => choose(next.revision)}>
+            {m.tpl_post_fresh({ revision: next.revision })}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Selected({
+  source,
+  initial,
+  ...insert
+}: Insertion & { source: TemplateSource; search: () => void; dismissRef: Props['dismissRef'] }) {
   const visit = useTemplateVisit();
   const [revision, select] = useState<number | undefined>(source.revision);
+  const [answers, fill] = useState(initial);
+  const saving = useRef(false);
+  const deferredAction = useRef<(() => void) | null>(null);
+  const departure = useAuthoringDeparture(
+    () => saving.current || Object.keys(answers ?? {}).length > 0,
+    () => saving.current,
+    source.id + '-' + revision,
+    () => deferredAction.current?.(),
+    undefined,
+    undefined,
+    answerMessages(),
+  );
+  function leave(action: () => void) {
+    if (saving.current) return;
+    deferredAction.current = action;
+    departure.requestDiscard(action);
+  }
+  useImperativeHandle(insert.dismissRef, () => () => leave(insert.close));
+
+  function choose(next?: number) {
+    leave(() => {
+      fill(undefined);
+      select(next);
+    });
+  }
   const query = useQuery({
     queryKey: [...templateReads, visit.key, 'insert', source.id, revision],
     queryFn: ({ signal }) => readTemplate({ id: source.id, ...(revision ? { revision } : {}) }, signal),
@@ -207,9 +405,18 @@ function Selected({ source, initial, ...insert }: Insertion & { source: Template
   if (query.isError)
     return (
       <>
+        <Button
+          type="button"
+          variant="link"
+          className="ui-control-sm justify-self-start"
+          onClick={() => leave(insert.search)}
+        >
+          <ArrowLeft aria-hidden />
+          {m.tpl_gallery_search()}
+        </Button>
         <ReadFailure error={query.error} retry={() => void query.refetch()} />
         {revision ? (
-          <Button type="button" variant="outline" className={actionClass} onClick={() => select(undefined)}>
+          <Button type="button" variant="outline" className={actionClass} onClick={() => choose()}>
             {m.tpl_post_latest()}
           </Button>
         ) : null}
@@ -222,11 +429,19 @@ function Selected({ source, initial, ...insert }: Insertion & { source: Template
   return (
     <FillVersion
       key={detail.revision}
-      {...insert}
+      close={() => {
+        departure.release();
+        insert.close();
+      }}
+      search={() => leave(insert.search)}
+      tools={insert.tools}
+      saving={saving}
       detail={detail}
       previous={source.revision}
-      initial={source.revision === detail.revision ? initial : undefined}
-      choose={select}
+      initial={answers}
+      onInputs={fill}
+      transferred={!!initial}
+      choose={choose}
     />
   );
 }
@@ -283,21 +498,15 @@ function Contents(props: Props) {
   const { tools, board, close } = props;
   const visit = useTemplateVisit();
   const [selection, select] = useState<TemplateSource | 'draft' | null>(props.source ?? (board ? 'draft' : null));
+  const picker = useRef<HTMLDivElement>(null);
+  useReplacementFocus(picker, selection === null);
   if (board || !tools || selection === 'draft') return <Draft {...props} />;
   if (selection)
     return (
       <div className="grid min-w-0 gap-4">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="ui-control-sm justify-self-start"
-          onClick={() => select(null)}
-        >
-          <ArrowLeft aria-hidden />
-          {m.tpl_gallery_search()}
-        </Button>
         <Selected
+          dismissRef={props.dismissRef}
+          search={() => select(null)}
           source={selection}
           tools={tools}
           close={close}
@@ -306,7 +515,7 @@ function Contents(props: Props) {
       </div>
     );
   return (
-    <div className="grid min-w-0 gap-4">
+    <div ref={picker} tabIndex={-1} aria-label={m.tpl_gallery_search()} role="group" className="grid min-w-0 gap-4">
       {visit.writable && !tools.request ? (
         <Button
           type="button"
@@ -326,7 +535,9 @@ function Contents(props: Props) {
 export function TemplateContents(props: Props) {
   return (
     <TemplateBoundary scope="insert">
-      <Contents {...props} />
+      <AuthoringDepartureBoundary>
+        <Contents {...props} />
+      </AuthoringDepartureBoundary>
     </TemplateBoundary>
   );
 }

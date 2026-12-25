@@ -95,6 +95,13 @@ export function progressView(progress: ProgressLabelInput | null, locale: string
   };
 }
 
+/** A numeric cursor describes a position, not a count of completed chapters. */
+export function progressRecord(progress: ProgressLabelInput, locale: string): ProgressView {
+  const view = progressView(progress, locale)!;
+  if (progress.mode !== 'cursor_position' || progress.position == null) return view;
+  return { ...view, text: m.library_progress_position({}, { locale: locale as Locale }) + ' · ' + view.text };
+}
+
 /** A bare amount can identify a saved position but does not establish the unit's meaning. */
 export function shelfProgress(progress: ProgressLabelInput | null | undefined, locale: string) {
   const view = progressView(progress ?? null, locale);

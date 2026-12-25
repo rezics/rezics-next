@@ -2,7 +2,8 @@
 
 Every route uses `AppShell` from the root route. The root mounts Library's installed application boundary around the reader host, shell and route content, so the shell's current-reader consumer and route error or closed states use the same capabilities. Library owns this consumer composition; Session retains its installed reader and admission producers. The platform header presents global navigation, search and session actions. Account display controls use the existing theme, contrast and locale protocols; the shell keeps system preference listeners mounted while the menu is closed. The phone navigation and navigation drawer use the shared responsive Menu.
 
-The displayed Book reader match uses a bare main landmark for chapters and published openings.
+The displayed Book reader match uses a bare main landmark for chapters, published openings and
+[interactive reading](../narrata/README.md#reading-and-returning).
 [Book](../books/reader/README.md#presentation) owns exit, the outline and chapter tools. Do not mount
 the global header, search, navigation, sidebar shortcut or phone clearance while reading. Match the displayed
 path and selection together because a new address can arrive while the previous page still owns focus.

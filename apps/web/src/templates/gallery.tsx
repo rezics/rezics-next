@@ -5,14 +5,15 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { PageHeading } from '../shell/page-heading';
 import { PickSubject } from '../threads/subject-boards/picker';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
@@ -223,66 +224,82 @@ function Filters({ address, change, picker }: Controls & { picker: boolean }) {
   );
 }
 
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    templateGallery?: { id: string; reader: string; address: GalleryAddress };
+  }
+}
+
 function GalleryEntry({
+  address,
   card,
   choose,
   filterTag,
   subjectLink,
 }: {
+  address: GalleryAddress;
   card: TemplateCard;
   choose: Choose | undefined;
   filterTag: (tag: string) => void;
   subjectLink: (id: string) => string;
 }) {
   const visit = useTemplateVisit();
+  const router = useRouter();
   const enabled = visit.writable && !card.retired && visit.capabilities.kinds.includes(card.kind);
 
   return (
-    <li className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-5">
-      <div className="min-w-0 flex-1 basis-64 space-y-1.5">
-        <h2 className="text-lg leading-snug font-semibold wrap-anywhere">
-          <Link
-            className="hover:underline underline-offset-4"
-            to="/templates/$id"
-            params={{ id: card.id }}
-            search={{ revision: String(card.revision) }}
-            lang={card.language}
-            {...(choose ? { target: '_blank', rel: 'noopener' } : {})}
-          >
-            {card.title}
-          </Link>
-        </h2>
-        <TemplateInfo card={card} />
-        {card.description ? (
-          <p lang={card.language} className="line-clamp-3 text-sm leading-6 wrap-anywhere">
-            {card.description}
-          </p>
-        ) : null}
-        {!choose && card.subjectIds.length ? (
-          <div className="flex flex-wrap gap-2">
-            {card.subjectIds.slice(0, 2).map((id) => (
-              <SubjectName key={id} id={id} href={subjectLink(id)} />
-            ))}
-          </div>
-        ) : null}
-        {card.tags.length ? (
-          <div className="flex flex-wrap gap-1">
-            {card.tags.map((tag) => (
-              <Button
-                key={tag}
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="ui-control-sm max-w-full whitespace-normal wrap-anywhere text-muted-foreground"
-                onClick={() => filterTag(tag)}
-              >
-                #{tag}
-              </Button>
-            ))}
-          </div>
-        ) : null}
+    <li className="min-w-0 space-y-1.5 py-4">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <h2 className="text-lg leading-snug font-semibold wrap-anywhere">
+            <Link
+              className="inline-flex max-w-full items-baseline gap-1 underline-offset-4 hover:underline"
+              state={{ templateGallery: { id: card.id, address, reader: visit.key } }}
+              data-history-return-key={card.id}
+              onClick={(event) => rememberHistoryReturnFocus(router, 'template-gallery', event, visit.key)}
+              to="/templates/$id"
+              params={{ id: card.id }}
+              search={{ revision: String(card.revision) }}
+              lang={card.language}
+              {...(choose ? { target: '_blank', rel: 'noopener' } : {})}
+            >
+              <span className="min-w-0">{card.title}</span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 self-center text-muted-foreground" />
+            </Link>
+          </h2>
+          {card.description ? (
+            <p lang={card.language} className="line-clamp-3 text-sm leading-5 wrap-anywhere">
+              {card.description}
+            </p>
+          ) : null}
+          <TemplateInfo card={card} compact />
+          {!choose && card.subjectIds.length ? (
+            <div className="flex flex-wrap gap-2">
+              {card.subjectIds.slice(0, 2).map((id) => (
+                <SubjectName key={id} id={id} href={subjectLink(id)} />
+              ))}
+            </div>
+          ) : null}
+          {card.tags.length ? (
+            <div className="flex flex-wrap gap-1">
+              {card.tags.map((tag) => (
+                <Button
+                  key={tag}
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 max-w-full px-1 whitespace-normal wrap-anywhere text-muted-foreground"
+                  onClick={() => filterTag(tag)}
+                >
+                  #{tag}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <Favorite card={card} compact />
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden">
         {choose ? (
           <Button
             type="button"
@@ -295,7 +312,6 @@ function GalleryEntry({
           </Button>
         ) : null}
         {card.editable && !choose ? <TemplateArchiveDownload card={card} /> : null}
-        <Favorite card={card} />
       </div>
     </li>
   );
@@ -415,6 +431,13 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
     refetchOnWindowFocus: false,
   });
   useLoadingFeedback(query.isFetching && !!query.data);
+  const router = useRouter();
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!choose && list.current && (query.data || query.isError)) {
+      restoreHistoryReturnFocus(router, 'template-gallery', list.current, visit.key);
+    }
+  }, [choose, router, visit.key, query.data, query.isError]);
   if (invalid)
     return (
       <div role="alert">
@@ -453,7 +476,31 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
   };
   const data = query.isError ? undefined : query.data;
   return (
-    <div className="min-w-0 space-y-3">
+    <div ref={list} className="min-w-0 space-y-3">
+      {!choose && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PageHeading className="text-2xl sm:text-4xl" data-history-return-heading tabIndex={-1}>
+            {m.tpl_post_templates()}
+          </PageHeading>
+          {canCreate ||
+          (visit.capabilities.mode === 'active' &&
+            visit.capabilities.kinds.length > 0 &&
+            !visit.signedIn &&
+            !address.realmId) ? (
+            <Link
+              to="/templates"
+              search={{
+                new: '1',
+                ...(address.realmId ? { scope: 'realm', realmId: address.realmId } : {}),
+              }}
+              className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+            >
+              <Plus aria-hidden />
+              {address.realmId ? m.tpl_gallery_realm_new() : m.tpl_gallery_new()}
+            </Link>
+          ) : null}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label={m.tpl_gallery_title()} className="flex flex-wrap gap-1">
           {scopes(address.realmId, visit.signedIn).map((tab) => {
@@ -472,23 +519,6 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
             );
           })}
         </div>
-        {!choose &&
-        (canCreate ||
-          (visit.capabilities.mode === 'active' &&
-            visit.capabilities.kinds.length > 0 &&
-            !visit.signedIn &&
-            !address.realmId)) ? (
-          <a
-            href={galleryHref(locale, {
-              new: '1',
-              ...(address.realmId ? { scope: 'realm', realmId: address.realmId } : {}),
-            })}
-            className={buttonVariants({ className: actionClass })}
-          >
-            <Plus aria-hidden />
-            {address.realmId ? m.tpl_gallery_realm_new() : m.tpl_gallery_new()}
-          </a>
-        ) : null}
       </div>
       {visit.writable && (choose || (canCreate && address.realmId)) ? (
         <SourceLink
@@ -512,6 +542,7 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
           {data.items.map((card) => (
             <GalleryEntry
               key={card.id}
+              address={address}
               card={card}
               choose={choose}
               subjectLink={(subjectId) => {
@@ -567,7 +598,7 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
 export function TemplateGallery(props: Controls) {
   const { address } = props;
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 px-3 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-5xl space-y-5 py-4 sm:px-6 sm:py-6">
       {address.new ? (
         <a
           className="inline-flex items-center gap-1 text-sm"
@@ -577,9 +608,7 @@ export function TemplateGallery(props: Controls) {
           {m.tpl_gallery_title()}
         </a>
       ) : null}
-      <PageHeading>
-        {address.new ? (address.realmId ? m.tpl_gallery_realm_new() : m.tpl_gallery_new()) : m.tpl_gallery_title()}
-      </PageHeading>
+      {address.new && <PageHeading>{address.realmId ? m.tpl_gallery_realm_new() : m.tpl_gallery_new()}</PageHeading>}
       <TemplateBoundary scope={JSON.stringify(address)}>
         <PreviewScope>
           <List {...props} />

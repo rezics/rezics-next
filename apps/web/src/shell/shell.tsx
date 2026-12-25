@@ -703,20 +703,23 @@ function ShellContent({
     document.cookie = `rezics_nav=${value ? 'collapsed' : 'expanded'}; Max-Age=31536000; Path=/; SameSite=Lax`;
   };
   // The previous outlet can stay mounted while the next location loads.
-  const matchedPath = useRouterState({ select: (state) => state.matches.at(-1)?.pathname });
-  const path = navigationPathname({ locale: visit.locale, pathname: matchedPath ?? visit.pathname });
-  const reading = useRouterState({
+  const { path, reading } = useRouterState({
     select: (state) => {
-      const search = state.matches.at(-1)?.search as Record<string, unknown> | undefined;
-      return (
+      const match = state.matches.at(-1);
+      const path = navigationPathname({ locale: visit.locale, pathname: match?.pathname ?? visit.pathname });
+      const search = match?.search as Record<string, unknown> | undefined;
+      const chapter =
         search?.view === 'chapter' ||
         search?.view === 'opening' ||
-        (search?.view === undefined && Boolean(search?.occurrence))
-      );
+        (search?.view === undefined && Boolean(search?.occurrence));
+      const reading =
+        (chapter && /^\/books\/[^/]+\/read\/?$/.test(path)) ||
+        (match?.status === 'success' && /^\/books\/[^/]+\/play\/?$/.test(path));
+      return { path, reading };
     },
   });
   // Use the displayed match for both parts. The next address can arrive before its outlet.
-  if (reading && /^\/books\/[^/]+\/read\/?$/.test(path)) {
+  if (reading) {
     return (
       <ShellStyleNonceProvider nonce={router.options.ssr?.nonce}>
         <main

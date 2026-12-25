@@ -66,8 +66,12 @@ A conversation that compares two models can discuss both and still attribute eac
 
 ## Read, cite and continue
 
-A public reader can search within the transcript, follow parents and replies, compare alternatives and
-save the public ID to [Favorites](../services/kernel/src/content/private-favorites.md). A saved item opens
+The page search finds visible text, speaker names and source model names across the whole published
+transcript. It stays local to that reading. **Compare answers** follows direct branches of one message.
+Pick two when there are more. Opening a result moves to that exact turn for citation or private continuation.
+A directed reply alone does not make it a second answer. Dismissing the comparison keeps the reader's place.
+
+A public reader can save the public ID to [Favorites](../services/kernel/src/content/private-favorites.md). A saved item opens
 the current accessible publication. A citation binds the public ID, revision and message ID.
 A replaced or withdrawn revision becomes unavailable. Public disclosure rechecks the account and
 referenced Subjects, including when resolving a favorite or a Knowledge citation.

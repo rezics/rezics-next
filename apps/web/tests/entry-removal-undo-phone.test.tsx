@@ -61,7 +61,7 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
   });
   await router.load();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const admitted = ['personal_library', 'library_entry.restore'];
+  const admitted = ['personal_library', 'library_entry.delete', 'library_entry.restore'];
   client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: 'session-csrf' });
   client.setQueryData(['exposure', 'anonymous'], admitted);
   const host = window.document.createElement('div');
@@ -146,6 +146,7 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
       ['subjectId', subjectId],
       ['deletionId', 'undo-ok'],
       ['revision', '12'],
+      ['idempotencyKey', expect.any(String)],
     ]);
     expect(back.getAttribute('href')).toBe(returnTo);
     expect(back.closest('form')).toBeNull();
@@ -190,7 +191,7 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     await show(<EntryFormPage locale="en" restore={{ ok: true, entry }} csrfToken={null} returnTo={returnTo} />);
     expect(host.querySelector('article')?.textContent).toBe(title + stateLabel);
     expect(host.querySelector('article')?.closest('ul,ol,[role="list"]')).toBeNull();
-    expect(host.querySelector('[role="status"]')).toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.library_bulk_undo_restored());
     expect(host.querySelector('button,form')).toBeNull();
     expect(host.textContent).not.toContain('native-state');
     await show(
@@ -299,7 +300,7 @@ test('native document POST consumes the actual removal field set then the suppli
   const { Window } = await import('happy-dom');
   const window = new Window();
   const calls: Request[] = [];
-  setFakeAdmitted(['personal_library', 'library_entry.restore']);
+  setFakeAdmitted(['personal_library', 'library_entry.delete', 'library_entry.restore']);
   const fake = createRecordedKernelFetch({});
   const kernel = createKernelClient('https://kernel.test', {
     fetch: (async (input, init) => {
@@ -309,7 +310,7 @@ test('native document POST consumes the actual removal field set then the suppli
     }) as typeof fetch,
   });
   const client = new QueryClient();
-  client.setQueryData(['exposure', 'anonymous'], ['personal_library', 'library_entry.restore']);
+  client.setQueryData(['exposure', 'anonymous'], ['personal_library', 'library_entry.delete', 'library_entry.restore']);
   const parse = (html: string) => new window.DOMParser().parseFromString(html, 'text/html');
   const fields = (form: HTMLFormElement) =>
     new URLSearchParams([...new window.FormData(form as never)].map(([key, value]) => [key, String(value)]));
@@ -353,6 +354,7 @@ test('native document POST consumes the actual removal field set then the suppli
       subjectId,
       deletionId: 'undo-ok',
       revision: '12',
+      idempotencyKey: expect.any(String),
     });
     const restored = await send(undo);
     expect(restored.status).toBe(200);
@@ -367,7 +369,8 @@ test('native document POST consumes the actual removal field set then the suppli
     ]);
     expect(new URL(writes[0]!.url).searchParams.get('revision')).toBe('7');
     expect(new URL(writes[0]!.url).searchParams.get('incarnationId')).toBe(incarnationId);
-    expect(writes[0]!.headers.get('idempotency-key')).toBe(idempotencyKey);
+    expect(writes[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
+    expect(writes[1]!.headers.get('idempotency-key')).toBe(JSON.stringify(fields(undo).get('idempotencyKey')));
     expect(await writes[1]!.json()).toEqual({ deletionId: 'undo-ok', revision: 12 });
     expect(writes.every((request) => request.headers.get('authorization') === 'Bearer reader')).toBe(true);
   } finally {

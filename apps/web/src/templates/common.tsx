@@ -34,7 +34,7 @@ export function SubjectName({ id, href }: { id: string; href?: string }) {
   );
 }
 
-export function TemplateInfo({ card }: { card: TemplateCard }) {
+export function TemplateInfo({ card, compact }: { card: TemplateCard; compact?: boolean }) {
   const Icon = card.kind === 'board' ? LayoutGrid : FileText;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -51,12 +51,12 @@ export function TemplateInfo({ card }: { card: TemplateCard }) {
             ? visibilityNames()[card.visibility]
             : m.tpl_gallery_draft()}
       </span>
-      <span>{m.tpl_gallery_stats({ uses: card.uses, saves: card.saves })}</span>
+      {!compact && <span>{m.tpl_gallery_stats({ uses: card.uses, saves: card.saves })}</span>}
     </div>
   );
 }
 
-export function Favorite({ card }: { card: TemplateCard }) {
+export function Favorite({ card, compact }: { card: TemplateCard; compact?: boolean }) {
   const visit = useTemplateVisit();
   const command = useTemplateWrite();
   if (
@@ -69,19 +69,20 @@ export function Favorite({ card }: { card: TemplateCard }) {
   const Icon = card.saved ? BookmarkCheck : Bookmark;
   const label = card.saved ? m.tpl_gallery_unsave() : m.tpl_gallery_save();
   return (
-    <div className="min-w-0">
+    <div className={compact && !command.notice ? 'shrink-0' : 'min-w-0 max-w-40'}>
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        className="ui-control-sm"
+        className={compact ? 'size-10' : 'ui-control-sm'}
         disabled={command.busy}
         aria-pressed={card.saved}
+        aria-label={compact ? label + ' · ' + card.title : label}
         title={label}
         onClick={() => void command.send({ action: 'save', id: card.id, saved: !card.saved }, () => {})}
       >
         <Icon aria-hidden />
-        {label}
+        {!compact && label}
       </Button>
       {command.notice}
     </div>

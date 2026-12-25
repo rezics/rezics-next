@@ -3,8 +3,8 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Check, EyeOff, Maximize, NotebookPen, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { ArrowRight, Check, EyeOff, Layers, Maximize, NotebookPen, Search, X } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useAtlasSession } from '../../atlas/api';
 import { postExplorationId, useExploration } from '../../atlas/progress';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -90,6 +90,7 @@ type ExplorerProps = {
         target?: (marker: string) => string;
       }
     | undefined;
+  destination?: (marker: MapMarker) => string | undefined;
   details?: (marker: MapMarker) => ReactNode;
 };
 
@@ -103,11 +104,31 @@ export function MapExplorer({
   onChange,
   position,
   progress,
+  destination,
   details: extra,
 }: ExplorerProps) {
   const { layers, selection, query, hide, notesOnly } = view;
-  const select = (key: string | null) => onChange({ ...view, selection: key });
-  const reset = () => onChange(initialMapView(map));
+  const [showLayers, toggleLayers] = useState(false);
+  const controls = useId();
+  const search = useRef<HTMLInputElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const pending = useRef<'detail' | 'list' | 'group' | null>(null);
+  const [nearby, group] = useState<ReadonlySet<string> | null>(null);
+  function select(key: string | null) {
+    if (key === null) opener.current = selection;
+    if (key === selection && key) {
+      detail.current?.focus();
+      return;
+    }
+    pending.current = key ? 'detail' : 'list';
+    group(null);
+    onChange({ ...view, selection: key });
+  }
+  const reset = () => {
+    group(null);
+    onChange(initialMapView(map));
+    search.current?.focus();
+  };
   const allowed = visibleMarkers(map, layers);
   const {
     checked: visited,
@@ -122,13 +143,32 @@ export function MapExplorer({
     marker.label?.trim() ||
     records.get(marker.subjectId)?.title ||
     (records.get(marker.subjectId) === undefined ? m.candidate_loading() : m.footprint_unknown_subject());
-  const results = searchMarkers(allowed, query, (id) => records.get(id)?.title, notes).filter(
+  const results = searchMarkers(allowed, query, (id) => records.get(id)?.title, notes, destination).filter(
     (marker) => (!hide || !visited.has(marker.key)) && (!notesOnly || notes.has(marker.key)),
   );
+  const matches = nearby ? results.filter((marker) => nearby.has(marker.key)) : results;
+  const occurrences = new Map<string, number>();
+  for (const marker of matches) occurrences.set(label(marker), (occurrences.get(label(marker)) ?? 0) + 1);
   const selected = results.find((marker) => marker.key === selection);
   const target = map.markers.find((marker) => marker.key === selection);
   const concealed = target && !layers.has(target.layer) ? layerIndex.get(target.layer) : undefined;
   const list = useRef<HTMLDivElement>(null);
+  const opener = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const move = pending.current;
+    if (!move) return;
+    pending.current = null;
+    const target =
+      move === 'detail'
+        ? detail.current
+        : move === 'group'
+          ? (list.current?.querySelector('button[data-marker]') as HTMLButtonElement | undefined)
+          : (Array.from(list.current?.querySelectorAll<HTMLButtonElement>('button[data-marker]') ?? []).find(
+              (item) => item.dataset.marker === opener.current,
+            ) ?? search.current);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [selection, nearby]);
 
   useEffect(() => {
     const box = list.current;
@@ -180,7 +220,20 @@ export function MapExplorer({
     </div>
   );
   const details = selected ? (
-    <div className="min-w-0 space-y-2 border-b py-2" aria-live="polite">
+    <div
+      ref={detail}
+      tabIndex={-1}
+      role="group"
+      aria-label={label(selected)}
+      className="min-w-0 scroll-my-24 space-y-2 border-b py-2 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && e.target === e.currentTarget) {
+          e.preventDefault();
+          e.stopPropagation();
+          select(null);
+        }
+      }}
+    >
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="me-auto min-w-0 text-xs text-muted-foreground wrap-anywhere">
           {layerIndex.get(selected.layer)?.label} ·{' '}
@@ -237,27 +290,32 @@ export function MapExplorer({
     <p role="status">{m.subject_map_hidden({ layer: concealed.label })}</p>
   ) : null;
   const index = (
-    <div className="min-w-0 space-y-2">
+    <div
+      className={
+        (query.trim() || nearby) && !selected
+          ? 'order-first min-w-0 space-y-2 @3xl/interactive-map:order-last'
+          : 'min-w-0 space-y-2'
+      }
+    >
       {details}
-      <label className="relative block">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          className="ps-9"
-          type="search"
-          autoComplete="off"
-          spellCheck={false}
-          value={query}
-          placeholder={m.subject_map_search()}
-          aria-label={m.subject_map_search()}
-          onKeyDown={(event) => {
-            if (editing && event.key === 'Enter') event.preventDefault();
-          }}
-          onChange={(event) => onChange({ ...view, query: event.target.value, selection: null })}
-        />
-      </label>
+      {nearby ? (
+        <div className="flex items-center justify-between gap-2">
+          <strong>{m.subject_map_nearby({ count: matches.length })}</strong>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="ui-touch-target"
+            aria-label={m.editor_workbench_close()}
+            onClick={() => {
+              group(null);
+              search.current?.focus();
+            }}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+      ) : null}
       {progress ? (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{m.subject_map_progress({ count, total })}</span>
@@ -301,12 +359,24 @@ export function MapExplorer({
         role="group"
         aria-label={m.subject_map_markers()}
         className="relative max-h-60 min-w-0 overflow-auto"
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-marker]'));
+          const at = buttons.indexOf(event.target as HTMLButtonElement);
+          if (at < 0) return;
+          event.preventDefault();
+          if (at === 0 && event.key === 'ArrowUp') search.current?.focus();
+          else buttons[at + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+        }}
       >
-        {results.map((marker) => {
+        {matches.map((marker) => {
           const layer = layerIndex.get(marker.layer)!;
+          const to = destination?.(marker);
+          const hint = marker.note && (query.trim() || (occurrences.get(label(marker)) ?? 0) > 1) ? marker.note : null;
           return (
             <Button
               key={marker.key}
+              data-marker={marker.key}
               type="button"
               size="sm"
               variant={selected === marker ? 'secondary' : 'ghost'}
@@ -320,14 +390,24 @@ export function MapExplorer({
               >
                 <MapSymbol icon={layer.icon} />
               </span>
-              <span className="min-w-0 flex-1 wrap-anywhere">{label(marker)}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                <bdi>{label(marker)}</bdi>
+                {to ? (
+                  <span className="flex items-center gap-1 text-xs">
+                    <ArrowRight aria-hidden className="size-3 shrink-0" />
+                    <bdi>{to}</bdi>
+                  </span>
+                ) : hint ? (
+                  <bdi className="line-clamp-2 text-xs text-muted-foreground font-normal">{hint}</bdi>
+                ) : null}
+              </span>
               {notes.has(marker.key) ? <NotebookPen aria-label={m.atlas_progress_note()} /> : null}
               {visited.has(marker.key) ? <Check aria-label={m.subject_map_visited()} /> : null}
               <span className="max-w-1/3 text-xs font-normal text-muted-foreground wrap-anywhere">{layer.label}</span>
             </Button>
           );
         })}
-        {!results.length ? (
+        {!matches.length ? (
           <div role="status" className="flex flex-wrap items-center gap-2 py-2">
             {layers.size ? m.subject_map_empty() : m.subject_map_no_layers()}
             <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={reset}>
@@ -340,17 +420,69 @@ export function MapExplorer({
   );
   return (
     <div className="@container/interactive-map min-w-0 space-y-2 text-sm leading-snug">
-      {filters}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative block min-w-0 flex-1">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            ref={search}
+            className="ps-9"
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            placeholder={m.subject_map_find_place()}
+            aria-label={m.subject_map_find_place()}
+            aria-description={m.subject_map_search()}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key !== 'Enter' && event.key !== 'ArrowDown') return;
+              event.preventDefault();
+              if (event.key === 'Enter' && matches.length === 1) select(matches[0]!.key);
+              else list.current?.querySelector<HTMLButtonElement>('button[data-marker]')?.focus();
+            }}
+            onChange={(event) => {
+              group(null);
+              onChange({ ...view, query: event.target.value, selection: null });
+            }}
+          />
+        </label>
+        <Button
+          className="ui-control-sm"
+          size="sm"
+          variant="outline"
+          type="button"
+          aria-expanded={showLayers}
+          aria-controls={controls}
+          onClick={() => toggleLayers(!showLayers)}
+        >
+          <Layers aria-hidden />
+          {m.subject_map_layers()}{' '}
+          <span className="tabular-nums">
+            {layers.size}/{map.layers.length}
+          </span>
+        </Button>
+      </div>
+      <div id={controls} hidden={!showLayers}>
+        {filters}
+      </div>
       <div
         className={
           expanded || wide
             ? 'grid min-w-0 items-start gap-3 @3xl/interactive-map:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]'
-            : 'space-y-1'
+            : 'grid min-w-0 gap-2'
         }
       >
         <MapCanvas
           map={{ ...map, markers: results }}
           selected={selected?.key ?? null}
+          onGroup={(markers) => {
+            pending.current = 'group';
+            group(new Set(markers.map((marker) => marker.key)));
+            if (selection) onChange({ ...view, selection: null });
+          }}
           onSelect={select}
           position={position}
           label={(marker) => (notes.has(marker.key) ? label(marker) + ' · ' + m.atlas_progress_note() : label(marker))}

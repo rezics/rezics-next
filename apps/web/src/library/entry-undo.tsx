@@ -128,7 +128,7 @@ export function restoreFailureText(result: LibraryRestoreResult): string | null 
 /** This is also the document form's result: only a refusal that says occupied may display a current entry. */
 export function EntryRestoreFeedback({ restore, locale }: { restore: LibraryRestoreResult; locale: string }) {
   const entry = restore.ok || restore.reason === 'occupied' ? restore.entry : undefined;
-  const message = restoreFailureText(restore);
+  const message = restore.ok ? m.library_bulk_undo_restored() : restoreFailureText(restore);
   return (
     <div className="min-w-0 max-w-full space-y-3 [overflow-wrap:anywhere]">
       {message ? (
@@ -136,7 +136,7 @@ export function EntryRestoreFeedback({ restore, locale }: { restore: LibraryRest
           {message}
         </p>
       ) : null}
-      {entry ? (
+      {entry && (entry.subject || entry.stateLabel) ? (
         <article
           data-restored-entry
           data-entry-revision={entry.revision}
@@ -149,7 +149,7 @@ export function EntryRestoreFeedback({ restore, locale }: { restore: LibraryRest
               m.library_subject_unavailable()
             )}
           </p>
-          <p className="text-sm text-muted-foreground">{entry.stateLabel ?? m.library_other()}</p>
+          {entry.stateLabel && <p className="text-sm text-muted-foreground">{entry.stateLabel}</p>}
         </article>
       ) : null}
     </div>
