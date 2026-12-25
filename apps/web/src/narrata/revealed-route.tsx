@@ -59,7 +59,13 @@ export default function RevealedRoute({
   return (
     <>
       {result.incomplete ? <p role="status">{copy.incomplete}</p> : null}
-      <NarrataMap label={copy.route} {...result.model} scope={cursor} labels={copy.mapLabels} />
+      <NarrataMap
+        currentNode={currentNode}
+        label={copy.route}
+        {...result.model}
+        scope={cursor}
+        labels={copy.mapLabels}
+      />
     </>
   );
 }

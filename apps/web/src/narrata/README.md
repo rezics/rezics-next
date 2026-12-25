@@ -37,9 +37,14 @@ again. Story progress and the ordinary chapter checkpoint are independent.
 My route and Full story map are optional disclosures. Mount only the selected map. My route requires a ready,
 confirmed save. Full story map requires the publisher's grant. Escape closes the map and returns focus to its
 opener. Neither map is a prerequisite for revisiting passages.
-When fitting the map makes cards shorter than a touch target, use the map chooser to open a group,
-section or chapter by name. The chooser uses only the current projection. Closing details leaves the
-chosen card centered at reading size. Fit restores the overview.
+
+Open a map at reading size. Show the current passage when available, or the entry and its branches.
+Narrow diagrams progress down the page. Wide diagrams progress across it. Fit shows the whole graph.
+The chapter or place chooser lists and searches only the current projection. A selection from that list
+brings its card into view, and returning from a detailed map marks the branch that led there.
+
+Opening a native chapter from the map uses a separate tab. Keep the admitted chapter address intact and
+leave the interactive session, selected details and viewport available in the original tab.
 
 ## Atlas blocks in a passage
 
