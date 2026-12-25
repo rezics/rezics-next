@@ -16324,6 +16324,7 @@
   "thread_reading_position_saved": "已儲存閱讀位置",
   "thread_reading_position_unavailable": "暫時無法取得閱讀位置",
   "thread_reading_preparing": "正在準備回覆功能…",
+  "thread_reading_reply_denied": "這個帳號可以閱讀討論，但無法回覆。",
   "thread_reading_share": "分享",
   "thread_recovery_acknowledged": "原始請求已確認。之後寫下的內容仍保留在這裡，尚未傳送。",
   "thread_recovery_complete": "完成並返回",

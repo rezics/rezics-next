@@ -766,6 +766,7 @@ export function ThreadPage() {
               <SignInPrompt compact returnTo={`${returnTo.split('#')[0]}#reply`} label={m.threads_sign_in_to_reply()} />
             }
             personal={personal}
+            replyReadPending={routeLoading || personalQuery.isFetching}
             session={session}
             pageCurrent={!currentPageUnavailable}
             pageCallbackRevision={callbackRevision}

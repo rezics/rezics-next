@@ -16324,6 +16324,7 @@
   "thread_reading_position_saved": "Position de lecture enregistrée",
   "thread_reading_position_unavailable": "Position de lecture indisponible",
   "thread_reading_preparing": "Préparation des commandes de réponse…",
+  "thread_reading_reply_denied": "Ce compte peut lire la discussion mais ne peut pas répondre.",
   "thread_reading_share": "Partager",
   "thread_recovery_acknowledged": "La demande initiale a été confirmée. Votre texte plus récent est toujours ici et n’a pas été envoyé.",
   "thread_recovery_complete": "Terminer et revenir",

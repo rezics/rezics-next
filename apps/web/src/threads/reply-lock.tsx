@@ -370,5 +370,12 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
       </div>
     );
   if (!lock && !notice && !changing) return { blocked, refused, panel: null, recovery: panel, locked: false };
-  return { blocked, refused, panel, recovery: null, locked: !changing && !!lock?.reason };
+  return {
+    blocked,
+    refused,
+    panel,
+    recovery: null,
+    locked: !changing && !!lock?.reason,
+    recheckingDenial: recheckPage,
+  };
 }

@@ -11,6 +11,7 @@ import { useThreadActivityCurrent } from './current';
 /** Presentation only: the existing page reader owns admission, session retirement and refresh. */
 export function ThreadActivity({
   activity,
+  replyAccess,
   firstAnchor,
   current,
   onRetry,
@@ -20,6 +21,7 @@ export function ThreadActivity({
 }: {
   firstAnchor?: string | undefined;
   activity: ConversationActivityDisplay | undefined;
+  replyAccess?: 'denied' | 'unavailable' | undefined;
   current: boolean;
   onRetry: () => Promise<unknown>;
   isCurrent: () => boolean;
@@ -45,8 +47,10 @@ export function ThreadActivity({
     page !== undefined &&
     (!page.next || !page.posts.some((post) => post.id !== openingId && post.availability === 'available'));
 
+  // Only a current page can request this recovery. Its activity may belong to a different viewer.
+  const canRetry = current || !!replyAccess;
   async function retry() {
-    if (inFlight.current || !current || !isCurrent()) return;
+    if (inFlight.current || !canRetry || !isCurrent()) return;
     inFlight.current = true;
     setPending(true);
     setFailed(false);
@@ -94,7 +98,7 @@ export function ThreadActivity({
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-sm text-muted-foreground"
     >
       <div role="status" aria-atomic="true" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-        {pending && current ? (
+        {pending && canRetry ? (
           m.thread_activity_refreshing({}, options)
         ) : visible?.state === 'current' ? (
           <>
@@ -117,23 +121,30 @@ export function ThreadActivity({
         ) : (
           <>
             {jump}
-            {m.board_thread_activity_unavailable({}, options)}
+            {current || !replyAccess ? m.board_thread_activity_unavailable({}, options) : null}
           </>
         )}
+        {!pending && replyAccess ? (
+          <span>
+            {replyAccess === 'denied'
+              ? m.thread_reading_reply_denied({}, options)
+              : m.thread_reading_participation_unavailable({}, options)}
+          </span>
+        ) : null}
       </div>
-      {visible?.state !== 'current' || canRecheckPage ? (
+      {visible?.state !== 'current' || canRecheckPage || replyAccess ? (
         <Button
           type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="ui-touch-target rounded-full"
+          variant={replyAccess ? 'outline' : 'ghost'}
+          size={replyAccess ? 'sm' : 'icon-sm'}
+          className={replyAccess ? 'ui-control-sm h-auto max-w-full whitespace-normal' : 'ui-touch-target rounded-full'}
           title={m.thread_answer_refresh({}, options)}
           aria-busy={pending}
-          disabled={!current || pending}
+          disabled={!canRetry || pending}
           onClick={() => void retry()}
         >
           <RefreshCwIcon aria-hidden="true" className="size-4" />
-          <span className="sr-only">{m.thread_answer_refresh({}, options)}</span>
+          <span className={replyAccess ? undefined : 'sr-only'}>{m.thread_answer_refresh({}, options)}</span>
         </Button>
       ) : null}
     </div>

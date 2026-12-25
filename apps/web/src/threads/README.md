@@ -216,6 +216,12 @@ the jump without a count. Opening Reply addresses the opening post. Join the con
 the page draft. A confirmed vote stays in its target's queue until a new page takes ownership. It leaves
 the conversation activity observation and unrelated reader actions current.
 
+A signed-in reader can receive a public discussion even after the private read settles. Keep the public text
+readable. Distinguish a confirmed refusal from missing reply advice and from a moderator lock. Offer one
+discussion refresh beside the reply count when the page or account advice is missing. Keep a previously
+admitted editor mounted through a recheck, with its existing draft and command safeguards. A new visit
+needs current reply advice before offering an editor. Membership alone never authorizes a reply.
+
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
 first personal read belongs to opening the corresponding control. Save opens the same collection picker
 on a card, in Discussion controls and on each available post. An open discussion uses one batched read

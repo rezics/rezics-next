@@ -16324,6 +16324,7 @@
   "thread_reading_position_saved": "Posición de lectura guardada",
   "thread_reading_position_unavailable": "Posición de lectura no disponible",
   "thread_reading_preparing": "Preparando los controles de respuesta…",
+  "thread_reading_reply_denied": "Esta cuenta puede leer la conversación pero no responder.",
   "thread_reading_share": "Compartir",
   "thread_recovery_acknowledged": "La solicitud original se ha confirmado. Tu texto más reciente sigue aquí y no se ha enviado.",
   "thread_recovery_complete": "Completar y volver",

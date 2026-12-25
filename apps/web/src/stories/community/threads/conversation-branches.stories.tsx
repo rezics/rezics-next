@@ -192,7 +192,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.sort_best() }));
   await userEvent.click(within(origin).getByRole('button', { name: m.thread_reply_to_post() }));
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
-  const parentLink = within(origin).getByRole('link', { name: m.thread_reply_parent() });
+  const parentLink = within(origin).getByRole('link', { name: (name) => name.startsWith(m.thread_reply_parent()) });
   await userEvent.click(parentLink);
   await expect(parent).toHaveFocus();
   const collapse = within(wrapper).getByRole('button', { name: m.thread_branch_collapse({ count: 8 }) });

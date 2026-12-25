@@ -16324,6 +16324,7 @@
   "thread_reading_position_saved": "読書位置を保存しました",
   "thread_reading_position_unavailable": "読書位置を取得できません",
   "thread_reading_preparing": "返信機能を準備しています…",
+  "thread_reading_reply_denied": "このアカウントではディスカッションを読めますが、返信はできません。",
   "thread_reading_share": "共有",
   "thread_recovery_acknowledged": "元のリクエストが確認されました。その後に書いた内容はここに残っており、送信されていません。",
   "thread_recovery_complete": "完了して戻る",
