@@ -20,10 +20,12 @@ export function VisualNovelFolderImport({
   api,
   back,
   done,
+  onImported,
   collection,
 }: {
   api: ScanApi;
   back: () => void;
+  onImported?: ((ids: string[]) => void) | undefined;
   done: () => void;
   collection?: ImportCollection;
 }) {
@@ -89,6 +91,11 @@ export function VisualNovelFolderImport({
           completed.push(directory);
         }
       }
+      onImported?.(
+        [...received.values()].flatMap((result) =>
+          result.status === 'imported' || result.status === 'existing' ? [result.instance.id] : [],
+        ),
+      );
       await collection?.include(
         [...received.values()].flatMap((result) =>
           (result.status === 'imported' || result.status === 'existing') && result.instance.kind === 'visual-novel'

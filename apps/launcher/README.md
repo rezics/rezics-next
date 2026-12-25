@@ -6,7 +6,7 @@ Electron fetches its pinned runtime on first use. Closing the window leaves the 
 [Native debugging and hot reload](../../docs/launcher/debugging.md) ·
 [Agent and extension commands](../../docs/launcher/commands.md) · [Publish on GitHub](../../docs/launcher/github-releases.md)
 
-[Creative tools](../../docs/launcher/creative-tools.md) ·
+[Workspaces](../../docs/launcher/workspaces.md) · [Installed tools](../../docs/launcher/creative-tools.md) ·
 [Local library](../../docs/launcher/library.md) · [Visual novels](../../docs/launcher.md#visual-novels) ·
 [Minecraft Java](../../docs/launcher/minecraft.md) · [Command palette](../../docs/launcher/command-palette.md) ·
 [Workbench](../../docs/launcher/workbench.md#delivery-stages) · [Marketplace](../../docs/launcher/marketplace.md) ·

@@ -1,4 +1,4 @@
-import type { CommandInvocation, Instance, WorkbenchContext } from '@rezics/launcher-contract';
+import type { CommandInvocation, CreativeTool, Instance, WorkbenchContext } from '@rezics/launcher-contract';
 import { expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
 import type { CommandPaletteProps } from './command-palette';
@@ -14,7 +14,10 @@ function context(...commands: WorkbenchContext['commands']): WorkbenchContext {
   return { commands, games: [], views: [], loaders: [], libraries: [] };
 }
 
-async function fixture({ window, root, network }: Desktop) {
+async function fixture(
+  { window, root, network }: Desktop,
+  applications: Pick<CommandPaletteProps, 'tools' | 'inWorkspace'> = {},
+) {
   const { CommandPalette } = await import('./command-palette');
   await network(false);
   const extensions = new Set<() => void>();
@@ -37,6 +40,7 @@ async function fixture({ window, root, network }: Desktop) {
   const openCollection = mock((_id: string) => {});
   const settings = mock(() => {});
   const props = {
+    ...applications,
     api,
     instances: [game, second],
     collections: [{ id: 'pinned', title: 'Late nights', games: [second] }],
@@ -143,6 +147,31 @@ test('the shortcut yields to editing, composition and other dialogs, and closes 
     expect(doc.activeElement).toBe(desktop.button('Open palette')!);
     expect(await press('p', { metaKey: true, shiftKey: true })).toBe(true);
     expect(search()?.value).toBe('');
+  }));
+
+test('matching names and local IDs rank the workspace game first and open the other tool by path', () =>
+  withDesktop(async (desktop) => {
+    const tool: CreativeTool = {
+      id: game.id,
+      name: game.name,
+      path: 'D:/Tools/Woodland.exe',
+      revision: 'one',
+      running: false,
+    };
+    const showTool = mock((_tool: CreativeTool) => {});
+    const { render, press, chosen, openGame } = await fixture(desktop, {
+      tools: { items: [tool], open: showTool },
+      inWorkspace: (key) => key === 'game:wood',
+    });
+    await render();
+    await desktop.click('Open palette');
+    await desktop.input('paletteSearch', game.name);
+    expect(chosen()?.textContent).toContain('Local games');
+    await press('ArrowDown');
+    expect(chosen()?.textContent).toContain(tool.path);
+    await press('Enter');
+    expect(showTool).toHaveBeenCalledWith(tool);
+    expect(openGame).not.toHaveBeenCalled();
   }));
 
 test('offline navigation uses arrows, Enter and clicks across all games, collections and host destinations', () =>

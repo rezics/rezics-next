@@ -6,8 +6,10 @@ The shortcut leaves text editing, input composition and other open dialogs and m
 
 ## Find an installation or destination
 
-Type part of a name, a game type, a version or a loader. The palette searches the full installed
-library, including games outside the current collection and sidebar filter. For duplicate game names
+Type a visible workspace name to switch to it. Search by application name, tool path, game type,
+version or loader across the entire device library. Equally strong application matches in the current
+[workspace](workspaces.md) come first. Select a tool to review the exact shortcut and choose **Open**
+separately. You can add a tool from elsewhere to the current workspace without copying it. For duplicate game names
 it shows the last eight characters of each local ID. Include that suffix to narrow the search.
 Collections show their game counts. Launcher destinations follow the current mode and navigation.
 

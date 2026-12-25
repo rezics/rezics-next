@@ -1,8 +1,9 @@
 # Launcher and Overlay
 
-Why should your next Minecraft launcher be limited to Minecraft?
-REZICS Launcher is a [local game workbench](launcher/workbench.md) for players, extension authors and their
-agents. Start with [visual novels](#visual-novels) and [Minecraft Java](#minecraft-maturity).
+REZICS Launcher brings games and desktop applications into one [local library](launcher/workspaces.md).
+Start in Games for [visual novels](#visual-novels) and [Minecraft Java](#minecraft-maturity), switch to Work
+for [installed tools and ComfyUI workflows](launcher/creative-tools.md), or put both in your own workspace.
+The [workbench](launcher/workbench.md) keeps each application's launch and management capabilities intact.
 An unfamiliar game can gain support through the [extension marketplace](launcher/marketplace.md).
 [Delivery stages](launcher/workbench.md#delivery-stages) · [Extension SDK](launcher/extension-sdk.md) ·
 [GitHub Releases](launcher/github-releases.md) · [Native sync](launcher/cloud-sync.md) ·

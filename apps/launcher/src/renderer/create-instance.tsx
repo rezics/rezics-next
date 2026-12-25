@@ -19,6 +19,7 @@ const gameKinds = [
 export function ImportGame({
   api,
   done,
+  onImported,
   cancel,
   initialKind,
   batchMode,
@@ -28,6 +29,7 @@ export function ImportGame({
   api: DesktopApi;
   library: ImportLibrary;
   destination: string | undefined;
+  onImported?: ((ids: string[]) => void) | undefined;
   done: (instance: Instance) => void;
   cancel: () => void;
   initialKind?: LocalInstanceInput['kind'] | undefined;
@@ -89,11 +91,20 @@ export function ImportGame({
 
   const finish = collection?.finish ?? cancel;
   if (showScan)
-    return <LibraryImport api={api} collection={collection} back={() => setShowScan(false)} done={finish} />;
+    return (
+      <LibraryImport
+        onImported={onImported}
+        api={api}
+        collection={collection}
+        back={() => setShowScan(false)}
+        done={finish}
+      />
+    );
   const batch = localImport?.batch;
   if (showBatch && batch) {
     return (
       <batch.Component
+        onImported={onImported}
         api={api}
         collection={collection}
         back={batchMode ? cancel : () => setShowBatch(false)}

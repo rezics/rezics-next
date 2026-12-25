@@ -1,7 +1,9 @@
-# Extensible desktop game workbench
+# Extensible desktop application workbench
 
 ## Outcome
 
+A person can open games and installed software from one local library, organize overlapping
+[workspaces](../launcher/workspaces.md) and return to a preferred view without changing what each app can do.
 A player can start with a disconnected computer, import a local game and manage it without a REZICS account.
 The same workbench handles demanding games such as Minecraft Java. Players can replace parts of their
 workspace and add a new game's loader without waiting for a Launcher upgrade. A person or agent can build,
@@ -14,6 +16,9 @@ exercise the first two game families.
 
 ## Done when
 
+- A player can put a tool beside a game and retain game controls. A creator can start with tools,
+  hide Games, inspect local workflows and reach all installations through search. Workspace names, appearance,
+  pins, rules and launch destinations survive restart. Deleting a workspace leaves the applications intact.
 - A fresh profile offers sign-in and offline mode. Development uses a clearly labeled mock. Restart, loss of
   connectivity, sign-out and switching modes preserve local installations, settings, mods and backups.
   Explicit online actions explain their requirements. Game-specific authorization remains separate.

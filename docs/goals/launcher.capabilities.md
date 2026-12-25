@@ -11,6 +11,7 @@ Run [desktop checks](../launcher/native-checks.md) sequentially. They share a bu
 
 | Actor and fixture | Selector | Remaining evidence |
 | --- | --- | --- |
+| A creator selects one of two Blender paths, pins it beside a game, and returns to a tool-only workspace. | Creative tools / Installed applications / Mixed library and `src/renderer/workspace-model.test.ts` | Restart a packaged profile, verify OS focus after the executable picker and check tool launch alongside a live game. |
 | A player chooses offline or mock sign-in, launches twice with a reviewed load order and keeps the library after mock expiry. | `verify:desktop` and `src/renderer/launcher-mode.test.tsx` | Installed Windows game, save restore, account switch and reconnect. |
 | A new user starts the unpacked production executable offline twice and opens the Minecraft add menu. | `verify:package` after `package:windows` | Installer, shortcuts, protocol registration and removal. |
 | A player organizes games, detaches instances, switches layout, runs a contributed command and recovers a disabled provider. | `verify:library` | Personal library and Steam artwork cache at scale. |

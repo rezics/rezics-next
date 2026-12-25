@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test';
-import { membershipOf, newWorkspace, readProfile, visibleProfile, withMembership, withPin } from './workspace-model';
+import {
+  membershipOf,
+  newWorkspace,
+  readProfile,
+  rememberLaunch,
+  visibleProfile,
+  withMembership,
+  withPin,
+} from './workspace-model';
 
 test('a game and tool with the same local ID keep independent exclusions and pins across restart', () => {
   const workspace = { ...newWorkspace('studio'), name: 'Studio', rule: 'games' as const };
@@ -39,4 +47,15 @@ test('fixed startup survives switching but hidden and deleted targets fall back 
   expect(everything.name).toBe('Everything');
   expect(everything.hidden).toBe(false);
   expect(membershipOf(everything)('tool:ink')).toBe(true);
+});
+
+test('opening a search result outside a workspace leaves its recent list alone and exclusions survive restart', () => {
+  const work = { ...newWorkspace('work'), name: 'Work', rule: 'tools' as const };
+  const used = rememberLaunch(rememberLaunch(work, 'tool:ink'), 'game:ink');
+  expect(used.recent).toEqual(['tool:ink']);
+  const removed = withMembership(used, ['tool:ink'], false);
+  const restored = readProfile({ all: [removed], current: 'work' });
+  const active = restored.all.find((space) => space.id === restored.current)!;
+  expect(active.recent).toEqual([]);
+  expect(membershipOf(active)('tool:ink')).toBe(false);
 });

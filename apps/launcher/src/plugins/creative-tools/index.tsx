@@ -45,12 +45,40 @@ export function useCreativeTools(api?: CreativeToolsApi) {
   const remote = useRemote(api?.listCreativeTools ?? inactive);
   const [choice, setChoice] = useState<Choice>();
   const picker = useAction();
-  const running = remote.data?.some((item) => item.running);
+  const { data, pending, error, accept, reload } = remote;
   useEffect(() => {
-    if (!api || !running || remote.pending || remote.error) return;
-    const timer = setTimeout(remote.reload, 1800);
-    return () => clearTimeout(timer);
-  }, [api, running, remote.pending, remote.error, remote.reload]);
+    if (!api || pending || error || !data?.some((item) => item.running)) return;
+    // A long-running editor should not invalidate the whole library on every poll.
+    let closed = false;
+    const poll = async () => {
+      try {
+        const next = await api.listCreativeTools();
+        if (closed) return;
+        const changed =
+          next.length !== data.length ||
+          next.some((tool, index) => {
+            const prior = data[index];
+            return (
+              !prior ||
+              prior.revision !== tool.revision ||
+              prior.running !== tool.running ||
+              prior.last?.at !== tool.last?.at ||
+              prior.last?.outcome !== tool.last?.outcome ||
+              prior.last?.code !== tool.last?.code
+            );
+          });
+        if (changed) accept(next);
+        else timer = setTimeout(poll, 1800);
+      } catch {
+        if (!closed) reload();
+      }
+    };
+    let timer = setTimeout(poll, 1800);
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+    };
+  }, [api, data, pending, error, accept, reload]);
 
   async function pick(prior?: CreativeTool) {
     const review = await api?.chooseCreativeTool();
@@ -76,6 +104,8 @@ type Props = {
   api: CreativeToolsApi;
   layout?: 'list' | 'grid';
   onSaved?: (tool: CreativeTool) => void;
+  onOpened: (id: string) => void;
+  onRemoved: (id: string) => void;
   onRelocated?: () => void;
   renderActions?: (tool: CreativeTool) => ReactNode;
 };
@@ -243,12 +273,14 @@ function Shortcut({
   tools,
   tool,
   remove,
+  onOpened,
   actions,
 }: {
   api: CreativeToolsApi;
   tools: Tools;
   tool: CreativeTool;
   remove: () => void;
+  onOpened: Props['onOpened'];
   actions: ReactNode;
 }) {
   const action = useAction();
@@ -263,7 +295,8 @@ function Shortcut({
     document.getElementById(id)?.focus();
     void action.run(async () => {
       try {
-        await api.startCreativeTool(tool.revision);
+        const result = await api.startCreativeTool(tool.revision);
+        if (result.last?.outcome === 'opened' || result.last?.outcome === 'closed') onOpened(tool.id);
       } finally {
         tools.reload();
       }
@@ -360,7 +393,16 @@ function Shortcut({
   );
 }
 
-export function CreativeTools({ tools, api, layout = 'list', onSaved, onRelocated, renderActions }: Props) {
+export function CreativeTools({
+  tools,
+  api,
+  layout = 'list',
+  onSaved,
+  onRelocated,
+  onOpened,
+  onRemoved,
+  renderActions,
+}: Props) {
   const [removing, setRemoving] = useState<CreativeTool>();
   const [returnTo, setReturnTo] = useState<string>();
 
@@ -412,6 +454,7 @@ export function CreativeTools({ tools, api, layout = 'list', onSaved, onRelocate
               api={api}
               tools={tools}
               remove={() => setRemoving(tool)}
+              onOpened={onOpened}
               actions={renderActions?.(tool)}
             />
           ))}
@@ -436,6 +479,7 @@ export function CreativeTools({ tools, api, layout = 'list', onSaved, onRelocate
           api={api}
           close={() => setRemoving(undefined)}
           removed={() => {
+            onRemoved(removing.id);
             const items = tools.data ?? [];
             const index = items.findIndex((item) => item.id === removing.id);
             const neighbor = items[index + 1] ?? items[index - 1];

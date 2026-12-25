@@ -1,6 +1,8 @@
-# The local game workbench
+# The local application workbench
 
-See [Creative tools](creative-tools.md) for installed desktop applications outside the game library.
+[Workspaces](workspaces.md) combine game installations and [desktop tools](creative-tools.md).
+The workbench projects these entries into a shared search and navigation surface. The host still
+resolves each typed reference through the corresponding game provider or reviewed tool registry.
 
 Players should be able to bring a new game to Launcher, describe a missing feature to their agent and
 share the resulting improvement. A second player should be able to use it without installing a compiler,

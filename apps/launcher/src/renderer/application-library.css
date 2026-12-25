@@ -1,0 +1,135 @@
+.launcher-top .brand {
+  padding: 0 9px 0 16px;
+  min-width: 0;
+  gap: 9px;
+}
+.brand > :first-child {
+  flex-shrink: 0;
+}
+.brand strong {
+  display: none;
+}
+@media (min-width: 1350px) {
+  .brand strong {
+    display: block;
+    font-size: 14px;
+  }
+}
+@media (max-width: 679px) {
+  .launcher-top .brand {
+    padding: 0 4px;
+    gap: 3px;
+  }
+  .brand > :first-child {
+    display: none;
+  }
+  .launcher-top {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+.app-groups {
+  display: grid;
+  gap: 28px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-groups #app-games {
+  font-size: 18px;
+  font-weight: 680;
+  margin-bottom: 14px;
+}
+.shelf-heading.app-heading {
+  gap: 14px;
+}
+.shelf-heading .app-add[data-slot='button'] {
+  color: var(--primary-foreground);
+  font-size: 13px;
+}
+.app-shortcuts {
+  margin: 6px 0 22px;
+}
+.app-shortcuts h2 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted-foreground);
+  padding: 7px 9px;
+  font-weight: 700;
+}
+.app-shortcuts .rail-game {
+  width: 100%;
+  text-align: start;
+}
+.app-shortcuts small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-shortcuts .rail-name {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.existing-apps.library-dialog {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-width: min(92vw, 36rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-wrap: anywhere;
+}
+.existing-options {
+  overflow: auto;
+  max-height: 50vh;
+  min-height: 3rem;
+}
+.existing-options label {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.existing-options small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.existing-options label:hover,
+.existing-options label:focus-within {
+  background: var(--muted);
+}
+.app-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -5px 0 14px;
+  color: var(--tint);
+}
+.app-jump button {
+  background: var(--soft);
+}
+.app-groups h2[tabindex] {
+  scroll-margin-block-start: 1.5rem;
+}
+@media (min-width: 1100px) {
+  .app-heading + .app-jump {
+    display: none;
+  }
+  .app-groups[data-mixed='true'] .tool-list[data-layout='list'] .tool-entry {
+    min-height: 72px;
+  }
+  .app-groups[data-mixed='true'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(22px, 3vw, 60px);
+  }
+  .app-groups[data-mixed='true'] #app-games {
+    height: 32px;
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+}

@@ -47,6 +47,7 @@ import {
   membershipOf,
   newWorkspace,
   readProfile,
+  rememberLaunch,
   visibleProfile,
   withMembership,
   withPin,
@@ -167,6 +168,23 @@ export function useWorkspaces(onSwitch: (nextId: string) => void) {
     },
     include(keys: WorkspaceKey[]) {
       updateActive((space) => withMembership(space, keys, true));
+    },
+    opened(key: WorkspaceKey) {
+      if (active.id !== 'all' && active.showRecent && active.rule !== 'games')
+        updateActive((space) => rememberLaunch(space, key));
+    },
+    forgetShortcut(id: string) {
+      const keep = (key: WorkspaceKey) => key !== `tool:${id}`;
+      save((current) => ({
+        ...current,
+        all: current.all.map((space) => ({
+          ...space,
+          pins: space.pins.filter(keep),
+          recent: space.recent.filter(keep),
+          included: space.included.filter(keep),
+          excluded: space.excluded.filter(keep),
+        })),
+      }));
     },
     togglePin(key: WorkspaceKey) {
       updateActive((space) => withPin(space, key, !space.pins.includes(key)));
@@ -403,7 +421,9 @@ function WorkspaceEditor({ state, editing }: { state: WorkspaceState; editing: W
     // An import can finish while the editor is open. Keep its item references.
     const latest = state.all.find((space) => space.id === draft.id) ?? draft;
     const next = { ...draft, name: draft.name.trim(), included: latest.included, excluded: latest.excluded };
-    next.pins = latest.pins.filter(membershipOf(next));
+    const includes = membershipOf(next);
+    next.pins = latest.pins.filter(includes);
+    next.recent = next.showRecent && next.rule !== 'games' ? latest.recent.filter(includes) : [];
     if (editing) {
       state.change({ all: state.all.map((space) => (space.id === editing.id ? next : space)) });
       state.manage();

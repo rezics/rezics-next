@@ -133,11 +133,13 @@ export function LibraryImport({
   api,
   back,
   done,
+  onImported,
   collection,
 }: {
   api: LibraryImportDesktopApi;
   collection?: ImportCollection;
   back: () => void;
+  onImported?: ((ids: string[]) => void) | undefined;
   done: () => void;
 }) {
   const action = useAction();
@@ -229,6 +231,7 @@ export function LibraryImport({
         preview.token,
         selected.map(({ id, name }) => ({ id, name })),
       );
+      onImported?.(results.flatMap((result) => ('instanceId' in result ? [result.instanceId] : [])));
       await collection?.include(
         results.flatMap((result) =>
           'instanceId' in result

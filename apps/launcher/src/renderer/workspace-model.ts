@@ -19,6 +19,7 @@ export type Workspace = {
   included: WorkspaceKey[];
   excluded: WorkspaceKey[];
   pins: WorkspaceKey[];
+  recent: WorkspaceKey[];
 };
 
 export type WorkspaceProfile = {
@@ -42,6 +43,7 @@ export function newWorkspace(id: string): Workspace {
     included: [],
     excluded: [],
     pins: [],
+    recent: [],
   };
 }
 
@@ -81,7 +83,13 @@ export function withMembership(space: Workspace, keys: WorkspaceKey[], member: b
     if (member !== matchesRule(space, key)) (member ? included : excluded).add(key);
   }
   const next = { ...space, included: [...included], excluded: [...excluded] };
-  return { ...next, pins: next.pins.filter(membershipOf(next)) };
+  const includes = membershipOf(next);
+  return { ...next, pins: next.pins.filter(includes), recent: next.recent.filter(includes) };
+}
+
+export function rememberLaunch(space: Workspace, key: WorkspaceKey): Workspace {
+  if (space.id === 'all' || space.rule === 'games' || !space.showRecent || !membershipOf(space)(key)) return space;
+  return { ...space, recent: [key, ...space.recent.filter((item) => item !== key)].slice(0, 6) };
 }
 
 export function withPin(space: Workspace, key: WorkspaceKey, pinned: boolean): Workspace {
@@ -143,8 +151,11 @@ export function readProfile(value: unknown): WorkspaceProfile {
       included,
       excluded: fixed ? [] : itemKeys(raw.excluded).filter((key) => !members.has(key)),
       pins: [],
+      recent: [],
     };
-    space.pins = itemKeys(raw.pins).filter(membershipOf(space));
+    const includes = membershipOf(space);
+    space.pins = itemKeys(raw.pins).filter(includes);
+    if (space.showRecent && !fixed) space.recent = itemKeys(raw.recent).filter(includes).slice(0, 6);
     all.push(space);
   }
   if (!all.length) return defaults;

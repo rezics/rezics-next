@@ -6,7 +6,7 @@ it separately. If you have two installations with the same name, compare their p
 
 Search the current workspace by name or path. The [command palette](command-palette.md) also finds tools
 in other workspaces. Both the list and grid show the same shortcuts. Use the tool’s **More options** menu
-to pin it, change its [workspace membership](library.md), check the last start attempt or locate the executable.
+to pin it, change its [workspace membership](workspaces.md), check the last start attempt or locate the executable.
 **Remove shortcut** removes it from every workspace and leaves the installation intact.
 
 Use a Windows executable or a Linux ELF executable, including an executable AppImage.
