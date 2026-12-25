@@ -4,22 +4,28 @@ import { realmAwareContentAccess } from './content-access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { createZoneFollowTargetAdapter, type NativeFollowTargetAdapter } from '../library/domain.ts';
 import { requireLibraryPresentation } from '../library/domain-binding.ts';
+import type { Actor } from '../request/access.ts';
 import { pickZoneName, requireZoneResourceRuntime } from '../zones/resource-application.ts';
 import { createResourceReader, type ResourceReader } from './reader.ts';
 
 type Dependencies = ContentReadDependencies & Readonly<{ routeKey: Uint8Array }>;
 
-/** The same published Zone and final revision check serve Follow and membership. */
+/** Direct links also admit private Zones readable by this actor. Follow and membership require publication. */
+export async function readResourceZone(deps: Dependencies, actor: Actor, id: string, deadline: number) {
+  try {
+    const { zone } = await requireZoneResourceRuntime(deps).reads.metadata(actor, id, deadline);
+    const label = pickZoneName(zone, zone.primaryLanguage ?? '').text;
+    return { id: zone.id, revision: zone.revision, visibility: zone.visibility, label };
+  } catch (error) {
+    if (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) return null;
+    throw error;
+  }
+}
+
 export function createResourceZoneTarget(deps: Dependencies): NativeFollowTargetAdapter {
   return createZoneFollowTargetAdapter(async (actor, id, deadline) => {
-    try {
-      const { zone } = await requireZoneResourceRuntime(deps).reads.metadata(actor, id, deadline);
-      const label = pickZoneName(zone, zone.primaryLanguage ?? '').text;
-      return label ? { id: zone.id, revision: zone.revision, visibility: zone.visibility, label } : null;
-    } catch (error) {
-      if (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) return null;
-      throw error;
-    }
+    const zone = await readResourceZone(deps, actor, id, deadline);
+    return zone?.label ? zone : null;
   });
 }
 

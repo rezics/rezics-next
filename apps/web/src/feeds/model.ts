@@ -111,6 +111,10 @@ export function preset(id: SourceKind): FeedDefinition {
   };
 }
 
+export function feedLimitReached(settings: SidebarSettings) {
+  return (settings.feeds?.length ?? 0) + (settings.feedMixes?.length ?? 0) + (settings.topicFeeds?.length ?? 0) >= 32;
+}
+
 export function feedsFor(settings: SidebarSettings): FeedDefinition[] {
   const saved = settings.feeds ?? [];
   return [

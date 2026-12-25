@@ -287,6 +287,24 @@ export function SideNav({
       {feeds.map((feed) => (
         <FeedSection key={feed.id} feed={feed} context={context} />
       ))}
+      {ready &&
+        settings.topicFeeds
+          ?.filter((feed) => feed.pinned)
+          .map((feed) => {
+            const path = feedPath(feed.id);
+            return (
+              <ShellPathLink
+                key={feed.id}
+                path={path}
+                href={'/' + context.locale + path}
+                className={shellNavigationLinkClass}
+                aria-current={navigationPathMatches(context, path, 'exact') ? 'page' : undefined}
+              >
+                <Rss aria-hidden className="size-4 shrink-0" />
+                <bdi className="min-w-0 wrap-anywhere">{feed.title}</bdi>
+              </ShellPathLink>
+            );
+          })}
       {mixes?.map((mix) => (
         <ShellPathLink
           key={mix.id}

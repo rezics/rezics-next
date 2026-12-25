@@ -35,7 +35,11 @@ type ZoneRouteClient = {
     $readPage: {
       post(
         body: ZonePageRequest,
-        options?: { query?: ZonePageQuery; headers?: { authorization?: string; [header: string]: string | undefined } },
+        options?: {
+          fetch?: { signal: AbortSignal };
+          query?: ZonePageQuery;
+          headers?: { authorization?: string; [header: string]: string | undefined };
+        },
       ): Promise<{
         status: number;
         data: ZonePageResponse | ZonePageReadProgress | null;
@@ -101,7 +105,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function validTarget(value: unknown): value is ZonePageRequest['target'] {
   if (!isRecord(value)) return false;
   const keys = Object.keys(value);
-  if (keys.length === 1 && keys[0] === 'route' && typeof value.route === 'string') return value.route.length <= 255;
+  if (keys.length === 1 && keys[0] === 'route' && typeof value.route === 'string')
+    return zoneConfiguredRoute(value.route) === value.route;
   if (
     (keys.length === 1 || keys.length === 2) &&
     keys.includes('subject') &&
@@ -193,6 +198,7 @@ export async function readZonePage(
     authorization?: string;
     kernelSession?: string;
     session?: boolean;
+    signal?: AbortSignal;
   } = {},
 ): Promise<ZonePageOutcome> {
   const zone = (client as unknown as ZoneRouteClient).zones({ id });
@@ -210,9 +216,11 @@ export async function readZonePage(
       };
       const headers = zoneKernelHeaders(binding);
       const call: {
+        fetch?: { signal: AbortSignal };
         query?: ZonePageQuery;
         headers?: NonNullable<ReturnType<typeof zoneKernelHeaders>>;
       } = {};
+      if (options.signal) call.fetch = { signal: options.signal };
       if (cursor !== undefined) call.query = { cursor };
       if (headers !== undefined) call.headers = headers;
       result = await zone.$readPage.post(request, call);
@@ -228,10 +236,9 @@ export async function readZonePage(
       const received = receiveZonePage(result.data);
       if (!received || received.zone.id !== id) return { kind: 'error', ...windowState };
       if (
-        request.selection &&
-        (!('route' in request.target) ||
-          received.template.scope !== 'route' ||
-          received.template.key !== request.target.route)
+        'route' in request.target
+          ? received.template.scope !== 'route' || (received.alias ?? received.template.key) !== request.target.route
+          : request.selection || received.alias !== undefined
       )
         return { kind: 'error', ...windowState };
       return {

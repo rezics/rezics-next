@@ -102,8 +102,8 @@ export function staticZone(label: string, home: string, about: string): ZoneStar
   configuration.scope = [];
   configuration.labels = { ...configuration.labels, en: label, 'zh-Hant': label, ja: label };
   configuration.pages = [
-    { route: '', document: staticPage(home) },
-    { route: 'about', document: staticPage(about) },
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: staticPage(home) },
+    { id: '69f3b2aa-27f3-4732-bc46-966f5b3eb223', route: 'about', document: staticPage(about) },
   ];
   return configuration;
 }

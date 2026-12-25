@@ -1,21 +1,15 @@
-import { systemCommunityClock } from './ambient.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Actor, AccessClient } from '../request/access.ts';
 import { GrantDeniedError } from '../access/resource-access-errors.ts';
-import {
-  handleHolder,
-  normalizeHandle,
-  readOrganizationRole,
-  authorizeResource as resourceAuthorization,
-} from './domain-ports.ts';
+import { normalizeHandle, authorizeResource as resourceAuthorization } from './domain-ports.ts';
 import {
   authoritativeTimeValue,
   principalCommandIdentity,
   runCommand,
   type AuthoritativeTime,
 } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
 import { derivedId, newId, partitionOf, routeOf } from '../route/route.ts';
 import {
   RealmConflictError,
@@ -24,7 +18,7 @@ import {
   type RealmDependencies,
   type RealmContext,
 } from './realm.ts';
-import { readRealmSettingsHead } from './realm-read.ts';
+import { readRealm, readRealmSettingsHead } from './realm-read.ts';
 import { realmGovernanceAuthorization } from './realm-governance.ts';
 import { bindRealmDiscoveryCommand } from './discovery-source.ts';
 import readAddress from './realm-address-read.sql';
@@ -118,26 +112,35 @@ function affected(value: unknown): boolean {
   return Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined;
 }
 
-async function verifyHandleHolder(dependencies: RealmDependencies, actor: Actor, address: string): Promise<void> {
-  const claimant = account(actor).accountId;
-  const holder = await withConnection(dependencies.pool, (client) => handleHolder(client, address));
-  if (!holder || holder.accountId === claimant) return;
-  const holderRoute = routeOf(holder.accountId);
-  const at = (dependencies.clock ?? systemCommunityClock)();
-  if (!Number.isFinite(at.getTime())) throw new RealmInputError();
-  const role =
-    holderRoute === null
-      ? null
-      : await readOrganizationRole(dependencies.pool, holderRoute, holder.accountId, claimant, at);
-  if (role !== 'owner') throw new GrantDeniedError();
+/** Point-resolve an active address. Permission for the Realm remains the caller's responsibility. */
+export function readRealmAddress(client: AccessClient, address: string): Promise<AddressRow | null> {
+  return activeClaim(client, normalizeAddress(address));
 }
 
-/** Point-resolve an active address. Permission for the Realm remains the caller's responsibility. */
-export async function readRealmAddress(client: AccessClient, address: string): Promise<AddressRow | null> {
-  const normalized = normalizeAddress(address);
-  const row = await readAddress.run(client, { route: addressRoute(normalized), address: normalized });
-  if (!row) return null;
-  return { realmId: row.realmId, state: row.state };
+async function activeClaim(client: AccessClient, address: string): Promise<AddressRow | null> {
+  const row = await readAddress.run(client, { route: addressRoute(address), address });
+  return row ? { realmId: row.realmId, state: row.state } : null;
+}
+
+/** Release the claim checkout before the final authorized Realm read. A rename can leave a stale claim. */
+export async function resolveRealmAddress(
+  dependencies: RealmDependencies,
+  actor: Actor,
+  address: string,
+  deadline: number,
+): Promise<RealmView | null> {
+  let normalized: string;
+  try {
+    normalized = normalizeHandle(address);
+  } catch {
+    return null;
+  }
+  const claim = await withBoundedReadConnection(dependencies.pool, deadline, (client) =>
+    activeClaim(client, normalized),
+  );
+  if (!claim) return null;
+  const realm = await readRealm(dependencies, actor, claim.realmId, { deadline });
+  return realm?.address === normalized ? realm : null;
 }
 
 /** Batch-check active address anchors before the final Realm home read. */
@@ -180,8 +183,6 @@ export async function claimRealmAddress(
     targetRoute,
     context,
   };
-
-  await verifyHandleHolder(dependencies, actor, address);
 
   const pendingBody = {
     realmId: input.realmId,

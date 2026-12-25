@@ -45,6 +45,10 @@ export { validateComposition } from './validate.ts';
 export {
   DEFAULT_ZONE_HEADER_MODE,
   MAX_ZONE_PAGES,
+  MAX_ZONE_PAGE_ALIASES,
+  ZONE_PAGE_ID_PATTERN,
+  ZONE_ROUTE_MAX_LENGTH,
+  ZONE_ROUTE_PATTERN,
   MAX_ZONE_SCOPE,
   MAX_ZONE_INTRODUCTION_LENGTH,
   MAX_ZONE_DIRECTORY_SECTIONS,
@@ -52,12 +56,15 @@ export {
   ZONE_IMAGE_PURPOSES,
   isZoneHeaderMode,
   isZoneImagePurpose,
+  isZoneRoute,
+  zonePageIndex,
   validateZoneStarter,
   validateZoneConfiguration,
   type ZoneConfiguration,
   type ZoneHeaderMode,
   type ZoneImage,
   type ZoneImagePurpose,
+  type ZonePage,
   type ZoneStarter,
 } from './zone.ts';
 export { UI_LOCALES, pickZoneName, zonePrimaryLanguage, type ZoneLanguage } from './zone-language.ts';

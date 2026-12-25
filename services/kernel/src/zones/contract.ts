@@ -7,8 +7,10 @@ import {
   MAX_ZONE_SCOPE,
   MAX_ZONE_DIRECTORY_SECTIONS,
   MAX_ZONE_INTRODUCTION_LENGTH,
-  PROFILE_ROUTE_MAX_LENGTH,
-  PROFILE_ROUTE_PATTERN,
+  MAX_ZONE_PAGE_ALIASES,
+  ZONE_PAGE_ID_PATTERN,
+  ZONE_ROUTE_MAX_LENGTH,
+  ZONE_ROUTE_PATTERN,
   UI_LOCALES,
   VIEWS,
   ZONE_HEADER_MODES,
@@ -80,15 +82,12 @@ function introductionsSchema() {
   );
 }
 
-// Zone paths use the same lowercase relative segments as composition profile routes.
-function zoneRoutePattern() {
-  return memoizedValue(zoneRoutePattern, () => `^${PROFILE_ROUTE_PATTERN.slice(2)}`);
-}
 function zoneRouteSchema() {
   return memoizedValue(zoneRouteSchema, () =>
-    t.String({ maxLength: PROFILE_ROUTE_MAX_LENGTH - 1, pattern: zoneRoutePattern() }),
+    t.String({ maxLength: ZONE_ROUTE_MAX_LENGTH, pattern: ZONE_ROUTE_PATTERN }),
   );
 }
+const aliasSchema = t.String({ minLength: 1, maxLength: ZONE_ROUTE_MAX_LENGTH, pattern: ZONE_ROUTE_PATTERN });
 const routedUuidPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\\s\\S])';
 const routedUuidSchema = t.String({ minLength: 36, maxLength: 36, pattern: routedUuidPattern });
 const visibilitySchema = t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]);
@@ -211,6 +210,7 @@ export function ZonePageResponseSchema() {
   return memoizedValue(ZonePageResponseSchema, () =>
     extendPageResponseSchema({
       zone: ZonePublicSchema(),
+      alias: t.Optional(aliasSchema),
       classifications: t.Optional(
         t.Array(t.Object({ ...bookFilter, label: t.String({ minLength: 1 }) }, closed), {
           maxItems: BOOK_CLASSIFICATION_LIMIT,
@@ -249,10 +249,21 @@ function zoneStarterSchema() {
           avatarMediaId: t.Optional(routedUuidSchema),
           headerArtworkMediaId: t.Optional(routedUuidSchema),
           introductions: t.Optional(introductionsSchema()),
-          pages: t.Array(t.Object({ route: zoneRouteSchema(), document: compositionDocumentSchema }, closed), {
-            minItems: 1,
-            maxItems: MAX_ZONE_PAGES,
-          }),
+          pages: t.Array(
+            t.Object(
+              {
+                id: t.String({ pattern: ZONE_PAGE_ID_PATTERN }),
+                route: zoneRouteSchema(),
+                aliases: t.Optional(t.Array(aliasSchema, { maxItems: MAX_ZONE_PAGE_ALIASES, uniqueItems: true })),
+                document: compositionDocumentSchema,
+              },
+              closed,
+            ),
+            {
+              minItems: 1,
+              maxItems: MAX_ZONE_PAGES,
+            },
+          ),
           scope: t.Array(t.String(), { maxItems: MAX_ZONE_SCOPE }),
         },
         closed,

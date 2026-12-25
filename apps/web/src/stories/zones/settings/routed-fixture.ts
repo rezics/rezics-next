@@ -1,4 +1,10 @@
-import { planReads, platformRegistry, type CompositionDocument, type ZoneConfiguration } from '@rezics/composition';
+import {
+  planReads,
+  platformRegistry,
+  zonePageIndex,
+  type CompositionDocument,
+  type ZoneConfiguration,
+} from '@rezics/composition';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { configurationErrors } from '../../../features/zones/editor/model';
@@ -69,6 +75,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
     return page;
   }
 
+  const recordings = new Map<string, ZonePageResponse>();
   let starting: Promise<SavedConfiguration> | undefined;
   async function start(request: Request): Promise<SavedConfiguration> {
     const home = await readOriginal(request, '');
@@ -76,7 +83,9 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
     const pages = await Promise.all(
       routes.map(async (route) => {
         const page = route ? await readOriginal(request, route) : home;
-        return { route, document: page.document as CompositionDocument };
+        const id = crypto.randomUUID();
+        recordings.set(id, page);
+        return { id, route, document: page.document as CompositionDocument };
       }),
     );
     const { labels, primaryLanguage, headerMode, avatar, headerArtwork } = home.zone;
@@ -172,11 +181,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       if (pathname === readPath && method === 'POST') {
         const { target } = (await request.clone().json()) as { target?: { route?: string } };
         const privateSite = saved ? saved.zone.visibility === 'private' : fixture.privateSite;
-        if (
-          !owner &&
-          (privateSite || (fixture.guestUnavailable !== undefined && target?.route === fixture.guestUnavailable))
-        )
-          return problem(404, 'not_found');
+        if (!owner && privateSite) return problem(404, 'not_found');
         if (typeof target?.route !== 'string') {
           const result = await previous(input, init);
           if (!saved || !changed || !result.ok) return result;
@@ -184,21 +189,29 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
             return problem(404, 'not_found');
           return Response.json({ ...(await result.json()), zone: saved.zone });
         }
-        const originalResponse = await recordedRead(request, target.route);
+        const pages = saved?.configuration.pages;
+        const page = pages?.[zonePageIndex(pages, target.route)];
+        const recorded = page && recordings.get(page.id);
+        if (!owner && fixture.guestUnavailable === (recorded?.template.key ?? target.route))
+          return problem(404, 'not_found');
         if (saved && !changed && fixture.advanceBeforePreview) {
           saved.zone = { ...saved.zone, revision: (BigInt(saved.zone.revision) + 1n).toString() };
           changed = true;
         }
-        if (!saved || !changed) return originalResponse;
-        const page = saved.configuration.pages.find(({ route }) => route === target.route);
+        if (!saved || !changed) return recordedRead(request, target.route);
         if (!page) return problem(404, 'not_found');
-        const original: ZonePageResponse | undefined = originalResponse.ok ? await originalResponse.json() : undefined;
+        let original = recorded;
+        if (!original && fixture.created) {
+          const response = await recordedRead(request, target.route);
+          if (response.ok) original = await response.json();
+        }
         const sameSources =
           JSON.stringify(saved.configuration.scope) === JSON.stringify(initialScope) && !saved.mounts.length;
         return Response.json({
           zone: saved.zone,
           profile: original?.profile ?? 'storybook:zone-settings',
           template: { scope: 'route', key: page.route },
+          ...(page.route === target.route ? {} : { alias: target.route }),
           document: page.document,
           reads: sameSources ? carriedReads(original, page) : {},
         });

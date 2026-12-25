@@ -2083,7 +2083,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     const document = originalListDocument(job.filter, job.type);
     const configuration = structuredClone(bookZone) as ZoneStarter;
     expect(configuration.scope).toContain('book/all');
-    configuration.pages = [{ route: '', document }];
+    configuration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document }];
     await enableZoneSources();
     const created = status(
       await population.request(

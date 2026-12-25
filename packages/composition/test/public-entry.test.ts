@@ -18,7 +18,13 @@ const page = (content: CompositionDocument['content']): CompositionDocument => (
 const labels = Object.fromEntries(UI_LOCALES.map((locale) => [locale, `Books (${locale})`]));
 const starter = {
   labels,
-  pages: [{ route: '', document: page([{ type: 'Heading', props: { id: 'home', text: 'Books', level: 2 } }]) }],
+  pages: [
+    {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+      route: '',
+      document: page([{ type: 'Heading', props: { id: 'home', text: 'Books', level: 2 } }]),
+    },
+  ],
   scope: ['books/fiction'],
 };
 const books = (limit: number) =>

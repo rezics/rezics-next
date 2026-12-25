@@ -1,4 +1,4 @@
-import { isSidebarSettings } from '@rezics/client';
+import { SESSION_HEADER, isSidebarSettings } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
@@ -8,6 +8,8 @@ import { libraryListQuery, readLibraryResult, StaleCursorError } from '../librar
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { validZoneCursor, zoneConfiguredRoute } from '../zones/visit';
+import { interestKey, type TopicPage } from './topics';
 import type { FeedDefinition, FeedPage } from './model';
 
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
@@ -113,4 +115,47 @@ export const feedCollections = createServerFn({ method: 'POST' })
         ),
       })),
     };
+  });
+
+const nodeId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{1,64}$/));
+const topicRequest = v.strictObject({
+  subject,
+  locale,
+  revision: v.exactOptional(v.pipe(v.string(), v.regex(/^[1-9][0-9]*$/))),
+  cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4864))),
+  terms: v.pipe(
+    v.array(
+      v.strictObject({
+        property: v.picklist(['schema:keywords', 'schema:genre']),
+        scheme: subject,
+        concept: subject,
+      }),
+    ),
+    v.minLength(1),
+    v.maxLength(2),
+    v.check((terms) => new Set(terms.map(interestKey)).size === terms.length),
+  ),
+  zone: v.exactOptional(
+    v.strictObject({
+      id: subject,
+      route: v.pipe(
+        v.string(),
+        v.check((route) => zoneConfiguredRoute(route) === route),
+      ),
+      node: nodeId,
+      group: v.exactOptional(nodeId),
+    }),
+  ),
+});
+
+export const loadTopic = createServerFn({ method: 'POST' })
+  .validator(v.parser(topicRequest))
+  .handler(async ({ data }): Promise<TopicPage> => {
+    if ((data.zone && data.cursor && !validZoneCursor(data.cursor)) || (!data.zone && data.revision))
+      return { state: 'unavailable' };
+    const reader = await context(data).catch(() => null);
+    if (!reader) return { state: 'denied' };
+    const { readTopic } = await import('./topic-read');
+    const kernelSession = getRequest().headers.get(SESSION_HEADER);
+    return readTopic({ ...reader, ...(kernelSession ? { kernelSession } : {}) }, data, data.cursor, data.revision);
   });

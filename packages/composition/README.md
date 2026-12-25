@@ -40,17 +40,26 @@ Zone. A starter file lives at
     "fr": "Books",
     "es": "Books"
   },
-  "pages": [{ "route": "", "document": { "root": { "props": {} }, "content": [] } }],
+  "pages": [
+    {
+      "id": "9ba29021-f190-4f7f-8e75-1d03ff47234d",
+      "route": "",
+      "aliases": ["start"],
+      "document": { "root": { "props": {} }, "content": [] }
+    }
+  ],
   "scope": ["books/fiction"]
 }
 ```
 
 Labels have exactly the eight UI locale keys (`en`, `zh-Hant`, `zh-Hans`, `ja`, `ko`, `de`,
 `fr` and `es`). Each label is non-empty safe plain text of at most 80 characters. A starter
-has at most 16 pages; each page has a unique, strictly increasing relative route and a
-composition document. The empty route identifies the Zone home page and is required. A route
-is at most 255 characters and contains lowercase path segments made from letters, digits and
-single hyphens. The scope contains at most 16 distinct saved-filter IDs defined by the same
+has at most 16 pages, sorted by primary route. Each page has a stable Zone-local UUID v4,
+a composition document, one primary route and up to 16 nonempty aliases. All paths are unique
+in the Zone. The required home page has the empty primary route. `isZoneRoute` checks the
+relative path syntax and `zonePageIndex` finds an exact route or alias. See
+[Zone paths](../../docs/zones.md#page-paths) for the reader and owner rules.
+The scope contains at most 16 distinct saved-filter IDs defined by the same
 definition release. `validateZoneStarter` checks this envelope and validates each page with
 `validateComposition`.
 

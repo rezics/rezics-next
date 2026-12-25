@@ -15,6 +15,45 @@ A sidebar pin and a Home tab are independent. A source feed opens its existing t
 Sources directory. A named Home feed uses the same authorized stream as its parent, with its own
 preferences. Open **Feeds** to find saved feeds outside the tab strip.
 
+### Book interests and topic feeds
+
+Signed-in readers can **Choose book interests** in Books, Feeds or a configured Book Zone.
+Books and Feeds offer a Concept picker. Choose the scheme when several are available and add
+the Concept as a tag or genre. A Zone offers the terms disclosed for its current list.
+The account keeps up to 16 explicit choices, newest first. Changes affect suggestions across
+these surfaces. Editing interests leaves saved feeds intact. There is no click history or
+learning input to this selection.
+
+**Books for you** tries two interests separately and together, or one when only one applies.
+**Other interests** moves to the next pair. [The planner](../apps/web/src/feeds/topics.ts)
+takes up to five works from each first page, skips exhausted empty results and groups
+substantially overlapping previews under a choice of topics. Select a topic to change
+its covers, full list link and save action together. A failed query retains a recovery
+state. A sparse page with a continuation remains reachable.
+
+- Books queries the current Search catalogue for `schema:Book` and the exact Concept predicates.
+  Each result set keeps its source order. **See all** opens the same condition in Search.
+- A [Zone](../apps/web/src/zones/book-interests.tsx) offers suggestions after one admitted
+  Book list on the unfiltered first page. Prefer the list with the most recently selected
+  matching interest. Page order breaks ties. Only a paged list or a preview with a confirmed
+  continuation qualifies. The current classification menu supplies the matching identities
+  and names. A reader can also save one or two filters directly from a filtered list without
+  changing their account-wide interests.
+- [The reader](../apps/web/src/feeds/topic-read.ts) reopens the configured Zone, route, list
+  and tab with those filters. It checks the admitted plan and page before displaying works.
+  A suggestion also checks the host Zone revision. A saved feed follows the current revision.
+  When the saved route is now an alias, the Zone must still admit that spelling. Links use
+  the returned primary route. A missing list, failed refinement or loss of access never
+  triggers a Global lookup.
+
+**Save as new feed** keeps the live query and a private title. Choose a Home tab and a sidebar
+pin independently. Reopening a feed reads current books and paginates in source order.
+**Edit feed** can rename, pin or delete it even when the source fails. A deleted feed loses
+its tab and pin. Account preferences keep the selected identifiers and short display labels.
+The source sees only the requested conditions, never the feed title, the private feed ID or
+the rest of the interest list. The topic feed URL carries only its ID. Opening or sharing
+the full list uses an ordinary Search or Zone URL containing the chosen filters.
+
 ### Give a direction
 
 Open **Tune feed** on Home or a personal timeline. From a Home item's menu, **See less like this**
@@ -124,7 +163,7 @@ A missing or inaccessible Collection never widens that selection to everyone the
 
 The [definition](../apps/web/src/feeds/model.ts) stores selectors and a pin. The private
 [account preferences](../services/kernel/src/access/README.md#viewer-preferences) store up to 32
-source feeds, edited presets and named Home variants together. The compare-and-save operation preserves concurrent sidebar
+source feeds, edited presets, named Home variants and Book topic feeds together. The compare-and-save operation preserves concurrent sidebar
 edits and unrelated account preferences. Personal feed URLs contain only the preset name or a private
 feed UUID and an optional `?view=sources`. An address selects a definition from the current viewer's
 own settings. Activity uses the shared Continuous scrolling or Pagination preference. Changing it in

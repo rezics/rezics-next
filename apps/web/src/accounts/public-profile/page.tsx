@@ -57,10 +57,10 @@ export function PublicProfilePage({
       })
     : { peers: [], links: [] };
   const profileReport =
-    handle && publicProfile?.reportProfileVersion && props.verification ? (
+    handle && publicProfile ? (
       <ResourceMoreActions
         target={{ kind: 'account', id: publicProfile.id }}
-        profileVersion={publicProfile.reportProfileVersion}
+        {...(publicProfile.reportProfileVersion ? { profileVersion: publicProfile.reportProfileVersion } : {})}
         canonicalHref={accountHref(props.locale, handle)}
         verification={props.verification}
         labels={{

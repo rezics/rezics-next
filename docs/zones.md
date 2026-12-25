@@ -164,7 +164,8 @@ filtering and original schemas. No public request switch or Source option select
 
 ### Hero statistics
 
-A configured page is an authored document with one relative route. It may contain several lists.
+A configured page has a stable ID, an authored document, a primary relative route and optional aliases.
+It may contain several lists. Each disclosed page appears once in navigation under its primary route.
 A Subject can appear in many lists, have multiple views and belong to more than one Zone. Neither
 the number of navigation links nor the number of URLs measures how much content a Zone offers.
 The management interface can count disclosed configured routes. The reader has no universal page total.
@@ -260,10 +261,23 @@ Decision: A served Zone read retires in-flight continuation through the existing
 revision or target changes; it does not keep another visit's cursor.
 Decision: Typed Zone page receiving withholds owner, mount and configuration keys from read bodies; subject
 `collections` and sourced `sources` reads stay, because those names are catalogue slots rather than Zone metadata.
-Configured routes are decoded once, relative, case-sensitive and canonical: no leading/trailing slash,
-empty segment, dot segment, query, fragment, encoded slash, backslash or URL. The empty string means home.
-Reserve the entire first segment `subjects`, including `subjects` itself, before page lookup. A configured
-page cannot shadow it. Unknown configured pages return 404; they do not fall back to the generic template.
+
+### Page paths
+
+A Zone owns its page paths in the saved configuration. Each page has a lowercase UUID v4 local to
+that Zone. Use the pair of Zone ID and page ID to refer to the same page through a rename. New pages
+get new IDs, including when a removed page's path is reused. External namespaces may name this pair.
+Resolving it requires a currently readable Zone and a disclosed page, and yields the current primary route.
+The ordinary page read still checks all applicable sources.
+
+Primary routes and aliases are unique across the Zone. Match the whole decoded path once. For example,
+`guide/start` can exist without `guide`. Assigning or removing `guide` has no effect on that page. Each
+path has at most 255 characters, with lowercase ASCII letters, digits and single internal hyphens in
+each slash-separated segment. Leading or trailing slashes, empty segments, dots, queries, fragments,
+encoded slashes, backslashes and URLs are invalid. The empty primary route is required for home. Up to
+16 other nonempty paths can open any one page, including home. The first segment `subjects` is reserved
+for subject views. Unknown paths return 404. Withholding a page conceals every path to it. Withholding
+an individual alias conceals just that path.
 
 Owner browser paths use the same locale prefixes: `/my/zones` is the authenticated owner workspace,
 `/my/zones/new` creates a private site from an explicitly selected inert starter, and
@@ -313,8 +327,11 @@ The form does not promise that creating the resource makes those reads available
 The configuration editor connects route selection, the common composition editor, labels and appearance,
 released saved-scope selection and currently readable common Collection mounts in one workspace. Local
 unsaved edits are distinct from the saved configuration. Compare the current draft to the saved pages
-by path at editing and save time. A rename removes one address and adds another. Mark changed documents
-at unchanged addresses separately. Save submits the full configuration and mounts
+by page ID at editing and save time. Under Page paths, changing the main path keeps its previous saved
+value as another path. Owners can add and remove paths or make another path primary. Removing a path
+leaves the page and its other paths in place. Save updates exact local section and link-grid references
+to a renamed primary or a removed alias. A saved page links to the namespace manager for names outside
+this Zone. Save submits the full configuration and mounts
 through Configure with the current quoted revision and an idempotency key. A confirmed save advances the
 editor's revision; a precondition failure preserves local edits while the editor loads the current head
 for reconciliation. Compare the draft to that newer head before the owner decides whether to keep it.
@@ -378,8 +395,8 @@ Decision: Zone purge and resource-commands take ACCOUNT_ROLE_BITS from the Histo
 The implementation adds code-first TypeBox/Elysia request and response declarations in
 `services/kernel/src/zones/http.ts`. These TypeScript shapes specify that ABI; emit OpenAPI from those
 route declarations, never a handwritten schema. Every object below is closed; string aliases carry the
-existing validators, not coercion. UUIDs are canonical lowercase routed IDs, revisions decimal strings,
-instants RFC 3339 UTC with milliseconds. `View`, `CompositionDocument`, `ZoneConfiguration` and `APPEARANCE`
+existing validators. The UUID type below represents lowercase routed IDs. Revisions are decimal strings and
+instants use RFC 3339 UTC with milliseconds. `View`, `CompositionDocument`, `ZoneConfiguration` and `APPEARANCE`
 are imported from `@rezics/composition`. No alternative composition format is admitted.
 
 ```ts
@@ -430,7 +447,7 @@ type CommonPage = {
   subject?: UUID;
   views?: View[];
 };
-type ZonePageResponse = CommonPage & { zone: ZonePublic };
+type ZonePageResponse = CommonPage & { zone: ZonePublic; alias?: string };
 type ZoneList = { zones: ZoneOwned[]; next: string | null };
 type PublishZone = { visibility: Visibility };
 type Takedown = { pointers: string[] };
@@ -559,6 +576,11 @@ configure grants do not imply publish, delete, restore or rights in mounted data
 private Zone read or create to anonymous users. Ordinary Global Context grants control create admission;
 this scope does not change registration defaults or auto-enable create for every account.
 
+Attaching a primary Path name such as `z/night-train` affects links to every authored page of the Zone.
+It requires the current `semantic.zone.owner` role and `zone:configure` on the active Zone. The Zone must
+still allow writes and have a live owner account. A delegated editor with only configuration rights cannot
+claim the name. The name grants no access to the Zone or its sources.
+
 `private` is read only with a current resource grant. `unlisted` and `public` permit anonymous direct read
 under the existing public resource eligibility formula. Only `public` is eligible for discovery/sitemaps;
 unlisted direct links remain readable. A suspended valid bearer is refused with 403 `account_suspended` even if the same URL is anonymously readable. Missing, invalid or revoked credentials return 401 where required; they never silently downgrade to anonymous.
@@ -575,7 +597,7 @@ witnesses 409 `stale_cursor`. The source list routes bind viewer and Zone revisi
 query contract's witnesses, and never expose raw Collection/source cursors. Cursors are not Access grants;
 every resumed page checks the current Zone, actor and source authority before returning any row.
 
-Validate with `validateZoneStarter(platformRegistry, configuration, {filters})` using the active definition
+Validate with `validateZoneConfiguration(platformRegistry, configuration, {filters})` using the active definition
 release's saved-filter IDs; retain that release digest with the configuration. A later release must not
 silently retarget saved IDs: a missing/incompatible scope is unavailable until an owner republishes against
 a compatible release. Reuse the closed sorted page/home and scope envelopes: at most 16 pages and 16
@@ -601,7 +623,7 @@ name the new Zone. The command checks Global creation authority and locks the so
 partition. It requires current Zone read authority, an active source owner account and the ordinary owner
 role on the source. The source must be active and readable, with neither a write fence nor a pending purge.
 
-The copied layout consists of the current page routes and documents using Stack, Section, Columns, Heading,
+The copied layout keeps the Zone-local page IDs, paths and documents using Stack, Section, Columns, Heading,
 Text and Slot, plus a disclosed header mode if present. A withheld part of a page or any other component
 makes the layout ineligible. Copies start at revision 1 with a fresh ID, private visibility, empty scope
 and mounts, and ordinary creator grants. Names come from the submitted fields. Introductions, presentation
@@ -713,8 +735,8 @@ Show the saved name and visibility above the draft. Provide direct keyboard jump
 sources, save and visibility controls, and saved preview. Images and header settings open together under Pages.
 Keep deletion and its consequences at the end, with Restore directly available after deletion.
 
-The page edits one primary name with optional translations, up to 16 sorted relative routes including the required empty
-home route, and each document through the common registry-derived Puck composition editor. Page appearance
+The editor supports a primary name with optional translations, up to 16 pages sorted by primary route
+including home, and each document through the common registry-derived Puck composition editor. Page appearance
 uses the common root tokens. Navigation follows the sorted, currently disclosed configured routes. The reader
 groups descendants under their shallowest admitted configured parent into a second level, without inventing
 missing parents, and opens the active branch. This is not yet a separate editable navigation tree, taxonomy
@@ -759,7 +781,9 @@ execution remains subject to the existing exposure boundary above.
 
 `readPage` wraps the existing presentation result at the top level with `zone`, preserving `profile`,
 `template`, `document`, `reads`, optional `subject` and `views`. It adds no page-specific data API. Configured
-pages select `{scope:'route',key:relativeRoute}`; `profile` is the active common presentation digest captured
+pages select `{scope:'route',key:primaryRoute}`. An alias request also returns its exact requested spelling
+in `alias`. Metadata and navigation contain only primary paths. Page links and continuations use the primary
+route. The `profile` field is the active common presentation digest captured
 for that read. Subject targets first prove current Zone membership and subject readability, then resolve
 the existing active type/base/generic profile and view. Membership is the deduplicated union of readable
 saved scopes and readable mounted Collection members, never a promise that a related subject is eligible.
@@ -945,7 +969,7 @@ The committed access.erasure barrier makes private Zone payload eligible immedia
 
 Takedown withholds only the least necessary original at structurally interpreted RFC 6901 pointers. Covered originals survive ordinary expiry, early privacy and account cleanup, with version-specific array reversal locators retained. Editing rebinds protected originals to the edited configuration; it never guesses a replacement location. Named release removes only its own coverage. Holds block every destructive branch. A takedown uses 1–16 unique pointers into existing configuration fields, validated against the admitted revision and field type before commit. Covered text renders as safe empty text; a covered page/document is omitted and answers 404; a covered label is omitted. Other fields remain readable, and ordinary grants never reveal the retained original. Releasing the same pointers removes only those decisions. Takedown keeps active/deleted state and the existing deletion clock unchanged, creates no destructive work or 30-day clock, and never releases a source fence owned by another module. Events and audit keep IDs and decisions only; restricted evidence retains protected originals and exact reversal locators. Platform intent is committed separately from ordinary delete, with holds rechecked before every destructive batch.
 
-Decision: `POST /v1/zones/{id}:takedown` and `:releaseTakedown` take `{ pointers }` (1–16 unique RFC 6901 pointers, each resolving in the current configuration or mounts at commit) under `moderation:takedown` on Global Context. They change only withholding decisions and the revision: state, visibility and the deletion clock stay. A takedown of an existing decision and a release of a missing one are 409. Each decision is stored in `zones.zone.withholding` with its identity chain (object keys, page routes, composition node ids, mount ids or scope values, or an exact index for an element without identity) and the revision it binds at. A configuration edit resolves every chain in the same transaction: a live decision follows its element when the element moves; when the element is removed, or its covered value changes, the superseded original is kept under the non-pointer `custody` key with its revision and pointer. Nothing is guessed: an unresolved chain leaves no live decision behind. Only live decisions drive read filters, and no read returns custody. While a live decision exists, only the Zone owner reads the configuration; other configure grants get 403. Ordinary expiry stays blocked while withholding is non-empty; early privacy and legal-order Platform `:purge` commit intent, and `:hold`/`:releaseHold` gate the bounded `purgeZonePage` worker.
+Decision: `POST /v1/zones/{id}:takedown` and `:releaseTakedown` take `{ pointers }` (1–16 unique RFC 6901 pointers, each resolving in the current configuration or mounts at commit) under `moderation:takedown` on Global Context. They change only withholding decisions and the revision: state, visibility and the deletion clock stay. A takedown of an existing decision and a release of a missing one are 409. Each decision is stored in `zones.zone.withholding` with its identity chain (object keys, Zone-local page IDs, composition node ids, mount ids or scope values, or an exact index for an element without identity) and the revision it binds at. A configuration edit resolves every chain in the same transaction: a live decision follows its element when the element moves; when the element is removed, or its covered value changes, the superseded original is kept under the non-pointer `custody` key with its revision and pointer. Nothing is guessed: an unresolved chain leaves no live decision behind. Only live decisions drive read filters, and no read returns custody. While a live decision exists, only the Zone owner reads the configuration; other configure grants get 403. Ordinary expiry stays blocked while withholding is non-empty; early privacy and legal-order Platform `:purge` commit intent, and `:hold`/`:releaseHold` gate the bounded `purgeZonePage` worker.
 
 Decision: Zone owner mutations and Platform moderation/cleanup name their Access resource type on a resource page (`semantic.zone` or `semantic.context`). `moderation:takedown` is also a Realm action, so a point Resource cannot infer a unique type and would treat Global Context as `community.realm`.
 

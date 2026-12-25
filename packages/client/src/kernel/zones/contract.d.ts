@@ -195,6 +195,7 @@ export declare function ZonePageResponseSchema(): import("typebox").TObject<{
             route: import("typebox").TString;
         }>>;
     }>;
+    alias: TOptional<import("typebox").TString>;
     classifications: TOptional<import("typebox").TArray<import("typebox").TObject<{
         node: import("typebox").TString;
         property: TUnion<[TLiteral<"schema:keywords">, TLiteral<"schema:genre">]>;

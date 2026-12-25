@@ -11,6 +11,7 @@
   },
   "pages": [
     {
+      "id": "b2dd0213-5dae-4941-9d71-31e08bf5a187",
       "route": "",
       "document": {
         "root": {
@@ -96,6 +97,7 @@
       }
     },
     {
+      "id": "c00189ff-c5a8-427f-a69b-b1bf895e05f6",
       "route": "volumes",
       "document": {
         "root": {

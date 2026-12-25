@@ -698,3 +698,6 @@ export type VoteRead = Routes['subjects'][':id']['ratings'][':questionId']['vote
 export type PublicFigureRead = Routes['subjects'][':id']['figure']['get']['response'][200]['figure'];
 type RatingQuestionReadCall = ReturnType<ReturnType<KernelClient['rating-questions']>['get']>;
 export type RatingQuestionRead = NonNullable<Awaited<RatingQuestionReadCall>['data']>;
+
+export { paths, PathError } from './paths.ts';
+export * from '@rezics/operations/paths';

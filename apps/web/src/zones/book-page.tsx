@@ -9,6 +9,7 @@ import {
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ZoneBookInterests } from './book-interests';
 import { useZoneWithdrawal } from './use-zone-withdrawal';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { cn } from '@rezics/ui/utils';
@@ -34,6 +35,7 @@ import { rememberBookOrigin, takeBookOrigin, type BookOrigin } from './book-orig
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import {
+  appliesBookFilters,
   bookCollectionRow,
   bookFilterHref,
   bookTabHref,
@@ -108,7 +110,7 @@ export function restoreBookFocus(
     [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].find((element) => {
       if (
         element.tabIndex < 0 ||
-        element.closest('[hidden], [inert]') ||
+        element.closest('[hidden], [inert], [data-slot=book-interests]') ||
         element.closest('[data-book-section]') !== section
       )
         return false;
@@ -361,6 +363,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
         </a>
       )}
       {share && <BookFilterShare key={share} href={share} locale={locale} />}
+      {!!selected.length && <ZoneBookInterests context={context} node={node} />}
     </div>
   );
 }
@@ -438,6 +441,7 @@ function BookList(props: Record<string, unknown>) {
   const current = value?.sections.get(node);
   if (!current || (!current.ok && current.status === 204)) return null;
   const heading = pageText(props.title, visit.locale);
+  const admitted = current.ok && nativeTypeListPage(current.read, current.body, props);
   return (
     <div
       data-book-section={node}
@@ -446,9 +450,7 @@ function BookList(props: Record<string, unknown>) {
       aria-label={heading.text}
       className="min-w-0 scroll-mt-24 space-y-4"
     >
-      {current.ok && nativeTypeListPage(current.read, current.body, props) && (
-        <BookFilters context={context} node={node} title={heading.text} />
-      )}
+      {admitted && <BookFilters context={context} node={node} title={heading.text} />}
       <TypeListContext.Provider
         value={{
           ...parent,
@@ -459,6 +461,7 @@ function BookList(props: Record<string, unknown>) {
       >
         <TypeList {...props} />
       </TypeListContext.Provider>
+      {admitted && !visit.selection?.filters?.length && <ZoneBookInterests context={context} node={node} />}
     </div>
   );
 }
@@ -725,12 +728,8 @@ function BookFeedScope({ context, node, read }: { context: BookContext; node: st
   } catch {
     return null;
   }
-  if (!('and' in filter) || JSON.stringify(filter) !== JSON.stringify(slot.read.body.filter)) return null;
-  // selectBookPage appends the reader's choices after any configured restrictions.
-  const choices = selected.map(({ property, concept, scheme }) => ({
-    statement: { property, in: [concept], concept: { scheme } },
-  }));
-  if (JSON.stringify(filter.and.slice(-choices.length)) !== JSON.stringify(choices)) return null;
+  if (!appliesBookFilters(filter, selected) || JSON.stringify(filter) !== JSON.stringify(slot.read.body.filter))
+    return null;
 
   const locale = visit.locale as Locale;
   const title = pageText(source.props.title, locale).text;

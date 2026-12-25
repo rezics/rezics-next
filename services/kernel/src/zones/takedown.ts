@@ -71,11 +71,11 @@ function sameJson(a: unknown, b: unknown): boolean {
   );
 }
 
-/** Stable identity of an array element: a page route, a composition node id, or the string value itself. */
+/** Stable identity of an array element: a Zone-local page id, a composition node id, or the string value itself. */
 function identityOf(element: unknown): string | undefined {
   if (typeof element === 'string') return `value:${element}`;
   if (!isRecord(element)) return undefined;
-  if (typeof element.route === 'string') return `route:${element.route}`;
+  if (typeof element.route === 'string' && typeof element.id === 'string') return `page:${element.id}`;
   const props = element.props;
   if (isRecord(props) && typeof props.id === 'string') return `node:${props.id}`;
   return undefined;

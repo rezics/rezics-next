@@ -70,8 +70,9 @@ async function fixture() {
     labels: Object.fromEntries(UI_LOCALES.map((language) => [language, 'Zone return fixture'])),
     scope: [],
     pages: [
-      { route: '', document: { root: { props: {} }, content: [] } },
+      { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: { root: { props: {} }, content: [] } },
       {
+        id: 'd89e2477-ce56-4d6c-bdf1-2061d582bfc6',
         route: configRoute,
         document: {
           root: { props: {} },

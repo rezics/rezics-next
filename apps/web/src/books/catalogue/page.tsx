@@ -1,3 +1,4 @@
+import { BookInterests } from '../../feeds/topic-books';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
@@ -291,6 +292,7 @@ export function BookCataloguePage({
           </>
         )}
       </div>
+      {session.state === 'signed-in' && ready.some(({ type }) => type === 'schema:Book') && <BookInterests />}
     </section>
   );
 }

@@ -2124,6 +2124,7 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.history.minimized.v1': import("typebox").TObject<{}>;
     readonly 'com.rezics.history.family-coverage-advanced.v1': import("typebox").TObject<{}>;
     readonly 'com.rezics.economy.market.repair_accepted.v1': import("typebox").TObject<{}>;
+    readonly 'com.rezics.path.changed.v1': import("typebox").TObject<{}>;
     readonly 'com.rezics.application-data.changed.v1': import("typebox").TObject<{}>;
     readonly 'com.rezics.access.private-file.changed.v1': import("typebox").TObject<{}>;
     readonly 'com.rezics.definitions.published.v1': import("typebox").TObject<{

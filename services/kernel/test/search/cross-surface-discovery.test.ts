@@ -341,7 +341,9 @@ describe('the same released predicates agree across curated Everything without s
             configuration: {
               labels: Object.fromEntries(UI_LOCALES.map((locale) => [locale, 'Discovery'])),
               scope: [job === 'dietTime' ? 'recipe/all' : 'book/all'],
-              pages: [{ route: '', document: typeDocument(job, filters[job]) }],
+              pages: [
+                { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: typeDocument(job, filters[job]) },
+              ],
             },
             mounts: [curated.id],
             visibility: 'public',

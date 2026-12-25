@@ -165,7 +165,12 @@ export const dreamLine: CatalogueEntry = {
     '夢の中でなくしたものを集める夜行列車。アキは幼なじみを探すため、記憶をひとつ運賃にする。',
     '夜行列車收集人們在夢裡遺失的物品。秋付出一段記憶，只為找回兒時玩伴。',
   ),
-  items: { 'wdt:P7937': [formSubjectId], 'schema:keywords': [crossingId], 'rezics:distributedOn': [paper] },
+  items: {
+    'wdt:P7937': [formSubjectId],
+    'schema:keywords': [crossingId],
+    'schema:genre': [crossingId],
+    'rezics:distributedOn': [paper],
+  },
 };
 export const summer: CatalogueEntry = {
   id: id(9),

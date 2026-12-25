@@ -1040,6 +1040,19 @@ The search route keeps its schema in `search/search-params.ts`; its query key in
 
 **Head**: Every route's `head()` builds tags with `pageHead()` from `apps/web/src/shell/head.ts`: title, description, card, robots and JSON-LD. Canonical and `hreflang` alternates are emitted once for the page by the root, from the leaf route's locale paths.
 
+### Path addresses
+
+The account menu, Settings and organization management open [Paths](src/routes/my/paths.tsx) at
+`/my/paths`. Resource menus carry a family and ID through owner and namespace selection. A Zone page
+also carries its Zone ID. A namespace can be used immediately through
+`/p?namespaceId=<id>&path=<local-name>`, even before the owner chooses a public address.
+
+[Path entry](src/routes/$.tsx) handles `/u/name`, `/r/name`, `/z/name/guide/intro` and custom names such as
+`/npm/aurora/ui`. Fixed readers, including `/@handle`, take priority. Keep new application roots in
+[the link builder](src/paths/address.ts) so a conflicting name is shared as `/p/<full-address>`.
+The resolver uses the current reader and private, uncached responses. Resource links redirect to the
+owning page. Namespace, Launcher package and plugin addresses have [local listings or identity views](src/paths/landing.tsx).
+
 ### Top rated search
 
 - **Touches:** One `POST /v1/subjects:search` with `sort: rating` for each page. An outdated cursor causes one additional first-page search request; the result envelope and facet reads stay the same.

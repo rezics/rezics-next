@@ -40,6 +40,10 @@ names are independent of handle syntax. See [Handles][access-handles] and the
 [handle policy research](research/account-handles.md#proposed-policy-for-the-account-design-owner); its proposed
 3–32 limit is not the implemented adoption.
 
+Path resolves `u/name` and `@name` through the same public handle claim, including the forwarding window.
+Both return the stable Account ID and its current handle. An independent [Realm address](../services/kernel/src/community/README.md)
+or [Zone name](zones.md#configuration-publication-and-access) can use the same spelling. Matching names imply no affiliation.
+
 The reviewed registry in [handle-policy.ts][handle-policy] reserves platform names, authority roles and special
 mentions across every claim path. Registry changes require a reason. An ordinary signup cannot bypass it;
 `account:assign_reserved_handle` on the Global Context permits an audited exception for the caller or an account

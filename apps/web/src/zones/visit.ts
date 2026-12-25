@@ -1,7 +1,9 @@
 import {
   isView,
+  isZoneRoute,
   UI_LOCALES,
   parseBookSelection,
+  type PageFilter,
   type BookFilter,
   type BookSelection,
   type View,
@@ -9,7 +11,6 @@ import {
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const configuredRoute = /^(?!subjects(?:\/|$))[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const maxCursorLength = 4864;
 const cursorPattern = /^[A-Za-z0-9_-]{1,4864}$/;
 const returnAddressCap = 32768;
@@ -51,6 +52,26 @@ export function validZoneFocus(value: unknown): value is string {
     (row === undefined || validBookRow(row)) &&
     !extra.length
   );
+}
+
+/** selectBookPage appends the canonical choices after the list's mandatory restrictions. */
+export function appliesBookFilters(filter: PageFilter, selected: BookFilter[]) {
+  if (!selected.length || !('and' in filter) || filter.and.length < selected.length) return false;
+  return filter.and.slice(-selected.length).every((clause, index) => {
+    if (!('statement' in clause)) return false;
+    const value = clause.statement;
+    const { property, concept, scheme } = selected[index]!;
+    return (
+      value.property === property &&
+      'in' in value &&
+      value.in.length === 1 &&
+      value.in[0] === concept &&
+      value.concept?.scheme === scheme &&
+      !value.concept.includeChildren &&
+      !value.inverse &&
+      !value.qualifiers?.length
+    );
+  });
 }
 
 export function readBookSelection(value: unknown): BookSelection | undefined {
@@ -113,9 +134,8 @@ function encodeSegment(value: string): string {
 }
 
 export function zoneConfiguredRoute(value: string | undefined): string | undefined {
-  if (value === undefined || value === '') return '';
-  if (value.length > 255 || !configuredRoute.test(value)) return;
-  return value;
+  if (value === undefined) return '';
+  return isZoneRoute(value) ? value : undefined;
 }
 
 export function validZoneCursor(value: unknown): value is string {

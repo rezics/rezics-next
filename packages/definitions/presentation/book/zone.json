@@ -11,6 +11,7 @@
   },
   "pages": [
     {
+      "id": "017789ff-61a4-4089-8893-285426ef8a51",
       "route": "",
       "document": {
         "root": {
@@ -110,6 +111,7 @@
       }
     },
     {
+      "id": "f79cb782-0809-4a41-a4e2-858d50ee065f",
       "route": "editions",
       "document": {
         "root": {
@@ -191,6 +193,7 @@
       }
     },
     {
+      "id": "82edd908-e2f2-4aac-9870-611656b9b311",
       "route": "works",
       "document": {
         "root": {

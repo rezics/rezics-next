@@ -103,6 +103,8 @@
   ["order:create",{"anonymous":false}],
   ["order:read",{"anonymous":false,"authority":"own-account"}],
   ["order:reconcile",{"anonymous":false,"authority":"own-account"}],
+  ["path:read",{"anonymous":true}],
+  ["path:write",{"anonymous":false,"authority":"own-account"}],
   ["payment_method:list",{"anonymous":false,"authority":"own-account"}],
   ["payment_method:manage",{"anonymous":false,"authority":"own-account"}],
   ["payout_statement:list",{"anonymous":false}],

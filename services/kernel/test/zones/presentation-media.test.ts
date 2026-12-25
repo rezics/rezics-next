@@ -19,7 +19,7 @@ test('Zone artwork and avatar are optional, scoped media with current reader acc
     const configuration = {
       ...base.configuration,
       scope: [],
-      pages: [{ route: '', document: page('An illustrated Zone') }],
+      pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('An illustrated Zone') }],
     };
     const input = { ...base, configuration, visibility: 'public' };
     const zone = await fixture.create(input);

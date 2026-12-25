@@ -1,4 +1,4 @@
-import type { CompositionDocument } from '@rezics/composition';
+import { zonePageIndex, type CompositionDocument } from '@rezics/composition';
 import { ProblemError } from '../http/problem-error.ts';
 import type { ZonePublic } from './contract.ts';
 import type { ZoneHead } from './resource-head.ts';
@@ -16,6 +16,35 @@ export function zoneReadable(row: ZoneHead): boolean {
   return row.state === 'active' && row.configuration !== null && !zoneWithheld(row, '');
 }
 
+export function zonePageVisible(row: ZoneHead, index: number) {
+  if (index < 0) return false;
+  const base = `/pages/${index}`;
+  return (
+    !zoneWithheld(row, `${base}/id`) && !zoneWithheld(row, `${base}/route`) && !zoneWithheld(row, `${base}/document`)
+  );
+}
+
+/** Only one exact spelling is needed. Withholding one alias leaves the other spellings intact. */
+function disclosedPageIndex(row: ZoneHead, path: string): number {
+  const pages = row.configuration!.pages;
+  const index = zonePageIndex(pages, path);
+  if (!zonePageVisible(row, index)) return -1;
+  const page = pages[index]!;
+  if (page.route !== path && zoneWithheld(row, `/pages/${index}/aliases/${page.aliases!.indexOf(path)}`)) return -1;
+  return index;
+}
+
+export type ZonePageTarget = { path: string } | { id: string };
+
+export function publicZonePage(row: ZoneHead, target: ZonePageTarget) {
+  const pages = row.configuration!.pages;
+  const index = 'id' in target ? pages.findIndex(({ id }) => id === target.id) : disclosedPageIndex(row, target.path);
+  if (!zonePageVisible(row, index)) throw new ProblemError('not_found');
+  const { id, route } = pages[index]!;
+  // Redaction can conceal the entire document even when its navigation item is visible.
+  return { id, route, document: publicDocument(row, index) };
+}
+
 /** Only the explicitly closed shell crosses the metadata boundary. */
 export function zonePublic(row: ZoneHead): ZonePublic {
   const configuration = row.configuration;
@@ -27,7 +56,7 @@ export function zonePublic(row: ZoneHead): ZonePublic {
   const homeIndex = configuration.pages.findIndex((page) => page.route === '');
   const home = configuration.pages[homeIndex];
   const appearance: ZonePublic['appearance'] = {
-    ...(!zoneWithheld(row, `/pages/${homeIndex}/document`)
+    ...(zonePageVisible(row, homeIndex)
       ? ((home?.document.root.props.appearance as ZonePublic['appearance'] | undefined) ?? {})
       : {}),
   };
@@ -45,9 +74,7 @@ export function zonePublic(row: ZoneHead): ZonePublic {
     appearance,
     ...(configuration.headerMode && !zoneWithheld(row, '/headerMode') ? { headerMode: configuration.headerMode } : {}),
     navigation: configuration.pages
-      .filter(
-        (_, index) => !zoneWithheld(row, `/pages/${index}/route`) && !zoneWithheld(row, `/pages/${index}/document`),
-      )
+      .filter((_, index) => zonePageVisible(row, index))
       .map((page) => ({ route: page.route })),
   };
 }
@@ -65,6 +92,12 @@ export function publicDocument(row: ZoneHead, index: number): CompositionDocumen
         if (path === appearance || path.startsWith(`${appearance}/`)) Reflect.deleteProperty(value, key);
         else if (typeof child === 'string' && !/\/props\/geo\//.test(path)) Reflect.set(value, key, '');
         else throw new ProblemError('not_found');
+      } else if (key === 'moreRoute' && typeof child === 'string' && child) {
+        // Section links and the directory use the same canonical path as navigation.
+        const target = disclosedPageIndex(row, child);
+        const route = target >= 0 ? row.configuration!.pages[target]!.route : undefined;
+        if (route) Reflect.set(value, key, route);
+        else Reflect.deleteProperty(value, key);
       } else if (child !== null && typeof child === 'object') redact(child, path);
     }
   }

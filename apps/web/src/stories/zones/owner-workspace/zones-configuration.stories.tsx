@@ -94,6 +94,7 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
         draft.configuration.labels.de = '';
         draft.configuration.labels['zh-Hant'] = '';
         draft.configuration.pages.push({
+          id: 'f282cdaa-bd4e-48c0-b443-c0729ad11ac1',
           route: 'subjects/guide',
           document: {
             root: { props: {} },

@@ -17,7 +17,7 @@ test('an owner creates reads renames and translates one primary Zone name while 
   const configuration: ZoneConfiguration = {
     primaryLanguage: 'ja',
     labels: { ja: '私の本棚' },
-    pages: [{ route: '', document: page('A static home') }],
+    pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('A static home') }],
     scope: [],
   };
   const input = { configuration, mounts: [], visibility: 'private' };
@@ -94,7 +94,9 @@ test('an owner creates reads renames and translates one primary Zone name while 
 
   const legacy = createBody();
   legacy.configuration.scope = [];
-  legacy.configuration.pages = [{ route: '', document: page('Legacy static home') }];
+  legacy.configuration.pages = [
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Legacy static home') },
+  ];
   const old = await f.create(legacy);
   const oldRead = (await f.configuration(old.id)).body;
   expect(oldRead.configuration).toEqual(legacy.configuration);
@@ -123,7 +125,7 @@ test('public shells preserve withheld explicit naming through an unrelated renam
   const configuration: ZoneConfiguration = {
     primaryLanguage: 'ja',
     labels: { ja: '本棚', en: 'Books' },
-    pages: [{ route: '', document: page('A static home') }],
+    pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('A static home') }],
     scope: [],
   };
   const created = await f.call('owner', 'POST', '/v1/zones', {

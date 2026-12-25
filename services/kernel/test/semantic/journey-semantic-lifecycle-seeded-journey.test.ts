@@ -17,7 +17,9 @@ test('owner, another owner, anonymous reader, moderator and a delegate see curre
   const body = createBody();
   body.configuration.scope = [];
   body.configuration.labels.en = 'Public journey label';
-  body.configuration.pages = [{ route: '', document: page('Public journey page') }];
+  body.configuration.pages = [
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Public journey page') },
+  ];
   const created = await f.call('owner', 'POST', '/v1/zones', body);
   expect(created.status).toBe(201);
   const published = await f.call(

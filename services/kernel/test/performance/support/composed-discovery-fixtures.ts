@@ -472,11 +472,13 @@ export async function createComposedDiscoveryWorld(options: {
       if (!fixture.release.definition.filters?.[saved])
         throw new Error(`Installed Book Zone scope ${saved} is missing from the bundled release`);
     }
-    bookConfiguration.pages = [{ route: '', document: bookDocument }];
+    bookConfiguration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: bookDocument }];
     const recipeConfiguration = structuredClone(recipeZoneStarter) as ZoneStarter;
-    recipeConfiguration.pages = [{ route: '', document: recipeDocument }];
+    recipeConfiguration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: recipeDocument }];
     const composedConfiguration = structuredClone(bookZoneStarter) as ZoneStarter;
-    composedConfiguration.pages = [{ route: '', document: composedDocument }];
+    composedConfiguration.pages = [
+      { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: composedDocument },
+    ];
     composedConfiguration.labels = Object.fromEntries(
       UI_LOCALES.map((locale) => [locale, 'Composed discovery']),
     ) as ZoneStarter['labels'];
