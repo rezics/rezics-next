@@ -176,32 +176,31 @@ test('a custom question names its range and keeps its shifted scale in stored un
     expect(input.getAttribute('aria-valuetext')).toBe(
       units === null ? m.subject_rating_control_unrated({}, { locale: 'en' }) : '4 / 44',
     );
-    expect(control.textContent).toContain(
-      m.rating_native_scale({ min: '4', max: '44', step: '4' }, { locale: 'en' }),
-    );
+    expect(control.textContent).toContain(m.rating_native_scale({ min: '4', max: '44', step: '4' }, { locale: 'en' }));
   }
 });
 
-test('personal availability explains preparation, sign-in and unavailable answers in every launch locale', () => {
+test('personal availability distinguishes preparation, a guest action and unavailable answers in every launch locale', () => {
   for (const locale of ['en', 'ja', 'ko', 'zh-Hans', 'zh-Hant', 'de', 'es', 'fr'] as const) {
     const options = { locale };
     for (const kind of ['unknown', 'signed-out', 'unavailable'] as const) {
       const { control, fallback } = view({ kind }, { locale });
-      const message =
-        kind === 'unknown'
-          ? m.subject_rating_control_preparing
-          : kind === 'signed-out'
-            ? m.subject_rating_control_signed_out
-            : m.subject_rating_control_unavailable;
-      expect(control.querySelector('[role="status"]')?.textContent).toBe(message({}, options));
+      const status = control.querySelector('[role="status"]');
+      if (kind === 'signed-out') expect(status).toBeNull();
+      else
+        expect(status?.textContent).toBe(
+          kind === 'unknown'
+            ? m.subject_rating_control_preparing({}, options)
+            : m.subject_rating_control_unavailable({}, options),
+        );
       expect(!!control.querySelector('[aria-busy="true"]')).toBe(kind === 'unknown');
       expect(control.querySelector('form, button, input[type="range"], output')).toBeNull();
       expect(control.textContent).not.toContain(m.subject_rating_control_unrated({}, options));
       const signIn = control.querySelector('a');
       if (kind === 'signed-out') {
-        expect(signIn?.textContent).toBe(m.account_sign_in({}, options));
+        expect(signIn?.textContent).toBe(m.work_rating_rate({}, options));
         expect(signIn?.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`);
-        expect(fallback?.querySelector('button[value="save"]')).toBeTruthy();
+        expect(fallback).toBeUndefined();
       } else expect(signIn).toBeNull();
       if (kind === 'unavailable') expect(fallback).toBeUndefined();
     }

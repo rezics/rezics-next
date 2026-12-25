@@ -147,7 +147,7 @@ export function SubjectOverview({
         value={{
           subjectId: id,
           locale,
-          returnTo,
+          returnTo: session === 'signed-out' ? currentHref : returnTo,
           session,
           own: ownRating,
           ownRatingRetry: personal.ownRatingRetry,
