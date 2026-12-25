@@ -4,6 +4,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Dialog } from './common';
 import { siteUrl, siteLabel } from './library';
+import { createWorkspaceTab, TabAlreadyOpened } from './tabMembership';
 import { edit, readLibrary, workspace, type Library, type Workspace } from './store';
 
 const openLimit = 16;
@@ -58,7 +59,7 @@ async function applyLinks(space: Workspace, links: string[], save: boolean) {
       }
       if (!count) return false;
     });
-    return { count, failed: [] as string[] };
+    return { count, failed: [] as string[], unassigned: 0 };
   }
   const tabs = await chrome.tabs.query({ windowId: self.windowId });
   const current = currentSpace(await readLibrary());
@@ -67,16 +68,18 @@ async function applyLinks(space: Workspace, links: string[], save: boolean) {
   const missing = new Set(batchLinks(current, tabs, false));
   let count = 0;
   const failed: string[] = [];
+  let unassigned = 0;
   for (const url of checked) {
     if (!missing.has(url)) continue;
     try {
-      await chrome.tabs.create({ windowId: self.windowId, url, active: false });
+      await createWorkspaceTab(space.id, { windowId: self.windowId, url, active: false });
       count++;
-    } catch {
-      failed.push(url);
+    } catch (error) {
+      if (error instanceof TabAlreadyOpened) unassigned++;
+      else failed.push(url);
     }
   }
-  return { count, failed };
+  return { count, failed, unassigned };
 }
 
 export function SiteBatch({ space, tabs, mode }: { space: Workspace; tabs: chrome.tabs.Tab[]; mode: 'save' | 'open' }) {
@@ -117,22 +120,30 @@ export function SiteBatch({ space, tabs, mode }: { space: Workspace; tabs: chrom
               ? async () => {
                   setBusy(true);
                   try {
-                    const { count, failed } = await applyLinks(
+                    const { count, failed, unassigned } = await applyLinks(
                       review.space,
                       links.filter((link) => selected.includes(link)),
                       save,
                     );
+                    const warning = unassigned
+                      ? 'Some tabs opened without a workspace. Check the browser tab strip.'
+                      : '';
                     if (failed.length) {
                       setReview({ ...review, links: failed });
                       select(failed);
-                      throw new Error('Some tabs could not open. Only the remaining sites are selected for retry.');
+                      throw new Error(
+                        [warning, 'Some tabs could not open. Only the remaining sites are selected for retry.']
+                          .filter(Boolean)
+                          .join(' '),
+                      );
                     }
                     setNotice(
-                      count
-                        ? (save ? 'Saved ' : 'Opened ') + count + (count === 1 ? ' site' : ' sites')
-                        : save
-                          ? 'Already saved'
-                          : 'Already open',
+                      warning ||
+                        (count
+                          ? (save ? 'Saved ' : 'Opened ') + count + (count === 1 ? ' site' : ' sites')
+                          : save
+                            ? 'Already saved'
+                            : 'Already open'),
                     );
                   } finally {
                     setBusy(false);

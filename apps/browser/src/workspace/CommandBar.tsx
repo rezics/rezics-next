@@ -4,6 +4,7 @@ import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { ArrowUpRight, Globe2, Search, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { siteUrl, type Run } from './library';
+import { assignWorkspaceTab } from './tabMembership';
 
 export type Command = {
   title: string;
@@ -15,10 +16,12 @@ export type Command = {
 };
 
 export function CommandBar({
+  spaceId,
   commands,
   run,
   ask,
 }: {
+  spaceId: string;
   commands: Command[];
   run: Run;
   ask?: (question: string) => void;
@@ -59,8 +62,12 @@ export function CommandBar({
       icon: address ? Globe2 : Search,
       action: () =>
         run(async () => {
-          if (address) return chrome.tabs.update({ url: siteUrl(value).href });
-          return chrome.search.query({ text: value, disposition: 'CURRENT_TAB' });
+          const url = address ? siteUrl(value).href : undefined;
+          const self = await chrome.tabs.getCurrent();
+          if (self?.id == null) throw new Error('Open this action from a workspace tab.');
+          await assignWorkspaceTab(spaceId, self);
+          if (url) return chrome.tabs.update(self.id, { url });
+          return chrome.search.query({ text: value, tabId: self.id });
         }),
     });
   }

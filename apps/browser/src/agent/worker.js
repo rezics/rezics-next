@@ -1,6 +1,7 @@
 import { capturePage, confirmPage, pageUrl } from './page';
 import { nativeMessaging } from '../native';
 import { saveSources, sourceLinks } from '../workspace/store';
+import { registerTabMembership } from '../workspace/tabMembership';
 import { receiveUpdates } from '../workspace/shared';
 import { openReaderTab } from './reader-tabs';
 import { registerKeyword } from './omnibox';
@@ -12,6 +13,7 @@ import { browserUpdates } from '../updates';
 const storageReady = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 receiveUpdates(storageReady);
 registerKeyword();
+registerTabMembership();
 
 const alarm = 'application-updates';
 function refreshUpdates() {
