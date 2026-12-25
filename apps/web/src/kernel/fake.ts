@@ -5,6 +5,7 @@ import {
   planReads,
   platformRegistry,
   profileDigest,
+  resolveAccountView,
   resolveView,
   type PageRead,
   type PresentationProfile,
@@ -1031,9 +1032,18 @@ async function pageRead(fixtures: Fixtures, request: Request): Promise<Response>
     requestedRoute !== undefined
       ? { route: requestedRoute }
       : { type, ...(definition ? { bases: definition.bases } : {}) };
-  const resolved = resolveView(platformProfile, templateTarget, requestedView);
-  if (!resolved) return notFound();
   const pageAccount = account ? { id: account.id, handle: account.handle } : null;
+  const page = pageAccount
+    ? resolveAccountView(platformProfile, templateTarget, requestedView, {
+        account: pageAccount,
+        subject: payload?.subject.id ?? null,
+      })
+    : {
+        resolved: resolveView(platformProfile, templateTarget, requestedView),
+        views: definedViews(platformProfile, templateTarget),
+      };
+  if (!page?.resolved) return notFound();
+  const { resolved, views } = page;
   const plan = planReads(platformRegistry, resolved.document, {
     subject: payload?.subject.id ?? null,
     account: pageAccount,
@@ -1080,7 +1090,7 @@ async function pageRead(fixtures: Fixtures, request: Request): Promise<Response>
     profile: platformDigest,
     template: { scope: resolved.scope, key: resolved.key },
     document: resolved.document,
-    ...(payload || account ? { views: definedViews(platformProfile, templateTarget) } : {}),
+    ...(payload || account ? { views } : {}),
     reads,
   });
 }

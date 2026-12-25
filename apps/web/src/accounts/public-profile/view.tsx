@@ -69,7 +69,7 @@ export function PublicAccountLinks({
     ? links.map((link) => ({ ...link, label: labels[link.view] }))
     : [];
   if (realms) destinations.push({ view: 'realms', label: m.public_account_realms() });
-  if (!destinations.length) return null;
+  if (!destinations.some(({ view }) => view !== active)) return null;
   return (
     <nav
       aria-label={m.public_account_more()}

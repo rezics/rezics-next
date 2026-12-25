@@ -558,9 +558,14 @@ next in the resolution order, then to the generic view, and a view no template d
 in the closed order. Each view document is validated on its own, at `/…/views/<view>`; an unknown view key or a missing
 `overview` is `invalid`.
 
-The page read answers one view: its target may name `view` beside a subject or account (never beside a route), the
-document is that view's, and the answer lists `views`, the views the page's templates define. The views a page
-_offers_ are those minus the ones whose data is empty. Every page read is meant to include one view-count read for the
+A page read returns one view document and lists the `views` applicable to its target. Only Subject and
+account targets accept a named `view`. For an account without a linked Subject, `resolveAccountView`
+omits Details and declines its direct address when the selected template has only Subject-dependent content.
+A nested text block or account component can supply Details independently. This check uses the selected
+document and registry without fetching other views.
+Template publication and the order of overrides are unchanged.
+
+The host omits empty views from navigation. Every page read is meant to include one view-count read for the
 subject, answered from counts kept with the facts and content they count, so the tab bar never costs a read per view.
 Until that read exists, the host offers a view when its preview in the overview returned at least one item.
 Subject Reviews and Discussion require an actual successful native preview, including an empty one; Details

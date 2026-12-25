@@ -268,7 +268,7 @@ test('an agent with an account offers Posts, Reviews and Collections views besid
   }
 
   // A public Reviews read can be empty. Hidden activity stays private.
-  expect(tabViews(await loaded('plain'))).toEqual(['overview', 'reviews', 'details']);
+  expect(tabViews(await loaded('plain'))).toEqual(['overview', 'reviews']);
   const press = await loaded('lanternpress');
   expect(tabViews(press)).toEqual(['overview', 'details']);
   expect(render(press, 'lanternpress')).not.toContain('data-slot="account-reviews"');
@@ -300,7 +300,7 @@ test("an account verified as a catalogue person or organization renders that sub
   expect(houseHtml).toContain('Paper Lanterns');
 
   // Account activity remains available independently of a linked catalogue Subject.
-  expect(tabViews(await loaded('mira'))).toEqual(['overview', 'posts', 'reviews', 'details']);
+  expect(tabViews(await loaded('mira'))).toEqual(['overview', 'posts', 'reviews']);
 });
 
 test('an unknown handle, a reserved handle and a deleted account answer the same not-found page', async () => {
