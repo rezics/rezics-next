@@ -1,3 +1,4 @@
+import { CorrectionIdentityDetails } from './correction-identity-details';
 import { cn } from '@rezics/ui/utils';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
@@ -1707,6 +1708,9 @@ function StatementEditorLive({
         identity={
           subject && href
             ? {
+                id: subject.id,
+                typeId: subject.type,
+                summary: current?.public.summary,
                 href,
                 label: label || m.subject_value_unlabelled({}, o),
                 lang: pageText(subject.labels, locale).lang,
@@ -1715,14 +1719,10 @@ function StatementEditorLive({
             : undefined
         }
       >
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.correction_global({}, o)}
-          {subject && (
-            <span className="block text-xs">
-              {m.specialist_identity_subject_id({}, o)} <code dir="ltr">{subject.id}</code>
-            </span>
-          )}
-        </p>
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.correction_global({}, o)}</p>
+          {subject && <CorrectionIdentityDetails subject={subject} locale={locale} />}
+        </div>
         {proposalAvailability === 'unavailable' && current && (
           <p role="status">{m.correction_actions_unavailable({}, o)}</p>
         )}

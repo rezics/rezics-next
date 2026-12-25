@@ -496,6 +496,7 @@ function AlbumCorrectionWorkspaceLive({
       {visible && (
         <div className="space-y-2">
           <WorkIdentity
+            summary={current.public?.summary}
             heading="h1"
             actions={reloadFields}
             subject={subject}

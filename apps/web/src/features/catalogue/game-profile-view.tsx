@@ -606,6 +606,7 @@ function GameCorrection({
       {visible && (
         <>
           <WorkIdentity
+            summary={read.public?.summary}
             subject={subject}
             release={read.release}
             locale={locale}

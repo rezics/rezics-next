@@ -385,6 +385,7 @@ function StoryArcProfileLive({
           {current && arc && href ? (
             <>
               <WorkIdentity
+                summary={arc?.summary}
                 subject={arc.subject}
                 release={current.release}
                 locale={locale}

@@ -938,20 +938,35 @@ function SubjectFactsLive({
   const subject = current?.public.subject;
   const label = pageText(subject?.labels, locale).text || m.subject_value_unlabelled({}, o);
   const href = profile?.publicHref ?? (subject ? subjectHref({ id: subject.id, label }, locale).href : '');
-  const groups = current ? factGroups(current) : { text: [], time: [], quantity: [] };
+  const admittedGroups = current ? factGroups(current) : { text: [], time: [], quantity: [] };
   const sectionId = useId();
   const editorHref = profile ? (profile.editorHref ?? `${href}/${profile.path}`) : undefined;
   if (current && (profile || onlyProperty)) {
     const scope = new Set(profile ? profile.properties(current) : [onlyProperty]);
-    for (const group of Object.keys(groups) as (keyof typeof groups)[])
-      groups[group] = groups[group].filter((property) => scope.has(property));
+    for (const group of Object.keys(admittedGroups) as (keyof typeof admittedGroups)[])
+      admittedGroups[group] = admittedGroups[group].filter((property) => scope.has(property));
   }
   if ((profile?.path === 'identifiers' || profile?.path === 'release') && subject) {
     // Lead with the record a visitor came to verify. Draft edits never reorder rows.
     const priority = (key: string) => (!subject.statements[key]?.length ? 2 : key === LANGUAGE_PROPERTY ? 1 : 0);
-    groups.text.sort((a, b) => priority(a) - priority(b));
+    admittedGroups.text.sort((a, b) => priority(a) - priority(b));
   }
-  const admitted = new Set(Object.values(groups).flat());
+  // Prefer the facts a reader came to correct. Drafts never change the order of the public reading.
+  const fields = [...admittedGroups.time, ...admittedGroups.quantity, ...admittedGroups.text];
+  const stated = fields.filter((key) => subject?.statements[key]?.length);
+  const separate =
+    stated.length > 0 &&
+    fields.length > stated.length &&
+    profile?.path !== 'identifiers' &&
+    profile?.path !== 'release';
+  const groups = {
+    stated: separate ? stated : [],
+    other: separate ? fields.filter((key) => !subject?.statements[key]?.length) : [],
+    text: separate ? [] : admittedGroups.text,
+    time: separate ? [] : admittedGroups.time,
+    quantity: separate ? [] : admittedGroups.quantity,
+  };
+  const admitted = new Set(fields);
   const excluded = drafts.filter((draft) => !admitted.has(draft.property));
   const staleDraft = !!excluded.length;
   const draftLabels = useRef(new Map<string, ReturnType<typeof pageText>>());
@@ -1239,26 +1254,39 @@ function SubjectFactsLive({
     }
   }
   const showSubmission = drafts.some((draft) => !draft.result?.ok);
-  const groupLabels = { text: m.facts_text({}, o), time: m.facts_dates({}, o), quantity: m.facts_quantities({}, o) };
+  const groupLabels = {
+    stated: m.facts_current_values({}, o),
+    other: m.facts_other_fields({}, o),
+    text: m.facts_text({}, o),
+    time: m.facts_dates({}, o),
+    quantity: m.facts_quantities({}, o),
+  };
   const sections = (Object.keys(groups) as (keyof typeof groups)[]).filter((group) => groups[group].length > 0);
   if (!visible || !workspace.active()) return null;
   const reviewFirst = !embedded && !profile && !!reviewing;
   const editorIntro = (
     <>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {profile?.intro ?? m.facts_intro({}, o)} {m.correction_global({}, o)}
-      </p>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="text-muted-foreground">{m.correction_global({}, o)}</span>
+        {subject && !embedded && (
+          <details className="min-w-0 open:w-full">
+            <NativeDisclosureSummary className="inline-flex min-h-10 cursor-pointer items-center gap-1 font-medium underline underline-offset-4">
+              {m.rw_works_scope({}, o)}
+            </NativeDisclosureSummary>
+            <p className="max-w-prose text-muted-foreground">{profile?.intro ?? m.facts_intro({}, o)}</p>
+            <DefinitionGuideLink
+              locale={locale}
+              address={{
+                type: subject.type,
+                returnTo:
+                  editorHref ??
+                  `${href}/edit${onlyProperty ? `?${new URLSearchParams({ property: onlyProperty })}` : ''}`,
+              }}
+            />
+          </details>
+        )}
+      </div>
       {profileIntro}
-      {subject && (
-        <DefinitionGuideLink
-          locale={locale}
-          address={{
-            type: subject.type,
-            returnTo:
-              editorHref ?? `${href}/edit${onlyProperty ? `?${new URLSearchParams({ property: onlyProperty })}` : ''}`,
-          }}
-        />
-      )}
       {proposalAvailability === 'unavailable' && <p role="status">{m.correction_actions_unavailable({}, o)}</p>}
       {proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
     </>
@@ -1275,6 +1303,9 @@ function SubjectFactsLive({
           identity={
             subject
               ? {
+                  id: subject.id,
+                  typeId: subject.type,
+                  summary: current?.public.summary,
                   href,
                   label,
                   lang: pageText(subject.labels, locale).lang,
@@ -1377,6 +1408,12 @@ function SubjectFactsLive({
                 {current.release.types[subject!.type]?.properties.some(
                   (id) => current.release.properties[id]?.datatype === 'document',
                 ) && <AuthoredFieldEntry id={subject!.id} title={label} locale={locale} />}
+                {embedded && editorHref && (
+                  <DefinitionGuideLink
+                    locale={locale}
+                    address={{ type: current.public.subject.type, returnTo: editorHref }}
+                  />
+                )}
                 {embedded && (
                   <a className={buttonVariants({ className: 'ui-control', variant: 'ghost' })} href={href}>
                     {m.candidate_view_public({}, o)}
@@ -1414,7 +1451,7 @@ function SubjectFactsLive({
               />
             ))}
             <fieldset disabled={staleDraft} className="min-w-0 space-y-6">
-              {sections.length > 1 && (
+              {!separate && sections.length > 1 && (
                 <nav aria-label={m.thread_inspect_sections({}, o)} className="flex flex-wrap gap-x-4 gap-y-1">
                   {sections.map((group) => (
                     <a
