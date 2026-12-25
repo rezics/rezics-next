@@ -313,7 +313,7 @@ test('empty, denied, stale, unavailable and other supported failures stay distin
         closed: m.zones_owner_closed,
         missing: m.zones_owner_missing,
         stale: m.zones_owner_stale,
-        unavailable: m.zones_owner_unavailable,
+        unavailable: m.zones_owner_list_unavailable,
         'signed-out': m.zones_owner_signed_out,
       }[kind];
       expect(view.host.querySelector('[role="alert"]')?.textContent).toContain(message({}, options));

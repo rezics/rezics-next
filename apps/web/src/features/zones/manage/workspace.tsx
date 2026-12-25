@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Files, Globe2, Link2, LockKeyhole, Plus, RefreshCw } from 'lucide-react';
+import { Trash2, Files, Globe2, Link2, LockKeyhole, Plus, RefreshCw } from 'lucide-react';
 import { pickZoneName } from '@rezics/composition';
 import { initials } from '@rezics/ui/avatar-initials';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
@@ -22,15 +22,16 @@ import { ShellPathLink } from '../../../shell/path-link';
 import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
 import { zoneImageSrc } from '../../../zones/appearance';
+import { LayoutIdentity, type LayoutSummary } from './layout-summary';
 import { DuplicateZone } from './create';
 import { ZoneFeedback, useSettlementFocus, type KeyboardActivation } from './feedback';
 import { hasValidOwnerCsrfToken, type OwnerCapture, type OwnerLifetime } from '../editor/owner-lifetime';
 import {
+  editorHref,
   listHref,
   zonePaths,
   type CommandOutcome,
   type DuplicateCommand,
-  type DuplicateSource,
   type Failure,
   type LifecycleCommand,
   type ListInput,
@@ -52,8 +53,7 @@ export type WorkspaceProps = {
 };
 
 // Official control size, with wrapping for complete labels.
-const ownerControlClassName =
-  'ui-control min-w-0 text-center';
+const ownerControlClassName = 'ui-control min-w-0 text-center';
 const ownerFeedbackClassName =
   'min-w-0 [overflow-wrap:anywhere] [&_[role=alert]_:is(a,button)]:inline-flex [&_[role=alert]_:is(a,button)]:h-auto [&_[role=alert]_:is(a,button)]:max-w-full [&_[role=alert]_:is(a,button)]:items-center [&_[role=alert]_:is(a,button)]:whitespace-normal';
 
@@ -86,6 +86,7 @@ function DeleteZone({
       <AlertDialogTrigger
         render={
           <Button
+            title={m.zones_owner_trash_action({}, options)}
             ref={trigger}
             className="ui-control-sm min-w-0 text-center text-muted-foreground hover:text-destructive"
             size="sm"
@@ -94,13 +95,17 @@ function DeleteZone({
           />
         }
       >
-        {m.zones_owner_trash_action({}, options)}
+        <Trash2 aria-hidden="true" />
+        <span className="sr-only">{m.zones_owner_trash_action({}, options)}</span>
       </AlertDialogTrigger>
       <AlertDialogContent className="min-w-0">
         <AlertDialogHeader className="min-w-0 *:min-w-0 *:max-w-full">
           <AlertDialogTitle className="whitespace-normal [overflow-wrap:anywhere]">
             {m.zones_owner_confirm_title({ title }, options)}
           </AlertDialogTitle>
+          <div className="[&_div]:justify-center sm:[&_div]:justify-start">
+            <LayoutIdentity zone={zone} locale={locale} identify compact />
+          </div>
           <AlertDialogDescription className="whitespace-normal [overflow-wrap:anywhere]">
             {m.zones_owner_confirm_description({}, options)}
           </AlertDialogDescription>
@@ -151,12 +156,14 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const retained = useRef<LifecycleCommand | null>(null);
+  const retryFocus = useRef<KeyboardActivation | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   const outcomeRegion = useRef<HTMLElement>(null);
   const [pending, setPending] = useState<LifecycleCommand | null>(null);
   const [attempted, setAttempted] = useState<{ command: LifecycleCommand; zone: OwnedZone | null } | null>(null);
   const [result, setResult] = useState<CommandOutcome | null>(null);
   const [duplicate, setDuplicate] = useState<{
-    source: DuplicateSource;
+    source: LayoutSummary;
     name: ReturnType<typeof pickZoneName>;
     admission: OwnerCapture | null | undefined;
   } | null>(null);
@@ -242,6 +249,10 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
 
   const zones = visibleOutcome?.kind === 'ready' ? visibleOutcome.page.zones : [];
   const currentZones = zones.filter((zone) => result?.kind !== 'saved' || zone.id !== result.zone.id);
+  const names = currentZones.map((item) => pickZoneName(item, locale));
+  const identities = currentZones.map((item, index) =>
+    JSON.stringify([names[index]!.text, item.navigation.slice(0, 3).map(({ route }) => route)]),
+  );
   const savedZone = result?.kind === 'saved' ? result.zone : null;
   const savedName = savedZone ? pickZoneName(savedZone, locale) : null;
   const savedInTrash = !!savedZone?.deletedAt;
@@ -252,10 +263,21 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
     result?.kind === 'conflict' ||
     !currentRead ||
     (!!owner && (!capture || !hasValidOwnerCsrfToken(capture.csrfToken)));
-  async function refresh() {
+  useEffect(() => {
+    if (visibleOutcome?.kind !== 'ready' || !retryFocus.current) return;
+    const activation = retryFocus.current;
+    retryFocus.current = null;
+    settlementFocus.focusResult(
+      () => list.current?.querySelector<HTMLElement>('a, button:enabled') ?? list.current,
+      activation,
+      () => !owner || owner.isCurrent(capture),
+    );
+  }, [visibleOutcome, owner, capture, settlementFocus]);
+  async function refresh(activation: KeyboardActivation | null = null) {
     if (busy || pending || inFlight.current || retained.current) return;
     const admission = capture;
     if (owner && !owner.isCurrent(admission)) return;
+    retryFocus.current = activation;
     setBusy(true);
     try {
       await onReload();
@@ -286,6 +308,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
         session="signed-in"
         {...(owner ? { owner } : {})}
         source={duplicate.source}
+        listCursor={input.cursor}
         sourceName={duplicate.name}
         returnTo={listHref(locale, input)}
         onDuplicate={(command, admission) => {
@@ -362,7 +385,13 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           <p className="min-w-0 [overflow-wrap:anywhere]">
             <strong lang={savedName?.lang ?? undefined}>{savedName?.text || m.zones_owner_unnamed({}, options)}</strong>
           </p>
+          <LayoutIdentity zone={savedZone} locale={locale} compact identify />
           <div className="flex flex-wrap items-center gap-2">
+            {!savedInTrash && (
+              <a className={cn(buttonVariants(), ownerControlClassName)} href={zonePaths(locale, savedZone.id).edit}>
+                {m.zones_owner_configure({}, options)}
+              </a>
+            )}
             <a
               className={cn(buttonVariants({ variant: 'outline' }), ownerControlClassName)}
               href={listHref(locale, { deleted: savedInTrash })}
@@ -388,6 +417,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                 : m.zones_owner_restore({}, options)}
             </p>
           ) : null}
+          {attempted?.zone && <LayoutIdentity zone={attempted.zone} locale={locale} compact identify />}
           <ZoneFeedback
             failure={result}
             locale={locale}
@@ -406,7 +436,13 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
         </section>
       ) : null}
       {reloadFailure ? (
-        <ZoneFeedback failure={reloadFailure} locale={locale} retryPending={busy} onRetry={() => void refresh()} />
+        <ZoneFeedback
+          listRead
+          failure={reloadFailure}
+          locale={locale}
+          retryPending={busy}
+          onRetry={() => void refresh()}
+        />
       ) : null}
       {!visibleOutcome ? (
         <div role="status" className="space-y-4">
@@ -415,7 +451,13 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           <Skeleton className="h-16 w-full" />
         </div>
       ) : visibleOutcome.kind !== 'ready' ? (
-        <ZoneFeedback failure={visibleOutcome} locale={locale} onRetry={() => void refresh()} />
+        <ZoneFeedback
+          listRead
+          failure={visibleOutcome}
+          locale={locale}
+          retryPending={busy}
+          onRetry={(event) => void refresh(settlementFocus.captureActivation(event))}
+        />
       ) : currentZones.length === 0 && (input.cursor || visibleOutcome.page.next) ? (
         <p role="status" className="py-4 text-muted-foreground">
           {m.zone_directory_empty_page({}, options)}
@@ -431,12 +473,28 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
         </section>
       ) : (
         <ul
+          ref={list}
+          tabIndex={-1}
           className="divide-y divide-border"
           aria-label={input.deleted ? m.zones_owner_trash({}, options) : m.zones_owner_active({}, options)}
         >
-          {currentZones.map((zone) => {
-            const name = pickZoneName(zone, locale);
+          {currentZones.map((zone, index) => {
+            const identity = identities[index]!;
+            const ambiguous = identities.indexOf(identity) !== identities.lastIndexOf(identity);
+            const name = names[index]!;
             const title = name.text || m.zones_owner_unnamed({}, options);
+            const repeated = names.some((other, i) => i !== index && other.text === name.text);
+            const linkTitle =
+              !repeated && name.text
+                ? title
+                : title +
+                  ' · ' +
+                  (ambiguous || !name.text
+                    ? zone.id
+                    : zone.navigation
+                        .slice(0, 3)
+                        .map(({ route }) => route || m.zone_home({}, options))
+                        .join(', '));
             const zoneLinks = zonePaths(locale, zone.id);
             const deadline = zone.restoreUntil ? Date.parse(zone.restoreUntil) : NaN;
             const hasDeadline = Number.isFinite(deadline);
@@ -453,10 +511,8 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                 className="px-1 [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere]"
                 {...(!input.deleted
                   ? {
-                      href: input.cursor
-                        ? `${zoneLinks.edit}?${new URLSearchParams({ listCursor: input.cursor })}`
-                        : zoneLinks.edit,
-                      primaryLinkLabel: m.zones_owner_configure_named({ title }, options),
+                      href: editorHref(locale, zone.id, input.cursor),
+                      primaryLinkLabel: m.zones_owner_configure_named({ title: linkTitle }, options),
                     }
                   : {})}
                 title={title}
@@ -493,6 +549,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                     ) : null}
                   </>
                 }
+                preview={<LayoutIdentity zone={zone} locale={locale} compact identify={!name.text || ambiguous} />}
                 actions={
                   input.deleted ? (
                     <div className="flex max-w-full flex-wrap items-center gap-2">
@@ -526,7 +583,10 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                   ) : (
                     <>
                       <a
-                        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm min-w-0 text-center')}
+                        className={cn(
+                          buttonVariants({ variant: 'outline', size: 'sm' }),
+                          'ui-control-sm min-w-0 text-center',
+                        )}
                         href={zoneLinks.reader}
                       >
                         {m.zones_owner_open({}, options)}
@@ -545,7 +605,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                             )
                               return;
                             setDuplicate({
-                              source: { id: zone.id, revision: zone.revision },
+                              source: { id: zone.id, revision: zone.revision, navigation: zone.navigation },
                               name: name.text ? name : { text: title },
                               admission: capture,
                             });

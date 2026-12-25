@@ -6,6 +6,10 @@ import { starterChoices } from '../../../features/zones/manage/starters';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { selectSharedOption } from '../../support/shared-select-interaction';
+import { PageStory } from '../../page';
+import { configuredStaticZoneHomeFake } from '../../../zones/static-fakes';
+import { enableFixtureWriting } from '../settings/routed-settings';
+import { installRoutedZoneFixture } from '../settings/routed-fixture';
 import { ZoneOwnerStory } from './owner-visit';
 
 function WorkspaceStory({ scenario = 'list' }: { scenario?: Scenario | 'loading' }) {
@@ -24,20 +28,21 @@ const meta = {
     docs: {
       description: {
         component:
-          'Synthetic owner-only native responses; review at 390 and 1280 in every locale and theme. These stories do not establish visual or native acceptance.',
+          'Compare private sites by their paths, duplicate a saved layout or recover a site from Trash. Retry a later page to open Tideglass Atlas in the routed editor and reader. All responses are local to the example.',
       },
     },
   },
 } satisfies Meta<typeof WorkspaceStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const List: Story = {
+export const List: Story = { name: 'Choose between sites with the same name' };
+export const KeyboardActions: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const list = await canvas.findByRole('list', { name: m.zones_owner_active() });
     const row = within(within(list).getAllByRole('listitem')[0]!);
-    const title = row.getByRole('heading', { level: 2 }).textContent!;
-    const primary = row.getByRole('link', { name: m.zones_owner_configure_named({ title }) });
+    const primary = row.getByRole('link', { name: /editions/ });
     expect(primary).toHaveAttribute('href', expect.stringContaining('/edit'));
     primary.focus();
     await userEvent.tab();
@@ -50,6 +55,21 @@ export const List: Story = {
       row.getByText(m.rw_curation_visible_pages({ count: new Intl.NumberFormat(getLocale()).format(2) })),
     ).toBeVisible();
   },
+};
+
+export const EditFromLaterPage: Story = {
+  name: 'Retry a later page, edit a site and return',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/my/zones?deleted=false&cursor=atlas%2Bnext"
+      previewNewTabs
+      onReady={enableFixtureWriting}
+      prepareFixture={() =>
+        installRoutedZoneFixture({ id: configuredStaticZoneHomeFake.zone.id, ownerPageCursor: 'atlas+next' })
+      }
+    />
+  ),
 };
 
 export const DirectoryReturn: Story = {
@@ -139,7 +159,10 @@ export const ActorDenied: Story = { args: { scenario: 'actor' } };
 export const FeatureClosed: Story = { args: { scenario: 'closed' } };
 export const Missing: Story = { args: { scenario: 'missing' } };
 export const StaleCursor: Story = { args: { scenario: 'stale' } };
-export const Unavailable: Story = { args: { scenario: 'unavailable' } };
+export const Unavailable: Story = {
+  name: 'Service remains unavailable after retry',
+  args: { scenario: 'unavailable' },
+};
 export const Expired: Story = { args: { scenario: 'expired' } };
 
 async function deleteZone(canvasElement: HTMLElement) {
