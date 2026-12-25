@@ -36,8 +36,12 @@ the user's path calls for it. They own affected callers, fixtures, stories and g
 - Group sampled pages by the decisions a user makes. Keep the entry point, action, resulting state and
   return together. For example, the same owner decides where to offer a review, how to rate while writing
   and what the reader sees on return. If two owners keep waiting for each other's decisions, reunite the work.
-- Keep commits independently reviewable. Integrate each ready change and keep the same owner moving through
-  the remaining states. A commit, a file count or a passing example establishes only what it covers.
+- In an ongoing area, keep the next consequential user problem in the existing journey journal. Choose it
+  from observed friction, missed routes or an unresolved consequence of the current change. When a change
+  is ready, hand off its exact commit and continue on the same branch. The manager integrates that commit
+  while the owner works ahead. Leave handed-off history intact and agree before retiring the checkout.
+- When a dependency blocks one path, continue independent work. If the area has no useful work left,
+  return the slot with the remaining uncertainty. Route new findings to the original owner.
 - For a site-wide cleanup, inventory the actual entry points. Trace repeated components to every relevant
   placement. Review ordinary populated pages first, then narrow layouts, missing data, access changes and
   failure recovery. Delete obsolete behavior, strings, examples and tests together.
