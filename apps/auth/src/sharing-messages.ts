@@ -6,6 +6,7 @@ type SharingMessages = Record<DeveloperClaim, string> & {
   connection: string;
   about: string;
   limits: string;
+  disconnected: string;
   disconnect: string;
   until: string;
   stopProfile: string;
@@ -29,6 +30,7 @@ const messages: Record<Locale, SharingMessages> = {
     about:
       'Apps can read the details you approve for up to five minutes. Access may end sooner if your session ends or your data changes.',
     limits: 'Stopping sharing keeps sign-in connected. It cannot erase copies an app already received.',
+    disconnected: 'Sign-in disconnected. Your sessions stay active.',
     disconnect: 'Disconnect sign-in in Connected apps',
     until: 'Approved until',
     profile: 'Public name or handle, or both',
@@ -54,6 +56,7 @@ const messages: Record<Locale, SharingMessages> = {
       'Apps können freigegebene Daten bis zu fünf Minuten lang lesen. Der Zugriff kann früher enden, wenn deine Sitzung endet oder sich deine Daten ändern.',
     limits:
       'Wenn du die Freigabe beendest, bleibt die Anmeldung verknüpft. Bereits erhaltene Kopien werden dadurch nicht gelöscht.',
+    disconnected: 'Anmeldung getrennt. Deine Sitzungen bleiben aktiv.',
     disconnect: 'Anmeldung unter „Verbundene Apps“ trennen',
     until: 'Freigegeben bis',
     profile: 'Öffentlicher Name oder Benutzername oder beides',
@@ -81,6 +84,7 @@ const messages: Record<Locale, SharingMessages> = {
       'Las aplicaciones pueden consultar los datos que autorices durante un máximo de cinco minutos. El acceso puede terminar antes si se cierra tu sesión o cambian tus datos.',
     limits:
       'Si dejas de compartir datos, el inicio de sesión seguirá vinculado. No se borrarán las copias que la aplicación ya haya recibido.',
+    disconnected: 'Inicio de sesión desvinculado. Tus sesiones siguen activas.',
     disconnect: 'Desvincular el inicio de sesión en Aplicaciones conectadas',
     until: 'Acceso autorizado hasta',
     profile: 'Nombre público, nombre de usuario o ambos',
@@ -107,6 +111,7 @@ const messages: Record<Locale, SharingMessages> = {
       'Les applications peuvent lire les données autorisées pendant cinq minutes au maximum. L’accès peut se terminer plus tôt si votre session prend fin ou si vos données changent.',
     limits:
       'L’arrêt du partage maintient le lien de connexion. Il ne supprime pas les copies déjà reçues par l’application.',
+    disconnected: 'Connexion dissociée. Vos sessions restent actives.',
     disconnect: 'Retirer l’accès à la connexion dans Applications associées',
     until: 'Accès autorisé jusqu’au',
     profile: 'Nom public, identifiant public ou les deux',
@@ -133,6 +138,7 @@ const messages: Record<Locale, SharingMessages> = {
     about:
       'アプリは許可された情報を最長 5 分間読み取れます。セッションが終了した場合やデータが変更された場合は、それより早くアクセスできなくなることがあります。',
     limits: '共有を停止してもサインインの連携は維持されます。アプリがすでに受け取ったコピーは削除できません。',
+    disconnected: 'サインインの連携を解除しました。セッションは継続します。',
     disconnect: '「連携アプリ」でサインインの連携を解除する',
     until: '共有の有効期限',
     profile: '公開名とユーザー名の一方または両方',
@@ -158,6 +164,7 @@ const messages: Record<Locale, SharingMessages> = {
     about:
       '앱은 공유를 허용한 정보를 최대 5분 동안 읽을 수 있습니다. 세션이 끝나거나 데이터가 변경되면 더 일찍 접근이 종료될 수 있습니다.',
     limits: '공유를 중지해도 로그인 연결은 유지됩니다. 앱이 이미 받은 사본은 삭제할 수 없습니다.',
+    disconnected: '로그인 연결을 해제했습니다. 세션은 유지됩니다.',
     disconnect: '연결된 앱에서 로그인 연결 해제하기',
     until: '공유 만료 시각',
     profile: '공개 이름과 사용자 아이디 중 하나 또는 둘 다',
@@ -181,6 +188,7 @@ const messages: Record<Locale, SharingMessages> = {
     connection: '登录与可选数据共享分别管理。此应用无法代表你执行操作。',
     about: '应用最多可在获准后的五分钟内读取你同意共享的信息。如果会话结束或数据发生变化，访问权限可能提前失效。',
     limits: '停止共享后仍会保留登录关联。应用已经收到的数据副本无法撤回。',
+    disconnected: '已解除登录关联。现有会话仍然有效。',
     disconnect: '前往“已关联的应用”解除登录关联',
     until: '授权截止时间',
     profile: '公开名称、用户名或两者',
@@ -204,6 +212,7 @@ const messages: Record<Locale, SharingMessages> = {
     connection: '登入與選用資料分享分開管理。此應用程式無法代表你執行操作。',
     about: '應用程式可在獲准後最多五分鐘內讀取你同意分享的資訊。如果工作階段結束或資料變更，存取權可能提早失效。',
     limits: '停止分享後仍會保留登入連結。應用程式已收到的資料副本無法收回。',
+    disconnected: '已解除登入連結。現有工作階段仍然有效。',
     disconnect: '前往「已連結的應用程式」解除登入連結',
     until: '授權截止時間',
     profile: '公開名稱、使用者名稱或兩者',

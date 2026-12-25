@@ -62,6 +62,7 @@ export type ConnectedApplicationReviewViewProps = {
   canRetryPage: boolean;
   focusAcceptedPage: number;
   focusFailedPage: number;
+  disconnectedClientId?: string;
   focusReturnClientId: string;
   onFocusReturned: () => void;
 };
@@ -89,6 +90,7 @@ export function useConnectedApplicationReview({
   const [reducing, setReducing] = useState(false);
   const [error, setError] = useState('');
   const [selection, setSelection] = useState<ConnectedApplicationSelection | null>(null);
+  const [disconnectedClientId, setDisconnectedClientId] = useState('');
   const [focusReturnClientId, setFocusReturnClientId] = useState('');
   const [focusAcceptedPage, setFocusAcceptedPage] = useState(0);
   const [focusFailedPage, setFocusFailedPage] = useState(0);
@@ -178,26 +180,34 @@ export function useConnectedApplicationReview({
     if (observationRetired || pendingRef.current || !page || page.kind !== 'ready' || !selection) return;
     const review = reviewElement.current;
     if (!review) return;
-    // Keep the same permission in focus as it moves between the retained and removed lists.
+    // Return to the same token after editing the selection or changing a choice.
     const control =
       !selection.confirming && selection.focusScope
         ? [...review.querySelectorAll<HTMLButtonElement>('button[data-review-scope]')].find(
             (button) => button.dataset.reviewScope === selection.focusScope,
           )
         : null;
-    if (control) control.focus();
-    else {
+    if (control) {
+      control.focus({ preventScroll: true });
+      control.scrollIntoView?.({ block: 'nearest' });
+    } else {
       review.focus({ preventScroll: true });
       review.closest('#connections')?.scrollIntoView?.({ block: 'start' });
     }
   }, [observationRetired, page, selection]);
 
-  async function navigate(target?: string, direction: NavigationDirection = 'first', focusResult = true) {
+  async function navigate(
+    target?: string,
+    direction: NavigationDirection = 'first',
+    focusResult = true,
+    disconnected = '',
+  ) {
     if (lifetime?.aborted || pendingRef.current || phase.current === 'review' || phase.current === 'submitting') return;
     const transition: NavigationTransition = { ...(target === undefined ? {} : { target }), direction };
     pendingRef.current = true;
     requestedRead.current = transition;
     const current = ++generation.current;
+    setDisconnectedClientId('');
     setPending(true);
     setPage(null);
     setError('');
@@ -216,6 +226,7 @@ export function useConnectedApplicationReview({
       else if (direction === 'first') nextHistory = [];
       historyRef.current = nextHistory;
       setHistory(nextHistory);
+      setDisconnectedClientId(disconnected);
       acceptedCursorRef.current = target;
       setAcceptedCursor(target);
       setHasAcceptedPage(true);
@@ -234,6 +245,7 @@ export function useConnectedApplicationReview({
     reviewOperation.current = held ?? null;
     reviewDispatched.current = false;
     phase.current = 'review';
+    setDisconnectedClientId('');
     setFocusReturnClientId('');
     setError('');
     // The local draft is retired with this page and never enters route history.
@@ -355,7 +367,7 @@ export function useConnectedApplicationReview({
       if (isDeveloperClientId(target.clientId)) {
         // Disconnecting developer sign-in keeps the viewer's sessions. Keep acknowledgement separate from current access.
         setFocusReturnClientId(target.clientId);
-        await navigate(acceptedCursorRef.current, 'reload');
+        await navigate(acceptedCursorRef.current, 'reload', true, target.clientId);
         return;
       }
       setPage(null);
@@ -444,6 +456,7 @@ export function useConnectedApplicationReview({
     canRetryPage: !observationRetired && failedTransition !== null,
     focusAcceptedPage: observationRetired ? 0 : focusAcceptedPage,
     focusFailedPage: observationRetired ? 0 : focusFailedPage,
+    disconnectedClientId: observationRetired ? '' : disconnectedClientId,
     focusReturnClientId: observationRetired ? '' : focusReturnClientId,
     onFocusReturned: () => setFocusReturnClientId(''),
   };
