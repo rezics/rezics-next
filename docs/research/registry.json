@@ -2270,6 +2270,12 @@
       "topic": "closed-interface-reuse",
       "researcher": "codex",
       "state": "open"
+    },
+    {
+      "path": "docs/research/parallel-discussions-codex.md",
+      "topic": "parallel-discussions",
+      "researcher": "codex",
+      "state": "open"
     }
   ]
 }
