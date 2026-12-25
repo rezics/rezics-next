@@ -12,6 +12,8 @@ retry. If the page also failed, the page retry refreshes both reads.
 
 Direct visits return to the localized Library by default. A supplied safe caller survives period and page changes.
 On wide screens the timeline leads beside the totals. On narrow screens the period precedes the timeline.
+All-time totals open on demand there so the first reading and its details fit above phone navigation.
+Keep selected month and year totals visible, along with any failed summary's recovery.
 Each occurrence opens its recording details directly. Its title opens the session only with read permission.
 Group the title, version, state and recorded UTC start time together so repeat readings can be distinguished.
 The bounded diary label supplies the shared decorative cover placeholder when available. Never fetch
@@ -24,7 +26,8 @@ route validation, navigation and return. Convert to numbers for the selected per
 A saved target and a failed refresh appear together. Refresh reads the year without resending the change.
 
 Reported dates stay beside each entry. Recording details hold exact UTC times, languages, record
-identifiers, revisions and the private assessment. The member’s reported dates never reorder entries.
+identifiers, revisions and the private assessment. A supported null score shows no assessment. The
+projection cannot tell a first reading without a score from one whose score was removed. The member’s reported dates never reorder entries.
 The page size and response budget remain transport limits.
 
 ## Finding an entry on a recorded day
