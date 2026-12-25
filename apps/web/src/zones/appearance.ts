@@ -52,6 +52,7 @@ export type ZonePageTemplate = { scope: 'route' | 'type' | 'base' | 'generic'; k
 export type ZonePageResponse = {
   profile: string;
   template: ZonePageTemplate;
+  alias?: string;
   document: unknown;
   reads: Record<string, unknown>;
   zone: ZonePublic;

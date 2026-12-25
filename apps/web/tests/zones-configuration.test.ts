@@ -10,6 +10,7 @@ import {
   ZoneEditorSession,
   type ZoneConfigureInput,
 } from '../src/features/zones/editor/model';
+import { pageLinksForSave, pagePaths, renamePage } from '../src/features/zones/editor/page-paths';
 import { previewSources } from '../src/features/zones/editor/preview-sources';
 import { EditorFailure, EditorLoading, ZoneConfigurationEditor } from '../src/features/zones/editor/view';
 import { m } from '../src/paraglide/messages.js';
@@ -20,12 +21,56 @@ function draft(session: ZoneEditorSession): ZoneConfigureInput {
   return structuredClone(value);
 }
 
+test('renaming preserves only saved paths and updates exact local references when an old path is removed', () => {
+  const saved = zoneEditorFixture().current();
+  const guide = {
+    id: crypto.randomUUID(),
+    route: 'guide',
+    aliases: ['tips', 'read'],
+    document: { root: { props: {} }, content: [] },
+  };
+  saved.configuration.pages.push(guide);
+  const draft = structuredClone({ configuration: saved.configuration, mounts: [] });
+  const renamed = renamePage(renamePage(guide, guide, 'gu'), guide, 'guide/start');
+  expect(renamed.aliases).toEqual(['tips', 'read', 'guide']);
+  expect(renamePage(renamed, guide, 'guide')).toEqual(guide);
+  const prefix = '/zones/' + saved.zone.id + '/';
+  draft.configuration.pages[0]!.document.content = [
+    { type: 'Section', props: { id: 'guide', title: 'Guide', moreRoute: 'guide', children: [] } },
+    {
+      type: 'LinkGrid',
+      props: {
+        id: 'links',
+        links: [
+          { label: 'First', href: prefix + 'tips?lang=en#start' },
+          { label: 'Child', href: prefix + 'tips/extra' },
+          { label: 'Another site', href: '/zones/other/tips' },
+        ],
+      },
+    },
+  ];
+  draft.configuration.pages[1] = pagePaths(renamed, renamed.route, ['read', 'guide']);
+  const pages = pageLinksForSave(saved, draft).configuration.pages;
+  expect(pages[1]).toMatchObject({ id: guide.id, route: 'guide/start', aliases: ['read', 'guide'] });
+  expect(pages[0]!.document.content[0]!.props.moreRoute).toBe('guide/start');
+  expect(pages[0]!.document.content[1]!.props.links).toEqual([
+    { label: 'First', href: prefix + 'guide/start?lang=en#start' },
+    { label: 'Child', href: prefix + 'tips/extra' },
+    { label: 'Another site', href: '/zones/other/tips' },
+  ]);
+  expect(draft.configuration.pages[0]!.document.content[0]!.props.moreRoute).toBe('guide');
+});
+
 test('reader links require the exact saved path and preview cannot bind a newer head to the open draft', async () => {
   const fixture = zoneEditorFixture();
   const session = new ZoneEditorSession(fixture.transport, fixture.initial);
   const saved = fixture.current();
   const local = draft(session);
-  local.configuration.pages.push({ route: 'notes/tides', document: { root: { props: {} }, content: [] } });
+  local.configuration.pages.push({
+    id: '5c3a2880-f8ad-4165-80af-068f1ac54176',
+    route: 'notes/tides',
+    document: { root: { props: {} }, content: [] },
+  });
   session.edit(local);
   expect(savedReaderHref(saved, 'notes/tides', 'ja')).toBeUndefined();
   expect(savedReaderHref(saved, '', 'ja')).toBe(`/ja/zones/${fixture.id}`);
@@ -80,6 +125,7 @@ test('A Zone owner configures saves previews publishes and resolves conflicts th
     fixture.initial.options.collections.kind === 'ready' ? fixture.initial.options.collections.value.items[0]!.id : '',
   ];
   changed.configuration.pages.push({
+    id: 'd68d2858-de1b-46b6-8fc7-106b8044c5ae',
     route: 'guide',
     document: { root: { props: { appearance: { density: 'compact' } } }, content: [] },
   });
@@ -178,7 +224,11 @@ test('the existing validator rejects unsafe pages, reserved routes, missing filt
   const fixture = zoneEditorFixture();
   const session = new ZoneEditorSession(fixture.transport, fixture.initial);
   const local = draft(session);
-  local.configuration.pages.push({ route: 'subjects', document: { root: { props: {} }, content: [] } });
+  local.configuration.pages.push({
+    id: '2a0a89af-fa62-4234-8ebf-a91daedff319',
+    route: 'subjects',
+    document: { root: { props: {} }, content: [] },
+  });
   local.configuration.labels.en = '<script>bad</script>';
   local.configuration.scope = ['invented/filter'];
   session.edit(local);
@@ -194,6 +244,7 @@ test('the existing validator rejects unsafe pages, reserved routes, missing filt
   }
   const tooMany = draft(session);
   tooMany.configuration.pages = Array.from({ length: 17 }, (_, i) => ({
+    id: crypto.randomUUID(),
     route: i ? `page-${String(i).padStart(2, '0')}` : '',
     document: { root: { props: {} }, content: [] },
   }));
