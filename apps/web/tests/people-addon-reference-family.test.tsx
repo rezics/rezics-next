@@ -233,7 +233,9 @@ test('People credit and Addon base references share installed parts without chan
         expect(frame()).toBeNull();
         expect(host.querySelectorAll('form')).toHaveLength(session === 'signed-in' ? 1 : 0);
         if (session === 'signed-out') {
-          const action = within(host).getByRole('link', { name: m.facts_title() });
+          const link = within(host).getByRole('link', { name: 'https://example.org/original' });
+          const action = within(link.closest('section')!).getByRole('link', { name: m.facts_edit_field() });
+          expect(decodeURIComponent(action.getAttribute('href')!)).toContain('#correction-field-schema:url');
           expect(decodeURIComponent(action.getAttribute('href')!)).toContain(`/subjects/${peoplePersonId}/`);
         } else if (session !== 'signed-in')
           expect(readingText()).toContain(

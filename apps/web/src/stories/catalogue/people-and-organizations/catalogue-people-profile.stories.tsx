@@ -60,30 +60,28 @@ function ProfileStory({
       load: async () => {
         if (reference === 'reload-failure' && reads++ > 0) return { ok: false, reason: 'unavailable' };
         const read = await load();
-        return read.ok
-          ? {
-              ...read,
-              ...(read.public && session === 'signed-in' && !signedOut && proposal !== 'unavailable'
-                ? {
-                    actions: {
-                      subject: {
-                        state: 'available' as const,
-                        actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
-                      },
-                      context: {
-                        state: 'available' as const,
-                        actions:
-                          proposal === 'allowed'
-                            ? [{ action: 'statement:propose', operations: ['subject.propose'] }]
-                            : [],
-                      },
-                    },
-                  }
-                : {}),
-              ...(reference === 'missing' ? { work: null } : {}),
-              ...(reference === 'no-credit' ? { credits: [] } : {}),
-            }
-          : read;
+        if (!read.ok) return read;
+        const { actions: _fixtureAdvice, ...published } = read;
+        return {
+          ...published,
+          ...(read.public && session === 'signed-in' && !signedOut && proposal !== 'unavailable'
+            ? {
+                actions: {
+                  subject: {
+                    state: 'available' as const,
+                    actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+                  },
+                  context: {
+                    state: 'available' as const,
+                    actions:
+                      proposal === 'allowed' ? [{ action: 'statement:propose', operations: ['subject.propose'] }] : [],
+                  },
+                },
+              }
+            : {}),
+          ...(reference === 'missing' ? { work: null } : {}),
+          ...(reference === 'no-credit' ? { credits: [] } : {}),
+        };
       },
     };
     return fixture;
@@ -135,10 +133,23 @@ function profilePath(mode: PeopleMode) {
       ? `/subjects/${peoplePersonId}/mira-sato/people`
       : `/subjects/${peopleOrganizationId}/paper-lantern-studio/people`;
 }
-function ProfileRoute({ mode }: { mode: PeopleMode }) {
+function ProfileRoute({
+  mode,
+  guest = false,
+  resume = false,
+}: {
+  mode: PeopleMode;
+  guest?: boolean;
+  resume?: boolean;
+}) {
   const locale = getLocale();
   useMemo(() => selectPeopleProfileStory('ready', locale, mode), [locale, mode]);
-  return <PageStory visitor="Signed In" path={profilePath(mode)} />;
+  return (
+    <PageStory
+      visitor={guest ? 'Signed Out' : 'Signed In'}
+      path={profilePath(mode) + (resume ? '#correction-field-schema:url' : '')}
+    />
+  );
 }
 
 const meta = {
@@ -295,11 +306,16 @@ export const CorrectCitedFact: Story = {
     const canvas = within(canvasElement);
     const field = within(await canvas.findByRole('region', { name: urlLabel() }));
     await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
-    const input = field.getAllByRole('textbox', { name: m.correction_value() })[0]!;
+    const input = field.getByDisplayValue('https://example.org/original');
+    await expect(input).toHaveAccessibleName(m.correction_url());
+    await expect(field.getByDisplayValue('https://example.org/credit')).toHaveAccessibleName(m.correction_url());
     await userEvent.clear(input);
     await userEvent.type(input, 'https://example.org/corrected');
-    await expect(canvas.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
+    const comparison = within(canvas.getByRole('region', { name: m.facts_review_title() }));
+    await expect(comparison.getByRole('link', { name: 'https://example.org/original' })).toBeVisible();
+    await expect(comparison.getByRole('link', { name: 'https://example.org/corrected' })).toBeVisible();
+    await expect(comparison.getAllByRole('link', { name: 'https://example.org/credit' })).toHaveLength(2);
     await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
     await expect(await field.findByText(m.correction_proposed())).toBeVisible();
     await expect(field.getByRole('link', { name: 'https://example.org/original' })).toBeVisible();
@@ -408,6 +424,10 @@ export const ProposalDenied: Story = {
   play: async ({ canvasElement }) => {
     const facts = within(await jumpToSection(canvasElement, m.facts_title()));
     await expect(facts.getByText(m.correction_denied())).toBeVisible();
+    const field = within(facts.getByRole('region', { name: urlLabel() }));
+    await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
+    await userEvent.type(field.getByDisplayValue('https://example.org/original'), '-revision');
+    await expect(facts.getByRole('button', { name: m.facts_review() })).toBeEnabled();
     await expect(facts.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
   },
 };
@@ -462,7 +482,27 @@ export const WorkWithoutCreditField: Story = {
     await expect(canvas.queryByRole('link', { name: m.relation_title() })).toBeNull();
   },
 };
-export const CurrentSignedOut: Story = { args: { mode: 'person', session: 'signed-out' } };
+export const CurrentSignedOut: Story = {
+  render: () => <ProfileRoute mode="person" guest />,
+  play: async ({ canvasElement }) => {
+    const field = within(await within(canvasElement).findByRole('region', { name: urlLabel() }));
+    await expect(field.getByRole('link', { name: 'https://example.org/original' })).toBeVisible();
+    const action = field.getByRole('link', { name: m.facts_edit_field() });
+    const href = new URL(action.getAttribute('href')!, 'https://rezics.invalid');
+    const target = new URL(href.searchParams.get('return_to')!, href);
+    expect(target.pathname).toContain('/' + getLocale() + '/subjects/' + peoplePersonId + '/');
+    expect(target.hash).toBe('#correction-field-schema:url');
+    expect(field.queryByRole('textbox')).toBeNull();
+  },
+};
+export const ContinueWebsiteCorrection: Story = {
+  render: () => <ProfileRoute mode="person" resume />,
+  play: async ({ canvasElement }) => {
+    const field = await within(canvasElement).findByRole('region', { name: urlLabel() });
+    await waitFor(() => expect(field).toHaveFocus());
+    await expect(within(field).getByRole('link', { name: 'https://example.org/original' })).toBeVisible();
+  },
+};
 export const CurrentSessionUnknown: Story = { args: { mode: 'person', session: 'unknown' } };
 export const CurrentSessionUnavailable: Story = { args: { mode: 'person', session: 'unavailable' } };
 export const WorkSessionUnknown: Story = { args: { session: 'unknown' } };

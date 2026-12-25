@@ -257,7 +257,7 @@ export const CurrentSignedOut: Story = {
       canvas.getByRole('heading', { name: m.addon_base_current_title() }).closest('article')!,
     ).getByRole('link', { name: m.addon_base_workspace_title() });
     await expect(new URL(signIn.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
-      `/addon?work=${addonWorkId}`,
+      `/addon?work=${addonWorkId}#correction-task-base`,
     );
     await expect(canvasElement.querySelector('[data-slot="specialist-task"],[data-addon-classification]')).toBeNull();
   },

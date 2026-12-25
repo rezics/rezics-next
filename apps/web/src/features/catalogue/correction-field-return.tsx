@@ -1,16 +1,19 @@
 import { useLocation } from '@tanstack/react-router';
 import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode, type RefObject } from 'react';
-import { correctionFieldFragment, correctionFieldId } from './correction-field-address';
+import { correctionFieldFragment, correctionFieldId, correctionTaskFragment } from './correction-field-address';
 
 const FieldVisit = createContext<{ id: string; pending: boolean } | undefined>(undefined);
 
-/** Wait for the public field to mount. Initial focus is optional and never opens an editor. */
+/** Wait for the public field or task to mount. Initial focus is optional and never opens an editor. */
 export function CorrectionFieldVisit({ children }: { children: ReactNode }) {
   const address = useLocation({ select: (location) => location.publicHref });
   const visit = useMemo(() => {
     const start = address.indexOf('#');
-    if (start < 1 || address.slice(0, start).includes('?')) return;
-    const id = correctionFieldFragment(address.slice(start));
+    if (start < 1) return;
+    const hash = address.slice(start);
+    const id =
+      correctionTaskFragment(hash) ??
+      (address.slice(0, start).includes('?') ? undefined : correctionFieldFragment(hash));
     return id ? { id, pending: true } : undefined;
   }, [address]);
   useLayoutEffect(() => {
@@ -31,8 +34,12 @@ export function CorrectionFieldVisit({ children }: { children: ReactNode }) {
 }
 
 export function useCorrectionFieldReturn(row: RefObject<HTMLElement | null>, property: string, visible: boolean) {
+  return useCorrectionReturn(row, correctionFieldId(property), visible);
+}
+
+export function useCorrectionReturn(row: RefObject<HTMLElement | null>, id: string | undefined, visible: boolean) {
   const visit = useContext(FieldVisit);
-  const target = visible && visit?.id === correctionFieldId(property) ? visit : undefined;
+  const target = visible && id && visit?.id === id ? visit : undefined;
   useLayoutEffect(() => {
     const section = row.current;
     if (!target?.pending || !section) return;

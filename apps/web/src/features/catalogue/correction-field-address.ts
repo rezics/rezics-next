@@ -16,3 +16,24 @@ export function profileFieldTarget(href: string) {
     return bare && correctionFieldFragment(fragment) ? base + fragment : href;
   };
 }
+
+export type CorrectionTask = 'facts' | 'classification' | 'relations' | 'base';
+
+export function correctionTaskId(task: CorrectionTask) {
+  return 'correction-task-' + task;
+}
+
+export function correctionTaskFragment(hash: string) {
+  return /^#?(correction-task-(?:facts|classification|relations|base))$/.exec(hash)?.[1];
+}
+
+/** Only omit this local focus fragment from an editor's existing visit parser. Preserve the complete query. */
+export function specialistVisitHash(hash: string) {
+  return correctionTaskFragment(hash) ? '' : hash;
+}
+
+export function correctionTaskTarget(href: string, task: CorrectionTask) {
+  const fragment = href.indexOf('#');
+  if (fragment !== -1 && !correctionTaskFragment(href.slice(fragment))) return href;
+  return (fragment === -1 ? href : href.slice(0, fragment)) + '#' + correctionTaskId(task);
+}

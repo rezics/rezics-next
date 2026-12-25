@@ -1,3 +1,4 @@
+import { specialistVisitHash } from '../../features/catalogue/correction-field-address';
 import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
 import { pickText } from '@rezics/composition';
 import { encodedBytes } from '../../features/catalogue/release-fidelity/encoding';
@@ -51,7 +52,11 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/game')({
   staticData: { publicCache: false },
   loader: ({ params, location }) =>
     canonicalGame({
-      data: { ...params, locale: getLocale(), search: keepSearch('', location.searchStr, location.hash) },
+      data: {
+        ...params,
+        locale: getLocale(),
+        search: keepSearch('', location.searchStr, specialistVisitHash(location.hash)),
+      },
     }),
   head: () => ({ meta: [{ title: m.game_profile_title() }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: GameRoute,

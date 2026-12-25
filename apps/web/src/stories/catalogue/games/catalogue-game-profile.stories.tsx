@@ -3,7 +3,7 @@ import { game } from '../../../kernel/fixtures/game-showcase';
 import { subjectHref } from '../../../subject/subject-href';
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { pickText } from '@rezics/composition';
 import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
@@ -127,7 +127,25 @@ export const PublicGameRoute: Story = {
     await expect(new URL(link.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
       `${subjectHref(game, getLocale()).href}/game`,
     );
+    const classification = canvas.getByRole('link', { name: m.game_profile_classification() });
+    const entry = new URL(classification.getAttribute('href')!, 'https://example.test');
+    expect(entry.pathname).toBe('/auth/sign-in');
+    expect(entry.searchParams.get('return_to')).toContain('/game#correction-task-classification');
     await expect(canvasElement.querySelector('[data-slot="specialist-task"]')).toBeNull();
+  },
+};
+export const ContinuePlatforms: Story = {
+  globals: { locale: 'en' },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={subjectHref(game, getLocale()).href + '/game#correction-task-classification'}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const task = await within(canvasElement).findByText(m.game_profile_classification(), { selector: 'summary' });
+    await waitFor(() => expect(task).toHaveFocus());
+    expect(task.closest('details')).not.toHaveAttribute('open');
   },
 };
 export const Correction: Story = { args: { correction: true } };

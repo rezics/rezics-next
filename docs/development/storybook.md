@@ -212,15 +212,16 @@ directories. Keep mutable output such as entry HTML, catalogue indexes and build
 revalidation policy.
 
 A preview can open during a publication or outlive one. All six static catalogues include a small recovery
-script before the entry module. When startup fails, it briefly retries the preview address and checks the
-missing module. It can reload the same Story once, preserving the query and fragment. A further failure or
-unavailable session storage leaves a manual retry. A [lazy import failure](https://vite.dev/guide/build.html#load-error-handling)
-in a running Story triggers a reload only when the published bootstrap has changed. Other application errors
-remain visible.
+script before the entry module. A missing entry, stylesheet or [lazy import](https://vite.dev/guide/build.html#load-error-handling)
+during startup triggers a bounded retry. Probe the available entry, its runtime and styles. If the entry is
+unchanged, also probe the failed import. Once ready, reload the same address at most once a minute, preserving
+the query and fragment. Offer manual retry if storage is unavailable or the problem persists. Once a story
+is running or the user has interacted, keep their work in place and let them decide whether to reload.
+Leave application errors to Storybook.
 
 Publication and status compare the artifact identity in each live preview with `build.json` and request
-the matching JavaScript entries and preloaded iframe runtimes. A matching commit alone can appear while
-assets are still propagating. These probes verify startup resources from the caller's location. They do not
+the matching JavaScript entries, preloaded iframe runtimes and stylesheets. A matching commit alone can
+appear while assets are still propagating. These probes verify startup resources from the caller's location. They do not
 exercise individual Stories.
 
 GitHub Actions installs dependencies from the lockfile and builds the Vault worker before caching the static
