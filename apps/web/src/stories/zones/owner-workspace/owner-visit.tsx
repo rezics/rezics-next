@@ -11,6 +11,7 @@ import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
 type VisitProps = {
+  native?: ReturnType<typeof zonesFixture>;
   scenario: Scenario | 'loading' | 'signed-out';
   onNavigate?: ((href: string) => void) | undefined;
 };
@@ -26,11 +27,12 @@ export function ZoneOwnerStory({ path, ...props }: VisitProps & { path: string }
   );
 }
 
-function OwnerVisit({ scenario, onNavigate = () => {} }: VisitProps) {
+function OwnerVisit({ scenario, native, onNavigate = () => {} }: VisitProps) {
   const locale = getLocale();
   const location = useLocation();
   const path = navigationPathname({ locale, pathname: location.pathname });
   const fixture = useMemo(() => {
+    if (native) return native;
     if (scenario !== 'list')
       return zonesFixture(scenario === 'loading' || scenario === 'signed-out' ? 'empty' : scenario);
     const first = { ...fixtureZone(), labels: { en: 'Night Train', ja: '夜行列車' } };
@@ -50,7 +52,7 @@ function OwnerVisit({ scenario, onNavigate = () => {} }: VisitProps) {
         navigation: [{ route: '' }],
       },
     ]);
-  }, [scenario]);
+  }, [scenario, native]);
   if (path === '/my/zones/new') {
     return (
       <CreateZone

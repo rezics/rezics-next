@@ -289,6 +289,9 @@ to that page under fresh owner admission. Reader and saved preview links omit th
 The starter picker is available before sign-in. Only a known starter ID can be carried through login
 in the creation URL. Names stay out of URLs and can be entered after sign-in. Returning selects the
 starter without submitting anything. The list and existing-site editor require sign-in before loading.
+Show Simple page separately from catalogue starters and list each starter’s pages before selection.
+Distinguish catalogue pages with a configured list from those that start with introductory text alone.
+A saved scope does not imply that every page contains a list.
 Before the name fields, the starter picker announces Home and the selected starter’s exact page paths
 in order. Pair each bundled path with a localized label. Books also explains which works and versions
 each page shows. These labels describe the starting outline. Opening saved pages requires a confirmed creation
