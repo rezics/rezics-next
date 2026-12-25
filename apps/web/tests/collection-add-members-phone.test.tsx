@@ -414,8 +414,8 @@ test('actual selected subject, note, error and footer preserve full text and cor
     expect(ui.calls[2]!.data.idempotencyKey).not.toBe(ui.calls[1]!.data.idempotencyKey);
     await ui.outcome(2, { ok: false, reason: 'conflict' });
     expect(ui.searches).toEqual([
-      '/api/search/suggestions?q=Original&locale=en',
-      '/api/search/suggestions?q=Corrected&locale=en',
+      '/api/search/suggestions?q=Original&locale=en&picker=subject',
+      '/api/search/suggestions?q=Corrected&locale=en&picker=subject',
     ]);
     expect(ui.reloads).toHaveLength(0);
     await settle(() => ui.cancel().click());

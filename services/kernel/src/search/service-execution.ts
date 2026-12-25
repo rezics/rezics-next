@@ -2663,6 +2663,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       languages?: string[],
       read?: {
         deadline: number;
+        creativeWorks?: boolean;
         filter?: unknown;
         scope?: LeafOptions;
         recoveryPair?: RecoveryCut['pair'];
@@ -2742,8 +2743,17 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         return observed.as_of;
       };
       currentTextDisclosure = disclosure.currentText(subjectIndexName(prefix, generation));
-      const parsed = read?.filter === undefined ? undefined : requestPlanner.admit({ filter: read.filter }).filter;
-      const current = parsed ? await readActiveRelease() : undefined;
+      let parsed = read?.filter === undefined ? undefined : requestPlanner.admit({ filter: read.filter }).filter;
+      const current = parsed || read?.creativeWorks ? await readActiveRelease() : undefined;
+      if (read?.creativeWorks) {
+        // Expand this abstract target against the same release checked again at disclosure.
+        if (!current) throw indexNotReady();
+        if (parsed) invalid('/picker', 'invalid_format');
+        const works = Object.entries(current.release.types)
+          .filter(([id, type]) => id === 'schema:CreativeWork' || type.bases?.includes('schema:CreativeWork'))
+          .map(([id]) => id);
+        parsed = requestPlanner.admit({ filter: { type: { in: works } } }).filter;
+      }
       const admitted = parsed ? await admitQuery(undefined, parsed, current?.release, false) : undefined;
       const catalogue = admitted === undefined ? undefined : catalogueFilter(admitted);
       if (parsed && !admitted) throw indexNotReady();

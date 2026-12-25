@@ -9,6 +9,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
 const { loadGlobalHeaderSuggestions } = await import('../src/search/header-search/suggestions');
+const { relationTargetSearch } = await import('../src/features/catalogue/relation-editor-search');
 const { searchContentSubjects } = await import('../src/threads/content-subject-search');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const originalFetch = globalThis.fetch;
@@ -55,8 +56,14 @@ test('the real header and entity picker share recorded native suggestions and re
   expect(picked.map(({ id, typeLabel }) => ({ id, typeLabel }))).toEqual([
     { id: search.subjects[1]!.id, typeLabel: result.types['schema:Book']!.en! },
   ]);
+  const work = await relationTargetSearch('Prince', new AbortController().signal, 'en', 'work');
+  expect(work.map(({ id }) => id)).toEqual([search.subjects[1]!.id]);
   const suggestions = calls.filter((request) => new URL(request.url).pathname === '/v1/subjects:suggest');
-  expect(suggestions).toHaveLength(2);
+  expect(suggestions.map((request) => new URL(request.url).searchParams.get('picker'))).toEqual([
+    null,
+    'subject',
+    'work',
+  ]);
   for (const request of suggestions) {
     const url = new URL(request.url);
     expect(request.method).toBe('GET');
@@ -98,6 +105,9 @@ test('the BFF keeps locale order, numeric bounds, explicit identity and each sto
     `q=${'a'.repeat(65)}`,
     'q=Prince&limit=1.5',
     'q=Prince&limit=11',
+    'q=Prince&picker=work&filter=%7B%7D',
+    'q=Prince&picker=subject&picker=work',
+    'q=Prince&picker=other',
     'q=Prince&locale=bad_locale',
   ]) {
     const response = await fetch(`${endpoint}?${query}`);

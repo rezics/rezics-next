@@ -1,4 +1,5 @@
 import canonicalize from 'canonicalize';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { executeCatalogueSearch } from './catalogue-search.ts';
@@ -60,7 +61,7 @@ import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { canShareBookGlobalRead, withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
 import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
-import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
+import { admitAnonymousGroups, admitGroup, PlatformClosedError } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
 import type { GroupedReleaseSearchRequest } from '../service-contract.ts';
@@ -191,6 +192,16 @@ export function searchRoutes<App>(
     if (!actionCatalogueApp) throw new Error('Search route action catalogue is not mounted');
     return access({ actions: actionCatalogue(actionCatalogueApp) });
   };
+  const admitSearchGroup = (actor: Actor, job: JobContext, group: 'search' | 'search_advanced') =>
+    admitGroup({
+      pool,
+      access: gateAccess ?? (() => routeAccess()!),
+      actor,
+      group,
+      clientAction: 'subject:read',
+      deadline: job.deadline,
+      clock,
+    });
   function readFacets(
     body: FacetRequest,
     {
@@ -446,16 +457,6 @@ export function searchRoutes<App>(
         actor,
         set,
       }) => {
-        const admitSearchGroup = (group: 'search' | 'search_advanced') =>
-          admitGroup({
-            pool,
-            access: gateAccess ?? (() => routeAccess()!),
-            actor,
-            group,
-            clientAction: 'subject:read',
-            deadline: job.deadline,
-            clock,
-          });
         async function withFacetPreview<Page extends DiscoveryHttpPage | SearchHttpResponse>(page: Page) {
           if (!facetPreview || body.geo !== undefined) return page;
           const discoveryPage = 'hits' in page;
@@ -485,7 +486,7 @@ export function searchRoutes<App>(
             if (scope && !hasFacetScope(body.filter, scope))
               throw new ProblemError('invalid_request', { errors: [{ pointer: '/scope', code: 'invalid_format' }] });
             const data = await readFacets({ ...facetPreview.query, facets }, { authorize, admission, job, actor }, () =>
-              admitSearchGroup('search_advanced'),
+              admitSearchGroup(actor, job, 'search_advanced'),
             );
             result = { status: 200, data };
           } catch (error) {
@@ -551,7 +552,7 @@ export function searchRoutes<App>(
             isBookViewRequest({ ...body, representation: 'discovery-v1' });
           if (bookOpening) {
             if (!groupsOpened) await openBook();
-          } else if (!publicBook) await admitSearchGroup('search');
+          } else if (!publicBook) await admitSearchGroup(actor, job, 'search');
           if (
             body.kindPage?.metadataOnly &&
             (body.representation !== 'discovery-v1' ||
@@ -584,7 +585,7 @@ export function searchRoutes<App>(
               (body.representation === 'discovery-v1'
                 ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
                 : requiresAdvancedSearch(body)));
-          if (needsAdvanced && !bookOpening) await admitSearchGroup('search_advanced');
+          if (needsAdvanced && !bookOpening) await admitSearchGroup(actor, job, 'search_advanced');
           return { needsAdvanced, publicBook };
         }
         function prepare(
@@ -639,8 +640,8 @@ export function searchRoutes<App>(
                   },
                 },
                 async complete() {
-                  await admitSearchGroup('search');
-                  if (needsAdvanced) await admitSearchGroup('search_advanced');
+                  await admitSearchGroup(actor, job, 'search');
+                  if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
                   await admitCatalogue();
                 },
               }),
@@ -1275,6 +1276,7 @@ export function searchRoutes<App>(
             limit: t.Optional(t.IntegerString()),
             languages: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 8 })),
             filter: t.Optional(t.String()),
+            picker: t.Optional(t.Union([t.Literal('subject'), t.Literal('work')])),
           },
           object,
         ),
@@ -1282,33 +1284,46 @@ export function searchRoutes<App>(
           200: suggestResponse(),
           400: problemSchema('invalid_request'),
           401: unauthorized(),
-          403: problemSchema('forbidden'),
+          403: problemSchema('forbidden', 'platform_closed'),
           409: problemSchema('search_restart_required'),
           422: problemSchema('unsupported_query', { textDiagnostic: t.Optional(TextDiagnosticSchema()) }),
           503: unavailable(),
         },
         detail: {
           operationId: 'subject.suggest',
+          [requiresNativeAdmission]: true,
           description:
-            'Repeat languages in preference order to select one label per suggestion. Omit it to return all labels.',
-          'x-exposure': 'gate:search',
+            'Exact Book, Book Series and Edition prefixes are public. Without a filter, picker selects Subjects or creative works within the viewer’s Search access, limited to books when Search is closed. Repeat languages in preference order to select one label.',
+          'x-exposure': 'public',
+          'x-private-response': true,
           'x-action': 'subject:read',
           security: [{ bearerAuth: [] }, {}],
         },
       },
       async ({ query, authorize, admission, job, actor, set }) => {
         set.headers['cache-control'] = 'private, no-store';
-        if (query.limit !== undefined && (query.limit < 1 || query.limit > 10))
-          throw new ProblemError('invalid_request', { errors: [{ pointer: '/limit', code: 'out_of_range' }] });
-        let filter: unknown;
-        if (query.filter !== undefined) {
-          try {
-            filter = JSON.parse(query.filter);
-          } catch {
-            throw new ProblemError('invalid_request', { errors: [{ pointer: '/filter', code: 'invalid_format' }] });
-          }
-        }
         return admission.run('normal', job, async (permit) => {
+          let filter: unknown;
+          if (query.filter !== undefined) {
+            if (query.picker !== undefined)
+              throw new ProblemError('invalid_request', { errors: [{ pointer: '/picker', code: 'invalid_format' }] });
+            try {
+              filter = JSON.parse(query.filter);
+            } catch {
+              throw new ProblemError('invalid_request', { errors: [{ pointer: '/filter', code: 'invalid_format' }] });
+            }
+          }
+          if (!hasPublicBookSearchShape({ filter })) {
+            try {
+              await admitSearchGroup(actor, job, 'search');
+            } catch (error) {
+              // Only an unfiltered picker can narrow to books. Never discard a caller's predicate.
+              if (!query.picker || !(error instanceof PlatformClosedError)) throw error;
+              filter = { type: { in: BOOK_CATALOGUE_TYPES } };
+            }
+          }
+          if (query.limit !== undefined && (query.limit < 1 || query.limit > 10))
+            throw new ProblemError('invalid_request', { errors: [{ pointer: '/limit', code: 'out_of_range' }] });
           const check = await authorize(
             {
               ...resource(),
@@ -1332,6 +1347,7 @@ export function searchRoutes<App>(
             search.suggest(query.q, query.limit, query.languages, {
               deadline: job.deadline,
               ...(filter === undefined ? {} : { filter }),
+              ...(query.picker === 'work' && filter === undefined ? { creativeWorks: true } : {}),
               ...(scopeAccess ? { scope: { access: scopeAccess, actor, deadline: job.deadline, routeKey } } : {}),
               ...(suggestionWorkContext ? { suggestionWorkContext } : {}),
               async complete(page) {

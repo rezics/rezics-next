@@ -181,6 +181,7 @@ export type SearchServiceContract = Readonly<{
     languages?: string[],
     read?: {
       deadline: number;
+      creativeWorks?: boolean;
       filter?: unknown;
       scope?: LeafOptions;
       recoveryPair?: RecoveryCut['pair'];

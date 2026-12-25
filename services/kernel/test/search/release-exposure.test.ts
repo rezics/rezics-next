@@ -1,3 +1,4 @@
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { parseText } from '@rezics/search-text';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -67,7 +68,18 @@ function closed(response: Awaited<ReturnType<typeof request>>) {
 test('real platform admission keeps basic and advanced closed before engine or Source and preserves Auth precedence', async () => {
   const initial = { ...calls };
   closed(await request({ text: 'Example Volume' }));
-  closed(await driver.request('anonymous', 'GET', '/v1/subjects:suggest?q=Example'));
+  const suggest = (fields: Record<string, string> = {}) =>
+    driver.request('anonymous', 'GET', '/v1/subjects:suggest?' + new URLSearchParams({ q: 'Example', ...fields }));
+  const book = { type: { in: ['schema:Book'] } };
+  closed(await suggest());
+  for (const filter of [
+    { type: { in: ['schema:Book', 'schema:Person'] } },
+    { type: { in: ['schema:Book', 'schema:Book'] } },
+    { not: book },
+    { and: [book, { realm: { id: driver.globalContext } }] },
+  ])
+    closed(await suggest({ filter: JSON.stringify(filter) }));
+  expect((await suggest({ picker: 'subject', filter: JSON.stringify(book) })).status).toBe(400);
   closed(await driver.request('anonymous', 'POST', '/v1/subjects:facets', { facets: [{ property: 'type' }] }));
   const invalid = await driver.request(
     'anonymous',
@@ -80,6 +92,17 @@ test('real platform admission keeps basic and advanced closed before engine or S
   expect(invalid.body.code).toBe('invalid_credentials');
   expect(invalid.headers.get('www-authenticate')).toContain('invalid_token');
   expect(calls).toEqual(initial);
+  for (const fields of [
+    ...BOOK_CATALOGUE_TYPES.map((type) => ({ filter: JSON.stringify({ type: { in: [type] } }) })),
+    { filter: JSON.stringify({ type: { in: BOOK_CATALOGUE_TYPES } }) },
+    { picker: 'subject' },
+    { picker: 'work' },
+  ]) {
+    const answer = await suggest(fields);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(503);
+    expect(answer.body.code).toBe('index_not_ready');
+    expect(answer.headers.get('cache-control')).toBe('private, no-store');
+  }
   await driver.fixtures.openFeatures(['search']);
   // The real engine has no projection in this namespace: readiness proves admission,
   // while the separate released-data journey proves successful search results.

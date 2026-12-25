@@ -17,6 +17,13 @@ On standalone Search, following a subject suggestion remembers the prefix and qu
 for one return to the same reader and exact history entry. A new visit, another destination or a reader
 change retires them. Returning does not open the composer, replay suggestions or change the applied query.
 
+## Choosing a Subject
+
+[Subject pickers](picker-suggestions.ts) in Studio, discussions, Library and Catalogue use the
+[viewer’s native suggestion scope](../../../../services/kernel/src/search/scoped-suggestion.md).
+A quotation can select a creative work and then a specific Edition. ISBN intake selects a Book.
+Explicit Type and resource filters stay intact, including when general Search is closed.
+
 ## Draft, preview and submitted search
 
 The header starts with suggestions and recent searches. Filters opens the full editor over the current page.

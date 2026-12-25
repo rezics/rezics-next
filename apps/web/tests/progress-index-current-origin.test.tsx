@@ -627,7 +627,9 @@ test('public suggestion requests fence both response and decode continuations on
       expect(await outcome).toBe('retired');
       expect(fetcher).toHaveBeenCalledTimes(1);
       expect(json).toHaveBeenCalledTimes(phase === 'decode' ? 1 : 0);
-      expect(String(fetcher.mock.calls[0]![0])).toBe('/api/search/suggestions?q=public%20subject&locale=en');
+      expect(String(fetcher.mock.calls[0]![0])).toBe(
+        '/api/search/suggestions?q=public%20subject&locale=en&picker=subject',
+      );
     } finally {
       fetcher.mockRestore();
       await h.close();

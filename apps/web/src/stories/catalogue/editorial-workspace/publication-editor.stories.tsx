@@ -4,6 +4,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
 import { defaultParseSearch } from '@tanstack/react-router';
 import { allowedCreateAuthority, type CreateAuthority } from '../../../features/catalogue/identity-intake';
+import { relationTargetSearch } from '../../../features/catalogue/relation-editor-search';
+import recorded from '../../../kernel/recorded/search.json';
 import { PublicationEditor } from '../../../features/catalogue/publication-editor-form';
 import { publicationEditorHref, publicationEditorSearch } from '../../../features/catalogue/publication-editor-address';
 import { PublicationIsbnWorkPicker } from '../../../features/catalogue/publication-isbn-work-picker';
@@ -63,12 +65,18 @@ const handoffIsbn = '9780156012195';
 
 function IsbnHandoffStory() {
   const locale = getLocale();
-  const fixture = useMemo(() => publicationFixture('ready', locale), [locale]);
   const [work, setWork] = useState('');
+  const fixture = useMemo(() => {
+    const selected = recorded.subjects.find((item) => item.id === work);
+    if (!selected) return;
+    const fixture = publicationFixture('ready', locale);
+    Object.assign(fixture.work.subject, { id: selected.id, labels: selected.labels });
+    return fixture;
+  }, [locale, work]);
   return (
     <PatternStory path={publicationEditorHref({ locale, isbn: handoffIsbn })} visitor="Signed In">
       <AppShell>
-        {work ? (
+        {fixture ? (
           <PublicationEditor
             work={work}
             initialIsbn={handoffIsbn}
@@ -83,19 +91,7 @@ function IsbnHandoffStory() {
             isbn={handoffIsbn}
             locale={locale}
             guest={false}
-            search={async (query) => {
-              const title = fixture.work.subject.labels[locale] ?? fixture.work.subject.labels.en!;
-              if (!title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) return [];
-              return [
-                {
-                  id: fixture.work.subject.id,
-                  title,
-                  types: ['schema:Book'],
-                  typeLabel: 'Book',
-                  cover: null,
-                },
-              ];
-            }}
+            search={(text, signal) => relationTargetSearch(text, signal, locale, { type: { in: ['schema:Book'] } })}
             onNavigate={(href) => {
               const address = publicationEditorSearch(defaultParseSearch(new URL(href, window.location.href).search));
               if (address.isbn === handoffIsbn) setWork(address.work);

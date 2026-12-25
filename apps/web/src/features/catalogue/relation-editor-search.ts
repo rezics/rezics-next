@@ -4,6 +4,7 @@ import type { FilterDocument } from '@rezics/filter';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import type { SuggestionResult } from '../../search/suggestions';
 import { coverOf, coverSubject } from '../../media/summary';
+import { pickerSuggestionHref } from '../../search/picker-suggestions';
 import { hitYear } from '../../search/results';
 
 /** The existing public suggestion BFF supplies summaries in one response. Native proposal validation owns targets. */
@@ -11,13 +12,13 @@ export async function relationTargetSearch(
   text: string,
   signal: AbortSignal,
   locale: string,
-  filter?: FilterDocument,
+  target?: FilterDocument | 'work',
 ): Promise<EntityPickerSubject[]> {
-  const params = new URLSearchParams({ q: text, locale });
-  if (filter) params.set('filter', JSON.stringify(filter));
-  const response = await fetch(`/api/search/suggestions?${params}`, { signal });
+  signal.throwIfAborted();
+  const response = await fetch(pickerSuggestionHref(text, locale, target), { signal });
   if (!response.ok) throw new Error('Suggestions unavailable');
   const result = (await response.json()) as SuggestionResult;
+  signal.throwIfAborted();
   return result.subjects.map((subject) => {
     const title = pickText(subject.labels, locale).text;
     return {

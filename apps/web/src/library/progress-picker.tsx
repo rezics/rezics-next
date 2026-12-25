@@ -6,6 +6,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { SuggestionResult } from '../search/suggestions';
+import { pickerSuggestionHref } from '../search/picker-suggestions';
 import { hitYear } from '../search/results';
 import type { LibrarySubject } from './reads';
 import { displayLibraryTitle } from './title';
@@ -29,10 +30,7 @@ async function search(text: string, signal: AbortSignal, isCurrent: () => boolea
   };
   check();
   const locale = getLocale();
-  const response = await fetch(
-    `/api/search/suggestions?q=${encodeURIComponent(text)}&locale=${encodeURIComponent(locale)}`,
-    { signal },
-  );
+  const response = await fetch(pickerSuggestionHref(text, locale), { signal });
   check();
   if (!response.ok) throw new Error('Suggestions unavailable');
   const result = (await response.json()) as SuggestionResult;

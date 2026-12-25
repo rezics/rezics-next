@@ -152,7 +152,14 @@ function fixtureSuggestions(fixtures: Fixtures, request: Request): SuggestionRes
   const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit') ?? 8) || 8, 8));
   const languages = languageList(url.searchParams.getAll('languages'));
   const subjects = fixtures.subjects
-    .filter((subject) => matchesText(subject, query))
+    .filter((subject) => {
+      if (
+        url.searchParams.get('picker') === 'work' &&
+        !fixtures.types[subject.type]?.bases.includes('schema:CreativeWork')
+      )
+        return false;
+      return matchesText(subject, query);
+    })
     .slice(0, limit)
     .map((subject) => {
       const hit = subjectHit(fixtures, subject, languages);
@@ -218,6 +225,12 @@ async function suggestionStory(
   const types = clauses.flatMap((clause) =>
     isRecord(clause) && isRecord(clause.type) && Array.isArray(clause.type.in) ? [clause.type.in] : [],
   );
+  if (url.searchParams.get('picker') === 'work')
+    types.push(
+      Object.keys(storyFixtures.types).filter((type) =>
+        storyFixtures.types[type]?.bases.includes('schema:CreativeWork'),
+      ),
+    );
   // The recorded search page only has books. Suggestions also serve the person and organization picker.
   const subjects = [...source.subjects, ...demoAgentSubjects].filter(
     (subject) =>
