@@ -181,6 +181,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   }, [page, recoverPasskey]);
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
+  const acknowledgement = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState('');
   const [message, setMessage] = useState('');
   const [emailError, setEmailError] = useState('');
@@ -334,7 +335,8 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
     if (emailError) emailInput.current?.focus();
     else if (passwordFieldError) document.getElementById(passwordId)?.focus();
     else if (message) alert.current?.focus();
-  }, [emailError, passwordFieldError, message]);
+    else if (notice) acknowledgement.current?.focus();
+  }, [emailError, passwordFieldError, message, notice]);
 
   async function submitStart(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -347,7 +349,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
       return;
     }
     setEmailError('');
-    if (unknown && !confirmResend) return;
+    if ((unknown || notice) && !confirmResend) return;
     const finish = attempt.begin();
     if (!finish) return;
     const settle = attempt.outcomes.dispatch('start');
@@ -642,12 +644,12 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
             description={m.auth_kit_prefer()}
             icon={Laptop}
           />
-          {page.methods.passkey && (
+          {page.methods.passkey && !unknown && (
             <Button
               ref={keyButton}
               variant="ghost"
               className="h-auto w-full justify-start rounded-lg border border-transparent px-2.5 py-2.5 text-start [&>span]:w-full"
-              disabled={pending || unknown}
+              disabled={pending}
               onClick={() => chooseKey(true)}
               aria-label={m.auth_kit_recover()}
               aria-describedby="recovery-key-hint"
@@ -696,6 +698,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
                   const value = event.target.value;
                   unsent.current = Boolean(value.trim());
                   setEmail(value);
+                  if (!unknown) setMessage('');
                   setNotice('');
                   setEmailError('');
                   setConfirmResend(false);
@@ -708,14 +711,21 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
               {emailError ? <FieldError id={emailErrorId}>{emailError}</FieldError> : null}
             </Field>
             {notice ? (
-              <div className="auth-login-alert" role="status">
-                {notice}
-              </div>
+              <AuthNotice
+                ref={acknowledgement}
+                tabIndex={-1}
+                role="status"
+                className="flex items-start gap-3 p-4 text-base"
+              >
+                <Mail aria-hidden="true" className="mt-1 size-5 shrink-0" />
+                <p>{notice}</p>
+              </AuthNotice>
             ) : null}
             {feedback}
-            {unknown && !confirmResend ? (
+            {(unknown || notice) && !confirmResend ? (
               <Button
                 type="button"
+                variant="outline"
                 disabled={pending || !page.actions.start || !page.methods.email}
                 onClick={(event) => {
                   if (!attempt.available) return;
@@ -727,7 +737,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
               </Button>
             ) : (
               <>
-                {confirmResend ? <p>{m.auth_recovery_resend_confirmation()}</p> : null}
+                {confirmResend && unknown ? <p>{m.auth_recovery_resend_confirmation()}</p> : null}
                 <Button
                   size="lg"
                   type="submit"

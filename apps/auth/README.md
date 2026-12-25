@@ -366,7 +366,9 @@ Sign-in and step-up use the same recovery link. Only a recognized Website reques
 start a fresh transaction. All other exits use `/login`. Never pass credentials or a pending action
 from confirmation into recovery.
 
-Recovery has an email-start form and a new-password form. Each submit makes one browser Auth request; native commands retain their existing Access checks. Every 200 start response shows the same acceptance acknowledgement while leaving the email editable. A recovery fragment is
+Recovery has an email-start form and a new-password form. Each submit makes one browser Auth request; native commands retain their existing Access checks. Every 200 start response shows the same acceptance acknowledgement while leaving the email editable.
+Focus the acknowledgement and require a deliberate new link request before another submission to that address.
+Editing the address clears the acknowledgement. A missing reply stays unresolved across edits and a new send. A recovery fragment is
 removed from browser history before the completion form can send a request. Completion sends the account id, token and
 new password as JSON; the token is not rendered in the page or placed in a request URL. The page sets
 `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
