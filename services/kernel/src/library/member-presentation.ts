@@ -25,6 +25,16 @@ function occurrence(row: Occurrence) {
 
 export type PresentedMember = CollectionMembership & { subject?: SubjectSummary; facts?: Record<string, Fact[]> };
 
+/** An unavailable placement and its caption are only for the curator managing their own list. */
+export function canManageUnavailable(viewer: Actor, curatorAccountId: string | null) {
+  return (
+    viewer.kind === 'account' &&
+    viewer.accountId === curatorAccountId &&
+    (viewer.requestedBy === null || viewer.requestedBy === viewer.accountId) &&
+    viewer.scopes.includes('collection:update')
+  );
+}
+
 /** The raw prefix determines the cursor. Missing targets never shift an adjacent note to another occurrence. */
 export async function discloseOccurrences(
   deps: MemberDependencies,
@@ -32,14 +42,24 @@ export async function discloseOccurrences(
   rows: readonly Occurrence[],
   deadline: number,
   manage = false,
-  full?: Pick<CollectionListFactsDependencies, 'routeKey'> & { languages?: readonly string[]; revalidate: () => Promise<void> },
+  full?: Pick<CollectionListFactsDependencies, 'routeKey'> & {
+    languages?: readonly string[];
+    revalidate: () => Promise<void>;
+  },
 ): Promise<PresentedMember[]> {
   if (rows.length > 100) throw new RangeError('Collection disclosure accepts at most 100 occurrences');
   const members = rows.map(occurrence);
-  const subjects = members.flatMap(member => member.subjectId === null ? [] : [{...member, subjectId: member.subjectId}]);
-  const others = members.filter(member => member.target.family !== 'subject');
+  const subjects = members.flatMap((member) =>
+    member.subjectId === null ? [] : [{ ...member, subjectId: member.subjectId }],
+  );
+  const others = members.filter((member) => member.target.family !== 'subject');
   const shown = new Map<string, PresentedMember>();
-  const resources = await memberResources(deps, viewer, others.map(member => member.target), deadline);
+  const resources = await memberResources(
+    deps,
+    viewer,
+    others.map((member) => member.target),
+    deadline,
+  );
   if (subjects.length && full) {
     const presented = await attachCollectionListFacts(
       { ...deps, routeKey: full.routeKey, actor: viewer, deadline },
@@ -51,7 +71,12 @@ export async function discloseOccurrences(
     );
     for (const member of presented) shown.set(member.id, member);
   } else if (subjects.length) {
-    const visible = await readableMemberTargets(deps, viewer, subjects.map(member => member.target), deadline);
+    const visible = await readableMemberTargets(
+      deps,
+      viewer,
+      subjects.map((member) => member.target),
+      deadline,
+    );
     subjects.forEach((member, index) => {
       if (visible[index]) shown.set(member.id, member);
     });
@@ -61,7 +86,7 @@ export async function discloseOccurrences(
     const resource = resources[index];
     if (resource) shown.set(member.id, { ...member, resource });
   });
-  return members.flatMap<PresentedMember>(member => {
+  return members.flatMap<PresentedMember>((member) => {
     const visible = shown.get(member.id);
     if (visible) return [visible];
     return manage ? [{ ...member, target: null, subjectId: null, resource: null }] : [];

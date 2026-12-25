@@ -77,7 +77,7 @@ A failed save keeps the draft available for another attempt while the reader ret
 Keep the source visible during removal and show the consequence for the personal note. Verify the
 unavailable row has no source link and retains only the owner's permitted controls on phone and desktop.
 
-## Sharing individual links
+## Sharing individual saves
 
 New saves always start private. To share one, explicitly change its audience in Favorites or the
 visibility editor. A public record shows the accessible target and title. The Collection itself, member
@@ -133,7 +133,7 @@ the target keys, note and ordering data in the account's home. Each list recheck
 For an exact post the owner list and owner records also return the author ID, creation time and whether
 it replies to another post. Take these only from the final retained observation of that exact post after
 ancestry and Access checks, alongside the current opening title. Never load a body or a parent excerpt
-for a saved link. Public records retain only the disclosed link and title. A withheld,
+for a saved Post. Public records retain only the disclosed target and title. A withheld,
 deleted or newly inaccessible source yields an unavailable entry with the owner's entry ID, audience, note and dates.
 Its target, Subject ID and resource are null. The owner can still edit, reorder or remove it. Temporary
 unavailability of the authority service keeps the read retryable. Direct navigation follows ordinary Content

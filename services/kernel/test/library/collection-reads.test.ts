@@ -397,7 +397,10 @@ test('a curator lists every active Collection and everyone else lists only publi
           seen.push(collection.id);
           continue;
         }
-        expect(withoutManagementAdvice(collection)).toEqual(viewOf(expected[stored]!));
+        expect(withoutManagementAdvice(collection)).toEqual({
+          ...viewOf(expected[stored]!),
+          ...(viewer.kind === 'account' && viewer.accountId === curatorId ? {} : { memberCount: null }),
+        });
         expect(collection).toMatchObject({ membershipKind: 'curated', orderEpoch: expected[stored]!.orderEpoch });
         if (management)
           expect(collection.allowedVisibilityActions).toEqual(
@@ -571,7 +574,7 @@ test('owner management keeps saved dynamic and logical builtin identities distin
   expect(builtins.every((collection) => collection.allowedVisibilityActions?.length === 0)).toBe(true);
 });
 
-test('member pages follow ordinal order, omit unreadable subjects, and keep a cursor past them', async () => {
+test('member pages preserve order and let a curator manage a withheld occurrence without disclosing the Subject', async () => {
   const shelf = await create(owner, { title: 'Ordered', visibility: 'public' });
   const first = await add(owner, shelf.id, subjectA, { note: 'Original' });
   const repeated = await add(owner, shelf.id, subjectA, { note: 'Again' });
@@ -589,7 +592,7 @@ test('member pages follow ordinal order, omit unreadable subjects, and keep a cu
     expect(page.members.length).toBeLessThanOrEqual(2);
     for (const member of page.members) {
       expect(member).toEqual(memberOf(expected[seen.length]!));
-      expect(Object.keys(member).sort()).toEqual(['addedAt', 'id', 'note', 'subjectId']);
+      expect(Object.keys(member).sort()).toEqual(['addedAt', 'id', 'note', 'subjectId', 'target']);
       seen.push(member.id);
     }
     expect(JSON.stringify(page)).not.toContain('ordinalKey');
@@ -616,13 +619,17 @@ test('member pages follow ordinal order, omit unreadable subjects, and keep a cu
   const visible = await add(owner, mixed.id, subjectA, { note: 'Visible subject' });
   await denySubjectRead(concealed, owner.accountId);
   const ownerFirst = await reads.listMembers(owner, mixed.id, { limit: 1 });
-  expect(ownerFirst.members).toEqual([]);
+  const withheld = { ...memberOf(denied), target: null, resource: null, subjectId: null };
+  expect(ownerFirst.members).toEqual([withheld]);
   expect(ownerFirst.next).toBeTruthy();
   expect(await reads.listMembers(owner, mixed.id, { limit: 1, cursor: ownerFirst.next })).toEqual({
     members: [memberOf(visible)],
     next: null,
   });
-  expect(await reads.listMembers(owner, mixed.id, { limit: 10 })).toEqual({ members: [memberOf(visible)], next: null });
+  expect(await reads.listMembers(owner, mixed.id, { limit: 10 })).toEqual({
+    members: [withheld, memberOf(visible)],
+    next: null,
+  });
   expect(await reads.listMembers(anonymous, mixed.id, { limit: 10 })).toEqual({
     members: [memberOf(denied), memberOf(visible)],
     next: null,

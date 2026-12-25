@@ -99,7 +99,7 @@ import { readSubjectSummaryObservation } from '../semantic/summaries.ts';
 import { MAX_VIEWER_FACTS_ROWS } from './viewer-facts-schema.ts';
 import { specializeCollectionListPolicy } from './collection-list-policy.ts';
 import { withCollectionReadConnection, withCollectionReadSnapshot } from './collection-read-connection.ts';
-import { discloseOccurrences, type PresentedMember } from './member-presentation.ts';
+import { canManageUnavailable, discloseOccurrences, type PresentedMember } from './member-presentation.ts';
 import { memberTarget, memberResources, readableMemberTargets } from './member-target.ts';
 import { readMember } from './collection-store.ts';
 
@@ -638,12 +638,17 @@ export function createCollectionReads(
     const before = await capture();
     const targets = before.members.map(memberTarget);
     const readerVisibility = await readableMemberTargets(dependencies, viewer, targets, deadline);
-    if (readerVisibility.some(value => !value)) throw notFound();
-    const publicVisibility = await readableMemberTargets(dependencies, ANONYMOUS, targets, deadline);
-    if (publicVisibility.some(value => !value)) throw notFound();
-    const native = targets.filter(target => target.family !== 'subject');
+    if (readerVisibility.some((value) => !value)) throw notFound();
+    const publicVisibility = await readableMemberTargets(
+      dependencies,
+      ANONYMOUS,
+      targets.filter((target) => target.family === 'subject'),
+      deadline,
+    );
+    if (publicVisibility.some((value) => !value)) throw notFound();
+    const native = targets.filter((target) => target.family !== 'subject');
     const summaries = await memberResources(dependencies, ANONYMOUS, native, deadline);
-    if (summaries.some(value => !value)) throw notFound();
+    if (summaries.some((value) => !value)) throw notFound();
     // All source homes have been released. Recheck the exact ordered selection before sealing.
     await requireViewerRead();
     const current = await capture();
@@ -662,10 +667,12 @@ export function createCollectionReads(
       .update(sealed)
       .digest('hex');
     let nativeIndex = 0;
-    const members = current.members.map(row => {
+    const members = current.members.map((row) => {
       const target = memberTarget(row);
       return {
-        id: row.id, target, subjectId: row.subjectId,
+        id: row.id,
+        target,
+        subjectId: row.subjectId,
         ...(target.family === 'subject' ? {} : { resource: summaries[nativeIndex++]! }),
       };
     });
@@ -973,8 +980,7 @@ export function createCollectionReads(
     };
     const contribution = await collectionContribution(row, deadline);
     const presented = { ...view, ...contribution };
-    if (presented.membershipKind === 'curated' &&
-        !(viewer.kind === 'account' && viewer.accountId === row.curatorAccountId)) {
+    if (presented.membershipKind === 'curated' && !canManageUnavailable(viewer, row.curatorAccountId)) {
       // The raw count includes withheld targets. Directory pages have no all-members disclosure evidence.
       presented.memberCount = null;
       if (!cover) presented.coverSource = 'none';
@@ -1706,8 +1712,11 @@ export function createCollectionReads(
     const considered = rows.slice(0, page.limit);
     const hasMore = rows.length > page.limit;
     const members = await discloseOccurrences(
-      dependencies, viewer, considered, deadline,
-      viewer.kind === 'account' && viewer.accountId === collection.curatorAccountId,
+      dependencies,
+      viewer,
+      considered,
+      deadline,
+      canManageUnavailable(viewer, collection.curatorAccountId),
     );
     // Recheck the entire admitted prefix, including the lookahead, after resolving all targets.
     const current = await capture();
@@ -1745,15 +1754,13 @@ export function createCollectionReads(
       return source;
     };
     const original = await capture();
-    const [member] = await discloseOccurrences(
-      dependencies, ANONYMOUS, [original.member], deadline, false,
-      {
-        routeKey, languages,
-        async revalidate() {
-          if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
-        },
+    const [member] = await discloseOccurrences(dependencies, ANONYMOUS, [original.member], deadline, false, {
+      routeKey,
+      languages,
+      async revalidate() {
+        if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
       },
-    );
+    });
     if (!member) throw notFound();
     return { collection: original.collection, member };
   }
@@ -1791,15 +1798,13 @@ export function createCollectionReads(
     };
 
     const original = await capture();
-    const members = await discloseOccurrences(
-      dependencies, ANONYMOUS, original.rows, deadline, false,
-      {
-        routeKey, languages,
-        async revalidate() {
-          if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
-        },
+    const members = await discloseOccurrences(dependencies, ANONYMOUS, original.rows, deadline, false, {
+      routeKey,
+      languages,
+      async revalidate() {
+        if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
       },
-    );
+    });
     if (!members.some((member) => member.id === memberId)) throw notFound();
     return { collection: original.collection, anchorMemberId: memberId, members };
   }
@@ -1828,9 +1833,14 @@ export function createCollectionReads(
     const { appliedSubjectIds } = admitted.member;
     const [visible] = await readableMemberTargets(dependencies, viewer, [memberTarget(admitted.member)], deadline);
     if (!visible) throw notFound();
-    const readable = new Set(appliedSubjectIds.length
-      ? await requireLibraryPresentation().identity.readable({ ...anchors, actor: viewer, context: { pool, deadline } }, appliedSubjectIds)
-      : []);
+    const readable = new Set(
+      appliedSubjectIds.length
+        ? await requireLibraryPresentation().identity.readable(
+            { ...anchors, actor: viewer, context: { pool, deadline } },
+            appliedSubjectIds,
+          )
+        : [],
+    );
     if (JSON.stringify(await capture()) !== JSON.stringify(admitted)) throw new ProblemError('stale_cursor');
     return { appliedSubjectIds: appliedSubjectIds.filter((id) => readable.has(id)) };
   }

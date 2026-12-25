@@ -1,3 +1,5 @@
+import { canManageUnavailable } from './member-presentation.ts';
+import { readableMemberTargets } from './member-target.ts';
 import type { CollectionMembership } from '@rezics/operations/resource';
 import { isFavoriteCollection, readFavoriteCollection, type FavoriteCollectionReader } from './favorite-collection.ts';
 import { collectionTargetSchema, resourceSummarySchema } from '../resource/schemas.ts';
@@ -146,7 +148,14 @@ const memberIds = t.Array(t.String(), {
 const target = collectionTargetSchema();
 const resource = t.Optional(t.Union([resourceSummarySchema(), t.Null()]));
 const memberSchema = t.Object(
-  { id, target: t.Union([target, t.Null()]), subjectId: t.Union([id, t.Null()]), resource, note: nullableString, addedAt: t.String() },
+  {
+    id,
+    target: t.Union([target, t.Null()]),
+    subjectId: t.Union([id, t.Null()]),
+    resource,
+    note: nullableString,
+    addedAt: t.String(),
+  },
   closed,
 );
 const sharedCollectionSchema = t.Object({ id, title: t.String(), revision }, closed);
@@ -157,7 +166,13 @@ const sharedMemberSchema = embedded(memberSchema, {
 function previewFields() {
   return memoizedValue(previewFields, () => ({
     previewMembers: t.Optional(
-      t.Array(t.Object({ target, subjectId: t.Union([id, t.Null()]), subject: t.Optional(SubjectSummarySchema), resource }, closed), { maxItems: 3 }),
+      t.Array(
+        t.Object(
+          { target, subjectId: t.Union([id, t.Null()]), subject: t.Optional(SubjectSummarySchema), resource },
+          closed,
+        ),
+        { maxItems: 3 },
+      ),
     ),
     previewStatus: t.Optional(t.Union([t.Literal('ready'), t.Literal('pending')])),
   }));
@@ -215,13 +230,26 @@ function embeddedCollectionSchema() {
   );
 }
 function favoritesSchema() {
-  return t.Object({
-    id, curatorAccountId: id, membershipKind: t.Literal('curated'), builtinKind: t.Literal('favorites'),
-    builtin: t.Object({kind:t.Literal('favorites')}, closed),
-    title:t.Null(), description:t.Null(), visibility:t.Literal('private'), revision:t.Literal(0),
-    presentationKind:t.Null(), presentationKindSource:t.Literal('mixed'), cover:t.Null(),
-    coverSource:t.Literal('none'), memberCount:t.Null(), orderEpoch:t.Literal(0),
-  }, closed);
+  return t.Object(
+    {
+      id,
+      curatorAccountId: id,
+      membershipKind: t.Literal('curated'),
+      builtinKind: t.Literal('favorites'),
+      builtin: t.Object({ kind: t.Literal('favorites') }, closed),
+      title: t.Null(),
+      description: t.Null(),
+      visibility: t.Literal('private'),
+      revision: t.Literal(0),
+      presentationKind: t.Null(),
+      presentationKindSource: t.Literal('mixed'),
+      cover: t.Null(),
+      coverSource: t.Literal('none'),
+      memberCount: t.Null(),
+      orderEpoch: t.Literal(0),
+    },
+    closed,
+  );
 }
 function collectionDetailSchema() {
   return memoizedValue(collectionDetailSchema, () =>
@@ -353,7 +381,10 @@ const copyProof = t.String({ pattern: '^[0-9a-f]{64}$' });
 const copyPreviewSchema = t.Object(
   {
     source: t.Object({ id, revision, title: t.String() }, closed),
-    members: t.Array(t.Object({ id, target, subjectId: t.Union([id, t.Null()]), resource }, closed), { minItems: 1, maxItems: COLLECTION_COPY_LIMIT }),
+    members: t.Array(t.Object({ id, target, subjectId: t.Union([id, t.Null()]), resource }, closed), {
+      minItems: 1,
+      maxItems: COLLECTION_COPY_LIMIT,
+    }),
     previewSha256: copyProof,
   },
   closed,
@@ -586,7 +617,7 @@ async function mapped<T>(run: () => Promise<T>, denied: 'forbidden' | 'not_found
     throw error;
   }
 }
-function collectionView(value: Collection) {
+function collectionView(value: Collection, actor: Actor) {
   const {
     id,
     curatorAccountId,
@@ -621,7 +652,7 @@ function collectionView(value: Collection) {
     visibility,
     membershipKind: 'curated' as const,
     revision,
-    memberCount,
+    memberCount: canManageUnavailable(actor, curatorAccountId) ? memberCount : null,
     orderEpoch,
     createdAt,
     updatedAt,
@@ -642,10 +673,12 @@ type MembersHttpMember =
       subject?: MembersHttpSubject;
       facts?: MembersHttpFacts;
     }>
-  | Readonly<CollectionMembership & {
-      subject?: MembersHttpSubject;
-      facts?: MembersHttpFacts;
-    }>;
+  | Readonly<
+      CollectionMembership & {
+        subject?: MembersHttpSubject;
+        facts?: MembersHttpFacts;
+      }
+    >;
 
 /** Copy Search/Library member pages into the mutable members HTTP body. Readonly saved-catalogue rows stay internal. */
 function membersHttpResponse(
@@ -705,6 +738,17 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
     ...dependencies,
     access: dependencies.access(),
   });
+  // The command receipt can predate a withdrawal. Reauthorize the exact target before serializing it.
+  async function writtenMembers(actor: Actor, members: readonly CollectionMember[], deadline: number) {
+    const visible = await readableMemberTargets(
+      viewDependencies(),
+      actor,
+      members.map((member) => member.target),
+      deadline,
+    );
+    if (visible.some((value) => !value)) throw new ProblemError('not_found');
+    return members.map(memberView);
+  }
   const write = () =>
     (commands ??= createCollectionCommands({
       ...(dependencies.readResources ? { readResources: dependencies.readResources } : {}),
@@ -743,12 +787,12 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
       actor.kind === 'account' &&
       actor.accountId === value.curatorAccountId &&
       actor.scopes.includes('collection:read');
-    if (!hasCover && !ownerManagement) return collectionView(value);
+    if (!hasCover && !ownerManagement) return collectionView(value, actor);
     // Native writes do not require collection:read. Preserve their receipt metadata;
     // descriptor enrichment requires the viewer's independent current read authority.
     if (includeOwnerManagement && !ownerManagement) throw new ProblemError('not_found');
     if (actor.kind !== 'account' || !actor.scopes.includes('collection:read'))
-      return { ...collectionView(value), coverMediaId: value.coverMediaId };
+      return { ...collectionView(value, actor), coverMediaId: value.coverMediaId };
     const current = await read().readCollection(actor, value.id, deadline, undefined, ownerManagement);
     if (ownerManagement && (current.revision !== value.revision || current.visibility !== value.visibility))
       throw new ProblemError('dependency_unavailable');
@@ -760,7 +804,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         ? current.cover
         : null;
     return {
-      ...collectionView(value),
+      ...collectionView(value, actor),
       ...(ownerManagement && 'allowedVisibilityActions' in current
         ? { allowedVisibilityActions: current.allowedVisibilityActions }
         : {}),
@@ -1079,7 +1123,13 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
       async ({ params, query, actor, admission, job }) =>
         admission.run('normal', job, async () => {
           if (isFavoriteCollection(actor, params.collectionId)) {
-            const { collection } = await readFavoriteCollection(dependencies.readFavorites, actor, params.collectionId, {limit: 1}, job.deadline);
+            const { collection } = await readFavoriteCollection(
+              dependencies.readFavorites,
+              actor,
+              params.collectionId,
+              { limit: 1 },
+              job.deadline,
+            );
             return { collection };
           }
           return fullView(
@@ -1449,7 +1499,13 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         };
         if (isFavoriteCollection(actor, params.collectionId)) {
           return admission.run('normal', job, async () => {
-            const page = await readFavoriteCollection(dependencies.readFavorites, actor, params.collectionId, memberQuery, job.deadline);
+            const page = await readFavoriteCollection(
+              dependencies.readFavorites,
+              actor,
+              params.collectionId,
+              memberQuery,
+              job.deadline,
+            );
             return membersHttpResponse(page);
           });
         }
@@ -1574,7 +1630,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         if (result.value.collectionRevision !== undefined)
           set.headers['Library-Collection-Revision'] = String(result.value.collectionRevision);
         set.status = 201;
-        return { member: memberView(result.value) };
+        return { member: (await writtenMembers(actor, [result.value], job.deadline))[0]! };
       },
     )
     .post(
@@ -1656,7 +1712,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         return {
           source: await writtenCurated(result.value.source, actor, job.deadline),
           destination: await writtenCurated(result.value.destination, actor, job.deadline),
-          members: result.value.members.map(memberView),
+          members: await writtenMembers(actor, result.value.members, job.deadline),
         };
       },
     )
@@ -1837,7 +1893,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           epoch: result.epoch,
           position: result.position,
         });
-        return { member: memberView(result.value) };
+        return { member: (await writtenMembers(actor, [result.value], job.deadline))[0]! };
       },
     )
     .delete(
@@ -1885,7 +1941,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           epoch: result.epoch,
           position: result.position,
         });
-        return { member: memberView(result.value) };
+        return { member: (await writtenMembers(actor, [result.value], job.deadline))[0]! };
       },
     )
     .post(
@@ -1911,7 +1967,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           epoch: result.epoch,
           position: result.position,
         });
-        return { member: memberView(result.value) };
+        return { member: (await writtenMembers(actor, [result.value], job.deadline))[0]! };
       },
     )
     .get(

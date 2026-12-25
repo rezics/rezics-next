@@ -25,8 +25,8 @@ these choices. Library owns ongoing management. Home needs no extra controls for
 
 Start with a decision that changes the outcome. Carry the selected work, account, application or saved
 record into the next step. When several records look alike, show the difference that matters before the
-action and keep it through confirmation and return. A reader changing one saved link needs its destination.
-The work title alone can identify several copies.
+action and keep it through confirmation and return. A reader editing one occurrence in a list needs its position or curator note.
+The title can be the same for several occurrences.
 
 Infer reversible defaults from the current task. Keep the ordinary way to inspect or change them available
 alongside shortcuts. Opening a page can supply a search scope. Only a deliberate search belongs in history.
@@ -120,8 +120,8 @@ A toolbar can distribute actions across placements. A Book keeps reading, shelf 
 under the cover. A Zone keeps the toolbar in the inline masthead even when compact navigation takes over.
 Use the shared resource More actions control in these toolbars, feed cards and Realm and Zone catalogue cards.
 Supply the exact disclosed resource identity, its admitted copy destination, current visit and optional actions.
-Copy link comes first when sharing is admitted. **Save link** and **Remove saved link** act on that resource
-in the selected destination. The primary Report comes last when the report target and verification are available.
+Copy link comes first when sharing is admitted. **Save** and **Saved** act on the exact resource in Favorites.
+**Add to collection** chooses a list and creates a separate occurrence with that list’s audience. The primary Report comes last when the report target and verification are available.
 Use shared icons. Context or type-specific actions belong between them.
 
 Subject cards and detail pages report the Subject. A Subject opened inside a Zone keeps that identity and copies

@@ -1,5 +1,5 @@
 import { createBuiltinRuntime } from '../builtin-runtime.ts';
-import { discloseOccurrences } from '../member-presentation.ts';
+import { canManageUnavailable, discloseOccurrences } from '../member-presentation.ts';
 import { withCollectionReadSnapshot } from '../collection-read-connection.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { accessCheck } from '../../request/access-check.ts';
@@ -123,8 +123,11 @@ export async function readNativeFullMembers(
     return createCollectionReads(deps).readMembers(actor, collectionId, { ...options, view: 'FULL' }, deadline);
   const considered = page.rows.slice(0, limit);
   const members = await discloseOccurrences(
-    deps, actor, considered, deadline,
-    actor.kind === 'account' && actor.accountId === page.fence.curatorAccountId,
+    deps,
+    actor,
+    considered,
+    deadline,
+    canManageUnavailable(actor, page.fence.curatorAccountId),
     {
       routeKey: deps.routeKey,
       ...(options.languages === undefined ? {} : { languages: options.languages }),

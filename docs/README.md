@@ -113,8 +113,12 @@ identifies what people can expect at launch.
 
 ## Where things belong
 
+- **What did I save?** A **Resource** keeps its own identity wherever it appears. A reader can save a reply
+  or a book directly. A curator can place either one twice in a [Collection](library-and-collections.md)
+  with a different note each time. Each reader still needs permission to see the source.
 - **What are we talking about?** A **Subject** identifies a work, software release, person, character or
-  idea. Communities can refer to the same Subject and make different editorial choices about it.
+  idea in the shared catalogue. Book, Video Game and Series are Subject types.
+  Communities can refer to the same Subject and make different editorial choices about it.
 - **Where are we talking?** A discussion lives in the general forum or in one **Realm**. Its home determines
   who can participate and who moderates it. A post can refer to several Subjects or none at all.
 - **How did I find it?** A **Zone** can bring works and communities together for a particular audience.

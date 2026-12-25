@@ -1256,12 +1256,26 @@ export function createCollectionCommands(config: {
               exactSubject = subject?.subjectId === target.id;
               admitted = exactSubject || subject?.requestedSubjectId === target.id;
             } else {
-              [admitted = false] = await readableMemberTargets(config, owner, [target], deadlineFor(WORK_STEP_DEADLINE_MS));
+              [admitted = false] = await readableMemberTargets(
+                config,
+                owner,
+                [target],
+                deadlineFor(WORK_STEP_DEADLINE_MS),
+              );
             }
           },
         ),
       (dispatch) => withCollectionOrderDeclaration('edit', dispatch),
     );
+  }
+
+  // An occurrence retains its original key throughout its lifetime. Check the target before
+  // changing a caption, placing it elsewhere, or adding a catalogue association. Removal stays possible.
+  async function requireEditableTarget(actor: Actor, collectionId: string, memberId: string) {
+    const member = await readMember(pool, collectionRoute(collectionId), collectionId, memberId);
+    if (!member) throw notFound();
+    const [visible] = await readableMemberTargets(config, actor, [member.target], deadlineFor(WORK_STEP_DEADLINE_MS));
+    if (!visible) throw notFound();
   }
 
   async function moveMember(
@@ -1312,6 +1326,8 @@ export function createCollectionCommands(config: {
               events: [memberEvent(collectionId, value.id, value.target)],
             };
           },
+          undefined,
+          () => requireEditableTarget(actor, collectionId, memberId),
         ),
       (dispatch) => withCollectionOrderDeclaration('edit', dispatch),
     );
@@ -1347,6 +1363,8 @@ export function createCollectionCommands(config: {
         await touchCollection(tx, route, collectionId, command.time, command.transactionId);
         return { value, events: [memberEvent(collectionId, value.id, value.target)] };
       },
+      undefined,
+      () => requireEditableTarget(actor, collectionId, memberId),
     );
   }
 
@@ -1384,6 +1402,7 @@ export function createCollectionCommands(config: {
       undefined,
       present
         ? async (time) => {
+            await requireEditableTarget(actor, collectionId, memberId);
             const subject = await resolveSubject(
               { pool, access, ...(clock ? { clock } : {}) },
               owner,
@@ -1483,10 +1502,17 @@ export function createCollectionCommands(config: {
         if (!saved || saved.deletionId !== deletion.deletionId) return;
         if (saved.target.family === 'subject') {
           const subject = await resolveSubject(config, accountActor(actor), saved.target.id, time);
-          readableOriginal = subject && (subject.subjectId === saved.target.id || subject.requestedSubjectId === saved.target.id)
-            ? saved.target : null;
+          readableOriginal =
+            subject && (subject.subjectId === saved.target.id || subject.requestedSubjectId === saved.target.id)
+              ? saved.target
+              : null;
         } else {
-          const [readable] = await readableMemberTargets(config, accountActor(actor), [saved.target], deadlineFor(WORK_STEP_DEADLINE_MS));
+          const [readable] = await readableMemberTargets(
+            config,
+            accountActor(actor),
+            [saved.target],
+            deadlineFor(WORK_STEP_DEADLINE_MS),
+          );
           readableOriginal = readable ? saved.target : null;
         }
       },

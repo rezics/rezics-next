@@ -1500,6 +1500,7 @@
         "apps/web/src/library/reading-insights/page.tsx"
       ],
       "allowedDependencies": [
+        "operations-resource",
         "client",
         "composition",
         "definitions",
@@ -1588,6 +1589,7 @@
         "apps/web/src/search/contracts/**"
       ],
       "publicEntries": [
+        "apps/web/src/search/discovery-public-links.ts",
         "apps/web/src/features/pages/subject-discussion-actions.ts",
         "apps/web/src/features/pages/subject-discussion-view.tsx",
         "apps/web/src/features/pages/subject-visit-navigation.ts",
@@ -1650,6 +1652,7 @@
         "apps/web/src/features/pages/home-route-view.tsx"
       ],
       "allowedDependencies": [
+        "operations-resource",
         "client",
         "composition",
         "definitions",
@@ -1877,6 +1880,7 @@
         "apps/web/src/threads/authoring-departure.tsx"
       ],
       "allowedDependencies": [
+        "operations-resource",
         "browser-reader-lifetime",
         "client",
         "composition",
@@ -2064,6 +2068,7 @@
         "apps/web/src/reader/lifetime/**"
       ],
       "publicEntries": [
+        "apps/web/src/shell/resource-href.ts",
         "apps/web/src/document-body.tsx",
         "apps/web/src/identity/read.ts",
         "apps/web/src/features/feed/feed-results.tsx",
@@ -2141,6 +2146,7 @@
         "apps/web/src/editor/preference-version.ts"
       ],
       "allowedDependencies": [
+        "operations-resource",
         "browser-reader-lifetime",
         "client",
         "composition",
@@ -2632,7 +2638,10 @@
       "kind": "adapter",
       "owner": "platform",
       "paths": ["services/kernel/src/history/adapters/**"],
-      "publicEntries": ["services/kernel/src/history/adapters/index.ts", "services/kernel/src/history/adapters/command-history.ts"],
+      "publicEntries": [
+        "services/kernel/src/history/adapters/index.ts",
+        "services/kernel/src/history/adapters/command-history.ts"
+      ],
       "allowedDependencies": [
         "kernel-access",
         "kernel-history-application",

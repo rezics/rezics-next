@@ -42,7 +42,7 @@ Like. Personal notes, exact progress, dates, history, labels and holdings stay p
 | Like | The accessible Subject, thread or post |
 | Rating | The accessible Subject, question and score |
 | Follow | The accessible target |
-| Saved link | The accessible target without notes or its save destination |
+| Favorite | Only a deliberately shared, currently accessible resource. The personal note and private list stay private |
 | Upvote or downvote | No individual vote or voter identity |
 
 In Library, **Record visibility** opens the owner's records. From My Collections, open Liked to browse
@@ -57,8 +57,8 @@ Reopen it under All to see the current audience. Shortcuts are optional.
 In a Subject’s Collections chooser, **Add to Liked** saves with the displayed preference.
 The filled heart removes the Like. The separate Public or Private button opens audience choices
 without changing membership. Choose an audience and confirm to override the default once or edit an
-existing Like. Right-click, hold or press Shift+F10 on the heart for the same choices. On a discussion
-or post, open **Save link** and select **Add to Liked** or **Liked** to review that target’s Like.
+existing Like. Right-click, hold or press Shift+F10 on the heart for the same choices. For discussions and Posts, use the reaction controls for the exact target.
+The bookmark control changes only Favorites.
 Public Likes can appear on the profile when Collections are shown and the target is public.
 **Record visibility → Liked** also offers the audience of each Like. If confirmation is lost, refresh
 the record before deciding whether to retry.
@@ -74,7 +74,7 @@ the current unfiltered page. **Back to collection** returns to the owner's view.
 has no visitor view. Individual record choices leave the collection, its publication and membership rules
 unchanged.
 
-New records default to private. Web lets people set separate starting choices in Settings under Privacy.
+New records default to private. Favorites always start private. Other records have separate starting choices in Settings under Privacy.
 Preferences apply to new interactive choices. Omitted audiences on creation, automatic state-triggered follows
 and imports default to private. Omission on an edit preserves the stored audience. Changing a default never
 publishes existing records. A state transition carries the previous audience unless the user chooses another.
@@ -211,17 +211,33 @@ result. The selection, cursor history and focus targets stay local to the view. 
 
 ## One Collection abstraction
 
-A Collection has one stable identity, owner/curator, visibility, metadata, membership and mount/follow targets.
-Curated membership is an ordered list of distinct occurrences: duplicate subjects remain individually editable,
-ordered and noted. Dynamic membership derives unique subjects from native facts or a complete authorized published
-output. Canonical browsing may combine matching originals into one card but never rewrites curated occurrences.
-Presentation kind and client layout do not change membership or authorization.
+Each Collection has a stable identity. The owner chooses what to include, who can see it and how to present it.
+A Book, a game, a Series, a Post, a Thread, a Realm, a Zone, a public Conversation or another Collection can
+occupy the same list. The [resource contract](architecture.md#reusing-the-common-index) determines the native
+target. A Post can refer to any number of Subjects, including none. Its membership is independent of its topics.
 
-**Add to collection** appends an ordered Subject occurrence. **Save link** keeps a reference to the
-page, discussion or post in Favorites or a curated Collection. The link has its own audience. Its destination
-and notes stay private. Saving a Collection links to the original and rechecks access on return. It copies
-no members and adds no ordered occurrence. The owner can [manage each saved link](../services/kernel/src/content/private-favorites.md#sharing-individual-links)
-independently. [Private favorites](../services/kernel/src/content/private-favorites.md) owns link storage and removal.
+**Save** ensures one private membership in the reader's built-in Favorites for that exact resource. Saving a
+reply and saving its discussion are independent choices. **Saved** indicates membership in Favorites only.
+Repeating a Save keeps its position, audience and note. Removing that membership leaves every separately
+curated occurrence intact. The [Favorites owner](../services/kernel/src/content/private-favorites.md)
+controls private membership, disclosure and removal.
+
+**Add to collection** creates an ordered occurrence in the selected manual Collection. Each occurrence
+has an ID, a position and an optional curator note. Adding a reply twice with different notes creates two
+distinct placements. Retrying the same command recovers the original one. A delegated editor acts on those
+placements and receives no authority over the reader's private saves. A Collection can point to a different
+Collection as one item. This copies no members or grants and never expands its children automatically.
+
+The native owner checks visibility on every use. A withheld resource has no public caption, card, link,
+occurrence, export row or contribution to an authorized count. Private management can retain an unavailable
+row with the owner's note and removal controls. A directory that lacks enough evidence to give an exact
+authorized count omits the number. Owner totals count stored placements. Readers can follow the current
+resource from an ordinary membership. Citations and hosted chapters retain their own exact version selectors.
+
+Dynamic membership derives unique Subjects from native facts or an authorized published output. Catalogue
+predicates operate on the Subject projection of a mixed Collection. Sorting or grouping the presentation
+does not change stored occurrences, order, private records or publication. Canonical browsing can combine
+matching originals into one card while each original remains available to reverse a catalogue merge.
 
 The owned private curated list editor previews up to ten pasted REZICS Edition links in input order. It reports
 invalid links and redirects and offers only exact canonical Editions for selection. A repeated link remains a
@@ -232,7 +248,7 @@ current curator and an exact Subject identity. The receipt returns the resulting
 original key, credentials and operands before any later selection proceeds.
 
 Decision: A signed-in reader can select up to ten exact occurrences from a current public static curated Collection,
-review the selection, and create a private Collection. The selection is ordered by the native source. Repeated Subjects
+review the selection, and create a private Collection. The selection is ordered by the native source. Repeated targets
 with separate selected occurrence IDs remain separate. The reader supplies the new title and description, and each new
 occurrence starts with an empty note. The source Collection remains independently owned.
 
@@ -255,21 +271,21 @@ description, covers and notes come from that same read, and row links return to 
 occurrence fragment.
 
 Decision: Sharing from a public curated occurrence links to the Collection ID and exact occurrence ID in the path.
-The visit reads the current live occurrence and its Subject under anonymous admission. It then rechecks the Collection
-and exact member before returning the row. Each repeated Subject keeps its own link. The landing displays that
+The visit reads the current live occurrence and its resource under anonymous admission. It then rechecks the Collection
+and exact member before returning the row. Each occurrence keeps its own link. The landing displays that
 occurrence's complete curator note once as part of the row. Inspect opens the other member details. The landing
-carries its exact address through Subject return and reads one occurrence without paging or a retained cursor.
+carries its exact address through resource return and reads one occurrence without paging or a retained cursor.
 The Collection title links to the ordinary list.
 
-Unlisting, withdrawal, deletion or lost Subject disclosure conceals the exact landing under the same anonymous
+Unlisting, withdrawal, deletion or lost source disclosure conceals the exact landing under the same anonymous
 policy for every reader. The response is private and no-store. A restored document repeats admission before showing
 the occurrence again.
 
 Decision (CI-COLL-02): an explicit return to the shared occurrence reads
 `GET /v1/collections/:collectionId/members/:memberId/context` under the same anonymous public admission.
 The ordered window contains the exact occurrence and up to four live positions on each side, using the existing
-curated order index. Current Subject admission can omit neighbors. The read releases its Collection snapshot
-before attaching Subject facts, then revalidates the Collection, order and exact bounded rows. A missing or
+curated order index. Current source admission can omit neighbors. The read releases its Collection snapshot
+before resolving targets, then revalidates the Collection, order and exact bounded rows. A missing or
 undisclosed anchor conceals the whole window. Any ranked publication reader needs the exact occurrence in its
 currently selected complete publication. The installed dynamic publication reader exposes Subjects and has no
 occurrence IDs, so those addresses receive the same concealed result.
@@ -279,6 +295,7 @@ ordering and pagination to Search; Commerce supplies only current publicly discl
 
 Built-ins use the same Collection identity and members abstraction:
 
+- **Favorites** contains one manually saved membership per exact resource for the owner.
 - **Everything** contains the distinct subjects with at least one live explicit state, label assignment, progress
   session or holding. Clearing one source does not remove another.
 - **State Collections** match an exact accepted `(profileId, stateSetId, stateId)`. Live entry, copy and session facts

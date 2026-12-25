@@ -251,6 +251,34 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect(await save(owner, threadTarget)).toMatchObject({ status: 200, value: { id: discussionId } });
     expect((await save(owner, replyTarget, saveKey)).status).toBe(422);
 
+    // Two captions for one reply must disappear together for a reader who loses access.
+    const curated = await call(owner, 'POST', '/v1/collections', { title: 'Discussion guide', visibility: 'public' });
+    expect(curated.status, JSON.stringify(curated.value)).toBe(201);
+    const guide = '/v1/collections/' + curated.value.collection.id;
+    const occurrences = guide + '/members';
+    const placeReply = (note: string, key: string) =>
+      call(owner, 'POST', occurrences, { target: replyTarget, expectedVisibility: 'public', note }, key);
+    const firstKey = crypto.randomUUID();
+    const firstPlacement = await placeReply('Read first', firstKey);
+    expect(firstPlacement.status).toBe(201);
+    expect((await placeReply('Read first', firstKey)).value).toEqual(firstPlacement.value);
+    const middlePlacement = await call(owner, 'POST', occurrences, { target: threadTarget });
+    expect(middlePlacement.status).toBe(201);
+    const lastPlacement = await placeReply('Revisit the reply', crypto.randomUUID());
+    expect(lastPlacement.status).toBe(201);
+    const firstId = firstPlacement.value.member.id;
+    const lastId = lastPlacement.value.member.id;
+    expect(new Set([firstId, lastId, replyId]).size).toBe(3);
+    expect((await get(peer, occurrences + '?view=FULL')).value.members).toMatchObject([
+      { id: firstId, target: replyTarget, resource: replySummary, note: 'Read first' },
+      { id: middlePlacement.value.member.id, target: threadTarget },
+      { id: lastId, target: replyTarget, resource: replySummary, note: 'Revisit the reply' },
+    ]);
+    expect((await get(peer, guide)).value.collection.memberCount).toBe(3);
+    await seedResourceDenial(fixture.db.pool, routeOf(reply.id)!, reply.id, peer, ['post:read']);
+    expect((await get(peer, occurrences)).value.members).toMatchObject([{ target: threadTarget }]);
+    expect((await get(peer, guide)).value.collection.memberCount).toBe(1);
+
     expect(await states(owner, thread.id, reply.id)).toMatchObject({
       status: 200,
       value: {
@@ -383,6 +411,12 @@ test('native private favorites preserve the owner’s notes and order through cu
     await seedResourceDenial(fixture.db.pool, routeOf(reply.id)!, reply.id, owner, ['post:read']);
     expect((await secondDevice(postPath)).status).toBe(404);
     expect((await secondDevice(threadPath)).status).toBe(200);
+    expect((await placeReply('Read first', firstKey)).status).toBe(404);
+    expect((await get(owner, occurrences)).value.members).toMatchObject([
+      { id: firstId, target: null, resource: null, note: 'Read first' },
+      { target: threadTarget },
+      { id: lastId, target: null, resource: null, note: 'Revisit the reply' },
+    ]);
     expect((await page(owner)).entries).toEqual([{ ...replyFavorite, target: null, resource: null }, threadFavorite]);
     expect((await replyState()).value).toEqual({ available: false, favorite: null, posts: [] });
     expect(await states(owner, thread.id, reply.id)).toMatchObject({

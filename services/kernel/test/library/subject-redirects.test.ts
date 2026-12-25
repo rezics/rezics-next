@@ -237,11 +237,11 @@ afterAll(async () => {
   await db?.close();
 });
 
-test('a write naming a merged subject lands on its survivor and an entry records the requested id', async () => {
+test('curated placements retain the original Subject while native Library facts follow the survivor', async () => {
   const { survivor, redirected } = await mergedPair('write target');
   const shelf = await collection();
   const member = await addMember(shelf.id, redirected);
-  expect(member.member.subjectId).toBe(survivor);
+  expect(member.member).toMatchObject({ subjectId: redirected, target: { family: 'subject', id: redirected } });
 
   const entry = await json<{ libraryEntry: { subjectId: string; revision: number } }>(
     await request('PUT', `/v1/libraryEntries/${redirected}`, { state: 'planned' }),
