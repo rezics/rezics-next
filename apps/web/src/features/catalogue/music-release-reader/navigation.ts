@@ -1,4 +1,4 @@
-import { contextHref } from '../../pages/context-navigation';
+import { addressedMusicSubject } from '../music-navigation';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { subjectHref } from '../../../subject/subject-href';
 import { validMusicReleaseAddress, type MusicReleaseAddress } from './model';
@@ -53,12 +53,6 @@ export function musicReleaseRoute(search: string, base: MusicReleaseAddress): Mu
   if (!validMusicReleaseAddress(address)) return { address: base };
   const focus = focusFrom(parameters);
   return focus ? { address, focus } : { address };
-}
-
-export function addressedMusicSubject(href: string, context: string, realm?: string) {
-  const url = new URL(href, 'https://rezics.invalid');
-  url.searchParams.set('context', context);
-  return contextHref(`${url.pathname}${url.search}`, realm);
 }
 
 /** Keep one current address and row key in the existing Subject return path; no page payload is retained. */
