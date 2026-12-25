@@ -10091,6 +10091,7 @@
   "managed_unavailable_text": "Your accounts could not be checked right now. Refresh to try again.",
   "managed_unavailable_title": "Accounts could not be loaded",
   "managed_unnamed": "Account without a display name",
+  "managed_unnamed_organization": "Unnamed organization",
   "managed_your_account": "Your account",
   "managed_your_role": "Your current membership:",
   "manga_classification": "Genres and public tags",

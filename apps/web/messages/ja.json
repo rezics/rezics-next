@@ -10091,6 +10091,7 @@
   "managed_unavailable_text": "現在アカウントを確認できません。更新して再試行してください。",
   "managed_unavailable_title": "アカウントを読み込めませんでした",
   "managed_unnamed": "表示名のないアカウント",
+  "managed_unnamed_organization": "名称未設定の組織",
   "managed_your_account": "自分のアカウント",
   "managed_your_role": "現在の所属：",
   "manga_classification": "ジャンルと公開タグ",

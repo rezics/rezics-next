@@ -141,7 +141,10 @@ export const Owner: Story = {
     );
     const roster = within(canvas.getByRole('region', { name: m.acctdirectory_members() }));
     const manage = roster.getByRole('link', { name: m.acctdirectory_manage_members() });
-    await expect(roster.getByText(organization.id)).toBeVisible();
+    await expect(canvas.getByText(organization.id)).not.toBeVisible();
+    await userEvent.click(canvas.getByTitle(m.resource_id_inspect()));
+    await expect(canvas.getByText(organization.id)).toBeVisible();
+    await userEvent.click(canvas.getByTitle(m.resource_id_hide()));
     await expect(manage).toHaveAttribute('referrerpolicy', 'no-referrer');
     await expect(manage).toHaveAttribute(
       'href',
@@ -235,7 +238,9 @@ export const NoHandle: Story = {
   play: async (context) => {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
+    await userEvent.click(main.getByTitle(m.resource_id_inspect()));
     await expect(main.getByText(handlelessGroup.id)).toBeVisible();
+    await userEvent.click(main.getByTitle(m.resource_id_hide()));
     await expect(main.queryByRole('link', { name: m.acctdirectory_manage_members() })).toBeNull();
   },
 };
