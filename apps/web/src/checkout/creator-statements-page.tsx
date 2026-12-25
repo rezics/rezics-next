@@ -141,7 +141,17 @@ export function StatementNotice({
   );
 }
 
-export function StatementPayment({ statement, locale }: { statement: CreatorStatement; locale: string }) {
+export function StatementPayment({
+  statement,
+  locale,
+  saved = false,
+  unresolved = false,
+}: {
+  statement: Pick<CreatorStatement, 'state' | 'paidReference' | 'paidAt'>;
+  locale: string;
+  saved?: boolean;
+  unresolved?: boolean;
+}) {
   return (
     <section className="min-w-0 space-y-3 border-t border-border pt-5" aria-labelledby="statement-payment">
       <h2
@@ -151,12 +161,16 @@ export function StatementPayment({ statement, locale }: { statement: CreatorStat
       >
         {m.statements_payment_heading()}
       </h2>
-      <p>{statement.state === 'paid' ? m.statements_paid() : m.statements_open()}</p>
+      {statement.state === 'paid' ? (
+        <p role="status">{saved ? m.payment_attestation_saved() : m.statements_paid()}</p>
+      ) : (
+        !unresolved && <p>{m.statements_open()}</p>
+      )}
       {statement.state === 'paid' && (
         <>
           <dl className="grid min-w-0 gap-1 text-sm [&_dd]:mb-2 [&_dd]:wrap-anywhere">
             <dt className="text-muted-foreground">{m.statements_paid_reference()}</dt>
-            <dd className="break-words">
+            <dd className="break-words whitespace-pre-wrap">
               {statement.paidReference?.trim() ? statement.paidReference : m.statements_unknown()}
             </dd>
             <dt className="text-muted-foreground">{m.statements_paid_at()}</dt>
@@ -164,7 +178,7 @@ export function StatementPayment({ statement, locale }: { statement: CreatorStat
               {statement.paidAt ? <StatementTime value={statement.paidAt} locale={locale} /> : m.statements_unknown()}
             </dd>
           </dl>
-          <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_payment_meaning()}</p>
+          {!saved && <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_payment_meaning()}</p>}
         </>
       )}
       <p className="text-sm text-muted-foreground">{m.statements_funds_unknown()}</p>

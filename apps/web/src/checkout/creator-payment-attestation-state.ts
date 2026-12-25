@@ -1,3 +1,5 @@
+import type { CreatorStatement } from './creator-statements';
+
 export type PaymentAttestationInput = {
   statementId: string;
   subject: string;
@@ -14,6 +16,18 @@ export type PaymentEvidence = {
 export type PaymentAttestationResult =
   | { kind: 'saved'; statement: PaymentEvidence }
   | { kind: 'uncertain' | 'denied' | 'conflict' | 'rejected' };
+
+/** A completed fetch may still describe the statement before the write. */
+export function confirmsPayment(statement: CreatorStatement, receipt: PaymentEvidence) {
+  return (
+    statement.id === receipt.id &&
+    statement.state === 'paid' &&
+    statement.revision >= receipt.revision &&
+    statement.paidReference === receipt.paidReference &&
+    statement.paidAt !== null &&
+    Date.parse(statement.paidAt) === Date.parse(receipt.paidAt)
+  );
+}
 
 export const validPaymentReference = (value: string) => value.length <= 256 && value.trim().length > 0;
 // One native write + the reader's one detail and one bounded line-page refresh.
