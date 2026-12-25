@@ -1,7 +1,7 @@
 import type { DocumentNode } from '@rezics/document';
 import type { NativeContentAdapter } from '@rezics/narrata/content/native';
 import type { ReaderController } from '@rezics/narrata/reader';
-import { Reader, type ContentSlotProps } from '@rezics/narrata/react';
+import { Reader, ReaderSaveStatus, useReader, type ContentSlotProps } from '@rezics/narrata/react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { cn } from '@rezics/ui/utils';
@@ -15,12 +15,10 @@ import type { Locale } from '../paraglide/runtime';
 import '../threads/post-reading.css';
 import { StoryAtlasDisclosure, type ConfirmedChoices } from './atlas-choices';
 import type { NarrataLanguage } from './book';
+import { ReadingHistory } from './reading-history';
 import type { NarrataReaderCopy } from './reader-copy';
 
-const readerButton = cn(
-  buttonVariants({ variant: 'outline' }),
-  'ui-control min-w-0',
-);
+const readerButton = cn(buttonVariants({ variant: 'outline' }), 'ui-control min-w-0');
 const readerClasses = {
   reader: 'grid min-w-0 grid-cols-1 gap-6 wrap-anywhere sm:gap-8',
   heading:
@@ -38,10 +36,6 @@ const readerClasses = {
   choiceCheck: 'flex items-start gap-3 [&>input]:mt-1 [&>input]:shrink-0',
   reason: 'px-4 pb-1 text-sm leading-relaxed text-muted-foreground',
   submit: cn(buttonVariants(), 'ui-control w-fit'),
-  footer: 'mt-6 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t pt-4 wrap-anywhere',
-  previous: readerButton,
-  next: readerButton,
-  save: 'min-w-0 text-sm text-muted-foreground max-sm:order-last max-sm:basis-full [&_button]:min-h-11 [&_button]:underline [&_[role=alert]]:text-destructive',
   error: 'text-sm text-destructive [&_button]:min-h-11 [&_button]:underline',
 };
 
@@ -65,10 +59,18 @@ export function NarrataReaderView({
   disabled?: boolean;
 }) {
   const display = useBookDisplay();
+  const { screen, phase, save } = useReader(controller);
+  const busy = disabled || phase !== 'ready' || (save.status !== 'memory' && save.status !== 'saved');
+  const recovery = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (phase === 'error' && recovery.current?.querySelector('[role=alert]')) {
+      recovery.current.querySelector('button')?.focus();
+    }
+  }, [phase]);
   const headingId = useId();
   useEffect(() => {
-    void controller.setContext({ languages: [language] });
-  }, [controller, language]);
+    if (!busy && screen?.context.languages?.[0] !== language) void controller.setContext({ languages: [language] });
+  }, [busy, controller, language, screen]);
   const slots = useMemo(() => {
     function text({ resolution, context }: ContentSlotProps) {
       return resolution.status === 'ok' && 'text' in resolution.payload ? (
@@ -115,6 +117,7 @@ export function NarrataReaderView({
           {copy.language}
           <NativeSelect
             className="max-w-full"
+            disabled={busy}
             value={language}
             onChange={(event) => onLanguage(event.target.value === 'zh-Hans' ? 'zh-Hans' : 'en')}
           >
@@ -142,11 +145,31 @@ export function NarrataReaderView({
           slots={slots}
           messages={copy.messages}
           classes={readerClasses}
+          showNavigation={false}
           showPath={false}
           showState={false}
           disabled={disabled}
         />
       </div>
+      {screen ? (
+        <footer className="grid min-w-0 grid-cols-1 gap-3 border-t pt-4">
+          {screen.book.view.interaction.kind === 'finished' ? (
+            <div className="grid gap-1 text-sm">
+              <strong>{copy.ending}</strong>
+              {screen.book.view.history.length > 1 ? <p>{copy.tryAnother}</p> : null}
+            </div>
+          ) : null}
+          <ReadingHistory controller={controller} screen={screen} copy={copy} disabled={busy} />
+          <div ref={recovery}>
+            <ReaderSaveStatus
+              controller={controller}
+              messages={copy.messages}
+              disabled={disabled}
+              className="text-sm text-muted-foreground [&_button]:min-h-11 [&_button]:font-medium [&_button]:text-foreground [&_button]:underline [&_[role=alert]]:text-destructive"
+            />
+          </div>
+        </footer>
+      ) : null}
     </div>
   );
 }
@@ -156,6 +179,7 @@ export function ReadingMaps({ copy, route, full }: { copy: NarrataReaderCopy; ro
   const [selected, setSelected] = useState<'route' | 'full'>();
   const opener = useRef<HTMLButtonElement | null>(null);
   const panelId = useId();
+  if (!route && !full) return null;
   const current = selected === 'route' ? route : selected === 'full' ? full : null;
   const toggle = (kind: 'route' | 'full') => {
     const Icon = kind === 'route' ? Route : Map;
@@ -164,7 +188,6 @@ export function ReadingMaps({ copy, route, full }: { copy: NarrataReaderCopy; ro
         type="button"
         variant="ghost"
         className="ui-control gap-2 text-start"
-        disabled={kind === 'route' && !route}
         aria-expanded={selected === kind && !!current}
         aria-controls={panelId}
         onClick={(event) => {
@@ -198,7 +221,7 @@ export function ReadingMaps({ copy, route, full }: { copy: NarrataReaderCopy; ro
       }}
     >
       <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap gap-x-2">
-        {toggle('route')}
+        {route ? toggle('route') : null}
         {full ? toggle('full') : null}
       </div>
       <div id={panelId} hidden={!current} className="min-w-0">

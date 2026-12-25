@@ -19,12 +19,24 @@ source selected by current publication metadata. A manuscript returns through `b
 through `bodyPost`. For playback, fetch that same occurrence, language, source, revision and digest. If the body
 belongs to another catalogue or source, withhold it even when the bytes match.
 
-Keep the passage, its available decisions, disabled reasons, step controls and save result together. The story
-language changes the controller context independently of the interface language. Native passages use the same
-local display settings as the chapter reader. After a decision or checkout, bring the focused passage heading
-into view. My route and Full story map are optional disclosures. Mount only the selected map. My route requires
-a ready, confirmed save. Full story map requires the publisher's grant. Escape closes the map and returns focus
-to its opener. The Storm Ledger preview keeps its in-memory save separate from the confirmed map fixture.
+During play the reader owns the main landmark and exits. Contents restores site navigation. Keep the passage,
+available decisions, disabled reasons and save result together. The story language changes the controller context
+independently of the interface language. Native passages use the same local display settings as the chapter reader.
+
+A choice advances the story. Previous step returns to the current visit's parent. Visited passages reopens an
+exact visit, including the choices available at that point. Two visits to the same passage can have different
+outcomes. Resolve titles against each visit's artifact and distinguish repeated titles by list position and
+parent. Only the current controller's checked history supplies destinations. Use its checkout for both actions.
+Keep identifiers out of links and browser storage. Dismissing the list returns focus to its trigger. A choice
+or checkout moves focus to the passage heading once any dialog has released focus.
+
+During save recovery, defer further decisions and checkouts to the controller. Verify an uncertain save by
+retrying its pending operation. A conflicting write requires reloading the confirmed state before choosing
+again. Story progress and the ordinary chapter checkpoint are independent.
+
+My route and Full story map are optional disclosures. Mount only the selected map. My route requires a ready,
+confirmed save. Full story map requires the publisher's grant. Escape closes the map and returns focus to its
+opener. Neither map is a prerequisite for revisiting passages.
 
 ## Atlas blocks in a passage
 
@@ -42,13 +54,18 @@ interactive story map nor requests the publisher's full graph. [Hosted book read
 The Storm Ledger is a backend-free Harbor Lights story. Its atlas lets the reviewer drill from eight districts
 into forty sections, inspect a localized choice and its destination, then open the chapter excerpt. The same
 fixture provides a dense view with all 1,000 chapters and a saved route with only revealed chapters and choices.
-Preview links open the playable reader detour and Studio choice editing against local fixture state.
+The playable preview keeps its own history while visiting the Harbor Lights chapter or Contents. Browser Back
+returns to the current interactive passage. Refreshing the preview starts over. The confirmed map and the
+simulated competing tab have separate fixtures. These examples use no live account or persistent save.
 
 - [Thousand-chapter atlas](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--thousand-chapter-atlas)
 - [The First Warning choice graph](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--first-warning)
 - [Every chapter](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--every-chapter)
 - [Revealed storm route](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--revealed-storm-route)
 - [Playable reader](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--storm-ledger)
+- [Revisit either ending](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--return-to-ending)
+- [Another tab changed progress](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--progress-changed)
+- [Confirmed route and map](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--confirmed-route-and-map)
 - [Studio choice editing](https://storybook.rezics.com/?path=/story/connected-studio-narrata-choices--large-interactive-book)
 
 ## Harbor Lights pilot
