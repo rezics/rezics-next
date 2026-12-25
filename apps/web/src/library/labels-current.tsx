@@ -24,6 +24,7 @@ import {
   acceptLabelsWindow,
   retireLabelsWindow,
   sameLabelsWindowReader,
+  type LabelUndoReceipt,
   type LabelsWindowOwner,
   type LabelsWindowVisit,
   type LabelsWindowDirection,
@@ -340,7 +341,7 @@ function LabelsRead({
     setNavigationRevision((revision) => revision + 1);
   }, [client, visitId, owner, currentCursor, query.isFetching, query.isError, page, guard]);
 
-  function moveWindow(direction: LabelsWindowDirection, restoreHeadingFocus: boolean) {
+  function moveWindow(direction: LabelsWindowDirection, restoreHeadingFocus: boolean, receipt?: LabelUndoReceipt) {
     if (moving || query.isFetching || !origin.isCurrent() || !page) return;
     const cursorRestart =
       direction === 'first' &&
@@ -376,6 +377,7 @@ function LabelsRead({
     if (
       !stageLabelsWindow(client, {
         visitId: nextVisitId,
+        receipt,
         owner,
         current: currentCursor,
         target,
@@ -438,6 +440,12 @@ function LabelsRead({
       canPrevious={canPrevious}
       windowBusy={moving || query.isFetching}
       onWindowMove={moveWindow}
+      windowReceipt={visit?.receipt}
+      onReceiptChange={(receipt) => {
+        const current = labelsWindowVisit(client, visitId, owner);
+        if (current && origin.isCurrent())
+          client.setQueryData<LabelsWindowVisit>(LABELS_WINDOW_QUERY_KEY, { ...current, receipt });
+      }}
       retryCurrent={retryCurrent}
       headingRef={heading}
       onOpenShelf={(label, event) => {

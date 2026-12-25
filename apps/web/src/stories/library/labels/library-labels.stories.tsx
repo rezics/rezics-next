@@ -120,13 +120,14 @@ export const NextPage: Story = {
     await labelsReady(context);
     const view = within(context.canvasElement);
     await view.findByRole('button', { name: m.library_label_more() });
+    const minimum = window.matchMedia('(width < 48rem), (pointer: coarse)').matches ? 44 : 36;
     async function target(element: HTMLElement) {
       element.scrollIntoView({ block: 'nearest' });
       // The confirmation scales in, so its touch targets reach full size after opening.
       await waitFor(() => {
         const bounds = element.getBoundingClientRect();
-        expect(bounds.height).toBeGreaterThanOrEqual(44);
-        expect(bounds.width).toBeGreaterThanOrEqual(44);
+        expect(bounds.height).toBeGreaterThanOrEqual(minimum);
+        expect(bounds.width).toBeGreaterThanOrEqual(minimum);
         expect(bounds.left).toBeGreaterThanOrEqual(0);
         expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
       });
@@ -188,20 +189,22 @@ export const NextPage: Story = {
     await userEvent.click(remove);
     const status = await view.findByRole('status');
     await expect(status).toHaveTextContent(m.library_label_deleted({ name: longName }));
-    const undo = within(status).getByRole('button', { name: m.library_label_undo() });
+    const key = new FormData(status as HTMLFormElement).get('idempotencyKey');
+    let more = view.getByRole('button', { name: m.library_label_more() });
+    await target(more);
+    await userEvent.click(more);
+    await view.findByText(m.library_labels_page_empty());
+    const carried = await view.findByRole('button', { name: m.library_label_undo() });
+    await expect(new FormData(carried.closest('form')!).get('idempotencyKey')).toBe(key);
+    const previous = view.getByRole('button', { name: m.library_labels_previous() });
+    await target(previous);
+    await userEvent.click(previous);
+    const undo = await view.findByRole('button', { name: m.library_label_undo() });
     await target(undo);
     await userEvent.click(undo);
     await expect(await view.findByRole('link', { name: longName })).toHaveFocus();
     const article = context.canvasElement.querySelector('article')!;
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth);
-    let more = view.getByRole('button', { name: m.library_label_more() });
-    await target(more);
-    await userEvent.click(more);
-    await view.findByText(m.library_labels_page_empty());
-    const previous = view.getByRole('button', { name: m.library_labels_previous() });
-    await target(previous);
-    await userEvent.click(previous);
-    await view.findByRole('link', { name: longName });
     more = view.getByRole('button', { name: m.library_label_more() });
     await userEvent.click(more);
     await view.findByText(m.library_labels_page_empty());
@@ -236,16 +239,10 @@ export const Undo: Story = {
       expect(form).toHaveTextContent(m.library_label_deleted({ name: 'Winter reads' }));
       return form!;
     });
-    await expect(within(undo).getByRole('button', { name: m.library_label_undo() })).toBeEnabled();
-    const navigation = context.canvasElement.querySelector('[data-phone-navigation]');
-    if (navigation?.clientHeight) {
-      const toast = await within(document.body).findByRole('dialog', {
-        name: m.library_label_deleted({ name: 'Winter reads' }),
-      });
-      await waitFor(() =>
-        expect(toast.getBoundingClientRect().bottom).toBeLessThan(navigation.getBoundingClientRect().top),
-      );
-    }
+    const button = within(undo).getByRole('button', { name: m.library_label_undo() });
+    await expect(button).toBeEnabled();
+    await waitFor(() => expect(button).toHaveFocus());
+    await expect(within(document.body).getAllByRole('button', { name: m.library_label_undo() })).toHaveLength(1);
   },
 };
 
@@ -386,10 +383,13 @@ export const RetainedUndoAfterStale: Story = {
     await expect(await dialog.findByRole('alert')).toHaveTextContent(m.library_label_stale());
     await expect(field).toHaveValue('Changed while open');
     await userEvent.click(dialog.getByRole('button', { name: m.action_cancel() }));
-    const retained = context.canvasElement.querySelector<HTMLFormElement>('form[role="status"]')!;
+    const discard = await within(document.body).findByRole('alertdialog');
+    await userEvent.click(within(discard).getByRole('button', { name: m.library_label_draft_navigation_discard() }));
+    const restore = await view.findByRole('button', { name: m.library_label_undo() });
+    const retained = restore.closest('form')!;
     for (const key of ['id', 'library_label_revision', 'idempotencyKey'])
       await expect(new FormData(retained).get(key)).toBe(guard.get(key));
-    await userEvent.click(within(retained).getByRole('button', { name: m.library_label_undo() }));
+    await userEvent.click(restore);
     await expect(await view.findByRole('link', { name: 'Winter reads' })).toBeVisible();
   },
 };

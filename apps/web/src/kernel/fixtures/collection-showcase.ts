@@ -332,6 +332,31 @@ export function reviewMember(
     note,
   };
 }
+export function readingGroupMembers(locale: string) {
+  const atlas = reviewBooks[0]!;
+  return [
+    reviewMember(
+      atlas,
+      711,
+      locale,
+      'Start with the map inside the front cover. Where would you catch the last ferry home? Trace the route from the clock tower to the boatyard. Bring your map to the screening so we can compare the two versions of the harbour.',
+    ),
+    reviewMember(
+      reviewMedia[2]!,
+      712,
+      locale,
+      'Watch the first episode before we meet. Follow the ferry lights as the tide turns.',
+    ),
+    reviewMember(
+      atlas,
+      713,
+      locale,
+      'Read the final chapter again after the screening. Which stop is missing from the map? Look at the passenger list on the final page. Who could have boarded after the ferry left the boatyard?',
+    ),
+    reviewMember(reviewBooks[2]!, 714, locale, 'For next week, follow the railway inland.'),
+  ];
+}
+
 export const bookReviewMembers = (locale = 'en') =>
   reviewBooks.map((entry, index) => reviewMember(entry, 401 + index, locale));
 export const mediaReviewMembers = (locale = 'en') => [
@@ -384,6 +409,10 @@ export function reviewSubjectRead(id: string, locale = 'en', entry = reviewItemM
   if (entry?.words !== undefined)
     rows.push(statement('schema:wordCount', { amount: `+${entry.words}`, unit: '1' }, rows.length));
   if (entry?.genre) rows.push(statement('schema:genre', entry.genre.id, rows.length));
+  const credit = reviewItems.find((item) => item.creator?.id === id);
+  const description =
+    entry?.description ??
+    (credit && `${credit.creatorProperty === 'schema:director' ? 'Director' : 'Author'} of ${credit.labels.en}`);
   const labels = entry?.labels ?? { en: reference!.label };
   const language = labels[locale] ? locale : 'en';
   return {
@@ -391,7 +420,7 @@ export function reviewSubjectRead(id: string, locale = 'en', entry = reviewItemM
       id,
       type,
       labels,
-      descriptions: entry ? { en: entry.description } : {},
+      descriptions: description ? { en: description } : {},
       aliases: {},
       revision: 1,
       release: definitions.digest,

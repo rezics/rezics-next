@@ -1,6 +1,5 @@
 import { collectionItemCount } from '../../../shell/collection-item-count';
-import { defaultReader } from '../../../subject/reader';
-import type { ProfileReading } from '../../../accounts/public-profile/reader-presentation/adapter';
+import { ReadingVisit, interruptReading, admittedReading } from './reading-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { PublicProfilePage } from '../../../accounts/public-profile/page';
@@ -35,11 +34,9 @@ import {
 } from './fixtures';
 
 function Example({
-  readingState,
   mode = 'recorded',
   view,
 }: {
-  readingState?: 'conservative' | 'loading' | 'ready';
   mode?:
     | 'recorded'
     | 'fallbacks'
@@ -112,16 +109,6 @@ function Example({
         <PublicProfilePage
           profile={storyAccountProfileBinding}
           page={page}
-          {...(readingState
-            ? {
-                reading: {
-                  state: readingState,
-                  response: readingState,
-                  reader: readingState === 'ready' ? { spoilerLevel: 1, suitability: 'blur' } : defaultReader,
-                  ...(readingState !== 'conservative' ? { retry: () => {} } : {}),
-                } satisfies ProfileReading,
-              }
-            : {})}
           locale={locale}
           messages={subjectPageMessages()}
           tabs={subjectTabs(page)}
@@ -724,9 +711,9 @@ export const WithheldCollectionContinuation: Story = {
   },
 };
 
-export const ConservativeReading: Story = { render: () => <Example view="posts" readingState="conservative" /> };
-export const RecoveringReading: Story = { render: () => <Example view="posts" readingState="loading" /> };
-export const AdmittedReading: Story = { render: () => <Example view="posts" readingState="ready" /> };
+export const ConservativeReading: Story = { render: () => <ReadingVisit posts signedOut /> };
+export const RecoveringReading: Story = { render: () => <ReadingVisit posts />, play: interruptReading };
+export const AdmittedReading: Story = { render: () => <ReadingVisit posts />, play: admittedReading };
 
 function installLargeProfileCollectionsFixture() {
   const existingFetch = globalThis.fetch;

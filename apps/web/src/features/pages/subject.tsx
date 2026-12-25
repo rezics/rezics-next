@@ -521,6 +521,7 @@ export function SubjectPage({
   bookActions,
   supplementaryActions,
   accountActions,
+  accountReading,
   nonce,
   renderJsonLd = true,
   reader,
@@ -587,6 +588,7 @@ export function SubjectPage({
   supplementaryActions?: ReactNode;
   bookActions?: ComponentProps<typeof SubjectMoreActions>['bookActions'];
   accountActions?: ReactNode;
+  accountReading?: ReactNode;
   nonce?: string;
   renderJsonLd?: boolean;
   /** The reader's spoiler and suitability settings; anonymous readers get the defaults. */
@@ -2073,7 +2075,11 @@ export function SubjectPage({
   function renderDetailPanels(gameBody?: ReactNode, gameTools?: ReactNode): ReactNode {
     return (
       <SubjectDetailTabs
-        key={panelScope}
+        // Profiles have no private detail panels. Keep navigation and retry mounted while the response
+        // scope resets each cover, spoiler and media disclosure.
+        key={
+          page.account ? JSON.stringify([page.account.id, page.account.handle, locale, view, page.subject]) : panelScope
+        }
         overview={page}
         navigation={detailTop ? viewNavigation : undefined}
         bar={bar}
@@ -2725,6 +2731,7 @@ export function SubjectPage({
                       ) : (
                         overviewHeader
                       )}
+                      {page.account && accountReading}
                       {!gameOverview && renderDetailPanels()}
                     </div>
                   </PageData>

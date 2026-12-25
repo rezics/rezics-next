@@ -3,6 +3,7 @@ import type { PlatformChoice } from './library-cloud';
 import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
+  CreativeToolsApi,
   CatalogInstallPreview,
   Instance,
   InstalledOverlayExtension,
@@ -94,7 +95,8 @@ import type { MinecraftJarDesktopApi } from '@rezics/launcher-contract';
 import type { VisualNovelJournalDesktopApi, VisualNovelCatalogDesktopApi } from '@rezics/launcher-contract';
 import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktopApi } from '@rezics/launcher-contract';
 
-export type DesktopApi = WorkbenchDesktopApi &
+export type DesktopApi = CreativeToolsApi &
+  WorkbenchDesktopApi &
   ProtectedGameDesktopApi &
   CloudBridge &
   TaskHubApi &

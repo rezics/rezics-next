@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ReactNode } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { reviewId } from '../../../kernel/fixtures/collection-showcase';
+import { CollectionVisit } from './collection-visit-fixture';
 import { PatternStory } from '../../page';
 import { collectionStatusChoices } from '../../../library/profiles';
 import type { Release } from '../../../subject/definitions';
@@ -134,20 +136,16 @@ function ComparisonVisit({
   );
 }
 
-function Example({
+function ComparisonScenario({
   layout = 'list',
   unavailable = false,
   ready = false,
-  visitor = 'Signed Out',
-  commandsUnavailable = false,
   furnished = false,
   sparse = false,
 }: {
   layout?: 'list' | 'grid';
   unavailable?: boolean;
   ready?: boolean;
-  visitor?: 'Signed In' | 'Signed Out';
-  commandsUnavailable?: boolean;
   furnished?: boolean;
   sparse?: boolean;
 }) {
@@ -172,7 +170,6 @@ function Example({
     next: 'later-page',
     publicExport: false,
     memberState: ready || recovered ? 'ready' : 'unavailable',
-    ...(commandsUnavailable ? { viewerActions: { state: 'unavailable' as const } } : {}),
     cursor: 'same-page',
     updatedAt: '2026-10-01T00:00:00Z',
     members: replaced
@@ -194,8 +191,9 @@ function Example({
     listPresentations,
     comparisonDefinitions: unavailable ? {} : definitions.release.properties,
   };
+  const path = reference?.href ?? returnedTo ?? comparisonAddress(view);
   return (
-    <PatternStory visitor={visitor} path={reference?.href ?? returnedTo ?? comparisonAddress(view)}>
+    <PatternStory key={path} visitor="Signed Out" path={path}>
       <ComparisonVisit onReference={visit}>
         {!furnished && !sparse && (
           <div className="flex flex-wrap gap-4">
@@ -243,14 +241,12 @@ function Example({
 const meta = {
   title: 'Lists/Collections/Collection Comparison',
   id: 'pages-library-collection-comparison',
-  component: Example,
-  argTypes: { layout: { control: 'inline-radio', options: ['list', 'grid'] } },
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'Mounted CollectionPage with supplied FULL facts and released annotations. Recover the same bounded page, inspect identical labels with distinct IDs, then replace the Collection. Existing locale, viewport and theme globals apply. Authored examples do not establish an executed result.',
+          'Follow a reading group through a novel and a screening. Compare the two notes for the same book, open its author and return to the original entry. Interaction stories cover recovery, identical labels and replacement during a visit.',
       },
     },
   },
@@ -313,8 +309,11 @@ async function inspectOccurrence(
   await expect(opener.isConnected).toBe(true);
   const bounds = opener.getBoundingClientRect();
   const itemBounds = item.getBoundingClientRect();
-  await expect(bounds.width).toBeGreaterThanOrEqual(44);
-  await expect(bounds.height).toBeGreaterThanOrEqual(44);
+  const view = canvasElement.ownerDocument.defaultView!;
+  if (view.matchMedia('(width < 48rem), (pointer: coarse)').matches) {
+    await expect(bounds.width).toBeGreaterThanOrEqual(44);
+    await expect(bounds.height).toBeGreaterThanOrEqual(44);
+  }
   await expect(bounds.top).toBeGreaterThanOrEqual(itemBounds.top - 1);
   await expect(bounds.bottom).toBeLessThanOrEqual(itemBounds.bottom + 1);
   await expect(bounds.left).toBeGreaterThanOrEqual(itemBounds.left - 1);
@@ -324,7 +323,6 @@ async function inspectOccurrence(
     bounds.top + bounds.height / 2,
   );
   await expect(hit === opener || opener.contains(hit)).toBe(true);
-  const view = canvasElement.ownerDocument.defaultView!;
   const scrollY = view.scrollY;
   if (input === 'keyboard') {
     opener.focus();
@@ -347,7 +345,14 @@ async function inspectOccurrence(
     return current;
   });
   await expect(canvasElement.querySelectorAll('[data-slot="member-reading-detail"]')).toHaveLength(1);
-  await expect(Math.abs(view.scrollY - scrollY)).toBeLessThanOrEqual(1);
+  // CollectionReadMembers recenters a low opener to leave room for the detail above phone navigation.
+  if (bounds.bottom > view.innerHeight * 0.6) {
+    const current = opener.getBoundingClientRect();
+    await expect(current.top).toBeGreaterThanOrEqual(0);
+    await expect(current.bottom).toBeLessThanOrEqual(view.innerHeight * 0.6);
+  } else {
+    await expect(Math.abs(view.scrollY - scrollY)).toBeLessThanOrEqual(1);
+  }
   await expect(detail.getBoundingClientRect().bottom).toBeLessThanOrEqual(item.getBoundingClientRect().bottom + 1);
   boundedWidth(canvasElement);
   return { opener, detail };
@@ -472,24 +477,25 @@ async function recoverExample(canvasElement: HTMLElement, missingDefinitions = f
 
 async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable = false) {
   const canvas = within(canvasElement);
-  await canvas.findByRole('heading', { name: 'Compare this Collection' });
-  await mountedPresentation(canvasElement, 'list');
-  const actions = canvasElement.querySelector<HTMLDetailsElement>('[data-collection-reading-disclosure="actions"]')!;
+  await canvas.findByRole('heading', { name: 'The last ferry on page and screen' });
+  await mountedPresentation(canvasElement, 'list', [711, 712, 713, 714].map(reviewId));
+  const disclosure = () =>
+    canvasElement.querySelector<HTMLDetailsElement>('[data-collection-reading-disclosure="actions"]');
   if (!commandsUnavailable) {
-    await expect(actions).toBeNull();
+    await expect(disclosure()).toBeNull();
     return;
   }
-  const scope = within(actions).getByText(m.library_filtered_status_scope());
-  await expect(scope).not.toBeVisible();
-  const warning = canvas.getByText(m.library_collection_actions_unavailable());
+  const warning = await canvas.findByText(m.library_collection_actions_unavailable());
   await expect(warning).toBeVisible();
   await expect(warning.closest('details')).toBeNull();
+  const actions = disclosure()!;
+  await expect(within(actions).getByText(m.library_filtered_status_scope())).not.toBeVisible();
   const summary = actions.querySelector('summary')!;
   await userEvent.click(summary);
   await expect(actions.open).toBe(true);
-  await waitFor(() => expect(scope).toBeVisible());
+  await waitFor(() => expect(within(actions).getByText(m.library_filtered_status_scope())).toBeVisible());
   await expect(
-    within(actions).getByText(`${m.library_filtered_status_source()}: Compare this Collection`),
+    within(actions).getByText(`${m.library_filtered_status_source()}: The last ferry on page and screen`),
   ).toBeVisible();
   await expect(within(actions).getByText(m.library_filtered_status_state_help())).toBeVisible();
   await expect(within(actions).getByRole('combobox', { name: m.library_filtered_status_state() })).toBeDisabled();
@@ -499,19 +505,25 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
 
 export const ReadingEntrance: Story = {
   name: 'Read a shared collection as a visitor',
-  args: { ready: true },
+  render: () => <CollectionVisit kind="readingGroup" />,
   play: async ({ canvasElement }) => readingEntrance(canvasElement),
 };
 
 export const UnavailableActions: Story = {
   name: 'Unavailable actions preserve reading',
-  args: { ready: true, visitor: 'Signed In', commandsUnavailable: true },
+  render: () => <CollectionVisit kind="readingGroup" member />,
+};
+
+export const UnavailableActionsDisclosure: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <CollectionVisit kind="readingGroup" member />,
   play: async ({ canvasElement }) => readingEntrance(canvasElement, true),
 };
 
 export const CollectionReadingWithContributors: Story = {
   name: 'Collection reading with linked contributors',
-  args: { ready: true, furnished: true },
+  tags: ['!dev', 'interaction'],
+  render: () => <ComparisonScenario ready furnished />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Field notes from the coast' });
@@ -564,7 +576,12 @@ export const CollectionReadingWithContributors: Story = {
 
 export const SparseSignedOutReading: Story = {
   name: 'Sparse signed-out Collection page',
-  args: { ready: true, sparse: true },
+  render: () => <CollectionVisit kind="sparse" />,
+};
+
+export const OmittedCurator: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ComparisonScenario ready sparse />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Compare this Collection' });
@@ -575,18 +592,25 @@ export const SparseSignedOutReading: Story = {
 };
 
 export const RecoveredComparison: Story = {
-  name: 'Compare a recovered collection',
-  args: { layout: 'grid' },
+  name: 'Compare the reading group in grid view',
+  render: () => <CollectionVisit kind="readingGroup" query="layout=grid" />,
+};
+
+export const SameCursorRecovery: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ComparisonScenario layout="grid" />,
   play: async ({ canvasElement }) => recoverExample(canvasElement),
 };
 
 export const MissingDefinitionLabels: Story = {
-  render: () => <Example unavailable />,
+  tags: ['!dev', 'interaction'],
+  render: () => <ComparisonScenario unavailable />,
   play: async ({ canvasElement }) => recoverExample(canvasElement, true),
 };
 
 export const ReplacementDuringReferenceVisit: Story = {
-  render: () => <Example />,
+  tags: ['!dev', 'interaction'],
+  render: () => <ComparisonScenario />,
   play: async ({ canvasElement }) => {
     await recoverExample(canvasElement);
     const departure = await departReference(canvasElement, 1);

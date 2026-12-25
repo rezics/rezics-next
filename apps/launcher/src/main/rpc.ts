@@ -164,6 +164,7 @@ export function createDesktopRpc(
     });
     return response === 1 && window === getWindow() && !window.isDestroyed() && window.isVisible();
   });
+  let toolRequest = 0;
   let platformSearch: AbortController | undefined;
   const host: HostRpcHandlers = {
     ...protectedGame.handlers,
@@ -178,6 +179,22 @@ export function createDesktopRpc(
     ...gameImport.handlers,
     ...workbench.handlers,
     readGameLibrary: () => core.library.list(),
+    listCreativeTools: () => core.creativeTools.list(),
+    async chooseCreativeTool() {
+      const request = ++toolRequest;
+      core.creativeTools.clear();
+      const path = await pick({
+        title: 'Choose an installed desktop application',
+        properties: ['openFile', 'noResolveAliases'],
+        ...(process.platform === 'win32' && { filters: [{ name: 'Desktop applications', extensions: ['exe'] }] }),
+      });
+      if (!path || request !== toolRequest) return null;
+      return core.creativeTools.review(path);
+    },
+    saveCreativeTool: (ticket, name, replace) =>
+      core.creativeTools.save(text(ticket, 36), text(name, 120), replace === undefined ? undefined : text(replace, 36)),
+    startCreativeTool: (revision) => core.creativeTools.start(text(revision, 36)),
+    forgetCreativeTool: (revision) => core.creativeTools.forget(text(revision, 36)),
     editGameLibrary: (change) => core.library.edit(change),
     listInstances: () => core.listInstances(),
     listArchivedInstances: () => core.listArchivedInstances(),
@@ -389,6 +406,8 @@ export function createDesktopRpc(
   return {
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
+      toolRequest++;
+      core.creativeTools.clear();
       protectedGame.abandon();
       platformSearch?.abort();
       workbench.abandon();

@@ -12,7 +12,7 @@ const privateName =
 const ignoredFolder =
   /^(?:_?redist(?:ributables?)?|_commonredist|installer|installers|support|prereqs|directx|vcredist|userdata|config|cache|logs|node_modules|__macosx|saves?|launcher|crashreporter)$/i;
 const helper =
-  /(?:unins|setup|install|launch|crash|reporter|helper|bootstrap|updat|patcher|redist|vcredist|directx|prereq|diagnostic|anti.?cheat|battleye|feedback|benchmark|editor|dedicatedserver|webview|unityplayer|cefsubprocess|repair|configur|configtool|steamservice|steamerror)/i;
+  /(?:unins|setup|install|launch|crash|reporter|helper|bootstrap|updat|patcher|redist|vcredist|directx|prereq|diagnostic|anti.?cheat|battleye|feedback|benchmark|dedicatedserver|webview|unityplayer|cefsubprocess|repair|configur|configtool|steamservice|steamerror)/i;
 
 export function libraryExecutableKey(path: string) {
   return windows ? resolve(path).toLowerCase() : resolve(path);
@@ -35,6 +35,10 @@ export function validLibraryName(name: string) {
 }
 
 export function libraryGameBinary(name: string) {
+  return !/editor/i.test(basename(name, extname(name))) && localDesktopBinary(name);
+}
+
+export function localDesktopBinary(name: string) {
   const extension = extname(name).toLowerCase();
   const stem = basename(name, extname(name));
   if (
@@ -123,11 +127,11 @@ export async function checkedFolder(boundary: Boundary, path: string) {
   }
 }
 
-function fingerprint(stats: BigIntStats) {
+export function fingerprint(stats: BigIntStats) {
   return [stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join(':');
 }
 
-async function regularFile(boundary: Boundary, path: string) {
+export async function regularFile(boundary: Boundary, path: string) {
   const info = await lstat(path, { bigint: true });
   if (
     !info.isFile() ||

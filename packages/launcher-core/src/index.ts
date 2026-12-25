@@ -1,3 +1,4 @@
+import { CreativeTools } from './creative-tools.ts';
 import { portableMinecraftMods } from './portable-mods.ts';
 import {
   isDestinationId,
@@ -126,6 +127,7 @@ type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFai
 
 export type Launcher = LauncherApi & {
   library: GameLibraryStore;
+  creativeTools: CreativeTools;
   localCloudHistory(id: string): ReturnType<Saves['localCloudHistory']>;
   checkLocalCloudFolder(id: string, revision: string): Promise<void>;
   exportLocalCloudSnapshot(
@@ -1114,6 +1116,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       };
     },
     library,
+    creativeTools: new CreativeTools(root),
     minecraftFolders: new MinecraftFolders(root, instances, minecraftVersions),
     visualNovelJournal: new VisualNovelJournalStore(
       root,

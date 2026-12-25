@@ -169,7 +169,13 @@ journey. Execution, original Books URL, phone/desktop/theme/locale/keyboard and 
 to the separate verifier; source completion does not establish those results.
 
 The [Collection Comparison stories](../stories/lists/collections/collection-comparison.stories.tsx) use an
-original reading-group fixture. `CollectionReadingWithContributors` mounts Collection identity, curator link,
+original reading-group fixture. `ReadingEntrance` and `RecoveredComparison` open the list and grid in the
+routed shell. The novel appears before and after a screening with separate notes. Its credits open catalogue
+subjects with an exact occurrence return. `UnavailableActions` keeps the same reading available when the
+signed-in permissions request fails. `SparseSignedOutReading` offers continuation from an empty page.
+
+Direct interaction stories keep scripted transitions separate from those visits.
+`CollectionReadingWithContributors` mounts Collection identity, curator link,
 description, member count, filters, both layouts and continuation. Its
 duplicate Book occurrences have distinct notes, including long and short text, and the first occurrence exposes
 two independent author links. A Screen release contributes a separate director link. Roles come from the
@@ -178,8 +184,7 @@ The installed `schema:Book` list presentation selects author, publication date a
 `release.types['schema:Book'].listPresentation.keyFacts` of the recorded definitions, so this Collection
 member view has no editor credit section.
 `CollectionPageData.curator` carries one account, so the example resolves multiple contributors on the appropriate
-member occurrence. `SparseSignedOutReading` covers an empty continuing window and omitted curator. `UnavailableActions`
-keeps failure copy and the readable window independent. `RecoveredComparison` recovers the member window and retains
+member occurrence. `OmittedCurator` covers the absent curator. `SameCursorRecovery` recovers the member window and retains
 a withheld `CollectionMember.subject` slot as an unavailable item.
 
 ## Collection occurrence inspection
@@ -304,7 +309,10 @@ links appear beside Browse instead. Use the same registered preview operations f
 The admitted Labels directory gives the mounted header its literal name prefix. Changing or clearing
 the prefix starts at the first window through the directory GET form. Without that header the form shows
 its own field. Label drafts keep their navigation guard. The shelf supports title ordering only.
-After a label deletion the inline Undo survives dismissal of the toast. Restore by ID and revision.
+After deleting a label, focus the single Undo form above the directory rows. While focused it stays below
+the shell header, keeping the current rows in place. Moving focus releases it. Keep the form available through
+scrolling, closing another dialog and paging. Only a newer confirmed deletion with a receipt replaces it.
+Restore by ID and revision. A retryable refusal keeps the receipt. A stale, missing or expired target retires it.
 A successful Undo names the restored label and returns focus to its link in the current window or to the
 receipt when the row is elsewhere. Leave focus alone if the reader moved on while waiting.
 A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure. Collection detail keeps its reader layout.
@@ -714,8 +722,10 @@ Decision: Labels retains at most eight admitted predecessor cursors plus the cur
 QueryClient visit, stages one exact target only after the sole draft Leave decision, and commits movement only after
 the matching current private read is admitted.
 
-The visit is scoped to the exact raw prefix, locale, source and current private reader admission. It stores cursor
-strings only; one native catalogue page of at most 100 rows remains visible, and each cursor is admitted within the
+The visit is scoped to the exact raw prefix, locale, source and current private reader admission. Alongside cursor
+strings it may carry one deletion receipt in memory so Undo follows the current reader between pages.
+Keep its name, ID, revision and retry key out of history and URLs. Each restored action needs the new
+page's own admission. One native catalogue page of at most 100 rows remains visible, and each cursor stays within the
 existing 4,096 JavaScript code-unit bound. A failed movement keeps its staged cursor for exact Retry without
 truncating accepted history. First removes only the cursor while retaining the raw prefix, other search bytes and
 hash. A direct later address has no inferred predecessor. Route state identifies the in-memory visit across

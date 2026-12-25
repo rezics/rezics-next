@@ -1,6 +1,5 @@
 import { formatCount } from '../../../features/count';
-import { defaultReader } from '../../../subject/reader';
-import type { ProfileReading } from '../../../accounts/public-profile/reader-presentation/adapter';
+import { ReadingVisit, interruptReading, admittedReading } from './reading-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { PublicProfilePage } from '../../../accounts/public-profile/page';
@@ -34,10 +33,8 @@ const longBio = 'Readers and librarians share reading notes across languages.\né
   .slice(0, 4096);
 
 function Example({
-  readingState,
   mode = 'human',
 }: {
-  readingState?: 'conservative' | 'loading' | 'ready';
   mode?: 'human' | 'verified' | 'organization' | 'automated' | 'operator' | 'private' | 'empty' | 'denied' | 'long';
 }) {
   const page = profilePage({
@@ -76,16 +73,6 @@ function Example({
         <PublicProfilePage
           profile={storyAccountProfileBinding}
           page={page}
-          {...(readingState
-            ? {
-                reading: {
-                  state: readingState,
-                  response: readingState,
-                  reader: readingState === 'ready' ? { spoilerLevel: 1, suitability: 'blur' } : defaultReader,
-                  ...(readingState !== 'conservative' ? { retry: () => {} } : {}),
-                } satisfies ProfileReading,
-              }
-            : {})}
           locale={locale}
           messages={subjectPageMessages()}
           tabs={subjectTabs(page)}
@@ -445,6 +432,6 @@ export const Unavailable: Story = {
   },
 };
 
-export const ConservativeReading: Story = { render: () => <Example readingState="conservative" /> };
-export const RecoveringReading: Story = { render: () => <Example readingState="loading" /> };
-export const AdmittedReading: Story = { render: () => <Example readingState="ready" /> };
+export const ConservativeReading: Story = { render: () => <ReadingVisit signedOut /> };
+export const RecoveringReading: Story = { render: () => <ReadingVisit />, play: interruptReading };
+export const AdmittedReading: Story = { render: () => <ReadingVisit />, play: admittedReading };
