@@ -9916,7 +9916,7 @@
   "library_vndb_score_selected_vote": "Voto elegido: {units} unidades.",
   "library_vndb_score_source": "Puntuación de origen de VNDB: {value}",
   "library_vndb_score_source_unsupported": "Este valor de origen no usa la escala VNDB compatible de 1 a 10.",
-  "library_vndb_score_target_unavailable": "Esta obra no tiene una vista previa de voto que coincida. Elige la obra coincidente que se muestra aquí o actualiza su revisión.",
+  "library_vndb_score_target_unavailable": "Para consultar un voto, elige una obra y guarda la revisión de su estado en la Biblioteca. También puedes omitir o conservar esta fila.",
   "library_vndb_score_title": "Revisar la puntuación de origen junto al voto",
   "library_vndb_score_units": "Unidades del voto",
   "library_vndb_score_use_candidate": "Elegir un voto",

@@ -96,7 +96,9 @@ The generated declarations include state, Progress and score review branches; st
 state branch and require state review IDs. Score commands retain their separate score review IDs and exact target,
 question revision, selection and consent. Neither review authorizes the other effect. A new explicit match refreshes
 the retained native page before score consent, so the target and its counted vote come from the same current native
-observation. A failed refresh retries the read and retains the acknowledged review.
+observation. A failed refresh retries the read and retains the acknowledged review. A conditional question
+alone does not imply a vote read. Show source evidence independently and offer voting only for a matching
+target with a usable question and current vote observation. A set vote can be cleared even with no valid source score.
 
 Decision: derive score-only aliases from generated fields; source replacement immediately retires private review
 authority even if deletion fails, and a credential change permanently retires its visit. Replacement retains only the

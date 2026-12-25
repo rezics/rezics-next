@@ -9916,7 +9916,7 @@
   "library_vndb_score_selected_vote": "Ausgewählte Stimme: {units} Einheiten.",
   "library_vndb_score_source": "VNDB-Quellbewertung: {value}",
   "library_vndb_score_source_unsupported": "Dieser Quellwert liegt nicht auf der unterstützten VNDB-Skala von 1 bis 10.",
-  "library_vndb_score_target_unavailable": "Für dieses Werk gibt es keine passende Stimmvorschau. Wähle das hier gezeigte passende Werk oder aktualisiere seine Prüfung.",
+  "library_vndb_score_target_unavailable": "Wähle ein Werk und speichere die Überprüfung des Bibliotheksstatus, um die Stimme zu prüfen. Du kannst diese Zeile auch überspringen oder behalten.",
   "library_vndb_score_title": "Quellbewertung neben der Stimme prüfen",
   "library_vndb_score_units": "Stimmeneinheiten",
   "library_vndb_score_use_candidate": "Eine Stimme wählen",
