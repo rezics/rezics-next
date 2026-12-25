@@ -27,6 +27,7 @@ import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
 import { savedReaderHref, type Visibility, type ZoneEditorSession } from './model';
 
 import { LayoutIdentity } from '../manage/layout-summary';
+import { SimplePageFields } from './simple-page-fields';
 import { ZoneNameFields } from './name-fields';
 import { ZoneImageField } from './image-field';
 import { ZoneIntroductionFields } from './introduction-fields';
@@ -670,6 +671,9 @@ export function ZoneConfigurationEditor({
                   </SharedSelect.SelectContent>
                 </SharedSelect.Select>
               </Field>
+              {!composing && page && (
+                <SimplePageFields document={page.document} disabled={editDisabled} onChange={changeDocument} />
+              )}
               {page && route ? (
                 <div className="flex flex-wrap items-end gap-3">
                   <Field className="min-w-0 flex-1" data-invalid={invalid('zone-route')}>

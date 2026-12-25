@@ -10,6 +10,20 @@ import visualNovel from '../../../../../../packages/definitions/presentation/vis
 
 // Build input only. No release observer, instance registry, generated translations or source rewrites.
 const definitions: Readonly<Record<string, ZoneStarter>> = {
+  simple: {
+    labels: {
+      en: 'Simple page',
+      ja: 'シンプルなページ',
+      ko: '기본 페이지',
+      de: 'Einfache Seite',
+      es: 'Página sencilla',
+      fr: 'Page simple',
+      'zh-Hans': '简单页面',
+      'zh-Hant': '簡單頁面',
+    },
+    pages: [{ route: '', document: { root: { props: {} }, content: [] } }],
+    scope: [],
+  },
   anime,
   book,
   character,
