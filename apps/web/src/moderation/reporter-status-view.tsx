@@ -434,7 +434,6 @@ export function ReporterStatusView({
               <StatusIcon aria-hidden="true" />
               {status.label}
             </Badge>
-            <ReportMarker id={report.id} />
           </div>
           <p className="max-w-prose text-base leading-7">{status.explanation}</p>
         </div>
@@ -457,26 +456,10 @@ export function ReporterStatusView({
       </header>
       <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(13rem,0.54fr)] md:gap-9">
         <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
-          <section className="space-y-1" aria-labelledby="reporter-status-target">
-            <div className="flex flex-wrap items-center gap-2">
-              <ContentItemHeading id="reporter-status-target" level={2} className="text-lg font-semibold">
-                {m.reporter_status_target()}
-              </ContentItemHeading>
-              <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere">
-                {targetKind}
-              </Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {report.targetAvailability === 'unavailable'
-                ? m.moderation_target_unavailable()
-                : m.reporter_status_available()}
-            </p>
-          </section>
-          <section aria-labelledby="reporter-status-submission" className="space-y-3 border-t pt-4">
+          <section aria-labelledby="reporter-status-submission" className="space-y-3">
             <ContentItemHeading id="reporter-status-submission" level={2} className="text-xl font-semibold">
               {m.reporter_status_submission()}
             </ContentItemHeading>
-            <p className="text-sm leading-6 text-muted-foreground">{m.reporter_status_privacy()}</p>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
                 {m.moderation_reason_label()}
@@ -495,6 +478,22 @@ export function ReporterStatusView({
             ) : (
               <p className="text-sm text-muted-foreground">{m.reporter_status_evidence_empty()}</p>
             )}
+            <p className="text-sm leading-6 text-muted-foreground">{m.reporter_status_privacy()}</p>
+          </section>
+          <section className="space-y-1 border-t pt-4" aria-labelledby="reporter-status-target">
+            <div className="flex flex-wrap items-center gap-2">
+              <ContentItemHeading id="reporter-status-target" level={2} className="text-lg font-semibold">
+                {m.reporter_status_target()}
+              </ContentItemHeading>
+              <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere">
+                {targetKind}
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {report.targetAvailability === 'unavailable'
+                ? m.moderation_target_unavailable()
+                : m.reporter_status_available()}
+            </p>
           </section>
         </div>
         <section
@@ -504,6 +503,7 @@ export function ReporterStatusView({
           <ContentItemHeading id="reporter-status-timeline" level={2} className="text-base font-semibold">
             {m.reporter_status_timeline()}
           </ContentItemHeading>
+          <ReportMarker id={report.id} />
           <ol aria-label={m.reporter_status_timeline()} className="grid gap-5 sm:grid-cols-2 md:grid-cols-1">
             <li className="flex gap-3">
               <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />

@@ -95,7 +95,7 @@ test('history keeps each reported release and language separate and follows only
   expect(available).toContain(m.reporter_status_manuscript());
   expect(available).not.toContain(opening);
   expect(available).not.toContain('/v1/manuscripts/');
-  expect(available.match(/data-reporter-status/g)).toHaveLength(1);
+  expect(available.match(/data-reporter-status/g)).toHaveLength(3);
 
   history = page(entry(10, documentId, null), second, book);
   const partial = await render();

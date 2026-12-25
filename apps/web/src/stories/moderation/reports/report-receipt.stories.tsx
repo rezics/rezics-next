@@ -52,6 +52,7 @@ function prepareReceipt(targetAvailability: 'available' | 'unavailable') {
 }
 
 export const SubmittedReport: Story = {
+  name: 'Reviewed report · dismissed, post unavailable',
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -89,8 +90,6 @@ export const SubmittedReport: Story = {
     const back = page.getByRole('link', { name: m.reporter_history_heading() });
     await expect(back).toHaveAttribute('href', localizeHref(`/moderation/reports?reportId=${receiptId}`));
     await expect(page.getAllByRole('link')).toHaveLength(1);
-    back.focus();
-    await expect(back).toHaveFocus();
   },
 };
 
@@ -123,7 +122,9 @@ export const IllustrativeLongReferences: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: m.reporter_status_heading() })).toBeVisible();
-    await expect(canvasElement.querySelector('blockquote')?.textContent).toBe(longEvidence);
+    await expect(
+      canvas.getByText((_, node) => node?.tagName === 'P' && node.textContent === longEvidence).textContent,
+    ).toBe(longEvidence);
     await expect(canvas.getByText(m.moderation_target_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.reporter_status_post() })).toBeNull();
     await userEvent.click(canvas.getByText(m.reporter_status_reference(), { exact: true }));

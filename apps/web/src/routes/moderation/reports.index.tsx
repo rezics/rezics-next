@@ -85,7 +85,7 @@ function ReporterHistoryRoute() {
       openStatus: async (reportId: string, cursor?: string) => {
         coordinates.status(reportId);
         focus.requestStatus(reportId);
-        await router.navigate({ href: reporterHistoryStatusHref(reportId, cursor) });
+        await router.navigate({ href: reporterHistoryStatusHref(reportId, cursor, initial.query.reportId) });
       },
       isCurrent: () => matches(router.state.location),
       subscribe: (retire: () => void) => {
@@ -118,6 +118,7 @@ function ReporterHistoryRoute() {
       initial={initial}
       navigation={navigation}
       focus={focus}
+      returnId={coordinates.returnedReport() ?? /^report-([a-f0-9-]{36})$/i.exec(location.hash)?.[1]}
     />
   );
 }

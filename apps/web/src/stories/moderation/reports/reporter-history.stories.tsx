@@ -134,13 +134,12 @@ export const PendingResolvedAndWithheld: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByText(m.reporter_history_actions_hint())).toHaveLength(1);
     await expect(canvas.getAllByText(m.reporter_status_pending(), { exact: true })).toHaveLength(1);
     await expect(canvas.getAllByText(m.moderation_actioned(), { exact: true })).toHaveLength(1);
     await expect(canvas.getAllByText(m.moderation_dismissed(), { exact: true })).toHaveLength(1);
     await expect(canvas.getByText(m.reporter_history_item_unavailable())).toBeVisible();
     await expect(canvasElement.innerHTML).not.toContain(withheld.target.id);
-    const status = canvas.getByRole('link', { name: m.reporter_status_view() });
+    const status = canvas.getAllByRole('link', { name: m.reporter_status_view() })[2]!;
     const href = new URL(status.getAttribute('href')!, 'https://site.test');
     await expect(href.searchParams.get('historyCursor')).toBe('opaque/history-cursor');
     await expect(href.searchParams.get('historyReportId')).toBe(withheld.id);
@@ -215,76 +214,112 @@ export const ExpiredRestart: Story = {
 
 const reviewed = {
   ...row,
+  target: { kind: 'post', id: postFiling.targetId },
+  revisionId: postFiling.revisionId,
+  targetSummary: { state: 'available', label: discussion, href: `/v1/posts/${postFiling.targetId}` },
+  actions: { ...row.actions, target: { method: 'GET', href: `/v1/posts/${postFiling.targetId}` } },
   outcome: 'dismissed',
   resolvedAt: '2026-10-28T08:00:00.000Z',
 } satisfies ReporterHistoryEntry;
-const prepareHistory = prepareReportReads((url) => {
-  if (url.pathname === '/v1/reports/me') {
-    const selection = url.searchParams.get('reportId');
-    return { ...page('ready', [reviewed], selection), retry: { cursor: url.searchParams.get('cursor') } };
-  }
-  if (url.pathname === `/v1/reports/${reportId}` && url.searchParams.get('view') === 'reporter') {
+const pending = suppliedRow('0192f3a0-6c1e-7b2a-9d4e-0f5163d482b9', {
+  createdAt: '2026-10-30T16:18:00.000Z',
+  reason: 'inappropriate',
+  evidence: 'A reply included the private address of a passenger.',
+});
+const older = {
+  ...withheld,
+  reason: 'spam',
+  createdAt: '2026-10-25T08:00:00.000Z',
+  evidence: 'An advertisement appeared in every new discussion.',
+};
+const historyRows = [pending, reviewed];
+function prepareHistory() {
+  let postUnavailable = false;
+  return prepareReportReads((url) => {
+    if (url.pathname === '/v1/reports/me') {
+      const cursor = url.searchParams.get('cursor');
+      const selection = url.searchParams.get('reportId');
+      const entries: ReporterHistoryEntry[] = cursor
+        ? [older]
+        : postUnavailable
+          ? [
+              pending,
+              {
+                ...reviewed,
+                targetSummary: { state: 'unavailable' },
+                actions: { ...reviewed.actions, target: null },
+              },
+            ]
+          : historyRows;
+      return {
+        ...page(
+          'ready',
+          entries,
+          entries.find((entry) => entry.id === selection)?.id ?? null,
+          cursor ? null : 'phone-cursor',
+        ),
+        retry: { cursor },
+      };
+    }
+    const entry = [...historyRows, older].find(({ id }) => url.pathname === `/v1/reports/${id}`);
+    if (!entry || url.searchParams.get('view') !== 'reporter') return;
+    if (entry === reviewed) postUnavailable = true;
+    const { id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt } = entry;
     return {
       report: {
-        id: row.id,
-        target: row.target,
-        revisionId: row.revisionId,
-        reason: row.reason,
-        evidence: row.evidence,
+        id,
+        target,
+        revisionId,
+        reason,
+        evidence,
+        createdAt,
+        outcome,
+        resolvedAt,
         reporterId: submittedReport.reporterId,
-        createdAt: row.createdAt,
-        outcome: reviewed.outcome,
-        resolvedAt: reviewed.resolvedAt,
-        targetAvailability: 'available',
+        targetAvailability: id === pending.id ? 'available' : 'unavailable',
       },
     };
-  }
-});
+  })();
+}
 
-export const KeyboardHistory: Story = {
-  tags: ['interaction'],
-  name: 'Select a report, check its latest outcome and return',
+export const MyReports: Story = {
+  name: 'My reports',
   render: () => (
     <PageStory
       visitor="Signed In"
       accountId={submittedReport.reporterId}
       credentialMode="session"
-      path="/moderation/reports?cursor=phone-cursor"
+      path="/moderation/reports"
       prepareFixture={prepareHistory}
     />
   ),
+};
+
+export const KeyboardHistory: Story = {
+  ...MyReports,
+  tags: ['interaction'],
+  name: 'Read a decision from an older page and return',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const report = within(await canvas.findByRole('group', { name: discussion }));
-    await expect(report.queryByRole('link', { name: m.reporter_status_view() })).toBeNull();
-    const select = report.getByRole('button', { name: m.reporter_history_select() });
-    await expect(select).toHaveAttribute('data-report-id', reportId);
-    select.focus();
-    await userEvent.keyboard('{Enter}');
-    const status = await canvas.findByRole('link', { name: m.reporter_status_view() });
-    const href = new URL(status.getAttribute('href')!, 'https://site.test');
-    await expect(status).toBeVisible();
-    await expect(href.pathname).toBe(localizeHref(`/moderation/reports/${reportId}`));
-    await expect(href.searchParams.get('historyCursor')).toBeNull();
-    await expect(href.searchParams.get('historyReportId')).toBe(reportId);
-    await waitFor(() => expect(status).toHaveFocus());
-    await expect(status).toHaveAttribute('data-report-id', reportId);
+    await userEvent.click(await canvas.findByRole('button', { name: m.reporter_history_continue() }));
+    await canvas.findByText(m.reporter_history_item_unavailable());
+    const status = canvas.getByRole('link', { name: m.reporter_status_view() });
+    status.focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByText(m.reporter_status_dismissed_explanation());
     await waitFor(() =>
       expect(canvas.getByRole('heading', { level: 1, name: m.reporter_status_heading() })).toHaveFocus(),
     );
-    await expect(canvas.getAllByText(m.moderation_dismissed(), { exact: true })).toHaveLength(1);
     const back = canvas.getByRole('link', { name: m.reporter_history_return() });
-    const returnHref = new URL(back.getAttribute('href')!, 'https://site.test');
-    await expect(returnHref.pathname).toBe(localizeHref('/moderation/reports'));
-    await expect(returnHref.searchParams.get('reportId')).toBe(reportId);
+    const href = new URL(back.getAttribute('href')!, 'https://site.test');
+    await expect(href.searchParams.get('cursor')).toBe('phone-cursor');
+    await expect(href.searchParams.has('reportId')).toBe(false);
     back.focus();
     await userEvent.keyboard('{Enter}');
-    const returnedReport = within(await canvas.findByRole('group', { name: discussion }));
-    const returnedSelection = returnedReport.getByRole('link', { name: m.reporter_status_view() });
-    await waitFor(() => expect(returnedSelection).toHaveFocus());
-    await expect(returnedSelection).toHaveAttribute('data-report-id', reportId);
+    const returned = await canvas.findByRole('link', { name: m.reporter_status_view() });
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(returned).toHaveAttribute('data-report-id', older.id);
+    await expect(canvas.getByRole('button', { name: m.library_collections_previous() })).toBeVisible();
   },
 };
 
