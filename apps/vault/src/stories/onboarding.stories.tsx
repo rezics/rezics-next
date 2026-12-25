@@ -31,6 +31,12 @@ function WebsiteSetup({ expired = false }: { expired?: boolean }) {
         login={{
           site: pending ? 'https://mail.example.invalid' : undefined,
           message,
+          ...(message === expiredSiteRequest && {
+            back: {
+              origin: 'https://mail.example.invalid',
+              open: () => setMessage('Original tab selected. No login was sent.'),
+            },
+          }),
           active: () => pending,
           dismiss: () => {
             setPending(false);

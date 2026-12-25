@@ -8,10 +8,22 @@ its own local storage. Create a profile, import an encrypted backup or connect t
 1. Save a **Login** with a username, password and complete HTTPS website URL.
 2. Visit that website and bring the login fields into view. Click the Vault toolbar action or press **Alt+Shift+V**.
    You can reassign or remove the shortcut at `chrome://extensions/shortcuts`.
+   On Android, choose **Extensions → REZICS Vault** from the sign-in page. Opening the manager
+   from the three-dot menu does not request access to the page.
 3. Unlock if needed. Select **Review login** for one match or **Choose a login** for several. Check the website, username and vault.
 4. Choose **Fill login** to return to the website. Check the fields and submit the form yourself.
 
 The website can read filled credentials immediately. Confirm only on a site you trust.
+
+## Return after an interruption
+
+If the page reloads or your request expires, check the website address beside **Return to tab**.
+This action switches tabs without sending a login. Check the page and use the extension again
+to request a fresh review. If the tab closed, moved to a different window or changed sites,
+find the intended sign-in page yourself.
+
+The shortcut lasts up to two minutes. It keeps only the tab number, HTTPS origin and deadline
+in memory. Dismissing the notice, starting a new request or locking Vault clears the shortcut.
 
 ## Choose between matching accounts
 

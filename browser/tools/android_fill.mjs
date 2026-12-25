@@ -150,7 +150,12 @@ async function exercise(context) {
   await manager.getByText(/page changed or the request expired/).waitFor()
   assert.equal(await fill.count(), 0)
   await empty()
-  await click(manager, "Dismiss")
+  // Returning after a reload selects the original tab without retrying the previous fill.
+  stage = "return without filling"
+  await click(manager, "Return to tab")
+  await login.waitForFunction(() => !document.hidden)
+  assert.equal(await manager.evaluate(async () => (await chrome.tabs.getCurrent()).active), false)
+  await empty()
 
   await activate(site, "confirm")
   await click(manager, "Review login")

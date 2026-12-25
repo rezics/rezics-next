@@ -19,7 +19,7 @@ import { CancelPrompt, Prompt, useClient } from './ui';
 type Target = { tabId: number; documentId: string; entry: string; origin: string; expires: number };
 type Request = Target | string | undefined;
 export const expiredSiteRequest =
-  'The page changed or the request expired. Return to the login page and choose Vault in the toolbar to try again.';
+  'The page changed or the request expired. To try again, open Extensions on the login page and choose REZICS Vault.';
 const unsupported =
   'Vault cannot access this page. Check that the HTTPS page has loaded and that extensions are allowed on this site, then open Vault again.';
 const noForm =
@@ -28,7 +28,10 @@ const noSignup =
   'Your login is saved. Vault needs an empty username or email field and one or two empty new-password fields on a supported sign-up form. Clear the fields and open Vault again. If the site rejected the password, choose Update password and generate a replacement.';
 type Purpose = 'login' | 'signup';
 
-let request: Request;
+type ReturnTab = { tabId: number; origin: string; until: number };
+let snapshot: { request: Request; back?: ReturnTab } = { request: undefined };
+const lostTab =
+  'The original page is no longer available in this window. Open Extensions on the login page and choose REZICS Vault.';
 let generation = 0;
 let expiry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
@@ -38,10 +41,17 @@ function subscribe(notify: () => void) {
     listeners.delete(notify);
   };
 }
-function publish(next?: Request) {
+// Only tab identity survives a failed request. Never keep its document grant.
+function publish(next?: Request, offerReturn = true) {
+  const { request } = snapshot;
+  const back =
+    offerReturn && typeof request === 'object' && (next === expiredSiteRequest || next === noForm || next === noSignup)
+      ? { tabId: request.tabId, origin: request.origin, until: Date.now() + 120_000 }
+      : undefined;
   generation++;
   clearTimeout(expiry);
-  request = next;
+  snapshot = { request: next, ...(back && { back }) };
+  if (back) expiry = setTimeout(() => publish(next, false), 120_000);
   if (typeof next === 'object')
     expiry = setTimeout(() => publish(expiredSiteRequest), Math.max(0, next.expires - Date.now()));
   for (const notify of listeners) notify();
@@ -61,17 +71,27 @@ if (import.meta.env.MODE === 'extension' && location.protocol === 'chrome-extens
       if (started === generation) publish(expiredSiteRequest);
     }
   }
-  function revoke(tabId: number) {
-    if (typeof request === 'object' && request.tabId === tabId) publish(expiredSiteRequest);
+  function remove(tabId: number) {
+    const { request } = snapshot;
+    if ((typeof request === 'object' && request.tabId === tabId) || snapshot.back?.tabId === tabId)
+      publish(lostTab, false);
   }
   chrome.tabs.onUpdated.addListener((id, change) => {
-    if (change.status === 'loading' || change.url !== undefined || change.discarded) revoke(id);
+    const { request } = snapshot;
+    const previous = typeof request === 'object' ? request : snapshot.back;
+    if (previous?.tabId !== id) return;
+    if (change.discarded || (change.url !== undefined && origin(change.url) !== previous.origin)) {
+      publish(expiredSiteRequest, false);
+    } else if (request === previous && (change.status === 'loading' || change.url !== undefined))
+      publish(expiredSiteRequest);
   });
-  chrome.tabs.onRemoved.addListener(revoke);
-  chrome.tabs.onReplaced.addListener((_, removed) => revoke(removed));
+  chrome.tabs.onRemoved.addListener(remove);
+  chrome.tabs.onReplaced.addListener((_, removed) => remove(removed));
   const refresh = () => {
+    const { request } = snapshot;
     // A background page may resume before its expiry timer runs.
     if (typeof request === 'object' && Date.now() >= request.expires) publish(expiredSiteRequest);
+    if (snapshot.back && Date.now() >= snapshot.back.until) publish(request, false);
     void claim();
   };
   chrome.runtime.onMessage.addListener((message, sender) => {
@@ -466,16 +486,42 @@ export type SiteRequest = Omit<SiteActions, 'state' | 'site'> & {
   site?: string;
   requestKey?: string;
   message?: string;
+  back?: { origin: string; open: () => void };
 };
+
+async function returnToTab(back: ReturnTab) {
+  if (snapshot.back !== back || document.hidden) return;
+  try {
+    const [manager, tab] = await Promise.all([chrome.tabs.getCurrent(), chrome.tabs.get(back.tabId)]);
+    if (snapshot.back !== back || document.hidden || document.documentElement.hasAttribute('data-vault-covered'))
+      return;
+    if (
+      !manager?.active ||
+      manager.windowId !== tab.windowId ||
+      tab.discarded ||
+      tab.pendingUrl ||
+      tab.status !== 'complete' ||
+      origin(tab.url) !== back.origin ||
+      Date.now() >= back.until
+    ) {
+      publish(lostTab, false);
+      return;
+    }
+    await chrome.tabs.update(back.tabId, { active: true });
+    if (snapshot.back === back) publish();
+  } catch {
+    if (snapshot.back === back) publish(lostTab, false);
+  }
+}
 
 export function useSiteRequest(): SiteRequest {
   const client = useClient();
-  const target = useSyncExternalStore(subscribe, () => request);
+  const { request: target, back } = useSyncExternalStore(subscribe, () => snapshot);
   async function confirm(selected: Login, purpose: Purpose = 'login', replaced?: string) {
-    if (typeof target !== 'object' || request !== target || document.hidden) return;
+    if (typeof target !== 'object' || snapshot.request !== target || document.hidden) return;
     const policy = client.snapshot();
     function permitted(page: Target, allowed: boolean) {
-      if (request !== page) return false;
+      if (snapshot.request !== page) return false;
       if (!allowed || revoked(policy, client.snapshot(), page.origin)) {
         publish('Vault or site access changed. Nothing was sent. Open Vault from the website again to review logins.');
         return false;
@@ -513,7 +559,7 @@ export function useSiteRequest(): SiteRequest {
         func: fill,
         args: [target, current.username, entry.value.secret, purpose],
       });
-      if (request !== target) return;
+      if (snapshot.request !== target) return;
       if (frame?.frameId !== 0 || frame.documentId !== target.documentId || !frame.result) {
         publish(purpose === 'signup' ? noSignup : noForm);
         return;
@@ -521,20 +567,21 @@ export function useSiteRequest(): SiteRequest {
       publish();
       await chrome.tabs.update(target.tabId, { active: true }).catch(() => {});
     } catch {
-      if (request === target) publish(expiredSiteRequest);
+      if (snapshot.request === target) publish(expiredSiteRequest);
     }
   }
 
   return {
     site: typeof target === 'object' ? target.origin : undefined,
     active() {
-      if (typeof target !== 'object' || request !== target) return false;
+      if (typeof target !== 'object' || snapshot.request !== target) return false;
       if (Date.now() < target.expires) return true;
       publish(expiredSiteRequest);
       return false;
     },
     requestKey: typeof target === 'object' ? target.documentId + target.expires : undefined,
     message: typeof target === 'string' ? target : undefined,
+    ...(back && { back: { origin: back.origin, open: () => void returnToTab(back) } }),
     dismiss: () => publish(),
     confirm,
   };
@@ -549,6 +596,7 @@ export function SiteLogins({
   active,
   requestKey,
   message,
+  back,
   dismiss,
   confirm,
 }: SiteRequest & { state: State; view?: View; createVault?: () => void }) {
@@ -762,8 +810,16 @@ export function SiteLogins({
   }
   if (message)
     return (
-      <div className="mt-2 flex items-center justify-between gap-2" role="status">
-        <span>{message}</span>
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
+        <div role="status" className="min-w-0 flex-1 basis-64 text-sm [overflow-wrap:anywhere]">
+          {back && <bdi className="block font-medium">{back.origin}</bdi>}
+          {message}
+        </div>
+        {back && (
+          <Button variant="outline" onClick={back.open}>
+            Return to tab
+          </Button>
+        )}
         <Button variant="ghost" onClick={dismiss}>
           Dismiss
         </Button>

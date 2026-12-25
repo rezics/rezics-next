@@ -187,7 +187,8 @@ without replacing Authenticator, reloading the editor or adding tabs.
 
 The checker opens the locked manager from the toolbar on a different origin, blocks
 the matching site, then allows it and reloads. A second reload at the same address
-must cancel an outstanding confirmation. A fresh action must fill both fields only
+must cancel an outstanding confirmation. **Return to tab** must select the original site
+and leave both fields empty. A fresh action must fill both fields only
 after confirmation and leave the form unsubmitted.
 
 Move the fictional login to trash and close the manager. From a new site request,
