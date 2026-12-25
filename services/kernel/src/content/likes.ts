@@ -4,15 +4,13 @@ import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { Actor } from '../request/access.ts';
+import type { ResourceReader } from '../resource/reader.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { RECORD_WINDOW, recordWindow, type RecordSelection } from '../tokens/record-window.ts';
 import { readPublicViews } from './access-port.ts';
-import type { FavoriteDependencies } from './favorite-authority.ts';
-import { discloseFavoriteTargets } from './favorites.ts';
 import likes from './like-page.sql';
 import type { LikeAudience, ReactionTarget } from './reactions.ts';
-import containingThread from './read-containing-post-thread.sql';
-import { requireWatchOwner, watchReadOptions } from './watch-authority.ts';
+import { requireWatchOwner, watchReadOptions, type WatchDependencies } from './watch-authority.ts';
 
 export const LIKE_PAGE_SIZE = RECORD_WINDOW;
 type LikeRequest = RecordSelection & { accountId?: string; targetId?: string };
@@ -20,7 +18,12 @@ type LikeItem = ReactionTarget & { audience: LikeAudience; threadId: string | nu
 
 /** Public reads use only the account's published Likes and targets currently open to an anonymous reader.
  * An account id always selects this view, including when the owner opens their own public profile. */
-export async function listLikes(deps: FavoriteDependencies, actor: Actor, input: LikeRequest, deadline: number) {
+export async function listLikes(
+  deps: WatchDependencies & { readResources?: ResourceReader },
+  actor: Actor,
+  input: LikeRequest,
+  deadline: number,
+) {
   const profile = input.accountId !== undefined;
   if ((profile && input.audience === 'private') || (input.targetId && (profile || input.cursor || input.audience)))
     throw new ProblemError('invalid_request');
@@ -81,26 +84,14 @@ export async function listLikes(deps: FavoriteDependencies, actor: Actor, input:
   );
   if (!page.length) return { entries: [], nextCursor: null };
 
-  const keys = page.flatMap((row) =>
-    row.targetKind === 'subject' ? [{ resourceKind: 'subject' as const, resourceId: row.id }] : [],
-  );
-  if (keys.length && !deps.favoritePages) throw new ProblemError('dependency_unavailable');
-  const subjects = keys.length ? await deps.favoritePages!(viewer, keys, deadline) : [];
-  if (subjects.length !== keys.length) throw new ProblemError('dependency_unavailable');
-  const targets: { threadId: string; postId: string | null }[] = [];
-  for (const row of page) {
-    if (row.targetKind === 'thread') targets.push({ threadId: row.id, postId: null });
-    if (row.targetKind === 'post') {
-      const post = await withBoundedReadConnection(
-        deps.pool,
-        deadline,
-        (client) => nativeSourceQuery(client, containingThread, { route: routeOf(row.id)!, id: row.id }),
-        watchReadOptions,
-      );
-      if (post) targets.push({ threadId: post.thread_id, postId: row.id });
-    }
-  }
-  const discussions = await discloseFavoriteTargets(deps, viewer, deadline, targets, 'like');
+  if (!deps.readResources) throw new ProblemError('dependency_unavailable');
+  const targets = page.map(({ id, targetKind: family }) => {
+    if (family !== 'subject' && family !== 'thread' && family !== 'post')
+      throw new ProblemError('dependency_unavailable');
+    return { family, id } as const;
+  });
+  const summaries = await deps.readResources(viewer, targets, deadline);
+  if (summaries.length !== page.length) throw new ProblemError('dependency_unavailable');
   // Disclosure may cross partitions. Recheck the owner, audience and exact membership before returning any labels.
   if (!profile) await requireWatchOwner(deps, actor, deadline);
   const current = await refresh();
@@ -109,25 +100,18 @@ export async function listLikes(deps: FavoriteDependencies, actor: Actor, input:
   if (finalEpoch === null) return { entries: [], nextCursor: null };
   if (finalEpoch !== epoch) throw new ProblemError('partition_unavailable');
   const entries: LikeItem[] = [];
-  let subject = 0;
-  for (const { id: targetId, targetKind, audience } of page) {
-    const item =
-      targetKind === 'subject'
-        ? subjects[subject++]
-        : discussions.find((row) => row && (row.postId ?? row.threadId) === targetId);
-    if (
-      !item ||
-      (audience !== 'private' && audience !== 'public') ||
-      (targetKind !== 'subject' && targetKind !== 'thread' && targetKind !== 'post')
-    )
+  for (const [index, { id: targetId, family: targetKind }] of targets.entries()) {
+    const { audience } = page[index]!;
+    const item = summaries[index];
+    if (!item || (audience !== 'private' && audience !== 'public')) continue;
+    if (!current.some((row) => row.id === targetId && row.targetKind === targetKind && row.audience === audience))
       continue;
-    if (!current.some((row) => row.id === targetId && row.audience === audience)) continue;
     entries.push({
       targetId,
       targetKind,
       audience,
       title: item.title,
-      threadId: 'threadId' in item && typeof item.threadId === 'string' ? item.threadId : null,
+      threadId: targetKind === 'thread' ? targetId : (item.threadId ?? null),
     });
   }
   return { entries, nextCursor: next };

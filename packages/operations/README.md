@@ -6,11 +6,12 @@ The shipped descriptors are data accepted by `defineOperationDescriptors`. Route
 
 ## Imports
 
-The package is private, depends on no other package, and publishes two entries from `package.json`.
+The package is private, depends on no other package, and publishes three entries from `package.json`.
 
 | Import | Module | Exports |
 | --- | --- | --- |
 | `@rezics/operations` | `src/index.ts` | Builders, descriptor types, both declaration arrays, and both header names |
+| `@rezics/operations/resource` | `src/resource.ts` | Native Resource keys, Collection target validation, disclosed summaries and membership |
 | `@rezics/operations/protocol` | `src/protocol.ts` | `SESSION_HEADER` and `IDEMPOTENCY_HEADER` |
 
 Root types are `OperationAudience`, `OperationAuthority`, `OperationCatalogue`, `OperationContractReferences`, `OperationDescriptor`, `OperationMethod`, `OperationRateLimit`, `OperationSecurity`, and `OperationSecurityScheme`.

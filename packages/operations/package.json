@@ -5,7 +5,8 @@
   "license": "AGPL-3.0-only",
   "exports": {
     ".": "./src/index.ts",
-    "./protocol": "./src/protocol.ts"
+    "./protocol": "./src/protocol.ts",
+    "./resource": "./src/resource.ts"
   },
   "scripts": {
     "check": "bun check --no-script -p tsconfig.json",

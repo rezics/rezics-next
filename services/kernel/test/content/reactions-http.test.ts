@@ -651,7 +651,10 @@ test.serial('Like records separate votes, enforce public visibility and omit a w
   expect(await publishedLikes()).toEqual([]);
   await visibility(true);
   await set(`/v1/likes/post/${post}`, { audience: 'public' });
-  expect(await publishedLikes()).toHaveLength(2);
+  const mixed = await publishedLikes();
+  expect(mixed).toHaveLength(2);
+  expect(mixed).toContainEqual(expected);
+  expect(mixed).toContainEqual({ ...expected, targetId: post, targetKind: 'post' });
   await set(`/v1/likes/thread/${thread}`, { audience: 'private' });
   expect(await publishedLikes()).toEqual([{ ...expected, targetId: post, targetKind: 'post' }]);
   await call('DELETE', `/v1/likes/post/${post}`, { bearer, key: crypto.randomUUID() });

@@ -13,12 +13,12 @@ import { createOperationCatalogue } from '@rezics/operations';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
 import { type CommunityHttpDeclaration } from '../community/http-declaration.ts';
-import { pickZoneName, zoneRoutes, requireZoneResourceRuntime } from '../zones/index.ts';
-import type { FavoriteLibraryKey } from '../content/favorite-authority.ts';
-import { createCollectionReads } from '../library/collection-reads.ts';
+import { zoneRoutes } from '../zones/index.ts';
+import { createNativeResourceReader, createResourceZoneTarget } from '../resource/native.ts';
+import type { ResourceReader } from '../resource/reader.ts';
+import { builtinCollectionId } from '../library/index.ts';
 import { readFollowedAccounts } from '../library/followed-accounts.ts';
-import { fullView as currentLibraryView } from '../library/views.ts';
-import { createRealmCategoryFollowTargetAdapter, createZoneFollowTargetAdapter } from '../library/domain.ts';
+import { createRealmCategoryFollowTargetAdapter } from '../library/domain.ts';
 import type { Elysia } from 'elysia';
 import { ProblemError } from './problem.ts';
 import { parseExposure } from '../access/gates/declaration.ts';
@@ -627,55 +627,21 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     });
     return realmParticipation(client, input, time);
   };
-  const zoneTarget = createZoneFollowTargetAdapter(async (actor, id, deadline) => {
-    try {
-      const runtime = requireZoneResourceRuntime({
-        pool: dependencies.pool,
-        tokens,
-        clock,
-        access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-      });
-      const { zone } = await runtime.reads.metadata(actor, id, deadline);
-      const label = pickZoneName(zone, zone.primaryLanguage ?? '').text;
-      return label ? { id: zone.id, revision: zone.revision, visibility: zone.visibility, label } : null;
-    } catch (error) {
-      if (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) return null;
-      throw error;
-    }
-  });
+  const resourceDependencies = {
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    tokens,
+    clock,
+    get access() {
+      return resolveAccess({ actions: actionCatalogue(zones), realmRoleReader });
+    },
+  };
+  const zoneTarget = createResourceZoneTarget(resourceDependencies);
+  const readResources: ResourceReader = createNativeResourceReader(resourceDependencies, zoneTarget, () => contentDependencies);
   const contentDependencies = {
     readFollowedAccounts,
-    async favoriteDestination(actor: Actor, id: string, deadline: number) {
-      const reads = createCollectionReads({
-        pool: dependencies.pool,
-        routeKey: dependencies.routeKey,
-        tokens,
-        clock,
-        access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-      });
-      return reads.readOwnedCuratedSummary(actor, id, deadline);
-    },
-    async favoritePages(actor: Actor, keys: readonly FavoriteLibraryKey[], deadline: number) {
-      const entries = keys.map(({ resourceKind, resourceId }) => ({ targetId: resourceId, targetType: resourceKind }));
-      const { entries: disclosed } = await currentLibraryView(
-        {
-          pool: dependencies.pool,
-          routeKey: dependencies.routeKey,
-          clock,
-          tokens,
-          access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-        },
-        actor,
-        'FULL',
-        { entries },
-        { deadline, withholdChangedSource: true, nativeFollowTargets: [zoneTarget] },
-      );
-      return disclosed.map(({ target, targetId, targetType }) => {
-        if (!target || target.id !== targetId) return null;
-        if (targetType === 'subject') return 'types' in target ? { title: target.label?.value ?? null } : null;
-        return target.type === targetType && typeof target.label === 'string' ? { title: target.label } : null;
-      });
-    },
+    readResources,
+    favoriteCollectionId: (accountId: string) => builtinCollectionId(accountId, { kind: 'favorites' }),
     ...createModerationDirectoryReaders({
       pool: dependencies.pool,
       clock,
@@ -872,6 +838,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   });
   libraryExportRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+    readResources,
     pool: dependencies.pool,
     tokens,
     clock,
@@ -900,6 +867,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
   });
   libraryArchiveCollectionRecoveryRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+    readResources,
     pool: dependencies.pool,
     tokens,
     routeKey: dependencies.routeKey,
@@ -963,6 +931,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   // Collection FULL facts use this server route key and the admitted route job deadline.
   const collections = collectionRoutes(labels as unknown as ReturnType<typeof definitionRoutes>, {
+    readResources,
     pool: dependencies.pool,
     viewerPersonalActions,
     workClient,

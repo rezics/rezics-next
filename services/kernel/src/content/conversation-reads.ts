@@ -116,9 +116,11 @@ async function disclose(
   return record.value;
 }
 
-/** Return only public titles for a single Favorites page. Never select source text or return owner IDs. */
+export const CONVERSATION_TITLE_LIMIT = 20;
+
+/** Return public titles for one bounded resource batch. Never select source text or return owner IDs. */
 export async function readConversationTitles(deps: PublicationRead, ids: readonly string[], deadline: number) {
-  if (ids.length > 20) throw new RangeError('Too many saved conversations');
+  if (ids.length > CONVERSATION_TITLE_LIMIT) throw new RangeError('Too many Conversation titles');
   const titles = new Map<string, string>();
   if (!ids.length) return titles;
   const rows = await publicationCandidates(deps, ids, deadline);
