@@ -275,7 +275,14 @@ test('a reader chooses personal Library table columns on the actual page and ret
     )!;
     await click(manage);
     expect(router.state.location.href).toBe(`/library/entries/${id(1)}`);
-    expect(router.state.location.state).toMatchObject({ libraryShelfReturn: true });
+    expect(router.state.location.state).toMatchObject({
+      libraryShelfReturn: {
+        viewer: id(700),
+        subjectId: id(1),
+        locale: 'en',
+        view: { columns: 'title,status', cursor: 'native-current', layout: 'table' },
+      },
+    });
     // A new router/document reads the same native page and reconstructs the chosen display from its URL.
     await act(async () => root.unmount());
     router = makeRouter(retained);

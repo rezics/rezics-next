@@ -814,7 +814,7 @@ async function selectAndNote(canvasElement: HTMLElement) {
   await expect(textarea).toHaveFocus();
   await userEvent.paste(longOccurrenceNote);
   await expect(textarea).toHaveValue(longOccurrenceNote);
-  await expect(textarea).toHaveAttribute('maxlength', '20000');
+  await expect(textarea).not.toHaveAttribute('maxlength');
   await userEvent.tab();
   const submit = ui.fields.getByRole('button', { name: m.library_collection_add_selected() });
   await expect(submit).toHaveFocus();
