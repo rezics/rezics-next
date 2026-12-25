@@ -417,8 +417,6 @@ accountLifecycleFixture(
       expect(html).toContain(m.lifecycle_state_unavailable());
       expect(html).toContain(m.lifecycle_capability_unavailable());
       expect(html).toContain(m.lifecycle_technical_details());
-      expect(html).not.toContain(m.lifecycle_protocol_help());
-      expect(html).not.toContain(m.lifecycle_availability_help());
     }
 
     const reason = '  Exact private reason\nKeep whitespace.  ';

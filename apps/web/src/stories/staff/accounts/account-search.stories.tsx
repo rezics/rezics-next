@@ -16,7 +16,7 @@ const meta = {
       visitor="Signed In"
       accountId={staffViewer}
       credentialMode="session"
-      path={`/platform/staff?view=accounts&q=${encodeURIComponent(query)}`}
+      path={query ? `/platform/staff?view=accounts&q=${encodeURIComponent(query)}` : '/platform/staff?view=accounts'}
       prepareFixture={() => prepareStaffFixture(moderator ? 'moderator' : 'operator')}
     />
   ),
@@ -46,6 +46,44 @@ export const ByHandle: Story = {
     await canvas.findByRole('heading', { name: m.lifecycle_title() });
     backToStaff(canvasElement);
     await waitFor(() => expect(canvas.getByRole('link', access)).toHaveFocus());
+  },
+};
+
+export const ReinstateFromSearch: Story = {
+  name: 'Reinstate an account and check the result',
+  tags: ['interaction'],
+  args: { query: '' },
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const main = within(await canvas.findByRole('main'));
+    await main.findByRole('heading', { name: m.staff_nav_accounts() });
+    const input = await canvas.findByRole('searchbox', { name: m.staff_accounts_query() });
+    await userEvent.type(input, `@${employee.handle}{Enter}`);
+    const account = within(await main.findByRole('region', { name: employee.displayName }));
+    await userEvent.click(
+      account.getByRole('link', { name: [m.lifecycle_title(), m.rwaccountstop_suspended()].join(' ') }),
+    );
+    await userEvent.type(
+      await canvas.findByLabelText(m.lifecycle_reason()),
+      'Appeal accepted on 18 May. Identity confirmed.',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.lifecycle_review() }));
+    const review = within(canvas.getByRole('region', { name: m.lifecycle_confirmation() }));
+    await expect(review.getByText(staffViewer)).toBeVisible();
+    await expect(review.getByText(employee.id)).toBeVisible();
+    await expect(review.getByText(m.lifecycle_reinstate_effect())).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.lifecycle_reinstate() }));
+    await expect(await canvas.findByText(m.lifecycle_recorded())).toBeVisible();
+    const back = within(canvas.getByRole('main')).getByRole('link', { name: m.staff_nav_accounts() });
+    await expect(back).toHaveAttribute('href', localizeHref(`/platform/staff?view=accounts&q=${employee.id}`));
+    await userEvent.click(back);
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.thread_authoring_leave() }),
+    );
+    const returned = within(await canvas.findByRole('region', { name: employee.displayName }));
+    await expect(
+      returned.getByRole('link', { name: [m.lifecycle_title(), m.rwaccountstop_active()].join(' ') }),
+    ).toBeVisible();
   },
 };
 
