@@ -57,9 +57,9 @@ review keeps the previous results and retries the same coordinate. A denied visi
   AniList and MyAnimeList where manual matching is admitted, including the independent AniList label review. VNDB reads the exact search selection. Goodreads
   offers only Editions from its preview.
 - `ImportRetainedUpload` opens a private handle independently of the file preview form. AniList and Bangumi preserve their handle admission. MyAnimeList retains its format check before loading the existing evidence.
-- `ImportJourney`, `ImportDetails`, `ImportPageNavigation` and `ImportPageReadRecovery` are the existing shared
-  stage indicator, evidence disclosure and bounded review navigation. Goodreads, Bangumi, AniList and MAL keep
-  their acknowledged predecessor coordinates. VNDB's cumulative offset flow owns its own navigation.
+- `ImportJourney` and `ImportDetails` show the stage and disclose evidence. [Review page navigation](../personal-list-import.md#review-page-navigation)
+  uses `importReviewPages` for all five personal providers. `ImportPageNavigation` covers irregular windows.
+  `ImportPageReadRecovery` retries the failed read.
 
 - `ImportBatchList` and `ImportBatchItem` present each sealed choice or result together with its provider-owned
   outcome, evidence and recovery controls. Personal import, archive Entry and Collection recovery, and the official queue use the list. The VNDB

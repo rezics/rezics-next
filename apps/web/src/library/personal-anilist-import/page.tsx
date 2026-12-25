@@ -283,6 +283,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
               )
             }
             onRefreshQuestion={() => void act((current) => current.readQuestion())}
+            onOffset={(offset) => void act((current) => current.movePage(offset - 1))}
             onNext={() => void act((current) => current.nextPage())}
             onPrevious={() => void act((current) => current.previousPage())}
             onFirst={() => void act((current) => current.firstPage())}

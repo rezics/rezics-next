@@ -1,5 +1,6 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { m } from '../../paraglide/messages.js';
 
 export type ImportPagePosition = {
@@ -75,6 +76,64 @@ export function ImportReviewHeader({
       {help ? <p className="basis-full text-sm text-muted-foreground">{help}</p> : null}
     </header>
   );
+}
+
+/** Source rows have dense ordinals. The UI uses zero-based offsets even for exclusive-after readers. */
+export function importReviewPages({
+  offset,
+  size,
+  shown,
+  total,
+  nextOffset,
+  busy,
+  onOffset,
+}: {
+  offset: number;
+  size: number;
+  shown: number;
+  total: number;
+  nextOffset: number | null;
+  busy: boolean;
+  onOffset: (offset: number) => void;
+}) {
+  const end = offset + shown;
+  const range = m.library_import_row_range({ first: shown ? offset + 1 : 0, last: shown ? end : 0, total });
+  // A partial window or an unaligned direct visit can still use its supplied continuation.
+  if (
+    shown === 0 ||
+    size <= 0 ||
+    offset < 0 ||
+    offset % size ||
+    shown !== Math.min(size, total - offset) ||
+    nextOffset !== (end < total ? end : null)
+  )
+    return { range, numbered: false };
+
+  const page = 1 + offset / size;
+  const pages = Math.ceil(total / size);
+  const navigation = (label: string) => (
+    <CataloguePageNavigation
+      page={page}
+      pages={pages}
+      onPageChange={(number) => {
+        if (!busy && Number.isSafeInteger(number) && number >= 1 && number <= pages && number !== page)
+          onOffset((number - 1) * size);
+      }}
+      disabled={busy}
+      labels={{
+        navigation: label,
+        previous: m.library_import_previous_page(),
+        next: m.library_next_page(),
+        page: (number) => m.library_import_numbered_page({ number }),
+      }}
+    />
+  );
+  return {
+    range,
+    numbered: true,
+    top: pages > 1 ? navigation(m.library_import_page_navigation()) : null,
+    bottom: pages > 1 && shown > 1 ? navigation(m.library_import_after_rows()) : null,
+  };
 }
 
 const actionClass = 'ui-control shrink';

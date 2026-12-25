@@ -164,6 +164,29 @@ Apply order before pagination, with a stable tie-breaker. Keep the order on retu
 open the full feed with the selected order. Preserve a fixed sequence when reordering would change its
 meaning, such as a reply chain or a curated reading order.
 
+## Moving through a list
+
+Choose how people move by what they came to do. A lone **Next page** at the foot of a long list
+interrupts browsing and gives someone returning to a known place no way to reach it directly.
+
+- **Find or compare.** In a shelf, sorted catalogue or review queue, show the current range and a compact
+  page control near the results. Keep navigation within reach after a long page. Offer nearby numbers and
+  a direct jump when a chosen page can be read independently. Keep the order and filters in the address
+  where it is shareable. A short list that fits has no pager.
+- **Keep reading.** In a feed, bring the next items in as the reader approaches the end. Keep the visible
+  item in place. A change of virtual page can mark a location without interrupting scrolling. Preserve an
+  explicit way to continue with the keyboard, reach the footer, retry a failed read and recognize the end.
+  Bound requests and retained items. A sparse response or stationary viewport cannot trigger an endless loop.
+- **Respect the read contract.** A total is useful only for the same filtered and disclosed rows. An opaque
+  continuation alone supports a next read and revisiting known positions. It does not establish a page count
+  or access to an arbitrary page. Use a bounded seek for a direct jump. Never fetch every intervening page.
+  Keep private positions within their owner and retire them when identity or access changes.
+
+Opening a result and going Back should restore the same occurrence and reading position, even with duplicate
+titles. A changed filter or order starts at the beginning. If a list offers both modes, switching keeps the
+current item in view. Remember the choice for that list. A reader may page through their Library and scroll
+through activity in the same session.
+
 ## Keep loaded content visible during updates
 
 For a filter, sort, pagination action or background refresh within the same reading scope, keep the last

@@ -15,6 +15,7 @@ import { ImportDeparture } from '../../features/import-review/departure';
 import { useVndbImportPort } from './port';
 import { sameVndbResultRows, vndbResultJson, vndbResultRows, type VndbResultRow } from './result-export';
 import { VndbResultPage } from './results';
+import { VNDB_PAGE } from './contract';
 import { VndbReviewPage } from './review';
 import { VndbApplying, VndbRemoved, VndbSignedOut, VndbUnavailable } from './states';
 import { VndbUploadForm } from './upload';
@@ -366,8 +367,9 @@ function VndbImportSession({
             snap={snap}
             busy={snap.busy || locked}
             onReview={(body) => void act((current) => current.review(body), 'notice')}
+            onOffset={(offset) => void act((current) => current.loadPage(offset), 'window')}
             onNext={() => void act((current) => current.loadPage(snap.page?.next ?? 0), 'window')}
-            onPrevious={() => void act((current) => current.loadPage(Math.max(0, snap.offset - 8)), 'window')}
+            onPrevious={() => void act((current) => current.loadPage(Math.max(0, snap.offset - VNDB_PAGE)), 'window')}
             onRefresh={() => void act((current) => current.loadPage(snap.offset), 'window')}
             onConfirm={() => void act((current) => current.openConfirm(), 'stage')}
             onSource={() => void act((current) => current.source())}

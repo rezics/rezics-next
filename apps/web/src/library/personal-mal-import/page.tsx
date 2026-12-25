@@ -820,6 +820,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
               }
             }}
             onSave={(draft) => void saveReview(draft)}
+            onOffset={movePage}
             onNext={() => movePage(page.next)}
             onPrevious={() => movePage(position.previous)}
             onFirst={() => movePage(position.canFirst ? coordinates.current.first : null)}

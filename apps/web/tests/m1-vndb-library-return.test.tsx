@@ -235,6 +235,7 @@ test('XML → exact target/state review → explicit selected apply → a separa
         snap={journey.snapshot()}
         busy={false}
         onReview={nothing}
+        onOffset={nothing}
         onNext={nothing}
         onPrevious={nothing}
         onRefresh={nothing}

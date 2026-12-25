@@ -12,6 +12,7 @@ import { PageHeading } from '../../shell/page-heading';
 import {
   ImportPageCoordinates,
   ImportPageNavigation,
+  importReviewPages,
   ImportPageReadRecovery,
   ImportReviewHeader,
   useImportPageFocus,
@@ -25,7 +26,7 @@ import {
 } from '../personal-list-import/presentation';
 import { ImportReviewJump } from '../personal-list-import/review-jump';
 import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/visit';
-import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS } from './limits';
+import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS, GOODREADS_PAGE_SIZE } from './limits';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsRow } from './native';
 import { useGoodreadsPort } from './port';
 import { GoodreadsReviewRow, ReviewedEdition, type GoodreadsChoice, type GoodreadsDisposition } from './row';
@@ -390,6 +391,17 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         ? noticeText(notice)
         : undefined;
   const position = positions.position();
+  const pages =
+    page &&
+    importReviewPages({
+      offset: page.after + 1,
+      size: GOODREADS_PAGE_SIZE,
+      shown: page.rows.length,
+      total: page.total,
+      nextOffset: page.next === null ? null : page.next + 1,
+      busy,
+      onOffset: (offset) => read(offset - 1),
+    });
   return (
     <ImportPageContent
       upload={page ? String(revision) : null}
@@ -429,13 +441,12 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           </ImportUploadPanel>
         </form>
       ) : null}
-      {page ? (
+      {page && pages ? (
         <section hidden={stage !== 'review'} className="space-y-4">
-          <ImportReviewHeader
-            statusRef={pageStatus}
-            status={m.library_goodreads_page({ shown: page.rows.length, total: page.total })}
-          />
-          {position.canFirst || page.next !== null ? (
+          <ImportReviewHeader statusRef={pageStatus} status={pages.range} />
+          {pages.numbered ? (
+            pages.top
+          ) : position.canFirst || page.next !== null ? (
             <ImportPageNavigation
               position={position}
               hasNext={page.next !== null}
@@ -452,6 +463,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           <ImportReviewJump
             key={revision}
             listId={reviewListId}
+            offset={page.after + 1}
             busy={busy}
             rows={page.rows.map((row) => {
               const disposition = dispositions.get(row.ordinal);
@@ -489,6 +501,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               />
             ))}
           </ul>
+          {pages.bottom}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <div className="min-w-0 flex-1 basis-60 space-y-1">
               <ReviewedChoices count={reviews.size} />

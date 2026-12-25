@@ -1,3 +1,4 @@
+import { VNDB_PAGE } from '../../../library/personal-list-import/contract';
 import { useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -83,6 +84,7 @@ function illustrativeLibraryPage(): ImportLibraryPage {
 
 type Scenario =
   | 'catalogue'
+  | 'large-library'
   | 'upload'
   | 'review'
   | 'jump'
@@ -136,13 +138,46 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
         progress: null,
       };
     }
-    const page = vndbLifecyclePage([matched, zero, { ...vndbLifecycleUnmatchedRow(), ordinal: 2 }]);
+    const rows = [matched, zero, { ...vndbLifecycleUnmatchedRow(), ordinal: 2 }];
+    if (scenario === 'large-library') {
+      const titles = [
+        'The Waterline',
+        '星月夜',
+        'The Last Ferry',
+        'West Pier',
+        'Winter in June',
+        'The Wild Pear',
+        'After the Storm',
+      ];
+      for (let ordinal = rows.length; ordinal < 157; ordinal++) {
+        rows.push({
+          ...vndbLifecycleUnmatchedRow(),
+          ordinal,
+          title: titles[ordinal % titles.length]! + ' · ' + (1 + Math.floor(ordinal / titles.length)),
+          identifier: { provider: 'vndb', kind: 'vn', value: 'v' + (5000 + ordinal) },
+        });
+      }
+    }
+    const page = vndbLifecyclePage(rows);
     let firstReview = true;
     let firstApply = true;
     let firstCleanup = true;
     const base = vndbLifecyclePort(page);
     return {
       ...base,
+      async page(command) {
+        const result = await base.page(command);
+        if (result.kind !== 'page' || scenario !== 'large-library') return result;
+        const end = command.offset + VNDB_PAGE;
+        return {
+          ...result,
+          value: {
+            ...result.value,
+            rows: result.value.rows.slice(command.offset, end),
+            next: end < result.value.total ? end : null,
+          },
+        };
+      },
       async review(command) {
         if (scenario === 'refused-review' && firstReview) {
           firstReview = false;
@@ -180,7 +215,7 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
       retire: () => controller.abort(),
     };
   }, []);
-  if (scenario === 'catalogue')
+  if (scenario === 'catalogue' || scenario === 'large-library')
     return (
       <VndbImportPortContext.Provider value={port}>
         <PageStory
@@ -257,6 +292,7 @@ export const CatalogueReview: Story = {
 };
 export const Upload: Story = { args: { scenario: 'upload' } };
 export const Review: Story = { args: { scenario: 'review' } };
+export const LargeLibrary: Story = { parameters: CatalogueReview.parameters, args: { scenario: 'large-library' } };
 export const JumpToUnrecordedChoice: Story = {
   args: { scenario: 'jump' },
   play: async ({ canvasElement }) => {
