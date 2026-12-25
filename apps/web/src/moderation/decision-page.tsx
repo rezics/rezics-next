@@ -24,6 +24,9 @@ import {
   type DecisionReadState,
 } from './decision-read-model';
 import { type DecisionPage, readDecisionPage } from './decision-read';
+import { RevisionScope } from './revision-scope';
+import { isReporterStatusId } from './reporter-status-model';
+import { exactRevisionHref } from '../threads/exact-revision-href';
 import { threadLocation } from '../threads/thread-href';
 import { ModerationReference, moderationControl, moderationLink } from './presentation';
 import { samePrivateReader } from './private-reader-origin';
@@ -461,14 +464,19 @@ function DecisionVisit({
   // A status-only receipt can settle the outcome, never the review text or target visibility.
   const needsDecisionRead = !!reviewOutcome && !appeal?.outcome;
   const manuscript = decision.targetKind === 'manuscript';
-  const revisionRestriction = manuscript && decision.revisionId !== undefined;
+  const postRevision = decision.targetKind === 'post' && decision.revisionId !== undefined;
+  const revisionRestriction = (manuscript || postRevision) && decision.revisionId !== undefined;
   const targetKind = {
     post: m.reporter_status_post,
     thread: m.reporter_status_thread,
     board: m.reporter_status_board,
     manuscript: revisionRestriction ? m.decision_manuscript_revision : m.decision_manuscript,
   }[decision.targetKind]();
-  const originalStatus = revisionRestriction ? m.decision_status_revision_restricted() : m.decision_status_taken_down();
+  const originalStatus = postRevision
+    ? m.modversion_restricted()
+    : revisionRestriction
+      ? m.decision_status_revision_restricted()
+      : m.decision_status_taken_down();
   const locale = getLocale();
   const advice = decision.viewer?.appeal;
   // A manuscript receipt can outlive the document. Discussion context never identifies it.
@@ -715,7 +723,7 @@ function DecisionVisit({
               {m.decision_current_outcome()}
             </ContentItemHeading>
             <p className="text-xl font-semibold tracking-tight">{outcome}</p>
-            {reviewOutcome || revisionRestriction ? (
+            {reviewOutcome || (revisionRestriction && manuscript) ? (
               <p className="max-w-prose text-sm leading-6 text-muted-foreground">
                 {reviewOutcome ? m.decision_outcome_independent() : m.decision_revision_effect()}
               </p>
@@ -775,6 +783,21 @@ function DecisionVisit({
               </Button>
             ) : null}
           </div>
+          <RevisionScope decision={decision} />
+          {postRevision &&
+          appeal?.outcome === 'reversed' &&
+          context?.state === 'available' &&
+          isReporterStatusId(decision.revisionId) &&
+          isReporterStatusId(decision.targetId) ? (
+            <a
+              className={moderationLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              href={exactRevisionHref({ postId: decision.targetId, revisionId: decision.revisionId }, locale)}
+            >
+              {m.revision_history_open_exact()}
+            </a>
+          ) : null}
         </section>
         {allowed && !appeal && !locked && !sending ? (
           <Button
@@ -1016,12 +1039,13 @@ function DecisionVisit({
 }
 
 function decisionIdentity(page: DecisionPage) {
-  const { id, targetKind, targetId, revisionId } = page.decision;
+  const { id, targetKind, targetId, revisionId, postRestriction } = page.decision;
   return {
     id,
     targetKind,
     targetId,
     ...(revisionId === undefined ? {} : { revisionId }),
+    ...(postRestriction === undefined ? {} : { postRestriction }),
     nativeSourceFingerprint: page.nativeSourceFingerprint,
   };
 }

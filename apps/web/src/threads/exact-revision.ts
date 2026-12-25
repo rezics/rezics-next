@@ -1,3 +1,4 @@
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { DocumentMentions } from '@rezics/editor/reader';
@@ -23,6 +24,7 @@ export type ExactRevisionState =
   | {
       state: 'ready';
       revision: ExactRevision;
+      verification?: VerificationConfig;
       thread: { id: string; title: string | null; boardId?: string; placeId?: string; differentHead: boolean };
       rulesRealm?: { id: string; title: string; adopted: boolean };
       authors: PageAuthors;

@@ -73,7 +73,9 @@ My Reports, exact reporter and Board Decision History receipts share the native 
 Each reader supplies the fields its view may display. Exact reporter receipts continue to own clipboard settlement.
 Board review and a retained Catalogue command share a disclosure for admitted submission evidence. An exact case
 places the submission, reported revision and independently admitted current context before review. Enable only
-advised actions. Both Board and exact case review identify the current revision beside the editable reason.
+advised actions. Identify the current revision for a whole takedown. For an exact case with affirmative
+[Post restriction advice](../../../../services/kernel/src/content/README.md#reports-about-one-post-revision),
+require an explicit scope and identify the selected version beside the editable reason.
 Keep the reported revision ID with the submission references. Withheld content supplies only its state.
 When supplied with image presentations, reported and current documents keep separate sources below their
 respective bodies. The exact case uses the inspection response alone. It links disclosed revisions and current

@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { reportVerificationConfig } from '../report/verification-config';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
@@ -69,5 +70,7 @@ export const readExactRevision = createServerFn({ method: 'GET' })
     const { postId, revisionId } = data;
     const page = await loadExactRevision(client, { postId, revisionId }, authorization);
     if (page.state === 'unavailable' || page.state === 'problem') setResponseStatus(page.status);
+    if (page.state === 'ready' && page.revision.visibility === 'published')
+      page.verification = reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]);
     return historicalReadEnvelope(binding, reader, page);
   });

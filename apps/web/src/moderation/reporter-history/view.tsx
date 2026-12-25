@@ -603,7 +603,7 @@ function HistoryEntry({
               href={targetHref}
               aria-describedby={marker}
             >
-              {m.reporter_status_target()}
+              {entry.target.kind === 'post' ? m.moderation_reported_revision_label() : m.reporter_status_target()}
             </a>
           </ListRowControl>
         ) : null}

@@ -174,6 +174,44 @@ test('real stale conflict requires current-state recovery, keeps the reason and 
   expect(() => reportActionResult(422, { code: 'too_many_events' })).toThrow();
 });
 
+test('an unconfirmed restriction retries the exact reported Post version even after an edit', async () => {
+  const { createKernelClient } = await import('@rezics/client');
+  const { sendModerationReportAction } = await import('../src/moderation/actions');
+  const { createReportReviewAction } = await import('../src/moderation/reports-view-action');
+  const requests: { url: string; body: unknown; key: string | null }[] = [];
+  const client = createKernelClient('https://kernel.invalid', {
+    fetch: async (url, init) => {
+      requests.push({
+        url: String(url),
+        body: JSON.parse(String(init?.body)),
+        key: new Headers(init?.headers).get('idempotency-key'),
+      });
+      return requests.length === 1
+        ? Response.json({ effect_status: 'unknown' }, { status: 503 })
+        : Response.json({ securityRevision: '2' });
+    },
+  });
+  const review = createReportReviewAction();
+  const intent = {
+    action: 'restrict-revision' as const,
+    reportId: report.id,
+    targetId: report.target.id,
+    revisionId: report.revisionId!,
+    mode: 'public' as const,
+    reason: 'Personal information in the original version.',
+  };
+  const action = (input: import('../src/moderation/actions').ReportActionInput) =>
+    sendModerationReportAction(client, input, 'Bearer moderator');
+  expect(await review.submit(intent, action)).toEqual({ ok: false, state: 'uncertain' });
+  await review.submit({ ...intent, revisionId: reviewedRevisionId, mode: 'hard' }, action);
+  expect(await review.retry(action)).toEqual({ ok: true });
+  expect(requests).toHaveLength(2);
+  expect(requests[0]!.key).toBeTruthy();
+  expect(requests[0]!.url).toContain('/posts/known-post:restrictRevision');
+  expect(requests[0]!.body).toEqual({ revisionId: report.revisionId, mode: 'public', reason: intent.reason });
+  expect(requests[1]).toEqual(requests[0]);
+});
+
 test('native denied outcomes differ from uncertain transport retry with the exact intent, key and reason preserved', async () => {
   const { createKernelClient } = await import('@rezics/client');
   const { sendModerationReportAction } = await import('../src/moderation/actions');

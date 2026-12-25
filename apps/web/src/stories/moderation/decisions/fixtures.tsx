@@ -58,6 +58,31 @@ export function resolvedDecision(outcome: 'reversed' | 'upheld'): DecisionPage {
     },
   };
 }
+const restored = resolvedDecision('reversed');
+export const restoredVersion = {
+  ...restored,
+  decision: {
+    ...restored.decision,
+    id: '0192f3a0-6c1e-7b2a-9d4e-000000000912',
+    appeal: {
+      ...restored.decision.appeal!,
+      id: '0192f3a0-6c1e-7b2a-9d4e-000000000911',
+      statement: 'The address belongs to the public event office. The restriction on this version was reversed.',
+    },
+    revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000051',
+    postRestriction: 'hard' as const,
+    statement: 'The reported revision appeared to disclose a private contact address.',
+    targetContext: {
+      state: 'available' as const,
+      kind: 'thread' as const,
+      threadId: '0192f3a0-6c1e-7b2a-9d4e-000000000040',
+      postId: restored.decision.targetId,
+      boardId: '0192f3a0-6c1e-7b2a-9d4e-000000000100',
+      threadTitle: 'Winter book exchange',
+      boardTitle: 'Reading group',
+    },
+  },
+};
 export const expiredDecision: DecisionPage = {
   ...openDecision,
   nativeSourceFingerprint: 'illustrative-source-expired',

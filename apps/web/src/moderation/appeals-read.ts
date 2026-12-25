@@ -60,6 +60,8 @@ export type Appeal = {
   source?: AppealSource;
   decision: {
     statement: string;
+    revisionId?: string;
+    postRestriction?: 'public' | 'hard';
     target?: { kind: 'board' | 'post' | 'thread'; id: string };
     targetKind?: 'board' | 'post' | 'thread';
     targetId?: string;

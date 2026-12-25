@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { RevisionScope } from './revision-scope';
 import type { Appeal } from './appeals-read';
 
 export function AppealDate({ value }: { value: string }) {
@@ -30,7 +31,10 @@ export function AppealEvidence({
           <ContentItemHeading id={`${id}-decision`} level={3} className="text-sm font-semibold">
             {m.moderation_appeal_decision_label()}
           </ContentItemHeading>
-          <p className="whitespace-pre-wrap text-sm leading-7 wrap-anywhere">{appeal.decision.statement}</p>
+          <RevisionScope decision={appeal.decision} />
+          <p className="whitespace-pre-wrap text-sm leading-7 wrap-anywhere">
+            {appeal.decision.statement || m.moderation_history_reason_unavailable()}
+          </p>
         </section>
         <section aria-labelledby={`${id}-target`} className="min-w-0 space-y-3 border-t pt-4">
           <ContentItemHeading id={`${id}-target`} level={3} className="text-sm font-semibold">

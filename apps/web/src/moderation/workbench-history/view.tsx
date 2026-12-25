@@ -8,6 +8,8 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { threadLocation } from '../../threads/thread-href';
 import { workbenchSearch, type WorkbenchSearch } from '../workbench-queue/scope';
+import { reportTargetKind } from '../../report/submission';
+import { RevisionScope } from '../revision-scope';
 import type { HistoryRead } from './read';
 import { ModerationReference, moderationControl } from '../presentation';
 
@@ -21,6 +23,12 @@ function time(value: string) {
   );
 }
 
+function appealOutcome(appeal: { outcome: 'reversed' | 'upheld' | null }) {
+  if (appeal.outcome === 'reversed') return m.decision_appeal_reversed();
+  if (appeal.outcome === 'upheld') return m.decision_appeal_upheld();
+  return m.decision_status_pending();
+}
+
 /** Board moderation receipts deliberately have no author appeal controls. All
  * current navigation comes from the selected exact reader's native context. */
 function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['selected']> }) {
@@ -32,10 +40,33 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
       <h3 id="history-receipt-heading" className="text-lg font-semibold">
         {m.moderation_history_receipt()}
       </h3>
+      {decision.appeal ? (
+        <div className="space-y-1 border-s-2 ps-3">
+          <p className="font-semibold">{appealOutcome(decision.appeal)}</p>
+          {decision.appeal.resolvedAt ? (
+            <p className="text-sm text-muted-foreground">
+              {m.decision_resolved_label()} {time(decision.appeal.resolvedAt)}
+            </p>
+          ) : null}
+          {decision.appeal.statement ? (
+            <p className="whitespace-pre-wrap" dir="auto">
+              {decision.appeal.statement}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <p className="font-medium">
+        {decision.revisionId ? m.modversion_restricted() : m.moderation_history_takedown()} ·{' '}
+        <span className="sr-only">{m.moderation_history_time()} </span>
+        {time(decision.decidedAt)}
+      </p>
+      <RevisionScope decision={decision} />
       <dl className="space-y-2">
         <div>
-          <dt>{m.moderation_history_time()}</dt>
-          <dd>{time(decision.decidedAt)}</dd>
+          <dt className="text-sm text-muted-foreground">{reportTargetKind(decision.targetKind)}</dt>
+          <dd className="select-text text-sm break-all" dir="ltr">
+            {decision.targetId}
+          </dd>
         </div>
         <div>
           <dt>{m.moderation_reason_label()}</dt>
@@ -61,10 +92,11 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
           {context.state === 'concealed' ? m.moderation_target_withheld() : m.moderation_target_unavailable()}
         </p>
       )}
-      <ModerationReference label={m.moderation_workbench_case_reference()}
+      <ModerationReference
+        label={m.moderation_workbench_case_reference()}
         fields={[
           { label: m.moderation_case_details_decision_id(), value: decision.id },
-          { label: m.moderation_case_details_target_id(), value: decision.targetId },
+          ...(decision.appeal ? [{ label: m.moderation_case_details_appeal_id(), value: decision.appeal.id }] : []),
         ]}
       />
     </section>
@@ -132,9 +164,30 @@ export function WorkbenchHistory({
       {windows && page.state !== 'denied' && page.state !== 'stale' ? (
         <WorkbenchWindowNavigation label={m.moderation_workbench_history()} windows={windows} onMove={move} />
       ) : null}
-      {page.state !== 'ready' ? (
-        <p role={page.state === 'denied' ? 'status' : 'alert'}>{status}</p>
-      ) : (
+      {page.state !== 'ready' ? <p role={page.state === 'denied' ? 'status' : 'alert'}>{status}</p> : null}
+      {page.state === 'ready' && search.historyDecision ? (
+        <div className="space-y-3">
+          <SelectedReceipt selected={page.selected ?? { state: 'unavailable' }} />
+          <Button
+            type="button"
+            variant="outline"
+            className={control}
+            onClick={(event) =>
+              onClose
+                ? onClose(event.currentTarget, event.detail === 0)
+                : onSearch(workbenchSearch({ ...search, historyDecision: undefined }))
+            }
+          >
+            {m.moderation_history_close_receipt()}
+          </Button>
+          {page.selected?.state !== 'ready' && onRetry ? (
+            <Button type="button" variant="outline" className={control} onClick={onRetry}>
+              {m.moderation_queue_retry()}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {page.state === 'ready' && !(search.historyDecision && page.selected?.state === 'ready') ? (
         <>
           <Field className="grid max-w-sm gap-1">
             <FieldLabel htmlFor={`${filterId}-kind`}>{m.moderation_workbench_triage_target_kind()}</FieldLabel>
@@ -176,8 +229,10 @@ export function WorkbenchHistory({
             <ol className="min-w-0 divide-y divide-border">
               {page.entries.map((entry) => (
                 <li key={entry.id} className="min-w-0 space-y-2 py-4">
+                  {entry.appeal ? <p className="font-semibold">{appealOutcome(entry.appeal)}</p> : null}
                   <p className="font-medium">
-                    {m.moderation_history_takedown()} · {time(entry.decidedAt)}
+                    {entry.revisionId ? m.modversion_restricted() : m.moderation_history_takedown()} ·{' '}
+                    {time(entry.decidedAt)}
                   </p>
                   <p>
                     {entry.targetKind === 'board'
@@ -216,28 +271,6 @@ export function WorkbenchHistory({
               ))}
             </ol>
           )}
-          {search.historyDecision ? (
-            <div className="space-y-3">
-              <SelectedReceipt selected={page.selected ?? { state: 'unavailable' }} />
-              <Button
-                type="button"
-                variant="outline"
-                className={control}
-                onClick={(event) =>
-                  onClose
-                    ? onClose(event.currentTarget, event.detail === 0)
-                    : onSearch(workbenchSearch({ ...search, historyDecision: undefined }))
-                }
-              >
-                {m.moderation_history_close_receipt()}
-              </Button>
-              {page.selected?.state !== 'ready' && onRetry ? (
-                <Button type="button" variant="outline" className={control} onClick={onRetry}>
-                  {m.moderation_queue_retry()}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
           {page.next ? (
             <Button
               type="button"
@@ -252,7 +285,7 @@ export function WorkbenchHistory({
             </Button>
           ) : null}
         </>
-      )}
+      ) : null}
     </div>
   );
 }
