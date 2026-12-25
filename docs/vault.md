@@ -73,6 +73,13 @@ access epoch, write rights and readers before opening the editor. Site requests 
 require the live request and permitted origin. An in-page navigation command waits for an open
 item editor to close. Session boundaries still clear drafts.
 
+A page request can end during editing or while a save is in progress. Keep the unlocked
+draft bound to the original origin and vault. Show when only saving to Vault remains
+available and remove sign-up guidance. Check durable site exceptions and current access
+before writing. After saving, check the original request again. If it ended, confirm the
+save for the original site separately from any newer request, even on the same origin.
+Never transfer a shortcut or consent to the new page.
+
 Keep deleted logins separate from fill and edit choices. On an explicit site request,
 show matching Trash summaries for that exact HTTPS origin, including deletion times
 and IDs for repeated names. Search the original vault’s Trash by item ID as well.

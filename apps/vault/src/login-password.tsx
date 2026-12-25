@@ -61,6 +61,7 @@ export function PasswordChange({
     };
   }, []);
   const { site, prior, audience } = login;
+  const ended = fromSite && !retry;
   // A reader added without history must not receive a historical secret through a shortcut.
   const personal = !audience.readers && !audience.standby;
   function candidate() {
@@ -140,6 +141,9 @@ export function PasswordChange({
             </p>
           )}
           <p>Nothing was sent to the website.{!undo && ' Review earlier versions in History.'}</p>
+          {ended && (
+            <p role="status">The page request ended. Open Vault from the sign-in page again to fill a login.</p>
+          )}
           {retry && result && replacement === result.id && (
             <div className="grid gap-2">
               <p>Retrying sign-up? Clear the website fields first.</p>
@@ -247,7 +251,8 @@ export function PasswordChange({
               )}
             </>
           )}
-          <p className="text-sm text-muted-foreground">
+          <p role="status" className="text-sm text-muted-foreground">
+            {ended && <strong className="text-foreground">The page request ended. </strong>}
             Saving replaces this password in Vault only. The website stays unchanged.
           </p>
           {identity.review}
