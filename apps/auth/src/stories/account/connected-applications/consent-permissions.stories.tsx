@@ -49,6 +49,25 @@ const bookClub = {
   granted: ['openid'],
 };
 const editable = [
+  consent,
+  {
+    ...consent,
+    client_id: 'reader-library',
+    granted: [
+      'openid',
+      'offline_access',
+      'library_entry:list',
+      'library_entry:read',
+      'library_entry:update',
+      'progress_session:list',
+      'progress_session:read',
+      'progress_session:create',
+      'progress_session:update',
+      'subject:read',
+      'archive:read',
+      'archive:write',
+    ],
+  },
   ...anonymous,
   bookClub,
   {
