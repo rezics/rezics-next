@@ -155,12 +155,14 @@ username and the first eight characters of either ID. If the request ended, reop
 Vault from the sign-in page.
 
 If you chose the wrong personal login or the site rejected the change, use **Review undo**
-on the save result. Check the account and choose **Restore password**. From **Update password**,
-**Use previous version** also offers the immediate predecessor while the new password field is empty.
+on the save result. Check the account and the date of the previous version before choosing
+**Restore password**. This saves only in Vault. To fill a form, review the login separately.
 
 ### Recover a password after leaving the site
 
-1. In **Logins**, find the account by site and username. Check the vault and folder.
+1. If you’re back on the website, open Vault, select the login and choose **Update password**.
+   Leave the new password field empty. You can also find the account directly in **Logins**
+   by site and username. Check the vault and folder.
 2. Choose **Recover password** on your personal login. Choose a version saved before the
    rejected change. The list includes edits to notes and other fields, so several versions may
    have the same password. Compare the dates and the number of versions back.

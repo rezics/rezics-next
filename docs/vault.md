@@ -132,9 +132,11 @@ show both item and vault IDs. Allow search terms to include either ID prefix sta
 at eight characters.
 
 Keep password results and undo attached to the selected item while its revision reloads.
-Immediate undo and the site editor use the single direct parent. Manual **Recover password**
-in the unlocked login details offers dated choices from the latest 50 history batches for
-that item. Follow only a continuous single-parent chain written by the owning profile with
+Immediate undo selects only the direct parent of the saved change. **Recover password**
+in unlocked login details or the empty password editor offers dated choices from the
+latest 50 history batches for that item. Use the same eligibility checks for both paths.
+A site request can open recovery for the selected login. Keep the choice local to that
+account if the page request ends. Recovery grants no site action. Follow only a continuous single-parent chain written by the owning profile with
 the same item, exact username and HTTPS origin. Stop at a merge, deletion, invalid, destroyed
 or unreadable revision. Dates describe item versions. Never compare or display historical
 passwords in this flow.
