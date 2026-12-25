@@ -87,7 +87,7 @@ test('switch translated and direct editions without moving the original installa
   expect(saved.presets[0]).toMatchObject({ label: 'Translation', argumentCount: 4 });
   expect(JSON.stringify(saved)).not.toContain('synthetic-private');
   expect(await make().launch(instance)).toEqual({
-    presetId: saved.active,
+    session: { kind: 'preset', id: saved.active, label: 'Translation', language: 'English', patch: 'Harbor 1.4' },
     executable: patched,
     workingDirectory: work,
     args,
@@ -97,14 +97,14 @@ test('switch translated and direct editions without moving the original installa
   expect(JSON.stringify(await instances.list())).not.toContain('synthetic-private');
   const another = await edit(id, { action: 'save', label: 'Windowed', args: ['--windowed'] }, saved.revision);
   expect(await plugin.launch(instance)).toEqual({
-    presetId: another.active,
+    session: { kind: 'preset', id: another.active, label: 'Windowed' },
     executable: direct,
     workingDirectory: instance.workingDirectory,
     args: ['--windowed'],
   });
   const changed = await edit(id, { action: 'save', id: saved.active!, label: 'Renamed' }, another.revision);
   expect(await plugin.launch(instance)).toEqual({
-    presetId: saved.active,
+    session: { kind: 'preset', id: saved.active, label: 'Renamed', language: 'English', patch: 'Harbor 1.4' },
     executable: patched,
     workingDirectory: work,
     args,
@@ -120,7 +120,7 @@ test('switch translated and direct editions without moving the original installa
   await expect(read()).rejects.toThrow();
   await instances.setLocalGameArchived(id, false, async () => {});
   expect(await make().launch(instance)).toEqual({
-    presetId: saved.active,
+    session: { kind: 'preset', id: saved.active, label: 'Renamed', language: 'English', patch: 'Harbor 1.4' },
     executable: patched,
     workingDirectory: work,
     args,
@@ -140,7 +140,7 @@ test('switch translated and direct editions without moving the original installa
     active.revision,
   );
   expect(await plugin.launch(instance)).toEqual({
-    presetId: cleared.active,
+    session: { kind: 'preset', id: cleared.active, label: 'Renamed' },
     executable: direct,
     workingDirectory: instance.workingDirectory,
     args: [],

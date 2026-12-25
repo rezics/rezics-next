@@ -103,7 +103,9 @@ export function createVisualNovelPresets(
   async function resolve(instance: LocalInstance, preset: Preset, registrations: Instances['localRegistrations']) {
     const { executable, workingDirectory, stamp } = await presetTarget(root, instance, preset, registrations);
     if (stamp !== preset.stamp) throw new Error(changed);
-    return { presetId: preset.id, executable, workingDirectory, args: preset.args };
+    const { id, label, language, patch } = preset;
+    const session = { kind: 'preset' as const, id, label, ...(language && { language }), ...(patch && { patch }) };
+    return { session, executable, workingDirectory, args: preset.args };
   }
 
   async function directIssue(instance: LocalInstance) {

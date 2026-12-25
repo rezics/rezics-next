@@ -1,4 +1,4 @@
-import type { Snapshot } from '@rezics/launcher-contract';
+import { isPresetText, type Snapshot } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, opendir, realpath, rm } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
@@ -56,7 +56,24 @@ const manifestSchema = v.strictObject({
   ),
 });
 
+const setupLabel = v.pipe(
+  v.string(),
+  v.check((value) => isPresetText(value) && value === value.trim()),
+);
 const localSnapshotSchema = v.object({
+  // Keep launch choices on this installation. Portable and cloud manifests exclude them.
+  visualNovelSession: v.exactOptional(
+    v.variant('kind', [
+      v.strictObject({ kind: v.literal('direct') }),
+      v.strictObject({
+        kind: v.literal('preset'),
+        id: v.pipe(v.string(), v.uuid()),
+        label: setupLabel,
+        language: v.exactOptional(setupLabel),
+        patch: v.exactOptional(setupLabel),
+      }),
+    ]),
+  ),
   ...snapshotFields,
   ...localCounts,
   id: v.string(),

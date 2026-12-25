@@ -306,7 +306,12 @@ export type RezicsLibraryPage =
       installationsUnavailable?: true;
     };
 
+export type VisualNovelSession =
+  | { kind: 'direct' }
+  | { kind: 'preset'; id: string; label: string; language?: string; patch?: string };
+
 export type Snapshot = {
+  visualNovelSession?: VisualNovelSession;
   id: string;
   createdAt: string;
   label?: string;

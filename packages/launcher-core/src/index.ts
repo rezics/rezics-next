@@ -602,7 +602,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
     }
   }
 
-  function automaticBackup(id: string, source?: ProtectedGameReview | 'retry') {
+  function automaticBackup(
+    id: string,
+    source?: ProtectedGameReview | 'retry',
+    novelSession?: Snapshot['visualNovelSession'],
+  ) {
     const active = automaticBackups.get(id);
     if (active) return active;
     let started = false;
@@ -623,7 +627,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
               throw protectedFailure('The game or save folder was replaced. Review the files before backing up.');
             }
           }
-          return saves.createAutomatic(roots, await snapshotContext(instance));
+          return saves.createAutomatic(roots, novelSession ?? (await snapshotContext(instance)));
         });
         return { snapshot };
       } catch (error) {
@@ -679,6 +683,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     snapshot: (pid: number, startedAt: number) => Session,
     recording: ReturnType<typeof diagnostics.begin>,
     completeSession: Awaited<ReturnType<typeof prepareGameSession>>,
+    novelSession?: Snapshot['visualNovelSession'],
   ) {
     const startedAt = Date.now();
     const start = performance.now();
@@ -709,7 +714,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
         }
         await handoff.clear();
         confirmHandoff = undefined;
-        const backup = failed ? undefined : automaticBackup(id, sandbox?.review);
+        const backup = failed ? undefined : automaticBackup(id, sandbox?.review, novelSession);
         notify(null);
         await Promise.allSettled([
           backup,
@@ -1574,6 +1579,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
           if (latestEditedPanels === previousPanels) latestEditedPanels = storedPanels;
         };
         let child: ChildProcess;
+        let novelSession: Snapshot['visualNovelSession'];
         try {
           await savesFor(instance)
             .recoverRestore()
@@ -1663,6 +1669,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
               const args =
                 preset?.args ??
                 (instance.kind === 'local' && !instance.openSource ? await localGames.launchArguments(instance) : []);
+              if (instance.kind === 'visual-novel') novelSession = preset?.session ?? { kind: 'direct' };
               const executable = preset?.executable ?? instance.executable;
               const cwd = preset?.workingDirectory ?? instance.workingDirectory;
               if (mode) {
@@ -1672,10 +1679,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
                   { executable, cwd, args },
                   mode === 'handoff' ? options.gameObserver : undefined,
                 );
-                return trackHandoff(observation, snapshot, recording, completeSession);
+                return trackHandoff(observation, snapshot, recording, completeSession, novelSession);
               }
               if (instance.kind === 'visual-novel')
-                recording.visualNovelSetup(preset?.presetId ?? null, args.length > 0);
+                recording.visualNovelSetup(preset?.session.id ?? null, args.length > 0);
               child = spawn(executable, args, {
                 shell: false,
                 cwd,
@@ -1701,7 +1708,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
           if (activeProcess?.sessionId === sessionId) activeProcess = undefined;
           const recorded = recordExit?.(performance.now());
           if (session?.sessionId !== sessionId) return;
-          const backup = automaticBackup(id);
+          const backup = automaticBackup(id, undefined, novelSession);
           trackGameWork(
             Promise.allSettled([recorded, backup]).then(() => {
               if (!session) notify(null);
@@ -1724,7 +1731,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
         }
         const current = snapshot(pid, startedAt);
         if (exited) {
-          void automaticBackup(id).catch(() => {});
+          void automaticBackup(id, undefined, novelSession).catch(() => {});
           throw new Error('The game exited during startup.');
         }
         activeProcess = { sessionId, child, stopped: recording.stopped };

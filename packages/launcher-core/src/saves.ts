@@ -50,6 +50,8 @@ import { copySaveTree, hashSaveTree, matchesSaveTree } from './save-tree.ts';
 import { isPortableSaveName, minecraftWorldSaveRoot, newestMinecraftWorldVersion } from './saved-worlds.ts';
 import { checkLocalDirectory, fileInfo, isMissing, pathnameId, readJson, writeJson } from './storage.ts';
 
+type SnapshotContext = Snapshot['minecraft'] | Snapshot['visualNovelSession'];
+
 export type SaveRoot = { id: string; path: string };
 type AutomaticBackupRecord = { message: string | null; snapshotId?: string; protectedDestination?: string };
 const noSaveFolderMessage = 'No save folder is available for this instance.';
@@ -273,8 +275,13 @@ export class Saves {
     await writeJson(this.automaticRecordPath, { ...previous, message, protectedDestination });
   }
 
-  private async matchesAutomaticSnapshot(record: SnapshotRecord, roots: SaveRoot[], context: Snapshot['minecraft']) {
-    if (record.selection || !Array.isArray(record.roots) || !isDeepStrictEqual(context, record.minecraft)) return false;
+  private async matchesAutomaticSnapshot(record: SnapshotRecord, roots: SaveRoot[], context: SnapshotContext) {
+    if (
+      record.selection ||
+      !Array.isArray(record.roots) ||
+      !isDeepStrictEqual(context, record.visualNovelSession ?? record.minecraft)
+    )
+      return false;
     if (roots.length !== record.roots.length) return false;
     for (const root of roots) {
       const saved = record.roots.find((entry) => entry?.id === root.id);
@@ -289,7 +296,7 @@ export class Saves {
     return true;
   }
 
-  async createAutomatic(roots: SaveRoot[], context: Snapshot['minecraft']): Promise<Snapshot> {
+  async createAutomatic(roots: SaveRoot[], context: SnapshotContext): Promise<Snapshot> {
     const available: SaveRoot[] = [];
     for (const root of roots) {
       if (await fileInfo(root.path)) available.push(root);
@@ -309,7 +316,7 @@ export class Saves {
 
   async create(
     roots: SaveRoot[],
-    context: Snapshot['minecraft'],
+    context: SnapshotContext,
     label?: string,
     selection?: SaveSelection,
     signal?: AbortSignal,
@@ -318,7 +325,11 @@ export class Saves {
     signal?.throwIfAborted();
     if (
       selection &&
-      (!context || !isPortableSaveName(selection.id) || roots.length !== 1 || roots[0]?.id !== minecraftWorldSaveRoot)
+      (!context ||
+        !('loader' in context) ||
+        !isPortableSaveName(selection.id) ||
+        roots.length !== 1 ||
+        roots[0]?.id !== minecraftWorldSaveRoot)
     ) {
       throw new Error('Choose one Minecraft world to back up.');
     }
@@ -330,7 +341,8 @@ export class Saves {
     try {
       const record: SnapshotRecord = { id, createdAt: new Date().toISOString(), files: 0, bytes: 0, roots: [] };
       if (label) record.label = label;
-      if (context) record.minecraft = context;
+      if (context && 'kind' in context) record.visualNovelSession = context;
+      else if (context) record.minecraft = context;
       if (selection) record.selection = selection;
       const folder =
         roots.length === 1 && roots[0]?.id === 'selected' ? await localSaveFolder(this.local, 'capture') : undefined;

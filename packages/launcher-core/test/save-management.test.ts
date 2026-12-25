@@ -205,6 +205,28 @@ test('discovers and restores only one named world, including its recovery backup
   ).toMatchObject({ selection, files: 1, bytes: 20 });
 });
 
+test('separates unchanged saves by the launch setup at exit and keeps setup labels local', async () => {
+  const { instance, directory, world } = await setup();
+  const roots = [{ id: 'selected', path: world }];
+  const open = () => new Saves(instance, async () => roots, 'visual-novel');
+  const preset = {
+    kind: 'preset' as const,
+    id: crypto.randomUUID(),
+    label: 'Coastal edition',
+    language: 'English',
+    patch: 'Harbor 1.3',
+  };
+  const direct = await open().createAutomatic(roots, { kind: 'direct' });
+  const translated = await open().createAutomatic(roots, preset);
+  expect(translated.id).not.toBe(direct.id);
+  expect(await open().createAutomatic(roots, preset)).toEqual(translated);
+  const edited = await open().createAutomatic(roots, { ...preset, patch: 'Harbor 1.4' });
+  expect(edited.id).not.toBe(translated.id);
+  expect((await open().preview(translated.id, roots)).snapshot.visualNovelSession).toEqual(preset);
+  const bundle = await open().exportSnapshot(translated.id, directory);
+  expect(await readFile(join(bundle, 'backup.json'), 'utf8')).not.toContain('Coastal edition');
+});
+
 test('reuses only the latest verified automatic backup for the exact save and Minecraft selection', async () => {
   const { instance, game, world, saves } = await setup();
   const roots = await scopedWorlds(game);
