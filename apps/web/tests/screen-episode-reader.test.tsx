@@ -181,8 +181,9 @@ test('screen episode windows retain ordered original memberships, disclosures, c
   expect(html).toContain(`/en/subjects/${seasonId}/season-one`);
   expect(html).toContain(`/en/subjects/${episodeId}/the-special`);
   expect(html).not.toContain('SP 1');
-  expect(html).toContain('https://example.invalid/source');
-  expect(html).toContain(`statement=${seasonMembership}`);
+  expect(html).toContain('aria-current="true"');
+  expect(html).not.toContain('https://example.invalid/source');
+  expect(html).not.toContain(`statement=${seasonMembership}`);
   expect(html).not.toMatch(/type="checkbox"|aria-checked|Mark watched|completed/i);
   expect(html).not.toContain('/library/progress');
   const seasons = renderToStaticMarkup(
@@ -314,8 +315,9 @@ test('spoiler membership titles stay out of the tree and unsupported membership 
   );
   expect(prepared).toContain('Secret title');
   expect(prepared).toContain(`/en/subjects/${episodeId}`);
-  expect(prepared).toContain(`screen-episode-evidence-${episodeMembership}`);
-  expect(prepared).toContain('https://example.invalid/source');
+  expect(prepared).toContain('aria-current="true"');
+  expect(prepared).not.toContain(`screen-episode-evidence-${episodeMembership}`);
+  expect(prepared).not.toContain('https://example.invalid/source');
 
   let requests = 0;
   const noMembershipRelease = { ...profile.release, properties: {} } as typeof profile.release;
@@ -396,6 +398,7 @@ test('unknown totals keep a sparse disclosed window continuable and oversized ev
       />,
     ),
   );
+  expect(continuationHtml).toContain(m.subject_relation_empty_page({}, { locale: 'en' }));
   expect(continuationHtml).toContain('Previous');
   expect(continuationHtml).not.toContain('Continue');
   expect(continuationHtml).not.toContain('This film or series has no admitted profile facts yet.');

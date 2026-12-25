@@ -18,6 +18,16 @@ use synthetic identities, text, scores, counts, evidence and relationships.
 | Parents guide, Trivia, FAQ, Awards, Box office, Related news and rental links                | Movie and TVSeries support no released advisory fields or narrative Parents Guide view. The selected definitions also have no published `schema:contentRating` or `schema:award` fact for these kinds. The Film scene exercises their absence with valid synopsis, Gallery and Details. Reader suitability still applies in `CoverWithheld`. The film's public offers read is an exact empty fixture, and the private order/access route remains available.                                                                                                                       |
 | Contribute to this page and source evidence                                                  | `Series` and `Film` keep permission-gated editorial and assertion entry links, including Sources. Existing **Screen Correction Visit** stories cover exact current-context evidence, denied edits and return. `FailedPageRetry` uses the mounted page failure state.                                                                                                                                                                                                                                                                                                              |
 
+## Find the last episode
+
+In `PublicRecovery`, open Season One of The Last Observatory as a visitor. Jump to 16–20, open
+The Winter Triangle and go Back. The same range and episode should be in focus. Follow Next page,
+retry the failed read, then continue past the page with no visible entries. The finale is episode 22.
+Its return link restores the exact window and the episode. The next return leads to Season One on the
+series page. `PublicEpisodeReturn` exercises that route with the mounted router. `SignedOut` shows
+the uninterrupted path. Use `SeriesWithSpecialAndPartialOrder` and `SpoilerChoice` to compare
+non-numeric, unnumbered and concealed entries.
+
 ## Film reference coverage
 
 The initial IMDb reference at 1280 × 900 contains eight top-level Details rows, including its company-credits

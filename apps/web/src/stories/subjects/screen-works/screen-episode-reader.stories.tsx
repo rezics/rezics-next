@@ -1,4 +1,6 @@
 import { expect, userEvent, within } from 'storybook/test';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScreenEpisodeList } from '../../../features/catalogue/screen-episode-reader/view';
@@ -9,7 +11,7 @@ const parentId = '00000000-0000-4000-8000-000000000901';
 const contextId = '00000000-0000-4000-8000-000000000906';
 const origin = {
   pathname: '/en/subjects/00000000-0000-4000-8000-000000000901/the-observatory',
-  searchStr: '?screenCursor=page-two&realm=00000000-0000-4000-8000-000000000904',
+  searchStr: '?realm=00000000-0000-4000-8000-000000000904',
 };
 
 function assertion(id: string, parent: string, position?: string, spoiler = false) {
@@ -54,7 +56,7 @@ const orderedEntries: ScreenEpisodeEntry[] = [
     context: contextId,
     id: '00000000-0000-4000-8000-000000000902',
     type: 'schema:TVSeason',
-    label: 'Season One',
+    label: 'The Hill of Small Lights',
     language: 'en',
     typeLabel: { text: 'TV season', lang: 'en' },
     position: '1',
@@ -80,7 +82,7 @@ const orderedEntries: ScreenEpisodeEntry[] = [
     context: contextId,
     id: '00000000-0000-4000-8000-000000000905',
     type: 'schema:Episode',
-    label: 'The Unnumbered Episode',
+    label: 'After the Constellations',
     language: 'en',
     typeLabel: { text: 'Episode', lang: 'en' },
     statement: assertion('00000000-0000-4000-8000-000000000913', parentId),
@@ -92,6 +94,17 @@ const meta = {
   id: 'pages-screen-episode-details',
   component: ScreenEpisodeList,
   args: { locale: 'en', origin },
+  render: (args) => {
+    const locale = getLocale();
+    return (
+      <ScreenEpisodeList
+        {...args}
+        release={bundledRelease}
+        locale={locale}
+        origin={{ ...args.origin, pathname: args.origin.pathname.replace('/en/', `/${locale}/`) }}
+      />
+    );
+  },
   decorators: [
     (Story) => (
       <ScreenReadingBoundary>
@@ -111,7 +124,11 @@ const orderedSeriesPage: ScreenEpisodeRead = {
   entries: orderedEntries,
 };
 
-export const SeriesWithSpecialAndPartialOrder: Story = { args: { read: orderedSeriesPage } };
+export const SeriesWithSpecialAndPartialOrder: Story = {
+  args: {
+    read: orderedSeriesPage,
+  },
+};
 
 export const SpoilerChoice: Story = {
   globals: { locale: 'en' },
@@ -146,7 +163,10 @@ export const UnsupportedMembershipStream: Story = {
 export const ReturnedSpecial: Story = {
   globals: { locale: 'en' },
   args: {
-    origin: { ...origin, searchStr: `${origin.searchStr}&screenSelection=${orderedEntries[1]!.membershipId}` },
+    origin: {
+      ...origin,
+      searchStr: `${origin.searchStr}&screenCursor=page-two&screenSelection=${orderedEntries[1]!.membershipId}`,
+    },
     read: {
       ...orderedSeriesPage,
       entries: [
@@ -157,7 +177,15 @@ export const ReturnedSpecial: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const selected = canvas.getByRole('button', { name: m.screen_episode_reader_hide_evidence() });
+    await expect(canvas.getByRole('link', { name: 'The Observatory Special' }).closest('li')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(canvas.queryByText(m.screen_episode_reader_evidence())).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_sources() }));
+    const selected = canvas.getAllByRole('button', { name: m.screen_episode_reader_inspect() })[0]!;
+    await userEvent.click(selected);
+    await expect(selected).toHaveAttribute('aria-expanded', 'true');
     selected.focus();
     await userEvent.keyboard('{Enter}');
     await expect(selected).toHaveFocus();

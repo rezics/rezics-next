@@ -974,6 +974,7 @@ export function ScreenProfileReader({
 /** Ordinary Movie/TVSeries overview: composed public facts with the released screen grouping. */
 export function ScreenProfileOverview({
   locale,
+  currentHref,
   compact = false,
   contentsHref,
   creditsHref,
@@ -992,6 +993,7 @@ export function ScreenProfileOverview({
   suitability = 'blur',
 }: {
   locale: string;
+  currentHref?: string | undefined;
   compact?: boolean;
   contentsHref?: string | undefined;
   public: SubjectRead;
@@ -1021,22 +1023,35 @@ export function ScreenProfileOverview({
     preference.current.prepared ||= readerSpoilerLevel !== undefined;
   }
   const disclosure = readerSpoilerLevel ?? 0;
-  const observedSubject = useRef(publicRead.subject);
-  const observationGeneration = useRef(0);
-  if (observedSubject.current !== publicRead.subject) {
-    observedSubject.current = publicRead.subject;
-    observationGeneration.current += 1;
-  }
-  const cursorIntent = screenEpisodeCursorIntent(location.searchStr);
-  const episodeCursor = cursorIntent.kind === 'cursor' ? cursorIntent.cursor : undefined;
-  const realmKey = new URLSearchParams(location.searchStr).get('realm') ?? '';
-  const selectedRealm = realm ?? realmKey;
+  // The router's internal pathname omits the locale, and its hash omits the '#'.
+  const address = new URL(currentHref ?? location.publicHref, 'https://rezics.invalid');
   const origin: ScreenEpisodeOrigin = {
-    pathname: location.pathname,
-    searchStr: location.searchStr,
-    hash: location.hash,
+    pathname: address.pathname,
+    searchStr: address.search,
+    hash: address.hash,
   };
   const fullAddress = `${origin.pathname}${origin.searchStr}${origin.hash ?? ''}`;
+  const cursorIntent = screenEpisodeCursorIntent(origin.searchStr);
+  const episodeCursor = cursorIntent.kind === 'cursor' ? cursorIntent.cursor : undefined;
+  const realmKey = address.searchParams.get('realm') ?? '';
+  const selectedRealm = realm ?? realmKey;
+  const reading = screenEpisodeReadingAddress(origin);
+  // Moving between native windows reloads the Subject. Keep only the address trail
+  // for the same publication revision. A new observation in place still retires it.
+  const observed = useRef({ subject: publicRead.subject, reading, episodeCursor, generation: 0 });
+  const prior = observed.current;
+  if (prior.subject !== publicRead.subject) {
+    const sameSeriesPageChange =
+      prior.reading === reading &&
+      prior.episodeCursor !== episodeCursor &&
+      prior.subject.revision === publicRead.subject.revision;
+    observed.current = {
+      subject: publicRead.subject,
+      reading,
+      episodeCursor,
+      generation: prior.generation + (sameSeriesPageChange ? 0 : 1),
+    };
+  }
   const routeVisit = useRef({ address: fullAddress, generation: 0 });
   if (routeVisit.current.address !== fullAddress) {
     routeVisit.current = { address: fullAddress, generation: routeVisit.current.generation + 1 };
@@ -1048,7 +1063,7 @@ export function ScreenProfileOverview({
     publicRead.subject.context,
     publicRead.subject.release,
     context ?? '',
-    screenEpisodeReadingAddress(origin),
+    reading,
     selectedRealm,
     viewerKey ?? '',
     locale,
@@ -1058,7 +1073,7 @@ export function ScreenProfileOverview({
     observation.state === 'signed-in'
       ? [observation.observation.subject, observation.observation.id]
       : observation.state,
-    observationGeneration.current,
+    observed.current.generation,
   ]);
   const pageKey = JSON.stringify([profileSourceKey, fullAddress, routeGeneration]);
   const observationCurrent = () => observationStore.getSnapshot() === observation;
@@ -1240,9 +1255,14 @@ export function ScreenProfileOverview({
   if (release) episodeDefinition.current.digest = releaseDigest(release);
   const episodeSourceKey = JSON.stringify([profileSourceKey, episodeDefinition.current.digest]);
   const settledKey = JSON.stringify([query.dataUpdatedAt, query.errorUpdatedAt, query.fetchStatus, query.failureCount]);
-  const directReturn = screenEpisodeReturn(location.searchStr, locale, visitReturn);
+  const directReturn = screenEpisodeReturn(origin.searchStr, locale, visitReturn);
   const episodeVisit = useScreenEpisodeVisit({
     sourceKey: episodeSourceKey,
+    ...(publicRead.subject.type === 'schema:TVSeries'
+      ? { historyScope: 'screen-series' as const }
+      : publicRead.subject.type === 'schema:TVSeason'
+        ? { historyScope: 'screen-season' as const }
+        : {}),
     pageKey,
     origin,
     locale,
@@ -1274,7 +1294,7 @@ export function ScreenProfileOverview({
       {...(episodeRead ? { episodeRead } : {})}
       {...(query.isPending || query.isFetching ? { episodeLoading: true } : {})}
       onEpisodeRetry={() => void query.refetch()}
-      episodeOrigin={{ pathname: location.pathname, searchStr: location.searchStr, hash: location.hash }}
+      episodeOrigin={origin}
       readerSpoilerLevel={disclosure}
       suitability={suitability}
       episodeVisitKey={`${episodeSourceKey}:${pageKey}:${settledKey}`}

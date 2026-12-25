@@ -30,6 +30,7 @@ import { RecipeEditorEntry } from '../catalogue/recipe-editor-entry';
 import { CharacterProfileEntry } from '../catalogue/character-profile-entry';
 import { CharacterRelationshipsEntry } from '../catalogue/character-relationships/entry';
 import { ScreenProfileEntry } from '../catalogue/screen-profile-entry';
+import { screenEpisodeReturnTarget } from '../catalogue/screen-episode-reader/navigation';
 import { ScreenProfileOverview } from '../catalogue/screen-profile-reader';
 import { CatalogueFileOverview, CatalogueFileReturnLink } from '../catalogue/catalogue-file-reader/reader';
 import { catalogueFileSourceId, fileEvidenceAt } from '../catalogue/catalogue-file-reader/navigation';
@@ -908,19 +909,24 @@ export function SubjectPage({
           ...(currentHref ? { sourceAddress: currentHref } : {}),
         }
       : undefined;
+  const screenReturn =
+    readingDomain === 'screen' &&
+    (read?.subject.type === 'schema:Episode' || read?.subject.type === 'schema:TVSeason') &&
+    visitReturn &&
+    screenEpisodeReturnTarget(visitReturn)?.href;
   const ContextLink = useMemo(() => {
     const Link = link ?? PlainLink;
     return function SelectedLink(props: ComponentProps<PageLink>) {
       const destination = new URL(props.href, 'https://rezics.invalid');
-      // The local File receipt already contains its one source and public Context selector.
-      if (fileEvidenceAt(props.href, locale)) return <Link {...props} />;
+      // The episode return and local File receipt already carry the exact destination and Context.
+      if (props.href === screenReturn || fileEvidenceAt(props.href, locale)) return <Link {...props} />;
       const existingReturn = destination.searchParams.get('via');
       const href = subjectVisitReturn(existingReturn, locale)
         ? props.href
         : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? visitReturn ?? '', locale);
       return <Link {...props} href={contextHref(href, realm)} />;
     };
-  }, [link, locale, literaryReturn, mangaReturn, realm, visitReturn]);
+  }, [link, locale, literaryReturn, mangaReturn, realm, screenReturn, visitReturn]);
   const releasedDefinitions = page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined;
   const editionTranslator =
     bookOverview && literarySubject && page.catalogue?.state === 'released'
@@ -1934,6 +1940,7 @@ export function SubjectPage({
   const screenOverview =
     readingDomain === 'screen' && read ? (
       <ScreenProfileOverview
+        currentHref={currentHref}
         contentsHref={viewHref('contents')}
         galleryHref={viewHref('gallery')}
         detailsHref={viewHref('details')}
@@ -2259,7 +2266,7 @@ export function SubjectPage({
             {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
           />
         ) : null}
-        {visitReturn && !framed ? (
+        {visitReturn && !framed && !screenReturn ? (
           <p>
             <a
               className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}

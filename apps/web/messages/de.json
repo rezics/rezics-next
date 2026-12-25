@@ -13379,6 +13379,7 @@
   "screen_episode_reader_hide_evidence": "Quellen ausblenden",
   "screen_episode_reader_inspect": "Quellen anzeigen",
   "screen_episode_reader_limit": "Diese Ansicht hat ihre Grenze von acht Seiten erreicht. Starte erneut, um eine neue Abfolge zu öffnen.",
+  "screen_episode_reader_numbered": "{kind} {position}",
   "screen_episode_reader_previous": "Vorherige Seite",
   "screen_episode_reader_return": "Zurück zu Staffeln und Episoden",
   "screen_episode_reader_season": "Staffel",

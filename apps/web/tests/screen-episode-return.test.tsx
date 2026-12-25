@@ -256,6 +256,10 @@ test('series, season and episode return to the admitted membership and original 
     expect(document.activeElement?.id).toBe(`screen-episode-entry-${episodeMembership}`);
     const returnedAddress = app.current();
     const evidence = () => host.querySelector(`#screen-episode-evidence-${episodeMembership}`);
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
+    expect(evidence()).toBeNull();
+    await clickText(host, m.subject_sources({}, { locale: 'en' }), window);
+    await clickText(host, m.screen_episode_reader_inspect({}, { locale: 'en' }), window);
     expect(evidence()).not.toBeNull();
     await clickText(host, m.screen_episode_reader_hide_evidence({}, { locale: 'en' }), window);
     expect(evidence()).toBeNull();

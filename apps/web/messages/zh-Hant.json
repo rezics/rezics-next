@@ -13379,6 +13379,7 @@
   "screen_episode_reader_hide_evidence": "收合來源",
   "screen_episode_reader_inspect": "查看來源",
   "screen_episode_reader_limit": "此檢視已達到八頁上限。請重新開始，以開啟新的序列。",
+  "screen_episode_reader_numbered": "第 {position} {kind}",
   "screen_episode_reader_previous": "上一頁",
   "screen_episode_reader_return": "返回季與集數列表",
   "screen_episode_reader_season": "季",
