@@ -17,6 +17,8 @@ export type GalleryOptions = {
   /** Render only admitted thumbnails. A numbered tile remains if its image is unavailable. */
   renderThumbnail?: (entry: Extract<GalleryEntry, { kind: 'image' }>) => ReactNode;
   captionAction?: ReactNode;
+  entryAction?: ReactNode;
+  selection?: { id: string | undefined; onChange: (id: string) => void };
   /** Let the host place its admitted image in the shared media dialog. */
   closeInspector?: string;
   expandVideo?: string;
@@ -56,7 +58,9 @@ export function Gallery({
   /** Mount only the selected image, through the caller's admitted media reader. */
   renderImage: (entry: Extract<GalleryEntry, { kind: 'image' }>, inspection?: GalleryInspection) => ReactNode;
 }) {
-  const [selected, setSelected] = useState<string>();
+  const [local, setLocal] = useState<string>();
+  const selected = options.selection ? options.selection.id : local;
+  const setSelected = options.selection?.onChange ?? setLocal;
   const [expanded, setExpanded] = useState(false);
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -79,7 +83,10 @@ export function Gallery({
   const numbered = navigation === 'numbered';
   const staged = navigation === 'filmstrip' || navigation === 'carousel';
   const count = entries.length;
-  const onSelect = (next: number) => setSelected(entries[next]?.id);
+  const onSelect = (next: number) => {
+    const item = entries[next];
+    if (item) setSelected(item.id);
+  };
   const position = { count, index, onSelect };
   const labels = { ...messages, label: entry.title };
   const inspection = options.closeInspector ? { ...position, panel: open ? panel : null } : undefined;
@@ -244,7 +251,7 @@ export function Gallery({
             type="button"
             aria-label={messages.previous}
             aria-disabled={index === 0}
-            onClick={() => index > 0 && setSelected(entries[index - 1]?.id)}
+            onClick={() => index > 0 && onSelect(index - 1)}
           >
             <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
           </MediaButton>
@@ -252,7 +259,7 @@ export function Gallery({
             type="button"
             aria-label={messages.next}
             aria-disabled={index === entries.length - 1}
-            onClick={() => index < entries.length - 1 && setSelected(entries[index + 1]?.id)}
+            onClick={() => index < entries.length - 1 && onSelect(index + 1)}
           >
             <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
           </MediaButton>
@@ -277,13 +284,18 @@ export function Gallery({
           className={cn(
             'grid min-w-0 gap-4',
             numbered ? 'mx-auto max-w-3xl' : 'md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)]',
+            options.entryAction && 'md:grid-rows-[auto_1fr]',
           )}
         >
           {!numbered && controls}
           <div
             aria-labelledby={headingId}
             role="group"
-            className={cn('min-w-0 space-y-2', !numbered && 'md:col-start-1 md:row-start-1')}
+            className={cn(
+              'min-w-0 space-y-2',
+              !numbered && 'md:col-start-1 md:row-start-1',
+              options.entryAction && 'md:row-end-3',
+            )}
           >
             <h2 id={headingId} lang={entry.lang} aria-live="polite" className="font-medium [overflow-wrap:anywhere]">
               {entry.title}
@@ -292,6 +304,7 @@ export function Gallery({
             {expandVideo}
           </div>
           {numbered && controls}
+          {options.entryAction}
         </section>
       )}
       {open && options.closeInspector && (

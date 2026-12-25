@@ -65,8 +65,15 @@ export function SubjectCatalogueDetail({
   if (!body || !definitions || !digest) return unavailable();
   const { subject } = body;
   if (view === 'gallery') {
+    const fragment = currentHref?.split('#')[1];
+    const galleryHref =
+      !realm && !page.requestedRealm && !page.requestedBoard
+        ? subjectViewHref({ id: subject.id, label: subjectPageTitle(page, locale) }, locale, view)
+        : undefined;
     return (
       <SubjectGalleryTab
+        target={fragment?.startsWith('media-') ? fragment.slice(6) : undefined}
+        galleryHref={galleryHref}
         subject={subject}
         definitions={definitions}
         locale={locale}

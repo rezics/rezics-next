@@ -332,6 +332,17 @@ On Back, restore the exact surviving link in the original history entry. A priva
 same viewer and current admission. Keep the earlier directory opener and let a focus move or scroll during
 loading take priority.
 
+## Follow a gallery link
+
+Opening Gallery from a game filmstrip, screen work or asset preview carries the selected statement in
+`#media-{statementId}`. Copy link in a public Gallery uses the localized Subject gallery path and that
+fragment alone. The link identifies the current statement, not a fixed snapshot of the image or video.
+Keep provider URLs, return paths, disclosure choices and playback state out of it.
+
+Resolve the selection inside the recipient’s admitted gallery after filtering and deduplication.
+If the statement is absent, explain that the item is unavailable and let the reader choose another.
+Never substitute another entry silently. The recipient controls artwork reveal and playback.
+
 ## Discover and reuse a creative asset
 
 An asset, an exact revision, a package, a package release and an in-game element have separate Subject

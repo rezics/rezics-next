@@ -11,6 +11,7 @@ import {
   gameSparse,
   gameSeries,
   gameGallery,
+  gameSubjectMap,
   gameAddon,
   gameAddOns,
   gameRelated,
@@ -88,6 +89,7 @@ function GameShowcase({
   entry = 'work',
   view = 'overview',
   artwork = 'show',
+  media,
 }: {
   state?: GameShowcaseState;
   entry?:
@@ -109,6 +111,7 @@ function GameShowcase({
     | 'file';
   view?: View;
   artwork?: 'show' | 'blur';
+  media?: string;
 }) {
   const locale = getLocale();
 
@@ -160,7 +163,7 @@ function GameShowcase({
         path={
           entry === 'release' && view === 'overview'
             ? subjectUrlForView(address, 'release')
-            : subjectUrlForView(address, view)
+            : subjectUrlForView(address, view) + (media ? '#media-' + media : '')
         }
         audienceFixture={state === 'rich' ? 'game' : undefined}
         ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
@@ -489,6 +492,16 @@ export const Releases: Story = {
   args: { view: 'editions' },
 };
 export const Gallery: Story = { args: { view: 'gallery' } };
+export const SharedScreenshot: Story = {
+  args: {
+    entry: 'visitor',
+    view: 'gallery',
+    media: gameSubjectMap.get(game.id)!.statements['rezics:galleryImage']![2]!.id,
+  },
+};
+export const MissingSharedMedia: Story = {
+  args: { entry: 'visitor', view: 'gallery', media: gameId(99999) },
+};
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
 export const GalleryNavigation: Story = {
   tags: ['!dev', 'interaction'],
