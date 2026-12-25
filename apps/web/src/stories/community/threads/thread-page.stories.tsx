@@ -236,7 +236,16 @@ export const LockedDiscussion: Story = {
   beforeEach: concludeDiscussion,
 };
 export const ReviewCitation: Story = { args: { ...participant, path: threadHref(conversationReview) } };
-export const LongWriting: Story = { args: { ...participant, path: threadHref(conversationLong) } };
+export const LongWriting: Story = {
+  args: { ...participant, path: threadHref(conversationLong) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await mountedReplyEditor(canvas);
+    await expect(canvas.getByRole('button', { name: m.thread_reply_to_post() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.thread_reply_placeholder() })).toBeNull();
+    await expect(canvas.queryByText(m.rw_discussion_no_replies())).toBeNull();
+  },
+};
 export const SparseContinuation: Story = {
   args: {
     ...participant,

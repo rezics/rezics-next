@@ -719,9 +719,13 @@ Use the canonical book link when there is no matching return destination. The po
 details for licence, ancestry, citations, revision history and reading position. Its separate Discussion controls
 entry groups mute, thread saves, unread markers and saved discussions.
 
-Place the reply count and reply action together between the opening and replies, above order, search and
-navigation. Keep them on one line when they fit. Wrap long translations and recovery actions. A selected parent changes the action to Continue
-reply. Guests see the same button here when replies are open. An opening-only window reports no replies on this page.
+Place the reply count above order, search and navigation. When reply rows separate the count from the editor,
+offer **Write a reply** beside the count, or **Continue reply** for a selected parent. Otherwise let the
+reader type directly into the same editor. Keep **Reply** on the opening post for targeting that post.
+Guests need the general reply button whenever replies are open because they have no editor. Wrap long
+translations and recovery actions. Let a confirmed zero count stand alone. A sparse page still explains
+that this page has no replies.
+
 View after sending preserves the list return for ordinary and new-tab navigation. Copy uses the public locator. Name each tool for assistive technology and focus the search field when opened. Keep native reply
 order across cursors. Next and Previous return to the reply region, except when resuming an exact post. Only replies reserve a gutter for the author avatar and a collapsible branch rail.
 Align each reply’s parent excerpt, text and compact actions to its byline. Keep one composer and retain its
