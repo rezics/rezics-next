@@ -21,7 +21,7 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { Alert, AlertTitle, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from '../../../paraglide/messages.js';
-import { ExternalLink } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import { zonePageTitle } from '../../../zones/zone-title';
 import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
@@ -80,6 +80,46 @@ function pageChangeSummary({ saved, draft }: { saved: ZoneConfiguration; draft: 
         ))}
       </div>
     ) : null,
+  );
+}
+
+function NameChanges({ saved, draft, locale }: { saved: ZoneConfiguration; draft: ZoneConfiguration; locale: string }) {
+  const before = zonePrimaryLanguage(saved);
+  const after = zonePrimaryLanguage(draft);
+  const languages = UI_LOCALES.filter((language) => saved.labels[language] !== draft.labels[language]);
+  if (before === after && !languages.length) return null;
+  const display = new Intl.DisplayNames([locale], { type: 'language' });
+  return (
+    <div className="space-y-2 text-sm">
+      <strong>{m.zones_create_names()}</strong>
+      {before !== after && after && (
+        <p>
+          {m.zone_name_language()} · {display.of(after)}
+        </p>
+      )}
+      {languages.map((language) => (
+        <p key={language} className="flex flex-wrap items-center gap-2 wrap-anywhere">
+          <span className="text-muted-foreground">
+            {draft.labels[language]
+              ? display.of(language)
+              : m.zone_name_remove({ language: display.of(language) ?? language })}
+          </span>
+          {saved.labels[language] && (
+            <del>
+              <bdi lang={language}>{saved.labels[language]}</bdi>
+            </del>
+          )}
+          {saved.labels[language] && draft.labels[language] && (
+            <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
+          )}
+          {draft.labels[language] && (
+            <bdi className="font-medium" lang={language}>
+              {draft.labels[language]}
+            </bdi>
+          )}
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -423,10 +463,16 @@ export function ZoneConfigurationEditor({
         aria-controls="zone-preview"
         onClick={(event) => {
           if (!currentDraft()) return;
-          const section = event.currentTarget.closest('section');
+          const section = event.currentTarget.closest('section, [data-zone-naming]');
           previewOrigin.current =
-            lastField.current && section?.contains(lastField.current) ? lastField.current : event.currentTarget;
-          editor.current?.querySelector<HTMLElement>('#zone-preview-heading')?.focus();
+            lastField.current &&
+            (section?.contains(lastField.current) ||
+              event.currentTarget.closest('[aria-labelledby=zone-head-actions-heading]'))
+              ? lastField.current
+              : event.currentTarget;
+          const target = editor.current?.querySelector<HTMLElement>('#zone-preview-heading');
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: 'start' });
         }}
       >
         {m.rwzonehandoff_review()}
@@ -435,6 +481,8 @@ export function ZoneConfigurationEditor({
   }
   if (!session.isCurrent()) return <EditorLoading />;
   const name = saved && pickZoneName(saved.zone, locale);
+  const homeHref =
+    saved && !state.conflict && state.preview?.kind !== 'changed' ? savedReaderHref(saved, '', locale) : undefined;
   const returnToEditor = (
     <Button
       variant="link"
@@ -505,7 +553,11 @@ export function ZoneConfigurationEditor({
       onFocusCapture={(event) => {
         const field = event.target;
         if (field.closest('[aria-controls="zone-preview"], #zone-preview')) return;
-        if (field.closest('[aria-labelledby="zone-pages-heading"], [aria-labelledby="zone-sources-heading"]')) {
+        if (
+          field.closest(
+            '#zone-names, #zone-introductions, [aria-labelledby="zone-pages-heading"], [aria-labelledby="zone-sources-heading"]',
+          )
+        ) {
           lastField.current = field;
           previewOrigin.current = field;
         }
@@ -529,14 +581,15 @@ export function ZoneConfigurationEditor({
                 <span className="sr-only">{m.zone_editor_heading()} </span>
                 <a
                   className="hover:underline underline-offset-4"
-                  href={
-                    state.conflict || state.preview?.kind === 'changed' ? undefined : savedReaderHref(saved, '', locale)
-                  }
+                  href={homeHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title={m.guide_new_tab()}
+                  title={homeHref ? m.guide_new_tab() : undefined}
                 >
                   <bdi lang={name?.lang ?? undefined}>{name?.text || m.zones_owner_unnamed()}</bdi>
+                  {homeHref && (
+                    <ExternalLink className="ms-2 inline size-4 align-middle text-muted-foreground" aria-hidden />
+                  )}
                 </a>
               </PageHeading>
               <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
@@ -559,13 +612,14 @@ export function ZoneConfigurationEditor({
           <PageHeading>{m.zone_editor_heading()}</PageHeading>
         )}
         {draft && saved && (
-          <nav aria-label={m.rwzonespot_on_this_page()} className="flex flex-wrap gap-x-4 border-b">
+          <nav aria-label={m.rwzonespot_on_this_page()} className="flex flex-wrap gap-x-3 border-b">
             {(
               [
                 ['zone-pages-heading', m.zone_editor_pages()],
+                ['zone-names', m.zones_create_names()],
+                ['zone-preview-heading', m.rwzonehandoff_review()],
                 ['zone-sources-heading', m.zone_editor_sources()],
                 ['zone-head-actions-heading', m.zone_editor_changes()],
-                ['zone-preview-heading', m.rwzonehandoff_review()],
               ] as const
             ).map(([id, label]) => (
               <Button
@@ -935,8 +989,7 @@ export function ZoneConfigurationEditor({
               {previewShortcut()}
             </section>
             <div className={cn('min-w-0 space-y-6', !composing && 'xl:border-s xl:border-border xl:ps-6')}>
-              {' '}
-              <div className="flex min-w-0 flex-col gap-5 ">
+              <div data-zone-naming className="flex min-w-0 flex-col gap-4">
                 <ZoneNameFields
                   locale={locale}
                   labels={draft.configuration.labels}
@@ -951,6 +1004,23 @@ export function ZoneConfigurationEditor({
                     if (canEdit()) session.edit({ ...draft, configuration: { ...draft.configuration, ...names } });
                   }}
                 />
+                <div className="flex flex-wrap gap-x-4">
+                  {dirty && (
+                    <Button
+                      variant="link"
+                      className="ui-control px-0"
+                      disabled={disabled}
+                      onClick={() => {
+                        const target = editor.current?.querySelector<HTMLElement>('#zone-head-actions-heading');
+                        target?.focus({ preventScroll: true });
+                        target?.scrollIntoView({ block: 'start' });
+                      }}
+                    >
+                      {m.zone_editor_changes()}
+                    </Button>
+                  )}
+                  {previewShortcut()}
+                </div>
                 <ZoneIntroductionFields
                   locale={UI_LOCALES.find((language) => language === locale) ?? 'en'}
                   primaryLanguage={zonePrimaryLanguage(draft.configuration) ?? 'en'}
@@ -1086,6 +1156,9 @@ export function ZoneConfigurationEditor({
                 </p>
               ) : null}
               {!state.conflict && pageChanges}
+              {!state.conflict && dirty && (
+                <NameChanges saved={saved.configuration} draft={draft.configuration} locale={locale} />
+              )}
               {loaded.permissions.configure || loaded.permissions.publish ? (
                 <p id="zone-live-note" className="max-w-3xl text-sm text-muted-foreground">
                   {m.zone_editor_live_note()}
@@ -1169,6 +1242,7 @@ export function ZoneConfigurationEditor({
                   >
                     {m.zone_editor_save()}
                   </Button>
+                  {state.notice === 'saved' && !dirty && previewShortcut()}
                 </div>
                 <div
                   role="group"
@@ -1286,6 +1360,7 @@ export function ZoneConfigurationEditor({
             ) : href ? (
               <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-3">
                 <div className="min-w-0 max-w-prose">
+                  {dirty && <p className="max-w-3xl text-sm text-muted-foreground">{m.zone_editor_preview_note()}</p>}
                   <h3>
                     <a
                       className="ui-touch-target inline-flex min-h-11 max-w-full items-center font-semibold wrap-anywhere underline underline-offset-4"
@@ -1295,7 +1370,7 @@ export function ZoneConfigurationEditor({
                       title={m.zone_editor_open()}
                       aria-describedby="zone-reader-note"
                     >
-                      <span>{zonePageTitle(saved.zone, route, locale)}</span>
+                      <bdi lang={route ? undefined : name?.lang}>{zonePageTitle(saved.zone, route, locale)}</bdi>
                       <ExternalLink aria-hidden className="ms-2 size-4 shrink-0" />
                     </a>
                   </h3>
@@ -1322,7 +1397,7 @@ export function ZoneConfigurationEditor({
                 {m.rwzonehandoff_unsaved()}
               </p>
             )}
-            {href && dirty && <p className="max-w-3xl text-sm text-muted-foreground">{m.zone_editor_preview_note()}</p>}
+
             <Button
               className={actionButtonClass}
               variant="outline"

@@ -36,6 +36,7 @@ export function ZoneNameFields({
     onChange({ labels: next, primaryLanguage: language });
   const invalid = (language: string) => errors?.includes(`/configuration/labels/${language}`) ?? false;
   const translations = useRef<HTMLDetailsElement>(null);
+  const translated = UI_LOCALES.filter((language) => language !== primary && Object.hasOwn(labels, language));
   const translationErrors = UI_LOCALES.filter((language) => language !== primary && invalid(language)).join(',');
   useEffect(() => {
     // An invalid translation must be reachable even when its optional section was closed.
@@ -64,6 +65,7 @@ export function ZoneNameFields({
         {m.zones_create_names_help({}, options)}
       </p>
       {!primaryLanguage ? <p className="text-sm text-muted-foreground">{m.zone_name_legacy({}, options)}</p> : null}
+      {descriptions && <p className="text-sm text-muted-foreground">{m.zone_name_fallback({}, options)}</p>}
       <div className="grid min-w-0 items-start gap-4 @min-[21rem]/zone-names:grid-cols-[minmax(9.75rem,1fr)_minmax(0,2fr)]">
         <Field data-invalid={!!descriptions?.['zone-primary-language']}>
           <FieldLabel htmlFor="zone-primary-language">{m.zone_name_language({}, options)}</FieldLabel>
@@ -112,10 +114,17 @@ export function ZoneNameFields({
       </div>
       <details ref={translations} className="min-w-0 space-y-4 border-t border-border pt-4">
         <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center break-words font-medium focus-visible:outline-2 focus-visible:outline-ring">
-          {m.zone_name_translations({}, options)}
+          {descriptions ? m.zone_editor_name_translations({}, options) : m.zone_name_translations({}, options)}
+          {descriptions && translated.length > 0 && (
+            <span className="ms-2 text-sm font-normal text-muted-foreground">
+              {translated.length === 1
+                ? languageName(translated[0]!)
+                : new Intl.NumberFormat(locale).format(translated.length)}
+            </span>
+          )}
         </NativeDisclosureSummary>
-        <p className="text-sm text-muted-foreground">{m.zone_name_fallback({}, options)}</p>
-        {UI_LOCALES.filter((language) => language !== primary && Object.hasOwn(labels, language)).map((language) => (
+        {!descriptions && <p className="text-sm text-muted-foreground">{m.zone_name_fallback({}, options)}</p>}
+        {translated.map((language) => (
           <Field key={language} data-invalid={invalid(language)}>
             <FieldLabel htmlFor={`zone-label-${language}`}>{languageName(language)}</FieldLabel>
             <Input
@@ -189,7 +198,7 @@ export function ZoneNameFields({
         .filter(([id]) => id === 'zone-names' || id === 'zone-primary-language' || id.startsWith('zone-label-'))
         .map(([, value]) => value)
         .join(' ')}
-      className="min-w-0"
+      className="min-w-0 scroll-mt-24"
     >
       {fields}
     </section>
