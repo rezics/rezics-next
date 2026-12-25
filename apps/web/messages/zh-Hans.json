@@ -12404,6 +12404,8 @@
   "report_rate_limited": "请等待 {seconds} 秒后再提交此举报。",
   "report_realm_title": "举报此社区",
   "report_reasons": "你为什么要举报？",
+  "report_retry_stop": "停止重试",
+  "report_retry_stop_hint": "停止后将无法在此重试。已收到的举报不会被撤回。",
   "report_retry_uncertain": "无法确认是否已收到你的举报。请重新完成验证，再次提交同一份举报。",
   "report_spam": "垃圾信息",
   "report_spam_description": "此内容重复发布或涉及广告宣传。",

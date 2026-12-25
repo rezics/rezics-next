@@ -6,7 +6,7 @@ import type {
   ReporterHistoryPage as HistoryPage,
 } from '../../../moderation/reporter-history/model';
 import { ReporterHistoryPage } from '../../../moderation/reporter-history/view';
-import { prepareReportReads, reporterStatusViewports, submittedReport } from './fixtures';
+import { postFiling, prepareReportReads, reporterStatusViewports, submittedReport } from './fixtures';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { PageStory, PatternStory } from '../../page';
@@ -286,4 +286,57 @@ export const KeyboardHistory: Story = {
     await waitFor(() => expect(returnedSelection).toHaveFocus());
     await expect(returnedSelection).toHaveAttribute('data-report-id', reportId);
   },
+};
+
+const similar = ['0192f3a0-6c1e-7b2a-9d4e-0f5163d482b9', postFiling.reportId].map((id, index) =>
+  suppliedRow(id, {
+    target: { kind: 'post', id: index ? postFiling.targetId : targetId },
+    revisionId: index ? postFiling.revisionId : submittedReport.revisionId,
+    reason: 'off_topic',
+    evidence: null,
+    targetSummary: { state: 'unavailable' },
+    outcome: 'actioned',
+    resolvedAt: '2026-10-28T08:00:00.000Z',
+    actions: {
+      open: { method: 'GET', href: `/v1/reports/${id}` },
+      follow: { method: 'GET', href: `/v1/reports/${id}` },
+      target: null,
+    },
+  }),
+);
+
+const prepareSimilar = prepareReportReads((url) => {
+  if (url.pathname === '/v1/reports/me') {
+    return { ...page('ready', similar, url.searchParams.get('reportId')), retry: { cursor: null } };
+  }
+  const entry = similar.find(({ id }) => url.pathname === `/v1/reports/${id}`);
+  if (!entry || url.searchParams.get('view') !== 'reporter') return;
+  const { id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt } = entry;
+  return {
+    report: {
+      id,
+      target,
+      revisionId,
+      reason,
+      evidence,
+      createdAt,
+      outcome,
+      resolvedAt,
+      reporterId: submittedReport.reporterId,
+      targetAvailability: 'unavailable',
+    },
+  };
+});
+
+export const SimilarReports: Story = {
+  name: 'Match a receipt after two posts become unavailable',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={submittedReport.reporterId}
+      credentialMode="session"
+      path="/moderation/reports"
+      prepareFixture={prepareSimilar}
+    />
+  ),
 };

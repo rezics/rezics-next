@@ -12404,6 +12404,8 @@
   "report_rate_limited": "Wait {seconds} seconds before sending this report again.",
   "report_realm_title": "Report this Realm",
   "report_reasons": "Why are you reporting this?",
+  "report_retry_stop": "Stop retrying",
+  "report_retry_stop_hint": "Stopping removes the retry option here. It won’t withdraw a report that arrived.",
   "report_retry_uncertain": "We couldn’t confirm whether your report arrived. Complete verification again to retry the same report.",
   "report_spam": "Spam",
   "report_spam_description": "This content is repetitive or promotional.",

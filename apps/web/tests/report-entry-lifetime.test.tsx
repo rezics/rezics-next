@@ -945,7 +945,7 @@ for (const [result, message] of [
     await settle(0, result);
     const uncertain = result instanceof Error || (!result.ok && result.reason === 'unavailable');
     if (uncertain) {
-      const recovery = host.querySelector<HTMLElement>('[data-slot="report-recovery"]')!;
+      const recovery = window.document.querySelector<HTMLElement>('[data-slot="report-recovery"]')!;
       expect(recovery.textContent).toContain(message());
       expect(recovery.textContent).not.toContain('UNTRUSTED');
       expect(original.data.evidence).toBe('x'.repeat(4096));
@@ -991,7 +991,7 @@ for (const [result, message] of [
       });
       await settle(1, { ok: true, reportId });
       expect(statusLink()).toBeNull();
-      expect(host.querySelector('[data-slot="report-recovery"]')).toBeNull();
+      expect(window.document.querySelector('[data-slot="report-recovery"]')).toBeNull();
       return;
     }
     await settle(1, { ok: true, reportId });

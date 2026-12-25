@@ -12404,6 +12404,8 @@
   "report_rate_limited": "Espera {seconds} segundos antes de volver a enviar esta denuncia.",
   "report_realm_title": "Denunciar esta comunidad",
   "report_reasons": "¿Por qué denuncias este contenido?",
+  "report_retry_stop": "Dejar de reintentar",
+  "report_retry_stop_hint": "Perderás la opción de reintentar aquí. Si la denuncia llegó, no se retirará.",
   "report_retry_uncertain": "No pudimos confirmar la recepción de tu denuncia. Completa la verificación de nuevo para reenviar la misma denuncia.",
   "report_spam": "Spam",
   "report_spam_description": "Este contenido es repetitivo o publicitario.",
