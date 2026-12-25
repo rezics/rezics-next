@@ -32,7 +32,14 @@ async function make(visibility: 'private' | 'public' = 'private') {
 }
 
 async function add(collectionId: string, subjectId: string, note: string) {
-  return (await commands.addMember(owner.actor, collectionId, { subjectId, note }, entryKey())).value;
+  return (
+    await commands.addMember(
+      owner.actor,
+      collectionId,
+      { target: { family: 'subject', id: subjectId }, note },
+      entryKey(),
+    )
+  ).value;
 }
 
 async function history(collectionId: string) {
@@ -191,7 +198,12 @@ test('private history journals actual occurrence edits once and preserves truthf
       client,
       routeOf(collection.id)!,
       collection.id,
-      { id: rolledBackMemberId, subjectId, note: 'rolled back', ordinalKey: 'zzzz-history-rollback' },
+      {
+        id: rolledBackMemberId,
+        target: { family: 'subject', id: subjectId },
+        note: 'rolled back',
+        ordinalKey: 'zzzz-history-rollback',
+      },
       { transactionId: entryKey(), time: new Date().toISOString() },
     );
     await client.query('ROLLBACK');

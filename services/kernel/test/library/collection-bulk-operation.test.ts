@@ -166,7 +166,12 @@ test('filtered preview exhausts native Members pages before status confirmation'
   const subjectId = await f.createSubject('game');
   await f.commands.putEntry(owner.actor, subjectId, { state: 'planned' }, key());
   for (let n = 0; n < 101; n++)
-    await collections.addMember(owner.actor, source.id, { subjectId, note: `occurrence-${n}` }, key());
+    await collections.addMember(
+      owner.actor,
+      source.id,
+      { target: { family: 'subject', id: subjectId }, note: `occurrence-${n}` },
+      key(),
+    );
 
   const response = await f.send(owner.bearer, 'POST', '/v1/libraryOperations', {
     action: 'set_status',
@@ -348,7 +353,12 @@ test('filtered review pages never narrow the captured set; exact start replay ke
   const captured: Awaited<ReturnType<typeof entry>>[] = [];
   for (let n = 0; n < 25; n++) {
     const value = await entry(owner.actor);
-    await collections.addMember(owner.actor, source.id, { subjectId: value.subjectId, note: `captured-${n}` }, key());
+    await collections.addMember(
+      owner.actor,
+      source.id,
+      { target: { family: 'subject', id: value.subjectId }, note: `captured-${n}` },
+      key(),
+    );
     captured.push(value);
   }
   const excluded = await entry(owner.actor);
@@ -358,7 +368,12 @@ test('filtered review pages never narrow the captured set; exact start replay ke
     { state: 'paused', revision: excluded.revision, incarnationId: excluded.incarnationId! },
     key(),
   );
-  await collections.addMember(owner.actor, source.id, { subjectId: excluded.subjectId, note: 'filtered out' }, key());
+  await collections.addMember(
+    owner.actor,
+    source.id,
+    { target: { family: 'subject', id: excluded.subjectId }, note: 'filtered out' },
+    key(),
+  );
   const created = await f.send(owner.bearer, 'POST', '/v1/libraryOperations', {
     action: 'set_status',
     state: 'completed',
@@ -378,7 +393,12 @@ test('filtered review pages never narrow the captured set; exact start replay ke
   expect((await replacementVisit.json()).operation.counts.targets).toBe(25);
 
   const addedLater = await entry(owner.actor);
-  await collections.addMember(owner.actor, source.id, { subjectId: addedLater.subjectId, note: 'after review' }, key());
+  await collections.addMember(
+    owner.actor,
+    source.id,
+    { target: { family: 'subject', id: addedLater.subjectId }, note: 'after review' },
+    key(),
+  );
   const stale = captured[7]!;
   await f.commands.putEntry(
     owner.actor,
@@ -434,7 +454,7 @@ test('filtered review pages never narrow the captured set; exact start replay ke
   await collections.addMember(
     owner.actor,
     source.id,
-    { subjectId: afterCapture.subjectId, note: 'after captured cancel' },
+    { target: { family: 'subject', id: afterCapture.subjectId }, note: 'after captured cancel' },
     key(),
   );
   await bulk.cancel(owner.actor, cancelled.value.operation.id, key());

@@ -26,29 +26,41 @@ test('selected duplicate occurrence moves across same-curator Collections with i
   const source = await make('Source'),
     destination = await make('Destination');
   const subjectId = await f.createSubject('game');
-  const add = async (note: string) => {
-    const r = await f.send(
-      owner.bearer,
-      'POST',
-      `/v1/collections/${source.id}/members`,
-      { subjectId, note },
-      entryKey(),
-    );
+  const add = async (note: string, target = { family: 'subject', id: subjectId }) => {
+    const r = await f.send(owner.bearer, 'POST', `/v1/collections/${source.id}/members`, { target, note }, entryKey());
     expect(r.status).toBe(201);
     return (await r.json()).member;
   };
   const first = await add('move exact occurrence'),
     sibling = await add('leave duplicate');
+  const nested = await make('Nested');
+  const nestedTarget = { family: 'collection', id: nested.id };
+  const mixed = await add('move nested list', nestedTarget);
+  const self = await add('cannot move into itself', { family: 'collection', id: destination.id });
   const read = await f.send(owner.bearer, 'GET', `/v1/collections/${source.id}`);
   expect(read.status).toBe(200);
   const revision = (await read.json()).collection.revision;
+  const rejected = await f.send(
+    owner.bearer,
+    'POST',
+    `/v1/collections/${source.id}/members:move`,
+    {
+      revision,
+      memberIds: [first.id, self.id],
+      destinationCollectionId: destination.id,
+      destinationRevision: destination.revision,
+      after: null,
+    },
+    entryKey(),
+  );
+  expect(rejected.status).toBe(400);
   const moved = await f.send(
     owner.bearer,
     'POST',
     `/v1/collections/${source.id}/members:move`,
     {
       revision,
-      memberIds: [first.id],
+      memberIds: [mixed.id, first.id],
       destinationCollectionId: destination.id,
       destinationRevision: destination.revision,
       after: null,
@@ -58,12 +70,25 @@ test('selected duplicate occurrence moves across same-curator Collections with i
   expect(moved.status).toBe(200);
   const result = await moved.json();
   expect(result.members[0]).toMatchObject({ id: first.id, subjectId, note: first.note, addedAt: first.addedAt });
+  expect(result.members[1]).toMatchObject({ id: mixed.id, target: nestedTarget, subjectId: null, note: mixed.note });
+  const history = await f.pool.query(
+    `SELECT change_kind, target_family, target_id FROM library.collection_structure_history
+      WHERE route=$1 AND member_id=$2 ORDER BY change_kind`,
+    [routeOf(source.id), mixed.id],
+  );
+  expect(history.rows).toEqual(
+    ['added', 'transferred_in', 'transferred_out'].map((change_kind) => ({
+      change_kind,
+      target_family: 'collection',
+      target_id: nested.id,
+    })),
+  );
   const from = await f.send(owner.bearer, 'GET', `/v1/collections/${source.id}/members`),
     to = await f.send(owner.bearer, 'GET', `/v1/collections/${destination.id}/members`);
   expect(from.status).toBe(200);
   expect(to.status).toBe(200);
-  expect((await from.json()).members.map((m: { id: string }) => m.id)).toEqual([sibling.id]);
-  expect((await to.json()).members.map((m: { id: string }) => m.id)).toEqual([first.id]);
+  expect((await from.json()).members.map((m: { id: string }) => m.id)).toEqual([sibling.id, self.id]);
+  expect((await to.json()).members.map((m: { id: string }) => m.id)).toEqual([first.id, mixed.id]);
 }, 120000);
 
 // A routed transfer never degrades to independent copy/remove commands.
@@ -88,7 +113,7 @@ test('cross-curator move reports unsupported without changing the selected sourc
     owner.bearer,
     'POST',
     `/v1/collections/${source.id}/members`,
-    { subjectId, note: 'Retain me' },
+    { target: { family: 'subject', id: subjectId }, note: 'Retain me' },
     entryKey(),
   );
   expect(added.status).toBe(201);

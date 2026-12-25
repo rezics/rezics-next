@@ -1,3 +1,4 @@
+import { isCollectionTarget } from '@rezics/operations/resource';
 import type { PoolClient } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import { partitionOf, routeOf, ROUTES } from '../route/route.ts';
@@ -166,8 +167,22 @@ export async function pageBulkOutcomes(
       throw new TypeError('Invalid or unordered outcome ordinal');
     previous = BigInt(row.ordinal);
   }
+  function outcomeTarget(row: OutcomeRow): OutcomeView['target'] {
+    if (row.memberId === null && row.subjectId !== null) return { family: 'subject', id: row.subjectId };
+    const target = row.target as ImmutableTarget;
+    if (
+      target.kind !== 'occurrence' ||
+      !isCollectionTarget(target.resource) ||
+      target.memberId !== row.memberId ||
+      target.collectionId !== row.collectionId ||
+      (target.resource.family === 'subject' ? target.resource.id : null) !== row.subjectId
+    )
+      throw new TypeError('Invalid occurrence outcome');
+    return { family: target.resource.family, id: target.resource.id };
+  }
   const outcomes = rows.slice(0, limit).map((row): OutcomeView => ({
     ordinal: row.ordinal,
+    target: outcomeTarget(row),
     subjectId: row.subjectId,
     memberId: row.memberId,
     state: row.state as TargetState,

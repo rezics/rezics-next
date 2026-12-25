@@ -122,9 +122,9 @@ const NOTE_LIMIT = 1_000;
 const RECEIPT_KEY_CANDIDATES = 5;
 const STRUCTURE_HISTORY_RETAINED = 1_000;
 const STRUCTURE_HISTORY_OPERATIONS = 32;
-/** Existing native resolveSubject ceiling; add pays it once, move does not. */
-function subjectDisclosure() {
-  return memoizedValue(subjectDisclosure, () =>
+/** Single resource disclosure budget for member admission. */
+function targetDisclosure() {
+  return memoizedValue(targetDisclosure, () =>
     dimensions({
       candidateKeys: 1,
       nativeRows: 8_192,
@@ -605,12 +605,14 @@ function continuationRequest() {
 
 const jsonSize = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 const uuid = '0'.repeat(uuidBytes);
+const widestTarget = { family: 'conversation', id: uuid };
 const timestamp = '\0'.repeat(64);
 function memberResult() {
   return memoizedValue(memberResult, () => ({
     collectionId: uuid,
     id: uuid,
     subjectId: uuid,
+    target: widestTarget,
     note: '\0'.repeat(NOTE_LIMIT),
     ordinalKey: '\0'.repeat(ordinalBytes()),
     addedAt: timestamp,
@@ -625,12 +627,12 @@ function revisionedMemberBytes() {
 const memberEventBytes = jsonSize({
   type: 'com.rezics.library.collection.member.changed.v1',
   subject: uuid,
-  data: { collectionId: uuid, memberId: uuid, subjectId: uuid },
+  data: { collectionId: uuid, memberId: uuid, target: widestTarget },
   id: uuid,
 });
 const httpAddBytes = jsonSize({
   collectionId: uuid,
-  subjectId: uuid,
+  target: widestTarget,
   note: '\0'.repeat(NOTE_LIMIT),
   after: uuid,
   position: 'after',
@@ -788,8 +790,16 @@ function structureAppend() {
         { nativeRows: 2, nativePoints: 1 },
       ),
       query(
-        'INSERT INTO library.collection_structure_history (route, collection_id, change_no, transaction_id, change_kind, member_id, subject_id, member_revision, before_state, after_state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-        bindParent + uuidBytes + bigintBytes + uuidBytes + 16 + 2 * uuidBytes + bigintBytes + 2 * 32_768,
+        'INSERT INTO library.collection_structure_history (route, collection_id, change_no, transaction_id, change_kind, member_id, target_family, target_id, member_revision, before_state, after_state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+        bindParent +
+          uuidBytes +
+          bigintBytes +
+          uuidBytes +
+          16 +
+          2 * uuidBytes +
+          widestTarget.family.length +
+          bigintBytes +
+          2 * 32_768,
         0,
         { nativeRows: 1, nativePoints: 1 },
       ),
@@ -823,7 +833,7 @@ function insertMemberCost() {
   return memoizedValue(insertMemberCost, () =>
     query(
       memberInsert.sql,
-      routeBytes + 3 * uuidBytes + NOTE_LIMIT * 6 + ordinalBytes() + 29 + uuidBytes,
+      routeBytes + 3 * uuidBytes + widestTarget.family.length + NOTE_LIMIT * 6 + ordinalBytes() + 29 + uuidBytes,
       memberResultBytes(),
       { nativeRows: 3, nativePoints: 2, witnessKeys: 1 },
     ),
@@ -1024,7 +1034,7 @@ function addSuccessDirect() {
   return memoizedValue(addSuccessDirect, () =>
     sumBounds(
       actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, revisionedMemberBytes(), memberEventBytes, true),
-      subjectDisclosure(),
+      targetDisclosure(),
       addPlacementDirect(),
       addInsert(),
       collectionRow(),
@@ -1035,7 +1045,7 @@ function addSuccessRespace() {
   return memoizedValue(addSuccessRespace, () =>
     sumBounds(
       actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, revisionedMemberBytes(), memberEventBytes, true),
-      subjectDisclosure(),
+      targetDisclosure(),
       addPlacementWindow(),
       addRespace(ORDER_WINDOW_SIZE - 2),
       addInsert(),
@@ -1051,7 +1061,7 @@ function addFailed() {
       actorControls(),
       currentAuthorization(true),
       receiptLookup(revisionedMemberBytes()),
-      subjectDisclosure(),
+      targetDisclosure(),
       addPlacementFailed(),
       rollbackControl(),
       commandHistoryAbsence(COLLECTION_ORDER_COMMAND_KINDS.add),

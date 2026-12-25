@@ -198,7 +198,12 @@ test('captured add appends once with its event; replay is stable while explicit 
   const collection = await collections.createCollection(owner, { title: 'Bulk add', visibility: 'private' }, key());
   const existing = await makeSubject('Existing');
   const subject = await makeSubject('Captured');
-  const first = await collections.addMember(owner, collection.value.id, { subjectId: existing }, key());
+  const first = await collections.addMember(
+    owner,
+    collection.value.id,
+    { target: { family: 'subject', id: existing } },
+    key(),
+  );
   const prepared = await bulkCommand(collection.value.id, subject, { kind: 'absent', slotGeneration: '0' });
   const added = await executeCollectionAddTarget(prepared.dependencies, prepared.command);
   expect(added.kind).toBe('terminal');
@@ -219,7 +224,12 @@ test('captured add appends once with its event; replay is stable while explicit 
   const represented = await bulkCommand(collection.value.id, subject, { kind: 'absent', slotGeneration: '0' });
   const skipped = await executeCollectionAddTarget(represented.dependencies, represented.command);
   expect(skipped).toMatchObject({ kind: 'terminal', evidence: { outcome: 'no_effect', resultingMemberId: null } });
-  const explicit = await collections.addMember(owner, collection.value.id, { subjectId: subject }, key());
+  const explicit = await collections.addMember(
+    owner,
+    collection.value.id,
+    { target: { family: 'subject', id: subject } },
+    key(),
+  );
   expect((await members(collection.value.id)).map(({ subjectId }) => subjectId)).toEqual([existing, subject, subject]);
   expect(explicit.value.id).not.toBe(added.evidence.resultingMemberId);
 });

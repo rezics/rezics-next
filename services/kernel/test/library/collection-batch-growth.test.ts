@@ -99,6 +99,7 @@ for (const size of [1, 100])
         const expected = selected.find((member) => member.id === removed.memberId)!;
         expect((await restored.json()).member).toEqual({
           id: expected.id,
+          target: expected.target,
           subjectId: expected.subjectId,
           note: expected.note,
           addedAt: expected.addedAt,
@@ -142,7 +143,7 @@ for (const size of [1, 100])
       expect(moved.status, await moved.clone().text()).toBe(200);
       const result = await moved.json();
       expect(result.members).toEqual(
-        selected.map(({ id, subjectId, note, addedAt }) => ({ id, subjectId, note, addedAt })),
+        selected.map(({ id, target, subjectId, note, addedAt }) => ({ id, target, subjectId, note, addedAt })),
       );
       expect(result.source.revision).toBe(p.source.revision + 1);
       expect(result.destination.revision).toBe(p.destination.revision + 1);
@@ -652,7 +653,7 @@ for (const hidden of ['original', 'terminal'] as const)
     const a = await f.createSubject('game'),
       b = await f.createSubject('game');
     const member = await f.add(source.id, a > b ? a : b, 'redirected original occurrence');
-    const live = await f.add(source.id, member.subjectId, 'live redirected original');
+    const live = await f.add(source.id, member.target.id, 'live redirected original');
     const merged = await f.merge(a, b);
     expect(member.subjectId).toBe(merged.redirected);
     const current = await f.current(source.id);

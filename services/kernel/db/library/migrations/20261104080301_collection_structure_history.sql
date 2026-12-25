@@ -20,7 +20,8 @@ CREATE TABLE library.collection_structure_history (
   transaction_id uuid NOT NULL,
   change_kind text NOT NULL,
   member_id uuid NOT NULL,
-  subject_id uuid NOT NULL,
+  target_family text NOT NULL,
+  target_id uuid NOT NULL,
   member_revision bigint NOT NULL,
   before_state jsonb,
   after_state jsonb,
@@ -53,7 +54,8 @@ CREATE FUNCTION library.record_collection_structure_change(
   p_transaction_id uuid,
   p_change_kind text,
   p_member_id uuid,
-  p_subject_id uuid,
+  p_target_family text,
+  p_target_id uuid,
   p_member_revision bigint,
   p_before_state jsonb,
   p_after_state jsonb
@@ -74,10 +76,10 @@ BEGIN
   RETURNING next_change_no INTO v_change_no;
 
   INSERT INTO library.collection_structure_history
-    (route, collection_id, change_no, transaction_id, change_kind, member_id, subject_id,
+    (route, collection_id, change_no, transaction_id, change_kind, member_id, target_family, target_id,
      member_revision, before_state, after_state)
   VALUES
-    (p_route, p_collection_id, v_change_no, p_transaction_id, p_change_kind, p_member_id, p_subject_id,
+    (p_route, p_collection_id, v_change_no, p_transaction_id, p_change_kind, p_member_id, p_target_family, p_target_id,
      p_member_revision, p_before_state, p_after_state);
 
   DELETE FROM library.collection_structure_history
@@ -181,7 +183,6 @@ CREATE FUNCTION library.collection_structure_member_state(
   p_route integer,
   p_collection_id uuid,
   p_member_id uuid,
-  p_subject_id uuid,
   p_member_revision bigint,
   p_note text,
   p_added_at timestamptz,
@@ -248,7 +249,7 @@ BEGIN
   IF NOT COALESCE(v_curated, false) THEN RETURN NEW; END IF;
 
   v_before := library.collection_structure_member_state(
-    OLD.route, OLD.collection_id, OLD.member_id, OLD.subject_id, OLD.member_revision, OLD.note,
+    OLD.route, OLD.collection_id, OLD.member_id, OLD.member_revision, OLD.note,
     OLD.added_at, OLD.deletion_id, OLD.deleted_at, OLD.ordinal_key, OLD.deleted_ordinal_key,
     OLD.deletion_id IS NULL
   );
@@ -298,11 +299,11 @@ BEGIN
     IF NOT COALESCE(v_curated, false) THEN RETURN NEW; END IF;
     v_kind := 'added';
     v_after := library.collection_structure_member_state(
-      NEW.route, NEW.collection_id, NEW.member_id, NEW.subject_id, NEW.member_revision, NEW.note,
+      NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
       NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key, true
     );
     PERFORM library.record_collection_structure_change(
-      NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.subject_id,
+      NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.target_family, NEW.target_id,
       NEW.member_revision, NULL, v_after
     );
     RETURN NEW;
@@ -324,7 +325,7 @@ BEGIN
         'placement', v_before->'placement'
       );
       PERFORM library.record_collection_structure_change(
-        OLD.route, OLD.collection_id, NEW.transaction_id, 'transferred_out', OLD.member_id, OLD.subject_id,
+        OLD.route, OLD.collection_id, NEW.transaction_id, 'transferred_out', OLD.member_id, OLD.target_family, OLD.target_id,
         NEW.member_revision, v_before, v_after
       );
     END IF;
@@ -335,11 +336,11 @@ BEGIN
      WHERE collection.route = NEW.route AND collection.collection_id = NEW.collection_id;
     IF COALESCE(v_curated, false) AND NEW.deletion_id IS NULL THEN
       v_after := library.collection_structure_member_state(
-        NEW.route, NEW.collection_id, NEW.member_id, NEW.subject_id, NEW.member_revision, NEW.note,
+        NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
         NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key, true
       );
       PERFORM library.record_collection_structure_change(
-        NEW.route, NEW.collection_id, NEW.transaction_id, 'transferred_in', NEW.member_id, NEW.subject_id,
+        NEW.route, NEW.collection_id, NEW.transaction_id, 'transferred_in', NEW.member_id, NEW.target_family, NEW.target_id,
         NEW.member_revision, NULL, v_after
       );
     END IF;
@@ -368,12 +369,12 @@ BEGIN
 
   IF v_before IS NULL THEN RAISE EXCEPTION 'Collection structure prior state was not captured'; END IF;
   v_after := library.collection_structure_member_state(
-    NEW.route, NEW.collection_id, NEW.member_id, NEW.subject_id, NEW.member_revision, NEW.note,
+    NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
     NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key,
     NEW.deletion_id IS NULL OR v_kind = 'deleted'
   );
   PERFORM library.record_collection_structure_change(
-    NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.subject_id,
+    NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.target_family, NEW.target_id,
     NEW.member_revision, v_before, v_after
   );
   RETURN NEW;
@@ -449,13 +450,13 @@ DROP TRIGGER collection_member_structure_history ON library.collection_member;
 DROP TRIGGER collection_member_structure_history_before ON library.collection_member;
 DROP FUNCTION library.capture_collection_structure_change();
 DROP FUNCTION library.capture_collection_structure_before_change();
-DROP FUNCTION library.collection_structure_member_state(integer, uuid, uuid, uuid, bigint, text, timestamptz, uuid, timestamptz, text, text, boolean);
+DROP FUNCTION library.collection_structure_member_state(integer, uuid, uuid, bigint, text, timestamptz, uuid, timestamptz, text, text, boolean);
 DROP FUNCTION library.collection_structure_position(integer, uuid, uuid, text);
 DROP TRIGGER collection_structure_history_curator_cleanup ON library.collection;
 DROP FUNCTION library.erase_collection_structure_history_on_curator_change();
 DROP TRIGGER collection_structure_history_initialize ON library.collection;
 DROP FUNCTION library.initialize_collection_structure_history();
-DROP FUNCTION library.record_collection_structure_change(integer, uuid, uuid, text, uuid, uuid, bigint, jsonb, jsonb);
+DROP FUNCTION library.record_collection_structure_change(integer, uuid, uuid, text, uuid, text, uuid, bigint, jsonb, jsonb);
 DROP TABLE library.collection_structure_pending_change;
 DROP TABLE library.collection_structure_history;
 DROP TABLE library.collection_structure_history_head;

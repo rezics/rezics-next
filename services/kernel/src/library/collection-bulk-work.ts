@@ -1,3 +1,4 @@
+import type { ResourceReader } from '../resource/reader.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
@@ -44,6 +45,7 @@ import {
 import { workStepDeadline } from './collection-command-work.ts';
 
 type Dependencies = {
+  readResources?: ResourceReader;
   pool: Pool;
   access: Access;
   clock: KernelClock;
@@ -472,12 +474,19 @@ export async function expireCollectionBulkPage(
 /** Existing Library WorkModule and Core outbox only; no process or queue is started here. */
 export async function registerCollectionBulkWork(context: WorkContext) {
   const { pool, client, clock } = context;
-  const dependencies = (): Dependencies => ({
-    pool,
-    clock,
-    tokens: readMembershipWorkConfig(context.env).referenceKeys,
-    ...context.getAuthorization(),
-  });
+  const { createNativeResourceReader } = await import('../resource/native.ts');
+  const dependencies = (): Dependencies => {
+    const { referenceKeys: tokens, routeKey } = readMembershipWorkConfig(context.env);
+    const { access, readConsent } = context.getAuthorization();
+    return {
+      pool,
+      clock,
+      tokens,
+      access,
+      readConsent,
+      readResources: createNativeResourceReader({ pool, access, clock, tokens, routeKey }),
+    };
+  };
   const page = DBOS.registerStep((input: CollectionBulkInput) => runCollectionBulkPage(dependencies(), input), {
     name: 'library.collectionBulk.page',
     ...COMMAND_STEP_RETRIES,

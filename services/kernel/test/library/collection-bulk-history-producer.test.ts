@@ -205,7 +205,12 @@ test('remote add and remove receipts retain verified actor and curator roles wit
   ).value;
   await f.grant(collection.id, actor.accountId);
   const subjectId = await f.createSubject('game');
-  await f.commands.addMember(curator.actor, collection.id, { subjectId }, entryKey());
+  await f.commands.addMember(
+    curator.actor,
+    collection.id,
+    { target: { family: 'subject', id: subjectId } },
+    entryKey(),
+  );
   const route = routeOf(actor.accountId)!;
   const counter = await f.pool.query<{ seq: string | null }>(
     'SELECT seq::text AS seq FROM library.owner_write_counter WHERE route=$1 AND account_id=$2',
@@ -254,6 +259,7 @@ test('remote add and remove receipts retain verified actor and curator roles wit
         collectionId: collection.id,
         memberId: member.memberId,
         subjectId,
+        resource: { family: 'subject', id: subjectId },
         expected: {
           memberRevision: member.revision,
           transactionId: member.transactionId,
@@ -343,7 +349,12 @@ test('source erasure after capture prevents remote add and removal receipts and 
 
   const addSubjectId = await f.createSubject('game', 'Late bulk add');
   const removeSubjectId = await f.createSubject('game', 'Late bulk removal');
-  await f.commands.addMember(curator.actor, collection.id, { subjectId: removeSubjectId }, entryKey());
+  await f.commands.addMember(
+    curator.actor,
+    collection.id,
+    { target: { family: 'subject', id: removeSubjectId } },
+    entryKey(),
+  );
   const member = (
     await f.pool.query<{ memberId: string; revision: string; transactionId: string; addedAt: string }>(
       `SELECT member_id AS "memberId",member_revision::text AS revision,
@@ -387,6 +398,7 @@ test('source erasure after capture prevents remote add and removal receipts and 
         collectionId: collection.id,
         memberId: member.memberId,
         subjectId: removeSubjectId,
+        resource: { family: 'subject', id: removeSubjectId },
         expected: {
           memberRevision: member.revision,
           transactionId: member.transactionId,

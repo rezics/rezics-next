@@ -1,13 +1,14 @@
-import type { Pool } from 'pg';
-import type { KernelClock } from '../clock.ts';
 import type { AuthoritativeTime, CommandEvent, CommandOutcome, CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { Access, Actor } from '../request/access.ts';
+import type { Actor } from '../request/access.ts';
 import { newId, routeOf } from '../route/route.ts';
 import type { Collection, CollectionMember } from './collection-model.ts';
 import { deleteMembers, readCollection, readMember } from './collection-store.ts';
 import { planCollectionPlacement } from './collection-order-placement.ts';
-import { readableSubjects } from './subject-anchor.ts';
+import type { CollectionTarget } from '@rezics/operations/resource';
+import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
+import { deadlineFor } from '../request/deadline.ts';
+import { memberTarget, readableMemberTargets, sameMemberTarget, type MemberDependencies } from './member-target.ts';
 import lockParents from './collection-batch-lock.sql';
 import selectedMembers from './collection-batch-selected.sql';
 import prepareMembers from './collection-batch-prepare.sql';
@@ -60,7 +61,7 @@ function event(collectionId: string, member: CollectionMember): CommandEvent {
   return {
     type: 'com.rezics.library.collection.member.changed.v1',
     subject: collectionId,
-    data: { collectionId, memberId: member.id, subjectId: member.subjectId },
+    data: { collectionId, memberId: member.id, target: member.target },
   };
 }
 async function parent(tx: CommandTransaction, route: number, id: string): Promise<Collection> {
@@ -73,7 +74,13 @@ async function selected(tx: CommandTransaction, route: number, collectionId: str
   if (rows.length !== ids.length) missing();
   return rows.map((row) => {
     if (row.addedAt === null || row.ordinalKey === null) missing();
-    return { ...row, addedAt: new Date(row.addedAt).toISOString(), ordinalKey: row.ordinalKey };
+    const { targetFamily, targetId, ...member } = row;
+    return {
+      ...member,
+      target: memberTarget({ targetFamily, targetId }),
+      addedAt: new Date(row.addedAt).toISOString(),
+      ordinalKey: row.ordinalKey,
+    };
   });
 }
 async function lock(tx: CommandTransaction, route: number, ids: string[]) {
@@ -83,11 +90,17 @@ async function lock(tx: CommandTransaction, route: number, ids: string[]) {
   return rows;
 }
 
-export function createCollectionBatchCommands(
-  deps: { pool: Pool; access: Access; clock?: KernelClock },
-  mutate: CollectionMutator,
-) {
+export function createCollectionBatchCommands(deps: MemberDependencies, mutate: CollectionMutator) {
   return { batchRemoveMembers, transferMembers };
+
+  async function checkTargets(actor: Actor, targets: CollectionTarget[]) {
+    const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
+    for (let offset = 0; offset < targets.length; offset += 100) {
+      const page = targets.slice(offset, offset + 100);
+      const readable = await readableMemberTargets(deps, actor, page, deadline);
+      if (readable.length !== page.length || !readable.every(Boolean)) missing();
+    }
+  }
 
   async function batchRemoveMembers(actor: Actor, collectionId: string, input: Selection, key: string) {
     const ids = selection(input);
@@ -124,15 +137,14 @@ export function createCollectionBatchCommands(
         };
       },
       undefined,
-      async (time) => {
+      async () => {
         const members = await removalMembers.run(deps.pool, {
           route: routeOf(collectionId)!,
           collection_id: collectionId,
           ids,
         });
         if (members.length !== ids.length) missing();
-        const originals = [...new Set(members.map((member) => member.subjectId))];
-        if ((await readableSubjects(deps, actor, originals, time)).length !== originals.length) missing();
+        await checkTargets(actor, members.map(memberTarget));
       },
     );
   }
@@ -146,8 +158,8 @@ export function createCollectionBatchCommands(
       throw new ProblemError('collection_move_unsupported');
     if (input.after !== null && (typeof input.after !== 'string' || routeOf(input.after) === null)) invalid();
     const destinationId = input.destinationCollectionId;
-    let prepared = new Map<string, string>();
-    let preparedAfter: string | null = null;
+    let prepared = new Map<string, CollectionTarget>();
+    let preparedAfter: CollectionTarget | null = null;
     return mutate(
       actor,
       collectionId,
@@ -163,10 +175,10 @@ export function createCollectionBatchCommands(
           throw new ProblemError('collection_move_unsupported');
         if (source.revision !== input.revision || destination.revision !== input.destinationRevision) conflict();
         const members = await selected(tx, route, collectionId, ids);
-        if (members.some((member) => prepared.get(member.id) !== member.subjectId)) missing();
+        if (members.some((member) => !sameMemberTarget(prepared.get(member.id) ?? null, member.target))) missing();
         if (input.after !== null) {
           const anchor = await readMember(tx, route, destinationId, input.after);
-          if (!anchor || preparedAfter !== anchor.subjectId) missing();
+          if (!anchor || !sameMemberTarget(preparedAfter, anchor.target)) missing();
         }
         if (destination.memberCount + ids.length > 5_000) throw new ProblemError('collection_full');
         const plan = await planCollectionPlacement(
@@ -231,8 +243,8 @@ export function createCollectionBatchCommands(
         };
       },
       destinationId,
-      async (time) => {
-        // Read only the addressed current rows, release the owning connection, then visit subject homes.
+      async () => {
+        // Read only the addressed current rows, release the owning connection, then visit resource homes.
         // Replay still rechecks disclosure for occurrences now in the destination before exposing its receipt.
         const current = await prepareMembers.run(deps.pool, {
           route: routeOf(collectionId)!,
@@ -243,16 +255,12 @@ export function createCollectionBatchCommands(
         const anchor =
           input.after === null ? null : await readMember(deps.pool, routeOf(collectionId)!, destinationId, input.after);
         if (current.length !== ids.length || (input.after !== null && !anchor)) missing();
-        const originals = [
-          ...new Set([...current.map((member) => member.subjectId), ...(anchor ? [anchor.subjectId] : [])]),
-        ];
-        const readable = new Set<string>();
-        for (let index = 0; index < originals.length; index += 100)
-          for (const id of await readableSubjects(deps, actor, originals.slice(index, index + 100), time))
-            readable.add(id);
-        if (originals.some((id) => !readable.has(id))) missing();
-        prepared = new Map(current.map((member) => [member.id, member.subjectId]));
-        preparedAfter = anchor?.subjectId ?? null;
+        prepared = new Map(current.map((member) => [member.id, memberTarget(member)]));
+        preparedAfter = anchor?.target ?? null;
+        const targets = [...prepared.values()];
+        await checkTargets(actor, anchor ? [...targets, anchor.target] : targets);
+        if (targets.some((target) => target.family === 'collection' && target.id === destinationId.toLowerCase()))
+          invalid();
       },
     );
   }

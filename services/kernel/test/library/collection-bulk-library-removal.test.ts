@@ -237,7 +237,11 @@ test('captured removal retains independent facts, native deletion event and orig
   const collectionId = (await created.json()).collection.id;
   for (let n = 0; n < 2; n++)
     expect(
-      (await f.send('owner', 'POST', `/v1/collections/${collectionId}/members`, { subjectId: entry.subjectId })).status,
+      (
+        await f.send('owner', 'POST', `/v1/collections/${collectionId}/members`, {
+          target: { family: 'subject', id: entry.subjectId },
+        })
+      ).status,
     ).toBe(201);
   const members = async () =>
     (
