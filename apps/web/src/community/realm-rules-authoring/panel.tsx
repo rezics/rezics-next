@@ -22,6 +22,7 @@ import {
   rulesLicence,
   type PublishedRulesRevision,
   type RulesAuthoringRead,
+  type RulesAuthoringResponse,
 } from './contract';
 
 const emptyOpening = fromPlainText('', 'text');
@@ -38,10 +39,8 @@ function exactHref(postId: string, revisionId: string) {
   return localizeUrl(new URL(`/posts/${postId}/revisions/${revisionId}`, 'https://rezics.local')).pathname;
 }
 
-function rulesReadLabel(read: RulesAuthoringRead): string {
-  if (read.kind === 'denied') return m.community_management_denied();
-  if (read.kind === 'unavailable') return m.realm_appearance_unavailable();
-  switch (read.value.current.state) {
+function rulesReadLabel(current: RulesAuthoringResponse['current']): string {
+  switch (current.state) {
     case 'none':
       return m.realm_appearance_no_rules();
     case 'erased':
@@ -51,7 +50,7 @@ function rulesReadLabel(read: RulesAuthoringRead): string {
     case 'unavailable':
       return m.realm_appearance_rules_unavailable();
     case 'available':
-      return '';
+      return current.title ?? m.realm_rules_authoring_title_unknown();
   }
 }
 
@@ -75,27 +74,14 @@ function ReferenceIds({ reference }: { reference: { postId: string; revisionId: 
 }
 
 function CurrentRules({
-  read,
-  reference,
-  appearanceRead,
+  current,
+  selectionChanged,
 }: {
-  read: RulesAuthoringRead | null;
-  reference: { postId: string; revisionId: string } | null;
-  appearanceRead: RealmAppearanceState['read'];
+  selectionChanged: boolean;
+  current: Extract<RulesAuthoringResponse['current'], { state: 'available' }>;
 }) {
-  if (appearanceRead.kind === 'hidden') return <p role="alert">{m.community_management_denied()}</p>;
-  if (appearanceRead.kind === 'unavailable') return <p role="status">{m.realm_appearance_unavailable()}</p>;
-  if (!read || read.kind !== 'ready') return <p role="status">{rulesReadLabel(read ?? { kind: 'unavailable' })}</p>;
-
-  const current = read.value.current;
-  const currentReference = current.state === 'none' ? null : current.reference;
-  if (!sameReference(currentReference, reference)) return <p role="status">{m.realm_appearance_unavailable()}</p>;
-  if (current.state !== 'available') return <p role="status">{rulesReadLabel(read)}</p>;
-
   return (
     <div className="min-w-0 space-y-3 rounded-xl bg-muted p-4" data-current-rules>
-      <h4 className="font-medium">{current.title ?? m.realm_rules_authoring_title_unknown()}</h4>
-      <ReferenceIds reference={current.reference} />
       <dl className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
         <dt>{m.realm_rules_authoring_author()}</dt>
         <dd className="break-all">{current.authorId}</dd>
@@ -114,12 +100,14 @@ function CurrentRules({
           renderImage={() => <span>{m.realm_rules_authoring_image_unavailable()}</span>}
         />
       </div>
-      <a
-        className="text-sm text-primary underline"
-        href={exactHref(current.reference.postId, current.reference.revisionId)}
-      >
-        {m.realm_appearance_open_revision()}
-      </a>
+      {selectionChanged && (
+        <a
+          className="text-sm text-primary underline"
+          href={exactHref(current.reference.postId, current.reference.revisionId)}
+        >
+          {m.realm_rules_authoring_attached()}
+        </a>
+      )}
     </div>
   );
 }
@@ -132,6 +120,7 @@ export function RealmRulesAuthoringPanel({
   control,
   lifetime,
   onModeChange,
+  selectionChanged = false,
 }: {
   realmId: string;
   snapshot: RealmAppearanceSnapshot;
@@ -140,6 +129,7 @@ export function RealmRulesAuthoringPanel({
   control: Control;
   lifetime?: RealmAppearanceCallerLifetime;
   onModeChange: (active: boolean) => void;
+  selectionChanged?: boolean;
 }) {
   const ids = useId();
   const [prepared, setPrepared] = useState<RulesAuthoringRead | null>(null);
@@ -196,15 +186,17 @@ export function RealmRulesAuthoringPanel({
     const read = adapter.prepareRules
       ? adapter.prepareRules(realmId, controller.signal)
       : Promise.resolve({ kind: 'unavailable' as const });
-    void read.then((next) => {
-      if (
-        controller.signal.aborted ||
-        generation !== readGeneration.current ||
-        (lifetime && (!lifetime.current() || lifetime.realmId !== realmId))
-      )
-        return;
-      setPrepared(next);
-    });
+    void read
+      .catch(() => ({ kind: 'unavailable' }) as const)
+      .then((next) => {
+        if (
+          controller.signal.aborted ||
+          generation !== readGeneration.current ||
+          (lifetime && (!lifetime.current() || lifetime.realmId !== realmId))
+        )
+          return;
+        setPrepared(next);
+      });
     return () => {
       controller.abort();
       if (generation === readGeneration.current) readGeneration.current++;
@@ -248,7 +240,7 @@ export function RealmRulesAuthoringPanel({
   }
 
   function beginEdit() {
-    if (current?.state !== 'available' || editAdvice !== 'allowed' || (lifetime && !lifetime.current())) return;
+    if (!readable || editAdvice !== 'allowed' || (lifetime && !lifetime.current())) return;
     reviewFocusGeneration.current = null;
     setPublished(null);
     setCandidateReadingOpen(false);
@@ -333,30 +325,33 @@ export function RealmRulesAuthoringPanel({
   }
 
   if (!snapshot.canManage || (lifetime && !lifetime.current())) return null;
-  const preparedReference =
-    prepared?.kind === 'ready'
-      ? prepared.value.current.state === 'none'
-        ? null
-        : prepared.value.current.reference
-      : undefined;
-  const currentReadMatchesAttachment =
-    prepared?.kind === 'ready' && sameReference(preparedReference, attachedReference);
-  const attachedStatus = (() => {
-    if (state.read.kind !== 'ready')
-      return state.read.kind === 'hidden' ? m.community_management_denied() : m.realm_appearance_unavailable();
-    if (!attachedReference) return m.realm_appearance_no_rules();
-    if (prepared?.kind === 'ready') {
-      if (!currentReadMatchesAttachment) return m.realm_appearance_unavailable();
-      const readLabel = rulesReadLabel(prepared);
-      if (readLabel) return readLabel;
-      return prepared.value.current.state === 'available'
-        ? (prepared.value.current.title ?? m.realm_rules_authoring_title_unknown())
-        : m.realm_appearance_rules_unavailable();
-    }
-    return state.read.snapshot.rules.state === 'available'
-      ? state.read.snapshot.rules.value.title
-      : m.realm_appearance_rules_unavailable();
-  })();
+  const matches =
+    prepared?.kind === 'ready' &&
+    state.read.kind === 'ready' &&
+    prepared.value.realm.realmId === realmId &&
+    prepared.value.realm.head === head &&
+    sameReference(prepared.value.current.reference, attachedReference);
+  const readable = matches && current?.state === 'available' ? current : null;
+  const stale = prepared?.kind === 'ready' && !matches;
+  const showAttached =
+    selectionChanged ||
+    pendingCandidate ||
+    (attachedReference && snapshot.rules.state !== 'available') ||
+    (matches && current && current.state !== 'available' && current.state !== 'none');
+  const attachedStatus =
+    state.read.kind !== 'ready'
+      ? m.realm_appearance_rules_unavailable()
+      : matches && current
+        ? rulesReadLabel(current)
+        : !attachedReference
+          ? m.realm_appearance_no_rules()
+          : snapshot.rules.state === 'available'
+            ? snapshot.rules.value.title
+            : m.realm_appearance_rules_unavailable();
+  const createAdvice = prepared?.kind === 'ready' ? prepared.value.actions.create.state : undefined;
+  const cannotWrite = matches && createAdvice === 'denied' && editAdvice === 'denied' && canAttach;
+  const unavailable =
+    prepared?.kind === 'unavailable' || createAdvice === 'unavailable' || (readable && editAdvice === 'unavailable');
   const candidateReference = published ? { postId: published.postId, revisionId: published.revisionId } : null;
 
   return (
@@ -364,68 +359,76 @@ export function RealmRulesAuthoringPanel({
       <h3 id={ids + '-heading'} className="font-medium">
         {m.realm_rules_authoring_open()}
       </h3>
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className={readable || published ? 'grid min-w-0 gap-4 lg:grid-cols-2' : 'min-w-0'}>
         <div className="min-w-0 space-y-4" data-primary-work>
-          <section className="min-w-0 space-y-2 rounded-xl bg-muted p-4" aria-labelledby={ids + '-current-title'}>
-            <h4 id={ids + '-current-title'} className="font-medium">
-              {m.realm_appearance_current()}
-            </h4>
-            <p role={state.read.kind === 'hidden' ? 'alert' : 'status'} className="break-words">
-              {attachedStatus}
-            </p>
-            {state.read.kind === 'ready' ? <ReferenceIds reference={attachedReference} /> : null}
-          </section>
-
-          {prepared === null ? <p role="status">{m.realm_appearance_unavailable()}</p> : null}
-          {prepared?.kind === 'denied' ? <p role="alert">{m.community_management_denied()}</p> : null}
-          {prepared?.kind === 'unavailable' ? <p role="status">{m.realm_appearance_unavailable()}</p> : null}
-          {prepared?.kind === 'ready' ? (
-            <>
-              {prepared.value.actions.create.state === 'denied' ? (
-                <p role="status">{m.thread_write_forbidden()}</p>
-              ) : null}
-              {prepared.value.actions.create.state === 'unavailable' ? (
-                <p role="status">{m.realm_appearance_unavailable()}</p>
-              ) : null}
-              {prepared.value.actions.create.state === 'stale' ? (
-                <p role="status">{m.realm_rules_authoring_stale()}</p>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
+          {showAttached && (
+            <section className="min-w-0 space-y-2 rounded-xl bg-muted p-4" aria-labelledby={ids + '-current-title'}>
+              <h4 id={ids + '-current-title'} className="font-medium">
+                {m.realm_rules_authoring_attached()}
+              </h4>
+              <p role="status" className="wrap-anywhere">
+                {attachedStatus}
+              </p>
+              {attachedReference && <ReferenceIds reference={attachedReference} />}
+            </section>
+          )}
+          {prepared === null && <p role="status">{m.candidate_loading()}</p>}
+          {prepared?.kind === 'denied' && <p role="status">{m.realm_rules_authoring_denied()}</p>}
+          {unavailable && (
+            <div className="space-y-1">
+              <p role="status">{m.realm_rules_authoring_unavailable()}</p>
+              {adapter.prepareRules && mode === 'closed' && (
                 <Button
                   className="ui-control"
-                  type="button"
                   variant="outline"
-                  disabled={mode !== 'closed' || !createPermitted || pendingCandidate}
-                  onClick={beginCreate}
+                  type="button"
+                  onClick={() => setReload((value) => value + 1)}
                 >
-                  {m.board_start_thread()}
+                  {m.status_retry()}
                 </Button>
-                {prepared.value.current.state === 'available' ? (
+              )}
+            </div>
+          )}
+          {stale || createAdvice === 'stale' || editAdvice === 'stale' ? (
+            <p role="status">{m.realm_rules_authoring_stale()}</p>
+          ) : null}
+          {cannotWrite ? (
+            <p role="status">{m.realm_rules_authoring_blocked()}</p>
+          ) : matches ? (
+            <>
+              {createAdvice === 'denied' && <p role="status">{m.realm_rules_authoring_create_denied()}</p>}
+              {readable && editAdvice === 'denied' && <p role="status">{m.realm_rules_authoring_edit_denied()}</p>}
+              <div className="flex flex-wrap gap-2 empty:hidden">
+                {createPermitted && (
                   <Button
                     className="ui-control"
                     type="button"
                     variant="outline"
-                    disabled={mode !== 'closed' || editAdvice !== 'allowed' || pendingCandidate}
+                    disabled={mode !== 'closed' || pendingCandidate}
+                    onClick={beginCreate}
+                  >
+                    {m.realm_rules_authoring_create()}
+                  </Button>
+                )}
+                {readable && editAdvice === 'allowed' && (
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant="outline"
+                    disabled={mode !== 'closed' || pendingCandidate}
                     onClick={beginEdit}
                   >
-                    {m.thread_content_edit()}
+                    {m.realm_rules_authoring_edit()}
                   </Button>
-                ) : null}
+                )}
               </div>
-              {editAdvice === 'stale' ? <p role="status">{m.realm_rules_authoring_stale()}</p> : null}
-              {prepared.value.current.state === 'available' && editAdvice === 'denied' ? (
-                <p role="status">{m.thread_edit_forbidden()}</p>
-              ) : null}
-              {prepared.value.current.state === 'available' && editAdvice === 'unavailable' ? (
-                <p role="status">{m.realm_appearance_unavailable()}</p>
-              ) : null}
             </>
           ) : null}
 
           {mode === 'create' ? (
             <section className="min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={ids + '-create-title'}>
               <h4 id={ids + '-create-title'} className="font-medium">
-                {m.board_start_thread()}
+                {m.realm_rules_authoring_create()}
               </h4>
               <fieldset className="min-w-0 space-y-3" aria-describedby={ids + '-rules-help'}>
                 <legend className="px-1 font-medium">{m.thread_history_licence()}</legend>
@@ -490,6 +493,7 @@ export function RealmRulesAuthoringPanel({
               </h4>
               <InlinePostEditor
                 key={JSON.stringify([realmId, current.reference.postId, current.reference.revisionId, editKey])}
+                bodyLabel={m.realm_appearance_rules()}
                 initialBody={current.body}
                 initialMediaIds={current.mediaIds}
                 revisionId={current.reference.revisionId}
@@ -642,7 +646,12 @@ export function RealmRulesAuthoringPanel({
               {attachOutcome === 'uncertain' ? (
                 <div role="alert" className="space-y-2">
                   <p>{m.realm_appearance_uncertain()}</p>
-                  <Button className="ui-control" type="button" disabled={attaching} onClick={() => void retryOriginalAttach()}>
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    disabled={attaching}
+                    onClick={() => void retryOriginalAttach()}
+                  >
                     {m.realm_appearance_retry()}
                   </Button>
                 </div>
@@ -740,7 +749,12 @@ export function RealmRulesAuthoringPanel({
               {attachOutcome === 'uncertain' ? (
                 <div role="alert" className="space-y-2">
                   <p>{m.realm_appearance_uncertain()}</p>
-                  <Button className="ui-control" type="button" disabled={attaching} onClick={() => void retryOriginalAttach()}>
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    disabled={attaching}
+                    onClick={() => void retryOriginalAttach()}
+                  >
                     {m.realm_appearance_retry()}
                   </Button>
                 </div>
@@ -765,13 +779,15 @@ export function RealmRulesAuthoringPanel({
           ) : null}
         </div>
 
-        <aside className="min-w-0 space-y-3" data-supporting-reading>
-          <details className="min-w-0 border-t border-border pt-4">
-            <NativeDisclosureSummary className="cursor-pointer font-medium">
-              {m.realm_appearance_current()}
-            </NativeDisclosureSummary>
-            <CurrentRules read={prepared} reference={attachedReference} appearanceRead={state.read} />
-          </details>
+        <aside className="min-w-0 space-y-3 empty:hidden" data-supporting-reading>
+          {readable && (
+            <details key={readable.reference.revisionId} className="min-w-0 border-t border-border pt-4">
+              <NativeDisclosureSummary className="cursor-pointer font-medium">
+                {m.realm_rules_authoring_read()}
+              </NativeDisclosureSummary>
+              <CurrentRules current={readable} selectionChanged={selectionChanged} />
+            </details>
+          )}
           {published ? (
             <details
               className="min-w-0 border-t border-border pt-4"

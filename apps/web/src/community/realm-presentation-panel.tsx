@@ -87,6 +87,7 @@ export function RealmAppearancePanel({ realmId, workspace = false }: { realmId: 
     <RealmAppearanceSettings
       // Base key retained for compatibility: key={`${realmId}:${viewer}`}; this key also includes the visit ID.
       key={`${realmId}:${viewer}:${caller.lifetime.id}`}
+      workspace={workspace}
       realmId={realmId}
       initial={initial}
       adapter={adapter}

@@ -105,7 +105,8 @@ export async function appearanceRecording(
   if (path === `/v1/realms/${snapshot.realmId}/publicationShelf`) return { status: 200, items: [], next: null };
   const presentation = path === `/v1/realms/${snapshot.realmId}/presentation`;
   const page = path === `/v1/realms/${snapshot.realmId}/home`;
-  if (!presentation && !page) return;
+  const rules = path === `/v1/realms/${snapshot.realmId}/rulesAuthoring`;
+  if (!presentation && !page && !rules) return;
   const body = fromPlainText(
     snapshot.rules.state === 'available' ? `${snapshot.rules.value.title}\n${snapshot.rules.value.summary}` : '',
   );
@@ -113,6 +114,32 @@ export async function appearanceRecording(
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
+  if (rules) {
+    if (
+      request.headers.get('authorization') !== ownerCredential ||
+      !snapshot.presentation.rules ||
+      snapshot.rules.state !== 'available'
+    )
+      return { status: 403, code: 'forbidden' };
+    return {
+      status: 200,
+      realm: { realmId: snapshot.realmId, head: snapshot.head },
+      current: {
+        state: 'available',
+        reference: snapshot.presentation.rules,
+        title: snapshot.rules.value.title,
+        authorId: realm.realm.author,
+        threadId: '01a1a100-0000-7000-8000-000000000041',
+        mediaIds: [],
+        body,
+        language: 'en',
+        licence: 'CC-BY-4.0',
+        sha256,
+        currentRevision: true,
+      },
+      actions: { create: { state: 'denied' }, edit: { state: 'denied' }, attach: { state: 'allowed' } },
+    };
+  }
   const home = {
     status: 200,
     community: {
