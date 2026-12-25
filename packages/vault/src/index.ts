@@ -9,7 +9,7 @@ import type { BrowserAccount, Client, State, View, Recipient, KnownDevice, Pairi
 import type { Platform } from './ports';
 import { platform } from './platform';
 import { discardDevice, protectDevice, supportsDeviceLock, unlockLocalDevice, verifyDevice } from './device-lock';
-import { backup, checkCopy, recoverCopy } from './archive';
+import { backup, backupIssue, checkCopy, recoverCopy } from './archive';
 import { ExternalChange, Store, fresh, log, type Append, type Disk, type LocalCodes, type Rows } from './storage';
 import { AccountChanged, checkAccount, endpoint, path, Refused, Remote, synchronize } from './sync';
 import { localCodeKey, openCode } from './local-otp';
@@ -1412,6 +1412,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         }
       })();
     },
+    backupIssue,
     backup() {
       active();
       const source = store.state,

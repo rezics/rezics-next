@@ -942,6 +942,11 @@ export function previewClient(scenario: Scenario): Client {
     async *attachment() {
       return unavailable();
     },
+    async backupIssue(file) {
+      if (file.size === 0 && file.name === 'storybook-sample.json') return;
+      if (file.size === 0 && file.name === 'storybook-partial.json') return 'incomplete';
+      return 'format';
+    },
     async checkBackup(file) {
       if (!(file instanceof File) || file.size !== 0 || file.name !== 'storybook-sample.json')
         throw Error('Only the built-in sample can be checked in Storybook.');

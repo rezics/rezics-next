@@ -58,11 +58,33 @@ export const RecoverAfterApproval: Story = {
   play: openRecovery,
 };
 export const RecoverLockedProfile: Story = { name: 'Locked profile', args: { scenario: 'locked' }, play: openRecovery };
-export const RecoverFromBackup: Story = {
-  name: 'Import a backup',
+function chooseBackup(input: HTMLElement, name: string) {
+  if (!(input instanceof HTMLInputElement)) throw Error('Expected a backup file input.');
+  const files = new DataTransfer();
+  files.items.add(new File([], name));
+  input.files = files.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+export const IncompleteBackup: Story = {
+  name: 'Incomplete download',
   args: { scenario: 'new' },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: text.import }));
+    chooseBackup(await canvas.findByLabelText(text.backup), 'storybook-partial.json');
+    await expect(await canvas.findByText(/backup looks incomplete/)).toBeVisible();
+    await expect(canvas.queryByLabelText(text.password)).toBeNull();
+  },
+};
+
+export const RecoverFromBackup: Story = {
+  name: 'Import a backup',
+  args: { scenario: 'new' },
+  play: async (context) => {
+    await IncompleteBackup.play!(context);
+    const { canvas, userEvent } = context;
+    chooseBackup(await canvas.findByLabelText(text.backup), 'storybook-sample.json');
     await userEvent.click(await canvas.findByRole('checkbox', { name: text.useRecovery }));
+    await expect(await canvas.findByLabelText(text.recovery)).toBeVisible();
   },
 };

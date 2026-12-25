@@ -9,6 +9,16 @@ import { chunkKey, readAttachment } from './objects';
 
 const encode = new TextEncoder();
 const first = '{"format":"rezics-vault-v2","records":[\n';
+// Read only the file boundaries before asking for credentials. A matching
+// envelope says nothing about integrity. The full reader still verifies every copy.
+export async function backupIssue(file: Blob) {
+  if (!file.size) return 'empty' as const;
+  const header = await file.slice(0, first.length + 3).text();
+  if (!header.startsWith(first)) return 'format' as const;
+  const tail = await file.slice(-1024).text();
+  if (!tail.includes('\n],"mac":') || !tail.endsWith('}\n')) return 'incomplete' as const;
+}
+
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 export async function streamDigest(source: AsyncIterable<Uint8Array>) {
   const hash = sha256.create();

@@ -205,6 +205,7 @@ export interface Client {
   otp(value: Content): Promise<string>;
   attachment(file: Attachment): AsyncIterable<Uint8Array<ArrayBuffer>>;
   backup(): AsyncIterable<string>;
+  backupIssue(file: File): Promise<'empty' | 'format' | 'incomplete' | undefined>;
   checkBackup(file: Blob, signal?: AbortSignal): Promise<BackupCheck>;
   // import into empty client only
   // Recovery-code import uses null for device unlock or a string for a separate password.

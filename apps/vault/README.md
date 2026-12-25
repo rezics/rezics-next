@@ -354,6 +354,8 @@ Changes that never reached the server require a local copy or backup containing 
 the change on sync. Your recovery code stays the same.
 
 **Have an encrypted backup?** Choose **Import backup** on an empty installation and select the file.
+Vault first checks the file format. If it looks incomplete, let the download finish or select another
+copy. Changing files clears the unlock fields. Only the full import verifies and restores the contents.
 Choose **Use a recovery code** and set up a device lock or separate password for the restored
 copy. An archive made with a password can also be opened using the password from that export.
 Both paths work offline. The original file is unchanged. Reconnect in **Settings** to resume sync.

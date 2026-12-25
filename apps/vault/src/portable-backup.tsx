@@ -4,8 +4,9 @@ import type { BackupCheck, State } from '@rezics/vault';
 import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { downloadBackup } from './download';
+import { useBackupFile } from './backup-file';
 import { text } from './messages';
-import { Field, Failure, Prompt, useClient, useTask } from './ui';
+import { Failure, Prompt, useClient, useTask } from './ui';
 import { ProfileIdentity } from './vault-profile';
 
 function recovery(password: boolean) {
@@ -17,6 +18,7 @@ function recovery(password: boolean) {
 function CheckBackup({ state, close }: { state: State; close: () => void }) {
   const client = useClient();
   const { run, pending, error, clearError } = useTask();
+  const { file, chooser } = useBackupFile(pending);
   const [result, show] = useState<BackupCheck>();
   const reading = useRef<AbortController | null>(null);
   useEffect(() => () => reading.current?.abort(), []);
@@ -28,10 +30,13 @@ function CheckBackup({ state, close }: { state: State; close: () => void }) {
     >
       <form
         className="grid min-w-0 gap-4"
+        onChange={() => {
+          show(undefined);
+          clearError();
+        }}
         onSubmit={(event) => {
           event.preventDefault();
-          const file = new FormData(event.currentTarget).get('backup');
-          if (!(file instanceof File)) return;
+          if (!file) return;
           show(undefined);
           run(async () => {
             const read = new AbortController();
@@ -41,17 +46,7 @@ function CheckBackup({ state, close }: { state: State; close: () => void }) {
         }}
       >
         <ProfileIdentity state={state} />
-        <Field
-          label={text.backup}
-          type="file"
-          name="backup"
-          required
-          disabled={pending}
-          onChange={() => {
-            show(undefined);
-            clearError();
-          }}
-        />
+        {chooser}
         {result && (
           <div role="status" className="grid gap-2 rounded-lg bg-muted p-3 text-sm">
             <strong>Backup verified for this profile</strong>
@@ -72,7 +67,7 @@ function CheckBackup({ state, close }: { state: State; close: () => void }) {
             {result ? 'Done' : 'Cancel'}
           </Button>
           {!result && (
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || !file}>
               {pending ? 'Checking…' : 'Check file'}
             </Button>
           )}

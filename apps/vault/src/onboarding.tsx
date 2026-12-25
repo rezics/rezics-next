@@ -6,6 +6,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { cn } from '@rezics/ui/utils';
 import { Brand, CopyButton, Failure, Field, useClient, useFieldError, useTask } from './ui';
+import { useBackupFile } from './backup-file';
 import { browserClient, syncEntry } from './browser';
 import { SignIn, hostedSync } from './sign-in';
 import { text, recovery as words } from './messages';
@@ -282,6 +283,7 @@ function Credentials({
   const [useRecovery, setUseRecovery] = useState(mode === 'import' && supportsDeviceLock);
   const [separate, setSeparate] = useState(false);
   const { pending, error, run, clearError } = useTask();
+  const { file, chooser } = useBackupFile(pending);
   const field = useFieldError();
   function reset() {
     field.clear();
@@ -338,6 +340,7 @@ function Credentials({
           onChange={reset}
           onSubmit={(event) => {
             event.preventDefault();
+            if (mode === 'import' && !file) return;
             const form = event.currentTarget;
             const data = new FormData(form);
             const password = useDevice ? null : String(data.get('password'));
@@ -349,99 +352,102 @@ function Credentials({
               if (mode === 'create') onCode(await client.create(password));
               else if (mode === 'unlock') await (password === null ? client.unlockDevice() : client.unlock(password));
               else if (mode === 'recover') await client.recover(code, password);
-              else {
-                const archive = data.get('file') as File;
-                if (useRecovery) await client.importBackup(archive, code, password);
-                else if (password !== null) await client.importBackup(archive, password);
+              else if (file) {
+                if (useRecovery) await client.importBackup(file, code, password);
+                else if (password !== null) await client.importBackup(file, password);
               }
             });
           }}
         >
-          {mode === 'import' && (
+          {mode === 'import' && chooser}
+          {(mode !== 'import' || file) && (
             <>
-              <Field type="file" label={text.backup} name="file" disabled={pending} required />
-              <Label className="ui-touch-target">
-                <Checkbox
-                  checked={useRecovery}
-                  onCheckedChange={(next) => {
-                    reset();
-                    setUseRecovery(next);
-                  }}
-                  disabled={pending}
+              {mode === 'import' && (
+                <Label className="ui-touch-target">
+                  <Checkbox
+                    checked={useRecovery}
+                    onCheckedChange={(next) => {
+                      reset();
+                      setUseRecovery(next);
+                    }}
+                    disabled={pending}
+                  />
+                  {text.useRecovery}
+                </Label>
+              )}
+              {recovering && (
+                <Field
+                  label={text.recovery}
+                  name="code"
+                  type="password"
+                  hint={text.whichCode}
+                  problem={field.problem('code')}
+                  required
                 />
-                {text.useRecovery}
-              </Label>
+              )}
+              {creating && useDevice && <p className="text-sm text-muted-foreground">{text.deviceProtectionHelp}</p>}
+              {!useDevice && (
+                <Field
+                  key={String(useRecovery)}
+                  label={creating ? text.newPassword : text.password}
+                  name="password"
+                  type="password"
+                  autoComplete={creating ? 'new-password' : 'off'}
+                  hint={creating ? (supportsDeviceLock ? text.passwordAdvice : text.passwordOnly) : undefined}
+                  minLength={creating ? 12 : 1}
+                  required
+                />
+              )}
+              {creating && !useDevice && (
+                <Field
+                  label={text.confirmPassword}
+                  name="confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  problem={field.problem('confirm')}
+                  required
+                />
+              )}
+              {(mode === 'create' || mode === 'import') && !isTauri() && import.meta.env.MODE !== 'extension' && (
+                <p className="text-xs text-muted-foreground">{text.privateWindow}</p>
+              )}
+              <Failure
+                message={
+                  mode === 'import' && error
+                    ? (useRecovery
+                        ? 'Check the RV1 code for this backup and your new unlock method.'
+                        : 'Check the master password used at export, or try your RV1 recovery code.') +
+                      ' Keep the original file. If the backup is incomplete, try another copy.'
+                    : error
+                }
+              />
+              {mode === 'import' && pending && (
+                <p role="status">Verifying and restoring the backup. Keep Vault open.</p>
+              )}
+              <Button type="submit" size="lg" className="ui-touch-target" disabled={pending}>
+                <LockKeyhole />
+                {useDevice
+                  ? mode === 'unlock'
+                    ? text.deviceUnlock
+                    : recovering
+                      ? text.deviceRecovery
+                      : text.deviceLock
+                  : labels[mode]}
+              </Button>
+              {canUseDevice && (creating || passwordProtected) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => {
+                    reset();
+                    setSeparate(!separate);
+                  }}
+                >
+                  {useDevice ? text.separate : text.deviceLock}
+                </Button>
+              )}
             </>
-          )}
-          {recovering && (
-            <Field
-              label={text.recovery}
-              name="code"
-              type="password"
-              hint={text.whichCode}
-              problem={field.problem('code')}
-              required
-            />
-          )}
-          {creating && useDevice && <p className="text-sm text-muted-foreground">{text.deviceProtectionHelp}</p>}
-          {!useDevice && (
-            <Field
-              key={String(useRecovery)}
-              label={creating ? text.newPassword : text.password}
-              name="password"
-              type="password"
-              autoComplete={creating ? 'new-password' : 'off'}
-              hint={creating ? (supportsDeviceLock ? text.passwordAdvice : text.passwordOnly) : undefined}
-              minLength={creating ? 12 : 1}
-              required
-            />
-          )}
-          {creating && !useDevice && (
-            <Field
-              label={text.confirmPassword}
-              name="confirm"
-              type="password"
-              autoComplete="new-password"
-              problem={field.problem('confirm')}
-              required
-            />
-          )}
-          {(mode === 'create' || mode === 'import') && !isTauri() && import.meta.env.MODE !== 'extension' && (
-            <p className="text-xs text-muted-foreground">{text.privateWindow}</p>
-          )}
-          <Failure
-            message={
-              mode === 'import' && error
-                ? (useRecovery
-                    ? 'Check the RV1 code for this backup and your new unlock method.'
-                    : 'Check the master password used at export, or try your RV1 recovery code.') +
-                  ' Keep the original file. If the backup is incomplete, try another copy.'
-                : error
-            }
-          />
-          {mode === 'import' && pending && <p role="status">Verifying and restoring the backup. Keep Vault open.</p>}
-          <Button type="submit" size="lg" className="ui-touch-target" disabled={pending}>
-            <LockKeyhole />
-            {useDevice
-              ? mode === 'unlock'
-                ? text.deviceUnlock
-                : recovering
-                  ? text.deviceRecovery
-                  : text.deviceLock
-              : labels[mode]}
-          </Button>
-          {canUseDevice && (creating || passwordProtected) && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => {
-                reset();
-                setSeparate(!separate);
-              }}
-            >
-              {useDevice ? text.separate : text.deviceLock}
-            </Button>
           )}
         </form>
       )}
