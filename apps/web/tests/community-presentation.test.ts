@@ -765,7 +765,7 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
       h(AuthoringDepartureBoundary, {
         children: h(RetainedPanel, {
           active: useContext(Active),
-          children: h(RealmAppearancePanel, { realmId, workspace: true }),
+          children: h(RealmAppearancePanel, { realmId, renderWorkspaceTitle: (title: string) => title }),
         }),
       }),
   });
@@ -795,7 +795,9 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
       (node) => (node.textContent ?? '').trim() === name,
     ) as HTMLButtonElement[];
   const link = (name: string, displayedHref: string) => {
-    const node = labelled('a', `${name} ${displayedHref}`);
+    const node = [...host.querySelectorAll('a')].find(
+      (link) => link.textContent?.trim() === name && link.getAttribute('href') === displayedHref,
+    );
     if (!node) throw new Error(`missing link ${name}`);
     return node as HTMLAnchorElement;
   };
@@ -860,7 +862,7 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     await showEditor(true);
     await eventually(() => expect(appearanceConcealed()).toBe(false));
     expect(native.requests).toHaveLength(4);
-    buttons(m.realm_appearance_choose())[0]!.click();
+    buttons(m.realm_appearance_from_link())[0]!.click();
     await delay(0);
     for (const invalid of [
       id,
@@ -907,9 +909,8 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     await click(m.realm_appearance_use_selection());
     expect(commands).toHaveLength(0);
     expect(pageText()).toContain(m.realm_appearance_reference_pending());
-    expect(pageText()).toContain(
-      m.realm_appearance_selection_for({ slot: m.realm_appearance_icon(), realm: current.title }),
-    );
+    expect(link(m.realm_appearance_source_link(), imageLink).getAttribute('href')).toBe(imageLink);
+    expect(button(m.editor_undo()).disabled).toBe(false);
 
     await click(m.realm_appearance_select_rules());
     await edit(m.realm_appearance_rules_link(), `/posts/${id}`);
@@ -967,7 +968,7 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     });
     expect(v.safeParse(v.pipe(v.string(), v.uuid()), original.key).success).toBe(true);
     expect(button(m.realm_appearance_select_rules()).disabled).toBe(true);
-    expect(buttons(m.realm_appearance_choose()).every((node) => node.disabled)).toBe(true);
+    expect(buttons(m.realm_appearance_from_link()).every((node) => node.disabled)).toBe(true);
     const beforeRetry = native.requests.length;
     await showEditor(false);
     expect(appearanceConcealed()).toBe(true);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { m } from '../paraglide/messages.js';
 import { personalRead } from '../kernel/query';
@@ -18,7 +18,13 @@ import { useRealmAppearanceCaller } from './realm-appearance-caller-lifetime';
 
 const unavailable: RealmAppearanceRead = { kind: 'unavailable' };
 
-export function RealmAppearancePanel({ realmId, workspace = false }: { realmId: string; workspace?: boolean }) {
+export function RealmAppearancePanel({
+  realmId,
+  renderWorkspaceTitle,
+}: {
+  realmId: string;
+  renderWorkspaceTitle?: (title: string) => ReactNode;
+}) {
   const { state, csrfToken, subject } = useSession();
   const viewer = state === 'signed-in' && subject ? subject : null;
   const queries = useQueryClient();
@@ -81,13 +87,13 @@ export function RealmAppearancePanel({ realmId, workspace = false }: { realmId: 
   });
   const initial = isError ? unavailable : data;
   if (viewer === null || !caller.ready || initial?.kind === 'hidden')
-    return workspace ? <p role="status">{m.access_denied()}</p> : null;
-  if (!initial) return workspace ? <p role="status">{m.rw_realm_checking()}</p> : null;
+    return renderWorkspaceTitle ? <p role="status">{m.access_denied()}</p> : null;
+  if (!initial) return renderWorkspaceTitle ? <p role="status">{m.rw_realm_checking()}</p> : null;
   return (
     <RealmAppearanceSettings
       // Base key retained for compatibility: key={`${realmId}:${viewer}`}; this key also includes the visit ID.
       key={`${realmId}:${viewer}:${caller.lifetime.id}`}
-      workspace={workspace}
+      renderWorkspaceTitle={renderWorkspaceTitle}
       realmId={realmId}
       initial={initial}
       adapter={adapter}

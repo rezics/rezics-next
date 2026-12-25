@@ -5,6 +5,7 @@ import { managementNavigation } from '../../support/realm-management';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { appearanceRecording, available, appearancePath, appearanceRealmId } from '../../../kernel/fake/community';
+import { rulesLink } from './presentation/fixtures';
 import { m } from '../../../paraglide/messages.js';
 
 const editor = `/realms/${appearanceRealmId}/manage?section=appearance`;
@@ -17,14 +18,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Management: Story = {
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path={editor} prepareFixture={prepareStoryServerRequests} />
+    <PageStory visitor="Signed In" credentialMode="session" path={editor} prepareFixture={prepareBannerChange} />
   ),
   play: async ({ canvasElement }) => {
     const main = await within(canvasElement).findByRole('main');
     await expect(
-      await within(main).findByRole('heading', { level: 2, name: m.realm_appearance_heading() }),
+      await within(main).findByRole('heading', { level: 1, name: m.realm_appearance_heading() }),
     ).toBeVisible();
-    await expect(await within(main).findByRole('button', { name: m.realm_appearance_save() })).toBeEnabled();
+    await expect(await within(main).findByRole('group', { name: m.realm_appearance_banner() })).toBeVisible();
   },
 };
 
@@ -40,7 +41,6 @@ export const ManagementInteractions: Story = {
     const page = within(main);
     await expect(page.queryByText(m.realm_claim_owned())).toBeNull();
     const appearance = within(await page.findByRole('region', { name: m.realm_appearance_heading() }));
-    await expect(appearance.getByRole('button', { name: m.realm_appearance_save() })).toBeEnabled();
     await expect(
       appearance.getByText('A thoughtful reading room', { selector: '[data-rules-preview-state] > p' }),
     ).toBeVisible();
@@ -49,7 +49,6 @@ export const ManagementInteractions: Story = {
     selectRules.focus();
     await userEvent.keyboard('{Enter}');
     await appearance.findByRole('textbox', { name: m.realm_appearance_rules_link() });
-    await expect(appearance.getByRole('button', { name: m.realm_appearance_save() })).toBeDisabled();
     const nav = await managementNavigation(canvasElement);
     await userEvent.click(nav.getByRole('link', { name: m.realm_view_settings() }));
     await page.findByRole('heading', { level: 1, name: m.realm_view_settings() });
@@ -62,26 +61,29 @@ export const ManagementInteractions: Story = {
 
     await userEvent.click(appearance.getAllByRole('button', { name: m.realm_appearance_clear() })[0]!);
     const confirmation = within(appearance.getByRole('group', { name: m.realm_appearance_clear_confirm() }));
-    await expect(appearance.getByRole('button', { name: m.realm_appearance_save() })).toBeDisabled();
     await userEvent.click(confirmation.getByRole('button', { name: m.editor_cancel() }));
     await expect(appearance.queryByRole('group', { name: m.realm_appearance_clear_confirm() })).toBeNull();
-    await expect(appearance.getByRole('button', { name: m.realm_appearance_save() })).toBeEnabled();
 
+    await expect(appearance.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
     const read = await appearance.findByText(m.realm_rules_authoring_read(), { selector: 'summary' });
     await userEvent.click(read);
     await expect(appearance.getByText(m.realm_rules_authoring_author())).toBeVisible();
     await expect(appearance.getByText(m.realm_rules_authoring_blocked())).toBeVisible();
-    await expect(appearance.getByRole('button', { name: m.realm_appearance_save() })).toBeEnabled();
-    await expect(await page.findByRole('region', { name: m.realm_appearance_heading() })).toBeVisible();
+    await expect(appearance.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
   },
 };
 
-/** The default Panel waits for a ready signed-in session and keeps private management controls hidden otherwise. */
 export const SignedOutManagement: Story = {
+  name: 'Signed-out readers can open the rules without management tools',
   render: () => <PageStory visitor="Signed Out" path={appearancePath} />,
   play: async ({ canvasElement }) => {
-    const main = await within(canvasElement).findByRole('main');
-    await expect(within(main).queryByRole('region', { name: m.realm_appearance_heading() })).toBeNull();
+    const main = within(await within(canvasElement).findByRole('main'));
+    await userEvent.click(await main.findByRole('link', { name: m.board_community_rules() }));
+    await expect(await main.findByRole('link', { name: m.board_community_rules_revision() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(rulesLink),
+    );
+    await expect(main.queryByRole('link', { name: m.rw_realm_manage() })).toBeNull();
   },
 };
 
@@ -148,5 +150,12 @@ export const BannerWithoutWriting: Story = {
     await expect(
       main.getByText('A thoughtful reading room', { selector: '[data-rules-preview-state] > p' }),
     ).toBeVisible();
+    await userEvent.click(main.getByRole('link', { name: m.rw_realm_view() }));
+    const member = within(await within(canvasElement).findByRole('main'));
+    await userEvent.click(await member.findByRole('link', { name: m.board_community_rules() }));
+    await expect(await member.findByRole('link', { name: m.board_community_rules_revision() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(rulesLink),
+    );
   },
 };
