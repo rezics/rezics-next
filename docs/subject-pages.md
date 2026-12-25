@@ -342,6 +342,16 @@ Keep provider URLs, return paths, disclosure choices and playback state out of i
 Resolve the selection inside the recipient’s admitted gallery after filtering and deduplication.
 If the statement is absent, explain that the item is unavailable and let the reader choose another.
 Never substitute another entry silently. The recipient controls artwork reveal and playback.
+With artwork enabled, the full Gallery opens on the selected image with its credit. Only visible
+thumbnails can request a derivative. A reader who requires disclosure gets a Show artwork control
+for each image and no thumbnail reads. Browser Back restores the overview opener and its position.
+The Subject heading returns to the active selection when the overview contains that entry.
+Returning never restores a reveal decision.
+
+Propose correction opens the selected public statement. Sign-in preserves that edit address.
+Compare current and proposed images using the same reader's Subject preview. This selection is
+bounded and can omit the original. Keep its caption and the return to the original Gallery entry
+available in that case. An edited caption or image remains a proposal until accepted.
 
 ## Discover and reuse a creative asset
 

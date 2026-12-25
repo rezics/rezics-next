@@ -1,3 +1,4 @@
+import { GalleryReturn, useGalleryOverviewHref } from '../catalogue/subject-gallery/return';
 import { subjectBody } from './subject-read';
 import { subjectPageRealm } from './subject-page-summary';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
@@ -184,7 +185,13 @@ export function SubjectFrame({
     </div>
   ) : null;
 
-  const overviewHref = contextHref(withSubjectVisitReturn(viewBase, returnTo ?? '', locale), realm);
+  const overviewHref = useGalleryOverviewHref(
+    withZoneListReturn(
+      contextHref(withSubjectVisitReturn(viewBase, returnTo ?? '', locale), realm),
+      locale,
+      zoneListReturn,
+    ),
+  );
   const destinations = {
     base: viewBase,
     locale,
@@ -216,7 +223,7 @@ export function SubjectFrame({
         <div className="min-w-0 flex-1">
           <div id="subject-heading" tabIndex={-1}>
             <Link
-              href={withZoneListReturn(overviewHref, locale, zoneListReturn)}
+              href={overviewHref}
               className={cn(
                 linkClass,
                 frame.title.text ? linkColor : 'text-muted-foreground',
@@ -564,7 +571,7 @@ export function SubjectViewPage({
     catalogue.type === 'schema:Person' &&
     directory &&
     directory.entries.length > 1;
-  return (
+  const content = (
     <div className={cn('flex w-full min-w-0 flex-col', page.view === 'reviews' ? 'gap-4' : 'gap-8')}>
       {frame}
       {!catalogueDetail &&
@@ -639,6 +646,7 @@ export function SubjectViewPage({
       ) : null}
     </div>
   );
+  return catalogueDetail === 'gallery' ? <GalleryReturn key={page.currentHref}>{content}</GalleryReturn> : content;
 }
 
 function CreditsPage({
