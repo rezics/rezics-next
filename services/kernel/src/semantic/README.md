@@ -1115,6 +1115,15 @@ Character visits may compose two windows of at most 20 assertions and 256 relate
 
 Both projections are maintained by the links relay and can be rebuilt from forward statements. Holder type, default label or date changes page through that holder's outbound links and re-emit their inbound rows. A target type, default label or date change pages through its inbound rows and re-emits the holders' outbound rows. Each relay step handles a bounded page; no request performs the full re-emission. Merges page both projections. A merge redirects reads from the source to the survivor without rewriting the source's statements; a later statement on the survivor creates another slot until an editor folds the statements. Revision history already pages revisions, bulk candidate reads probe candidates by slot, moderation reads one slot at a time and pages visibility projection work, and search source reads exclude relation facts from descriptive enumeration.
 
+A relation ordered by position supports a direct start on both `/relations` and `/links`. Set `position` to a decimal
+ordinal, or `~` for the group without a numeric position. To start at one occurrence among ties, include both
+`positionSubject` (the related Subject) and `positionStatement`. This key only chooses a range. The normal current
+Context, statement and summary disclosure checks still apply. Callers must match the returned assertion before
+using its neighbours. A missing key can start at the next disclosed row.
+On `/relations`, `direction=before` reads strictly earlier keys in descending order. It takes at most one scan
+window plus a sentinel from each public layer, merges matching keys in Context priority order and spends scan slots on
+suppressions. Continue with the cursor and the same direction, omitting the start key. An empty page can have a continuation.
+
 A hub (a long-running franchise, a prolific voice actor, a genre concept) has an unbounded number of relations, so every view over them is paged and no read enumerates them all. Credits that belong to one episode or one release are stated on that episode or release subject, not on the work.
 
 ### Custom relation types

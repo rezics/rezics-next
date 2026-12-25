@@ -324,6 +324,40 @@ const pageQuery = {
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1, default: 20 })),
   cursor: t.Optional(t.String()),
 };
+const relationPosition = {
+  position: t.Optional(t.String({ maxLength: 1500, pattern: '^(?:[+-]?[0-9]+(?:[.][0-9]+)?|~)$' })),
+  positionSubject: t.Optional(t.String({ format: 'uuid' })),
+  positionStatement: t.Optional(t.String({ format: 'uuid' })),
+};
+
+function relationStart(
+  query: {
+    position?: string;
+    positionSubject?: string;
+    positionStatement?: string;
+    cursor?: string;
+    direction?: string;
+  },
+  ordered: boolean,
+) {
+  const { position, positionSubject, positionStatement, cursor, direction } = query;
+  if (position === undefined) {
+    if (positionSubject || positionStatement || (direction && (!cursor || !ordered)))
+      throw new ProblemError('invalid_request');
+    return {};
+  }
+  if (
+    !ordered ||
+    cursor !== undefined ||
+    !!positionSubject !== !!positionStatement ||
+    (positionSubject && (routeOf(positionSubject) === null || routeOf(positionStatement!) === null))
+  )
+    throw new ProblemError('invalid_request');
+  return {
+    start: { position, ...(positionSubject ? { subject: positionSubject, statement: positionStatement! } : {}) },
+  };
+}
+
 function candidateError(error: unknown): never {
   if (error instanceof StatementDisclosureConflictError) throw new ProblemError('conflict');
   if (error instanceof StatementDisclosureDeniedError) throw new ProblemError('forbidden');
@@ -3041,6 +3075,7 @@ function subjectRoutes(
         query: t.Object({
           context: t.Optional(EditorialBodyContext),
           ...pageQuery,
+          ...relationPosition,
           property: t.Optional(t.String({ minLength: 1 })),
           filter: t.Optional(t.String({ format: 'uuid' })),
           qualifier: t.Optional(t.String({ minLength: 1 })),
@@ -3131,10 +3166,12 @@ function subjectRoutes(
         if (query.type !== undefined && !Object.hasOwn(active.release.types, query.type))
           throw new ProblemError('invalid_request');
         if (query.context !== undefined && routeOf(query.context) === null) throw new ProblemError('invalid_request');
+        const start = relationStart(query, relation?.order === 'position' && !slotQualifier);
         const inverse =
           pendingDetails &&
           query.property !== undefined &&
           query.cursor === undefined &&
+          query.position === undefined &&
           query.language === undefined &&
           query.filter === undefined &&
           query.qualifier === undefined &&
@@ -3163,6 +3200,7 @@ function subjectRoutes(
             readStatementAs(pool, access(), actor, job.deadline, () =>
               listSubjectLinks(pool, tokens, {
                 ...(inverse ? { inverse } : {}),
+                ...start,
                 routeKey,
                 context: query.context ?? GLOBAL_CONTEXT,
                 subject: params.id,
@@ -3209,6 +3247,8 @@ function subjectRoutes(
         params: t.Object({ id: t.String() }),
         query: t.Object({
           ...pageQuery,
+          ...relationPosition,
+          direction: t.Optional(t.Literal('before')),
           limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1, default: 25 })),
           property: t.String({ minLength: 1 }),
           filter: t.Optional(t.String({ format: 'uuid' })),
@@ -3276,6 +3316,7 @@ function subjectRoutes(
         if (query.type !== undefined && !Object.hasOwn(active.release.types, query.type))
           throw new ProblemError('invalid_request');
         if (query.context !== undefined && routeOf(query.context) === null) throw new ProblemError('invalid_request');
+        const start = relationStart(query, active.release.properties[query.property]?.relation?.order === 'position');
         const resource = { route, id: params.id };
         const seen = [...session.components];
         const caughtUp = await admission.run('normal', job, () =>
@@ -3286,6 +3327,8 @@ function subjectRoutes(
           const { component, ...result } = await admission.run('normal', job, (permit) =>
             readStatementAs(pool, access(), actor, job.deadline, () =>
               listSubjectRelations(pool, tokens, {
+                ...start,
+                descending: query.direction === 'before',
                 routeKey,
                 subject: params.id,
                 property: query.property,

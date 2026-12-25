@@ -280,6 +280,18 @@ test("a community Context's relation pages show its accepted, replaced and suppr
     [newAppearance, people[2], '人物2'],
   ]);
   expect(appearances.next).toBeNull();
+  const address = `/v1/subjects/${work}/relations?property=ex:appearance&context=${context}&limit=1`;
+  const exact = `position=2&positionSubject=${people[2]}&positionStatement=${newAppearance}`;
+  const placed = await call('GET', `${address}&${exact}`);
+  expect(placed.relations.map((row: any) => row.statement.id)).toEqual([newAppearance]);
+  // The old Global appearance is suppressed. Neither it nor the anchor is a predecessor.
+  expect((await call('GET', `${address}&${exact}&direction=before`)).relations).toEqual([]);
+  const previous = await call('GET', `${address}&position=3&direction=before`);
+  expect(previous.relations.map((row: any) => row.statement.id)).toEqual([newAppearance]);
+  expect(previous.next).toBeTruthy();
+  const continuation = `${address}&cursor=${encodeURIComponent(previous.next)}`;
+  expect((await call('GET', `${continuation}&direction=before`)).relations).toEqual([]);
+  await call('GET', continuation, undefined, [400]);
   const credits = await forward('ex:credit');
   expect(credits.freshness).toMatchObject({ consistency: 'eventual', target_seconds: 10, caught_up: true });
   expect(credits.relations.map((row: any) => row.statement.id)).toEqual([newCredit]);

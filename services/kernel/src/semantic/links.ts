@@ -3,6 +3,7 @@ import globalInboundLinksByProperty from './global-inbound-links-by-property.sql
 import globalEmptyInversePeers from './global-empty-inverse-peers.sql';
 import { takePublicInverseSet } from './public-inverse.ts';
 import globalOutboundLinksByProperty from './global-outbound-links-by-property.sql';
+import precedingOutboundLinks from './preceding-outbound-links.sql';
 import {
   linksUnaffected,
   mayHaveMinimizedRelationPublication,
@@ -39,7 +40,7 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { readItemTypes, readLinkTargetNames, readSubjectPageStates } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
-import { holderFacts, holderKeys, labelOrderKey, readHolderKeys } from './link-keys.ts';
+import { holderFacts, holderKeys, labelOrderKey, positionKey, readHolderKeys } from './link-keys.ts';
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
 import { contextLinkChanges, contextRelationMembership, linkChanges, relationRepairPayload } from './link-changes.ts';
 import { hiddenCandidateKeys, slotView } from './slots.ts';
@@ -1952,6 +1953,19 @@ function validAfter(after: CursorKey[], property: string | null): boolean {
   return true;
 }
 
+type RelationStart = { position: string; subject?: string; statement?: string };
+
+/** The indexed forward seeks are exclusive. Start immediately below the
+ * requested assertion, including ties on both position and related Subject. */
+function positionBoundary(start?: RelationStart, descending = false): CursorKey[] | undefined {
+  if (!start) return;
+  const key = positionKey(start.position);
+  if (!start.subject || !start.statement) return [key, NIL_UUID, NIL_UUID];
+  if (descending) return [key, start.subject, start.statement];
+  const predecessor = (BigInt('0x' + start.statement.replaceAll('-', '')) - 1n).toString(16).padStart(32, '0');
+  return [key, start.subject, predecessor.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5')];
+}
+
 export async function listSubjectLinks(
   pool: Pool,
   ring: KeyRing,
@@ -1972,6 +1986,7 @@ export async function listSubjectLinks(
     release?: Release;
     releasePin?: string;
     cursor?: string;
+    start?: RelationStart;
     authorize: (client: PoolClient) => Promise<boolean>;
     prepareAuthorization?: () => Promise<AccessCheck>;
     deadline?: number;
@@ -2006,11 +2021,12 @@ export async function listSubjectLinks(
     if (!validAfter(decoded.after, options.property)) throw new PageCursorError('invalid');
     cursor = decoded;
   }
+  const after = cursor?.after ?? positionBoundary(options.start);
   const peers =
     options.inverse &&
     options.property !== null &&
     options.caughtUp !== undefined &&
-    !cursor &&
+    !after &&
     options.qualifier === undefined &&
     options.filter === undefined &&
     options.type === undefined &&
@@ -2040,8 +2056,8 @@ export async function listSubjectLinks(
         if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
         const caughtUp =
           coverage === 'scope' ? !!(await readRelatedLinkCoverage(client, options.seen, options.subject)) : coverage;
-        const afterSource = typeof cursor?.after[1] === 'string' ? cursor.after[1] : NIL_UUID;
-        const afterStatement = typeof cursor?.after[2] === 'string' ? cursor.after[2] : NIL_UUID;
+        const afterSource = typeof after?.[1] === 'string' ? after[1] : NIL_UUID;
+        const afterStatement = typeof after?.[2] === 'string' ? after[2] : NIL_UUID;
         const emptyLayer = async (layer: string, properties: string[]) => {
           const empty = await globalEmptyInversePeers.run(client, {
             route,
@@ -2079,7 +2095,7 @@ export async function listSubjectLinks(
             context_id: context,
             route,
             subject_id: options.subject,
-            after_property: typeof cursor?.after[0] === 'string' ? cursor.after[0] : '',
+            after_property: typeof after?.[0] === 'string' ? after[0] : '',
             after_source: afterSource,
             after_statement: afterStatement,
             page_limit: options.limit + 1,
@@ -2095,7 +2111,7 @@ export async function listSubjectLinks(
             subject_id: options.subject,
             property: options.property,
             filter_value: options.filter ?? NIL_UUID,
-            after_order: typeof cursor?.after[0] === 'string' ? cursor.after[0] : '',
+            after_order: typeof after?.[0] === 'string' ? after[0] : '',
             after_source: afterSource,
             after_statement: afterStatement,
             page_limit: (options.type ? 4 * options.limit : options.limit) + 1,
@@ -2107,7 +2123,7 @@ export async function listSubjectLinks(
             subject_id: options.subject,
             property: options.property,
             filter_value: options.filter ?? NIL_UUID,
-            after_order: typeof cursor?.after[0] === 'string' ? cursor.after[0] : '',
+            after_order: typeof after?.[0] === 'string' ? after[0] : '',
             after_source: afterSource,
             after_statement: afterStatement,
             // A qualified Character lookup may need to pass stale projection entries while filling its
@@ -2154,7 +2170,7 @@ export async function listSubjectLinks(
                 inbound: true,
                 property: options.property,
                 crossProperty: options.property === null,
-                after: cursor?.after,
+                after,
                 limit: (options.type ? 4 * options.limit : options.limit) + 1,
               })
             ).entries.map((row) => ({
@@ -2489,6 +2505,8 @@ type SubjectRelationsOptions = {
   language?: string;
   languages?: readonly string[];
   cursor?: string;
+  start?: RelationStart;
+  descending?: boolean;
   release: Release;
   releasePin?: string;
   authorize: (client: PoolClient) => Promise<boolean>;
@@ -2540,27 +2558,30 @@ export async function listSubjectRelations(
       const caughtUp =
         coverage === 'scope' ? !!(await readRelatedLinkCoverage(client, options.seen, options.subject)) : coverage;
       const scanLimit = options.type ? 4 * options.limit : options.limit;
+      const after = cursor?.after ?? positionBoundary(options.start, options.descending);
       const parameters = {
         route,
         subject_id: options.subject,
         property: options.property,
         filter_value: options.filter ?? NIL_UUID,
-        after_order: typeof cursor?.after[0] === 'string' ? cursor.after[0] : '',
-        after_target: typeof cursor?.after[1] === 'string' ? cursor.after[1] : NIL_UUID,
-        after_statement: typeof cursor?.after[2] === 'string' ? cursor.after[2] : NIL_UUID,
+        after_order: typeof after?.[0] === 'string' ? after[0] : '',
+        after_target: typeof after?.[1] === 'string' ? after[1] : NIL_UUID,
+        after_statement: typeof after?.[2] === 'string' ? after[2] : NIL_UUID,
         page_limit: scanLimit + 1,
       };
       let rows = (
-        context === GLOBAL_CONTEXT
-          ? await globalOutboundLinksByProperty.run(
-              preparedStatementClient(
-                client,
-                globalOutboundLinksByProperty['~standard'].query.text,
-                'semantic_global_outbound_page_v1',
-              ),
-              parameters,
-            )
-          : await listOutboundLinksByProperty.run(client, { ...parameters, context_id: context })
+        options.descending
+          ? await precedingOutboundLinks.run(client, { ...parameters, context_id: context })
+          : context === GLOBAL_CONTEXT
+            ? await globalOutboundLinksByProperty.run(
+                preparedStatementClient(
+                  client,
+                  globalOutboundLinksByProperty['~standard'].query.text,
+                  'semantic_global_outbound_page_v1',
+                ),
+                parameters,
+              )
+            : await listOutboundLinksByProperty.run(client, { ...parameters, context_id: context })
       ) as {
         statement: string;
         slot: string;
@@ -2569,11 +2590,13 @@ export async function listSubjectRelations(
         external: string | null;
         value: 'value' | 'somevalue' | 'novalue';
         order_key: string;
+        suppressed?: boolean;
       }[];
       const privatePage = await privateLinks(client, {
         subject: options.subject,
         property: options.property,
-        after: cursor?.after,
+        after,
+        descending: options.descending ?? false,
         limit: scanLimit + 1,
       });
       const privateRows = privatePage.entries.map((row) => ({
@@ -2586,16 +2609,18 @@ export async function listSubjectRelations(
         order_key: row.order_key,
       }));
       rows = [...rows, ...privateRows]
-        .sort((a, b) =>
-          a.order_key < b.order_key
-            ? -1
-            : a.order_key > b.order_key
-              ? 1
-              : (a.target ?? NIL_UUID) < (b.target ?? NIL_UUID)
-                ? -1
-                : (a.target ?? NIL_UUID) > (b.target ?? NIL_UUID)
-                  ? 1
-                  : a.statement.localeCompare(b.statement),
+        .sort(
+          (a, b) =>
+            (options.descending ? -1 : 1) *
+            (a.order_key < b.order_key
+              ? -1
+              : a.order_key > b.order_key
+                ? 1
+                : (a.target ?? NIL_UUID) < (b.target ?? NIL_UUID)
+                  ? -1
+                  : (a.target ?? NIL_UUID) > (b.target ?? NIL_UUID)
+                    ? 1
+                    : a.statement.localeCompare(b.statement)),
         )
         .slice(0, scanLimit + 1);
       const visibleRows = rows.slice(0, scanLimit);
@@ -2603,6 +2628,7 @@ export async function listSubjectRelations(
       let examined = 0;
       for (const row of visibleRows) {
         examined++;
+        if (row.suppressed) continue;
         if (!options.type || (row.type !== '' && matchesTarget(options.release, row.type, [options.type])))
           selected.push(row);
         if (selected.length === options.limit) break;
