@@ -29,6 +29,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
@@ -285,8 +286,11 @@ function BookReaderView({
   const root = useRef<HTMLElement>(null);
   const article = useRef<HTMLElement>(null);
   const rows = useRef(new Map<string, HTMLElement>());
-  const intent = useMemo<{ current: { owner: Element | null } | null }>(
-    () => ({ current: focusOwner === undefined ? null : { owner: focusOwner } }),
+  const intent = useMemo<{ current: { owner: Element | null } | null; resume: boolean }>(
+    () => ({
+      current: focusOwner === undefined ? null : { owner: focusOwner },
+      resume: !!focusOwner?.matches('a[data-slot="checkpoint-resume"]'),
+    }),
     [reader],
   );
   const display = useBookDisplay();
@@ -308,8 +312,8 @@ function BookReaderView({
     isPageCurrent,
   );
   const checkpointPosition = useMemo(
-    () => createCheckpointPosition(page, article, isPageCurrent),
-    [page, isPageCurrent],
+    () => createCheckpointPosition(page, article, isPageCurrent, intent.resume ? heading : undefined),
+    [page, isPageCurrent, intent],
   );
   const act = (action: (focus: BookReaderFocus) => void, keyboard = true) => {
     if (!reader.current() || reader.getSnapshot() !== state) return;
@@ -557,6 +561,10 @@ function BookReaderView({
   const title =
     page?.title ??
     (state.address.kind === 'contents' ? m.book_reader_contents({}, options) : m.book_reader_title({}, options));
+  const chapterLanguage =
+    page?.kind === 'chapter' && page.language
+      ? m.book_reader_language_served({ language: languageName(page.language, locale) ?? page.language }, options)
+      : null;
   const rootContents = page
     ? {
         kind: 'contents' as const,
@@ -657,7 +665,7 @@ function BookReaderView({
           ) : null
         }
         identity={
-          page && !rootPage && page.publicationTitle !== title ? (
+          page && !rootPage && (page.publicationTitle !== title || chapterLanguage) ? (
             <p
               className={cn(
                 'flex min-w-0 flex-wrap items-start gap-x-2 text-sm font-medium leading-relaxed',
@@ -667,15 +675,8 @@ function BookReaderView({
               {page.kind !== 'chapter' && (
                 <BookOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               )}
-              <bdi>{page.publicationTitle}</bdi>
-              {page.kind === 'chapter' && page.language && (
-                <bdi className="text-muted-foreground">
-                  {m.book_reader_language_served(
-                    { language: languageName(page.language, locale) ?? page.language },
-                    options,
-                  )}
-                </bdi>
-              )}
+              {page.publicationTitle !== title && <bdi>{page.publicationTitle}</bdi>}
+              {chapterLanguage && <bdi className="text-muted-foreground">{chapterLanguage}</bdi>}
             </p>
           ) : null
         }
@@ -689,16 +690,24 @@ function BookReaderView({
                   key={JSON.stringify(page.address)}
                   data-slot="chapter-outline"
                   name={headingId}
-                  className="group/outline min-w-0 open:basis-full"
+                  className="group/outline @container/outline min-w-11 flex-1 open:basis-full"
                 >
-                  <NativeDisclosureSummary className="ui-control-sm flex w-fit min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-muted group-open/outline:sticky group-open/outline:top-0 group-open/outline:z-10 bg-background">
-                    <BookOpen aria-hidden="true" className="size-[1.125rem] group-open/outline:hidden" />
-                    <X aria-hidden="true" className="hidden size-4 group-open/outline:block" />
-                    <span className="sr-only sm:not-sr-only group-open/outline:not-sr-only">
-                      {m.book_reader_outline({}, options)}
-                    </span>
-                  </NativeDisclosureSummary>
+                  <ChapterOutlineSummary
+                    heading={heading}
+                    label={m.book_reader_outline({}, options)}
+                    work={page.publicationTitle}
+                    chapter={title}
+                  />
                   <div className="mx-auto max-w-2xl border-t py-2 text-foreground">
+                    <p className="flex flex-wrap items-baseline gap-x-2 px-2 pt-1 text-sm empty:hidden">
+                      {page.publicationTitle !== title && <bdi className="font-medium">{page.publicationTitle}</bdi>}
+                      {chapterLanguage && <bdi className="text-muted-foreground">{chapterLanguage}</bdi>}
+                      {earlierRelease && (
+                        <span className="text-muted-foreground">
+                          {m.book_reader_earlier_published_version({}, options)}
+                        </span>
+                      )}
+                    </p>
                     {trail}
                     {outline}
                   </div>
@@ -999,6 +1008,53 @@ export type BookDestination = (
     movement?: BookContentsMovement;
   },
 ) => ReactNode;
+
+/** Keep the active chapter distinct from a saved position once the heading has scrolled away. */
+function ChapterOutlineSummary({
+  heading,
+  label,
+  work,
+  chapter,
+}: {
+  heading: RefObject<HTMLHeadingElement | null>;
+  label: string;
+  work: string;
+  chapter: string;
+}) {
+  const [pastHeading, setPastHeading] = useState(false);
+  useEffect(() => {
+    const title = heading.current;
+    if (!title || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setPastHeading(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(title);
+    return () => observer.disconnect();
+  }, [heading]);
+
+  return (
+    <NativeDisclosureSummary
+      title={label}
+      className="ui-control-sm flex w-fit max-w-full min-w-11 items-center justify-center gap-1 rounded-md text-start text-sm font-medium hover:bg-muted @min-[7rem]/outline:gap-2 @min-[7rem]/outline:px-2 group-open/outline:sticky group-open/outline:top-0 group-open/outline:z-10 bg-background"
+    >
+      <BookOpen aria-hidden="true" className="size-[1.125rem] shrink-0 group-open/outline:hidden" />
+      <X aria-hidden="true" className="hidden size-4 shrink-0 group-open/outline:block" />
+      <span className={cn('sr-only group-open/outline:not-sr-only', !pastHeading && '@min-[7rem]/outline:not-sr-only')}>
+        {label}
+      </span>
+      {pastHeading && (
+        <span className="hidden min-w-0 text-xs @min-[5rem]/outline:grid @min-[10rem]/outline:text-sm group-open/outline:hidden">
+          {work !== chapter && (
+            <bdi className="hidden truncate text-xs font-normal @min-[10rem]/outline:block">{work}</bdi>
+          )}
+          <bdi className="line-clamp-2 text-foreground @min-[10rem]/outline:line-clamp-none @min-[10rem]/outline:truncate">
+            {chapter}
+          </bdi>
+        </span>
+      )}
+    </NativeDisclosureSummary>
+  );
+}
 
 /** Keep the book root and nearest parent in view even at the deepest admitted level. */
 function ChapterTrail({

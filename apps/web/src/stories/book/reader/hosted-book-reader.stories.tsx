@@ -76,7 +76,7 @@ function IllustrativeCheckpoint({
   initialState: CheckpointState;
   saved: SavedReading | null;
   setSaved: (value: SavedReading | null) => void;
-  open: (address: BookChapterAddress) => void;
+  open: (address: BookChapterAddress, keyboard: boolean) => void;
 }) {
   const [unavailable, setUnavailable] = useState(initialState === 'unavailable');
   const withheld = initialState === 'withheld';
@@ -85,25 +85,7 @@ function IllustrativeCheckpoint({
   const options = { locale };
   const href = saved ? hostedBookAddressHref(saved.address, locale) : null;
   return (
-    <div
-      className="min-w-0"
-      onClickCapture={(event) => {
-        // The story supplies only the Router seam. Modified activation keeps the exact public link.
-        const link = (event.target as Element).closest('a');
-        if (
-          !saved ||
-          link?.getAttribute('href') !== href ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        )
-          return;
-        event.preventDefault();
-        if (current()) open(saved.address);
-      }}
-    >
+    <div className="min-w-0">
       <HostedBookCheckpointControls
         locale={locale}
         chapter={page.kind === 'chapter'}
@@ -123,7 +105,16 @@ function IllustrativeCheckpoint({
               ),
             }
           : {})}
-        resume={!unavailable && saved && href ? { href, title: saved.title } : null}
+        resume={
+          !unavailable && saved && href
+            ? {
+                href,
+                title: saved.title,
+                sameChapter: page.kind === 'chapter' && hostedBookAddressHref(page.address, locale) === href,
+                navigate: (_href, keyboard) => open(saved.address, keyboard),
+              }
+            : null
+        }
         message={
           unavailable
             ? m.book_reader_progress_unavailable({}, options)
@@ -283,8 +274,8 @@ function BookJourney({
         initialState={checkpoint}
         saved={saved}
         setSaved={setSaved}
-        open={(target) => {
-          setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
+        open={(target, keyboard) => {
+          setFocusOnRead(keyboard ? { owner: document.activeElement, focus: { kind: 'heading' } } : undefined);
           setAddress(target);
         }}
       />
@@ -521,10 +512,12 @@ export const SavedContinue: Story = {
     const canvas = within(canvasElement);
     const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
     const name = m.book_reader_checkpoint_details();
-    await userEvent.click(canvas.getByRole('button', { name }));
+    const trigger = canvas.getByRole('button', { name });
+    await userEvent.click(trigger);
     const details = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
-    await expect(details.getByRole('button', { name: m.book_reader_checkpoint_clear() })).toBeVisible();
+    await waitFor(() => expect(details.getByRole('button', { name: m.book_reader_checkpoint_clear() })).toBeVisible());
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
     await expect(resume).toBeVisible();
     await userEvent.click(resume);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Dawn, an echo / 再読' })).toBeVisible();
@@ -545,7 +538,8 @@ export const ReadingChapter: Story = {
     await expect(article).toHaveTextContent('The keeper opened the eastern shutters.');
     await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_save() })).toBeEnabled();
     await expect((await summaryFor(canvasElement, m.book_reader_tools())).parentElement).not.toHaveAttribute('open');
-    await expect(canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() })).toHaveTextContent(
+    await expect(canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() })).toHaveAttribute(
+      'aria-description',
       'Dawn, an echo / 再読',
     );
     const navigation = canvas.getByRole('navigation', { name: m.book_reader_navigation() });

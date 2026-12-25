@@ -65,7 +65,7 @@ export type HostedBookCheckpointProps = {
   locale: Locale;
   isCurrent: () => boolean;
   reload: () => void;
-  navigate?: (href: string) => void;
+  navigate?: (href: string, keyboard?: boolean) => void;
   position: CheckpointPosition;
   catalogueReturn?: BookCatalogueReturn | null | undefined;
   workReturn?: string | undefined;
@@ -341,6 +341,7 @@ export function HostedBookCheckpoint({
       ),
     };
   };
+  const sameChapter = value?.state === 'saved' && matchesResolvedCheckpoint(value, page);
   const resume =
     value?.state === 'saved' && value.resume.availability === 'available'
       ? {
@@ -357,9 +358,11 @@ export function HostedBookCheckpoint({
             }),
             catalogueReturn ?? null,
           ),
+          sameChapter,
+          navigate,
           reveal: (keyboard: boolean) =>
             !comparison &&
-            matchesResolvedCheckpoint(value, page) &&
+            sameChapter &&
             !!value.address.documentPosition &&
             position.reveal(value.address.documentPosition, controls.current, { focus: keyboard }),
           title: value.resume.title,
