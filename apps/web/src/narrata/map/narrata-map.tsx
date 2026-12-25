@@ -1,6 +1,9 @@
 import {
   BaseEdge,
   getBezierPath,
+  getNodesBounds,
+  getViewportForBounds,
+  useViewportStore,
   Handle,
   MarkerType,
   Position,
@@ -179,7 +182,6 @@ function MapCanvas({
   const flow = useReactFlow<FlowNode, FlowEdge>();
   const model = useMemo(() => createMapModel(nodes, edges), [nodes, edges]);
   const dense = nodes.length >= denseThreshold || model.connections.length >= 400;
-  const chapterSearch = dense || nodes.length >= 20;
   const positions = useMemo(() => {
     if (placed) return placed;
     if (!dense) return layoutNarrataMap(nodes, model.connections, coordinates);
@@ -188,14 +190,6 @@ function MapCanvas({
     // Publication layers run on the vertical axis. Leave room for their cards after rotating the map.
     return new Map(Array.from(normalized, ([id, point]) => [id, { x: point.y * 2, y: point.x / 2 }]));
   }, [placed, dense, nodes, coordinates, model.connections]);
-  const searchable = useMemo(
-    () => (chapterSearch ? nodes.map(({ id, title }) => ({ id, title, index: title.toLocaleLowerCase() })) : []),
-    [chapterSearch, nodes],
-  );
-  const matches = useMemo(() => {
-    const text = query.trim().toLocaleLowerCase();
-    return searchable.filter(({ index }) => index.includes(text)).slice(0, 12);
-  }, [query, searchable]);
   const previewId = hovered ?? focused;
   const preview = previewId ? model.byId.get(previewId) : undefined;
   const selectedId = selection?.id;
@@ -216,7 +210,7 @@ function MapCanvas({
       const point = positions.get(id);
       if (point)
         void flow.setCenter(point.x + nodeSize.width / 2, point.y + nodeSize.height / 2, {
-          zoom: Math.max(flow.getZoom(), 0.65),
+          zoom: Math.max(flow.getZoom(), 1),
           duration: viewportDuration,
         });
     },
@@ -237,7 +231,7 @@ function MapCanvas({
       const bounds = container?.getBoundingClientRect();
       if (
         !bounds ||
-        (rect.width >= 80 &&
+        (rect.height >= 44 &&
           rect.left >= bounds.left &&
           rect.top >= bounds.top &&
           rect.right <= bounds.right &&
@@ -268,6 +262,32 @@ function MapCanvas({
           })),
     [dense, nodes, positions, labels.status, onActivate, onFocus, onBlur],
   );
+  // Keep the chooser stable while panning or zooming, including while it owns focus.
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+  const needsLocator = useMemo(() => {
+    if (dense || nodes.length >= 20) return true;
+    if (!width || !height || nodes.length < 2) return false;
+    const fit = getViewportForBounds(
+      getNodesBounds(flowNodes),
+      width,
+      height,
+      0.035,
+      fitOptions.maxZoom,
+      fitOptions.padding,
+    );
+    return nodeSize.height * fit.zoom < 44;
+  }, [dense, nodes.length, flowNodes, width, height]);
+  const overview = nodes.some(({ status }) => status === 'group' || status === 'section');
+  const prompt = overview ? labels.findOnMap : labels.findChapter;
+  const searchable = useMemo(
+    () => (needsLocator ? nodes.map(({ id, title }) => ({ id, title, index: title.toLocaleLowerCase() })) : []),
+    [needsLocator, nodes],
+  );
+  const matches = useMemo(() => {
+    const text = query.trim().toLocaleLowerCase();
+    return searchable.filter(({ index }) => index.includes(text)).slice(0, 12);
+  }, [query, searchable]);
   const baseEdges = useMemo(() => {
     if (dense) return [];
     const rankBottoms = new Map<number, number>();
@@ -336,7 +356,7 @@ function MapCanvas({
           {labels.back}
         </Button>
       )}
-      {chapterSearch && (
+      {needsLocator && (
         <Combobox<(typeof matches)[number]>
           items={matches}
           value={null}
@@ -356,12 +376,12 @@ function MapCanvas({
         >
           <ComboboxInput
             ref={search}
-            aria-label={labels.findChapter}
-            placeholder={labels.findChapter}
+            aria-label={prompt}
+            placeholder={prompt}
             className="w-full max-w-sm bg-background"
           />
           <ComboboxContent>
-            <ComboboxEmpty>{labels.noChaptersFound}</ComboboxEmpty>
+            <ComboboxEmpty>{overview ? labels.noMatches : labels.noChaptersFound}</ComboboxEmpty>
             <ComboboxList>
               {(item: (typeof matches)[number]) => (
                 <ComboboxItem key={item.id} value={item}>
@@ -532,7 +552,12 @@ function MapCanvas({
               )}
               <SheetClose
                 render={
-                  <Button variant="ghost" size="icon" className="ui-touch-target absolute end-3 top-3" aria-label={labels.close} />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="ui-touch-target absolute end-3 top-3"
+                    aria-label={labels.close}
+                  />
                 }
               >
                 <XIcon aria-hidden />
