@@ -6,7 +6,7 @@ export type ActivityOrder = 'new' | 'oldest' | 'title';
 export type Position = { cursor: string | undefined; trail: PageTrail };
 export type Batch = FeedPage & { position: Position; stalled?: boolean };
 export type Movement = { target: Position; append: boolean };
-export type Reading = { pages: Batch[]; omitted?: string[]; failed?: Movement };
+export type Reading = { pages: Batch[]; omitted?: string[]; failed?: Position };
 export const windowSize = 4;
 
 export function firstPosition(): Position {

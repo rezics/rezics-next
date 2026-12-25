@@ -44,11 +44,16 @@ The [definition](../apps/web/src/feeds/model.ts) stores selectors and a pin. The
 custom feeds and preset overrides together. The compare-and-save operation preserves concurrent sidebar
 edits and unrelated account preferences. Personal feed URLs contain only the preset name or a private
 feed UUID and an optional `?view=sources`. An address selects a definition from the current viewer's
-own settings. Activity uses the shared Continuous scrolling or Pagination preference. Sources is a
-directory with its own page controls. Switching tabs replaces the query and preserves the order and
-both reading positions. Number pages by successful forward steps from the beginning. Navigation can return
-to the beginning, revisit recent positions or use the next address supplied by the reader. No source
-cursor, event, page number or account identity belongs in the URL or browser history.
+own settings. Activity uses the shared Continuous scrolling or Pagination preference. Changing it in
+another tab preserves the order and the batch containing the visible reading position. Prefer a
+focused row while it is on screen. Switching modes keeps the current read and its original timestamp.
+Retry a failed continuation in the selected mode. A refused read stays refused until a fresh read
+succeeds.
+
+Sources is a directory with its own page controls. Switching tabs replaces the query and preserves
+the order and both reading positions. Number pages by successful forward steps from the beginning.
+Readers can return to the beginning, revisit recent positions or advance to the next available page.
+Keep source cursors, events, page numbers and account identities out of the URL and browser history.
 
 On a normal in-app return, reread the bounded group that supplied the opened link. A viewport across
 a group boundary can also recover the adjacent group. Restore the surviving link and its viewport
