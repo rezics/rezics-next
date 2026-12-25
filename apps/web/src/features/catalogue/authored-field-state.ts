@@ -24,12 +24,15 @@ type Action =
   | { type: 'read'; read: AuthoredRead; reviewDraft: boolean }
   | { type: 'denied' };
 
+export const citationReference = (url: string): AuthoredDraft['references'] => [
+  { parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: url } }] },
+];
+
 const blank = (): AuthoredDraft => ({
   document: fromPlainText(''),
   language: '',
   licence: '',
-  // Preserve the existing URL citation affordance as the first ordinary reference part.
-  references: [{ parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: '' } }] }],
+  references: citationReference(''),
   original: false,
 });
 

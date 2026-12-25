@@ -175,11 +175,23 @@ against a newer release. Public selected text comes only from an independent cur
 
 Decision: the authored visit keeps public selected-text reading independent from exact native proposal and editorial permissions; unavailable permission reads block commands while retaining safe local text.
 
-Compose lets a contributor move between the selected document and a private replacement without changing the
-return address. Preview and Review focus the next step and put the two readings side by side where space permits.
+A full Person biography belongs in **Biography**. A short introduction belongs in **Edit names and
+descriptions**. Both entry and review identify the admitted field by its purpose. A validated return from a
+biography, a selected synopsis or the public Subject replaces the generic Subject link. Returning to the
+profile restores the exact field or disclosed assertion after a fresh read.
+
+Compose shows the current public text alongside a separate draft where space permits. A contributor can jump
+over a long selection without changing the return address. The author supplies the language of the text and its
+licence explicitly. **More citation options** expands the same URL into the full reference editor. Multi-part
+references always use the full editor. Existing text, attribution and citations stay available for comparison.
+Preview and Review focus their own headings. Validation links keep the current address intact. An interrupted
+submission retains the original proposal and offers one explicit retry. The reviewed public selection remains
+independent of both the submission and the review decision. A contributor without permission to select public
+text sees the comparison without a selection draft or warnings about clearing that selection.
+
 Checking permissions in Review only rereads the existing Subject, document and operation projection. It preserves
 the review when the reader, Subject revision, property and release still match. A change retires the prepared
-statement. Submission checks again before sealing. An uncertain delivery has one retry control for the same command.
+statement. Submission checks again before sealing.
 
 ### Prepare and recover an authored contribution
 

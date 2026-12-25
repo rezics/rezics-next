@@ -11,10 +11,11 @@ import {
 import { readCreatedSubject } from '../../features/catalogue/create-subject-request';
 import { allowedCreateAuthority } from '../../features/catalogue/identity-intake';
 import { proposeFact } from '../../features/catalogue/subject-facts';
-import type { StatementInput, SnakInput } from '../../features/catalogue/statement-editor';
+import { readCorrectionActions, type StatementInput, type SnakInput } from '../../features/catalogue/statement-editor';
 import { candidateContext, readCandidates, selectCandidate, type Candidate } from '../../subject/candidates';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FakeRoute } from '../fake-modules';
+import { relationActions } from './catalogue-actions';
 import definitions from '../recorded/definitions-release.json';
 
 export const peoplePersonId = '00000000-0000-4000-8000-00000000d101';
@@ -120,6 +121,7 @@ export function peopleProfileFixture(scenario: PeopleScenario = 'ready', locale 
     const key = request.headers.get('idempotency-key');
     const body = request.method === 'POST' ? await request.clone().json() : null;
     calls.push({ method: request.method, path, key, body, authorization: request.headers.get('authorization') });
+    if (path === '/v1/viewerActions') return relationActions(request, body, [id], scenario !== 'denied');
     if (path === '/v1/definitions/active') {
       if (scenario === 'loading') return new Promise<Response>(() => {});
       if (scenario === 'unavailable') return json({ code: 'semantic_not_ready' }, 503);
@@ -220,7 +222,11 @@ export function peopleProfileFixture(scenario: PeopleScenario = 'ready', locale 
   }) as typeof fetch;
   const client = createKernelClient('https://people.test', { fetch: fetcher });
   const transport: PeopleTransport = {
-    load: () => readPeopleProfile(client, locale, address),
+    load: async () => {
+      const read = await readPeopleProfile(client, locale, address);
+      if (!read.ok || !read.public) return read;
+      return {...read, actions: await readCorrectionActions(client, 'Bearer fixture', read.public.subject.id)};
+    },
     eligibility: async () => allowedCreateAuthority,
     create: (command) =>
       createPeopleProfile(

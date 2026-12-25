@@ -1,4 +1,5 @@
-import { ArrowLeft } from 'lucide-react';
+import { canonicalLanguageKey } from '@rezics/definitions';
+import { ArrowDown, ArrowLeft, RotateCw } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { useCandidateWork, type CandidateWork } from '../../subject/candidate-lifetime';
@@ -40,10 +41,12 @@ import {
 } from './statement-editor-view';
 import {
   authoredDraftHasContent,
+  citationReference,
   authoredState,
   initialAuthoredState,
   type AuthoredDraft,
 } from './authored-field-state';
+import { peopleAgentType } from './people-biography';
 import { encyclopediaProperty } from './encyclopedia-sections';
 import { AuthoredFieldNavigation } from './authored-field-navigation';
 import {
@@ -57,7 +60,7 @@ import {
   type AuthoredTransport,
 } from './authored-field';
 import { presentStatementViolations, type StatementFeedback } from './statement-validation-presentation';
-import { ProfileSections, profileTarget } from './profile-sections';
+import { profileTarget } from './profile-sections';
 import type { StatementInput } from './statement-editor';
 
 // Match the caller-level phone targets while retaining dense fine-pointer desktop controls.
@@ -135,6 +138,19 @@ type PreparedReview = {
 };
 type AuthoredCurrent = Extract<AuthoredRead, { ok: true }>;
 
+function authoredLabel(current: AuthoredCurrent | undefined, property: string, locale: string) {
+  if (!current || property !== 'schema:abstract')
+    return pageText(current?.release.properties[property]?.labels, locale);
+  const o = { locale: locale as never };
+  return {
+    text:
+      peopleAgentType(current.release, current.public.subject.type) === 'schema:Person'
+        ? m.people_biography_title({}, o)
+        : m.authored_summary({}, o),
+    lang: locale,
+  };
+}
+
 function selectedLanguage(current: AuthoredCurrent): string | undefined {
   const content = current.selected?.value.type === 'value' ? current.selected.value.content : undefined;
   return content && typeof content === 'object' && 'language' in content && typeof content.language === 'string'
@@ -159,11 +175,13 @@ function DraftReviewCard({
   current,
   locale,
   heading,
+  submitted = false,
 }: {
   prepared: PreparedReview;
   current: AuthoredCurrent;
   locale: string;
   heading: string;
+  submitted?: boolean;
 }) {
   const o = { locale: locale as never };
   const content = (
@@ -173,7 +191,6 @@ function DraftReviewCard({
     }
   ).content;
   const documentError = authoredDocumentError(content.document);
-  const property = current.release.properties[prepared.property];
   const read: StatementFieldsRead = {
     release: current.release,
     source: current.selected,
@@ -182,9 +199,10 @@ function DraftReviewCard({
   return (
     <ContentItemFrame as="div" className="min-w-0 space-y-3 p-4">
       <ContentItemHeading className="text-lg font-semibold">{heading}</ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{m.authored_local_preview({}, o)}</p>
+      {!submitted && <p className="text-sm text-muted-foreground">{m.authored_local_preview({}, o)}</p>}
       <p className="font-medium">
-        {m.candidate_field({}, o)}: {pageText(property?.labels, locale).text || m.subject_value_unlabelled({}, o)}
+        {m.candidate_field({}, o)}:{' '}
+        {authoredLabel(current, prepared.property, locale).text || m.subject_value_unlabelled({}, o)}
       </p>
       {documentError ? (
         <p role="alert">{m.authored_preview_unavailable({}, o)}</p>
@@ -250,6 +268,7 @@ function AuthoredFieldLive({
   initial,
   locale,
   inspection,
+  returnTo,
   transport,
   confirm,
   work,
@@ -258,6 +277,7 @@ function AuthoredFieldLive({
   initial: AuthoredRead;
   locale: string;
   inspection?: string | undefined;
+  returnTo?: { href: string; label: string } | undefined;
   transport: AuthoredTransport;
   confirm: CandidateTransport['confirm'];
 }) {
@@ -308,9 +328,13 @@ function AuthoredFieldLive({
   const draftBoundary = useRef<HTMLFormElement>(null);
   const stageBoundary = useRef<HTMLElement>(null);
   useFocusLayoutEffect(() => {
-    if (stage !== 'compose' && visible && work.live()) stageBoundary.current?.focus();
+    if (stage === 'compose' || !visible || !work.live()) return;
+    stageBoundary.current?.focus({ preventScroll: true });
+    stageBoundary.current?.scrollIntoView?.({ block: 'start' });
   }, [stage]);
-  const compositionFocus = useRef<HTMLElement | null>(null);
+  useFocusLayoutEffect(() => {
+    if (stage === 'compose' && errors.length > 0) document.getElementById(ids.errors)?.focus();
+  }, [errors, stage]);
   const restoreCompositionFocus = useRef(false);
   const readFailureBoundary = useRef<HTMLParagraphElement>(null);
   const running = useRef(false);
@@ -409,13 +433,17 @@ function AuthoredFieldLive({
   useFocusLayoutEffect(() => {
     if (stage !== 'compose' || !restoreCompositionFocus.current) return;
     restoreCompositionFocus.current = false;
-    const previous = compositionFocus.current;
-    if (previous?.isConnected && !previous.matches(':disabled, [hidden], [inert]')) {
-      previous.focus();
-      return;
-    }
-    draftBoundary.current?.querySelector<HTMLElement>('.ProseMirror')?.focus();
+    const alert = document.getElementById(ids.failure);
+    if (alert) {
+      alert.focus({ preventScroll: true });
+      alert.scrollIntoView?.({ block: 'start' });
+    } else focusDraft();
   }, [stage]);
+
+  function focusDraft() {
+    draftBoundary.current?.focus({ preventScroll: true });
+    draftBoundary.current?.scrollIntoView?.({ block: 'start' });
+  }
   function retireReading(retireComparison = true, keepFocus?: ReadRecoveryFocus) {
     retireDiscard();
     focusEditor.current = false;
@@ -470,11 +498,27 @@ function AuthoredFieldLive({
     void refresh(requestedProperty.current, false, true);
   }, [visible]);
   const property = current?.property ?? requestedProperty.current;
-  const propertyLabel = pageText(current?.release.properties[property]?.labels, locale);
+  const propertyLabel = authoredLabel(current, property, locale);
   const sectionHelp = encyclopediaProperty(property)
     ? pageText(current?.release.properties[property]?.descriptions, locale)
     : undefined;
   const draft = drafts[property];
+  const [citationOptions, setCitationOptions] = useState<string>();
+  const citationFocus = useRef(false);
+  useFocusLayoutEffect(() => {
+    if (!citationFocus.current) return;
+    citationFocus.current = false;
+    document.getElementById(ids.evidence)?.focus();
+  }, [citationOptions]);
+  const part =
+    draft?.references.length === 1 && draft.references[0]?.parts.length === 1
+      ? draft.references[0].parts[0]
+      : undefined;
+  const citationUrl =
+    part?.property.id === 'schema:url' && part.value.type === 'value' && typeof part.value.content === 'string'
+      ? part.value.content
+      : undefined;
+  const textLanguage = canonicalLanguageKey(draft?.language);
   const currentDraft = useRef(draft);
   currentDraft.current = draft;
   const failure = submissionFailure ?? (!current ? 'unavailable' : undefined);
@@ -499,6 +543,27 @@ function AuthoredFieldLive({
   const title = current ? pageText(current.public.subject.labels, locale).text : '';
   const comparisonReading = comparisonCurrent ?? current;
   const id = comparisonReading?.public.subject.id;
+  const outcome = useRef<HTMLParagraphElement>(null);
+  const comparison = useRef<HTMLElement>(null);
+  const pendingFocus = useRef<'submit' | 'compare' | undefined>(undefined);
+  useFocusLayoutEffect(() => {
+    const intent = pendingFocus.current;
+    if (!intent || busy || !visible || !work.live()) return;
+    const target =
+      document.getElementById(ids.failure) ?? (intent === 'compare' ? comparison.current : outcome.current);
+    if (!target) return;
+    pendingFocus.current = undefined;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement && !active.matches(':disabled'))
+      return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: intent === 'compare' ? 'start' : 'center' });
+  }, [busy, failure, proposed, comparisonVersion, reviewing, current, visible]);
+  useFocusLayoutEffect(() => {
+    // A delayed candidate can grow beyond the original button. Only follow an unmoved reader.
+    if (visible && work.live() && proposalBody !== undefined && document.activeElement === comparison.current)
+      comparison.current?.scrollIntoView?.({ block: 'start' });
+  }, [proposalBody]);
   const update = (change: Partial<AuthoredDraft>) => {
     if (
       !readingLive() ||
@@ -801,6 +866,7 @@ function AuthoredFieldLive({
         ...(session.current ? { session: session.current } : {}),
       };
     }
+    pendingFocus.current = 'submit';
     running.current = true;
     setBusy(true);
     setReadFailure(undefined);
@@ -894,7 +960,14 @@ function AuthoredFieldLive({
       if (readingLive() && result.current) setCurrent(result.current);
       setComparisonCurrent(result.current);
       setProposalBody(result.body);
-      return result.comparison;
+      if (!result.comparison.ok || !result.current) return result.comparison;
+      const label = authoredLabel(result.current, property, locale);
+      return {
+        ...result.comparison,
+        fields: result.comparison.fields.map((field) =>
+          field.id === property && label.text ? { ...field, label: label.text } : field,
+        ),
+      };
     },
     confirm: async (input, origin = work) => {
       if (!readingLive() || !comparisonLive() || !origin.live() || running.current)
@@ -905,6 +978,7 @@ function AuthoredFieldLive({
       if (result.ok) {
         session.current = result.session ?? session.current;
         // Read the actual public statement and its authorized body, never the submission or decision receipt.
+        pendingFocus.current = 'compare';
         await refresh(property, false, false, origin);
       } else if (result.reason === 'denied') {
         dispatch({ type: 'denied' });
@@ -958,8 +1032,24 @@ function AuthoredFieldLive({
       tabIndex={-1}
       className={profileTarget}
     >
-      <ContentItemFrame as="div" className="min-w-0 space-y-3 py-2">
-        <ContentItemHeading className="text-lg font-semibold">{selectedHeading}</ContentItemHeading>
+      <ContentItemFrame as="div" className="min-w-0 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <ContentItemHeading className="text-lg font-semibold">{selectedHeading}</ContentItemHeading>
+          <Button
+            variant="ghost"
+            size="icon"
+            title={m.authored_reload_current_text({}, o)}
+            aria-label={m.authored_reload_current_text({}, o)}
+            className={actionClassName}
+            disabled={busy || !!command || confirmingDiscard}
+            onClick={(event) => {
+              const focus = noteReadRecovery(event, false);
+              void refresh(property, false, true, work, focus);
+            }}
+          >
+            <RotateCw aria-hidden className="size-4" />
+          </Button>
+        </div>
         {current.selected ? (
           spoilerLevel(current.selected) > 0 ? (
             <SpoilerBlur
@@ -982,17 +1072,6 @@ function AuthoredFieldLive({
         ) : (
           <p>{m.authored_no_selected({}, o)}</p>
         )}
-        <Button
-          variant="outline"
-          className={actionClassName}
-          disabled={busy || !!command || confirmingDiscard}
-          onClick={(event) => {
-            const focus = noteReadRecovery(event, false);
-            void refresh(property, false, true, work, focus);
-          }}
-        >
-          {m.authored_reload_current_text({}, o)}
-        </Button>
       </ContentItemFrame>
     </section>
   );
@@ -1042,19 +1121,67 @@ function AuthoredFieldLive({
     </nav>
   );
 
+  const recovery = failure && (
+    <ContentItemFrame as="div" className="min-w-0 space-y-3 py-2 [&_[role=alert]]:scroll-my-24">
+      {command && failure === 'unavailable' && current ? (
+        <p id={ids.failure} role="alert" tabIndex={-1}>
+          {m.authored_submission_unknown({}, o)}
+        </p>
+      ) : readFailure && !command ? (
+        <p id={ids.failure} ref={readFailureBoundary} role="alert" tabIndex={-1}>
+          {readFailure === 'denied'
+            ? m.catalogue_result_read_denied({}, o)
+            : m.catalogue_result_read_unavailable({}, o)}
+        </p>
+      ) : (
+        <EditorFailure reason={failure} locale={locale} id={ids.failure} tabIndex={-1} />
+      )}
+      <Button
+        variant="outline"
+        className={actionClassName}
+        disabled={busy}
+        onClick={(event) => {
+          if (command && failure === 'unavailable' && current) void submit();
+          else {
+            const reviewDraft = failure === 'stale';
+            const focus = noteReadRecovery(event, reviewDraft);
+            void refresh(property, reviewDraft, !!readFailure || !current, work, focus);
+          }
+        }}
+      >
+        {command && failure === 'unavailable' && current
+          ? m.correction_retry({}, o)
+          : !current || (readFailure && !command)
+            ? m.catalogue_retry_loading_result({}, o)
+            : failure === 'stale'
+              ? m.authored_review_draft({}, o)
+              : m.correction_reload({}, o)}
+      </Button>
+    </ContentItemFrame>
+  );
   const article = (
-    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
+    <article className="mx-auto w-full min-w-0 max-w-5xl space-y-3 px-4 py-4 [overflow-wrap:anywhere] sm:px-6 sm:py-6">
       <header className="space-y-2">
+        {!current && returnTo && (
+          <a href={returnTo.href} className={linkClassName}>
+            {returnTo.label}
+          </a>
+        )}
         {current && (
           <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-sm">
             <a
               className={linkClassName + ' ui-touch-target min-h-9 gap-2 font-medium'}
-              lang={pageText(current.public.subject.labels, locale).lang}
-              href={subjectHref({ id: current.public.subject.id, label: title }, locale).href}
+              lang={returnTo ? locale : pageText(current.public.subject.labels, locale).lang}
+              href={returnTo?.href ?? subjectHref({ id: current.public.subject.id, label: title }, locale).href}
             >
               <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-              {title || m.subject_value_unlabelled({}, o)}
+              {returnTo?.label || title || m.subject_value_unlabelled({}, o)}
             </a>
+            {returnTo && (
+              <strong lang={pageText(current.public.subject.labels, locale).lang}>
+                {title || m.subject_value_unlabelled({}, o)}
+              </strong>
+            )}
             <span
               className="text-muted-foreground"
               lang={pageText(current.release.types[current.public.subject.type]?.labels, locale).lang}
@@ -1064,9 +1191,11 @@ function AuthoredFieldLive({
           </p>
         )}
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{m.authored_title({}, o)}</h1>
-        {property && <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.authored_intro({}, o)}</p>}
+        {property && !proposed && (
+          <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.authored_intro({}, o)}</p>
+        )}
       </header>
-      {property && (current || command) && stageNavigation}
+      {stage !== 'compose' && property && (current || command) && stageNavigation}
       {current && !proposed && !command && proposalAllowed !== true && (
         <div
           role="status"
@@ -1087,40 +1216,7 @@ function AuthoredFieldLive({
           </Button>
         </div>
       )}
-      {failure && (
-        <ContentItemFrame as="div" className="min-w-0 space-y-3 p-4">
-          {readFailure && !command ? (
-            <p id={ids.failure} ref={readFailureBoundary} role="alert" tabIndex={-1}>
-              {readFailure === 'denied'
-                ? m.catalogue_result_read_denied({}, o)
-                : m.catalogue_result_read_unavailable({}, o)}
-            </p>
-          ) : (
-            <EditorFailure reason={failure} locale={locale} id={ids.failure} tabIndex={-1} />
-          )}
-          <Button
-            variant="outline"
-            className={actionClassName}
-            disabled={busy}
-            onClick={(event) => {
-              if (command && failure === 'unavailable' && current) void submit();
-              else {
-                const reviewDraft = failure === 'stale';
-                const focus = noteReadRecovery(event, reviewDraft);
-                void refresh(property, reviewDraft, !!readFailure || !current, work, focus);
-              }
-            }}
-          >
-            {command && failure === 'unavailable' && current
-              ? m.correction_retry({}, o)
-              : !current || (readFailure && !command)
-                ? m.catalogue_retry_loading_result({}, o)
-                : failure === 'stale'
-                  ? m.authored_review_draft({}, o)
-                  : m.correction_reload({}, o)}
-          </Button>
-        </ContentItemFrame>
-      )}
+      {(!current || !prepared || stage !== 'review') && recovery}
       {busy && <p role="status">{reading ? m.candidate_loading({}, o) : m.correction_saving({}, o)}</p>}
       {proposed && !current && <p role="status">{m.authored_submitted({}, o)}</p>}
       {current && !property && (
@@ -1129,8 +1225,11 @@ function AuthoredFieldLive({
         </p>
       )}
       {current && property && stage === 'compose' && (
-        <>
-          <Field>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-2">
+          <Field
+            className={sectionHelp?.text ? undefined : 'w-auto max-w-full'}
+            orientation={sectionHelp?.text ? 'vertical' : 'horizontal'}
+          >
             <FieldLabel htmlFor={ids.property} className={labelClassName}>
               {m.candidate_field({}, o)}
             </FieldLabel>
@@ -1145,7 +1244,7 @@ function AuthoredFieldLive({
               <SelectContent>
                 <SelectGroup>
                   {authoredProperties(current.release, current.public.subject.type).map((id) => {
-                    const label = pageText(current.release.properties[id]!.labels, locale);
+                    const label = authoredLabel(current, id, locale);
                     return (
                       <SelectItem key={id} value={id} lang={label.lang}>
                         {label.text || id}
@@ -1157,105 +1256,128 @@ function AuthoredFieldLive({
             </Select>
             {sectionHelp?.text && <FieldDescription lang={sectionHelp.lang}>{sectionHelp.text}</FieldDescription>}
           </Field>
-          {draft && failure !== 'denied' && (
-            <ProfileSections
-              title={m.authored_title({}, o)}
-              locale={locale}
-              sections={[
-                { id: formId + '-selected', label: selectedHeading },
-                { id: formId + '-replacement', label: m.authored_replacement({}, o) },
-              ]}
-            />
+          {current.selected && !proposed && draft && failure !== 'denied' && (
+            <Button
+              variant="link"
+              className={actionClassName + ' px-0'}
+              aria-controls={formId + '-replacement'}
+              type="button"
+              onClick={focusDraft}
+            >
+              {m.authored_replacement({}, o)}
+              <ArrowDown className="size-4" aria-hidden />
+            </Button>
           )}
-          {selectedSection}
-        </>
+        </div>
       )}
+      {current && property && stage === 'compose' && proposalSelected && (
+        <p role="status">{m.candidate_selected({}, o)}</p>
+      )}
+      {current &&
+        property &&
+        stage === 'compose' &&
+        (proposalSelected || !draft || failure === 'denied') &&
+        selectedSection}
       {(current || command || comparisonCurrent) && property && (
         <>
-          {(current || command) && draft && failure !== 'denied' && (
-            <form
-              ref={draftBoundary}
-              id={formId + '-replacement'}
-              className={profileTarget + ' border-t border-border pt-5'}
-              hidden={stage !== 'compose'}
-              aria-labelledby={ids.draft}
-              aria-describedby={ids.draftHint}
-              aria-busy={busy}
-              tabIndex={-1}
-              onFocusCapture={(event) => {
-                const target = event.target;
-                if (target instanceof HTMLElement && !target.closest('[data-authored-step]'))
-                  compositionFocus.current = target;
-              }}
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (stage === 'compose') preparePreview();
-                else if (stage === 'review') void submit();
-              }}
+          {(current || command) && !proposalSelected && draft && failure !== 'denied' && (
+            <div
+              className={
+                stage === 'compose'
+                  ? 'grid min-w-0 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8'
+                  : 'hidden'
+              }
             >
-              <ContentItemFrame as="div" className="min-w-0 p-4">
-                <FieldSet disabled={locked || confirmingDiscard || stage !== 'compose'} className="min-w-0 gap-4">
-                  <FieldLegend className="mb-0 max-w-full">
-                    <ContentItemHeading id={ids.draft} className="text-lg font-semibold">
-                      {m.authored_replacement({}, o)}
-                    </ContentItemHeading>
-                  </FieldLegend>
-                  <FieldDescription id={ids.draftHint}>{m.authored_preserved({}, o)}</FieldDescription>
-                  {errors.length > 0 && (
-                    <FieldError id={ids.errors} className="space-y-2">
-                      <p>{m.authored_invalid({}, o)}</p>
-                      {errors.some((error) => errorField(error) === 'document') && (
-                        <p>{m.authored_preview_unavailable({}, o)}</p>
-                      )}
-                      <ul>
-                        {[...new Set(errors.map(errorField))].map((field) => (
-                          <li key={field} id={`${ids[field]}-error`}>
-                            <a className={linkClassName} href={`#${ids[field]}`}>
-                              {labels[field]}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </FieldError>
-                  )}
-                  <Field
-                    id={ids.document}
-                    tabIndex={-1}
-                    aria-label={labels.document}
-                    aria-invalid={errors.some((error) => errorField(error) === 'document')}
-                    aria-describedby={
-                      errors.some((error) => errorField(error) === 'document') ? `${ids.document}-error` : undefined
-                    }
-                    className="min-w-0 scroll-mt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <RichTextEditor
-                      key={`${property}:${editorVersion}`}
-                      autoFocus={focusEditor.current}
-                      value={draft.document}
-                      label={labels.document}
-                      labels={editorLabels()}
-                      disabled={locked || confirmingDiscard}
-                      onChange={(document) => update({ document })}
-                      {...(draft.language ? { lang: draft.language } : {})}
-                    />
-                  </Field>
-                  <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                    <Field>
+              {stage === 'compose' && selectedSection}
+              <form
+                ref={draftBoundary}
+                id={formId + '-replacement'}
+                className={profileTarget + ' border-t border-border pt-4 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-2'}
+                hidden={stage !== 'compose'}
+                aria-labelledby={ids.draft}
+                aria-describedby={ids.draftHint}
+                aria-busy={busy}
+                tabIndex={-1}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (stage === 'compose') preparePreview();
+                  else if (stage === 'review') void submit();
+                }}
+              >
+                <ContentItemFrame as="div" className="min-w-0">
+                  <FieldSet disabled={locked || confirmingDiscard || stage !== 'compose'} className="min-w-0 gap-4">
+                    <FieldLegend className="mb-0 max-w-full">
+                      <ContentItemHeading id={ids.draft} className="text-lg font-semibold">
+                        {current?.selected ? m.authored_replacement({}, o) : m.authored_text({}, o)}
+                      </ContentItemHeading>
+                    </FieldLegend>
+                    {errors.length > 0 && (
+                      <FieldError id={ids.errors} tabIndex={-1} className="scroll-mt-24 space-y-2">
+                        <p>{m.authored_invalid({}, o)}</p>
+                        {errors.some((error) => errorField(error) === 'document') && (
+                          <p>{m.authored_preview_unavailable({}, o)}</p>
+                        )}
+                        <ul>
+                          {[...new Set(errors.map(errorField))].map((field) => (
+                            <li key={field} id={`${ids[field]}-error`}>
+                              <a
+                                className={linkClassName + ' ui-touch-target'}
+                                href={`#${ids[field]}`}
+                                onClick={(event) => {
+                                  event.preventDefault();
+                                  document.getElementById(ids[field])?.focus();
+                                }}
+                              >
+                                {labels[field]}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </FieldError>
+                    )}
+                    <Field orientation="horizontal" className="flex-wrap">
                       <FieldLabel htmlFor={ids.language} className={labelClassName}>
                         {labels.language}
                       </FieldLabel>
                       <Input
                         id={ids.language}
-                        className={inputClassName}
+                        className="max-w-36"
                         value={draft.language}
                         maxLength={128}
                         disabled={locked}
                         aria-invalid={errors.some((error) => errorField(error) === 'language')}
                         aria-describedby={`${ids.language}-hint${errors.some((error) => errorField(error) === 'language') ? ` ${ids.language}-error` : ''}`}
-                        placeholder="en"
+                        placeholder="en, zh-Hant"
                         onChange={(event) => update({ language: event.target.value })}
                       />
-                      <FieldDescription id={`${ids.language}-hint`}>{m.authored_language_hint({}, o)}</FieldDescription>
+                      <FieldDescription
+                        className={errors.some((error) => errorField(error) === 'language') ? 'basis-full' : 'sr-only'}
+                        id={`${ids.language}-hint`}
+                      >
+                        {m.authored_language_hint({}, o)}
+                      </FieldDescription>
+                    </Field>
+                    <Field
+                      id={ids.document}
+                      tabIndex={-1}
+                      aria-label={labels.document}
+                      aria-invalid={errors.some((error) => errorField(error) === 'document')}
+                      aria-describedby={
+                        errors.some((error) => errorField(error) === 'document') ? `${ids.document}-error` : undefined
+                      }
+                      className="min-w-0 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <RichTextEditor
+                        compact
+                        key={`${property}:${editorVersion}`}
+                        autoFocus={focusEditor.current}
+                        value={draft.document}
+                        label={labels.document}
+                        labels={editorLabels()}
+                        disabled={locked || confirmingDiscard}
+                        onChange={(document) => update({ document })}
+                        {...(textLanguage ? { lang: textLanguage } : {})}
+                      />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor={ids.licence} className={labelClassName}>
@@ -1274,122 +1396,159 @@ function AuthoredFieldLive({
                       />
                       <FieldDescription id={`${ids.licence}-hint`}>{m.authored_licence_hint({}, o)}</FieldDescription>
                     </Field>
-                  </div>
-                  <div id={ids.evidence} className="min-w-0 space-y-3">
-                    {evidenceFeedback.errors.length > 0 && (
-                      <StatementViolationLinks feedback={evidenceFeedback} locale={locale} active={readingLive} />
-                    )}
-                    {statementDraft && fieldsRead && (
-                      <StatementFields
-                        draft={statementDraft}
-                        current={fieldsRead}
-                        locale={locale}
-                        change={(next) => update({ references: next.references })}
-                        feedback={evidenceFeedback}
-                        localDraft
-                        referencePartLabel={(part, referenceIndex, partIndex) =>
-                          referenceIndex === 0 && partIndex === 0 && part.property.id === 'schema:url'
-                            ? m.authored_citation({}, o)
-                            : undefined
-                        }
-                        referencesOnly
-                      />
-                    )}
-                  </div>
-                  <Field orientation="horizontal">
-                    <Checkbox
-                      nativeButton
-                      render={<button type="button" />}
-                      id={ids.original}
-                      aria-labelledby={`${ids.original}-label`}
-                      className="shrink-0"
-                      aria-invalid={errors.some((error) => errorField(error) === 'original')}
-                      aria-describedby={
-                        errors.some((error) => errorField(error) === 'original') ? `${ids.original}-error` : undefined
-                      }
-                      checked={draft.original}
-                      disabled={locked}
-                      onCheckedChange={(checked) => update({ original: checked === true })}
-                    />
-                    <FieldLabel
-                      id={`${ids.original}-label`}
-                      htmlFor={ids.original}
-                      className="min-h-11 min-w-0 max-w-full whitespace-normal break-words"
-                    >
-                      {labels.original}
-                    </FieldLabel>
-                  </Field>
-                  {stage === 'compose' && (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      {proposed
-                        ? proposalSelected
-                          ? m.candidate_selected({}, o)
-                          : m.authored_submitted({}, o)
-                        : m.authored_draft({}, o)}
-                    </p>
-                  )}
-                  {!proposed && (
-                    <Button
-                      data-authored-step
-                      type="button"
-                      className={actionClassName}
-                      disabled={locked}
-                      onClick={preparePreview}
-                    >
-                      {m.authored_preview_draft({}, o)}
-                    </Button>
-                  )}
-                </FieldSet>
-                {!proposed && (
-                  <div className="mt-4 space-y-3">
-                    <Button
-                      ref={discardButton}
-                      type="button"
-                      variant="outline"
-                      className={actionClassName}
-                      disabled={!canDiscard}
-                      onClick={(event) => requestDiscard(event.detail === 0)}
-                    >
-                      {m.authored_discard({}, o)}
-                    </Button>
-                    {confirmingDiscard && (
-                      <div
-                        ref={discardGroup}
-                        role="group"
-                        aria-labelledby={ids.discard}
-                        className="space-y-3"
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') {
-                            event.preventDefault();
-                            cancelDiscard(discarding, true);
-                          }
-                        }}
-                      >
-                        <p id={ids.discard}>{m.authored_discard_warning({}, o)}</p>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className={actionClassName}
-                            autoFocus={discarding?.keyboard}
-                            onClick={(event) => cancelDiscard(discarding, event.detail === 0)}
-                          >
-                            {m.authored_keep_draft({}, o)}
-                          </Button>
-                          <Button
-                            type="button"
-                            className={actionClassName}
-                            onClick={(event) => discard(discarding, event.detail === 0)}
-                          >
-                            {m.authored_discard_confirm({}, o)}
-                          </Button>
-                        </div>
+                    {citationUrl !== undefined && citationOptions !== property ? (
+                      <Field>
+                        <FieldLabel htmlFor={ids.evidence} className={labelClassName}>
+                          {m.authored_citation({}, o)}
+                        </FieldLabel>
+                        <Input
+                          id={ids.evidence}
+                          className={inputClassName}
+                          value={citationUrl}
+                          inputMode="url"
+                          aria-invalid={!!evidenceFeedback.errors.length}
+                          aria-describedby={evidenceFeedback.errors.length ? ids.evidence + '-instructions' : undefined}
+                          disabled={locked}
+                          placeholder="https://"
+                          onChange={(event) => update({ references: citationReference(event.target.value) })}
+                        />
+                        {evidenceFeedback.errors.length > 0 && (
+                          <p className="text-sm text-destructive" id={ids.evidence + '-instructions'}>
+                            {evidenceFeedback.errors[0]?.instruction}
+                          </p>
+                        )}
+                        <Button
+                          type="button"
+                          variant="link"
+                          className={actionClassName + ' w-fit self-start px-0'}
+                          onClick={() => {
+                            citationFocus.current = true;
+                            setCitationOptions(property);
+                          }}
+                        >
+                          {m.authored_citation_options({}, o)}
+                        </Button>
+                      </Field>
+                    ) : (
+                      <div id={ids.evidence} tabIndex={-1} className="min-w-0 space-y-3">
+                        {evidenceFeedback.errors.length > 0 && (
+                          <StatementViolationLinks feedback={evidenceFeedback} locale={locale} active={readingLive} />
+                        )}
+                        {statementDraft && fieldsRead && (
+                          <StatementFields
+                            draft={statementDraft}
+                            current={fieldsRead}
+                            locale={locale}
+                            change={(next) => update({ references: next.references })}
+                            feedback={evidenceFeedback}
+                            localDraft
+                            referencePartLabel={(part, referenceIndex, partIndex) =>
+                              referenceIndex === 0 && partIndex === 0 && part.property.id === 'schema:url'
+                                ? m.authored_citation({}, o)
+                                : undefined
+                            }
+                            referencesOnly
+                          />
+                        )}
                       </div>
                     )}
-                  </div>
-                )}
-              </ContentItemFrame>
-            </form>
+                    <FieldDescription id={ids.draftHint}>{m.authored_preserved({}, o)}</FieldDescription>
+                    <Field orientation="horizontal">
+                      <Checkbox
+                        nativeButton
+                        render={<button type="button" />}
+                        id={ids.original}
+                        aria-labelledby={`${ids.original}-label`}
+                        className="shrink-0"
+                        aria-invalid={errors.some((error) => errorField(error) === 'original')}
+                        aria-describedby={
+                          errors.some((error) => errorField(error) === 'original') ? `${ids.original}-error` : undefined
+                        }
+                        checked={draft.original}
+                        disabled={locked}
+                        onCheckedChange={(checked) => update({ original: checked === true })}
+                      />
+                      <FieldLabel
+                        id={`${ids.original}-label`}
+                        htmlFor={ids.original}
+                        className="min-h-11 min-w-0 max-w-full whitespace-normal break-words"
+                      >
+                        {labels.original}
+                      </FieldLabel>
+                    </Field>
+                    {stage === 'compose' && !command && (
+                      <p
+                        ref={outcome}
+                        tabIndex={-1}
+                        role="status"
+                        className="scroll-my-24 text-sm text-muted-foreground"
+                      >
+                        {proposed ? m.authored_submitted({}, o) : m.authored_draft({}, o)}
+                      </p>
+                    )}
+                    {!proposed && (
+                      <Button
+                        data-authored-step
+                        type="button"
+                        className={actionClassName}
+                        disabled={locked}
+                        onClick={preparePreview}
+                      >
+                        {m.authored_preview_draft({}, o)}
+                      </Button>
+                    )}
+                  </FieldSet>
+                  {!proposed && (
+                    <div className="mt-4 space-y-3">
+                      <Button
+                        ref={discardButton}
+                        type="button"
+                        variant="outline"
+                        className={actionClassName}
+                        disabled={!canDiscard}
+                        onClick={(event) => requestDiscard(event.detail === 0)}
+                      >
+                        {m.authored_discard({}, o)}
+                      </Button>
+                      {confirmingDiscard && (
+                        <div
+                          ref={discardGroup}
+                          role="group"
+                          aria-labelledby={ids.discard}
+                          className="space-y-3"
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') {
+                              event.preventDefault();
+                              cancelDiscard(discarding, true);
+                            }
+                          }}
+                        >
+                          <p id={ids.discard}>{m.authored_discard_warning({}, o)}</p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className={actionClassName}
+                              autoFocus={discarding?.keyboard}
+                              onClick={(event) => cancelDiscard(discarding, event.detail === 0)}
+                            >
+                              {m.authored_keep_draft({}, o)}
+                            </Button>
+                            <Button
+                              type="button"
+                              className={actionClassName}
+                              onClick={(event) => discard(discarding, event.detail === 0)}
+                            >
+                              {m.authored_discard_confirm({}, o)}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </ContentItemFrame>
+              </form>
+            </div>
           )}
           {prepared && current && stage === 'preview' && (
             <section
@@ -1403,10 +1562,11 @@ function AuthoredFieldLive({
               </ContentItemHeading>
               <div className="grid min-w-0 gap-6 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0 lg:[&>*:first-child]:pe-6">
                 <DraftReviewCard
+                  submitted={!!proposed || !!command}
                   prepared={prepared}
                   current={current}
                   locale={locale}
-                  heading={m.authored_draft_preview({}, o)}
+                  heading={m.authored_text({}, o)}
                 />
                 {selectedSection}
               </div>
@@ -1443,17 +1603,25 @@ function AuthoredFieldLive({
               </ContentItemHeading>
               <div className="grid min-w-0 gap-6 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0 lg:[&>*:first-child]:pe-6">
                 <DraftReviewCard
+                  submitted={!!proposed || !!command}
                   prepared={prepared}
                   current={current}
                   locale={locale}
-                  heading={m.authored_draft_preview({}, o)}
+                  heading={m.authored_text({}, o)}
                 />
                 {selectedSection}
               </div>
-              {!proposed && <p className="text-sm text-muted-foreground">{m.authored_submit_notice({}, o)}</p>}
-              {proposed && <p role="status">{m.authored_submitted({}, o)}</p>}
+              {recovery}
+              {!proposed && !command && (
+                <p className="text-sm text-muted-foreground">{m.authored_submit_notice({}, o)}</p>
+              )}
+              {proposed && (
+                <p ref={outcome} tabIndex={-1} className="scroll-my-24" role="status">
+                  {m.authored_submitted({}, o)}
+                </p>
+              )}
               <div className="flex flex-wrap gap-3">
-                {!proposed && (
+                {!proposed && !command && (
                   <Button
                     type="button"
                     variant="outline"
@@ -1464,15 +1632,17 @@ function AuthoredFieldLive({
                     {m.authored_edit_draft({}, o)}
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClassName}
-                  disabled={busy || !prepared || !readingLive()}
-                  onClick={returnToPreview}
-                >
-                  {m.authored_back_to_preview({}, o)}
-                </Button>
+                {!proposed && !command && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={actionClassName}
+                    disabled={busy || !prepared || !readingLive()}
+                    onClick={returnToPreview}
+                  >
+                    {m.authored_back_to_preview({}, o)}
+                  </Button>
+                )}
                 {!proposed && !command && proposalAllowed === true && (
                   <Button type="button" className={actionClassName} disabled={locked} onClick={() => void submit()}>
                     {m.authored_submit_contribution({}, o)}
@@ -1482,18 +1652,22 @@ function AuthoredFieldLive({
             </section>
           )}
           {proposed && id && comparisonReading && (
-            <section className="space-y-4">
+            <section ref={comparison} tabIndex={-1} className={profileTarget + ' space-y-4'}>
               {!reviewing ? (
                 <Button
                   variant="outline"
                   className={actionClassName}
-                  onClick={() => readingLive() && setReviewing(true)}
+                  onClick={() => {
+                    if (!readingLive()) return;
+                    pendingFocus.current = 'compare';
+                    setReviewing(true);
+                  }}
                 >
                   {m.correction_review({}, o)}
                 </Button>
               ) : (
                 <>
-                  {proposalBody !== undefined && (
+                  {!proposalSelected && proposalBody !== undefined && (
                     <section aria-label={m.authored_candidate({}, o)}>
                       <ContentItemFrame as="div" className="min-w-0 space-y-3 p-4">
                         <ContentItemHeading className="text-lg font-semibold">

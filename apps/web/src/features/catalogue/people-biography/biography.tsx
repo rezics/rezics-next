@@ -53,7 +53,7 @@ export function PeopleBiographyDocuments({
   );
   const authoredAction = (
     <a className={cn(buttonVariants({ variant: 'outline' }), actionClass + ' self-start')} href={href}>
-      {m.people_biography_edit({}, o)}
+      {field.status === 'absent' ? m.people_biography_add({}, o) : m.people_biography_edit({}, o)}
     </a>
   );
   const associationHidden = field.facts.some((fact) => spoilerLevel(fact.statement) > defaultReader.spoilerLevel);
@@ -63,17 +63,14 @@ export function PeopleBiographyDocuments({
       id={peopleBiographyFieldAnchor(field.id)}
       tabIndex={-1}
       data-slot="people-biography"
-      className="min-w-0 space-y-3 py-3 sm:py-4 "
+      className="min-w-0 space-y-3 scroll-mt-24 py-2"
+      aria-label={m.people_biography_title({}, o)}
     >
-      <ContentItemHeading level={3} className="min-w-0 text-lg font-semibold" lang={field.label.lang ?? undefined}>
-        {field.label.text || m.people_biography_title({}, o)}
-      </ContentItemHeading>
-      {field.description.text ? (
-        <p className="text-sm text-muted-foreground" lang={field.description.lang ?? undefined}>
-          {field.description.text}
-        </p>
-      ) : null}
-      {field.status === 'unsupported' ? <p role="status">{m.people_biography_unsupported({}, o)}</p> : null}
+      {field.id !== 'schema:abstract' && field.label.text && (
+        <ContentItemHeading level={3} className="text-lg font-semibold" lang={field.label.lang ?? undefined}>
+          {field.label.text}
+        </ContentItemHeading>
+      )}
       {field.status === 'absent' ? <p role="status">{m.people_biography_absent({}, o)}</p> : null}
       {field.status === 'unreadable' ? <p role="status">{m.people_biography_unreadable({}, o)}</p> : null}
       {field.facts.map((fact) => {
