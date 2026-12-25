@@ -8,7 +8,7 @@ import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
 import { EditorialZoneSettings } from '../owner-workspace/editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from '../preview';
-import { openPreviewCatalogue } from './preview-statistic';
+import { openPreviewCatalogue, searchCatalogue } from './preview-statistic';
 
 const meta = {
   title: 'Zones/Discovery/Game',
@@ -60,6 +60,14 @@ export const CataloguePageTwo: Story = {
     await userEvent.click(previous);
     await waitFor(() => expect(pages().getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'));
     await expect(canvas.getByRole('combobox', { name: 'Sort' })).toHaveValue('title');
+    await userEvent.click(pages().getByRole('link', { name: 'Next page' }));
+    await waitFor(() => expect(pages().getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'));
+    await searchCatalogue(canvasElement, 'harbour');
+    const match = await canvas.findByRole('link', { name: 'Harbour Lights' });
+    const search = new URL(match.getAttribute('href')!, window.location.href).searchParams;
+    await expect(search.get('q')).toBe('harbour');
+    await expect(search.get('sort')).toBe('title');
+    await expect(search.has('page')).toBe(false);
     await openPreviewCatalogue(canvasElement, gamesPreview, 'games', m.discover_games());
   },
 };

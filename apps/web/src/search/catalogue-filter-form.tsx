@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { cn } from '@rezics/ui/utils';
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 
 type FilterField = {
   name: string;
@@ -58,6 +58,7 @@ export function CatalogueFilterTextField({
 
 /** Submit the catalogue controls against the owner's cursor-free address. */
 export function CatalogueFilterForm({
+  ref,
   action,
   committedKey,
   keyword,
@@ -69,6 +70,7 @@ export function CatalogueFilterForm({
   className,
   children,
 }: {
+  ref?: Ref<HTMLFormElement>;
   action: string;
   committedKey: string;
   keyword?: CatalogueKeywordField;
@@ -83,6 +85,7 @@ export function CatalogueFilterForm({
   const formId = useId();
   return (
     <form
+      ref={ref}
       key={JSON.stringify([action, committedKey])}
       action={action}
       method="get"

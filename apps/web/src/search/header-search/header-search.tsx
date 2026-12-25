@@ -365,8 +365,8 @@ export function HeaderSearchView({
   const expanded = state.expanded || editorOpen;
   const plainList = Boolean(list && !list.subjects);
   const modal = (phoneSheet && !plainList) || editorOpen;
-  const anchored = !modal && !iconTrigger;
   const compactList = plainList && phoneSheet;
+  const anchored = !modal && (!iconTrigger || compactList);
   const motion = useRef<HTMLDivElement>(null);
   const [retainDetails, setRetainDetails] = useState(false);
   const detailsClosing = anchored && !expanded && retainDetails;
@@ -406,10 +406,11 @@ export function HeaderSearchView({
   const count = new Intl.NumberFormat(locale).format(region?.activeCount ?? 0);
   const subjects =
     suggestions === 'ready' ? (result?.subjects ?? []).slice(0, HEADER_SUGGESTION_LIMIT - pages.length) : [];
-  const triggerLabel = scope
+  const triggerScope = listName ?? scope?.name;
+  const triggerLabel = triggerScope
     ? query
-      ? `${scope.name} · ${query}`
-      : m.header_search_in_scope({ scope: scope.name }, messageOptions)
+      ? `${triggerScope} · ${query}`
+      : m.header_search_in_scope({ scope: triggerScope }, messageOptions)
     : query || m.header_search_global({}, messageOptions);
   const shortcutLabel = 'Ctrl/⌘ K';
   const namedSubmit = Boolean(directSearch && query.trim() && !list && action);
@@ -614,7 +615,7 @@ export function HeaderSearchView({
                     )
                   : cn(
                       'ui-touch-target relative h-9 w-full',
-                      !nativeEntry && !inlineField && 'hidden',
+                      !nativeEntry && !inlineField && !compactList && 'hidden',
                       anchored && 'lg:block',
                       detailsPresent && 'z-50',
                     ),

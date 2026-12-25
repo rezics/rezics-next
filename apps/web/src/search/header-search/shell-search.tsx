@@ -98,7 +98,8 @@ export function ShellSearch({
     initialQuery,
     fields,
   ]);
-  const list = !standalone && !scope && presentation === 'responsive' ? (primary ?? preset?.list) : undefined;
+  // The Zone masthead can replace the field with an icon while the same list remains mounted.
+  const list = !standalone && !scope ? (primary ?? preset?.list) : undefined;
   const composer = useSearchComposer();
   const reader = searchSessionOwner(session);
   useLayoutEffect(() => {
@@ -122,7 +123,7 @@ export function ShellSearch({
       nativeEntry={
         !list && presentation === 'responsive' && !hydrated && Boolean(headerSearchAction(getLocale(), activeScope))
       }
-      presentation={list || lookups?.length ? 'field' : presentation}
+      presentation={presentation !== 'icon' && (list || lookups?.length) ? 'field' : presentation}
       locale={getLocale()}
       history={history}
       loadScopedSuggestions={loadScopedHeaderSuggestions}
