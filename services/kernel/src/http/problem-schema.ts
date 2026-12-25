@@ -43,6 +43,12 @@ export function extensionMembers<T extends Readonly<Record<string, unknown>>>(
   ) as Omit<T, keyof typeof reservedMembers>;
 }
 
+function retryableSchema(codes: readonly ProblemCode[]): TSchema {
+  // OpenAPI turns a union of boolean literals into a string enum. Emit the exact boolean domain directly.
+  const values = new Set(codes.map((code) => PROBLEMS[code].retryable));
+  return values.size === 1 ? t.Literal(values.has(true)) : t.Boolean();
+}
+
 function schemaFor(codes: readonly ProblemCode[], status: number) {
   const lastOwner = codes.length === 1 && codes[0] === 'realm_last_owner';
   return t.Object(
@@ -51,7 +57,7 @@ function schemaFor(codes: readonly ProblemCode[], status: number) {
       title: schemaUnion(codes.map((code) => t.Literal(PROBLEMS[code].title))),
       status: t.Literal(status),
       code: schemaUnion(codes.map((code) => t.Literal(code))),
-      retryable: schemaUnion(codes.map((code) => t.Literal(PROBLEMS[code].retryable))),
+      retryable: retryableSchema(codes),
       effect_status: lastOwner
         ? t.Literal('not_applied')
         : codes.includes('deadline_exceeded') || codes.includes('internal_error')

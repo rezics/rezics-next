@@ -66,6 +66,7 @@ test('error responses are problem documents with their codes', () => {
   expect(isProblemSchema(schema)).toBe(true);
   expect(schema.properties.code).toMatchObject({ enum: ['overloaded', 'partition_unavailable'] });
   expect(schema.properties.status).toMatchObject({ const: 503 });
+  expect(schema.properties.retryable).toEqual({ type: 'boolean', const: true });
   expect(unavailable.description).toBe('Overloaded; Partition unavailable');
   expect(Object.keys(unavailable.headers ?? {})).toEqual(['retry-after']);
   expect(Object.keys(response(created, '400').content!)).toEqual(['application/problem+json']);
