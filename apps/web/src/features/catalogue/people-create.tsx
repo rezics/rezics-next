@@ -270,7 +270,15 @@ export function PeopleCreate({
       (document.activeElement !== document.body && document.activeElement !== intent.opener)
     )
       return;
-    firstStatementControl(row)?.focus();
+    const value = document.getElementById(`${intent.id}-fact-value`);
+    if (
+      value instanceof HTMLInputElement &&
+      row.contains(value) &&
+      value.type === 'url' &&
+      !value.matches(':disabled')
+    ) {
+      value.focus();
+    } else firstStatementControl(row)?.focus();
   });
   function requestAddition(
     id: string,

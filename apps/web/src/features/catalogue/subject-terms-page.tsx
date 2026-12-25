@@ -1,3 +1,4 @@
+import { CatalogueLanguageInput } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { SubjectTermsNavigationGuard } from './subject-terms-navigation';
@@ -1281,7 +1282,7 @@ function SubjectTermsPageLive({
                       <SelectGroup>
                         {languages.map((tag) => (
                           <SelectItem key={tag} data-value={tag} value={tag}>
-                            {tag}
+                            {languageName(tag, locale) ? `${languageName(tag, locale)} · ${tag}` : tag}
                           </SelectItem>
                         ))}
                       </SelectGroup>
@@ -1297,7 +1298,7 @@ function SubjectTermsPageLive({
                     />
                   </div>
                 ) : (
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_fit-content(56%)] items-end gap-x-3 gap-y-2">
+                  <div className="grid min-w-0 grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <Field
                       className="min-w-0 flex-1"
                       data-invalid={languageError || undefined}
@@ -1306,16 +1307,17 @@ function SubjectTermsPageLive({
                       <FieldLabel htmlFor={domId('new-language')}>
                         {m.catalogue_terms_new_language({}, options)}
                       </FieldLabel>
-                      <Input
+                      <CatalogueLanguageInput
+                        locale={locale}
+                        optional
                         id={domId('new-language')}
                         value={newLanguage}
                         disabled={locked}
-                        maxLength={64}
                         aria-invalid={languageError}
                         aria-describedby={languageError ? domId('new-language-error') : domId('language-help')}
-                        onChange={(event) => {
+                        onChange={(tag) => {
                           if (!canEditWorkspace()) return;
-                          setNewLanguage(event.target.value);
+                          setNewLanguage(tag);
                           setLanguageError(false);
                         }}
                       />

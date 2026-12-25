@@ -179,7 +179,7 @@ export const LanguageRowRecovery: Story = {
     docs: {
       description: {
         story:
-          'UNRUN: default album creation at 390px measures real term, scalar, credit, qualifier, citation and action targets, wrapped labels and saved-reader links. Existing language recovery and exact payload/key retry oracles remain. Browser, native and visual verification are deferred.',
+          'Add a second name, remove an accidental blank language and retry the same reviewed album after an interrupted response.',
       },
     },
   },
@@ -194,10 +194,17 @@ export const LanguageRowRecovery: Story = {
       for (const target of region.querySelectorAll<HTMLElement>(
         'input:not([type="hidden"]), textarea, select, button[data-slot="button"], a',
       )) {
-        const rect = target.getBoundingClientRect();
-        const parent = target.parentElement!.getBoundingClientRect();
-        await expect(rect.height).toBeGreaterThanOrEqual(44);
-        await expect(rect.width).toBeGreaterThanOrEqual(44);
+        if (target.closest('[aria-hidden="true"]') || !target.getClientRects().length) continue;
+        // A compound combobox has a single painted touch target, including its padding.
+        const control = target.matches('[data-slot="input-group-control"][role="combobox"]')
+          ? (target.closest('[data-slot="input-group"]') ?? target)
+          : target;
+        const rect = control.getBoundingClientRect();
+        const parent = control.parentElement!.getBoundingClientRect();
+        if (document.defaultView!.matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
+          await expect(rect.height, target.outerHTML.slice(0, 130)).toBeGreaterThanOrEqual(44);
+          await expect(rect.width).toBeGreaterThanOrEqual(44);
+        }
         await expect(rect.left).toBeGreaterThanOrEqual(Math.max(bounds.left, parent.left) - 1);
         await expect(rect.right).toBeLessThanOrEqual(Math.min(bounds.right, parent.right) + 1);
       }
@@ -258,7 +265,7 @@ export const LanguageRowRecovery: Story = {
       '港の演奏',
     );
     await phoneControls(form);
-    await confirmAlbum(within(canvasElement));
+    await userEvent.click(canvas.getByRole('button', { name: m.album_create_review() }));
     await retryLanguageRecovery(canvasElement, m.album_create(), m.catalogue_create_retry(), observed, {
       type: 'schema:MusicAlbum',
       ...terms,

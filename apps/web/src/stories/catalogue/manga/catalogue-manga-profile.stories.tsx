@@ -227,12 +227,19 @@ async function removeAccidentalBlankLanguage(canvasElement: HTMLElement) {
   const inLanguage = within(await canvas.findByRole('region', { name: fieldName('schema:inLanguage') }));
   await expect(inLanguage.getByRole('textbox', { name: m.correction_value() })).toHaveValue('ja');
 }
+async function reviewAndCreate(canvas: ReturnType<typeof within>) {
+  await userEvent.click(await enabled(canvas.getByRole('button', { name: m.identity_intake_search() })));
+  await userEvent.click(await canvas.findByRole('button', { name: m.identity_intake_continue() }));
+  await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_create_review() })));
+  await userEvent.click(await enabled(await canvas.findByRole('button', { name: m.manga_title() })));
+}
+
 export const CreateSeries: Story = {
   play: async ({ canvasElement }) => {
     await fillSeries(canvasElement);
     const canvas = within(canvasElement);
     await removeAccidentalBlankLanguage(canvasElement);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
+    await reviewAndCreate(canvas);
     await expect(await canvas.findByText(m.manga_created())).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
       'href',
@@ -266,7 +273,7 @@ export const CreateVolume: Story = {
     const pages = await addField(canvasElement, m.manga_publication(), 'schema:numberOfPages');
     await userEvent.type(await enabled(pages.getByRole('textbox', { name: m.correction_amount() })), '+192');
     await chooseSelectValue(await enabled(pages.getByRole('combobox', { name: m.correction_unit() })), '1');
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
+    await reviewAndCreate(canvas);
     await expect(await canvas.findByText(m.manga_created())).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
       'href',
@@ -314,7 +321,7 @@ export const Uncertain: Story = {
     const translationLabel = translationLanguage === 'ja' ? '紙の天文台' : 'The Paper Observatory';
     await userEvent.type(language, translationLanguage);
     await userEvent.type(translation, translationLabel);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
+    await reviewAndCreate(canvas);
     await expect(await canvas.findByRole('alert')).toBeVisible();
     await expect(originalLabel).toBeDisabled();
     await expect(translation).toBeDisabled();
@@ -335,7 +342,7 @@ export const Denied = {
   play: async ({ canvasElement }) => {
     await fillSeries(canvasElement);
     const canvas = within(canvasElement);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
+    await reviewAndCreate(canvas);
     await expect(await canvas.findByRole('alert')).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue(
       'The Paper Observatory',
@@ -369,7 +376,7 @@ export const ReaderUnavailable: Story = {
   play: async ({ canvasElement }) => {
     await fillSeries(canvasElement);
     const canvas = within(canvasElement);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
+    await reviewAndCreate(canvas);
     await expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
     await expect(canvas.getByText(mangaSeriesId)).toBeVisible();
   },
@@ -379,7 +386,7 @@ export const ReaderConcealed: Story = {
   play: async ({ canvasElement }) => {
     await fillSeries(canvasElement);
     const canvas = within(canvasElement);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
+    await reviewAndCreate(canvas);
     await expect(await canvas.findByText(m.catalogue_create_concealed())).toBeVisible();
   },
 };
@@ -388,7 +395,7 @@ export const Saving: Story = {
   play: async ({ canvasElement }) => {
     await fillSeries(canvasElement);
     const canvas = within(canvasElement);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
+    await reviewAndCreate(canvas);
     await waitFor(() => expect(canvas.getByRole('button', { name: m.catalogue_create_saving() })).toBeDisabled());
   },
 };

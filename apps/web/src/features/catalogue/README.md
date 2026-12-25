@@ -149,6 +149,16 @@ The fixed add-on Type is inspectable. The base statement can be reopened from re
 
 ## Catalogue reading and creation decisions
 
+When adding an edition, show the selected work and its cover with `CorrectionSubject`.
+Keep the link to existing editions beside the choice. Put identifiers and alternative names in
+the identity details. Explain access when a decision, pending check or recovery needs attention.
+
+Use `CatalogueNameFields` for the first name and translations. Start with the name when the
+language is supplied. For an additional translation, lead with the language and retain a stable
+address for the row. The localized language menu offers shortcuts. A contributor can still enter
+any supported language tag directly. Changing a tag never translates text or changes the site locale.
+Owners keep their validation, identity checks, review and submission state.
+
 A release can occur more than once in one relation list. Keep each assertion and return link independent.
 For repeated titles, distinguish different releases from separate assertions about the same release.
 Only use readable, unspoiled peers for hints. Show the source or rules when useful and use a short,
