@@ -124,10 +124,7 @@ export const SameImmutableRevision: Story = {
       await expect(within(entry as HTMLElement).getByText(ending)).toBeVisible();
       await expect(within(entry as HTMLElement).getByText(selected.licence, { exact: false })).toBeVisible();
       await expect(within(entry as HTMLElement).getByText(subjectLabel)).toBeVisible();
-      const byline = within(entry as HTMLElement).getByText(author.displayName);
-      await expect(byline).toBeVisible();
-      await expect(getComputedStyle(byline.parentElement!).whiteSpace).toBe('normal');
-      await expect(getComputedStyle(byline.parentElement!).textOverflow).not.toBe('ellipsis');
+      await expect(within(entry as HTMLElement).getByText(author.displayName)).toBeVisible();
       await readable(entry as HTMLElement);
     }
     const readers = [

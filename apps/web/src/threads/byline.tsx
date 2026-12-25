@@ -64,10 +64,12 @@ export function BylinePortrait({ author, size }: { author: BylineAuthor | undefi
   );
 }
 
+// Let long names yield to the date. In a deep reply the date can move below the link.
+const identityWidth = 'max-w-max grow basis-16';
 const personLink =
-  'ui-touch-target inline-flex max-w-full items-center gap-2.5 rounded-sm align-middle font-medium text-foreground text-start whitespace-normal [overflow-wrap:anywhere] group/author underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-touch-target flex min-w-11 items-center gap-2.5 rounded-sm font-medium text-foreground text-start group/author underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
 
-/** The author of a post or thread: avatar with initials, display name and handle linked to the person, and the time. */
+/** Keep the author and time together. Show a handle only to identify the author. */
 export function Byline({
   author,
   peers,
@@ -77,7 +79,6 @@ export function Byline({
   showAuthor = true,
   showTime = true,
   size = 'default',
-  compact = false,
   className,
   children,
   action,
@@ -92,7 +93,6 @@ export function Byline({
   showAuthor?: boolean;
   showTime?: boolean;
   size?: 'default' | 'sm';
-  compact?: boolean;
   className?: string;
   locale?: string;
   /** Further facts that follow the time, such as when a post was edited. */
@@ -109,72 +109,62 @@ export function Byline({
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
       {showAuthor && !profile ? portrait(size) : null}
-      <p className={cn('min-w-0 leading-relaxed', !compact && !action && 'flex-1')}>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-          {showAuthor ? (
-            <span className="inline min-w-0 whitespace-normal [overflow-wrap:anywhere]">
-              {deleted ? (
-                <span>
-                  {author?.kind === 'organization'
-                    ? m.thread_author_deleted_organization({}, options)
-                    : m.thread_author_deleted({}, options)}
-                </span>
-              ) : !person ? (
-                <span>{m.thread_author_unknown({}, options)}</span>
-              ) : (
-                <>
-                  {profile ? (
-                    <ResourcePreview title={person.name} subtitle={person.secondaryHandle} visual={portrait('lg')}>
-                      <a className={personLink} href={profile}>
-                        {portrait(size)}
-                        <span className="min-w-0 group-hover/author:underline group-focus-visible/author:underline">
-                          <bdi>{person.name}</bdi>
-                          {(!compact || person.sharedName) && person.secondaryHandle ? (
-                            <>
-                              {' '}
-                              <bdi dir="ltr" className="font-normal text-muted-foreground">
-                                {person.secondaryHandle}
-                              </bdi>
-                            </>
-                          ) : null}
-                        </span>
-                      </a>
-                    </ResourcePreview>
-                  ) : (
-                    <bdi className="font-medium text-foreground">{person.name}</bdi>
-                  )}
-                  {author && 'automated' in author && author.automated === true ? (
-                    <span> · {m.home_card_automated({}, options)}</span>
-                  ) : null}
-                </>
-              )}
+      <p className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 leading-snug">
+        {showAuthor &&
+          (!person ? (
+            <span>
+              {!deleted
+                ? m.thread_author_unknown({}, options)
+                : author?.kind === 'organization'
+                  ? m.thread_author_deleted_organization({}, options)
+                  : m.thread_author_deleted({}, options)}
             </span>
-          ) : null}
-          {(showTime || children) && (
-            <MetaLine
-              className="inline min-w-0 text-xs"
-              items={[
-                showTime && (
-                  <time
-                    className="inline-block max-w-full"
-                    dateTime={createdAt}
-                    title={fullDateTime(createdAt, locale)}
-                  >
-                    {timeText(createdAt, now, locale)}
-                  </time>
-                ),
-                showTime && revisedAt && new Date(revisedAt).getTime() > new Date(createdAt).getTime() ? (
-                  <time dateTime={revisedAt} title={fullDateTime(revisedAt, locale)}>
-                    {m.thread_post_edited({}, options)}
-                  </time>
-                ) : null,
-                !compact && children,
-              ]}
-            />
-          )}
-        </span>
+          ) : profile ? (
+            <ResourcePreview
+              presentation="identity"
+              title={person.name}
+              subtitle={person.secondaryHandle}
+              visual={portrait('lg')}
+            >
+              <a className={cn(personLink, identityWidth)} href={profile}>
+                {portrait(size)}
+                <span className="min-w-0 group-hover/author:underline group-focus-visible/author:underline">
+                  <bdi className="block truncate">{person.name}</bdi>
+                  {person.sharedName && (
+                    <bdi dir="ltr" className="block truncate text-xs font-normal text-muted-foreground">
+                      {person.secondaryHandle}
+                    </bdi>
+                  )}
+                </span>
+              </a>
+            </ResourcePreview>
+          ) : (
+            <bdi className={cn(identityWidth, 'truncate font-medium text-foreground')} title={person.name}>
+              {person.name}
+            </bdi>
+          ))}
+        {person && author && 'automated' in author && author.automated && (
+          <span>{m.home_card_automated({}, options)}</span>
+        )}
+        {(showTime || children) && (
+          <MetaLine
+            className="max-w-full text-xs"
+            items={[
+              showTime && (
+                <time className="inline-block max-w-full" dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
+                  {timeText(createdAt, now, locale)}
+                </time>
+              ),
+              showTime && revisedAt && new Date(revisedAt).getTime() > new Date(createdAt).getTime() ? (
+                <time dateTime={revisedAt} title={fullDateTime(revisedAt, locale)}>
+                  {m.thread_post_edited({}, options)}
+                </time>
+              ) : null,
+              children,
+            ]}
+          />
+        )}
       </p>
-      {compact && children}
       {action}
     </div>
   );

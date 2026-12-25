@@ -266,7 +266,6 @@ export function RevisionArticle({
             author={page.authors?.[page.revision.authorId]}
             createdAt={page.revision.revisedAt ?? page.revision.createdAt}
             now={page.now}
-            className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
           />
           <p className="max-w-full text-xs text-muted-foreground">
             {m.thread_history_licence()}{' '}

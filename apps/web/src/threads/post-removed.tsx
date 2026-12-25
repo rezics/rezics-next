@@ -78,6 +78,7 @@ export function RemovedPost({
             <div className="mb-3 flex items-start justify-between gap-3">
               <Byline
                 author={author}
+                peers={authors}
                 createdAt={post.createdAt}
                 now={now}
                 showAuthor={authors !== null && authorId !== undefined}

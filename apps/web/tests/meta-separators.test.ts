@@ -11,18 +11,12 @@ test('at 390 px, wrapped thread and search metadata never leave a separator at l
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const thread = renderToStaticMarkup(
       createElement(Byline, {
-        author: {
-          displayName: 'Mira Okabe',
-          handle: 'mira',
-          id: 'mira',
-          kind: 'actor',
-          state: 'available',
-          automated: false,
-        },
+        author: undefined,
+        showAuthor: false,
+        revisedAt: '2026-10-25T00:00:00.000Z',
         locale: 'en',
         createdAt: '2026-10-24T00:00:00.000Z',
         now: '2026-10-29T00:00:00.000Z',
-        children: createElement('span', null, 'Edited'),
       }),
     );
     const search = renderToStaticMarkup(
@@ -46,7 +40,7 @@ test('at 390 px, wrapped thread and search metadata never leave a separator at l
       }),
     );
     await page.setContent(
-      `<main lang="en" style="width:358px;font:16px/24px Arial,sans-serif"><div id="thread" style="width:235px">${thread}</div><div id="search" style="width:235px;margin-top:24px">${search}</div></main>`,
+      `<main lang="en" style="width:358px;font:16px/24px Arial,sans-serif"><div id="thread" style="width:100px">${thread}</div><div id="search" style="width:235px;margin-top:24px">${search}</div></main>`,
     );
     for (const selector of ['#thread p', '#search [data-slot="member-list-row-facts"]']) {
       const line = page.locator(selector);

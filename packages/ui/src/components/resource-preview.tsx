@@ -1,6 +1,7 @@
 'use client';
 
 import { useContext, useId, useState, type ReactElement, type ReactNode } from 'react';
+import { cn } from '../utils';
 import { SpoilerMediaConcealed } from './media-image-sources.ts';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../shadcn/hover-card.tsx';
 
@@ -14,7 +15,11 @@ export type ResourcePreviewData = {
   visual?: ReactNode;
 };
 
-type ResourcePreviewProps = ResourcePreviewData & { children: ReactElement };
+type ResourcePreviewProps = ResourcePreviewData & {
+  /** Reveal both parts of a shortened identity, even when they take more than a few lines. */
+  presentation?: 'summary' | 'identity';
+  children: ReactElement;
+};
 
 /** Compose the existing link so pointer, keyboard and touch all keep the same destination. */
 export function ResourcePreview(props: ResourcePreviewProps) {
@@ -28,7 +33,17 @@ export function ResourcePreview(props: ResourcePreviewProps) {
   return <PreviewCard {...props} subtitle={detail} description={summary} />;
 }
 
-function PreviewCard({ children, title, lang, subtitle, description, descriptionLang, visual }: ResourcePreviewProps) {
+function PreviewCard({
+  presentation,
+  children,
+  title,
+  lang,
+  subtitle,
+  description,
+  descriptionLang,
+  visual,
+}: ResourcePreviewProps) {
+  const identity = presentation === 'identity';
   const id = useId();
   const [open, setOpen] = useState(false);
   return (
@@ -38,7 +53,10 @@ function PreviewCard({ children, title, lang, subtitle, description, description
         id={id}
         role="tooltip"
         sideOffset={8}
-        className="flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 wrap-anywhere motion-reduce:animate-none"
+        className={cn(
+          'flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 wrap-anywhere motion-reduce:animate-none',
+          identity && 'max-h-(--available-height) overflow-y-auto overscroll-contain',
+        )}
       >
         {visual && (
           <div inert className="max-w-[36%] shrink-0 [&>*]:max-w-full">
@@ -46,11 +64,11 @@ function PreviewCard({ children, title, lang, subtitle, description, description
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p dir="auto" lang={lang} className="line-clamp-3 text-base leading-snug font-semibold">
+          <p dir="auto" lang={lang} className={cn('text-base leading-snug font-semibold', !identity && 'line-clamp-3')}>
             {title}
           </p>
           {subtitle && (
-            <p dir="auto" className="mt-0.5 line-clamp-2 text-muted-foreground">
+            <p dir="auto" className={cn('mt-0.5 text-muted-foreground', !identity && 'line-clamp-2')}>
               {subtitle}
             </p>
           )}

@@ -18,7 +18,7 @@ import { PostImageGallery } from '../../threads/post-image-gallery';
 import type { CommunityThread } from './subject-community';
 import { SpoilerBlur } from './values';
 import { Byline, fullDateTime, timeText } from '../../threads/byline';
-import type { PageAuthor } from '../../identity/read-contract';
+import type { PageAuthor, PageAuthors } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
 import { linkClass } from './shared';
 import { ReviewScore } from './book-rating-stars';
@@ -229,6 +229,7 @@ export function SubjectReviewRow({
   followReader,
   thread,
   author,
+  peers,
   href,
   locale,
   now,
@@ -238,6 +239,7 @@ export function SubjectReviewRow({
   followReader?: { viewerId: string | null; isCurrent: () => boolean } | undefined;
   thread: CommunityThread;
   author?: PageAuthor | undefined;
+  peers: PageAuthors;
   href: string;
   locale: string;
   now: string;
@@ -271,6 +273,7 @@ export function SubjectReviewRow({
       >
         <Byline
           author={author}
+          peers={peers}
           createdAt={thread.createdAt}
           now={now}
           showTime={false}
