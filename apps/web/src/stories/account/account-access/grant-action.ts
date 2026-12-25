@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 export function findGrantAction(name: string) {
   const body = within(document.body);
   return waitFor(() => {
-    const sheet = body.queryByRole('dialog', { name: m.access_grant_actions() });
+    const sheet = body.queryByRole('dialog', { name: (label) => label.startsWith(m.access_grant_actions()) });
     if (sheet) return within(sheet).getByRole('button', { name });
     return within(body.getByRole('menu')).getByRole('menuitem', { name });
   });

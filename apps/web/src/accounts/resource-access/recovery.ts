@@ -9,8 +9,7 @@ export type EditorState = {
   busy: boolean;
   reconciling: boolean;
   pending: Change | OwnerTransfer | null;
-  canPrevious: boolean;
-  canFirst: boolean;
+  position: AccessWindowNavigation['position'];
 };
 
 /** One immutable operation survives transport loss. A receipt never replaces a current read. */
@@ -31,8 +30,7 @@ export class AccessRecovery {
       busy: false,
       reconciling: false,
       pending: null,
-      canPrevious: false,
-      canFirst: false,
+      position: this.windows.position,
     };
   }
   snapshot = () => this.state;
@@ -56,8 +54,7 @@ export class AccessRecovery {
       busy: false,
       reconciling: false,
       phase: this.state.busy && this.state.pending ? 'uncertain' : this.state.phase,
-      canPrevious: false,
-      canFirst: false,
+      position: this.windows.position,
     };
   };
   dispose = () => {
@@ -113,17 +110,15 @@ export class AccessRecovery {
     if (!movement) return false;
     return this.readWindow(movement);
   }
-  async previous() {
+  async previous(steps = 1) {
     if (!this.canStartMovement()) return false;
-    const movement = this.windows.stagePrevious();
+    const movement = this.windows.stagePrevious(steps);
     if (!movement) return false;
     return this.readWindow(movement);
   }
   async first() {
-    if (!this.canStartMovement() || !this.state.canFirst) return false;
-    const movement = this.windows.stageFirst();
-    if (!movement) return false;
-    return this.readWindow(movement);
+    if (!this.canStartMovement() || (this.state.position.number === 1 && !this.state.position.canRestart)) return false;
+    return this.readWindow(this.windows.stageAuthoritativeFirst());
   }
   async retryPage() {
     if (!this.active || this.state.busy) return false;
@@ -142,7 +137,7 @@ export class AccessRecovery {
     const page = await this.current(movement.cursor);
     if (!this.owns(generation)) return false;
     if (page.status === 'ready') this.windows.admitReady();
-    this.update({ page, busy: false, canPrevious: this.windows.canPrevious, canFirst: this.windows.canFirst });
+    this.update({ page, busy: false, position: this.windows.position });
     return page.status === 'ready';
   }
   async submit(change: Omit<Change, 'key'>) {
@@ -184,6 +179,7 @@ export class AccessRecovery {
     // A refusal of this retry says nothing about an earlier dispatched attempt.
     // Only a matching successful receipt can settle an already unknown outcome.
     if (wasUncertain && result.status !== 'saved') result = { status: 'uncertain' };
+    this.windows.reset();
     const movement = this.windows.stageAuthoritativeFirst();
     // Clear all old ACL data before a current authorization/disclosure read.
     this.update({
@@ -191,8 +187,7 @@ export class AccessRecovery {
       phase: result.status,
       reconciling: true,
       pending: result.status === 'uncertain' || result.status === 'preparing' ? pending : null,
-      canPrevious: false,
-      canFirst: false,
+      position: this.windows.position,
     });
     const page = current ?? (await this.current(movement.cursor));
     if (!this.owns(generation)) return;
@@ -201,8 +196,7 @@ export class AccessRecovery {
       page,
       busy: false,
       reconciling: false,
-      canPrevious: this.windows.canPrevious,
-      canFirst: this.windows.canFirst,
+      position: this.windows.position,
     });
   }
 }
