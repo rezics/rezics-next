@@ -2,6 +2,9 @@ import type { InstallPlatform } from './install-source.ts';
 import type { VisualNovelJournalStatus } from './visual-novel-journal.ts';
 import type { Instance, MinecraftLoader } from './index.ts';
 
+// References only. A workspace cannot change the host's launch authority or turn a shortcut into a game.
+export type WorkspaceKey = `game:${string}` | `tool:${string}`;
+
 export const libraryLimits = {
   collections: 128,
   memberships: 32768,
