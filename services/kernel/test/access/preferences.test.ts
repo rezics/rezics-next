@@ -138,12 +138,13 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     collectionSources: ['authors'],
     pinned: true,
   };
-  const mix = { id: Bun.randomUUIDv7(), title: 'Long reads', stream: 'home' as const };
+  const mix = { id: Bun.randomUUIDv7(), title: 'Long reads', pinned: true, stream: 'home' as const };
   const rule = {
     id: mix.id,
     more: ['history'],
     less: ['anime'],
     keep: ['production'],
+    pause: { phrases: ['news'], until: 1_800_000_000_000 },
     variety: true,
     learning: 'private' as const,
   };
@@ -166,6 +167,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     { feedMixes: [{ ...mix, id: feed.id }], feedTuning: [], feedTabs: [feed.id] },
     { feedTuning: [{ ...rule, id: Bun.randomUUIDv7() }] },
     { feedTuning: [rule, rule] },
+    { feedTuning: [{ ...rule, pause: { phrases: ['news'], until: -1 } }] },
     { feedTuning: [{ ...rule, more: [' '] }] },
     { feedTuning: [{ ...rule, more: ['x'.repeat(49)] }] },
     { feeds: [feed, { ...feed, pinned: false }] },

@@ -49,12 +49,18 @@ const tuning = Type.Object(
     more: phrases,
     less: phrases,
     keep: phrases,
+    pause: Type.Optional(
+      Type.Object({ phrases, until: Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }) }, closed),
+    ),
     variety: Type.Boolean(),
     learning: literals(['off', 'private', 'shared'] as const),
   },
   closed,
 );
-const mix = Type.Object({ id: uuid, title, stream: literals(['home', 'following'] as const) }, closed);
+const mix = Type.Object(
+  { id: uuid, title, pinned: Type.Optional(Type.Boolean()), stream: literals(['home', 'following'] as const) },
+  closed,
+);
 
 export const sidebarSettingsSchema = Type.Object(
   {
@@ -123,7 +129,12 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
   for (const rule of value.feedTuning ?? []) {
     if (!feedIds.has(rule.id) || tuned.has(rule.id)) return false;
     tuned.add(rule.id);
-    if ([...rule.more, ...rule.less, ...rule.keep].some((term) => !validText(term) || !term.trim())) return false;
+    if (
+      [...rule.more, ...rule.less, ...rule.keep, ...(rule.pause?.phrases ?? [])].some(
+        (term) => !validText(term) || term.trim() !== term || /[,，、;；]/u.test(term),
+      )
+    )
+      return false;
   }
   if (!value.favorites.every(validText) || !value.hidden.every(validText)) return false;
   return new TextEncoder().encode(JSON.stringify(value)).byteLength <= 48 * 1024;
