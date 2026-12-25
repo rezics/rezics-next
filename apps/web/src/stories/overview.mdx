@@ -1,6 +1,6 @@
 import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import './overview.css';
-import { OverviewFilter } from './overview-filter';
+import { ComponentChoices, OverviewFilter } from './overview-filter';
 import { Meta } from '@storybook/addon-docs/blocks';
 import { BuildMetadata } from './build-metadata';
 
@@ -50,9 +50,9 @@ Choose a task. Change the language in the toolbar. Use Back to return here.
   </div>
   <div className="catalogue-row">
     <h3>UI Library</h3>
-    <a href="/?path=/story/ui_forms-entity-picker--search-as-you-type" target="_parent">Subject search</a>
-    <a href="/?path=/story/ui_forms-entity-picker--select-with-keyboard" target="_parent">Replace a selection</a>
-    <a className="catalogue-guide" href="/?path=/docs/ui_overview--docs" target="_parent" aria-label="UI Library guide">Guide</a>
+    <a href="/?path=/docs/ui_overview--docs" target="_parent" title="Browse @rezics/ui imports and shadcn controls">Find a component</a>
+    <a href="/?path=/story/pages-collections-showcase--books" target="_parent">Switch list and grid</a>
+    <a className="catalogue-guide" href="/?path=/story/ui_design-foundations-overview--foundations" target="_parent" aria-label="UI Library design foundations guide">Guide</a>
   </div>
 </nav>
 
@@ -197,6 +197,7 @@ Reset **Tag filters** if an example is missing.
 ## Shared components
 
 <nav ref={restoreCatalogueLink} data-catalogue-links="" className="catalogue-groups" aria-label="Shared components">
+  <ComponentChoices />
   <div>
     <h3>Edit a document</h3>
     <a href="/?path=/story/ui_editor-overview--catalogue" target="_parent">Editor examples</a>
@@ -206,7 +207,7 @@ Reset **Tag filters** if an example is missing.
   </div>
   <div>
     <h3>Build a page</h3>
-    <a href="/?path=/story/ui_actions-button--default" target="_parent">Button</a>
+    <a href="/?path=/story/ui_forms-entity-picker--search-as-you-type" target="_parent">Subject search with Entity Picker</a>
     <a href="/?path=/story/ui_media-cover--states" target="_parent">Cover</a>
     <a href="/?path=/story/ui_editor-reading-document-body--text-profile" target="_parent">Document Body</a>
     <a href="/?path=/docs/discovery-directories-discovery-card--docs" target="_parent">Discovery Card</a>
@@ -227,16 +228,13 @@ Reset **Tag filters** if an example is missing.
     <a href="/?path=/story/ui_actions-shelf-selection--selection" target="_parent">Selection Bar</a>
   </div>
   <div>
-    <h3>Present results</h3>
+    <h3>Arrange a section</h3>
     <a href="/?path=/docs/ui_shadcn-card--docs" target="_parent">Content Section</a>
-    <a href="/?path=/story/ui_data-display-content-item--composed" target="_parent">Content Item</a>
     <a href="/?path=/story/ui_data-display-list-row--selection-and-controls" target="_parent">List Row</a>
     <a href="/?path=/docs/ui_data-display-list-presentation--docs" target="_parent">List Presentation</a>
-    <a href="/?path=/story/ui_data-display-search-result--with-match-and-credit" target="_parent">Search Result</a>
   </div>
   <div>
     <h3>Act on content</h3>
-    <a href="/?path=/story/ui_actions-content-actions--menu-keyboard" target="_parent">Content Actions</a>
     <a href="/?path=/story/patterns-feed-action-bar--signed-in" target="_parent">Reaction Bar</a>
     <a href="/?path=/story/ui_overlays-report-dialog--report-reasons" target="_parent">Report Dialog</a>
     <a href="/?path=/story/ui_overlays-responsive-dialog--draft" target="_parent">Responsive Dialog</a>

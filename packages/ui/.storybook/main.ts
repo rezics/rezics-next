@@ -1,3 +1,4 @@
+import { uiInventory } from '../../../scripts/storybook/ui-inventory.ts';
 import { editorMessages } from './editor-messages.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -65,7 +66,11 @@ const config: StorybookConfig = {
   ],
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   async viteFinal(config) {
-    config.define = { ...config.define, __EDITOR_MESSAGES__: JSON.stringify(editorMessages()) };
+    config.define = {
+      ...config.define,
+      __EDITOR_MESSAGES__: JSON.stringify(editorMessages()),
+      ...(!testPackage && { __UI_MODULES__: JSON.stringify(uiInventory()) }),
+    };
     config.plugins ??= [];
     config.plugins.push(tailwindcss());
     config.optimizeDeps ??= {};
