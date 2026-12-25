@@ -40,8 +40,9 @@ the user's path calls for it. They own affected callers, fixtures, stories and g
   and what the reader sees on return. If two owners keep waiting for each other's decisions, reunite the work.
 - In an ongoing area, keep the next consequential user problem in the existing journey journal. Choose it
   from observed friction, missed routes or an unresolved consequence of the current change. When a change
-  is ready, hand off its exact commit and continue on the same branch. The manager integrates that commit
-  while the owner works ahead. Leave handed-off history intact and agree before retiring the checkout.
+  is ready, hand off its exact commit and continue unfinished work on the same outcome. The manager integrates
+  that commit while the owner works ahead. Leave handed-off history intact and agree before retiring the checkout.
+  Follow [Goal scheduling](supermanager.md#scheduling-and-progress) for new outcomes and closeout.
 - When a dependency blocks one path, continue independent work. If the area has no useful work left,
   return the slot with the remaining uncertainty. Route new findings to the original owner.
 - For a site-wide cleanup, inventory the actual entry points. Trace repeated components to every relevant
