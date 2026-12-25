@@ -4,7 +4,14 @@ import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
 
 /** Constructed native responses for the mounted Progress interface, not API acceptance evidence. */
-export type ProgressInterfaceScenario = 'units' | 'clear' | 'refresh' | 'unknown' | 'failure';
+export type ProgressInterfaceScenario =
+  | 'units'
+  | 'clear'
+  | 'refresh'
+  | 'unknown'
+  | 'failure'
+  | 'conflict'
+  | 'readInterrupted';
 export const progressInterfaceSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000001901';
 export const progressInterfaceSessionId = '0192f3a0-6c1e-7b2a-9d4e-000000001902';
 const versionId = '0192f3a0-6c1e-7b2a-9d4e-000000001903';
@@ -164,6 +171,7 @@ export const routes: FakeRoute[] = [
       if (match?.[1] === earlierSessionId) return savedResponse(earlierSession(state.session));
       if (match?.[1] !== progressInterfaceSessionId) return;
       state.reads += 1;
+      if (state.scenario === 'readInterrupted' && state.reads === 2) return { status: 503, code: 'unavailable' };
       // The next explicit current read represents a save from another device. No timer or producer call runs.
       if (state.scenario === 'refresh' && state.reads === 2 && state.session.revision === 3) {
         state.session = {
@@ -229,6 +237,22 @@ export const routes: FakeRoute[] = [
         return replay.body === body ? structuredClone(replay.response) : { status: 409, code: 'idempotency_conflict' };
       }
       const data = JSON.parse(body) as { revision: number; measureId?: string; amount?: string; clear?: true };
+      // Another device changes volumes after the first chapter command, before the second write.
+      if (current.scenario === 'conflict' && current.session.revision === 4 && data.measureId === 'volume') {
+        current.session = {
+          ...current.session,
+          revision: 5,
+          measures: current.session.measures.map((measure) =>
+            measure.unit === 'volume' ? { ...measure, amount: '3' } : measure,
+          ),
+        };
+        current.changes.unshift({
+          id: current.session.id + ':5',
+          revision: 5,
+          createdAt: '2026-11-14T09:31:00.000Z',
+          intent: { measureId: 'volume', amount: '3' },
+        });
+      }
       if (data.revision !== current.session.revision) return { status: 409, code: 'conflict' };
       const unit = data.measureId ?? current.session.unit;
       const amount = data.clear ? null : data.amount!;

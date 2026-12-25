@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
-import { useAuthoringDeparture } from '../../threads/authoring-departure';
+import { usePublicationNoteDraftNavigation } from '../publication-note-draft-navigation';
 import type { ProgressSessionPage, ProgressSessionView, ProgressSnapshot } from '../progress-reads';
 import { progressDecimalIssue } from '../progress-decimal-input';
 import { collectEdits, sameCommand, sessionHasIndependentMeasures, type IndependentVisit } from './contract';
@@ -13,6 +12,7 @@ import {
   independentDirty,
   independentLocked,
   readyVisit,
+  resolveMeasure,
   refreshIndependentVisit,
   stageIndependentReview,
   submitIndependentVisit,
@@ -22,7 +22,7 @@ import { bindMeasureCommand, outcomeFromResult, retryOriginal, type MeasureSende
 import { IndependentMeasuresEditor } from './editor';
 import { IndependentMeasuresReview } from './review';
 import { IndependentMeasuresResult } from './result';
-import { IndependentMeasuresRecovery, independentActionClass } from './recovery';
+import { IndependentMeasuresRecovery } from './recovery';
 import { projectIndependentMeasures } from './contract';
 
 export type IndependentMeasuresHost = {
@@ -32,7 +32,7 @@ export type IndependentMeasuresHost = {
   onAcknowledged: (snapshot: ProgressSnapshot) => void;
   onRefresh: () => Promise<ProgressSessionPage | undefined>;
   sender?: MeasureSender;
-  logsCursor?: string | undefined;
+  unavailable?: boolean;
 };
 
 function invalidMeasureUnits(visit: IndependentVisit): string[] {
@@ -52,13 +52,17 @@ export function IndependentMeasuresVisit({
   onAcknowledged,
   onRefresh,
   sender = recordProgressSession,
-  logsCursor,
+  unavailable = false,
 }: IndependentMeasuresHost) {
-  const measures = projectIndependentMeasures(session);
-  const [visit, setVisit] = useState<IndependentVisit>(() => readyVisit(session.id, session.revision, measures));
+  const [visit, setVisit] = useState<IndependentVisit>(() =>
+    readyVisit(session.id, session.revision, projectIndependentMeasures(session)),
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [validationSubmitted, setValidationSubmitted] = useState(false);
   const refreshingRef = useRef(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const refreshCycle = useRef(0);
   const commands = useRef<ReturnType<typeof bindMeasureCommand>[]>([]);
   const mounted = useRef(false);
@@ -95,13 +99,38 @@ export function IndependentMeasuresVisit({
     refreshCycle.current += 1;
     refreshingRef.current = false;
     setRefreshing(false);
+    setRefreshFailed(false);
+    setRetrying(false);
   }, [session.id]);
   useEffect(() => setValidationSubmitted(false), [session.id, visit.revision]);
-  useAuthoringDeparture(
-    () => current() && independentDirty(visit),
-    () => current() && independentLocked(visit),
-    `${session.id}:${visit.revision}:${visit.drafts.map((draft) => `${draft.unit}:${draft.text}:${draft.clear}`).join('|')}`,
-  );
+  usePublicationNoteDraftNavigation({
+    identity: actionIdentity,
+    state: { active: visit.sessionId === session.id, dirty: independentDirty(visit), locked: independentLocked(visit) },
+    discard: () => setVisit(readyVisit(session.id, session.revision, projectIndependentMeasures(session))),
+  });
+
+  // Replaced forms have no surviving focus target. Keep keyboard users at the decision or receipt.
+  const step = refreshFailed
+    ? 'failed'
+    : visit.retry
+      ? visit.outcome?.state
+      : visit.drafts.some((draft) => draft.changedFrom !== undefined) || visit.withdrawn?.length
+        ? 'reconcile'
+        : (visit.outcome?.state ?? visit.kind);
+  const prior = useRef(step);
+  useLayoutEffect(() => {
+    const changed = prior.current !== step;
+    prior.current = step;
+    if (!changed || step === 'submitting') return;
+    if (document.activeElement instanceof HTMLInputElement && root.current?.contains(document.activeElement)) return;
+    const target =
+      root.current?.querySelector<HTMLElement>('[role="alert"]') ??
+      root.current?.querySelector<HTMLElement>('[role="status"]') ??
+      root.current?.querySelector<HTMLElement>('h3, input:not([disabled])');
+    if (!target) return;
+    if (target.tagName !== 'INPUT') target.tabIndex = -1;
+    target.focus();
+  }, [step]);
 
   async function refresh() {
     const sessionId = session.id;
@@ -111,7 +140,12 @@ export function IndependentMeasuresVisit({
     setRefreshing(true);
     try {
       const page = await onRefreshRef.current();
-      if (!current() || !page?.signedIn || page.session.id !== sessionId) return;
+      if (!current()) return;
+      if (!page?.signedIn || page.session.id !== sessionId || page.session.revision < visit.revision) {
+        setRefreshFailed(true);
+        return;
+      }
+      setRefreshFailed(false);
       setValidationSubmitted(false);
       setVisit((latest) => {
         if (latest.sessionId !== sessionId || latest.kind === 'submitting') return latest;
@@ -125,6 +159,8 @@ export function IndependentMeasuresVisit({
         if (latest.retry && !refreshed.retry) commands.current = [];
         return refreshed;
       });
+    } catch {
+      if (current()) setRefreshFailed(true);
     } finally {
       if (refreshCycle.current === cycle) {
         refreshingRef.current = false;
@@ -134,7 +170,7 @@ export function IndependentMeasuresVisit({
   }
 
   function stageReview() {
-    if (!current()) return;
+    if (!current() || refreshingRef.current || unavailable || refreshFailed) return;
     if (invalidMeasureUnits(visit).length) {
       setValidationSubmitted(true);
       return;
@@ -144,7 +180,7 @@ export function IndependentMeasuresVisit({
   }
 
   async function submit() {
-    if (!current() || visit.kind === 'submitting' || visit.retry) return;
+    if (!current() || visit.kind !== 'review' || visit.retry || unavailable || refreshFailed) return;
     const headers = credential();
     if (!headers) return;
     if (invalidMeasureUnits(visit).length) {
@@ -164,14 +200,12 @@ export function IndependentMeasuresVisit({
     setVisit((latest) =>
       latest.sessionId === result.visit.sessionId && latest.kind === 'submitting' ? result.visit : latest,
     );
-    if (result.visit.outcome?.state === 'acknowledged' || result.visit.outcome?.state === 'partial') {
-      const snapshot = result.visit.outcome.snapshot;
-      if (snapshot) onAcknowledgedRef.current(snapshot);
-    }
+    if (result.accepted) onAcknowledgedRef.current(result.accepted);
   }
 
   async function retry() {
-    if (!current() || !visit.retry) return;
+    if (!current() || !visit.retry || retrying || visit.outcome?.state === 'conflict') return;
+    setRetrying(true);
     const original = visit.retry;
     const command =
       commands.current.find((candidate) => sameCommand(candidate, original)) ?? bindMeasureCommand(original, sender);
@@ -198,26 +232,18 @@ export function IndependentMeasuresVisit({
             : latest,
         );
       }
+    } finally {
+      if (current()) setRetrying(false);
     }
   }
 
-  const correctionUnits = invalidMeasureUnits(visit).filter((unit) =>
-    visit.drafts.find((draft) => draft.unit === unit)?.text.trim(),
+  const correctionUnits = invalidMeasureUnits(visit).filter(
+    (unit) => visit.drafts.find((draft) => draft.unit === unit)?.rulesChanged,
   );
 
   if (visit.sessionId !== session.id) return <IndependentMeasuresRecovery kind="preparing" />;
-  if (!sessionHasIndependentMeasures(session) || measures.length <= 1) {
-    if (!visit.retry) return <IndependentMeasuresRecovery kind="empty" />;
-    return (
-      <div className="space-y-4">
-        <IndependentMeasuresRecovery kind="empty" />
-        <IndependentMeasuresResult
-          outcome={visit.outcome}
-          onRetry={() => void retry()}
-          onRefresh={() => void refresh()}
-        />
-      </div>
-    );
+  if (!sessionHasIndependentMeasures(session) && !independentDirty(visit) && !visit.retry) {
+    return <IndependentMeasuresRecovery kind="empty" />;
   }
   if (visit.kind === 'denied') {
     return <IndependentMeasuresRecovery kind="denied" onRetry={() => void refresh()} />;
@@ -235,11 +261,16 @@ export function IndependentMeasuresVisit({
     return <IndependentMeasuresRecovery kind="preparing" />;
   }
 
-  const busy = visit.kind === 'submitting';
+  const busy = visit.kind === 'submitting' || retrying;
   return (
-    <div className="space-y-6">
-      {visit.kind === 'stale' ? <IndependentMeasuresRecovery kind="stale" onRetry={() => void refresh()} /> : null}
-      {visit.kind === 'review' || visit.kind === 'submitting' ? (
+    <div ref={root} className="space-y-3">
+      {refreshFailed && !unavailable ? <p role="alert">{m.library_progress_unavailable()}</p> : null}
+      <IndependentMeasuresResult
+        outcome={visit.outcome}
+        {...(visit.retry && !busy && visit.kind !== 'stale' ? { onRetry: () => void retry() } : {})}
+        {...(!refreshing ? { onRefresh: () => void refresh() } : {})}
+      />
+      {visit.kind === 'review' || visit.kind === 'stale' || visit.kind === 'submitting' ? (
         <IndependentMeasuresReview
           revision={visit.revision}
           measures={visit.measures}
@@ -253,11 +284,11 @@ export function IndependentMeasuresVisit({
         />
       ) : (
         <IndependentMeasuresEditor
-          measures={visit.measures}
-          drafts={visit.drafts}
+          visit={visit}
+          onResolve={(unit, keep) => current() && setVisit((latest) => resolveMeasure(latest, unit, keep))}
           submitted={validationSubmitted}
           correctionUnits={correctionUnits}
-          busy={busy}
+          busy={busy || unavailable || refreshFailed}
           refreshing={refreshing}
           onRefresh={() => void refresh()}
           onDraft={(unit, text) =>
@@ -270,22 +301,6 @@ export function IndependentMeasuresVisit({
           onReview={stageReview}
         />
       )}
-      <IndependentMeasuresResult
-        outcome={visit.outcome}
-        {...(visit.retry ? { onRetry: () => void retry() } : {})}
-        onRefresh={() => void refresh()}
-      />
-      <p>
-        <Link
-          to="/library/progress/$id"
-          params={{ id: session.id }}
-          search={logsCursor ? { logs: logsCursor } : {}}
-          preload={false}
-          className={independentActionClass}
-        >
-          {m.library_progress_measures_history()}
-        </Link>
-      </p>
     </div>
   );
 }

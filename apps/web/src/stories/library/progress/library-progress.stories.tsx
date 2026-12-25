@@ -136,7 +136,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('main');
-    await canvas.findByText(m.library_progress_discovery_empty_filtered());
+    await canvas.findByText(m.library_progress_measure_work_empty());
     await expect(canvas.getByRole('link', { name: m.library_progress_discovery_reset() })).toBeVisible();
   },
 };

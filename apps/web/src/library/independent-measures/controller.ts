@@ -13,7 +13,7 @@ import {
   type MeasureDraft,
   type MeasureEdit,
 } from './contract';
-import { bindMeasureCommand, submitIndependentEdits, type BoundMeasureCommand, type MeasureSender } from './commands';
+import { submitIndependentEdits, type BoundMeasureCommand, type MeasureSender } from './commands';
 
 export type IndependentController = {
   visit: IndependentVisit;
@@ -46,11 +46,32 @@ export function editMeasure(visit: IndependentVisit, unit: string, change: Parti
     kind: visit.kind === 'review' ? 'ready' : visit.kind === 'preparing' ? 'preparing' : 'ready',
     drafts,
     edits: collectEdits(visit.measures, drafts),
-    outcome: visit.kind === 'review' ? null : visit.outcome,
+    outcome: null,
+  };
+}
+
+export function needsReconciliation(visit: IndependentVisit) {
+  return !!visit.withdrawn?.length || visit.drafts.some((draft) => draft.changedFrom !== undefined);
+}
+
+export function resolveMeasure(visit: IndependentVisit, unit: string, keep: boolean): IndependentVisit {
+  const measure = visit.measures.find((item) => item.unit === unit);
+  const drafts = visit.drafts.map((draft) => {
+    if (!measure || draft.unit !== unit) return draft;
+    if (!keep) return draftFor(measure);
+    const { changedFrom: _prior, ...resolved } = draft;
+    return resolved;
+  });
+  return {
+    ...visit,
+    drafts,
+    edits: collectEdits(visit.measures, drafts),
+    withdrawn: (visit.withdrawn ?? []).filter((item) => item.measure.unit !== unit),
   };
 }
 
 export function stageIndependentReview(visit: IndependentVisit): IndependentVisit {
+  if (visit.retry || needsReconciliation(visit)) return visit;
   const edits = collectEdits(visit.measures, visit.drafts);
   if (!edits.length) return { ...visit, kind: 'ready', edits };
   return { ...visit, kind: 'review', edits, outcome: null };
@@ -87,6 +108,12 @@ export function applyIndependentOutcome(visit: IndependentVisit, outcome: Indepe
   if (outcome.state === 'partial') {
     const measures = applySnapshot(visit.measures, outcome.snapshot);
     const drafts = nextDrafts(measures, visit.drafts, outcome.remaining);
+    if (outcome.rejection) {
+      return applyIndependentOutcome(
+        { ...visit, measures, drafts, revision: outcome.revision, edits: outcome.remaining },
+        outcome.rejection.state === 'conflict' ? { ...outcome.rejection, partial: true } : outcome.rejection,
+      );
+    }
     return {
       kind: 'review',
       sessionId: visit.sessionId,
@@ -128,25 +155,46 @@ export function refreshIndependentVisit(
 ): IndependentVisit {
   if (visit.kind === 'submitting' || revision < visit.revision) return visit;
   const nextMeasures = snapshot ? applySnapshot(measures, snapshot) : measures;
-  const drafts = nextMeasures.map((measure) => {
-    const previous = visit.measures.find((item) => item.unit === measure.unit);
+  // A sparse refresh is not a decision to abandon a local edit. Never bind it to a replacement row.
+  const pending = new Map((visit.withdrawn ?? []).map((item) => [item.measure.unit, item]));
+  for (const measure of visit.measures) {
     const draft = visit.drafts.find((item) => item.unit === measure.unit);
-    const hasLocalChoice =
-      draft !== undefined &&
-      (draft.clear ||
-        (previous?.recording === 'supported' && measure.recording === 'supported' && draftDirty(previous, draft)));
-    return hasLocalChoice ? { ...draft, unit: measure.unit } : draftFor(measure);
+    if (draft && draftDirty(measure, draft)) pending.set(measure.unit, { measure, draft });
+  }
+  const drafts = nextMeasures.map((measure) => {
+    const local = pending.get(measure.unit);
+    if (!local) return draftFor(measure);
+    const { draft, measure: previous } = local;
+    if (!draft.clear && measure.recording !== 'supported') return draftFor(measure);
+    pending.delete(measure.unit);
+    if (!draftDirty(measure, draft)) return draftFor(measure);
+    const rulesChanged =
+      previous.inputRules?.min !== measure.inputRules?.min ||
+      previous.inputRules?.max !== measure.inputRules?.max ||
+      previous.inputRules?.step !== measure.inputRules?.step;
+    return {
+      ...draft,
+      ...(rulesChanged ? { rulesChanged: true } : {}),
+      ...(previous.amount !== measure.amount && draft.changedFrom === undefined
+        ? { changedFrom: previous.amount }
+        : {}),
+    };
   });
   const recovered = resolveConflict && visit.outcome?.state === 'conflict';
   const retry = recovered ? null : visit.retry;
   return {
     ...visit,
-    kind: retry ? 'review' : 'ready',
+    kind: retry ? (visit.outcome?.state === 'conflict' ? 'stale' : 'review') : 'ready',
+    withdrawn: [...pending.values()],
     revision,
     measures: nextMeasures,
     drafts,
     edits: collectEdits(nextMeasures, drafts),
-    outcome: recovered ? null : visit.outcome,
+    outcome: retry
+      ? visit.outcome
+      : visit.outcome?.state === 'acknowledged' && visit.outcome.revision === revision
+        ? visit.outcome
+        : null,
     retry,
   };
 }
@@ -161,12 +209,13 @@ export function acknowledgeIndependentRetry(
     const measure = visit.measures.find((item) => item.unit === unit);
     return measure ? draftFor(measure) : draft;
   });
-  return refreshIndependentVisit(
-    { ...visit, drafts, retry: null, outcome: null },
-    snapshot.revision,
-    visit.measures,
-    snapshot,
-  );
+  const current = { ...visit, drafts, retry: null, outcome: null };
+  const next =
+    snapshot.revision < visit.revision
+      ? refreshIndependentVisit(current, visit.revision, visit.measures)
+      : refreshIndependentVisit(current, snapshot.revision, visit.measures, snapshot);
+  if (next.edits.length || next.revision > snapshot.revision) return next;
+  return { ...next, outcome: { state: 'acknowledged', revision: snapshot.revision, snapshot, remaining: [] } };
 }
 
 export async function submitIndependentVisit(
@@ -175,12 +224,11 @@ export async function submitIndependentVisit(
   current: () => boolean,
   sender: MeasureSender,
   captured?: BoundMeasureCommand[],
-): Promise<{ visit: IndependentVisit; commands: BoundMeasureCommand[] }> {
-  if (visit.retry) return { visit, commands: captured ?? [] };
+): Promise<IndependentController & { accepted?: ProgressSnapshot }> {
+  if (visit.retry || needsReconciliation(visit)) return { visit, commands: captured ?? [] };
   const edits = visit.edits.length ? visit.edits : collectEdits(visit.measures, visit.drafts);
   if (!edits.length) return { visit: { ...visit, kind: 'ready' }, commands: captured ?? [] };
   const submitting: IndependentVisit = { ...visit, kind: 'submitting', edits };
-  const retry = visit.retry ? bindMeasureCommand(visit.retry, sender) : undefined;
   const result = await submitIndependentEdits(
     visit.sessionId,
     visit.revision,
@@ -188,24 +236,27 @@ export async function submitIndependentVisit(
     credential,
     current,
     sender,
-    edits.map((edit, index) => (retry && index === 0 ? retry.key : crypto.randomUUID())),
-    retry ? [retry, ...(captured ?? []).slice(1)] : captured,
+    edits.map(() => crypto.randomUUID()),
+    captured,
   );
-  if (!current())
-    return {
-      visit: applyIndependentOutcome(submitting, { state: 'uncertain', command: result.commands[0] ?? retry! }),
-      commands: result.commands,
-    };
-  return { visit: applyIndependentOutcome(submitting, result.outcome), commands: result.commands };
+  if (!current()) return { visit, commands: result.commands };
+  return {
+    visit: applyIndependentOutcome(submitting, result.outcome),
+    commands: result.commands,
+    ...('snapshot' in result.outcome ? { accepted: result.outcome.snapshot } : {}),
+  };
 }
 
 export function independentDirty(visit: IndependentVisit): boolean {
-  return visit.measures.some((measure) => {
-    const draft = visit.drafts.find((item) => item.unit === measure.unit);
-    return draft ? draftDirty(measure, draft) : false;
-  });
+  return (
+    needsReconciliation(visit) ||
+    visit.measures.some((measure) => {
+      const draft = visit.drafts.find((item) => item.unit === measure.unit);
+      return draft ? draftDirty(measure, draft) : false;
+    })
+  );
 }
 
 export function independentLocked(visit: IndependentVisit): boolean {
-  return visit.kind === 'submitting' || visit.retry !== null;
+  return visit.kind === 'submitting' || (visit.retry !== null && visit.outcome?.state !== 'conflict');
 }

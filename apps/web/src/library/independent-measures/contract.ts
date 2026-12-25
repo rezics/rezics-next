@@ -36,6 +36,9 @@ export type MeasureDraft = {
   unit: string;
   text: string;
   clear: boolean;
+  /** Previous saved amount when this same unit changed underneath the draft. Null means absent. */
+  changedFrom?: string | null;
+  rulesChanged?: boolean;
 };
 
 export type MeasureEdit = {
@@ -51,6 +54,12 @@ export type IndependentCommand = {
   operands: ProgressRecordInput;
 };
 
+type IndependentRejection =
+  | { state: 'conflict'; command: IndependentCommand; revision: number; partial?: boolean }
+  | { state: 'unsupported'; command: IndependentCommand }
+  | { state: 'refused'; command: IndependentCommand }
+  | { state: 'invalid'; command: IndependentCommand };
+
 export type IndependentOutcome =
   | { state: 'acknowledged'; revision: number; snapshot: ProgressSnapshot; remaining: MeasureEdit[] }
   | {
@@ -59,12 +68,10 @@ export type IndependentOutcome =
       snapshot: ProgressSnapshot;
       remaining: MeasureEdit[];
       failed: IndependentCommand;
+      rejection?: IndependentRejection;
     }
-  | { state: 'conflict'; command: IndependentCommand; revision: number }
+  | IndependentRejection
   | { state: 'uncertain'; command: IndependentCommand }
-  | { state: 'unsupported'; command: IndependentCommand }
-  | { state: 'refused'; command: IndependentCommand }
-  | { state: 'invalid'; command: IndependentCommand }
   | { state: 'unavailable'; command: IndependentCommand; seam: typeof INDEPENDENT_MEASURE_SEAM };
 
 export type IndependentVisitKind =
@@ -83,6 +90,7 @@ export type IndependentVisit = {
   revision: number;
   measures: IndependentMeasure[];
   drafts: MeasureDraft[];
+  withdrawn?: { measure: IndependentMeasure; draft: MeasureDraft }[];
   edits: MeasureEdit[];
   outcome: IndependentOutcome | null;
   retry: IndependentCommand | null;
@@ -165,7 +173,8 @@ export function collectEdits(measures: IndependentMeasure[], drafts: MeasureDraf
     const draft = drafts.find((item) => item.unit === measure.unit);
     if (!draft || !draftDirty(measure, draft)) continue;
     if (draft.clear) edits.push({ unit: measure.unit, kind: 'clear' });
-    else if (measure.recording === 'supported') edits.push({ unit: measure.unit, kind: 'amount', amount: draft.text });
+    else if (measure.recording === 'supported')
+      edits.push({ unit: measure.unit, kind: 'amount', amount: draft.text.trim() });
   }
   return edits;
 }
@@ -173,8 +182,8 @@ export function collectEdits(measures: IndependentMeasure[], drafts: MeasureDraf
 export function replaceDraft(drafts: MeasureDraft[], unit: string, change: Partial<MeasureDraft>): MeasureDraft[] {
   return drafts.map((draft) => {
     if (draft.unit !== unit) return draft;
-    const next = { ...draft, ...change, unit };
-    if (change.clear === true) return { ...next, text: '', clear: true };
+    const next = { ...draft, ...change, unit, rulesChanged: false };
+    if (change.clear === true) return { ...next, clear: true };
     if (change.text !== undefined) return { ...next, clear: false };
     return next;
   });

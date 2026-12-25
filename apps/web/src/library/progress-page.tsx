@@ -1321,7 +1321,13 @@ function ProgressIndexPageContent({
       historyReturn={progressIndexHref(page, null, getLocale())}
       currentWork={
         page.selectedSubject ? (
-          <nav aria-label={m.library_progress_return_to_subject()}>
+          <nav
+            aria-label={m.library_progress_return_to_subject()}
+            className="flex min-w-0 flex-wrap items-center justify-between gap-2"
+          >
+            <span className="text-xl font-semibold [overflow-wrap:anywhere]">
+              <LibraryTitle label={page.selectedSubject.label} locale={getLocale()} />
+            </span>
             <a
               className={buttonClass}
               href={
@@ -1362,7 +1368,7 @@ function ProgressIndexPageContent({
         <>
           <div className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2">
             <details
-              open={!!page.subjectId || filterKind !== 'none' || undefined}
+              open={(!!page.subjectId && !page.selectedSubject) || filterKind !== 'none' || undefined}
               className="min-w-0 space-y-3 open:w-full"
             >
               <LibraryDisclosureSummary className="text-sm font-medium">
@@ -1484,9 +1490,11 @@ function ProgressIndexPageContent({
               title={
                 cursor || page.next
                   ? m.library_progress_page_empty()
-                  : page.emptyKind === 'filtered-empty' || page.subjectId || page.state || page.mode || page.profileId
-                    ? m.library_progress_discovery_empty_filtered()
-                    : m.library_progress_discovery_empty_owner()
+                  : page.subjectId && page.selectedSubject && !page.state && !page.mode && !page.profileId
+                    ? m.library_progress_measure_work_empty()
+                    : page.emptyKind === 'filtered-empty' || page.subjectId || page.state || page.mode || page.profileId
+                      ? m.library_progress_discovery_empty_filtered()
+                      : m.library_progress_discovery_empty_owner()
               }
             />
           )}
@@ -1571,11 +1579,12 @@ function ProgressIndexPageContent({
           </Exposure>
         ) : null
       }
-      startOpen={!sessions.length && !cursor && !page.next}
+      startOpen={!page.selectedSubject && !sessions.length && !cursor && !page.next}
       startContent={
         creatable ? (
           <Exposure operation="progress_session.create">
             <Field>
+              <span className="text-sm font-medium">{m.library_progress_discovery_exact_subject()}</span>
               <ProgressPicker
                 key={episode.generation}
                 isCurrent={draftCurrent}
@@ -1627,6 +1636,7 @@ function ProgressIndexPageContent({
                 <input type="hidden" name="idempotencyKey" value={key} />
                 <input type="hidden" name="subjectId" value={subject} />
                 <Field>
+                  <span className="text-sm font-medium">{m.library_progress_version()}</span>
                   <ProgressPicker
                     key={episode.generation}
                     isCurrent={draftCurrent}

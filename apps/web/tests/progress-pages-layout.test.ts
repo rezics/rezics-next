@@ -295,6 +295,30 @@ test(
 );
 
 test(
+  'Stay after browser Back preserves the progress editor through history compensation',
+  async () => {
+    layoutSeed(1);
+    const { page } = await open(`/en/library/progress?subjectId=${subjectId}`);
+    try {
+      await main(page).locator(`a[href$="/library/progress/${id(20)}"]`).first().click();
+      await main(page).getByRole('button', { name: 'Update progress', exact: true }).click();
+      const position = page.getByRole('textbox', { name: 'Position', exact: true });
+      await position.fill('43');
+      await page.evaluate(() => window.history.back());
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Stay', exact: true }).click();
+      await page.waitForURL(new RegExp(`/library/progress/${id(20)}`));
+      expect(await position.inputValue()).toBe('43');
+      await page.keyboard.press('Escape');
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Discard changes' }).click();
+      await position.waitFor({ state: 'hidden' });
+    } finally {
+      await closeContext(page.context());
+    }
+  },
+  timeout,
+);
+
+test(
   'the start picker resolves the selected subject by name and submits its default pair without exposing the id',
   async () => {
     layoutSeed();
