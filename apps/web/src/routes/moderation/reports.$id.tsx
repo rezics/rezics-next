@@ -78,7 +78,10 @@ function ReporterStatusRoute() {
       focus={focus}
       historyReturn={(loadedReportId) => {
         // Receipt and Inbox links have no history page. Only a live own read supplies their selection.
-        const selection = initial.direct && loadedReportId ? { historyReportId: loadedReportId } : search;
+        const selection =
+          initial.direct && loadedReportId
+            ? { historyReportId: loadedReportId, historySelection: loadedReportId }
+            : search;
         const returnPath = reporterHistoryReturnHref(selection, initial.id) ?? '/moderation/reports';
         return {
           returnHref: localizeHref(returnPath),

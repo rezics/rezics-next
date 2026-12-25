@@ -143,7 +143,7 @@ test('Stay keeps the confirmed tuple and key; submitted departure returns throug
   await p.navigate('/automated/open');
   expect(p.host.querySelector('#opening-current-state-heading')?.parentElement?.textContent).toContain(subject);
   expect(p.host.querySelector('#opening-return-history')?.textContent).toContain(
-    'The request outcome is still unknown.',
+    'A session opening request may have reached the server.',
   );
   expect(p.sessionReads.slice(readsBeforeReturn)).toEqual([{ method: 'GET', cookie: 'auth_session=original' }]);
   expect(p.calls.map((call) => call.path)).toEqual([
@@ -207,7 +207,7 @@ test('a fresh restart uses a new key and never retries the unknown opening', asy
     const previous = readPendingManagementOperationStepUp();
     expect(previous).not.toBeNull();
     await flush(() => p.calls[1]!.resolve(new Response(null, { status: 503 })));
-    await p.click('Sign in again for a new opening');
+    await p.click('Sign in again to start over');
     const restarted = readPendingManagementOperationStepUp();
     expect(assign).toHaveBeenCalledTimes(1);
     expect(restarted).toMatchObject({ kind: 'opening', phase: 'awaiting', operation: previous!.operation });
@@ -228,7 +228,7 @@ test('blocked continuation storage keeps current-session Retry read-only', async
   await flush(() => p.calls[1]!.resolve(new Response(null, { status: 503 })));
   const blocked = spyOn(operationStepUp, 'storePendingManagementOperationStepUp').mockReturnValue(false);
   try {
-    await p.click('Sign in again for a new opening');
+    await p.click('Sign in again to start over');
     expect(p.host.querySelector('[role="alert"]')?.textContent).toContain('The account details are unavailable.');
     expect(blocked).toHaveBeenCalledTimes(1);
     expect(p.calls).toHaveLength(2);

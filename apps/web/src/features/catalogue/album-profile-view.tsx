@@ -1,4 +1,3 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CorrectionEntry } from './correction-entry';
 import { profileFieldTarget } from './correction-field-address';
 import { AddArtist } from './credit-fields';
@@ -147,29 +146,17 @@ function AlbumProfileLive({
   return (
     <article
       ref={article}
-      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-4 sm:px-6 [overflow-wrap:anywhere]"
+      className={
+        id
+          ? 'mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-4 sm:px-6 [overflow-wrap:anywhere]'
+          : 'min-w-0 space-y-5 py-3 wrap-anywhere'
+      }
     >
       {!(id && admitted && read?.public && editors) && (
         <header className="space-y-3">
           <PageHeading tabIndex={-1} className="font-sans">
             {id ? m.album_edit({}, o) : m.album_create({}, o)}
           </PageHeading>
-
-          {read && admitted && !id && (
-            <div className="flex flex-wrap items-center gap-3">
-              <NativeDisclosure label={m.rw_works_scope({}, o)} className="open:w-full text-sm">
-                <p className="max-w-prose">{m.album_grain({}, o)}</p>
-                <p className="max-w-prose">{m.album_scope({}, o)}</p>
-              </NativeDisclosure>
-              <DefinitionGuideLink
-                locale={locale}
-                address={{
-                  type: albumType,
-                  returnTo: `/${locale}/catalogue/album`,
-                }}
-              />
-            </div>
-          )}
         </header>
       )}
 

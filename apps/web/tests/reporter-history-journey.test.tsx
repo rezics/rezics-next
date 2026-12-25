@@ -90,7 +90,6 @@ test('account, credential, locale and native source replacement retire all old c
     expect(s.journey.snapshot()).toEqual({ state: 'retired' });
     const count = s.calls.length;
     await s.journey.next();
-    await s.journey.select(id);
     expect(s.calls).toHaveLength(count);
     s.stop();
   }
@@ -140,7 +139,7 @@ test('navigation replacement retires the visit and its selected private state', 
   current = false;
   replace();
   expect(s.journey.snapshot()).toEqual({ state: 'retired' });
-  await s.journey.select(id);
+  await s.journey.refresh();
   expect(s.calls).toHaveLength(1);
   s.stop();
 });
@@ -159,7 +158,7 @@ test('fetching and invalidation retire the shared browser incarnation even if th
   }
 });
 
-test('three admitted windows reread exact predecessors, preserve a failed target and reset selection binding', async () => {
+test('three admitted windows reread exact predecessors, preserve a failed target and retain selection binding', async () => {
   const s = await setup();
   const ready = (nextCursor: string | null): ReporterHistoryRead => {
     if (s.loaded.result.state !== 'loaded') throw new Error('fixture');
@@ -188,8 +187,6 @@ test('three admitted windows reread exact predecessors, preserve a failed target
   expect(s.calls.at(-1)).toEqual({ reportId: id });
   expect(s.journey.snapshot().state).toBe('loaded');
   expect(s.journey.hasPrevious()).toBe(false);
-  await s.journey.select('33333333-3333-8333-8333-345633333333');
-  expect(s.calls.at(-1)).toEqual({ reportId: '33333333-3333-8333-8333-345633333333' });
   s.stop();
 });
 

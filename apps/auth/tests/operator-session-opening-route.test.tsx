@@ -171,10 +171,10 @@ test('failed initial and review reads recover the exact identity and key through
     expect(p.host.textContent).toContain(subject);
     expect(p.host.textContent).toContain(operator);
     expect(p.host.textContent).toContain(human);
-    expect(p.host.textContent).toContain('Public identity label not disclosed');
+    expect(p.host.textContent).toContain('Names are unavailable. Check the account IDs before switching.');
     expect(p.host.textContent).toContain('Organization');
     expect(p.host.textContent).toContain('What this opening changes');
-    expect(button(p.host, 'Approve and open session')!.disabled).toBe(true);
+    expect(button(p.host, 'Confirm and switch')!.disabled).toBe(true);
     await p.confirm();
     await p.submit();
     await flush(() => Promise.resolve());

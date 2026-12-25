@@ -33,7 +33,7 @@ test('Album creation composes complete terms and initial facts while preserving 
   const { AlbumProfileCreate } = await import('../src/features/catalogue/album-profile-create');
   const { allowedCreateAuthority } = await import('../src/features/catalogue/identity-intake');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
-  const { albumFixture, albumId, artistId, roleId, seriesId, partId } =
+  const { albumFixture, albumId, artistId, roleId, seriesId, partId, genreId } =
     await import('../src/kernel/fake/catalogue-album-profile');
   const { albumDraft } = await import('../src/features/catalogue/album-profile');
   const { pickText } = await import('@rezics/composition');
@@ -75,11 +75,15 @@ test('Album creation composes complete terms and initial facts while preserving 
     chooseSelect(within(scope).getByRole('combobox', { name }), label.trim());
   type Fixture = ReturnType<typeof albumFixture>;
   const name = (fixture: Fixture, id: string) =>
-    id === 'schema:contributor'
-      ? m.relation_credit_artist()
-      : id === 'wdt:P1932'
-        ? m.subject_credit_named()
-        : pickText(fixture.release.properties[id]?.labels ?? {}, 'en').text;
+    id === 'schema:datePublished'
+      ? m.album_release_date()
+      : id === 'schema:genre'
+        ? m.rw_works_genre()
+        : id === 'schema:contributor'
+          ? m.relation_credit_artist()
+          : id === 'wdt:P1932'
+            ? m.subject_credit_named()
+            : pickText(fixture.release.properties[id]?.labels ?? {}, 'en').text;
   const writes = (fixture: Fixture) => fixture.calls.filter((call) => call.method === 'POST');
   const addQualifier = async (scope: HTMLElement, label: string) => {
     const details = scope.querySelector('details');
@@ -98,7 +102,7 @@ test('Album creation composes complete terms and initial facts while preserving 
   const searches: string[] = [];
   const search = (fixture: Fixture) => async (text: string) => {
     searches.push(text);
-    return [artistId, roleId, seriesId, partId].flatMap((id) => {
+    return [artistId, roleId, seriesId, partId, genreId].flatMap((id) => {
       const related = fixture.publicRead.related[id]!;
       const title = pickText(related.labels, 'en').text;
       return title.toLowerCase().includes(text.toLowerCase())
@@ -131,6 +135,8 @@ test('Album creation composes complete terms and initial facts while preserving 
   const fillTerms = async (scope: HTMLElement) => {
     await replace(textbox(scope, m.catalogue_create_language()), 'en');
     await replace(textbox(scope, m.catalogue_create_label()), longName);
+    const details = within(scope).getByText(m.album_other_names()).closest('details')!;
+    if (!details.open) await act(async () => user.click(details.querySelector('summary')!));
     await replace(textbox(scope, m.catalogue_create_description()), description);
     await replace(textbox(scope, m.catalogue_create_aliases()), `${alias}\n港の別名`);
   };
@@ -195,9 +201,13 @@ test('Album creation composes complete terms and initial facts while preserving 
     const label = terms.querySelector<HTMLLabelElement>(`label[for="${originalLanguage.id}"]`)!;
     await act(async () => user.click(label));
     expect(window.document.activeElement).toBe(originalLanguage);
-    originalLanguage.focus();
+    textbox(terms, m.catalogue_create_label()).focus();
     await act(async () => user.tab());
-    expect(window.document.activeElement).toBe(textbox(terms, m.catalogue_create_label()));
+    const lookup = within(terms).getByRole('link', { name: new RegExp(m.catalogue_create_search()) });
+    expect(window.document.activeElement).toBe(lookup);
+    expect(lookup.getAttribute('href')).toBe('/en/search?q=' + encodeURIComponent(longName));
+    await act(async () => user.tab());
+    expect(window.document.activeElement).toBe(originalLanguage);
     await click(terms, m.catalogue_create_add_language());
     await click(terms, m.catalogue_create_add_language());
     const languages = within(terms).getAllByRole('textbox', { name: m.catalogue_create_language() });
@@ -268,7 +278,7 @@ test('Album creation composes complete terms and initial facts while preserving 
     const relation = await add(scope, name(fixture, 'wdt:P179'));
     await chooseTarget(relation, name(fixture, 'wdt:P179'), 'Harbour', /Harbour concerts/);
     const classification = await add(scope, name(fixture, 'schema:genre'));
-    await chooseTarget(classification, name(fixture, 'schema:genre'), 'Performer', /Performer/);
+    await chooseTarget(classification, name(fixture, 'schema:genre'), 'Jazz', /Jazz/);
     expect((await choices()).filter((label) => label === name(fixture, 'schema:genre'))).toHaveLength(1);
     const extra = await add(scope, name(fixture, 'schema:contributor'));
     await click(extra, m.recipe_remove_field());
@@ -278,6 +288,12 @@ test('Album creation composes complete terms and initial facts while preserving 
     expect(fixture.calls).toEqual(beforeEdit); // picker fixture search adds no native reads
     expect(searches.length).toBeGreaterThan(0);
     const submit = queuedSubmit(scope.querySelector('form')!);
+    await click(scope, m.album_create_review());
+    const review = within(scope).getByRole('region', { name: m.album_create_review_title() });
+    expect(review.textContent).toContain('The Harbour Ensemble');
+    expect(review.textContent).toContain('Jazz');
+    expect(review.textContent).toContain('Performer');
+    expect(writes(fixture)).toHaveLength(0);
     await confirmAlbum(scope);
     await until(() => scope.textContent!.includes(m.catalogue_create_uncertain()));
     expect(writes(fixture)).toHaveLength(1);
@@ -318,7 +334,7 @@ test('Album creation composes complete terms and initial facts while preserving 
           },
         ],
         'wdt:P179': [{ value: { type: 'value', content: seriesId } }],
-        'schema:genre': [{ value: { type: 'value', content: roleId } }],
+        'schema:genre': [{ value: { type: 'value', content: genreId } }],
         'schema:sameAs': [{ value: { type: 'value', content: citation } }],
       },
     });
@@ -472,6 +488,7 @@ test('Album creation composes complete terms and initial facts while preserving 
       if (scenario === 'invalid' || scenario === 'stale-metadata') {
         const anchor = panel.querySelector<HTMLAnchorElement>('a[href^="#album-row-"]')!;
         expect(window.document.getElementById(anchor.hash.slice(1))).toBe(dateRow);
+        expect(panel.textContent).toContain(m.correction_error_unsupported());
         if (scenario === 'stale-metadata') expect(dateRow.textContent).toContain(m.correction_stale());
         expect(failed.calls.filter((call) => call.path === '/v1/definitions/active')).toHaveLength(2);
       }

@@ -191,7 +191,7 @@ test('served operands, exact own status and recovery form one fresh private rout
     });
     expect(reads).toEqual([{}]);
     expect(statuses).toEqual([]);
-    expect(host.querySelector('a[data-reporter-status]')).toBeNull();
+    expect(host.querySelector('a[data-reporter-status]')?.getAttribute('data-report-id')).toBe(reportId);
     expect(host.innerHTML).not.toContain(targetId);
     await click('Load more');
     expect(router.state.location.search).toEqual({ cursor });
@@ -213,12 +213,8 @@ test('served operands, exact own status and recovery form one fresh private rout
     expect(reads.at(-1)).toEqual({});
     expect(button('Previous')).toBeUndefined();
     await click('Load more');
-    await click('Select report');
-    expect(router.state.location.search).toEqual({ reportId: otherId });
-    expect(window.document.activeElement === host.querySelector('a[data-reporter-status]')).toBe(true);
     expect(statuses).toEqual([]);
-    await click('Load more');
-    const selectedAddress = history.location.href;
+    const selectedAddress = `${history.location.href}#report-${otherId}`;
     const historyReadsBeforeStatus = reads.length;
     await follow(host.querySelector<HTMLAnchorElement>('a[href*="historyReportId"]')!);
     expect(statuses).toEqual([otherId]);
@@ -232,7 +228,7 @@ test('served operands, exact own status and recovery form one fresh private rout
     expect(new URL(back.href).searchParams.get('cursor')).toBe(cursor);
     await follow(back);
     expect(history.location.href).toBe(selectedAddress);
-    expect(reads.at(-1)).toEqual({ cursor, reportId: otherId });
+    expect(reads.at(-1)).toEqual({ cursor });
     expect(window.document.activeElement === host.querySelector('a[data-reporter-status]')).toBe(true);
     expect(button('Previous')).toBeDefined();
     const beforeBack = statuses.length;
@@ -251,7 +247,7 @@ test('served operands, exact own status and recovery form one fresh private rout
       await router.invalidate({ sync: true });
     });
     expect(reads).toHaveLength(beforeReload + 1);
-    expect(reads.at(-1)).toEqual({ cursor, reportId: otherId });
+    expect(reads.at(-1)).toEqual({ cursor });
 
     await act(async () => {
       await router.navigate({
@@ -278,7 +274,7 @@ test('served operands, exact own status and recovery form one fresh private rout
       if (state === 'unavailable') {
         expect(new URL(back.href).searchParams.get('cursor')).toBe(cursor);
         await follow(back);
-        expect(router.state.location.search).toEqual({ cursor, reportId: otherId });
+        expect(router.state.location.search).toEqual({ cursor });
         expect(window.document.activeElement === host.querySelector('a[data-reporter-status]')).toBe(true);
       } else {
         // Revoked access leaves a normal localized anchor. Capture the browser handoff before default navigation.
@@ -310,7 +306,7 @@ test('served operands, exact own status and recovery form one fresh private rout
     await click('Refresh');
     expect(host.textContent).toContain('report history is being prepared');
     expect(host.textContent).not.toContain('You have not submitted any reports');
-    expect(router.state.location.search).toEqual({ cursor, reportId: otherId });
+    expect(router.state.location.search).toEqual({ cursor });
     mode = 'expired';
     await click('Refresh');
     expect(host.textContent).toContain('Start over');

@@ -83,14 +83,23 @@ test('My reports is a signed-in Library destination without a private operation 
   expect(destination.origin).toBe('https://site.test');
   expect(destination.pathname).toBe('/moderation/reports');
   expect(destination.searchParams.get('cursor')).toBe(cursor);
-  expect(destination.searchParams.get('reportId')).toBe(reportId);
+  expect(destination.searchParams.get('reportId')).toBeNull();
+  expect(destination.hash).toBe(`#report-${reportId}`);
+  const fromSelectedPage = new URL(reporterHistoryStatusHref(reportId, cursor, secondReportId), destination);
+  const returned = new URL(
+    reporterHistoryReturnHref(Object.fromEntries(fromSelectedPage.searchParams), reportId)!,
+    destination,
+  );
+  expect(returned.searchParams.get('reportId')).toBe(secondReportId);
+  expect(returned.searchParams.get('cursor')).toBe(cursor);
+  expect(returned.hash).toBe(`#report-${reportId}`);
   expect(reporterHistoryReturnHref({ historyReportId: secondReportId }, reportId)).toBeNull();
   expect(
     new URL(reporterHistoryStatusHref(reportId, cursor), 'https://site.test').searchParams.get('historyCursor'),
   ).toBe(cursor);
 });
 
-test('mounted history replaces one page, retries the exact cursor, gates exact status and retires on exposure replacement', async () => {
+test('mounted history replaces one page, retries the exact cursor, links exact status and retires on exposure replacement', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/moderation/reports?cursor=start%2Ffrontier' });
   const restoreDomGlobals = installReactGlobals(window, {
@@ -166,13 +175,12 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     const firstRow = container.querySelector('ol > li')!;
     expect(firstRow.querySelector('h2')?.textContent).toBe('First private report');
     expect(firstRow.textContent?.split(m.reporter_status_pending())).toHaveLength(2);
-    expect(firstRow.querySelector('a[data-reporter-status]')).toBeNull();
-    const target = firstRow.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
+    expect(firstRow.querySelector('a[data-reporter-status]')?.getAttribute('data-report-id')).toBe(reportId);
+    const target = firstRow.querySelector<HTMLAnchorElement>('a:not([data-reporter-status])')!;
     expect(target.getAttribute('href')).toBe(`/${getLocale()}/threads/${targetId}`);
     expect(firstRow.querySelector('a[href^="/v1/"]')).toBeNull();
     target.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await act(() => target.click());
-    expect(firstRow.querySelector('button[data-report-id]')?.textContent).toContain(m.reporter_history_select());
     expect(reads).toEqual([]);
 
     const continueButton = [...container.querySelectorAll('button')].find((button) =>
@@ -199,23 +207,13 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     expect(container.textContent).toContain('Selected private report');
     expect(container.textContent).not.toContain('First private report');
 
-    const selectButton = [...container.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('Select report'),
-    );
-    if (!selectButton) throw new Error('The continuation report should be selectable');
-    await act(async () => {
-      selectButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(reads[2]).toEqual({ reportId: secondReportId });
     const statusLink = container.querySelector<HTMLAnchorElement>('a[href*="historyReportId"]');
-    if (!statusLink) throw new Error('Selecting a report should reopen its existing status journey');
+    if (!statusLink) throw new Error('The continuation should open the receipt directly');
     expect(container.querySelectorAll('a[data-reporter-status]')).toHaveLength(1);
     expect(statusLink.getAttribute('role')).toBeNull();
     const statusUrl = new URL(statusLink.href);
     expect(statusUrl.pathname).toBe(`/en/moderation/reports/${secondReportId}`);
-    expect(statusUrl.searchParams.get('historyCursor')).toBeNull();
+    expect(statusUrl.searchParams.get('historyCursor')).toBe('next/frontier');
     expect(statusUrl.searchParams.get('historyReportId')).toBe(secondReportId);
 
     await act(async () => {
@@ -315,12 +313,11 @@ test('localized page states distinguish preparation, completion, denial, continu
         },
         { cursor: 'same/frontier', reportId: secondReportId },
       );
-      expect(markup.match(/data-reporter-status/g)).toHaveLength(1);
+      expect(markup.match(/data-reporter-status/g)).toHaveLength(3);
       expect(markup.match(/<time /g)).toHaveLength(4);
       expect(markup.split(m.moderation_actioned())).toHaveLength(2);
       expect(markup).toContain('A recognizable public title');
       expect(markup).toContain('native_reason_retained');
-      expect(markup.split('id="reporter-history-actions"')).toHaveLength(2);
       expect(markup).not.toContain('Private submission evidence');
       expect(markup).toContain('UTC');
       expect(markup).toContain(m.reporter_history_item_unavailable());

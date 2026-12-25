@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ContentItem } from '@rezics/ui/content-item';
+import { ContentItemHeading } from '@rezics/ui/content-item';
+import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
+import { ChevronRight } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import {
   createContext,
   useContext,
@@ -88,6 +90,7 @@ export function ReporterHistoryCurrent(props: {
   navigation?: ReporterHistoryNavigation;
   read?: ReporterHistoryReader;
   focus?: ReporterHistoryFocus;
+  returnId?: string | undefined;
 }) {
   const access = useReporterHistoryAccess();
   const locale = getLocale();
@@ -116,6 +119,7 @@ export function ReporterHistoryCurrent(props: {
       key={visitKey}
       visitKey={visitKey}
       initial={props.initial}
+      returnId={props.returnId}
       {...(props.navigation ? { navigation: props.navigation } : {})}
       read={props.read ?? readCurrent}
       {...(props.focus ? { focus: props.focus } : {})}
@@ -205,6 +209,7 @@ function ReporterHistoryVisit({
   navigation,
   read,
   registerRetire,
+  returnId,
   focus,
 }: {
   visitKey: string;
@@ -212,6 +217,7 @@ function ReporterHistoryVisit({
   navigation?: ReporterHistoryNavigation;
   read: ReporterHistoryReader;
   focus?: ReporterHistoryFocus;
+  returnId?: string | undefined;
   registerRetire: (key: string, retire: () => void) => void;
 }) {
   const cache = useQueryClient();
@@ -236,8 +242,8 @@ function ReporterHistoryVisit({
   const boundary = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (result.state !== 'loading' && result.state !== 'retired' && boundary.current)
-      focus?.arrive(boundary.current, journey.operands(), journey.isConnected);
-  }, [focus, journey, result]);
+      focus?.arrive(boundary.current, journey.operands(), journey.isConnected, returnId);
+  }, [focus, journey, result, returnId]);
   return (
     <div
       ref={boundary}
@@ -273,7 +279,7 @@ function ReporterHistoryVisit({
           onContinue={() => journey.next()}
           {...(journey.hasPrevious() ? { onPrevious: journey.previous } : {})}
           {...(journey.operands().cursor !== undefined ? { onFirst: journey.first } : {})}
-          onSelect={(reportId) => journey.select(reportId)}
+          returnId={returnId}
           onRestart={() => journey.restart()}
         />
       </ChapterContext.Provider>
@@ -290,7 +296,7 @@ export function ReporterHistoryPage({
   query,
   onRetry = () => undefined,
   onContinue = () => undefined,
-  onSelect = () => undefined,
+  returnId,
   onRestart = () => undefined,
   onRefresh,
   onPrevious,
@@ -301,7 +307,7 @@ export function ReporterHistoryPage({
   query: ReporterHistoryQuery;
   onRetry?: Retry;
   onContinue?: Retry;
-  onSelect?: (reportId: string) => void | Promise<void>;
+  returnId?: string | undefined;
   onRestart?: Retry;
   onRefresh?: Retry;
   onPrevious?: Retry;
@@ -384,7 +390,7 @@ export function ReporterHistoryPage({
           <ReporterHistoryResults
             page={result.page}
             query={query}
-            onSelect={onSelect}
+            returnId={returnId}
             onContinue={onContinue}
             {...(onOpenStatus ? { onOpenStatus } : {})}
           />
@@ -414,28 +420,26 @@ function outcomeLabel(entry: ReporterHistoryEntry): string {
 function ReporterHistoryResults({
   page,
   query,
-  onSelect,
+  returnId,
   onContinue,
   onOpenStatus,
 }: {
   page: HistoryPage;
   query: ReporterHistoryQuery;
-  onSelect: (reportId: string) => void | Promise<void>;
+  returnId?: string | undefined;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
   onContinue: Retry;
 }) {
   const selectedUnavailable =
-    page.state === 'ready' && query.reportId !== undefined && page.selectedReportId !== query.reportId;
+    page.state === 'ready' &&
+    (returnId
+      ? !page.entries.some((entry) => entry.id === returnId)
+      : query.reportId !== undefined && page.selectedReportId !== query.reportId);
   return (
     <div className="min-w-0 space-y-3">
       {page.state === 'ready' && page.entries.length > 0 ? (
         <p role="status" className="sr-only">
           {m.reporter_history_ready()}
-        </p>
-      ) : null}
-      {page.entries.some((entry) => entry.id !== page.selectedReportId) ? (
-        <p id="reporter-history-actions" className="text-sm leading-6 text-muted-foreground">
-          {m.reporter_history_actions_hint()}
         </p>
       ) : null}
       {page.state === 'preparing' ? (
@@ -449,14 +453,13 @@ function ReporterHistoryResults({
         </p>
       ) : null}
       {page.entries.length > 0 ? (
-        <ol className="divide-y divide-border" aria-label={m.reporter_history_heading()}>
+        <ol className="space-y-2" aria-label={m.reporter_history_heading()}>
           {page.entries.map((entry) => (
             <HistoryEntry
               key={entry.id}
               entry={entry}
-              selected={page.selectedReportId === entry.id}
+              selected={(returnId ?? page.selectedReportId) === entry.id}
               query={query}
-              onSelect={onSelect}
               {...(onOpenStatus ? { onOpenStatus } : {})}
             />
           ))}
@@ -513,13 +516,11 @@ function HistoryEntry({
   entry,
   selected,
   query,
-  onSelect,
   onOpenStatus,
 }: {
   entry: ReporterHistoryEntry;
   selected: boolean;
   query: ReporterHistoryQuery;
-  onSelect: (reportId: string) => void | Promise<void>;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
 }) {
   const marker = useId();
@@ -529,101 +530,91 @@ function HistoryEntry({
   const progress = chapter?.progress?.entry === entry ? chapter.progress.state : null;
   const targetLabel = historyTargetLabel(entry);
   const kind = entry.targetSummary.state === 'available' ? reportTargetKind(entry.target.kind) : null;
-  const statusHref = selected ? localizeHref(reporterHistoryStatusHref(entry.id, query.cursor)) : undefined;
+  const statusHref = localizeHref(reporterHistoryStatusHref(entry.id, query.cursor, query.reportId));
   return (
-    <ContentItem
-      title={targetLabel}
-      {...(targetHref ? { href: targetHref } : {})}
+    <ListRow
+      id={`report-${entry.id}`}
       aria-current={selected || undefined}
       data-selected={selected || undefined}
-      className="border-s-2 border-s-transparent ps-3 data-[selected=true]:border-s-primary"
-      context={
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Badge
-            variant={entry.outcome === 'actioned' ? 'default' : 'secondary'}
-            className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere"
-          >
-            {outcomeLabel(entry)}
-          </Badge>
-          <span id={marker}>
-            <ReportMarker id={entry.id} />
-          </span>
-          {kind && kind !== targetLabel ? <span className="text-muted-foreground">{kind}</span> : null}
-          <span className="min-w-0 wrap-anywhere">
-            <span className="sr-only">{m.moderation_reason_label()} </span>
-            {submittedReason(entry.reason)}
-          </span>
-        </div>
-      }
-      metadata={
-        <dl className="flex w-full flex-wrap gap-x-5 gap-y-1 text-sm">
-          <div className="flex flex-wrap gap-x-2">
-            <dt>{m.reporter_status_submitted()}</dt>
-            <dd>
-              <ReportTime instant={entry.createdAt} />
-            </dd>
+      className="scroll-mt-24 rounded-lg px-2 py-3 data-[selected=true]:bg-muted sm:p-4"
+    >
+      <ListRowLink
+        href={statusHref}
+        data-reporter-status
+        data-report-id={entry.id}
+        aria-label={m.reporter_status_view()}
+        aria-describedby={marker}
+        onClick={(event) => {
+          if (
+            !onOpenStatus ||
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          event.preventDefault();
+          void onOpenStatus(entry.id, query.cursor);
+        }}
+      />
+      <div className="flex items-center gap-3">
+        <div id={marker} className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <Badge
+              variant={entry.outcome === 'actioned' ? 'default' : 'secondary'}
+              className="h-auto whitespace-normal wrap-anywhere"
+            >
+              {outcomeLabel(entry)}
+            </Badge>
+            <span>{submittedReason(entry.reason)}</span>
+            {kind && kind !== targetLabel ? <span className="text-muted-foreground">{kind}</span> : null}
           </div>
-          {entry.resolvedAt ? (
-            <div className="flex flex-wrap gap-x-2">
-              <dt>{entry.outcome === 'withdrawn' ? m.moderation_queue_resolved_at() : m.reporter_status_reviewed()}</dt>
-              <dd>
+          <ContentItemHeading className="text-base font-semibold leading-snug sm:text-lg">
+            {targetLabel}
+          </ContentItemHeading>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <span>
+              {m.reporter_status_submitted()} <ReportTime instant={entry.createdAt} />
+            </span>
+            {entry.resolvedAt ? (
+              <span>
+                {entry.outcome === 'withdrawn' ? m.moderation_queue_resolved_at() : m.reporter_status_reviewed()}{' '}
                 <ReportTime instant={entry.resolvedAt} />
-              </dd>
-            </div>
-          ) : null}
-        </dl>
-      }
-      preview={selected || !targetHref || entry.revisionId ? <HistoryReference entry={entry} /> : undefined}
-      actions={
-        <div
-          className="min-w-0 space-y-2"
-          role="group"
-          aria-label={targetLabel}
-          aria-describedby={selected ? undefined : 'reporter-history-actions'}
-        >
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {statusHref ? (
-              <a
-                href={statusHref}
-                data-reporter-status
-                aria-describedby={marker}
-                data-report-id={entry.id}
-                className={buttonVariants({
-                  variant: 'default',
-                  size: 'sm',
-                  className: historyControl,
-                })}
-                onClick={(event) => {
-                  if (
-                    !onOpenStatus ||
-                    event.defaultPrevented ||
-                    event.button !== 0 ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  event.preventDefault();
-                  void onOpenStatus(entry.id, query.cursor);
-                }}
-              >
-                {m.reporter_status_view()}
-              </a>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={historyControl}
-                aria-describedby={marker}
-                data-report-id={entry.id}
-                onClick={() => void onSelect(entry.id)}
-              >
-                {m.reporter_history_select()}
-              </Button>
-            )}
-            {isChapter ? (
+              </span>
+            ) : null}
+            <ReportMarker id={entry.id} />
+          </div>
+        </div>
+        <span aria-hidden="true" className="hidden items-center gap-1 text-sm font-medium md:flex">
+          {m.reporter_status_view()}
+          <ChevronRight className="size-4 rtl:rotate-180" />
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-5">
+        <span aria-hidden="true" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold md:hidden">
+          {m.reporter_status_view()} <ChevronRight className="size-4 rtl:rotate-180" />
+        </span>
+        {targetHref ? (
+          <ListRowControl>
+            <a
+              className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4"
+              href={targetHref}
+              aria-describedby={marker}
+            >
+              {m.reporter_status_target()}
+            </a>
+          </ListRowControl>
+        ) : null}
+        {selected || !targetHref || entry.revisionId ? (
+          <ListRowControl className="min-w-0 max-w-full">
+            <HistoryReference entry={entry} />
+          </ListRowControl>
+        ) : null}
+        {isChapter ? (
+          <ListRowControl>
+            <div>
               <Button
                 type="button"
                 variant="outline"
@@ -636,16 +627,16 @@ function HistoryEntry({
               >
                 {progress === 'pending' ? m.book_reader_loading() : m.book_reader_open_chapter()}
               </Button>
+            </div>
+            {progress === 'failed' ? (
+              <p role="alert" className="text-sm leading-6">
+                {m.book_reader_selection_unavailable()}
+              </p>
             ) : null}
-          </div>
-          {isChapter && progress === 'failed' ? (
-            <p role="alert" className="text-sm leading-6">
-              {m.book_reader_selection_unavailable()}
-            </p>
-          ) : null}
-        </div>
-      }
-    />
+          </ListRowControl>
+        ) : null}
+      </div>
+    </ListRow>
   );
 }
 
