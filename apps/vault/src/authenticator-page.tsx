@@ -276,6 +276,7 @@ export function AuthenticatorPage({
           </Button>
           <h1 className="sr-only">{items.otp}</h1>
           <ItemDetails
+            key={view.directory.id + '/' + versions[0]!.item}
             view={view}
             profile={profile}
             versions={versions}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Entry, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Details } from './details';
+import { PasswordChange, type PasswordAction } from './login-password';
 import { ItemAudience } from './item-audience';
 import type { Draft } from './editor';
 import { items, text } from './messages';
@@ -69,33 +70,45 @@ export function ItemDetails({
   follow: (item: string) => void;
   edit: (draft: Draft) => void;
 }) {
+  // Keep the confirmation and undo alive while a saved revision replaces the detail row.
+  const [password, manage] = useState<PasswordAction>();
+  const item = versions[0]!.item;
   const ids = versions.filter((row) => !row.redacted && !row.destroyed).map((row) => row.id);
   const { rows, failed, retry } = useEntries(view.directory.id, ids, view.heads);
-  if (ids.length && !rows) return <ReadStatus retry={failed ? retry : undefined} />;
-  if (ids.some((id) => !rows?.has(id))) return <ReadStatus retry={retry} />;
-  const item = versions[0]!.item;
+  const loading = ids.length > 0 && !rows;
+  const missing = ids.some((id) => !rows?.has(id));
   return (
     <>
-      <div className="mb-4">
-        <ItemAudience view={view} audience={itemAudience(view, profile, item)} />
-      </div>
-      <Details
-        key={item}
-        view={view}
-        rows={versions.map((row) => rows?.get(row.id) ?? row)}
-        groups={groups}
-        writable={writable(view, profile, item)}
-        owner={view.directory.owner === profile}
-        follow={follow}
-        edit={(row) =>
-          edit({
-            item,
-            value: row.value,
-            startVersion: versions.findIndex((version) => version.id === row.id) + 1,
-            parents: versions.map((version) => version.id),
-          })
-        }
-      />
+      {password && password.login.item === item && password.login.vaultId === view.directory.id && (
+        <PasswordChange {...password} close={() => manage(undefined)} />
+      )}
+      {loading || missing ? (
+        <ReadStatus retry={loading && !failed ? undefined : retry} />
+      ) : (
+        <>
+          <div className="mb-4">
+            <ItemAudience view={view} audience={itemAudience(view, profile, item)} />
+          </div>
+          <Details
+            manage={manage}
+            key={item}
+            view={view}
+            rows={versions.map((row) => rows?.get(row.id) ?? row)}
+            groups={groups}
+            writable={writable(view, profile, item)}
+            owner={view.directory.owner === profile}
+            follow={follow}
+            edit={(row) =>
+              edit({
+                item,
+                value: row.value,
+                startVersion: versions.findIndex((version) => version.id === row.id) + 1,
+                parents: versions.map((version) => version.id),
+              })
+            }
+          />
+        </>
+      )}
     </>
   );
 }

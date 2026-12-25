@@ -20,6 +20,7 @@ export type Scenario =
   | 'similar'
   | 'siteAccounts'
   | 'siteTrash'
+  | 'rejectedLogin'
   | 'localProfile'
   | 'pausedProfile'
   | 'loginLibrary'
@@ -127,6 +128,26 @@ function studio(scenario: Scenario): View {
       revision(14, id(20), { kind: 'login', title: mailbox.title, url: 'https://accounts.example.invalid' }),
     );
   }
+  if (scenario === 'rejectedLogin') {
+    // The same item previously belonged to another account. That boundary
+    // must stop recovery even though the earliest username matches again.
+    edits.splice(
+      2,
+      1,
+      revision(21, mail, mailbox),
+      revision(22, mail, { ...mailbox, username: 'old@example.invalid' }, 21),
+      revision(3, mail, mailbox, 22),
+    );
+    edits.push(
+      revision(
+        23,
+        mail,
+        { ...mailbox, secret: 'fictional-new-password', links: [otp], notes: 'Keep the new note.' },
+        9,
+      ),
+      revision(24, id(19), { ...mailbox, username: 'other@example.invalid' }),
+    );
+  }
   if (scenario === 'changingShare') {
     edits.push(
       revision(15, id(21), { kind: 'api', title: 'Deployment token', secret: 'first-sample' }),
@@ -141,6 +162,7 @@ function studio(scenario: Scenario): View {
   const history: Moment[] = edits.flatMap((entry, i) => {
     if (restricted && i !== 5) return [];
     const pending = scenario === 'offline' && i >= 8;
+    if (scenario === 'rejectedLogin') entry.moment = { actor: profile, recorded: stamp(i + 8) };
     return [
       {
         id: id(200 + i),

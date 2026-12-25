@@ -98,11 +98,20 @@ the selection to its profile, vault, item, revision, origin, username, folder, a
 and audience. Check the current selection again after reads. Append a revision using the
 current full item with only the password replaced. Saving never fills the site.
 
-Password-only recovery copies from the single direct parent on explicit confirmation. Require
-the same item, username and HTTPS origin. Never compare or display historical passwords in
-this flow. Keep older versions, conflicts and items with other readers or standby contacts
-in History review. A member added without historical access could otherwise receive an old
-password through an ordinary update.
+Keep password results and undo attached to the selected item while its revision reloads.
+Immediate undo and the site editor use the single direct parent. Manual **Recover password**
+in the unlocked login details offers dated choices from the latest 50 history batches for
+that item. Follow only a continuous single-parent chain written by the owning profile with
+the same item, exact username and HTTPS origin. Stop at a merge, deletion, invalid, destroyed
+or unreadable revision. Dates describe item versions. Never compare or display historical
+passwords in this flow.
+
+Use summaries for selection. On explicit confirmation recheck the selected revision, date
+and distance, then read only the selected and current entries. Keep the current fields and
+append a password-only edit. Grant no website action. Require a writable personal login
+without other readers, standby access or delegation. Keep shared, older and conflicting
+versions in full History review. A member added without historical access could otherwise
+receive an old password through an ordinary update.
 
 Keep sign-up and returning-login consent separate. A new site login can offer sign-up for
 its initial saved revision during the same live document request. A rejected sign-up may

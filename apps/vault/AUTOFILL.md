@@ -131,15 +131,24 @@ password changes in Vault. The website path, username, notes, files and authenti
 with that login. Use **Edit login** for other changes or **Add login for this site** for a
 separate account.
 
-If you chose the wrong personal login, select **Review undo** on the save result, check the
-account and choose **Restore password**. Later, open the item in **Logins**, choose **Update
-password** and select **Use previous version** while the field is empty. Vault copies only
-the password from the immediately preceding version. A later note edit may mean that both
-versions have the same password. For older versions, shared items, emergency access or
-conflicting edits, review **History** in the original vault.
+If you chose the wrong personal login or the site rejected the change, use **Review undo**
+on the save result. Check the account and choose **Restore password**. From **Update password**,
+**Use previous version** also offers the immediate predecessor while the new password field is empty.
 
-Recovery requires a readable prior login with the same username and HTTPS origin. If you
-renamed an account or changed its website, Vault leaves the current password untouched.
+### Recover a password after leaving the site
+
+1. In **Logins**, find the account by site and username. Check the vault and folder.
+2. Choose **Recover password** on your personal login. Choose a version saved before the
+   rejected change. The list includes edits to notes and other fields, so several versions may
+   have the same password. Compare the dates and the number of versions back.
+3. Check the site, username and selected date. Choose **Restore password** to save a new
+   version with the earlier password and all current fields, including notes and authenticator.
+
+This works offline after restarting. Recovery stops at a change of account or HTTPS origin,
+deletion, unreadable version, merge or edit from another profile. For older history, shared
+items, standby access or conflicts, review **History** in the original vault. Restoring an
+item there can also replace newer notes and other fields.
+
 Restoring in Vault does not change a password on a website.
 
 Editing requires write access to that item. Read-only and delegated sessions can still review
