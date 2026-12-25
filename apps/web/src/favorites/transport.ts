@@ -81,13 +81,15 @@ export const readFavorites = createServerFn({ method: 'GET' })
           ? { kind: 'list', readerOrigin, page: result.data }
           : failure(result.status);
       }
+      const scope = data.copies ? { copies: data.copies } : {};
       const result = await client.states.get({
         ...options,
         query:
           data.kind === 'resource'
-            ? { ...destination, ...data.resource }
+            ? { ...destination, ...scope, ...data.resource }
             : {
                 ...destination,
+                ...scope,
                 threadId: data.threadId,
                 ...(data.postIds.length ? { postIds: data.postIds.join(',') } : {}),
               },
@@ -96,7 +98,13 @@ export const readFavorites = createServerFn({ method: 'GET' })
         !result.error &&
         result.data?.available &&
         result.data.collectionId === data.collectionId &&
-        Array.isArray(result.data.posts)
+        Array.isArray(result.data.posts) &&
+        (!data.copies ||
+          !result.data.copies ||
+          (Array.isArray(result.data.copies.entries) &&
+            [...result.data.copies.entries, result.data.copies.selected].every(
+              (copy) => copy === null || (!!copy.id && (copy.audience === 'public' || copy.audience === 'private')),
+            )))
         ? { kind: 'states', readerOrigin, states: result.data }
         : failure(result.status);
     } catch (error) {

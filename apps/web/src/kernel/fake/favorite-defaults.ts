@@ -6,10 +6,18 @@ import { storyAccountId } from './identities';
 type Copy = { audience: 'private' | 'public'; id: string };
 let copies: Map<string, Copy> | undefined;
 
+let refuse = false;
+let failRead = false;
 let discussion: string | undefined;
-export function prepareFavoriteChoices(threadId?: string) {
+export function prepareFavoriteChoices(threadId?: string, adverse = false) {
   discussion = threadId;
   const current = new Map<string, Copy>();
+  refuse = failRead = adverse;
+  if (adverse) {
+    current.set('', { id: crypto.randomUUID(), audience: 'public' });
+    current.set(collections[0]!.id, { id: crypto.randomUUID(), audience: 'private' });
+    current.set(collections[1]!.id, { id: crypto.randomUUID(), audience: 'public' });
+  }
   copies = current;
   return () => {
     if (copies === current) {
@@ -55,11 +63,34 @@ export const routes: FakeRoute[] = [
       if (!copies || !request.headers.has('authorization')) return;
       const query = new URL(request.url).searchParams;
       const collectionId = query.get('collectionId');
+      const prefix = discussion ? (query.get('postIds') ?? '') + ':' : '';
+      const scoped = query.has('copies')
+        ? {
+            copies: {
+              selected: copies.get(prefix + (collectionId ?? '')) ?? null,
+              entries: [...copies].flatMap(([key, copy]) => {
+                if (!key.startsWith(prefix)) return [];
+                const id = key.slice(prefix.length);
+                const collection = collections.find((row) => row.id === id);
+                return [
+                  {
+                    ...copy,
+                    destination: collection
+                      ? { kind: 'collection', id, title: collection.title }
+                      : { kind: 'favorites' },
+                  },
+                ];
+              }),
+              next: null,
+            },
+          }
+        : {};
       if (discussion && query.get('threadId') === discussion) {
         const favorite = (postId = '') => copies?.get(postId + ':' + (collectionId ?? ''))?.id ?? null;
         return {
           status: 200,
           available: true,
+          ...scoped,
           threadId: discussion,
           ...(collectionId ? { collectionId } : {}),
           threadFavoriteId: favorite(),
@@ -70,9 +101,14 @@ export const routes: FakeRoute[] = [
         };
       }
       if (query.get('resourceId') !== subject.id || query.get('resourceKind') !== 'subject') return;
+      if (failRead && query.has('copies')) {
+        failRead = false;
+        return { status: 503 };
+      }
       return {
         status: 200,
         available: true,
+        ...scoped,
         ...(collectionId ? { collectionId } : {}),
         resource: {
           resourceId: subject.id,
@@ -108,6 +144,23 @@ export const routes: FakeRoute[] = [
       const key = discussion ? (postId ?? '') + ':' + collectionId : collectionId;
       const copy: Copy = active.get(key) ?? { audience, id: crypto.randomUUID() };
       active.set(key, copy);
+      return { status: 200, id: copy.id };
+    },
+  },
+  {
+    method: 'PATCH',
+    path: /^\/v1\/contentFavorites\/([^/]+)$/,
+    story: async ({ request, match }) => {
+      if (!copies || !request.headers.has('authorization') || !request.headers.has('idempotency-key')) return;
+      const copy = [...copies.values()].find((row) => row.id === match?.[1]);
+      if (!copy) return { status: 404 };
+      const { audience } = (await request.json()) as Record<string, string>;
+      if (audience !== 'private' && audience !== 'public') return { status: 400 };
+      if (refuse) {
+        refuse = false;
+        return { status: 403 };
+      }
+      copy.audience = audience;
       return { status: 200, id: copy.id };
     },
   },
