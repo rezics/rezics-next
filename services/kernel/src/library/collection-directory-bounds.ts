@@ -5,6 +5,7 @@ import { RELEASE_LIMITS } from '@rezics/definitions';
 import type { PoolClient } from 'pg';
 import type { CollectionListFilter } from './contract/index.ts';
 import titlePage from './collection-reads-title.sql';
+import destinationPage from './collection-reads-destinations.sql';
 import curatorPage from './collection-reads-curator.sql';
 import publicPage from './collection-reads-curator-public.sql';
 import collectionRead from './collection-reads-collection.sql';
@@ -104,6 +105,22 @@ export function collectionTitlePagePlan(input: Parameters<typeof titlePage.run>[
       emptySeeks: 1,
     },
     collectionBytes(),
+    input.limit,
+  );
+}
+
+/** Two matching lists, one mixed list and a recent seek covering up to three exclusions. */
+export function collectionDestinationPagePlan(input: Parameters<typeof destinationPage.run>[1] & { limit: number }) {
+  return statement(
+    destinationPage,
+    { ...input, excluded: frozenOperands(input.excluded) },
+    {
+      candidateKeys: input.limit + 6,
+      nativeRows: 10 * (input.limit + 6),
+      nativePoints: 3,
+      emptySeeks: 3,
+    },
+    directoryBytes() + jsonBytes({ promoted: false }),
     input.limit,
   );
 }

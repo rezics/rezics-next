@@ -12,6 +12,7 @@ FROM library.collection AS collection CROSS JOIN args
 WHERE collection.route = :route::integer
   AND collection.curator_account_id = :curator_account_id::uuid
   AND collection.state = 'active' AND collection.builtin_kind IS NULL
+  AND (NOT :destinations::boolean OR collection.membership_kind = 'curated')
   AND (left(lower(normalize(collection.title, NFKC)), 600) COLLATE "C", collection.collection_id)
       > (CASE WHEN :has_cursor::boolean THEN args.after_key ELSE args.prefix END, :after_id::uuid)
   AND left(lower(normalize(collection.title, NFKC)), 600) COLLATE "C" < args.prefix || repeat(chr(1114111), 601)

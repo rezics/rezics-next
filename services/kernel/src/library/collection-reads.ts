@@ -59,6 +59,7 @@ import { requireLibraryPresentation } from './domain-binding.ts';
 import collectionRead from './collection-reads-collection.sql';
 import {
   collectionTitlePagePlan,
+  collectionDestinationPagePlan,
   collectionDirectoryPagePlan,
   collectionDirectoryRowPlan,
 } from './collection-directory-bounds.ts';
@@ -106,6 +107,7 @@ type CuratorPageOptions = {
   limit?: number;
   ownerManagement?: boolean;
   title?: string;
+  destinationType?: string;
 };
 
 type QueryClient = Pick<PoolClient, 'query'>;
@@ -1074,7 +1076,25 @@ export function createCollectionReads(
     presentation?: PagePresentation<CollectionDirectoryPage, Result>,
   ): Promise<CollectionDirectoryPage | Result> {
     const deadline = presentation?.deadline ?? preview?.deadline ?? deadlineFor(WORK_STEP_DEADLINE_MS);
-    const page = pageRequest(options, ['curatorAccountId', 'cursor', 'limit', 'ownerManagement', 'title']);
+    const page = pageRequest(options, [
+      'curatorAccountId',
+      'cursor',
+      'limit',
+      'ownerManagement',
+      'title',
+      'destinationType',
+    ]);
+    const { destinationType } = options;
+    if (
+      destinationType !== undefined &&
+      (typeof destinationType !== 'string' ||
+        !destinationType.trim() ||
+        destinationType.length > 128 ||
+        destinationType.includes('\0') ||
+        options.ownerManagement !== true ||
+        publicOnly)
+    )
+      throw new ProblemError('invalid_request');
     const title = options.title?.trim();
     if (
       options.title !== undefined &&
@@ -1106,17 +1126,33 @@ export function createCollectionReads(
         curatorAccountId,
         fullView,
         ...(title ? { title, order: 'prefix' } : {}),
+        ...(destinationType ? { destinationType } : {}),
         ...(ownerManagement ? { ownerManagement: true } : {}),
       },
     };
     const cursor = unseal(cursorToken(page.cursor), binding);
     const builtinCursor = cursor?.after[0] === 'builtin';
+    if (destinationType && (builtinCursor || cursor?.after[0] === 'curated')) throw invalidCursor();
     if (
       builtinCursor &&
       (cursor.after.length !== 2 || typeof cursor.after[1] !== 'string' || routeOf(cursor.after[1]) !== route)
     )
       throw invalidCursor();
-    const after = builtinCursor || title ? null : listPosition(cursor, route);
+    // The first destination window may bring older lists forward. Continue at its last
+    // ordinary row, carrying only the promoted IDs to skip as we pass them again.
+    const destinationCursor = destinationType && !title ? cursor : null;
+    const excluded = (destinationCursor?.after.slice(2) ?? []).map((id) => {
+      if (typeof id !== 'string' || routeOf(id) !== route) throw invalidCursor();
+      return id;
+    });
+    if (excluded.length > 3 || new Set(excluded).size !== excluded.length) throw invalidCursor();
+    const after =
+      builtinCursor || title
+        ? null
+        : listPosition(
+            destinationCursor ? { ...destinationCursor, after: destinationCursor.after.slice(0, 2) } : cursor,
+            route,
+          );
     const titleAfter =
       title && cursor && !builtinCursor && !(cursor.after.length === 1 && cursor.after[0] === 'curated')
         ? cursor.after
@@ -1135,9 +1171,10 @@ export function createCollectionReads(
       return presentation ? presentation.present(body) : body;
     }
     const listFilter = specializeCollectionListPolicy(access, fullView);
-    if (listFilter.status !== 'ready') throw new ProblemError('dependency_unavailable');
+    if (listFilter.status !== 'ready' || (destinationType && listFilter.source !== 'curator'))
+      throw new ProblemError('dependency_unavailable');
     const logical =
-      fullView && (cursor === null || builtinCursor)
+      !destinationType && fullView && (cursor === null || builtinCursor)
         ? await builtins.discover(viewer, builtinCursor ? String(cursor.after[1]) : null, page.limit + 1)
         : [];
     const shownLogical = logical.slice(0, page.limit);
@@ -1159,12 +1196,20 @@ export function createCollectionReads(
             route,
             curator_account_id: curatorAccountId,
             prefix: title,
+            destinations: !!destinationType,
             has_cursor: !!titleAfter,
             after_title: String(titleAfter?.[1] ?? ''),
             after_id: String(titleAfter?.[2] ?? '00000000-0000-0000-0000-000000000000'),
             limit: remaining + 1,
           }).run(client)
-        : await collectionDirectoryPagePlan(parameters, listFilter).run(client);
+        : destinationType
+          ? await collectionDestinationPagePlan({
+              ...parameters,
+              preferred: destinationType,
+              suggestions: cursor ? 0 : Math.min(3, remaining - 1),
+              excluded,
+            }).run(client)
+          : await collectionDirectoryPagePlan(parameters, listFilter).run(client);
       const hasMore = rows.length > remaining;
       const shown = rows.slice(0, remaining);
       const last = shown.at(-1);
@@ -1173,6 +1218,11 @@ export function createCollectionReads(
         : 'updatedAtExact' in last
           ? [String(last.updatedAtExact), last.id]
           : ['title', last.title!, last.id];
+      if (destinationType && !title) {
+        position.push(
+          ...(cursor ? excluded : shown.flatMap((row) => ('promoted' in row && row.promoted ? [row.id] : []))),
+        );
+      }
       return {
         partition,
         collections: shown,
