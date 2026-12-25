@@ -10,7 +10,8 @@ import { canSubmitThread } from '../src/threads/review-policy';
 import { loadCurrentReviewVote, selectedVoteCitation, STANDARD_QUESTION_ID } from '../src/threads/review-vote';
 import { startThreadRequest } from '../src/threads/post-writes';
 import { ReplyIntent, type ReplyCommand } from '../src/threads/reply-context-intent';
-import { ViewHeadingActions } from '../src/features/pages/view-heading';
+import { ownWorkReviews } from '../src/threads/own-work-reviews';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 
@@ -200,25 +201,40 @@ test('the scoped review composer has a return-to sign-in address', () => {
   expect(destination.pathname).toBe(`/en/subjects/${subjectId}/publish/${realmId}/review`);
   expect(destination.searchParams.get('returnTo')).toBe(returnTo);
   const signIn = renderToStaticMarkup(
-    createElement(SignInPrompt, { returnTo: composer, label: 'Sign in to write a review', compact: true }),
+    createElement(SignInPrompt, { returnTo: composer, label: 'Write a review', compact: true }),
   );
   expect(signIn).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(composer)}"`);
 });
 
-test('the subject Reviews view renders its write action beside the view heading', () => {
-  const markup = renderToStaticMarkup(
-    createElement(ViewHeadingActions, {
-      label: 'Reviews',
-      actions: createElement('button', { type: 'button' }, 'Write a review'),
-    }),
-  );
-  const heading = markup.indexOf('Reviews');
-  const action = markup.indexOf('Write a review');
-  expect(heading).toBeGreaterThanOrEqual(0);
-  expect(action).toBeGreaterThan(heading);
+test('the author can distinguish same-title reviews, including a zero and an uncited opening', async () => {
+  const author = id(1);
+  const work = id(2);
+  const selected = { questionId: STANDARD_QUESTION_ID, units: 0, revision: 6 };
+  function review(index: number, placeId: string, authorId = author) {
+    const common = { authorId, availability: 'available', subjectIds: [work] };
+    return {
+      ...common,
+      id: id(index),
+      placeId,
+      kind: 'review',
+      title: 'The harbour',
+      firstPost: { ...common, threadId: id(index), voteCitations: index === 3 ? [] : [selected] },
+    };
+  }
+  const threads = [review(3, PAGE_GLOBAL_CONTEXT), review(4, id(7)), review(5, id(8), id(9))];
+  const client = {
+    accounts: () => ({ threads: { get: async () => ({ data: { threads, next: null } }) } }),
+  } as unknown as KernelClient;
+  const read = (selection: Parameters<typeof ownWorkReviews>[5]) =>
+    ownWorkReviews(client, 'Bearer viewer', author, work, new AbortController().signal, selection);
+  expect((await read({})).rows.map((row) => row.id)).toEqual([id(3), id(4)]);
+  expect((await read({ placeId: PAGE_GLOBAL_CONTEXT })).rows.map((row) => row.id)).toEqual([id(3)]);
+  expect((await read({ questionId: selected.questionId })).rows).toEqual([
+    { id: id(4), title: 'The harbour', placeId: id(7), citation: selected },
+  ]);
 });
 
-test('review writing adds one current vote read and one paged My Realms read', async () => {
+test('review score selection uses the current vote and paged My Realms reads', async () => {
   const calls: string[] = [];
   const subjectId = id(3);
   const client = {

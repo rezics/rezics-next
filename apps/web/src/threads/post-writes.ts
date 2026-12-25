@@ -142,7 +142,7 @@ export type RevisePostInput = {
   boardId?: string;
   title?: string;
   visibility?: 'draft' | 'published';
-  readCurrentDiscussionTitle?: true;
+  readCurrentOpeningTitle?: 'review' | 'discussion';
 };
 
 export type ErasePostInput = { postId: string; idempotencyKey: string };
@@ -217,7 +217,7 @@ export async function revisePostRequest(
           const post = etag ? { ...current.data.post, revisionId: etag } : current.data.post;
           const revisionId = post.availability === 'available' ? post.revisionId : undefined;
           const threadRead =
-            input.readCurrentDiscussionTitle && typeof revisionId === 'string'
+            input.readCurrentOpeningTitle && typeof revisionId === 'string'
               ? await client
                   .threads({ id: post.threadId })
                   .get({ headers: { authorization } })
@@ -226,7 +226,7 @@ export async function revisePostRequest(
           const thread = threadRead?.data?.thread;
           const title =
             thread?.id === post.threadId &&
-            thread.kind === 'discussion' &&
+            thread.kind === input.readCurrentOpeningTitle &&
             thread.firstPost.id === post.id &&
             thread.firstPost.availability === 'available' &&
             thread.firstPost.revisionId === revisionId

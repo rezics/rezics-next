@@ -51,6 +51,7 @@ import {
   reviewConcepts,
   showcaseThreadPage,
   withBookReviewAuthor,
+  ownReviewRoute,
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures, reviewQuestions } from './ratings';
 import { storyAccountId } from './identities';
@@ -606,6 +607,11 @@ function galleryPresentation(title: string) {
 }
 
 export const routes: FakeRoute[] = [
+  ownReviewRoute((id) => {
+    if (!gameVisit || !gameSubjectMap.has(id)) return;
+    if (id === game.id) return publishedReview ? [publishedReview] : [];
+    return threadCount('review', id) ? [threadAt('review', id, true, 0)] : [];
+  }),
   {
     method: 'POST',
     path: '/v1/viewerActions',

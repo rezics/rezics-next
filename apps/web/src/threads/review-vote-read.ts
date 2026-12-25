@@ -1,3 +1,6 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { ownWorkReviews } from './own-work-reviews';
+import { readBoardRealm } from './board-context';
 import { primaryWorkQuestion, workRatingAssignments } from '../ratings/work-sources-config';
 import { QUESTION } from '../ratings/question-ids';
 import type { ReviewRatingQuestionChoice } from './review-rating-display';
@@ -17,25 +20,30 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 /** Existing private read seam; callers never submit a vote the viewer did not explicitly select. */
 export const readCurrentReviewVote = createServerFn({ method: 'GET' })
-  .validator((input: unknown): { subjectId: string; questionId?: string } => {
+  .validator((input: unknown): { expectedReader: string; subjectId: string; questionId?: string } => {
     if (
       !input ||
       typeof input !== 'object' ||
+      !('expectedReader' in input) ||
+      typeof input.expectedReader !== 'string' ||
+      !uuid.test(input.expectedReader) ||
       !('subjectId' in input) ||
       typeof input.subjectId !== 'string' ||
       !uuid.test(input.subjectId)
     )
       throw new Error('Invalid review subject');
-    if ('questionId' in input && (typeof input.questionId !== 'string' || !uuid.test(input.questionId)))
+    const reader = { expectedReader: input.expectedReader, subjectId: input.subjectId };
+    if (!('questionId' in input)) return reader;
+    if (typeof input.questionId !== 'string' || !uuid.test(input.questionId))
       throw new Error('Invalid rating question');
-    return { subjectId: input.subjectId, ...('questionId' in input ? { questionId: input.questionId as string } : {}) };
+    return { ...reader, questionId: input.questionId };
   })
   .handler(async ({ data }): Promise<CurrentReviewVoteReadResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
-    if (!authorization) return CURRENT_REVIEW_VOTE_UNAVAILABLE;
+    if (!authorization || sessionSubject(request) !== data.expectedReader) return CURRENT_REVIEW_VOTE_UNAVAILABLE;
     return loadCurrentReviewVote(kernelClient(), data.subjectId, authorization, data.questionId, request.signal);
   });
 
@@ -123,15 +131,17 @@ export const readReviewRatingChoices = createServerFn({ method: 'GET' })
     },
   );
 
-/** A page of the authenticated author's disclosed reviews. Sources are bound to exact original work and question. */
 export const readOwnRatingReviews = createServerFn({ method: 'GET' })
-  .validator((value: { subjectId: string; questionId: string; cursor?: string }) => {
+  .validator((value: { expectedReader: string; subjectId: string; questionId?: string; cursor?: string }) => {
     if (
       !value ||
+      typeof value.expectedReader !== 'string' ||
+      !uuid.test(value.expectedReader) ||
+      typeof value.subjectId !== 'string' ||
       !uuid.test(value.subjectId) ||
-      !uuid.test(value.questionId) ||
+      (value.questionId !== undefined && (typeof value.questionId !== 'string' || !uuid.test(value.questionId))) ||
       (value.cursor !== undefined &&
-        (typeof value.cursor !== 'string' || !value.cursor.length || value.cursor.length > 8192))
+        (typeof value.cursor !== 'string' || !value.cursor.length || value.cursor.length > 4096))
     )
       throw new Error('Invalid review reference');
     return value;
@@ -142,32 +152,22 @@ export const readOwnRatingReviews = createServerFn({ method: 'GET' })
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
     const author = sessionSubject(request);
-    if (!authorization || !author) throw new Error('A signed-in session is required');
-    const result = await kernelClient()
-      .accounts({ accountId: author })
-      .threads.get({
-        query: { kind: 'review', limit: '10', ...(data.cursor ? { cursor: data.cursor } : {}) },
-        headers: { authorization },
-        fetch: { cache: 'no-store', signal: request.signal },
-      });
-    if (result.error || !result.data) throw new Error('Reviews unavailable');
-    const rows = result.data.threads.flatMap((thread) => {
-      const post = thread.firstPost;
-      if (
-        thread.kind !== 'review' ||
-        thread.authorId !== author ||
-        thread.subjectIds.length !== 1 ||
-        thread.subjectIds[0] !== data.subjectId ||
-        post.availability !== 'available' ||
-        post.authorId !== author
-      )
-        return [];
-      const citations = post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : []);
-      return citations.some((citation) => citation.questionId === data.questionId)
-        ? [{ id: thread.id, title: thread.title }]
-        : [];
+    if (!authorization || !author || author !== data.expectedReader) throw new Error('Review reader changed');
+    const client = kernelClient();
+    const page = await ownWorkReviews(client, authorization, author, data.subjectId, request.signal, {
+      ...(data.questionId ? { questionId: data.questionId } : {}),
+      ...(data.cursor ? { cursor: data.cursor } : {}),
     });
-    return { rows, next: result.data.next };
+    // At most one live review per place. Never substitute a rating question's Realm for the publication place.
+    const rows = await Promise.all(
+      page.rows.map(async (row) => {
+        if (row.placeId === PAGE_GLOBAL_CONTEXT) return { ...row, realm: null };
+        const realm = await readBoardRealm(client, row.placeId, authorization);
+        return { ...row, realm: realm?.title ?? null };
+      }),
+    );
+    request.signal.throwIfAborted();
+    return { rows, next: page.next };
   });
 
 export const readReviewRatingQuestion = createServerFn({ method: 'GET' })

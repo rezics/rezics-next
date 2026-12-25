@@ -957,7 +957,8 @@ export function ThreadReadingPost({
   subjects,
   currentVote,
   review,
-  discussionTitle,
+  openingTitle,
+  reviewPlace,
   reviewScope,
 }: {
   post: ThreadPost;
@@ -1002,7 +1003,8 @@ export function ThreadReadingPost({
   subjects: ThreadSubject[];
   currentVote: VoteCitation | undefined;
   review: boolean;
-  discussionTitle?: string | undefined;
+  openingTitle?: string | undefined;
+  reviewPlace?: string | undefined;
   reviewScope?: import('./publication-scope').SubjectPublicationScope | undefined;
 }) {
   const router = useRouter();
@@ -1171,10 +1173,15 @@ export function ThreadReadingPost({
     moreActions: m.thread_content_more_actions(),
     copyLink: m.thread_content_copy_link(),
     edit: m.thread_content_edit(),
-    delete: m.thread_content_delete(),
-    deleteTitle: m.thread_delete_title(),
-    deleteDescription: m.thread_delete_description(),
-    confirmDelete: m.thread_delete_confirm(),
+    delete: review ? m.thread_review_delete() : m.thread_content_delete(),
+    deleteTitle: review
+      ? m.thread_review_delete_title({ title: threadTitle ?? m.threads_untitled() })
+      : m.thread_delete_title(),
+    deleteDescription:
+      review && reviewPlace
+        ? m.thread_review_delete_description({ place: reviewPlace }) + ' ' + m.thread_delete_description()
+        : m.thread_delete_description(),
+    confirmDelete: review ? m.thread_review_delete() : m.thread_delete_confirm(),
     cancel: m.thread_delete_cancel(),
     deleteFailure: m.thread_delete_failure(),
   };
@@ -1201,6 +1208,13 @@ export function ThreadReadingPost({
     if (current()) restoreMenuFocus.current = true;
     editOwner.current = undefined;
     setEditing(false);
+  }
+
+  function invalidateReview(value: ThreadPost | undefined) {
+    if (!review || value?.availability !== 'available' || value.subjectIds.length !== 1) return;
+    const id = value.subjectIds[0]!;
+    void queryClient?.invalidateQueries({ queryKey: ['subject-page', id] });
+    void queryClient?.invalidateQueries({ queryKey: ['subject-view-pages', id] });
   }
 
   async function refreshRevisedOpening(owner: PostCommandLifetime, ownerTicket: number) {
@@ -1303,7 +1317,8 @@ export function ThreadReadingPost({
       command.restoreKey = undefined;
       if (!current(owner, ownerTicket)) return;
       restorePostFocus.current = true;
-      await refreshCurrentPost(owner, ownerTicket);
+      const restored = await refreshCurrentPost(owner, ownerTicket);
+      if (current(owner, ownerTicket)) invalidateReview(restored);
     } catch {
       if (current(owner, ownerTicket) && command.episode === expectedEpisode) {
         command.restoreUncertain = true;
@@ -1364,6 +1379,7 @@ export function ThreadReadingPost({
       throw new Error(postDeleteFailureText(result));
     }
     command.eraseApplied = true;
+    invalidateReview(post);
     command.locallyDeleted = true;
     command.restoreApplied = false;
     command.restoreUncertain = false;
@@ -1682,9 +1698,10 @@ export function ThreadReadingPost({
     >
       {editing ? (
         <>
-          {review && post.subjectIds.length === 1 && composed?.reviewContext?.source.postId === post.id ? (
+          {review && viewerId && post.subjectIds.length === 1 && composed?.reviewContext?.source.postId === post.id ? (
             <ReviewRatingSelection
               key={editKey}
+              expectedReader={viewerId}
               disabled={editSelectionLocked}
               subjectId={post.subjectIds[0]!}
               initialQuestions={
@@ -1716,7 +1733,7 @@ export function ThreadReadingPost({
             reviewScope={reviewScope}
             reviewOpening={review && target.kind === 'thread'}
             onRevisionReplacement={
-              ownThemes
+              review && target.kind === 'thread'
                 ? () => {
                     const owner = editOwner.current;
                     cancelEdit();
@@ -1732,7 +1749,7 @@ export function ThreadReadingPost({
             }
             onReviewSelectionLock={setEditSelectionLocked}
             initialBody={post.body}
-            initialTitle={discussionTitle}
+            initialTitle={openingTitle}
             initialMediaIds={post.mediaIds}
             inspectionAdmission={{
               authority: editOwner.current?.lifetime ?? lifetime,
@@ -1761,7 +1778,9 @@ export function ThreadReadingPost({
                 idempotencyKey,
                 mediaIds: [...mediaIds],
                 ...(title === undefined ? {} : { title }),
-                ...(discussionTitle === undefined ? {} : { readCurrentDiscussionTitle: true as const }),
+                ...(openingTitle === undefined
+                  ? {}
+                  : { readCurrentOpeningTitle: review ? ('review' as const) : ('discussion' as const) }),
                 ...(editTags && ownThemes ? { reviewTagIds: editTags.map((tag) => tag.id) } : {}),
                 ...(editCitations === undefined ? {} : { voteCitations: editCitations }),
                 ...('licence' in post && typeof post.licence === 'string' ? { licence: post.licence } : {}),
@@ -1781,11 +1800,7 @@ export function ThreadReadingPost({
               editOwner.current = undefined;
               setEditing(false);
               if (!owner.lifetime.isCurrent(owner.ticket)) return;
-              if (review && post.subjectIds.length === 1) {
-                const id = post.subjectIds[0]!;
-                void queryClient?.invalidateQueries({ queryKey: ['subject-page', id] });
-                void queryClient?.invalidateQueries({ queryKey: ['subject-view-pages', id] });
-              }
+              invalidateReview(post);
               // The response carries the revised Post, not the admission for its new opening.
               if (title !== undefined || review) {
                 void refreshRevisedOpening(owner.lifetime, owner.ticket);
