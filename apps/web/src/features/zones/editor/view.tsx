@@ -206,7 +206,7 @@ export function ZoneConfigurationEditor({
   const [visibility, setVisibility] = useState<Visibility>(state.saved?.zone.visibility ?? 'private');
   const [composing, setComposing] = useState(false);
   const [block, setBlock] = useState<{ id: string; document: CompositionDocument } | null>(null);
-  const reloadingRoute = useRef<string | undefined>(undefined);
+  const reloadingRoute = useRef<{ route: string; preview: boolean } | undefined>(undefined);
   const previewOrigin = useRef<HTMLElement | null>(null);
   const previewRequest = useRef<HTMLElement | null>(null);
   const lastField = useRef<HTMLElement | null>(null);
@@ -219,10 +219,12 @@ export function ZoneConfigurationEditor({
     const target = reloadingRoute.current;
     reloadingRoute.current = undefined;
     const index =
-      target === undefined ? -1 : (draft?.configuration.pages.findIndex((item) => item.route === target) ?? -1);
+      target === undefined ? -1 : (draft?.configuration.pages.findIndex((item) => item.route === target.route) ?? -1);
     setSelected(Math.max(0, index));
     if (target !== undefined) {
-      editor.current?.querySelector<HTMLElement>(index < 0 ? '#zone-pages-heading' : '#zone-preview-heading')?.focus();
+      editor.current
+        ?.querySelector<HTMLElement>(index < 0 || !target.preview ? '#zone-pages-heading' : '#zone-preview-heading')
+        ?.focus();
     }
     lastField.current = null;
     setComposing(false);
@@ -324,9 +326,15 @@ export function ZoneConfigurationEditor({
   }, [focusRequest, page, draft, enabled, session]);
   useEffect(() => {
     if (!session.isCurrent() || session.snapshot().generation !== state.generation) return;
-    const id = state.violations.length ? 'zone-validation' : state.failure ? 'zone-mutation-failure' : undefined;
+    const id = state.conflict
+      ? 'zone-conflict'
+      : state.violations.length
+        ? 'zone-validation'
+        : state.failure
+          ? 'zone-mutation-failure'
+          : undefined;
     if (id) editor.current?.querySelector<HTMLElement>(`#${id}`)?.focus();
-  }, [state.violations, state.failure, state.generation, session]);
+  }, [state.violations, state.failure, state.conflict, state.generation, session]);
   const issues = [
     ...state.violations.map((issue, index) => ({ issue, id: `zone-local-error-${index}` })),
     ...(state.failure?.errors ?? []).map((issue, index) => ({ issue, id: `zone-api-error-${index}` })),
@@ -987,13 +995,21 @@ export function ZoneConfigurationEditor({
               >
                 {m.zone_editor_changes()}
               </h2>
-              <p className="text-sm text-muted-foreground">
-                {m.zone_editor_saved_head({ revision: saved.zone.revision })}
-              </p>
+              {!state.conflict && (
+                <p className="text-sm text-muted-foreground">
+                  {m.zone_editor_saved_head({ revision: saved.zone.revision })}
+                </p>
+              )}
               {state.notice ? (
-                <p role="status">{state.notice === 'saved' ? m.zone_editor_saved() : m.zone_editor_published()}</p>
+                <p role="status">
+                  {state.notice === 'refreshed'
+                    ? m.zone_editor_refreshed()
+                    : state.notice === 'saved'
+                      ? m.zone_editor_saved()
+                      : m.zone_editor_published()}
+                </p>
               ) : null}
-              {pageChanges}
+              {!state.conflict && pageChanges}
               {loaded.permissions.configure || loaded.permissions.publish ? (
                 <p id="zone-live-note" className="max-w-3xl text-sm text-muted-foreground">
                   {m.zone_editor_live_note()}
@@ -1001,7 +1017,9 @@ export function ZoneConfigurationEditor({
               ) : null}
               {state.conflict ? (
                 <section
-                  className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
+                  className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
+                  id="zone-conflict"
+                  tabIndex={-1}
                   aria-label={m.zone_editor_conflict()}
                 >
                   <p role="alert" className="font-semibold">
@@ -1010,14 +1028,28 @@ export function ZoneConfigurationEditor({
                   {state.conflict.resource.kind === 'failure' ? (
                     <EditorFailure failure={state.conflict.resource} locale={locale} />
                   ) : (
-                    <p>{m.zone_editor_saved_head({ revision: state.conflict.resource.value.zone.revision })}</p>
+                    <>
+                      <p>
+                        {m.zone_editor_saved_head({ revision: state.conflict.resource.value.zone.revision })} ·{' '}
+                        {audience(state.conflict.resource.value.zone.visibility)}
+                      </p>
+                      {dirty &&
+                        pageChangeSummary({
+                          saved: state.conflict.resource.value.configuration,
+                          draft: draft.configuration,
+                        })}
+                    </>
                   )}
                   <div className="flex flex-wrap gap-2">
                     <Button
                       className={actionButtonClass}
+                      variant="outline"
                       disabled={state.busy || state.conflict.resource.kind !== 'ready'}
                       onClick={() => {
-                        if (current()) session.resolve('reload');
+                        if (current()) {
+                          reloadingRoute.current = { route, preview: false };
+                          session.resolve('reload');
+                        }
                       }}
                     >
                       {m.zone_editor_reload()}
@@ -1026,15 +1058,21 @@ export function ZoneConfigurationEditor({
                       className={actionButtonClass}
                       variant="outline"
                       disabled={
-                        state.busy || state.conflict.resource.kind !== 'ready' || !state.conflict.permissions.configure
+                        !dirty ||
+                        state.busy ||
+                        state.conflict.resource.kind !== 'ready' ||
+                        !state.conflict.permissions.configure
                       }
                       onClick={() => {
-                        if (current()) session.resolve('reapply');
+                        if (current()) {
+                          session.resolve('reapply');
+                          editor.current?.querySelector<HTMLElement>('#zone-head-actions-heading')?.focus();
+                        }
                       }}
                     >
                       {m.zone_editor_reapply()}
                     </Button>
-                    <Button className={actionButtonClass} variant="outline" disabled={state.busy} onClick={readCurrent}>
+                    <Button className={actionButtonClass} variant="link" disabled={state.busy} onClick={readCurrent}>
                       {m.zone_editor_retry()}
                     </Button>
                   </div>
@@ -1147,7 +1185,7 @@ export function ZoneConfigurationEditor({
               </h2>
               {returnToEditor}
             </div>
-            {state.preview?.kind === 'changed' ? (
+            {state.conflict ? null : state.preview?.kind === 'changed' ? (
               <div role="alert" className="max-w-prose">
                 <p>{m.rwzonehandoff_changed()}</p>
                 <Button
@@ -1159,7 +1197,7 @@ export function ZoneConfigurationEditor({
                     if (!currentDraft()) return;
                     const latest = session.snapshot();
                     if (latest.conflict?.resource.kind === 'ready' && !session.dirty() && !uploads.size) {
-                      reloadingRoute.current = route;
+                      reloadingRoute.current = { route, preview: true };
                       session.resolve('reload');
                     } else {
                       editor.current?.querySelector<HTMLElement>('#zone-head-actions-heading')?.focus();

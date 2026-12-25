@@ -7,6 +7,7 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 export type RoutedZoneFixture = {
   id: string;
   advanceBeforePreview?: boolean;
+  concurrentPage?: ConfiguredPage;
   ownerPageCursor?: string;
   /** The committed private site passed on by a creation visit. */
   created?: SavedConfiguration;
@@ -206,6 +207,18 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         return receipt.signature === signature
           ? Response.json({ zone: { ...receipt.zone, ...owned } })
           : problem(422, 'idempotency_conflict');
+      if (method === 'PUT' && fixture.concurrentPage && !changed) {
+        const pages = [...state.configuration.pages, structuredClone(fixture.concurrentPage)].sort((a, b) =>
+          a.route < b.route ? -1 : a.route > b.route ? 1 : 0,
+        );
+        state.configuration = { ...state.configuration, pages };
+        state.zone = {
+          ...state.zone,
+          revision: (BigInt(state.zone.revision) + 1n).toString(),
+          navigation: pages.map(({ route }) => ({ route })),
+        };
+        changed = true;
+      }
       if (revision !== `"${state.zone.revision}"`) return problem(412, 'precondition_failed');
 
       if (method === 'PUT') {
