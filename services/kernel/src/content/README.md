@@ -310,6 +310,14 @@ require admission to that Realm. Each candidate uses its native thread’s curre
 continuation binds the Realm alongside the author, reader and contribution kind. A bounded page can contain no
 matches and still carry a continuation. Omitting the Realm retains the original public profile traversal.
 
+For an author's own review of a work, use `author_threads.list` with `kind=review` and `reviewSubjectId`.
+Only the signed-in author can use this private selection. An optional `reviewPlaceId` selects the exact
+Global or Realm slot and accepts no cursor. Without it, the live reviews of that work use a bounded
+creation-time and thread-ID descending seek across places, with the work bound into the continuation.
+The ordinary profile `order` and `realmId` selectors do not apply. The author-home index supplies candidates.
+The same current thread, opening, context and final disclosure checks apply before returning any review.
+A missing row grants no right to publish. The live-slot uniqueness check on create remains decisive.
+
 Decision: author source snapshots use one deadline-bound connection lifetime; expired or uncertain reads discard the
 client, while rollback stays bounded by the original deadline and preserves the primary error.
 
