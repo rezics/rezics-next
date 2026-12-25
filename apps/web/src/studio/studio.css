@@ -452,8 +452,12 @@
   font-size: 0.8rem;
   color: var(--muted-foreground);
 }
-.studio-writing-canvas > input {
-  font-size: clamp(1.35rem, 2.2vw, 1.875rem);
+.studio-workspace textarea.studio-writing-title {
+  font-size: clamp(1.55rem, 2.6vw, 2rem);
+  line-height: 1.25;
+  min-block-size: 2.75rem;
+  max-block-size: 8lh;
+  padding-block: 0.375rem;
   font-weight: 600;
   block-size: auto;
   padding-inline: 0.375rem;
@@ -462,8 +466,8 @@
   border-radius: var(--radius-md);
   box-shadow: none;
 }
-.studio-writing-canvas > input:hover,
-.studio-writing-canvas > input:focus-visible {
+.studio-workspace textarea.studio-writing-title:hover,
+.studio-workspace textarea.studio-writing-title:focus-visible {
   border-color: var(--ring);
 }
 .studio-workbench-region {

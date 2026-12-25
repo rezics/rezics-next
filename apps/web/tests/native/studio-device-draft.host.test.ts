@@ -61,7 +61,7 @@ async function setGrant(accountId: string, enabled: boolean) {
 
 const studioEditor = (page: Page) => page.locator('.ProseMirror[contenteditable="true"]').last();
 const paragraph = (page: Page) => studioEditor(page).locator('p[data-block-id]');
-const studioTitle = (page: Page) => page.locator('input[data-studio-title="true"]');
+const studioTitle = (page: Page) => page.locator('[data-studio-title="true"]');
 const devicePanel = (page: Page) => page.getByRole('region', { name: heading, exact: true });
 const preparation = (page: Page) => devicePanel(page).locator('[data-slot="studio-device-offline-preparation"]');
 const announcement = (page: Page) => preparation(page).locator('[aria-live="polite"]');

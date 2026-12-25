@@ -84,7 +84,7 @@ export function ManuscriptReadOnly({
   const options = { locale: binding.locale };
   return (
     <article className="studio-stack wrap-anywhere">
-      <h3>{view.title}</h3>
+      <h3 className="text-2xl leading-tight sm:text-3xl">{view.title}</h3>
       <DocumentBody
         renderExtension={previewBookAtlas}
         document={view.body}
@@ -94,7 +94,7 @@ export function ManuscriptReadOnly({
       />
       <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt>{m.own_drafts_licence({}, options)}</dt>
-        <dd>{view.licence}</dd>
+        <dd>{view.licence === 'LicenseRef-rezics-terms' ? manuscriptCopy[binding.locale].terms : view.licence}</dd>
         {view.subjectIds.length ? (
           <>
             <dt>{m.own_drafts_subjects({}, options)}</dt>
@@ -116,6 +116,8 @@ export function ManuscriptReadOnly({
         className="studio-technical"
       >
         <dl>
+          <dt>{m.own_drafts_licence({}, options)}</dt>
+          <dd>{view.licence}</dd>
           <dt>{m.studio_revision_id({}, options)}</dt>
           <dd>{view.revisionId}</dd>
           <dt>{m.studio_root_append_digest({}, options)}</dt>

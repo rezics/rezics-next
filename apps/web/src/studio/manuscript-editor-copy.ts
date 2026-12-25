@@ -1,6 +1,7 @@
 import type { Locale } from '../paraglide/runtime.js';
 
 const en = {
+  terms: 'REZICS terms of use',
   newBook: 'New book',
   create: 'Create private book',
   title: 'Book title',
@@ -39,6 +40,7 @@ const en = {
 export const manuscriptCopy: Record<Locale, typeof en> = {
   en,
   'zh-Hant': {
+    terms: 'REZICS 使用條款',
     newBook: '新增書籍',
     create: '建立私人書籍',
     title: '書名',
@@ -71,6 +73,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     readback: '變更已儲存。請重試讀取或重新開啟書籍，以查看目前的版本。',
   },
   'zh-Hans': {
+    terms: 'REZICS 使用条款',
     newBook: '新建书籍',
     create: '创建私人书籍',
     title: '书名',
@@ -103,6 +106,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     readback: '更改已保存。请重新读取或重新打开书籍，以查看当前版本。',
   },
   ja: {
+    terms: 'REZICS 利用規約',
     newBook: '新しい本',
     create: '非公開の本を作成',
     title: '書名',
@@ -137,6 +141,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     readback: '変更を保存しました。現在の版を表示するには、読み込みを再試行するか本を開き直してください。',
   },
   ko: {
+    terms: 'REZICS 이용약관',
     newBook: '새 책',
     create: '비공개 책 만들기',
     title: '책 제목',
@@ -172,6 +177,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     readback: '변경 사항을 저장했습니다. 현재 버전을 보려면 다시 불러오거나 책을 다시 여세요.',
   },
   de: {
+    terms: 'REZICS-Nutzungsbedingungen',
     newBook: 'Neues Buch',
     create: 'Privates Buch erstellen',
     title: 'Buchtitel',
@@ -208,6 +214,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     readback: 'Die Änderung wurde gespeichert. Versuche die Fassung erneut zu laden oder öffne das Buch noch einmal.',
   },
   fr: {
+    terms: 'Conditions d’utilisation de REZICS',
     newBook: 'Nouveau livre',
     create: 'Créer un livre privé',
     title: 'Titre du livre',
@@ -243,6 +250,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     readback: 'La modification est enregistrée. Relancez la lecture ou rouvrez le livre pour voir la version actuelle.',
   },
   es: {
+    terms: 'Condiciones de uso de REZICS',
     newBook: 'Nuevo libro',
     create: 'Crear libro privado',
     title: 'Título del libro',
