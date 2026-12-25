@@ -25,6 +25,7 @@ type ReturnScope =
   | 'staff-accounts'
   | 'staff-tasks'
   | 'published-logs'
+  | 'public-credit'
   | 'uploaded-media'
   | 'library-copies'
   | 'settings-collections'
@@ -57,6 +58,7 @@ const publicDirectories = new Set<ReturnScope>([
   'catalogue-directory',
   'global-discussions',
   'public-collections',
+  'public-credit',
 ]);
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
@@ -143,6 +145,7 @@ export function rememberHistoryReturnTarget(
         scope === 'platform-overview' ||
         scope === 'platform-copies' ||
         scope === 'public-collections' ||
+        scope === 'public-credit' ||
         scope === 'uploaded-media' ||
         scope === 'library-copies' ||
         scope === 'account-activity' ||
