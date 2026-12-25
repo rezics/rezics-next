@@ -85,7 +85,14 @@ function reads(dependencies: { pool: Pool; access: Access; tokens: KeyRing }) {
     async readCollection(actor: Actor, id: string, deadline: number) {
       return collections.readCollection(actor, id, deadline);
     },
-    listMembers: collections.listMembers,
+    async listMembers(actor: Actor, id: string, options: { limit: number }, deadline: number) {
+      const page = await collections.listMembers(actor, id, options, deadline, 'subjects');
+      return {
+        members: page.members.flatMap(({ id, subjectId, note }) =>
+          subjectId === null ? [] : [{ id, subjectId, note }],
+        ),
+      };
+    },
     projectPublic,
     isConcealed,
   };

@@ -553,7 +553,13 @@ export function createCollectionReads(
     const { row, copiedFromId } = result;
     if (ownerManagement && (viewer.kind !== 'account' || viewer.accountId !== row.curatorAccountId)) throw notFound();
     const value = await present(viewer, row, deadline, ownerManagement);
-    if (value.membershipKind === 'curated' && value.memberCount === null && row.memberCount <= MAX_PAGE_SIZE) {
+    if (
+      value.membershipKind === 'curated' &&
+      value.memberCount === null &&
+      // Metadata-only consumers cannot certify a mixed page without its native readers.
+      (dependencies.readResources !== undefined || row.memberCount === 0) &&
+      row.memberCount <= MAX_PAGE_SIZE
+    ) {
       // A total is public only when the full native range fits a single revalidated disclosure page.
       const page = await listMembers(viewer, id, { limit: MAX_PAGE_SIZE }, deadline);
       const current = await loadCollection(viewer, id, deadline);
@@ -1683,6 +1689,7 @@ export function createCollectionReads(
     collectionId: string,
     options: { cursor?: string | null; limit?: number } = {},
     deadline: number = deadlineFor(WORK_STEP_DEADLINE_MS),
+    projection: 'all' | 'subjects' = 'all',
   ): Promise<{ members: MemberView[]; next: string | null }> {
     const page = pageRequest(options, ['cursor', 'limit']);
     const binding: CursorBinding = {
@@ -1714,9 +1721,10 @@ export function createCollectionReads(
     const members = await discloseOccurrences(
       dependencies,
       viewer,
-      considered,
+      // Editorial previews keep the original positions without reading unrelated targets.
+      projection === 'subjects' ? considered.filter((row) => row.targetFamily === 'subject') : considered,
       deadline,
-      canManageUnavailable(viewer, collection.curatorAccountId),
+      projection === 'all' && canManageUnavailable(viewer, collection.curatorAccountId),
     );
     // Recheck the entire admitted prefix, including the lookahead, after resolving all targets.
     const current = await capture();
