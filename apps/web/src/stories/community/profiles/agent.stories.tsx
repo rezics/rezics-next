@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import agentPageRecording from '../../../kernel/recorded/agent-page.json';
-import agentPageReaderRecording from '../../../kernel/recorded/agent-page-reader.json';
+import { expect, within } from 'storybook/test';
+import { communityAuthor } from '../../../kernel/fake/subject-community';
+import threadRecording from '../../../kernel/recorded/thread.json';
 import { PageStory, pageReady } from '../../page';
 
 const meta = {
@@ -28,14 +30,22 @@ export const Automated: Story = {
   play: pageReady,
   render: () => <PageStory visitor="Signed Out" path="/@helper" />,
 };
-/** A reader's account: its own agent node, a placeholder avatar and only the activity views. */
+
+async function readerReady({ canvasElement }: { canvasElement: HTMLElement }) {
+  const page = within(canvasElement);
+  await expect(await page.findByRole('heading', { level: 1, name: communityAuthor.displayName })).toBeVisible();
+  await expect(page.getByText(`@${communityAuthor.handle}`)).toBeVisible();
+  await expect(canvasElement.querySelector(`main a[href*="/threads/${threadRecording.thread.id}/"]`)).toBeVisible();
+}
+
+/** An unlinked account with its published replies in the recorded conversation. */
 export const Reader: Story = {
   name: 'Reader',
-  play: pageReady,
-  render: () => <PageStory visitor="Signed Out" path={`/@${agentPageReaderRecording.handle}`} />,
+  play: readerReady,
+  render: () => <PageStory visitor="Signed Out" path={`/@${communityAuthor.handle}`} />,
 };
 export const ReaderSignedIn: Story = {
   name: 'Reader, signed in',
-  play: pageReady,
-  render: () => <PageStory visitor="Signed In" path={`/@${agentPageReaderRecording.handle}`} />,
+  play: readerReady,
+  render: () => <PageStory visitor="Signed In" path={`/@${communityAuthor.handle}`} />,
 };

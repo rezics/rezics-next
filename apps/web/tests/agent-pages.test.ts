@@ -177,14 +177,13 @@ const section = (html: string, slot: string) =>
 const items = (html: string, slot: string) => (section(html, slot).match(/<li\b/g) ?? []).length;
 const tabViews = (page: SubjectPageData) => subjectTabs(page).map((tab) => tab.view);
 
-test("/@handle renders the agent's subject page, with the account's display name, avatar, bio and links in the header", async () => {
+test("/@handle renders an unlinked profile with the account's display name, avatar, bio and links in the header", async () => {
   sent.length = 0;
   const page = await loaded('mira');
   // One page read holds the handle read and the previews; nothing else is asked.
   expect(sent).toEqual([`POST /v1/pages:read ${JSON.stringify({ target: { account: 'mira' }, languages: ['en'] })}`]);
   expect(page.account).toEqual({ id: id(0x7001), handle: 'mira' });
-  // An unverified account still answers a subject page: its own agent node.
-  expect(page.subject).toBe(id(0x7001));
+  expect(page.subject).toBeNull();
   expect(page.template).toEqual({ scope: 'type', key: 'schema:Person' });
 
   const html = render(page, 'mira');
@@ -202,11 +201,8 @@ test("/@handle renders the agent's subject page, with the account's display name
   // One heading: the account's presentation stands in for the subject's own header.
   expect(html.match(/<h1\b/g)).toHaveLength(1);
 
-  // Without an avatar the frame shows its placeholder.
   const plain = render(await loaded('plain'), 'plain');
-  expect(plain).toMatch(
-    /data-slot="cover"[^>]*data-state="placeholder"|data-state="placeholder"[^>]*data-slot="cover"/,
-  );
+  expect(renderedDocument(plain).querySelector('[data-slot="avatar-fallback"]')?.textContent).toBe('PR');
   expect(plain).toMatch(/<h1[^>]*>Plain Reader<\/h1>/);
 });
 
@@ -303,7 +299,7 @@ test("an account verified as a catalogue person or organization renders that sub
   expect(houseHtml).toMatch(/<h1[^>]*>Lantern Press<\/h1>/);
   expect(houseHtml).toContain('Paper Lanterns');
 
-  // The page is the same either way: an unverified agent has the same sections from its own node.
+  // Account activity remains available independently of a linked catalogue Subject.
   expect(tabViews(await loaded('mira'))).toEqual(['overview', 'posts', 'reviews', 'details']);
 });
 
