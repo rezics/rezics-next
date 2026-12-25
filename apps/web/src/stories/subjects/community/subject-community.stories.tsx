@@ -105,7 +105,12 @@ export const CharacterDiscussion: Story = {
     const replies = canvas.getByRole('link', { name: m.board_thread_replies({ count: '2' }) });
     await expect(replies).toHaveAttribute('href', expect.stringMatching(/#thread-posts-heading$/));
     await expect(canvas.queryByRole('link', { name: m.subject_community_more() })).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.subject_community_discuss() })).toBeNull();
+    const start = canvas.getByRole('link', { name: m.subject_community_discuss() }) as HTMLAnchorElement;
+    const signIn = new URL(start.href);
+    expect(signIn.pathname).toBe('/auth/sign-in');
+    expect(signIn.searchParams.get('return_to')).toBe(
+      `/${getLocale()}/subjects/${communityCharacter.id}/publish/${GLOBAL}/discussion`,
+    );
   },
 };
 export const Empty: Story = {

@@ -457,8 +457,10 @@ Compare the [Game Overview](https://storybook.rezics.com/?path=/story/community-
 and [full Book Reviews](https://storybook.rezics.com/?path=/story/community-reviews-review-section--page).
 Give the heading one admitted **Write a review** link. It opens the [composer](../apps/web/src/threads/README.md#writing-a-work-review)
 for that work and place, through sign-in for guests. Keep a denied action or failed advice by the list.
-A missing personal rating control leaves the invitation available. On Overview a failed review read leaves
-an independently published score readable.
+A missing personal rating control leaves the invitation available. A failed review read leaves an
+independently published score readable. On the [filtered page](https://storybook.rezics.com/?path=/story/community-reviews-review-section--recovery),
+retry keeps the request. Let the reader remove a filter even if the failure withheld its name. Wait
+for current creation advice before showing the writing link.
 
 Give the score and distribution, counted themes and summary separate full-width rows in that order.
 On a phone, keep the standard score beside the ten bars. In a very narrow column let the complete

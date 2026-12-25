@@ -9,6 +9,7 @@ Reading States** covers reading, replies, history and removal. **Posts** contain
 In **Reviews → Review Section**, [Overview](./reviews/review-section.stories.tsx) opens a Game at
 its score. Pick a range, read a review and go Back. **Full page** opens a Book. Change **evidence**
 in Controls to compare a summary alone, withdrawn summary, empty list and a private author filter.
+In **Recover a filtered game page**, retry keeps the selected theme. Clear it to read the full list.
 Open **Book → Works → Review Composer** to write for a selected work and place. The separate
 **Review Fields** example illustrates choosing a work inside a form.
 

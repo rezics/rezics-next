@@ -60,7 +60,7 @@ function ReviewPageSearch(props: ReviewSearchProps & { subjectId: string }) {
 
 type ReviewSearchProps = {
   href: string;
-  region: Extract<CommunityRegion, { state: 'ready' }>;
+  region: CommunityRegion;
   summary: ReactNode;
   themes: ReactNode;
   question?: Pick<RatingQuestion, 'id' | 'label'> | undefined;
@@ -105,7 +105,10 @@ function ReviewSearch({
   sources,
   retryPage,
 }: ReviewSearchProps) {
-  const { request, reviewTags, selectedReviewTagName } = region;
+  const { request } = region;
+  const result = region.state === 'ready' ? region : undefined;
+  const reviewTags = result?.reviewTags;
+  const selectedReviewTagName = result?.selectedReviewTagName;
   const router = useRouter({ warn: false });
   const base = new URL(href, 'https://rezics.invalid');
   const params = new URLSearchParams();
@@ -178,7 +181,7 @@ function ReviewSearch({
   const chart = request?.place === PAGE_GLOBAL_CONTEXT && hasStarLinks(sources);
   const criterion = withCriterion.toString();
   const pathname = base.pathname;
-  const emptyVisit = !active && !request?.cursor && !region.threads.length && !region.next;
+  const emptyVisit = !active && !request?.cursor && !result?.threads.length && !result?.next;
   const showThemes = Boolean(themes);
   const preset = useMemo(() => {
     if (!router || !request || emptyVisit) return null;
@@ -366,7 +369,7 @@ function ReviewSearch({
           </a>
         )}
         {[active?.q, active?.reviewTagId, active?.ratingQuestionId, active?.stars].filter(Boolean).length >
-          (region.threads.length ? 1 : 0) && (
+          (result?.threads.length === 0 ? 0 : 1) && (
           <a className={actionClass} href={queryHref(reset)} onClick={followFilter}>
             {m.subject_book_review_reset({}, options)}
           </a>
