@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { scrollToPassage } from './scroll-to-passage';
+import { focusPassage } from './scroll-to-passage';
 import { ArrowUp, ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -287,24 +287,7 @@ export function KnowledgeReferenceList({
   function jumpToBlock() {
     const body = inspectedBody.current;
     if (!body || blockId === undefined) return;
-    const block = body.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`);
-    if (
-      !block ||
-      block.closest('[hidden], [inert], [aria-hidden="true"], .document-spoiler') ||
-      !block.getClientRects().length ||
-      body.ownerDocument.defaultView?.getComputedStyle(block).visibility !== 'visible'
-    ) {
-      setMissingBlock(true);
-      return;
-    }
-    setMissingBlock(false);
-    const temporary = !block.hasAttribute('tabindex');
-    if (temporary) {
-      block.tabIndex = -1;
-      block.addEventListener('blur', () => block.removeAttribute('tabindex'), { once: true });
-    }
-    scrollToPassage(block, inspectionHeader.current);
-    block.focus({ preventScroll: true });
+    setMissingBlock(!focusPassage(body, blockId, inspectionHeader.current));
   }
   function close(event: MouseEvent<HTMLButtonElement> | KeyboardEvent<HTMLElement>) {
     const origin = opening.current;
@@ -417,6 +400,7 @@ export function KnowledgeReferenceList({
       {reference ? (
         <section
           ref={inspectionRegion}
+          data-reference-inspection=""
           tabIndex={-1}
           className="min-w-0 scroll-mt-[var(--shell-header-height,0px)] space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           aria-label={copy.inspect}
