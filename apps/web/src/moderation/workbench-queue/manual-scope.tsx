@@ -29,7 +29,7 @@ export function ManualModerationScope({
   const control = 'ui-control w-full';
   return (
     <details className="min-w-0">
-      <NativeDisclosureSummary className="ui-control w-fit content-center text-base font-semibold">
+      <NativeDisclosureSummary className="ui-control w-fit content-center text-sm font-medium">
         {m.moderation_manual_heading()}
       </NativeDisclosureSummary>
       <div className="space-y-4 pt-2">

@@ -174,6 +174,25 @@ export function WorkbenchPage({
       return;
     await onRefresh?.();
   }
+  async function readMore(cursor: string, signal: AbortSignal) {
+    if (!isCurrent() || !owner) return;
+    const input = workbenchSearch({ ...search, directoryCursor: cursor });
+    const ticket = owner.ticket();
+    const next = await read(input, signal);
+    signal.throwIfAborted();
+    if (!owner.owns(ticket) || !isCurrent()) return;
+    if (
+      next.readKey !== workbenchReadKey(input) ||
+      (next.locale !== undefined && next.locale !== locale.current) ||
+      !(await owner.accepts(next))
+    ) {
+      owner.retire();
+      return;
+    }
+    if (!owner.owns(ticket) || !isCurrent()) return;
+    if (next.state === 'ready') return next.directory;
+    return { state: next.state, items: [] as [], next: null };
+  }
   function navigateSearch(next: WorkbenchSearch) {
     if (!isCurrent()) return;
     historyWindows?.prepare(navigation?.visitId, search, next, data, locale.current);
@@ -485,6 +504,7 @@ export function WorkbenchPage({
         <WorkbenchView
           key={identity}
           page={view}
+          {...(owner && data.directory ? { readMore } : {})}
           onSearch={navigateSearch}
           onOpenCase={openCase}
           onReturnAppeal={returnAppeal}

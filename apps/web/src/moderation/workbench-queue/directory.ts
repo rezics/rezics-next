@@ -82,13 +82,18 @@ export function moderationDirectoryPage(value: unknown, now = Date.now()): Moder
   )
     return unavailable;
   const items: ModerationDirectoryItem[] = [];
-  const scopes = new Set<string>();
+  const scopes = new Map<string, ModerationDirectoryItem>();
   for (const candidate of value.items) {
     const entry = item(candidate);
     if (!entry) return unavailable;
     const key = entry.scope.kind === 'publication' ? `publication:${entry.scope.id}` : 'catalogue';
-    if (scopes.has(key)) return unavailable;
-    scopes.add(key);
+    // Several raw references can resolve to the same publication place.
+    const previous = scopes.get(key);
+    if (previous) {
+      if (JSON.stringify(previous) !== JSON.stringify(entry)) return unavailable;
+      continue;
+    }
+    scopes.set(key, entry);
     items.push(entry);
   }
   return {

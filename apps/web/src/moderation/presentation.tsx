@@ -89,10 +89,12 @@ export function ModerationReference({
 }
 
 export function ModerationScope({
+  compact = false,
   kind,
   id,
   label,
 }: {
+  compact?: boolean;
   kind: 'board' | 'catalogue' | 'realm';
   id?: string;
   label?: string | null | undefined;
@@ -103,8 +105,15 @@ export function ModerationScope({
     realm: m.moderation_scope_realm_reports,
   }[kind];
   return (
-    <div className="min-w-0 space-y-2 border-l-2 border-primary pl-4">
-      <p className="text-xs font-medium text-muted-foreground">{m.moderation_scope_label()}</p>
+    <div
+      className={cn(
+        'min-w-0 space-y-2 border-l-2 border-primary pl-4',
+        compact && 'max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:space-y-0',
+      )}
+    >
+      <p className={cn('text-xs font-medium text-muted-foreground', compact && 'max-sm:sr-only')}>
+        {m.moderation_scope_label()}
+      </p>
       <p className="min-w-0 text-base font-semibold wrap-anywhere">{label || scopeLabel()}</p>
       {id && <ResourceIdentifier value={id} />}
     </div>
