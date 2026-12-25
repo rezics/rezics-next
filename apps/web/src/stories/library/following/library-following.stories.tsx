@@ -155,7 +155,7 @@ export const AccountAndSubject: Story = {
     await expect(within(row).getByText('@minac')).toBeVisible();
     const view = within(row);
     const id = followsRecording.follows[2]!.targetId;
-    await expect(view.getByText(m.home_card_kind_account())).toBeVisible();
+    await expect(view.queryByText(m.library_follow_count_context_subject())).toBeNull();
     await expect(view.getByRole('link', { name: action })).toHaveAttribute(
       'href',
       expect.stringContaining(`/${getLocale()}/subjects/${id}/`),
@@ -176,6 +176,7 @@ export const AccountAndSubject: Story = {
     await userEvent.keyboard('{Enter}');
     const dialog = await within(article).findByRole('dialog', { name: action });
     await expect(within(dialog).getByRole('heading', { name: action })).toHaveFocus();
+    await expect(within(dialog).getByText(m.home_card_kind_account())).toBeVisible();
     await expect(
       within(dialog).queryByRole('navigation', { name: m.rwfollowdesk_links({ title: action }) }),
     ).toBeNull();

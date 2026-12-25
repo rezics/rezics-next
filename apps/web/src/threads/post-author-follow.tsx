@@ -1,3 +1,4 @@
+import { FollowSignIn } from '../library/follow-sign-in';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { UserRoundPlus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -34,6 +35,7 @@ export function PostAuthorFollow({
   const address = useReaderAddress(null, undefined, getLocale(), getLocale);
   const admission = useMemo(() => workspaceAdmission(client, operations), [client]);
   const gates = useSyncExternalStore(admission.subscribe, admission.read, admission.server);
+  if (!reader && authorId && handle && source.read()?.state === 'signed-out') return <FollowSignIn author={handle} />;
   // Public review bodies carry no viewer. The independent Follow still requires the live signed-in owner.
   const viewerId = reader ?? gates.subject;
   const personal = () => {

@@ -125,16 +125,11 @@ export const Human: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = await profileShellReady(context.canvasElement, 'Mira Okabe');
-    const follow = await view.findByRole('button', { name: m.library_follow() });
-    follow.focus();
-    await userEvent.keyboard('{Enter}');
-    const dialog = await screen.findByRole('dialog', { name: m.account_action_dialog_title() });
-    await expect(within(dialog).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+    const follow = await view.findByRole('link', { name: m.library_follow() });
+    await expect(follow).toHaveAttribute(
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/@mira?from=reading%2Bgroup#account-posts`)}`,
     );
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(follow).toHaveFocus());
     await expect(context.canvasElement.querySelector('[data-slot="profile-staff"] nav')).toBeNull();
     await expect(context.canvasElement.querySelector('[data-slot="account-management-links"]')).toBeNull();
   },

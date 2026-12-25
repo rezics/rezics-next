@@ -8,6 +8,7 @@ import type { FollowActionPresentation } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
 import { atlasListHref } from '../atlas/address';
 import { useTemplateMode } from '../templates/api';
+import { websiteSignInHref } from '../session/return-target';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import type { NativeRealmHomeObservation } from './realm-home-native';
 import type { CommunityVisitApplication } from './contract/visit';
@@ -46,7 +47,6 @@ export function RealmHomeActions({
     session === 'signed-in' &&
     atlasHome?.viewer.state === 'member' &&
     (atlasHome.viewer.membership === 'member' || atlasHome.actions.manage === 'admitted');
-  const [accountOpen, setAccountOpen] = useState(false);
   const more = useRef<HTMLDivElement>(null);
 
   function guardDiscussion(event: MouseEvent) {
@@ -101,7 +101,7 @@ export function RealmHomeActions({
 
   function controls({ following, entry, visibility, openOptions }: FollowActionPresentation) {
     const actions: MenuEntry[] = [];
-    if (!following && entry?.type === 'item') {
+    if (!following && (entry?.type === 'item' || entry?.type === 'link')) {
       actions.push({ ...entry, icon: <UserPlusIcon /> });
       if (visibility?.type === 'item')
         actions.push({
@@ -171,19 +171,11 @@ export function RealmHomeActions({
           session === 'signed-out'
             ? {
                 following: false,
-                entry: { type: 'item', label: m.library_follow(), onSelect: () => setAccountOpen(true) },
+                entry: { type: 'link', label: m.library_follow(), href: websiteSignInHref(returnTo) },
               }
             : emptyFollow,
         )
       )}
-      {session === 'signed-out' ? (
-        <AccountActionDialog
-          returnTo={returnTo}
-          open={accountOpen}
-          onOpenChange={setAccountOpen}
-          finalFocus={() => more.current?.querySelector('button') ?? null}
-        />
-      ) : null}
       {session === 'unavailable' ? (
         <Button className="ui-control" type="button" variant="outline" onClick={() => window.location.reload()}>
           {m.shell_client_reload()}
