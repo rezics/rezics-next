@@ -35,7 +35,7 @@ export function PrivateAccount({
       <>
         {email.slice(0, at)}
         <wbr />
-        <span className="inline-block max-w-full">{email.slice(at)}</span>
+        {email.slice(at)}
       </>
     ) : (
       email
