@@ -25,6 +25,7 @@ test('a Books editor saves choices once, reloads the retained revision and canno
   const daily = { ...entry, day: '2028-02-29' };
   configuration.pages = [
     {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
       route: '',
       document: {
         root: { props: {} },

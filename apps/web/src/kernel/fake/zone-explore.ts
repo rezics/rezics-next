@@ -1,3 +1,4 @@
+import { zonePageIndex } from '@rezics/composition';
 import type { ZonePageResponse } from '../../zones/appearance';
 import { exploreZoneConfiguration } from '../../zones/examples/explore';
 
@@ -7,12 +8,13 @@ const configuration = exploreZoneConfiguration();
 
 /** Only the Storybook/development fake transport binds this ID. An installed Zone has its own native ID. */
 export function readExploreZonePreview(route: string): ZonePageResponse | undefined {
-  const selected = configuration.pages.find((page) => page.route === route);
+  const selected = configuration.pages[zonePageIndex(configuration.pages, route)];
   if (!selected) return;
   return {
     profile: 'sha256:explore-zone-preview',
     document: selected.document,
-    template: { scope: 'route', key: route },
+    template: { scope: 'route', key: selected.route },
+    ...(selected.route === route ? {} : { alias: route }),
     reads: {},
     zone: {
       id: exploreZonePreviewId,

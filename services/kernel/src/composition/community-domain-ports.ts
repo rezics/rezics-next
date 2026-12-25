@@ -41,7 +41,6 @@ import * as nativeHttpRequest from '../http/request.ts';
 import * as nativeContentMedia from '../content/media.ts';
 import * as nativeContentSchemas from '../content/schemas.ts';
 import { createRealmPublicationPolicies } from '../content/realm-discussion-destination.ts';
-import * as nativeAccessHandleHolder from '../access/handle-holder.ts';
 import * as nativeLibraryFollows from '../library/follows.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
@@ -72,7 +71,6 @@ export function composeCommunityDomainPorts(): void {
     eraseAccountNoticesPage: nativeContentNotices.eraseAccountNoticesPage,
     readPublicIdentities: nativeAccessAccountData.readPublicIdentities,
     readAccount: nativeAccessAccountData.readAccount,
-    readOrganizationRole: nativeAccessAccountData.readOrganizationRole,
     readNativeAccountStates: nativeAccessAccountAuthority.readNativeAccountStates,
     deadlineClient: nativeAccessAuthenticate.deadlineClient,
     isDiscussionReadSnapshot,
@@ -139,7 +137,6 @@ export function composeCommunityDomainPorts(): void {
     ContentRealmImageSchema: nativeContentSchemas.RealmPresentationImageSchema,
     sitemapPageSchema: nativeContentSchemas.sitemapPageSchema,
     createRealmPublicationPolicies,
-    handleHolder: nativeAccessHandleHolder.handleHolder,
     createFollowCommands: nativeLibraryFollows.createFollowCommands,
   });
 }

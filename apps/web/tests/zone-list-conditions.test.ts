@@ -85,7 +85,14 @@ test('a list edit survives retry, saved preview and reopening without replacing 
   expect(document.content[0]!.props).toEqual({ ...props, filter: { and: [existing, statement] } });
   const scope = ['books/fiction'];
   const mounts = [other];
-  session.edit({ configuration: { ...draft.configuration, scope, pages: [{ route: '', document }] }, mounts });
+  session.edit({
+    configuration: {
+      ...draft.configuration,
+      scope,
+      pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document }],
+    },
+    mounts,
+  });
   fixture.mode.mutationStatus = 503;
   await session.save();
   fixture.mode.mutationStatus = 0;

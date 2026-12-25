@@ -1,5 +1,6 @@
 /** Public Zone resource application, Access port and HTTP install. */
 
+export { ZONE_PAGE_ID_PATTERN } from '@rezics/composition';
 export {
   bindZoneResourceAccess,
   tryZoneResourceAccess,
@@ -27,6 +28,8 @@ export {
   createZoneResourceApplication,
   pickZoneName,
   requireZoneResourceRuntime,
+  resolveZonePage,
+  zonePageById,
   tryZoneResourceApplication,
   unbindZoneResourceApplication,
   zoneResourceApplication,

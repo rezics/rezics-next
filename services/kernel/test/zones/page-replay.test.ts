@@ -96,8 +96,8 @@ async function fixture(labels: string[]) {
   const input = createBody();
   input.configuration.scope = [];
   input.configuration.pages = [
-    { route: '', document: page('Home') },
-    { route, document },
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Home') },
+    { id: 'df593e9d-b52c-467d-bf3b-6bc3b23d661d', route, document },
   ];
   input.mounts = [collection];
   const { id } = await f.create(input);

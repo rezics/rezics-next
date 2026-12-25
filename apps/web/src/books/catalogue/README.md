@@ -16,6 +16,11 @@ Guests get one Library link that explains sign-in. While session status is unkno
 private Library label. Signed-in readers can open each ready shelf and Continue, even when only Continue
 is available.
 
+When the Book descriptor is ready, signed-in readers can also
+[choose interests and open topic feeds](../../../../../docs/feeds.md#book-interests-and-topic-feeds).
+The shared Feed reader owns those private suggestions. It loads after the public entry and makes
+no catalogue requests for readers without selected interests.
+
 ## Discovery and reading
 
 The installed discovery seam is the canonical Search address. Browse uses `discoverySearchHref`; the search form

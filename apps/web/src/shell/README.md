@@ -41,7 +41,8 @@ or the phone tabs.
 A current workspace can replace global links and sections together.
 
 Open **Feeds** to choose or edit a [feed](../../../../docs/feeds.md). A pinned feed appears above the
-reader’s sections. Its title opens the feed and the adjacent arrow reveals its sources. The shell loads
+reader’s sections. Its title opens the feed. Source feeds have an arrow that reveals their sources.
+Book topic pins open the saved selection directly. The shell loads
 shortcuts only when expanded. Channels starts pinned and brings followed people and organizations
 together. Pinning and unpinning leave subscriptions intact.
 

@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { ROOT_NAMESPACE_ID } from '@rezics/operations/paths';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createBody, page, resourceFixture, type ResourceFixture } from './resource-fixture.ts';
 
 let f: ResourceFixture;
 beforeAll(async () => {
-  f = await resourceFixture();
+  f = await resourceFixture({ scopes: ['path:read', 'path:write'] });
   await f.available();
 }, 120_000);
 afterAll(async () => {
@@ -23,8 +24,8 @@ test('resource validation uses immutable saved-filter IDs and the composition ad
       configuration: {
         ...valid.configuration,
         pages: [
-          { route: '', document: page('Home') },
-          { route: 'subjects', document: page('Shadow') },
+          { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Home') },
+          { id: 'c8190b5d-c9ff-4359-b890-27ea215a41aa', route: 'subjects', document: page('Shadow') },
         ],
       },
     },
@@ -33,18 +34,25 @@ test('resource validation uses immutable saved-filter IDs and the composition ad
       configuration: {
         ...valid.configuration,
         pages: [
-          { route: '', document: page('Home') },
-          { route: 'subjects/hidden', document: page('Shadow') },
+          { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Home') },
+          { id: '70f7b329-3b0b-4bac-9024-e8906b6a0571', route: 'subjects/hidden', document: page('Shadow') },
         ],
       },
     },
-    { ...valid, configuration: { ...valid.configuration, pages: [{ route: '', document: page('x'.repeat(70_000)) }] } },
+    {
+      ...valid,
+      configuration: {
+        ...valid.configuration,
+        pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('x'.repeat(70_000)) }],
+      },
+    },
     {
       ...valid,
       configuration: {
         ...valid.configuration,
         pages: [
           {
+            id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
             route: '',
             document: { root: { props: {} }, content: [{ type: 'Execute', props: { id: 'bad', script: 'alert(1)' } }] },
           },
@@ -181,6 +189,54 @@ test('owned listing is raw-key bounded and binds its cursor to viewer, filter, l
   expect(owned.body.zones.some((z: { id: string }) => z.id === first.id)).toBe(false);
   await f.grant(first.id, 'editor', 'zone:restore');
   expect((await f.call('editor', 'POST', `${path(first.id)}:restore`, {}, f.conditional('1'))).status).toBe(403);
+});
+
+test('a primary Zone name requires current ownership and follows the Zone’s visibility', async () => {
+  const input = createBody();
+  const guide = { id: crypto.randomUUID(), route: 'guide/setup', aliases: ['start'], document: page('Setup') };
+  input.configuration.pages = [{ id: crypto.randomUUID(), route: '', document: page('Home') }, guide];
+  input.configuration.scope = [];
+  const zone = await f.create({ ...input, visibility: 'public' });
+  await f.grant(zone.id, 'editor', 'zone:configure');
+  const target = { family: 'zone', id: zone.id };
+  const claim = { action: 'claim', namespaceId: ROOT_NAMESPACE_ID, path: 'z/night-train', target };
+  const command = '/v1/paths/commands';
+  const lookup = `/v1/paths/resolve?path=${claim.path}`;
+  const byId = `/v1/paths/resolve?namespaceKind=zone&namespaceId=${zone.id}&path=start`;
+  const resolved = await f.call('anonymous', 'GET', byId);
+  expect(resolved.body).toMatchObject({
+    namespaceId: zone.id,
+    namespaceKind: 'zone',
+    path: 'start',
+    primary: false,
+    target: { family: 'zone-page', zoneId: zone.id, id: guide.id, route: 'guide/setup' },
+  });
+
+  expect((await f.call('editor', 'POST', command, claim)).status).toBe(403);
+  const readOnly = await f.access.bearerFor('owner', ['zone:read', 'path:read', 'path:write']);
+  const limited = await f.call('owner', 'POST', command, claim, { authorization: `Bearer ${readOnly}` });
+  expect(limited.status).toBe(403);
+  expect((await f.call('owner', 'POST', command, claim)).status).toBe(200);
+  expect((await f.call('anonymous', 'GET', lookup)).body.target).toMatchObject(target);
+  expect((await f.call('anonymous', 'GET', lookup + '/start')).body).toEqual(resolved.body);
+  expect((await f.call('anonymous', 'GET', lookup + '/guide')).status).toBe(404);
+
+  const hidden = await f.call(
+    'owner',
+    'POST',
+    `${path(zone.id)}:publish`,
+    { visibility: 'private' },
+    f.conditional('1'),
+  );
+  expect(hidden.status).toBe(200);
+  expect((await f.call('anonymous', 'GET', lookup)).status).toBe(404);
+  expect((await f.call('anonymous', 'GET', byId)).status).toBe(404);
+  expect((await f.call('anonymous', 'GET', lookup + '/guide/setup')).status).toBe(404);
+  expect((await f.call('editor', 'GET', lookup)).status).toBe(404);
+  expect((await f.call('owner', 'GET', lookup)).body.target).toMatchObject(target);
+  const noZoneRead = await f.access.bearerFor('owner', ['path:read']);
+  const unscoped = await f.call('owner', 'GET', lookup, undefined, { authorization: `Bearer ${noZoneRead}` });
+  expect(unscoped.status).toBe(404);
 });
 
 test('native suspension refuses the old Zone bearer while other authentication contracts and bad bearer stay unchanged', async () => {

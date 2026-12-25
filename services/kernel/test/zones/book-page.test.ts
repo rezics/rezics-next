@@ -42,7 +42,7 @@ test('a saved Books route charges its selected preview and withholds forthcoming
         })),
       ],
     };
-    input.configuration.pages = [{ route: '', document }];
+    input.configuration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document }];
     const { id, revision } = await fixture.create(input);
     const url = '/v1/zones/' + id;
     const publication = await fixture.call(

@@ -1,0 +1,305 @@
+import { isSidebarSettings } from '@rezics/client';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { Input } from '@rezics/ui/shadcn/input';
+import { useNavigate } from '@tanstack/react-router';
+import { Check, Plus, Rss, SlidersHorizontal, X } from 'lucide-react';
+import { lazy, Suspense, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { topicName } from './interest-label';
+import { getLocale } from '../paraglide/runtime.js';
+import { ShellPathLink } from '../shell/path-link';
+import { SidebarContext } from '../shell/sidebar-controls';
+import { feedLimitReached, feedPath, removeFeedPreferences } from './model';
+import { interestKey, topicKey, type Interest, type Topic, type TopicFeed } from './topics';
+
+const Picker = lazy(async () => ({ default: (await import('./interest-picker')).InterestPicker }));
+
+export function InterestEditor({ choices }: { choices?: Interest[] | undefined }) {
+  const { settings, save, busy } = useContext(SidebarContext);
+  const [open, setOpen] = useState(false);
+  const label = settings.interests?.length ? m.feeds_topic_edit() : m.feeds_topic_add();
+  if (!save) return null;
+  return (
+    <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
+      <DialogTrigger
+        render={
+          <Button
+            variant={settings.interests?.length ? 'ghost' : 'outline'}
+            size="sm"
+            className="ui-touch-target h-auto whitespace-normal py-2"
+          />
+        }
+      >
+        <SlidersHorizontal aria-hidden />
+        {label}
+      </DialogTrigger>
+      {open && <InterestForm choices={choices} close={() => setOpen(false)} />}
+    </Dialog>
+  );
+}
+
+function InterestForm({ choices, close }: { choices: Interest[] | undefined; close: () => void }) {
+  const { settings, busy, save } = useContext(SidebarContext);
+  const [original] = useState(() => JSON.stringify(settings.interests ?? []));
+  const [draft, setDraft] = useState(settings.interests ?? []);
+  const [error, setError] = useState(false);
+  const stale = original !== JSON.stringify(settings.interests ?? []);
+  const next = { ...settings, interests: draft };
+  const valid = isSidebarSettings(next);
+  const locked = busy || stale;
+  const selected = new Set(draft.map(interestKey));
+  function update(interest: Interest, keep: boolean) {
+    if (locked) return;
+    setError(false);
+    const others = draft.filter((item) => interestKey(item) !== interestKey(interest));
+    setDraft(keep ? [interest, ...others] : others);
+  }
+  const available = [
+    ...(choices ?? []),
+    ...draft.filter((item) => !choices?.some((choice) => interestKey(choice) === interestKey(item))),
+  ];
+  return (
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
+      <DialogTitle className="pe-8">{m.feeds_topic_add()}</DialogTitle>
+      <DialogDescription>{m.feeds_topic_hint()}</DialogDescription>
+      {!choices && (
+        <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
+          <Picker disabled={locked || draft.length >= 16} onAdd={(item) => update(item, true)} />
+        </Suspense>
+      )}
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5" aria-live="polite">
+        {available.map((item, index) => {
+          const key = interestKey(item);
+          const active = selected.has(key);
+          const local = choices && index < choices.length;
+          const Icon = active ? (local ? Check : X) : Plus;
+          const peers = available.filter((v) => v.label === item.label && v.property === item.property);
+          const label =
+            peers.length < 2 ? item.label : m.bd_names_choice({ label: item.label, position: peers.indexOf(item) + 1 });
+          const choice = (
+            <Button
+              key={key}
+              type="button"
+              size="sm"
+              variant={active ? 'secondary' : 'outline'}
+              aria-pressed={active}
+              disabled={locked || (!active && draft.length >= 16)}
+              className="ui-touch-target h-auto max-w-full whitespace-normal py-1.5 text-start"
+              onClick={() => update(item, !active)}
+            >
+              <Icon aria-hidden />
+              <span className="min-w-0 wrap-anywhere">
+                <bdi>{label}</bdi>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {' '}
+                  · {item.property === 'schema:genre' ? m.feeds_topic_genre() : m.feeds_topic_tag()}
+                </span>
+              </span>
+            </Button>
+          );
+          const firstOutside = choices && index === choices.length;
+          if (peers.length < 2 && !firstOutside) return choice;
+          return (
+            <div key={key} className="contents">
+              {firstOutside && <p className="mt-2 w-full text-sm text-muted-foreground">{m.feeds_topic_elsewhere()}</p>}
+              <div className="min-w-0">
+                {choice}
+                {peers.length > 1 && (
+                  <NativeDisclosure
+                    className="px-2 text-muted-foreground wrap-anywhere"
+                    label={
+                      <>
+                        {m.bd_names_ids()}
+                        <span className="sr-only"> {label}</span>
+                      </>
+                    }
+                  >
+                    <p>{m.bd_names_scheme({ id: item.scheme })}</p>
+                    <p>{m.bd_names_concept({ id: item.concept })}</p>
+                  </NativeDisclosure>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        <span className="ms-auto text-sm tabular-nums text-muted-foreground">{draft.length} / 16</span>
+      </div>
+      {!!settings.topicFeeds?.length && <p className="text-sm text-muted-foreground">{m.feeds_topic_retained()}</p>}
+      {(error || stale || !valid) && (
+        <p role="alert">{stale ? m.sidebar_conflict() : !valid ? m.feeds_topic_space() : m.sidebar_save_error()}</p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={close} disabled={busy}>
+          {m.action_cancel()}
+        </Button>
+        <Button
+          disabled={locked || !valid || original === JSON.stringify(draft)}
+          onClick={async () => {
+            if (await save?.(next, 'inline')) close();
+            else setError(true);
+          }}
+        >
+          {busy ? m.library_collection_save_pending() : m.library_copy_save()}
+        </Button>
+      </div>
+    </DialogContent>
+  );
+}
+
+export function TopicAction({ topic, source, edit }: { topic: Topic; source: string; edit?: TopicFeed }) {
+  const { settings, busy, save } = useContext(SidebarContext);
+  const saved = settings.topicFeeds?.find((feed) => topicKey(feed) === topicKey(topic));
+  const [open, setOpen] = useState(false);
+  const restore = useRef(false);
+  const opener = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (open || !restore.current || !opener.current) return;
+    // The save button disappears. Let the modal release its focus trap before focusing its replacement.
+    const target = opener.current.querySelector('a');
+    const frame = requestAnimationFrame(() => {
+      restore.current = false;
+      if (target?.isConnected) target.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, saved?.id]);
+  const label = edit ? m.feeds_edit() : m.feeds_tune_new();
+  if (saved && !edit && !open) {
+    const path = feedPath(saved.id);
+    return (
+      <span ref={opener}>
+        <ShellPathLink
+          path={path}
+          href={'/' + getLocale() + path}
+          className="ui-touch-target inline-flex items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
+        >
+          <Rss className="size-4" aria-hidden />
+          {m.feeds_topic_open()}
+        </ShellPathLink>
+      </span>
+    );
+  }
+  if (!save) return null;
+  return (
+    <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
+      <DialogTrigger
+        render={<Button variant="ghost" size="sm" className="ui-touch-target h-auto whitespace-normal py-2" />}
+      >
+        {!edit && <Plus aria-hidden />}
+        {label}
+      </DialogTrigger>
+      {open && (
+        <TopicForm
+          topic={topic}
+          source={source}
+          edit={edit}
+          close={(saved) => {
+            restore.current = !edit && !!saved;
+            setOpen(false);
+          }}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+function TopicForm({
+  topic,
+  source,
+  edit,
+  close,
+}: {
+  topic: Topic;
+  source: string;
+  edit: TopicFeed | undefined;
+  close: (saved?: boolean) => void;
+}) {
+  const { settings, busy, save } = useContext(SidebarContext);
+  const navigate = useNavigate();
+  const [id] = useState(() => edit?.id ?? crypto.randomUUID());
+  const [original] = useState(() => JSON.stringify(edit));
+  const [name, setName] = useState(() => edit?.title ?? [...topicName(topic)].slice(0, 80).join(''));
+  const [pinned, setPinned] = useState(edit?.pinned ?? false);
+  const [tab, setTab] = useState(true);
+  const [remove, setRemove] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const saved = settings.topicFeeds ?? [];
+  const stale = original !== JSON.stringify(saved.find((item) => item.id === id || topicKey(item) === topicKey(topic)));
+  const full = !edit && feedLimitReached(settings);
+  const feed: TopicFeed = { ...topic, id, title: name.trim(), pinned };
+  const next = remove
+    ? removeFeedPreferences({ ...settings, topicFeeds: saved.filter((item) => item.id !== id) }, id)
+    : {
+        ...settings,
+        topicFeeds: edit ? saved.map((item) => (item.id === id ? feed : item)) : [...saved, feed],
+        ...(tab && !edit ? { feedTabs: [...(settings.feedTabs ?? ['home', 'following']), id] } : {}),
+      };
+  const valid = isSidebarSettings(next);
+  const locked = busy || full || stale || !valid;
+  async function commit() {
+    if (locked || !save) return;
+    if (!(await save(next, 'inline'))) return setFailed(true);
+    close(true);
+    if (remove) void navigate({ to: '/feeds', replace: true });
+  }
+  return (
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!busy}>
+      <DialogTitle className="pe-8">
+        {remove ? m.library_collection_delete() : edit ? m.feeds_edit() : m.feeds_tune_new()}
+      </DialogTitle>
+      <DialogDescription className="wrap-anywhere">
+        {remove ? (
+          m.feeds_delete_confirm({ name: edit!.title })
+        ) : (
+          <>
+            {source} · <bdi>{topicName(topic)}</bdi>
+          </>
+        )}
+      </DialogDescription>
+      {!remove && (
+        <>
+          <label className="grid min-w-0 gap-2 font-medium">
+            {m.library_label_name()}
+            <Input
+              autoFocus
+              maxLength={80}
+              value={name}
+              disabled={busy}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          {!edit && (
+            <label className="flex items-center gap-2">
+              <Checkbox checked={tab} onCheckedChange={setTab} disabled={busy} />
+              {m.feeds_topic_tab()}
+            </label>
+          )}
+          <label className="flex items-center gap-2">
+            <Checkbox checked={pinned} onCheckedChange={setPinned} disabled={busy} />
+            {m.feeds_pin()}
+          </label>
+        </>
+      )}
+      {(failed || full || stale || (!valid && !!name.trim())) && (
+        <p role="alert">
+          {stale ? m.feeds_changed() : full ? m.feeds_limit() : !valid ? m.feeds_topic_space() : m.sidebar_save_error()}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        {edit && !remove && (
+          <Button variant="ghost" disabled={busy || stale} className="me-auto" onClick={() => setRemove(true)}>
+            {m.library_collection_delete()}
+          </Button>
+        )}
+        <Button variant="outline" onClick={() => (remove ? setRemove(false) : close())} disabled={busy}>
+          {m.action_cancel()}
+        </Button>
+        <Button variant={remove ? 'destructive' : 'default'} disabled={locked} onClick={() => void commit()}>
+          {busy ? m.library_collection_save_pending() : remove ? m.library_collection_delete() : m.library_copy_save()}
+        </Button>
+      </div>
+    </DialogContent>
+  );
+}

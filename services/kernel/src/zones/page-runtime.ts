@@ -229,7 +229,7 @@ async function composeZoneGeoPage(input: {
   const [listKey, descriptor] = list;
   const { actor, deadline, id } = request;
   const { geoClusters } = request.body;
-  const consumer = zoneDigest({ id, profile, route, sources: selected.sources, descriptor });
+  const consumer = zoneDigest({ id, profile, route: selected.route, sources: selected.sources, descriptor });
   const cursor = new URL(request.request.url).searchParams.get('cursor');
   const release = await readRelease(dependencies.pool, selected.sources.releaseDigest);
   if (!release) return zoneUnavailable();
@@ -303,7 +303,8 @@ async function composeZoneGeoPage(input: {
   requireAccessDeadline(deadline);
   const value: ZonePageResponse = {
     profile,
-    template: { scope: 'route', key: route },
+    template: { scope: 'route', key: selected.route },
+    ...(selected.route !== route ? { alias: route } : {}),
     document,
     reads: page.results,
     zone: selected.zone,
@@ -431,7 +432,8 @@ async function composeZonePage(
       status: 200,
       value: {
         profile: active.digest,
-        template: { scope: 'route', key: route },
+        template: { scope: 'route', key: current.route },
+        ...(route !== null && current.route !== route ? { alias: route } : {}),
         document: current.document,
         reads: {},
         zone: current.zone,
@@ -457,7 +459,7 @@ async function composeZonePage(
   const observed = new Map<string, { status: number; body: unknown }>();
   let subject: string | undefined;
   let views: readonly string[] | undefined;
-  let template: ZonePageResponse['template'] = { scope: 'route', key: route };
+  let template: ZonePageResponse['template'] = { scope: 'route', key: selected.route };
   const components: SessionComponent[] = [];
   let direct: Pick<ZoneMembership, 'basis' | 'contains'> | undefined;
   let completeBooks: Awaited<ReturnType<typeof prepareCompleteBookWindow>>;
@@ -470,7 +472,8 @@ async function composeZonePage(
   const preparation = await zonePageWork(dependencies, {
     id: input.id,
     actor: input.actor,
-    body: input.body,
+    // Links and cursors from an alias continue on the canonical route. Authorization still checks the requested path.
+    body: selected.route === null ? input.body : { ...input.body, target: { route: selected.route } },
     work,
     retainCompleted,
     basis: zoneDigest({
@@ -996,6 +999,7 @@ async function composeZonePage(
   const value: ZonePageResponse = {
     profile: active.digest,
     template,
+    ...(route !== null && selected.route !== route ? { alias: route } : {}),
     ...(approved.size ? editorialPage(document, plan, approved, page.results) : { document, reads: page.results }),
     zone: selected.zone,
     ...(classifications ? { classifications } : {}),

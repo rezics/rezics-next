@@ -39,6 +39,29 @@ export declare const sidebarSettingsSchema: Type.TObject<{
         pinned: Type.TOptional<Type.TBoolean>;
         stream: Type.TUnsafe<"following" | "home">;
     }>>>;
+    interests: Type.TOptional<Type.TArray<Type.TObject<{
+        property: Type.TUnsafe<"schema:genre" | "schema:keywords">;
+        scheme: Type.TString;
+        concept: Type.TString;
+        label: Type.TString;
+    }>>>;
+    topicFeeds: Type.TOptional<Type.TArray<Type.TObject<{
+        id: Type.TString;
+        title: Type.TString;
+        pinned: Type.TBoolean;
+        terms: Type.TArray<Type.TObject<{
+            property: Type.TUnsafe<"schema:genre" | "schema:keywords">;
+            scheme: Type.TString;
+            concept: Type.TString;
+            label: Type.TString;
+        }>>;
+        zone: Type.TOptional<Type.TObject<{
+            id: Type.TString;
+            route: Type.TString;
+            node: Type.TString;
+            group: Type.TOptional<Type.TString>;
+        }>>;
+    }>>>;
     feedTabs: Type.TOptional<Type.TArray<Type.TUnion<[Type.TString, Type.TUnsafe<"authors" | "books" | "channels" | "collections" | "following" | "games" | "home" | "realms" | "studios" | "subjects">]>>>;
     feedTuning: Type.TOptional<Type.TArray<Type.TObject<{
         id: Type.TUnion<[Type.TString, Type.TUnsafe<"authors" | "books" | "channels" | "collections" | "following" | "games" | "home" | "realms" | "studios" | "subjects">]>;

@@ -126,7 +126,6 @@ function population(name: string, positionBase: number): Population {
       const realmId = newId(route);
       const revisionId = newId(route);
       const address = `population-${ordinal.toString(36)}`;
-      const handle = `population-handle-${ordinal.toString(36)}`;
       const at = '2026-10-25T00:00:00.000Z';
       const transactionId = realmId;
       const position = positionBase + ordinal * 100 + 1;
@@ -239,17 +238,6 @@ function population(name: string, positionBase: number): Population {
             transaction_id: transactionId,
           },
         ],
-        'access.handle_claim': [
-          {
-            route: hashRoute(handle),
-            normalized_handle: handle,
-            account_id: actor.accountId,
-            state: 'active',
-            expires_at: null,
-            reserved_until: null,
-            transaction_id: transactionId,
-          },
-        ],
       };
     },
     async finish(admin) {
@@ -352,7 +340,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-test('address claim, change and resolve stay bounded as addresses, Realms and handles grow', async () => {
+test('address claim, change and resolve stay bounded as addresses and Realms grow', async () => {
   type AddressProbes = { claim: ProbeRealm; change: ProbeRealm; resolve: ProbeRealm };
   const probes = new Map<number, AddressProbes>();
   const warmupProbes = new Map<number, AddressProbes>();
@@ -429,12 +417,7 @@ test('address claim, change and resolve stay bounded as addresses, Realms and ha
   });
   expect(report.samples.map((sample) => sample.scale)).toEqual([...scales]);
   for (const sample of report.samples) {
-    for (const relation of [
-      'community.realm_address_claim',
-      'community.realm',
-      'community.realm_revision',
-      'access.handle_claim',
-    ]) {
+    for (const relation of ['community.realm_address_claim', 'community.realm', 'community.realm_revision']) {
       expect(sample.cost.relations![relation]?.sequentialScans ?? 0).toBe(0);
     }
   }

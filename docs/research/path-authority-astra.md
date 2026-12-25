@@ -1,6 +1,6 @@
 # What a path prefix should control
 
-Can REZICS offer names like `npm/acme/ui` without creating an organization at `npm/acme`? Can a Profile, package and Collection all be called Acme? This report considers both questions together. The proposal is open. The existing [Resource identity contract](../architecture.md#resource-identity) and [Account handles](../accounts.md#handles) govern current behavior.
+Can REZICS offer names like `npm/acme/ui` without creating an organization at `npm/acme`? Can a Profile, package and Collection all be called Acme? This report considers both questions together. [Paths](../paths.md#how-names-resolve) defines the adopted addressing model. The examples below compare the alternatives considered during design.
 
 **Recommendation.** Accept a stable namespace ID and an exact relative name. A client can obtain the ID from trusted configuration before reading any address. A website may offer short public entries such as `u/`, `r/`, `z/` or `npm/`. A namespace can operate without any of them. A prefix can help people browse. Only an explicit grant can let a principal allocate names under it. Keep each resource owner's visibility and publication checks. Reserve recursive traversal for a product that actually needs delegated directories.
 

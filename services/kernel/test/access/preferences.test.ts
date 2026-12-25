@@ -148,8 +148,21 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     variety: true,
     learning: 'private' as const,
   };
+  const keyword = {
+    property: 'schema:keywords' as const,
+    scheme: Bun.randomUUIDv7(),
+    concept: Bun.randomUUIDv7(),
+    label: 'History',
+  };
+  const genre = { ...keyword, property: 'schema:genre' as const };
+  const renamed = { ...keyword, label: 'Histoire' };
+  const topic = { id: Bun.randomUUIDv7(), title: 'History books', terms: [keyword, genre], pinned: false };
+  const zone = { id: Bun.randomUUIDv7(), route: '', node: 'recent', group: 'books' };
+  const local = { ...topic, id: Bun.randomUUIDv7(), zone };
   const sidebar: SidebarSettings = {
-    feedTabs: [mix.id, 'home', 'following', feed.id, 'books'],
+    interests: [keyword, genre],
+    topicFeeds: [topic, local],
+    feedTabs: [mix.id, 'home', 'following', feed.id, 'books', topic.id],
     feedMixes: [mix],
     feedTuning: [rule],
     sections: [section],
@@ -165,6 +178,18 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     { feedTabs: [mix.id, mix.id] },
     { feedTabs: [Bun.randomUUIDv7()] },
     { feedMixes: [{ ...mix, id: feed.id }], feedTuning: [], feedTabs: [feed.id] },
+    { interests: [keyword, renamed] },
+    { interests: [{ ...keyword, label: ' History' }] },
+    { interests: [{ ...keyword, label: '<b>History</b>' }] },
+    { interests: Array.from({ length: 17 }, () => ({ ...keyword, concept: Bun.randomUUIDv7() })) },
+    { topicFeeds: [topic, { ...local, id: mix.id }] },
+    { topicFeeds: [topic, { ...topic, id: local.id, terms: [genre, renamed] }] },
+    { topicFeeds: [{ ...topic, terms: [keyword, renamed] }] },
+    { topicFeeds: [{ ...topic, terms: [keyword, genre, { ...keyword, concept: Bun.randomUUIDv7() }] }] },
+    { topicFeeds: [topic, { ...local, zone: { ...zone, route: 'subjects/history' } }] },
+    { topicFeeds: [topic, { ...local, zone: { ...zone, group: 'books/top' } }] },
+    { feeds: [feed, ...Array.from({ length: 29 }, () => ({ ...feed, id: Bun.randomUUIDv7() }))] },
+    { feedTuning: [{ ...rule, id: topic.id }] },
     { feedTuning: [{ ...rule, id: Bun.randomUUIDv7() }] },
     { feedTuning: [rule, rule] },
     { feedTuning: [{ ...rule, pause: { phrases: ['news'], until: -1 } }] },

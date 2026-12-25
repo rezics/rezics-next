@@ -2,12 +2,12 @@ import { MAX_ZONE_DIRECTORY_SECTIONS, planReads, platformRegistry, UI_LOCALES } 
 import { ProblemError } from '../http/problem-error.ts';
 import type { ZoneDirectoryPage } from './contract.ts';
 import type { ZoneHead } from './resource-head.ts';
-import { publicDocument, zonePublic, zoneReadable, zoneWithheld } from './resource-projection.ts';
+import { publicDocument, zonePageVisible, zonePublic, zoneReadable, zoneWithheld } from './resource-projection.ts';
 
 type DirectoryEntry = ZoneDirectoryPage['zones'][number];
 
 function sourceFreeDocument(row: ZoneHead, index: number) {
-  if (index < 0 || zoneWithheld(row, `/pages/${index}/route`) || zoneWithheld(row, `/pages/${index}/document`)) return;
+  if (!zonePageVisible(row, index)) return;
   try {
     const document = publicDocument(row, index);
     if (Object.keys(planReads(platformRegistry, document, { subject: null }).reads).length === 0) return document;

@@ -116,6 +116,11 @@ Book and Video Game are catalogue types. Viewing a Book as a generic Subject kee
 A Post, its Thread and a work discussed in the Post can each change independently. Their keys stay
 distinct even when two owners happen to use the same UUID.
 
+[Paths](paths.md#how-names-resolve) map an exact local name in a selected namespace to one Resource.
+One Resource can have several names. A namespace has its own ID and optional names in Root.
+Public syntax selects one fixed boundary before looking up the complete local key. Ownership,
+membership and access come from current authority. A shared prefix grants no rights.
+
 Each action admits its own families and selectors. Wire fields such as `targetType` on a Follow or
 `targetKind` on a reaction select a family within that action. Viewer action names stay with the
 operation catalogue. Reporter history shares Content's routed Post lookup, then checks disclosure

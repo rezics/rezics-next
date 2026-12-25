@@ -8,7 +8,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { SidebarContext } from '../shell/sidebar-controls';
-import { removeFeedPreferences } from './model';
+import { feedLimitReached, removeFeedPreferences } from './model';
 import { ModelAssist } from './model-assist';
 import {
   defaults,
@@ -108,7 +108,7 @@ export function TuneFeed({
     keep: m.feeds_tune_keep(),
   };
   const locked = busy || writing || stale;
-  const full = (settings.feeds?.length ?? 0) + (settings.feedMixes?.length ?? 0) >= 32;
+  const full = feedLimitReached(settings);
   const disabled = locked || pendingIntent || !valid || ((duplicate || !!existing) && !name) || (duplicate && full);
   function change(patch: Partial<typeof edit>) {
     if (patch.today !== undefined) setUntil(new Date().setHours(24, 0, 0, 0));

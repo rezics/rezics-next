@@ -11,6 +11,7 @@
   },
   "pages": [
     {
+      "id": "855fa129-c563-43db-9582-620bc1b4f6e7",
       "route": "",
       "document": {
         "root": {
@@ -96,6 +97,7 @@
       }
     },
     {
+      "id": "fc9e7baa-fead-4824-bc71-e0723d005458",
       "route": "book-series",
       "document": {
         "root": {
@@ -162,6 +164,7 @@
       }
     },
     {
+      "id": "6cdd26b9-21fd-4199-9582-a26eb6dd76bc",
       "route": "creative-works",
       "document": {
         "root": {

@@ -39,6 +39,7 @@ export function FeedNavigation({
     { id: 'home', title: m.feeds_tabs_for_you({}, options), stream: 'home' },
     { id: 'following', title: m.home_feed_following({}, options), stream: 'following' },
     ...(settings.feedMixes ?? []),
+    ...(settings.topicFeeds ?? []),
     ...feedsFor(settings),
   ];
   // Equal names are allowed, including a personal feed named after a built-in stream.

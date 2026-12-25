@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import {
   MAX_ZONE_PAGES,
+  MAX_ZONE_PAGE_ALIASES,
+  zonePageIndex,
   MAX_ZONE_INTRODUCTION_LENGTH,
   MAX_ZONE_SCOPE,
   UI_LOCALES,
@@ -13,10 +15,21 @@ import {
 const node = (type: string, id: string, props: Record<string, unknown> = {}) => ({ type, props: { id, ...props } });
 const page = (...content: ReturnType<typeof node>[]) => ({ root: { props: {} }, content });
 const labels = Object.fromEntries(UI_LOCALES.map((locale) => [locale, `Books (${locale})`]));
-const home = { route: '', document: page(node('Heading', 'home', { text: 'Books', level: 2 })) };
+const home = {
+  id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+  route: '',
+  document: page(node('Heading', 'home', { text: 'Books', level: 2 })),
+};
 const starter = (overrides: Record<string, unknown> = {}) => ({
   labels,
-  pages: [home, { route: 'new/releases', document: page(node('Text', 'new', { text: 'New' })) }],
+  pages: [
+    home,
+    {
+      id: 'ee421c9d-f7a4-441f-a019-954ce3948f3f',
+      route: 'new/releases',
+      document: page(node('Text', 'new', { text: 'New' })),
+    },
+  ],
   scope: ['books/fiction'],
   ...overrides,
 });
@@ -46,7 +59,7 @@ test('a saved Zone accepts released nested blocks but does not select the offici
     node('Section', 'books', { title: { en: 'Books' }, children });
   const text = node('Text', 'intro', { text: { en: 'New releases', ja: '新刊' } });
   const configured = (block: ReturnType<typeof node>, extra: Record<string, unknown> = {}) => ({
-    ...starter({ pages: [{ route: '', document: page(block) }] }),
+    ...starter({ pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page(block) }] }),
     primaryLanguage: 'en',
     ...extra,
   });
@@ -90,8 +103,37 @@ test('a zone starter is labels, at most sixteen pages and a saved-filter scope',
   expect([MAX_ZONE_PAGES, MAX_ZONE_SCOPE]).toEqual([16, 16]);
   expect(check(starter())).toEqual([]);
   expect(check(starter({ pages: [home], scope: [] }))).toEqual([]);
-  const sixteen = [home, ...Array.from({ length: 15 }, (_, i) => ({ route: `p${i + 10}`, document: page() }))];
+  const sixteen = [
+    home,
+    ...Array.from({ length: 15 }, (_, i) => ({ id: crypto.randomUUID(), route: `p${i + 10}`, document: page() })),
+  ];
   expect(check(starter({ pages: sixteen, scope: ['books/fiction', 'books/poetry'] }))).toEqual([]);
+});
+
+test('a Zone claims exact paths once across pages, aliases and home', () => {
+  const guide = {
+    id: 'ae59d058-c03d-4f45-a13f-5621f340ec34',
+    route: 'guide/start',
+    aliases: ['read', 'tips/first'],
+    document: page(),
+  };
+  const pages = [home, guide];
+  expect(check(starter({ pages }))).toEqual([]);
+  expect(['guide', 'guide/start', 'guide/start/next', 'tips/first'].map((path) => zonePageIndex(pages, path))).toEqual([
+    -1, 1, -1, 1,
+  ]);
+  const invalid = (aliases: string[]) => check(starter({ pages: [{ ...home, aliases }, guide] }));
+  for (const path of ['', 'subjects', 'subjects/name', 'guide/-', 'tips//first']) {
+    expect(invalid([path])).toEqual([{ pointer: '/pages/0/aliases/0', code: 'invalid' }]);
+  }
+  expect(invalid(['guide/start'])).toEqual([{ pointer: '/pages/1/route', code: 'duplicate' }]);
+  expect(invalid(['read'])).toEqual([{ pointer: '/pages/1/aliases/0', code: 'duplicate' }]);
+  expect(invalid(Array(MAX_ZONE_PAGE_ALIASES + 1).fill('overflow'))).toEqual([
+    { pointer: '/pages/0/aliases', code: 'limit' },
+  ]);
+  expect(check(starter({ pages: [home, { ...guide, id: home.id }] }))).toEqual([
+    { pointer: '/pages/1/id', code: 'duplicate' },
+  ]);
 });
 
 test('zone starter violations are reported at their pointers', () => {
@@ -99,10 +141,18 @@ test('zone starter violations are reported at their pointers', () => {
   const value = starter({
     labels: { ...withoutGerman, ja: '<b>本</b>', xx: 'X' },
     pages: [
-      { route: 'new/releases', document: page(node('Text', 'a', { text: 'A' })) },
-      { route: '', document: page(node('Heading', 'b', { text: '<b>x</b>', level: 2 })) },
-      { route: '/absolute', document: page() },
-      { route: '/absolute', document: page(), extra: true },
+      {
+        id: '51329609-0498-4f47-b807-04b0927a3335',
+        route: 'new/releases',
+        document: page(node('Text', 'a', { text: 'A' })),
+      },
+      {
+        id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+        route: '',
+        document: page(node('Heading', 'b', { text: '<b>x</b>', level: 2 })),
+      },
+      { id: '72b91c27-4e9b-44ed-81b9-979b37fc6e36', route: '/absolute', document: page() },
+      { id: 'cee4750a-9755-4b3b-84ec-91692d2142fd', route: '/absolute', document: page(), extra: true },
     ],
     scope: ['books/fiction', 'books/fiction', 'books/unknown', 7],
   });
@@ -122,8 +172,8 @@ test('zone starter violations are reported at their pointers', () => {
     check(
       starter({
         pages: [
-          { route: 'a', document: page() },
-          { route: 'a', document: page() },
+          { id: '08ae8769-b55d-42dc-81dd-47739cf4f18e', route: 'a', document: page() },
+          { id: '0a68071c-b7ce-4a41-97b5-91ee2aed6135', route: 'a', document: page() },
         ],
       }),
     ),
@@ -136,7 +186,11 @@ test('zone starter violations are reported at their pointers', () => {
 });
 
 test('oversized and malformed starters are refused before their parts', () => {
-  const pages = Array.from({ length: MAX_ZONE_PAGES + 1 }, (_, i) => ({ route: i ? `p${i + 10}` : '', document: 1 }));
+  const pages = Array.from({ length: MAX_ZONE_PAGES + 1 }, (_, i) => ({
+    id: crypto.randomUUID(),
+    route: i ? `p${i + 10}` : '',
+    document: 1,
+  }));
   expect(check(starter({ pages }))).toEqual([{ pointer: '/pages', code: 'limit' }]);
   const scope = Array.from({ length: MAX_ZONE_SCOPE + 1 }, () => 'unknown/id');
   expect(check(starter({ scope }))).toEqual([{ pointer: '/scope', code: 'limit' }]);

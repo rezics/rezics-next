@@ -25,6 +25,7 @@ import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent
 import { PageSort } from '../features/feed/page-sort';
 import { useFeedBrowsing } from '../features/feed/browsing';
 import { m } from '../paraglide/messages.js';
+import { topicName } from './interest-label';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import type { PageMove } from '../search/visited-pages';
@@ -36,8 +37,12 @@ import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { FeedEditor, type Edit } from './editor';
 import { FeedNavigation } from './navigation';
+import { InterestEditor } from './topic-editor';
+import { TopicReader } from './topic-books';
+import { topicKey, type TopicFeed } from './topics';
 import {
   eventLabel,
+  feedLimitReached,
   feedPath,
   feedsFor,
   homeFeedTabLink,
@@ -66,24 +71,28 @@ const icons = {
 };
 const operations = ['follow.list'] as const;
 
-function PinFeed({ feed }: { feed: FeedDefinition | FeedMix }) {
+function PinFeed({ feed }: { feed: FeedDefinition | FeedMix | TopicFeed }) {
   const { busy, settings, save } = useContext(SidebarContext);
   if (!save) return null;
   const label = feed.pinned ? m.feeds_unpin() : m.feeds_pin();
-  const full =
-    !('stream' in feed) &&
-    (settings.feeds?.length ?? 0) + (settings.feedMixes?.length ?? 0) >= 32 &&
-    !settings.feeds?.some((item) => item.id === feed.id);
+  const full = 'sources' in feed && feedLimitReached(settings) && !settings.feeds?.some((item) => item.id === feed.id);
   function toggle() {
     const next =
-      'stream' in feed
+      'terms' in feed
         ? {
             ...settings,
-            feedMixes: (settings.feedMixes ?? []).map((mix) =>
-              mix.id === feed.id ? { ...mix, pinned: !mix.pinned } : mix,
+            topicFeeds: (settings.topicFeeds ?? []).map((item) =>
+              item.id === feed.id ? { ...item, pinned: !item.pinned } : item,
             ),
           }
-        : saveDefinition(settings, feed.id, { ...feed, pinned: !feed.pinned });
+        : 'stream' in feed
+          ? {
+              ...settings,
+              feedMixes: (settings.feedMixes ?? []).map((mix) =>
+                mix.id === feed.id ? { ...mix, pinned: !mix.pinned } : mix,
+              ),
+            }
+          : saveDefinition(settings, feed.id, { ...feed, pinned: !feed.pinned });
     void save?.(next);
   }
   return (
@@ -162,6 +171,48 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
         )}
       </header>
       <p className="mt-2 text-sm text-muted-foreground">{m.feeds_intro()}</p>
+      <section className="mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{m.feeds_topic_feeds()}</h2>
+          <InterestEditor />
+        </div>
+        {!!settings.interests?.length && (
+          <ShellPathLink
+            path="/books"
+            href={'/' + locale + '/books'}
+            className="ui-touch-target inline-flex min-w-0 items-center gap-1.5 text-sm underline-offset-4 hover:underline"
+          >
+            {m.feeds_topic_heading()}
+            <ChevronRight aria-hidden className="size-4" />
+          </ShellPathLink>
+        )}
+        <ul className="divide-y">
+          {settings.topicFeeds?.map((topic) => (
+            <li key={topic.id} className="flex min-w-0 items-center gap-1">
+              <ShellPathLink
+                path={feedPath(topic.id)}
+                href={'/' + locale + feedPath(topic.id)}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
+              >
+                <BookOpen aria-hidden className="size-4 shrink-0" />
+                <span className="min-w-0">
+                  <bdi>{topic.title}</bdi>
+                  <span className="block text-sm font-normal text-muted-foreground">
+                    {topic.zone ? m.following_kind_zone() : m.feeds_topic_catalogue()}
+                    {topic.title !== topicName(topic) && (
+                      <>
+                        {' '}
+                        · <bdi>{topicName(topic)}</bdi>
+                      </>
+                    )}
+                  </span>
+                </span>
+              </ShellPathLink>
+              <PinFeed feed={topic} />
+            </li>
+          ))}
+        </ul>
+      </section>
       {!!settings.feedMixes?.length && (
         <section className="mt-6">
           <h2 className="text-base font-semibold">{m.feeds_tune_mixes()}</h2>
@@ -686,6 +737,7 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
   const { settings, busy, save } = useContext(SidebarContext);
   const feeds = feedsFor(settings);
   const feed = feeds.find((candidate) => candidate.id === id);
+  const topic = settings.topicFeeds?.find((item) => item.id === id);
   const [edit, setEdit] = useState<Edit>();
   return (
     <>
@@ -724,7 +776,14 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
               </div>
             )}
           </div>
-          {!feed ? (
+          {topic ? (
+            <>
+              <PageHeading>
+                <bdi>{topic.title}</bdi>
+              </PageHeading>
+              <TopicReader key={topicKey(topic)} feed={topic} />
+            </>
+          ) : !feed ? (
             <p role="status">{m.feeds_missing()}</p>
           ) : (
             <>

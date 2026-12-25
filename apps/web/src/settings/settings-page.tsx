@@ -25,7 +25,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ArrowLeft, ChevronRightIcon, FileClock } from 'lucide-react';
+import { ArrowLeft, ChevronRightIcon, FileClock, Link2 } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { SettingsViewer } from './settings-viewer';
 import { useSettingsAmbient } from './adapters/ambient-view';
@@ -659,6 +659,14 @@ function SettingsSections({
     ),
     profile: (
       <section id="profile" aria-label={m.settings_profile_heading()} className="scroll-mt-20">
+        <Link
+          to="/my/paths"
+          className="inline-flex ui-control items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
+        >
+          <Link2 aria-hidden="true" className="size-4" />
+          {m.paths_heading()}
+          <ChevronRightIcon aria-hidden="true" className="size-4" />
+        </Link>
         <ProfileSection content={content} />
       </section>
     ),

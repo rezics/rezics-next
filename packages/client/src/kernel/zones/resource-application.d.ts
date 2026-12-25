@@ -21,5 +21,14 @@ export declare function tryZoneResourceApplication(): ZoneResourceApplication | 
 /** Tests restore the process binding; createKernel rebinds native ports. */
 export declare function unbindZoneResourceApplication(): void;
 export declare function requireZoneResourceRuntime(dependencies: ZoneResourceRuntimeDependencies): ZoneResourceRuntime;
+/** Both directions use the same current Zone visibility and document disclosure as a native page read. */
+export declare function resolveZonePage(dependencies: ZoneResourceRuntimeDependencies, actor: ZoneActor, zoneId: string, path: string, deadline: number): Promise<{
+    id: string;
+    route: string;
+} | null>;
+export declare function zonePageById(dependencies: ZoneResourceRuntimeDependencies, actor: ZoneActor, zoneId: string, pageId: string, deadline: number): Promise<{
+    id: string;
+    route: string;
+} | null>;
 export { pickZoneName } from '@rezics/composition';
 export { bindZoneResourceAccess, zoneResourceAccess, tryZoneResourceAccess };

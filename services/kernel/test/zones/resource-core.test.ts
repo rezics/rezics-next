@@ -77,8 +77,12 @@ test('duplicate creates one fresh private layout using current native source aut
   expect(collection.status, JSON.stringify(collection.body)).toBe(201);
 
   const pages = [
-    { route: '', document: page('Current static home', { density: 'compact' }) },
-    { route: 'notes', document: page('Current static notes') },
+    {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+      route: '',
+      document: page('Current static home', { density: 'compact' }),
+    },
+    { id: '47810c5b-cda5-4d1e-8df2-04c0e221442d', route: 'notes', document: page('Current static notes') },
   ];
   const source = await f.call('owner', 'POST', '/v1/zones', {
     configuration: {

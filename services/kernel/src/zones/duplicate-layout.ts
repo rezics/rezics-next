@@ -19,7 +19,7 @@ export function duplicateLayout(row: ZoneHead, naming: ZoneDuplicateInput): Zone
   return {
     labels: naming.labels,
     primaryLanguage: naming.primaryLanguage,
-    pages: configuration.pages.map(({ route, document }) => ({ route, document })),
+    pages: configuration.pages,
     scope: [],
     ...(configuration.headerMode && !pointerIsCovered(row, '/headerMode')
       ? { headerMode: configuration.headerMode }

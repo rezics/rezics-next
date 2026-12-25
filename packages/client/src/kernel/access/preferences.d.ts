@@ -208,6 +208,29 @@ export declare function createPreferenceCommands(config: {
                 pinned?: boolean;
                 stream: "following" | "home";
             }[];
+            interests?: {
+                property: "schema:genre" | "schema:keywords";
+                scheme: string;
+                concept: string;
+                label: string;
+            }[];
+            topicFeeds?: {
+                id: string;
+                title: string;
+                pinned: boolean;
+                terms: {
+                    property: "schema:genre" | "schema:keywords";
+                    scheme: string;
+                    concept: string;
+                    label: string;
+                }[];
+                zone?: {
+                    id: string;
+                    route: string;
+                    node: string;
+                    group?: string;
+                };
+            }[];
             feedTabs?: string[];
             feedTuning?: {
                 id: string;

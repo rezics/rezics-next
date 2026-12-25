@@ -62,6 +62,43 @@ const mix = Type.Object(
   closed,
 );
 
+const term = Type.Object(
+  {
+    property: literals(['schema:keywords', 'schema:genre']),
+    scheme: uuid,
+    concept: uuid,
+    label: Type.String({
+      minLength: 1,
+      maxLength: 120,
+      pattern: '^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$',
+    }),
+  },
+  closed,
+);
+const nodeId = Type.String({ pattern: '^[A-Za-z0-9_-]{1,64}$' });
+const topicZone = Type.Object(
+  {
+    id: uuid,
+    route: Type.String({
+      maxLength: 255,
+      pattern: '^(?!subjects(?:/|$))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$',
+    }),
+    node: nodeId,
+    group: Type.Optional(nodeId),
+  },
+  closed,
+);
+const topicFeed = Type.Object(
+  {
+    id: uuid,
+    title,
+    pinned: Type.Boolean(),
+    terms: Type.Array(term, { minItems: 1, maxItems: 2 }),
+    zone: Type.Optional(topicZone),
+  },
+  closed,
+);
+
 export const sidebarSettingsSchema = Type.Object(
   {
     sections: Type.Array(
@@ -83,6 +120,8 @@ export const sidebarSettingsSchema = Type.Object(
     directories: Type.Object({ zone: Type.Optional(uuid), realm: Type.Optional(uuid) }, closed),
     feeds: Type.Optional(Type.Array(feed, { maxItems: 32 })),
     feedMixes: Type.Optional(Type.Array(mix, { maxItems: 32 })),
+    interests: Type.Optional(Type.Array(term, { maxItems: 16 })),
+    topicFeeds: Type.Optional(Type.Array(topicFeed, { maxItems: 32 })),
     feedTabs: Type.Optional(Type.Array(feedId, { minItems: 1, maxItems: 42, uniqueItems: true })),
     feedTuning: Type.Optional(Type.Array(tuning, { maxItems: 42 })),
   },
@@ -94,6 +133,15 @@ export const sidebarSettingsSchema = Type.Object(
 );
 
 export type SidebarSettings = Static<typeof sidebarSettingsSchema>;
+
+function termKeys(terms: Static<typeof term>[]) {
+  const keys = new Set<string>();
+  for (const { property, scheme, concept, label } of terms) {
+    if (!label.isWellFormed() || label.trim() !== label) return;
+    keys.add([property, scheme, concept].join('/'));
+  }
+  if (keys.size === terms.length) return [...keys].sort();
+}
 
 export function isSidebarSettings(value: unknown): value is SidebarSettings {
   if (!Value.Check(sidebarSettingsSchema, value)) return false;
@@ -118,13 +166,12 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     if (unmatchedEvents.size) return false;
     feedIds.add(id);
   }
-  if (feedIds.size + (value.feedMixes?.length ?? 0) > 32) return false;
+  if (feedIds.size + (value.feedMixes?.length ?? 0) + (value.topicFeeds?.length ?? 0) > 32) return false;
   for (const { id, title } of value.feedMixes ?? []) {
     if (feedIds.has(id) || !validText(title) || !title.trim()) return false;
     feedIds.add(id);
   }
   for (const id of ['home', 'following', ...sources]) feedIds.add(id);
-  if (value.feedTabs?.some((id) => !feedIds.has(id))) return false;
   const tuned = new Set<string>();
   for (const rule of value.feedTuning ?? []) {
     if (!feedIds.has(rule.id) || tuned.has(rule.id)) return false;
@@ -136,6 +183,19 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     )
       return false;
   }
+  if (value.interests && !termKeys(value.interests)) return false;
+  // Topic feeds can be tabs, but their exact catalogue queries cannot take ranking rules.
+  const topics = new Set<string>();
+  for (const { id, title, terms, zone } of value.topicFeeds ?? []) {
+    if (feedIds.has(id) || !validText(title) || !title.trim()) return false;
+    const predicate = termKeys(terms);
+    if (!predicate) return false;
+    const query = JSON.stringify([zone?.id, zone?.route, zone?.node, zone?.group, predicate]);
+    if (topics.has(query)) return false;
+    topics.add(query);
+    feedIds.add(id);
+  }
+  if (value.feedTabs?.some((id) => !feedIds.has(id))) return false;
   if (!value.favorites.every(validText) || !value.hidden.every(validText)) return false;
   return new TextEncoder().encode(JSON.stringify(value)).byteLength <= 48 * 1024;
 }
