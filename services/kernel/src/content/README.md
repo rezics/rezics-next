@@ -3242,6 +3242,12 @@ exact retry. If Access denies `board:read`, `thread:read` or `post:read` in the 
 `404 not_found` with `not_applied`, just like a missing target. Denial of `reaction:set` on a readable target
 returns `403 forbidden`.
 
+Reactions admit Subject, Thread and Post [Resources](../../../../docs/architecture.md#resource-identity).
+Viewer reads bind both family and ID, including a mixed Thread and Post page. The actor's native key
+permits a vote and an emoji slot per UUID. A set checks those two slots in the same statement and
+refuses a conflicting family. A clear selects only the requested family. A Subject merge must roll
+back if it cannot install the survivor's slot. Aggregate totals retain their native target-ID key.
+
 The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
 A Subject reaction requires an admitted actor with `reaction:set` on the Global Context (route 0)
 and a readable Subject at the same authorization time. After semantic setup,

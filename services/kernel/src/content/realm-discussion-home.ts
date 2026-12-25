@@ -89,6 +89,7 @@ export function createRealmHomeDiscussionObservationReader(
             deps,
             context.actor,
             threadIds.map((id) => ({ id })),
+            'thread',
             context.deadline,
           );
           if (

@@ -745,6 +745,9 @@ test('owner removal keeps original identity and negative replay after the target
   const target = { targetId: subjectId, targetType: 'subject' as const };
   const originalKey = requestKey();
   const first = await followCommands.follow(owner, target, originalKey);
+  const mismatched = { targetId: subjectId, targetType: 'realm' as const };
+  await expect(followCommands.unfollow(owner, mismatched, requestKey())).rejects.toBeInstanceOf(LibraryNotFoundError);
+  expect(await followCommands.readFollow(owner, subjectId)).toMatchObject({ state: 'following', targetType: 'subject' });
   const source = async () =>
     (
       await admin.query(

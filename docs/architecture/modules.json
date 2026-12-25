@@ -478,6 +478,7 @@
         "services/kernel/src/content/notices.ts",
         "services/kernel/src/content/reads.ts",
         "services/kernel/src/content/resource-summaries.ts",
+        "services/kernel/src/content/realm-of-item.ts",
         "services/kernel/src/content/realm-media.ts",
         "services/kernel/src/content/schemas.ts",
         "services/kernel/src/content/document-public.ts",
@@ -534,6 +535,7 @@
         "kernel-search",
         "kernel-semantic",
         "operations",
+        "operations-resource",
         "kernel-search-contract",
         "kernel-semantic-contract"
       ],
@@ -702,7 +704,7 @@
         "services/kernel/src/library/contract/semantic-observation.ts",
         "services/kernel/src/library/contract/hosted-reading.ts"
       ],
-      "allowedDependencies": ["progress-contract"],
+      "allowedDependencies": ["operations-resource", "progress-contract"],
       "capabilities": []
     },
     {
@@ -723,7 +725,7 @@
         "services/kernel/src/library/application/index.ts",
         "services/kernel/src/library/application/members-preparation.ts"
       ],
-      "allowedDependencies": ["kernel-library-contract", "kernel-library-core"],
+      "allowedDependencies": ["kernel-library-contract", "kernel-library-core", "operations-resource"],
       "capabilities": ["library-use-cases"]
     },
     {
@@ -738,7 +740,6 @@
       ],
       "publicEntries": [
         "services/kernel/src/library/follows.ts",
-        "services/kernel/src/library/views.ts",
         "services/kernel/src/library/index.ts",
         "services/kernel/src/library/viewer-personal-actions-schema.ts",
         "services/kernel/src/library/builtin-runtime.ts",
@@ -801,6 +802,7 @@
         "kernel-semantic",
         "kernel-semantic-contract",
         "operations",
+        "operations-resource",
         "progress",
         "kernel-library-core",
         "kernel-search-contract",
@@ -1230,7 +1232,8 @@
         "kernel-work-contract",
         "kernel-work-core",
         "kernel-zones",
-        "operations"
+        "operations",
+        "operations-resource"
       ],
       "capabilities": ["kernel-runtime"],
       "postgresPaths": [
@@ -2209,11 +2212,21 @@
       "capabilities": ["work-bounds"]
     },
     {
+      "id": "operations-resource",
+      "kind": "contract",
+      "owner": "platform",
+      "paths": ["packages/operations/src/resource.ts"],
+      "publicEntries": ["@rezics/operations/resource"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
       "id": "operations",
       "kind": "core",
       "owner": "performance",
       "paths": ["packages/operations/src/**"],
-      "publicEntries": ["@rezics/operations", "@rezics/operations/protocol", "@rezics/operations/resource"],
+      "excludes": ["packages/operations/src/resource.ts"],
+      "publicEntries": ["@rezics/operations", "@rezics/operations/protocol"],
       "allowedDependencies": [],
       "capabilities": ["operation-descriptors"]
     },
@@ -2469,6 +2482,7 @@
         "filter",
         "money",
         "operations",
+        "operations-resource",
         "progress",
         "search-text"
       ],

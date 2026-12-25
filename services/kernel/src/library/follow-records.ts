@@ -1,3 +1,4 @@
+import { resourceKey } from '@rezics/operations/resource';
 import { limit, orderBy, where } from 'reylo';
 import { systemClock } from '../clock.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
@@ -97,7 +98,8 @@ export async function listFollowRecords(
     rows.map(({ target }, index) => ({ target: target ?? null, accountKind: page.page[index]!.accountKind })),
     deadline,
   );
-  const current = isPublic ? new Map((await page.refresh()).map((row) => [row.id, row.transactionId])) : null;
+  const key = (row: { targetType: string; id: string }) => resourceKey({ family: row.targetType, id: row.id });
+  const current = isPublic ? new Map((await page.refresh()).map((row) => [key(row), row.transactionId])) : null;
   if (epoch !== (await admit())) throw new ProblemError('partition_unavailable');
   const entries = page.page.flatMap((row, index) => {
     const { target, destination } = rows[index]!;
@@ -120,7 +122,7 @@ export async function listFollowRecords(
           ...(category ? { category: category.category, realmId: category.realmId } : {}),
         }
       : null;
-    if (current && (current.get(row.id) !== row.transactionId || !link)) return [];
+    if (current && (current.get(key(row)) !== row.transactionId || !link)) return [];
     return [
       {
         ...(isPublic

@@ -4,7 +4,7 @@ import type { ViewerActionBindings, ViewerActionResources } from '../access/view
 import { contentDeclaration } from '../content/register.ts';
 import type { ActionCatalogue } from '../request/access.ts';
 import type { Kernel, KernelDependencies } from './kernel.ts';
-import { realmAwareContentAccess } from './kernel-access.ts';
+import { realmAwareContentAccess } from '../resource/content-access.ts';
 import { prepareKernel } from './kernel-context.ts';
 import { actionCatalogue, MountedRouteCatalogue, type MountedRoute } from './request.ts';
 import { subjectExecutors } from './subject-dispatch.ts';

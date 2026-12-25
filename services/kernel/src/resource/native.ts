@@ -1,10 +1,10 @@
 import { readConversationSummaries, readDiscussionSummaries } from '../content/resource-summaries.ts';
 import type { ContentReadDependencies } from '../content/reads.ts';
-import { realmAwareContentAccess } from '../http/kernel-access.ts';
+import { realmAwareContentAccess } from './content-access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { createZoneFollowTargetAdapter, type NativeFollowTargetAdapter } from '../library/domain.ts';
-import { fullView } from '../library/views.ts';
-import { pickZoneName, requireZoneResourceRuntime } from '../zones/index.ts';
+import { requireLibraryPresentation } from '../library/domain-binding.ts';
+import { pickZoneName, requireZoneResourceRuntime } from '../zones/resource-application.ts';
 import { createResourceReader, type ResourceReader } from './reader.ts';
 
 type Dependencies = ContentReadDependencies & Readonly<{ routeKey: Uint8Array }>;
@@ -34,7 +34,7 @@ export function createNativeResourceReader(
     conversations: (_actor, targets, deadline) => readConversationSummaries(content(), targets, deadline),
     async pages(actor, targets, deadline) {
       const entries = targets.map(({ family, id }) => ({ targetId: id, targetType: family }));
-      const { entries: disclosed } = await fullView(
+      const { entries: disclosed } = await requireLibraryPresentation().fullView(
         deps,
         actor,
         'FULL',

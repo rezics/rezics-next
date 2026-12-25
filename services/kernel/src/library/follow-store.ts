@@ -1,3 +1,4 @@
+import { isFollowTargetType } from './contract/index.ts';
 import type { PoolClient } from 'pg';
 import { followMutationPlan, followPagePlan, followPointPlan } from './follow-operation-bounds.ts';
 import {
@@ -19,14 +20,7 @@ function iso(value: string): string {
 }
 
 function asTargetType(value: string): FollowTargetType {
-  if (
-    value === 'subject' ||
-    value === 'collection' ||
-    value === 'realm' ||
-    value === 'zone' ||
-    value === 'realm_category'
-  )
-    return value;
+  if (isFollowTargetType(value)) return value;
   throw new Error(`Unknown follow target type: ${value}`);
 }
 

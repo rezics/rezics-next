@@ -107,6 +107,7 @@ export function feedReactionAdviceFromOperations(
   operations: ReadonlySet<string>,
   guestSecurity: ReadonlyMap<string, 'anonymous' | 'authenticated' | 'unknown'>,
 ): FeedReactionAdvice {
+  if (type !== `content.${target.targetKind}`) return unavailable(target);
   const watch = { state: 'current', watching: false } as const;
   const [setOperation, clearOperation] = operationIds(type);
   const setState = readingPageOperationState(actor, setOperation, operations, guestSecurity, watch);

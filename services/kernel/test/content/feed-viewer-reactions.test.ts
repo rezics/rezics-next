@@ -32,6 +32,10 @@ test('native Content reaction advice distinguishes allowed, denied, sign-in and 
     ['post.clear_reaction', 'authenticated'],
   ] as const);
 
+  expect(feedReactionAdviceFromOperations(actor, post, 'content.thread', threadOps, security)).toEqual({
+    target: post,
+    state: 'unavailable',
+  });
   expect(feedReactionAdviceFromOperations(actor, thread, 'content.thread', threadOps, security)).toEqual({
     target: thread,
     state: 'current',

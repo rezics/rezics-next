@@ -20,6 +20,7 @@ import type { Access, AccessCheck, Actor } from '../request/access.ts';
 import { prepareRealmParticipationResult, type RealmParticipationCheck } from '../community/participation.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { REACTION_KINDS } from './events.ts';
+import { reactionResource, type ReactionTarget } from './reaction-resource.ts';
 import { isEnabledContentVote } from './contract/bounds.ts';
 import { ContentNotFoundError } from './commands.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
@@ -50,7 +51,7 @@ export type ReactionDependencies = Readonly<{
   realmParticipation?: RealmParticipationCheck;
   clock: () => Date;
 }>;
-export type ReactionTarget = Readonly<{ targetKind: 'thread' | 'post' | 'subject'; targetId: string }>;
+export type { ReactionTarget };
 export type SetReactionInput = ReactionTarget & Readonly<{ kind: ReactionKind }>;
 function route(id: string): number {
   const value = routeOf(id);
@@ -79,11 +80,12 @@ async function mutate(
   context: RequestContext,
   slot: ReactionSlot,
 ) {
-  if (!['thread', 'post', 'subject'].includes(input.targetKind)) throw new TypeError('Invalid reaction target kind');
+  const requested = reactionResource(input.targetKind, input.targetId);
+  if (!requested) throw new TypeError('Invalid reaction target kind');
   if (actor.kind !== 'account') throw new GrantDeniedError();
   const body = {
-    targetKind: input.targetKind,
-    targetId: input.targetId,
+    targetKind: requested.family,
+    targetId: requested.id,
     kind,
     ...('like' in slot ? { likeAudience: kind ? slot.audience : null } : {}),
   };
@@ -296,6 +298,7 @@ async function mutate(
       // The native no-effect fence keeps the receipt without a domain event or
       // advancing the aggregate watermark. Authorization still precedes replay.
       const changed = rows[0];
+      if (changed?.targetConflict) throw new ContentNotFoundError();
       if (!changed) return noEffect(body);
       return {
         value: body,

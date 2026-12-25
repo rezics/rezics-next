@@ -149,9 +149,10 @@ import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
 import { actionCatalogue, type MountedRoute } from './request.ts';
 import { declareKernelWriteRates } from './write-rate-routes.ts';
 import { historyExecutionPort } from '../history/application/index.ts';
-import { realmAwareContentAccess } from './kernel-access.ts';
+import { realmAwareContentAccess } from '../resource/content-access.ts';
 import { prepareKernel } from './kernel-context.ts';
-export { createKernelAccessResolver, KernelAccessCompositionError, realmAwareContentAccess } from './kernel-access.ts';
+export { createKernelAccessResolver, KernelAccessCompositionError } from './kernel-access.ts';
+export { realmAwareContentAccess };
 
 type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
 
