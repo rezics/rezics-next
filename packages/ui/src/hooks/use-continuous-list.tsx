@@ -94,9 +94,11 @@ export function useContinuousList({
     if (!list || !view) return;
     const selector = `[${rowAttribute}]`;
     const focused = list.ownerDocument.activeElement?.closest<HTMLElement>(selector);
+    // Scrolling past a keyboard selection can leave focus several batches behind.
+    const bounds = focused && list.contains(focused) ? focused.getBoundingClientRect() : undefined;
     const rows = Array.from(list.querySelectorAll<HTMLElement>(selector));
     const row =
-      focused && list.contains(focused)
+      focused && bounds && bounds.bottom > 0 && bounds.top < view.innerHeight
         ? focused
         : (rows.find((item) => item.getBoundingClientRect().bottom > view.innerHeight * 0.2) ?? rows.at(-1));
     if (!row) return;

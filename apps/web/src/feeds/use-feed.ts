@@ -40,7 +40,13 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
   ]);
   const preview = mode === 'sources' || mode === 'shortcuts';
   const start = resume?.scope === scope ? resume : undefined;
-  const queryKey = [...shellFollowingQueryKey(subject), 'feeds', scope, mode, origin.boundary.id];
+  const queryKey = [
+    ...shellFollowingQueryKey(subject),
+    'feeds',
+    scope,
+    preview ? mode : 'activity',
+    origin.boundary.id,
+  ];
   const intent = useRef<{ movement: Movement; guard?: (() => boolean) | undefined } | null>(null);
 
   async function read(position: Position, signal: AbortSignal): Promise<Batch | Refusal> {
@@ -94,7 +100,7 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
           } catch (error) {
             assertReaderCurrent(active, signal);
             if (!previous) throw error;
-            return { ...previous, failed: movement };
+            return { ...previous, failed: movement.target };
           }
           if (!page || page === 'stale') return page;
           if (previous && guard && !guard()) return previous;
@@ -129,7 +135,7 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
               pages.push(page);
             } catch {
               assertReaderCurrent(active, signal);
-              return { pages, failed: { target, append: true } };
+              return { pages, failed: target };
             }
           }
         }
@@ -152,6 +158,17 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
     return true;
   }
 
+  function keepPage(page: Batch) {
+    if (!active() || !data || client.getQueryData(queryKey) !== data) return;
+    // Keep the read timestamp. Only the last batch offered the failed continuation.
+    const failed = page === last && data.failed;
+    client.setQueryData<Reading>(
+      queryKey,
+      { pages: [page], ...(failed && { failed }) },
+      { updatedAt: query.dataUpdatedAt },
+    );
+  }
+
   return {
     query,
     enabled: current,
@@ -163,6 +180,7 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
     position,
     next: last && offered(last),
     load,
+    keepPage,
   };
 }
 

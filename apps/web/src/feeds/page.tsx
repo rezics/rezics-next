@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { PageSort } from '../features/feed/page-sort';
-import { useFeedBrowsing, type FeedBrowsing } from '../features/feed/browsing';
+import { useFeedBrowsing } from '../features/feed/browsing';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
@@ -274,17 +274,12 @@ const feedReturns = new WeakMap<object, FeedVisit>();
 
 function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean }) {
   const browsing = useFeedBrowsing();
-  const mode = sources ? 'sources' : browsing;
-  return <FeedView key={mode} feed={feed} mode={mode} />;
-}
-
-function FeedView({ feed, mode }: { feed: FeedDefinition; mode: FeedBrowsing | 'sources' }) {
+  const wantsContinuous = !sources && browsing === 'continuous';
+  const [continuous, setContinuous] = useState(wantsContinuous);
   const router = useRouter();
   const list = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLButtonElement>(null);
   const recovery = useRef<HTMLButtonElement>(null);
-  const sources = mode === 'sources';
-  const continuous = mode === 'continuous';
   const tab = sources ? 'sources' : 'activity';
   const [resume] = useState(() => {
     const entry = feedReturns.get(router);
@@ -292,9 +287,9 @@ function FeedView({ feed, mode }: { feed: FeedDefinition; mode: FeedBrowsing | '
     const visit = (state as { feedVisit?: string }).feedVisit;
     return entry && (entry.key === state.__TSR_key || entry.key === visit) ? entry : undefined;
   });
-  const { data, query, enabled, unavailable, stale, active, scope, position, next, load } = useFeed(
+  const { data, query, enabled, unavailable, stale, active, scope, position, next, load, keepPage } = useFeed(
     feed,
-    mode,
+    sources ? 'sources' : continuous ? 'continuous' : 'pages',
     resume?.[tab],
   );
   const prior = resume?.scope === scope ? resume : undefined;
@@ -324,13 +319,13 @@ function FeedView({ feed, mode }: { feed: FeedDefinition; mode: FeedBrowsing | '
     navigate({ target: targetPosition(position, target, move), append: continuous && move === 'next' }, trigger);
   }
 
-  useContinuousList({
+  const rememberReadingRow = useContinuousList({
     region: list,
     edge,
     next,
     rowAttribute: 'data-entry',
     retiringKeys: groups.length === windowSize ? groups[0]?.items.map((item) => item.id) : undefined,
-    enabled: continuous && enabled && !failed && !partial && !!groups.at(-1)?.items.length,
+    enabled: continuous && wantsContinuous && enabled && !failed && !partial && !!groups.at(-1)?.items.length,
     onNext: (target, guard) => {
       if (target === next && !busy && !paging.current)
         load({ target: targetPosition(position, target, 'next'), append: true }, guard);
@@ -379,6 +374,17 @@ function FeedView({ feed, mode }: { feed: FeedDefinition; mode: FeedBrowsing | '
       return target;
     });
   }, [router, data, owner, prior]);
+
+  // Let a pending page choice or detail return land first. Then keep that row through the mode change.
+  useLayoutEffect(() => {
+    if (continuous === wantsContinuous || busy) return;
+    const id = rememberReadingRow();
+    if (!wantsContinuous && groups.length > 1) {
+      const group = groups.find(({ items }) => items.some((item) => item.id === id)) ?? groups.at(-1);
+      if (group) keepPage(group.page);
+    }
+    setContinuous(wantsContinuous);
+  }, [busy, continuous, wantsContinuous, groups, rememberReadingRow, keepPage]);
 
   function remember(key: string, reading: ReadingOrigin, changing = false) {
     feedReturns.set(router, { ...prior, key, scope, order, tab: changing, [tab]: reading });
@@ -590,7 +596,12 @@ function FeedView({ feed, mode }: { feed: FeedDefinition; mode: FeedBrowsing | '
           variant="outline"
           className="ui-control self-center"
           onClick={(event) =>
-            failed ? navigate(failed, event.currentTarget) : select(next, 'next', event.currentTarget)
+            failed
+              ? navigate(
+                  { target: failed, append: continuous && !!next && next === failed.cursor },
+                  event.currentTarget,
+                )
+              : select(next, 'next', event.currentTarget)
           }
         >
           {busy ? m.candidate_loading() : failed ? m.library_follow_retry() : m.home_feed_more()}
@@ -658,7 +669,7 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
               <div className="mt-2">
                 <Description feed={feed} linkCollection />
               </div>
-              <Timeline feed={feed} sources={sources} />
+              <Timeline key={sources ? 'sources' : 'activity'} feed={feed} sources={sources} />
             </>
           )}
         </>
