@@ -1,3 +1,5 @@
+import { archiveOffers, publicArchiveOffer, issuePrice } from './creator-offers';
+import { historyId, historySlice } from './commerce-history';
 import { purchaseSubject } from './purchase-subject';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
@@ -131,6 +133,53 @@ export function showOrderAttempts() {
     showAttempts = false;
   };
 }
+function issueHistory() {
+  return archiveOffers().map(({ offer, subject }, index) => {
+    const title = offer.title;
+    const createdAt = new Date(Date.UTC(2026, 9 - Math.floor(index / 4), 27 - (index % 4), 10, 15)).toISOString();
+    const { unitAmountMinor, amountTaxMinor, amountTotalMinor } = issuePrice(index);
+    const order = {
+      ...paid.order,
+      ...receiptStoryMoney,
+      unitAmountMinor,
+      amountTaxMinor,
+      recordedCharge: { ...receiptStoryMoney.recordedCharge!, amountTaxMinor, amountTotalMinor },
+      id: historyId(index, 5),
+      entitlementId: historyId(index, 6),
+      title,
+      subject,
+      offerId: offer.id,
+      offerRevision: 2,
+      targetSubjectId: offer.targetSubjectId,
+      contentEdition: offer.contentEdition,
+      contentPost: null,
+      createdAt,
+      checkoutUrl: null,
+      checkoutExpiresAt: null,
+    };
+    const grant = {
+      ...mappedEntitlement,
+      id: order.entitlementId,
+      orderId: order.id,
+      offerId: offer.id,
+      summary: subject,
+      targetSubjectId: offer.targetSubjectId,
+      contentEdition: offer.contentEdition,
+      grantedAt: createdAt,
+      ...(index % 8 === 3 ? { active: false, revokedAt: '2026-10-30T10:15:00Z', revokeReason: 'refund' as const } : {}),
+    };
+    return { offer, order, grant };
+  });
+}
+let issues: ReturnType<typeof issueHistory> | undefined;
+export function showIssues() {
+  issues = issueHistory();
+  setPurchaseHistory(issues.map((row) => row.grant));
+  return () => {
+    issues = undefined;
+    setPurchaseHistory();
+  };
+}
 let similar = false;
 export function similarPurchases() {
   similar = true;
@@ -171,6 +220,12 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/orders$/,
     story: ({ request }) => {
       if (!request.headers.has('authorization')) return;
+      if (issues) {
+        const page = historySlice('orders', new URL(request.url).searchParams.get('cursor'), issues);
+        return page
+          ? { status: 200, orders: page.items.map((row) => row.order), next: page.next }
+          : { status: 409, code: 'stale_cursor' };
+      }
       if (similar) return { status: 200, orders: purchaseOrders.map(purchaseSubject), next: null };
       if (!receiptMoney) return;
       if (new URL(request.url).searchParams.has('cursor')) return { status: 409, code: 'stale_cursor' };
@@ -198,6 +253,10 @@ export const routes: FakeRoute[] = [
     story: ({ request, recordings, match }) => {
       if (!match) return;
       const id = decodeURIComponent(match[1]!);
+      const item = issues?.find((row) => row.offer.id === id);
+      if (item) return { status: 200, offer: { ...item.offer, subject: item.order.subject } };
+      const archived = publicArchiveOffer(id);
+      if (archived) return { status: 200, offer: archived };
       const post = id === postSubjectOffer.id;
       const sold = similar ? purchases.find((record) => record.offerId === id) : undefined;
       const recording =
@@ -244,6 +303,11 @@ export const routes: FakeRoute[] = [
     story: ({ request, recordings, match }) => {
       if (!match) return;
       const id = decodeURIComponent(match[1]!);
+      if (issues) {
+        if (!request.headers.has('authorization')) return { status: 401 };
+        const item = issues.find((row) => row.order.id === id);
+        return item ? { status: 200, order: item.order } : { status: 404 };
+      }
       if (similar || showAttempts) {
         if (!request.headers.has('authorization')) return { status: 401 };
         const order = (showAttempts ? historyOrders : purchaseOrders).find((row) => row.id === id);

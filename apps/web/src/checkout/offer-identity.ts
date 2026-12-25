@@ -56,3 +56,17 @@ export function historyScopes<
   });
   return peers.map((peer) => offerScope(peer, peers));
 }
+
+// Full references belong in record details. For a collision expose only the
+// differing UUID digits between the shared prefix and suffix.
+export function historyReference(id: string, ids: readonly string[]) {
+  const short = shortenIdentifier(id);
+  const peers = ids.filter((peer) => peer !== id && shortenIdentifier(peer) === short);
+  if (!peers.length) return short;
+  return [...id]
+    .map((digit, index) =>
+      index < 4 || index >= id.length - 6 || peers.some((peer) => peer[index] !== digit) ? digit : '…',
+    )
+    .join('')
+    .replace(/…+/g, '…');
+}

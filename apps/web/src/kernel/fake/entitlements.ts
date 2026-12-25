@@ -1,3 +1,4 @@
+import { historySlice } from './commerce-history';
 import { purchaseSubject } from './purchase-subject';
 import type { BuyerEntitlement } from '../../checkout/entitlements';
 import type { FakeRoute } from '../fake-modules';
@@ -80,8 +81,12 @@ export const routes: FakeRoute[] = [
       if (purchases) {
         if (!request.headers.has('authorization')) return { status: 401 };
         const path = new URL(request.url).pathname;
-        if (path === '/v1/entitlements')
-          return { status: 200, entitlements: purchases.map(purchaseSubject), next: null };
+        if (path === '/v1/entitlements') {
+          const page = historySlice('access', new URL(request.url).searchParams.get('cursor'), purchases);
+          return page
+            ? { status: 200, entitlements: page.items.map(purchaseSubject), next: page.next }
+            : { status: 409, code: 'stale_cursor' };
+        }
         const entitlement = purchases.find((row) => path === '/v1/entitlements/' + row.id);
         return entitlement ? { status: 200, entitlement: purchaseSubject(entitlement) } : { status: 404 };
       }

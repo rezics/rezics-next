@@ -119,12 +119,6 @@ function CurrentOrdersRead({
     );
   if (!matches(query.data, subject, address)) return <PendingPage />;
   return (
-    <OrdersPage
-      page={query.data.page}
-      locale={address.locale}
-      continuation={address.cursor !== null}
-      history={history}
-      navigation={navigation.controls}
-    />
+    <OrdersPage page={query.data.page} locale={address.locale} history={history} navigation={navigation.controls} />
   );
 }

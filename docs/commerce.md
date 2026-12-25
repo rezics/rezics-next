@@ -228,6 +228,13 @@ stores owner-selected units and separate effects consent.
 
 ## Owned offer terms inspection
 
+The seller can jump to admitted earlier offer pages and follow the continuation returned with the current
+page. Use the shared visited-page controls and keep only cursor coordinates in the current router visit.
+A new tab or unfamiliar continuation has no rank until the seller returns to the first page. Only an
+admitted response for the matching owner, locale and address advances the position. Draft departure
+still applies before page changes. Show a compact offer reference when the same title and status recur.
+Keep inspection and management separate. Closing inspection restores the matching control on that page.
+
 The creator’s received offer page supplies read-only inspection, including delisted captures and explicit unknown
 historical mapping. Offer ID and observed revision identify the selection; equal titles and shared Editions do not.
 Captured revision, declared licence, delivery, acquisition and quantity remain separate from current reader access

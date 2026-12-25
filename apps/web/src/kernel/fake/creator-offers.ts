@@ -1,3 +1,4 @@
+import { historyId, historySlice } from './commerce-history';
 import recordedOffer from '../recorded/offer.json';
 import { fixedEditionTerms } from './entitlements';
 import type { CreatorOffer, CreatorOffersData } from '../../checkout/creator-offers';
@@ -95,6 +96,7 @@ export const postOfferFixture: CreatorOffer = {
   },
 };
 export type CreatorOffersStory =
+  | 'busy'
   | 'same-title'
   | 'history'
   | 'second-page'
@@ -111,6 +113,64 @@ let selectedStory: CreatorOffersStory | undefined;
 /** Illustrative transport state for the existing page harness; never a production caller. */
 export function setCreatorOffersStory(state?: CreatorOffersStory): void {
   selectedStory = state;
+}
+
+// A publisher issues monthly field notes. Some titles were reissued with new annotations.
+const series = [
+  'Working waterfronts',
+  'A field guide to quiet places',
+  'Night trains of Europe',
+  'Notes from the coast',
+];
+export function issuePrice(index: number) {
+  const issues = [
+    { unitAmountMinor: 900, amountTaxMinor: 72, amountTotalMinor: 972 },
+    { unitAmountMinor: 1200, amountTaxMinor: 96, amountTotalMinor: 1296 },
+    { unitAmountMinor: 750, amountTaxMinor: 60, amountTotalMinor: 810 },
+    { unitAmountMinor: 450, amountTaxMinor: 36, amountTotalMinor: 486 },
+  ];
+  return issues[index % 8 === 6 ? 1 : index % 4]!;
+}
+export function archiveOffers() {
+  const terms = creatorOfferFixture.contentEdition!;
+  return Array.from({ length: 35 }, (_, index) => {
+    const issue = index % 8 === 6 ? index - 1 : index;
+    const title =
+      (issue === 8
+        ? 'Working waterfronts: the last boatyards of the northern isles, with shipwright interviews and annotated harbour maps'
+        : series[issue % series.length]) +
+      ' · ' +
+      new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        Date.UTC(2026, 9 - Math.floor(issue / 4)),
+      );
+    const targetSubjectId = historyId(issue, 1);
+    const offer: CreatorOffer = {
+      ...creatorOfferFixture,
+      id: historyId(index, 2),
+      title,
+      targetSubjectId,
+      unitAmountMinor: issuePrice(index).unitAmountMinor,
+      state: index % 4 === 3 ? 'delisted' : 'active',
+      revision: index % 4 === 3 ? 3 : 2,
+      contentEdition: {
+        ...terms,
+        targetSubjectId,
+        benefit: {
+          ...terms.benefit,
+          resource: { ...terms.benefit.resource, id: historyId(index, 3) },
+          version: { ...terms.benefit.version, revisionId: historyId(index, 4) },
+        },
+      },
+    };
+    const subject = { ...recordedOffer.offer.subject, id: targetSubjectId, label: { value: title, language: 'en' } };
+    return { offer, subject };
+  });
+}
+
+export function publicArchiveOffer(id: string) {
+  if (selectedStory !== 'busy') return;
+  const item = archiveOffers().find((row) => row.offer.id === id);
+  if (item) return { ...item.offer, subject: item.subject };
 }
 
 export const creatorOffersLaterEmptyCursor = 'story-later-empty-cursor-placeholder';
@@ -189,6 +249,12 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const search = new URL(request.url).searchParams;
       const cursor = search.get('cursor');
+      if (selectedStory === 'busy') {
+        const page = historySlice('offers', cursor, archiveOffers());
+        return page
+          ? { status: 200, offers: page.items.map((row) => row.offer), next: page.next }
+          : { status: 409, code: 'stale_cursor' };
+      }
       const page =
         selectedStory === 'later-empty' && cursor === creatorOffersLaterEmptyCursor
           ? { kind: 'ready' as const, offers: [], next: creatorOffersLaterEmptyContinuationCursor }

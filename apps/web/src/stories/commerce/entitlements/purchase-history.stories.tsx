@@ -1,3 +1,4 @@
+import { showIssues } from '../../../kernel/fake/checkout';
 import { preparePurchasedReader, prepareSimilarPurchases } from './purchased-reader';
 import { editionText } from '../../content/editions/content-edition-fixtures';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -25,6 +26,12 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+function pageLink(position: number | string) {
+  return [
+    typeof position === 'number' ? m.library_window_number({ page: position }) : position,
+    m.entitlements_pagination(),
+  ].join(' · ');
+}
 
 function EntitlementsStory({
   mode,
@@ -48,7 +55,7 @@ export const Active: Story = {
     const link = await canvas.findByRole('link', { name: 'The Little Prince' });
     await expect(link).toHaveAttribute('href', `/${getLocale()}/entitlements/${activeEntitlement.id}`);
     await userEvent.tab();
-    await expect(await canvas.findByRole('link', { name: m.buyer_history_next() })).toHaveAttribute(
+    await expect(await canvas.findByRole('link', { name: pageLink(2) })).toHaveAttribute(
       'href',
       `/${getLocale()}/entitlements?cursor=story-signed-cursor`,
     );
@@ -99,11 +106,11 @@ export const LaterPageEmpty: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.entitlements_page_empty())).toBeVisible();
     await expect(canvas.queryByText(m.entitlements_empty())).toBeNull();
-    await expect(canvas.getByRole('link', { name: m.buyer_history_first() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: pageLink(m.library_collections_first_page()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/entitlements`,
     );
-    await expect(canvas.queryByRole('link', { name: m.buyer_history_next() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: pageLink(m.prq_next()) })).toBeNull();
   },
 };
 export const LaterPageEmptyWithNext: Story = {
@@ -114,18 +121,18 @@ export const LaterPageEmptyWithNext: Story = {
       <EntitlementsPage
         page={{ kind: 'ready', data: { entitlements: [], next: 'story-signed/+?=next' } }}
         locale={getLocale()}
-        continuation
+        history={{ entitlementsCursor: 'story-signed-current' }}
       />
     </main>
   ),
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.entitlements_page_empty())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.buyer_history_first() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: pageLink(m.library_collections_first_page()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/entitlements`,
     );
-    await expect(canvas.getByRole('link', { name: m.buyer_history_next() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: pageLink(m.prq_next()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/entitlements?cursor=${encodeURIComponent('story-signed/+?=next')}`,
     );
@@ -238,14 +245,21 @@ export const MixedAccessRecords: Story = {
   },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('listitem')).toHaveLength(5);
+    await expect(canvasElement.querySelectorAll('[data-entitlement-id]')).toHaveLength(5);
     await expect(canvas.getByText(m.entitlements_revoked())).toBeVisible();
     await expect(canvas.getByRole('heading', { name: m.entitlements_hidden_subject() })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.buyer_history_next() })).toBeVisible();
+    await expect(canvas.getAllByRole('link', { name: pageLink(2) })).toHaveLength(2);
   },
 };
 
 export const SimilarPurchases: Story = {
   beforeEach: prepareSimilarPurchases,
   render: () => <PageStory visitor="Signed In" credentialMode="session" path="/entitlements" />,
+};
+
+export const OlderIssues: Story = {
+  name: 'Find a purchase in a monthly series',
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" prepareFixture={showIssues} path="/entitlements" />
+  ),
 };

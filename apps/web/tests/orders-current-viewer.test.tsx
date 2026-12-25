@@ -789,8 +789,12 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
     });
   };
   const click = async (text: string, keyboard = false) => {
-    const element = [...host.querySelectorAll<HTMLElement>('a,button')].find(
-      (node) => node.textContent?.trim() === text,
+    const element = [...host.querySelectorAll<HTMLElement>('a,button')].find((node) =>
+      text === m.buyer_history_next()
+        ? node.getAttribute('rel') === 'next'
+        : text === m.buyer_history_previous()
+          ? node.getAttribute('rel') === 'prev'
+          : node.textContent?.trim() === text,
     );
     expect(element).toBeDefined();
     await act(async () => {
@@ -813,19 +817,18 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
     await tick();
     expect(visit.windows.window('orders').current).toBeNull();
     expect(host.querySelector('#orders-heading')!.getAttribute('tabindex')).toBe('-1');
-    const next = [...host.querySelectorAll('a')].find((a) => a.textContent === m.buyer_history_next())!;
+    const next = [...host.querySelectorAll('a')].find((a) => a.rel === 'next')!;
     const beforeModified = calls.length;
     next.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
     expect(calls).toHaveLength(beforeModified);
     expect(visit.windows.window('orders').pending).toBeUndefined();
     await click(m.buyer_history_next(), true);
     expect(document.activeElement?.id).toBe('orders-heading');
-    expect(host.textContent).toContain(m.buyer_history_previous());
-    expect(host.textContent).not.toContain(m.buyer_history_first());
+    expect(host.querySelector('nav a[rel="prev"]')?.textContent).toBe('1');
     await click(m.buyer_history_next());
     expect(host.textContent).toContain(m.orders_page_empty());
     expect(visit.windows.window('orders').predecessorCount).toBe(2);
-    expect(host.textContent).toContain(m.buyer_history_first());
+    expect(host.querySelector('nav a[rel="prev"]')?.textContent).toBe('2');
     await click(m.buyer_history_previous());
     await click(order('A').title);
     expect(router.state.location.pathname).toBe(`/orders/${order('A').id}`);

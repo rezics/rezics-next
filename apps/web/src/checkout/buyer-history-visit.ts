@@ -1,3 +1,4 @@
+import type { PageTrail } from '../search/visited-pages';
 import { useLayoutEffect, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import type { CheckoutCurrentVisit } from './capabilities';
@@ -11,7 +12,7 @@ import {
 } from './buyer-history-windows';
 
 export type BuyerHistoryNavigation = {
-  previous: string | null | undefined;
+  trail: PageTrail | undefined;
   move: (movement: BuyerHistoryMovement, cursor: string | null, event: ReactMouseEvent<HTMLAnchorElement>) => void;
 };
 
@@ -46,7 +47,7 @@ export class BuyerHistoryVisit {
   private locale: string | undefined;
   private listeners = new Set<() => void>();
   private focus: { ticket: BuyerHistoryIntent; initiator: Element } | undefined;
-  private returningOrder: string | undefined;
+  private returning: { list: BuyerHistoryList; id: string } | undefined;
   private connected = false;
   constructor(private readonly currentVisit: CheckoutCurrentVisit) {}
 
@@ -65,7 +66,7 @@ export class BuyerHistoryVisit {
     this.windows.retire();
     this.windows = new BuyerHistoryWindows();
     this.binding = undefined;
-    this.returningOrder = undefined;
+    this.returning = undefined;
     this.focus = undefined;
     this.publish();
   };
@@ -103,14 +104,20 @@ export class BuyerHistoryVisit {
         eligible =
           !!origin && to?.list === (origin.kind === 'order' ? 'orders' : 'entitlements') && to.id === origin.recordId;
       }
-      this.returningOrder =
+      this.returning =
         eligible &&
-        from?.list === 'orders' &&
-        to?.list === 'orders' &&
+        from?.id &&
+        from.list !== 'editions' &&
+        to?.list === from.list &&
         !to.id &&
-        from.url.searchParams.get('ordersCursor') === to.url.searchParams.get('cursor')
-          ? from.id
+        from.url.searchParams.get(from.list === 'orders' ? 'ordersCursor' : 'entitlementsCursor') ===
+          to.url.searchParams.get('cursor')
+          ? { list: from.list, id: from.id }
           : undefined;
+      if (eligible && to && !to.id && to.list !== 'editions') {
+        const pending = this.windows.window(to.list).pending;
+        if (pending && pending.cursor !== to.url.searchParams.get('cursor')) this.windows.cancel(pending);
+      }
       if (!eligible) this.clear();
       else if (this.focus && to?.list !== this.focus.ticket.list) this.focus = undefined;
     });
@@ -118,7 +125,7 @@ export class BuyerHistoryVisit {
       if (this.focus && event.target !== this.focus.initiator) this.focus = undefined;
     };
     const cancelFocus = () => {
-      this.returningOrder = undefined;
+      this.returning = undefined;
       this.focus = undefined;
     };
     const click = (event: MouseEvent) => {
@@ -216,19 +223,19 @@ export class BuyerHistoryVisit {
   failed(windows: BuyerHistoryWindows) {
     if (this.windows === windows) {
       this.focus = undefined;
-      this.returningOrder = undefined;
+      this.returning = undefined;
     }
   }
   focusHeading(windows: BuyerHistoryWindows, list: BuyerHistoryList, cursor: string | null) {
-    if (this.windows === windows && list === 'orders' && this.returningOrder && !windows.window(list).pending) {
-      const id = this.returningOrder;
-      this.returningOrder = undefined;
-      const row = Array.from(document.querySelectorAll<HTMLElement>('[data-order-row]')).find(
-        (row) => row.dataset.orderId === id,
+    if (this.windows === windows && this.returning?.list === list && !windows.window(list).pending) {
+      const { id } = this.returning;
+      this.returning = undefined;
+      const selector = list === 'orders' ? '[data-order-row]' : '[data-entitlement-id]';
+      const row = Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
+        (row) => (list === 'orders' ? row.dataset.orderId : row.dataset.entitlementId) === id,
       );
       (
-        row?.querySelector<HTMLElement>('[data-content-item-link="order-receipt"]') ??
-        document.getElementById('orders-heading')
+        row?.querySelector<HTMLElement>('a[data-content-item-link]') ?? document.getElementById(list + '-heading')
       )?.focus();
       return;
     }
@@ -266,7 +273,7 @@ export function useBuyerHistoryNavigation(
     controls:
       visit && windows
         ? {
-            previous: path?.previous,
+            trail: path?.current === cursor ? path.trail : undefined,
             move: (movement: BuyerHistoryMovement, next: string | null, event: ReactMouseEvent<HTMLAnchorElement>) =>
               visit.move(router!, windows, origin, list, movement, next, event),
           }

@@ -24,7 +24,6 @@ type PageProps<T> = {
   page: T;
   locale: string;
   retry?: () => void;
-  continuation?: boolean;
   navigation?: BuyerHistoryNavigation | undefined;
   history?: PurchaseHistoryPosition | undefined;
   viewerId?: string;
@@ -236,7 +235,6 @@ function EntitlementsRead<T extends Page>({
     <Presentation
       page={hydrated && !origin.isCurrent() ? ({ kind: 'preparing' } as T) : display.page}
       locale={address.locale}
-      continuation={address.kind === 'list' && address.cursor !== null}
       retry={retry}
       history={history}
       navigation={address.kind === 'list' ? navigation.controls : undefined}

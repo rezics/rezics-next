@@ -20,6 +20,7 @@ export function useCreatorOfferReading({ page, locale, cursor, guard }: ReadingP
   const [scope, setScope] = useState(() => ({ locale, cursor, guard }));
   const [selection, setSelection] = useState<Selection | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const afterClose = useRef<(() => void) | null>(null);
   const management = useRef(new Map<string, () => void>());
   const live = useRef({ page, locale, cursor, guard, selection, visible: true });
   // The enclosing reader owns account, credentials, source, locale/address and visit retirement.
@@ -75,7 +76,24 @@ export function useCreatorOfferReading({ page, locale, cursor, guard }: ReadingP
   }, []);
 
   useLayoutEffect(() => {
-    if (selected && current()) heading.current?.focus();
+    const restore = afterClose.current;
+    afterClose.current = null;
+    if (!current()) return;
+    // Restore after the list regains its full width and the rows reflow.
+    if (!selected) {
+      restore?.();
+      return;
+    }
+    const panel = heading.current?.closest('section');
+    heading.current?.focus({ preventScroll: true });
+    if (panel && window.getComputedStyle(panel).position === 'sticky' && selected.trigger.isConnected) {
+      panel.scrollTop = 0;
+      selected.trigger.closest('li')?.scrollIntoView?.({ block: 'center' });
+      // The last row can push a sticky panel above the fixed shell.
+      panel.scrollIntoView?.({ block: 'nearest' });
+    } else {
+      heading.current?.scrollIntoView?.({ block: 'start' });
+    }
   }, [selected]);
 
   function close(returnFocus = true) {
@@ -83,7 +101,10 @@ export function useCreatorOfferReading({ page, locale, cursor, guard }: ReadingP
     if (!current() || !previous) return;
     live.current.selection = null;
     setSelection(null);
-    if (returnFocus && previous.trigger.isConnected) previous.trigger.focus();
+    if (returnFocus)
+      afterClose.current = () => {
+        if (previous.trigger.isConnected) previous.trigger.focus();
+      };
   }
 
   return {
@@ -128,8 +149,8 @@ export function useCreatorOfferReading({ page, locale, cursor, guard }: ReadingP
       if (!current() || !previous) return;
       const focus = management.current.get(previous.observed.id);
       if (!focus) return;
+      afterClose.current = focus;
       close(false);
-      focus();
     },
   };
 }

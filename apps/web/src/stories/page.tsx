@@ -245,7 +245,10 @@ export function PageStory({
     const releaseFixture = prepareFixture?.();
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
     // The preview replaces Root, which normally owns the private history visit.
-    const buyerHistory = path === '/orders' ? new BuyerHistoryVisit(checkoutCurrentVisit(queryClient)) : undefined;
+    const buyerHistory =
+      path === '/orders' || path === '/entitlements'
+        ? new BuyerHistoryVisit(checkoutCurrentVisit(queryClient))
+        : undefined;
     const router = createRouter({
       routeTree,
       context: { queryClient, credentialMode, ...(buyerHistory && { buyerHistory }) },
