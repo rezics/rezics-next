@@ -93,7 +93,7 @@ export function EntitlementPage({
   const record = page.data;
   const subject = subjectCover(locale, record.targetSubjectId, m.entitlements_hidden_subject(), record.summary);
   const title = subject.subject.title;
-  const benefit = capturedBenefit(record.contentEdition, record.targetSubjectId);
+  const benefit = capturedBenefit(record.contentEdition, record.targetSubjectId, record.contentPost);
   return (
     <BuyerRecord
       {...header}

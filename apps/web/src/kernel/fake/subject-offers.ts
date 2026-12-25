@@ -2,7 +2,7 @@ import type { SubjectOffer, SubjectOffersData } from '../../checkout/subject-off
 import type { FakeRoute } from '../fake-modules';
 import offer from '../recorded/offer.json';
 import { fixedEditionTerms } from './entitlements';
-import { recordedStripeUnit } from './creator-offers';
+import { postOfferFixture, recordedStripeUnit } from './creator-offers';
 
 /** The example lists and current terms share one edition. Historical receipts retain their own disclosure. */
 export function fixedOfferTerms(currency: string) {
@@ -22,6 +22,12 @@ export const subjectOfferFixture: SubjectOffer = {
   currency: offer.offer.currency,
   unitAmountMinor: offer.offer.unitAmountMinor,
   ...fixedOfferTerms(offer.offer.currency),
+};
+export const postSubjectOffer: SubjectOffer = {
+  ...subjectOfferFixture,
+  id: postOfferFixture.id,
+  contentEdition: null,
+  contentPost: postOfferFixture.contentPost,
 };
 export type SubjectPurchaseStoryState =
   | 'ready'

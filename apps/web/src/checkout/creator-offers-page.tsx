@@ -1,3 +1,5 @@
+import { FullOfferTitle } from './full-offer-title';
+import { distinctOfferTitle, offerScope } from './offer-identity';
 import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -24,11 +26,7 @@ import { formatMinorAmount } from './money';
 import { useCreatorOfferReading } from './creator-offer-reading';
 import { CreatorOfferInspection, CreatorOfferInspectionTrigger } from './creator-offer-inspection';
 import { RetainedOfferObservation } from './creator-offer-review/changed-offer';
-import {
-  CreatorOfferWorkspace,
-  CreatorOfferWorkspaceDisclosure,
-  CreatorOfferWorkspacePanel,
-} from './creator-offer-workspace';
+import { CreatorOfferWorkspace, CreatorOfferWorkspacePanel } from './creator-offer-workspace';
 
 // Only this page's edited rows are retained; untouched rows follow the current read.
 const OfferJourney = createContext<{
@@ -82,7 +80,7 @@ function ObservedOfferCommands({
   const current = useCreatorCurrentOrigin(
     'offer.list',
     JSON.stringify([locale, offer.id]),
-    offer.contentEdition?.creatorAccountId,
+    offer.contentEdition?.creatorAccountId ?? offer.contentPost?.creatorAccountId,
   );
   return <OfferCommands key={current.origin.id} offer={offer} data={data} locale={locale} guard={current.origin} />;
 }
@@ -363,7 +361,7 @@ function OfferCommands({
               disabled={!editable || frozen}
             />
             <p className="text-sm leading-relaxed text-muted-foreground">{m.creator_revision_meaning()}</p>
-            {!rule && (
+            {!rule && data.schema !== null && (
               <p className="text-sm" role="status">
                 {m.creator_price_unavailable()}
               </p>
@@ -403,7 +401,13 @@ function OfferCommands({
         )}
         {result && <p role={result.kind === 'saved' ? 'status' : 'alert'}>{creatorNotice(result.kind)}</p>}
         {(requiresReview || (result?.kind === 'saved' && !confirmed)) && confirmOffer && (
-          <Button className="ui-control" type="button" variant="outline" disabled={checking} onClick={() => void refreshSaved(requiresReview)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={checking}
+            onClick={() => void refreshSaved(requiresReview)}
+          >
             {checking
               ? m.creator_offers_preparing()
               : requiresReview
@@ -469,6 +473,7 @@ export function CreatorOffersPage({
           ...Object.values(retained).filter((offer) => !page.offers.some((current) => current.id === offer.id)),
         ]
       : [];
+  const activeOffers = offers.filter((offer) => offer.state === 'active');
   const href = creatorOffersHref(locale, cursor);
   const notice =
     page.kind === 'denied'
@@ -515,7 +520,10 @@ export function CreatorOffersPage({
             <CreatorOfferWorkspacePanel role={page.kind === 'preparing' ? 'status' : 'alert'} className="space-y-3">
               <p>{notice}</p>
               {page.kind !== 'preparing' && (
-                <a href={restart ? creatorOffersHref(locale) : href} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
+                <a
+                  href={restart ? creatorOffersHref(locale) : href}
+                  className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                >
                   {restart ? m.creator_offers_restart({}, messageOptions) : m.creator_offers_retry({}, messageOptions)}
                 </a>
               )}
@@ -552,6 +560,9 @@ export function CreatorOffersPage({
                               key={offer.id}
                               data-offer-state={offer.state}
                               title={offer.title}
+                              {...(activeOffers.some((other) => other.id !== offer.id && other.title === offer.title)
+                                ? { primaryLinkLabel: distinctOfferTitle(offer, activeOffers) }
+                                : {})}
                               headingLevel={2}
                               {...(offer.state === 'active' &&
                               offerPageAvailable &&
@@ -589,17 +600,21 @@ export function CreatorOffersPage({
                                       ? m.commerce_before_tax()
                                       : m.commerce_tax_unknown()}
                                   </p>
-                                  {offer.contentEdition === null ? (
+                                  {offer.contentPost ? (
+                                    <p>{offerScope(offer, offers)}</p>
+                                  ) : offer.contentEdition === null ? (
                                     <p className="basis-full leading-relaxed">{m.creator_offers_unknown()}</p>
                                   ) : (
-                                    <p>{offer.contentEdition.source.licence}</p>
+                                    <p>
+                                      {offerScope(offer, offers)} · {offer.contentEdition.source.licence}
+                                    </p>
                                   )}
                                 </div>
                               }
                               actions={
                                 <div
                                   role="group"
-                                  aria-label={offer.title}
+                                  aria-label={distinctOfferTitle(offer, activeOffers)}
                                   aria-describedby={`${revisionPrefix}-${offer.id}`}
                                   className="flex w-full min-w-0 flex-wrap items-stretch gap-2 [&>button]:min-w-0 [&>button]:flex-[1_1_9rem] [&>section]:basis-full"
                                 >
@@ -616,13 +631,7 @@ export function CreatorOffersPage({
                                   )}
                                 </div>
                               }
-                              trailing={
-                                offer.title.length > 40 && (
-                                  <CreatorOfferWorkspaceDisclosure title={m.commerce_full_title()}>
-                                    <p className="break-words text-sm [overflow-wrap:anywhere]">{offer.title}</p>
-                                  </CreatorOfferWorkspaceDisclosure>
-                                )
-                              }
+                              trailing={offer.title.length > 40 && <FullOfferTitle title={offer.title} />}
                             />
                           ))}
                         </ul>
@@ -642,12 +651,18 @@ export function CreatorOffersPage({
               {(cursor || page.next) && (
                 <nav aria-label={m.creator_offers_pagination({}, messageOptions)} className="flex flex-wrap gap-3">
                   {cursor && (
-                    <a href={creatorOffersHref(locale)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
+                    <a
+                      href={creatorOffersHref(locale)}
+                      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                    >
                       {m.creator_offers_restart({}, messageOptions)}
                     </a>
                   )}
                   {page.next && (
-                    <a href={creatorOffersHref(locale, page.next)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
+                    <a
+                      href={creatorOffersHref(locale, page.next)}
+                      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                    >
                       {m.creator_offers_next({}, messageOptions)}
                     </a>
                   )}

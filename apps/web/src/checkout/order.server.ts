@@ -75,7 +75,10 @@ async function currentEntitlement(
         entitlement.active &&
         entitlement.revokedAt === null &&
         entitlement.revokeReason === null &&
-        sameCapturedBenefit(benefit, capturedBenefit(entitlement.contentEdition, entitlement.targetSubjectId)),
+        sameCapturedBenefit(
+          benefit,
+          capturedBenefit(entitlement.contentEdition, entitlement.targetSubjectId, entitlement.contentPost),
+        ),
     };
   } catch {
     return unavailable;
@@ -129,7 +132,7 @@ async function readOnce(credential: string, id: string, locale: string | undefin
       entitlement: { kind: 'refresh' },
       createdAt: order.createdAt,
       subject: subjectCover(locale ?? '', order.targetSubjectId, order.title, order.subject),
-      benefit: capturedBenefit(order.contentEdition, order.targetSubjectId),
+      benefit: capturedBenefit(order.contentEdition, order.targetSubjectId, order.contentPost),
       money: {
         currency: order.currency,
         unitAmountMinor: order.unitAmountMinor,

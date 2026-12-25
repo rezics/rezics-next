@@ -2,6 +2,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { CapturedOfferReferences, CapturedOfferTerms } from '../creator-offer-review/captured-terms';
+import { offerScope } from '../offer-identity';
 import { formatMinorAmount } from '../money';
 import type { SubjectOffer } from '../subject-offers';
 import { readableSubjectOffer, type CaptureLabel } from './model';
@@ -15,8 +16,26 @@ export function OfferCaptureLabel({ label, locale }: { label: CaptureLabel | und
   );
 }
 
-export function OfferObservedRevision({ offer, locale }: { offer: SubjectOffer; locale: Locale }) {
-  return <p className="text-sm tabular-nums">{m.subject_choice_revision({ revision: offer.revision }, { locale })}</p>;
+export function OfferObservedRevision({
+  offer,
+  locale,
+  peers = [],
+}: {
+  offer: SubjectOffer;
+  locale: Locale;
+  peers?: readonly SubjectOffer[];
+}) {
+  const scope = offerScope(readableSubjectOffer(offer), peers, locale);
+  return (
+    <p className="text-sm tabular-nums">
+      {scope && (
+        <>
+          <strong>{scope}</strong> ·{' '}
+        </>
+      )}
+      {m.subject_choice_revision({ revision: offer.revision }, { locale })}
+    </p>
+  );
 }
 
 /** One canonical destination, without a cursor, receipt or consent from this discovery page. */

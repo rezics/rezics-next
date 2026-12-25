@@ -9,6 +9,7 @@ import { CurrentSubjectOffersRegion as SubjectOffersRegion } from '../../../rout
 import { formatMinorAmount } from '../../../checkout/money';
 import {
   subjectOfferFixture,
+  postSubjectOffer,
   unavailableOffersSubjectId,
   subjectOffersStoryPage,
   type SubjectPurchaseStoryState,
@@ -166,6 +167,17 @@ async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement 
   await expect(inspect).toHaveFocus();
 }
 export const LongTitle: Story = { render: () => <PurchaseStory state="long-title" />, play: inspectLongTitle };
+export const SameTitle: Story = {
+  name: 'Choose between a Post and a fixed edition with the same price',
+  render: () => (
+    <main className="mx-auto max-w-4xl p-4 sm:p-8">
+      <SubjectOffersView
+        locale={getLocale()}
+        page={{ kind: 'ready', projectionState: 'ready', next: null, offers: [subjectOfferFixture, postSubjectOffer] }}
+      />
+    </main>
+  ),
+};
 export const CompareOffers: Story = {
   name: 'Compare two proposals for the same edition',
   tags: ['interaction'],

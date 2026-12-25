@@ -64,7 +64,7 @@ async function readOnce(id: string, locale: string): Promise<OfferPageData> {
     throw dependencyUnavailable(503);
   if (!Number.isSafeInteger(offer.unitAmountMinor) || offer.unitAmountMinor <= 0) throw dependencyUnavailable(503);
   const moneyUnit = recordedMoneyUnit(offer);
-  const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId);
+  const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId, offer.contentPost);
   return {
     id: offer.id,
     revision: offer.revision,

@@ -1,7 +1,7 @@
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 import { fixedEditionTerms, mappedEntitlement } from './entitlements';
-import { fixedOfferTerms } from './subject-offers';
+import { fixedOfferTerms, postSubjectOffer } from './subject-offers';
 import pending from '../recorded/order-pending.json';
 import paid from '../recorded/order-paid.json';
 import failed from '../recorded/order-failed.json';
@@ -109,10 +109,13 @@ export const routes: FakeRoute[] = [
     story: ({ request, recordings, match }) => {
       if (!match) return;
       const id = decodeURIComponent(match[1]!);
-      const recording = Object.values(recordings).find((candidate) => {
-        const offer = candidate.offer;
-        return !!offer && typeof offer === 'object' && (offer as Record<string, unknown>).id === id;
-      });
+      const post = id === postSubjectOffer.id;
+      const recording = post
+        ? recordings.offer
+        : Object.values(recordings).find((candidate) => {
+            const offer = candidate.offer;
+            return !!offer && typeof offer === 'object' && (offer as Record<string, unknown>).id === id;
+          });
       if (!recording?.offer || typeof recording.offer !== 'object') return;
       const offer = recording.offer as Record<string, unknown>;
       const labels = demoSubjectLabels(recordings);
@@ -126,7 +129,11 @@ export const routes: FakeRoute[] = [
         (currency === 'usd' || currency === 'jpy' || currency === 'eur');
       return {
         ...recording,
-        offer: current ? { ...localized, ...fixedOfferTerms(currency) } : localized,
+        offer: post
+          ? { ...localized, ...postSubjectOffer }
+          : current
+            ? { ...localized, ...fixedOfferTerms(currency) }
+            : localized,
       };
     },
   },

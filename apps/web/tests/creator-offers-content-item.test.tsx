@@ -110,7 +110,11 @@ test('Creator Offer shared items preserve admitted destinations independent cont
               m.commerce_tax_unknown(),
               m.creator_offers_unknown(),
             ]
-          : ['USD\u00a012.00', m.commerce_before_tax(), offer.contentEdition!.source.licence],
+          : [
+              'USD\u00a012.00',
+              m.commerce_before_tax(),
+              m.benefit_heading() + ' · ' + offer.contentEdition!.source.licence,
+            ],
       );
       if (index === 0) expect(heading.textContent).toBe(originalRows[2]!.querySelector('h2')!.textContent);
       const actions = row.querySelector('[data-content-item-slot="actions"] [role="group"]')!;

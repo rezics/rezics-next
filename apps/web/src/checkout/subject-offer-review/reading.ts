@@ -109,7 +109,9 @@ export function useSubjectOfferReading({
   }, []);
 
   useLayoutEffect(() => {
-    if (selected.mode && current()) heading.current?.focus();
+    if (!selected.mode || !current()) return;
+    heading.current?.focus();
+    heading.current?.scrollIntoView?.({ block: 'start' });
   }, [selected.mode]);
 
   return {

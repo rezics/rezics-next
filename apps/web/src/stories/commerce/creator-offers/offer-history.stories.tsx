@@ -5,6 +5,7 @@ import { formatMinorAmount } from '../../../checkout/money';
 import { recordedMoneyUnit } from '../../../checkout/money-schema';
 import {
   creatorOffersStoryPage,
+  postOfferFixture,
   creatorOfferFixture,
   creatorOffersLaterEmptyContinuationCursor,
   creatorOffersLaterEmptyCursor,
@@ -33,11 +34,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 function render(state: CreatorOffersStory) {
-  if (state === 'history' || state === 'later-empty' || state === 'long-title')
+  if (state === 'same-title' || state === 'history' || state === 'later-empty' || state === 'long-title')
     return (
       <PageStory
         visitor="Signed In"
-        accountId={creatorOfferFixture.contentEdition?.creatorAccountId}
+        accountId={
+          state === 'same-title'
+            ? postOfferFixture.contentPost?.creatorAccountId
+            : creatorOfferFixture.contentEdition?.creatorAccountId
+        }
         credentialMode="session"
         path="/creator/offers"
       />
@@ -54,6 +59,14 @@ function render(state: CreatorOffersStory) {
     </PatternStory>
   );
 }
+export const SameTitle: Story = {
+  name: 'Same title, price and revision across Post, edition and history',
+  beforeEach: () => {
+    setCreatorOffersStory('same-title');
+    return () => setCreatorOffersStory();
+  },
+  render: () => render('same-title'),
+};
 export const History: Story = {
   name: 'Active and Delisted Offers',
   tags: ['interaction'],
