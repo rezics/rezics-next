@@ -81,6 +81,24 @@ const responseSchema = v.variant('state', [
 ]);
 type WireView = NonNullable<Awaited<ReturnType<KernelClient['libraryHostedReading']['metadata']['get']>>['data']>;
 export type CheckpointAddress = Extract<WireView, { state: 'saved' }>['address'];
+export function sameCheckpointPosition(
+  left: CheckpointAddress['documentPosition'],
+  right: CheckpointAddress['documentPosition'],
+): boolean {
+  return left === right || (left?.blockId === right?.blockId && left?.offset === right?.offset);
+}
+
+export function sameCheckpointAddress(left: CheckpointAddress, right: CheckpointAddress) {
+  return (
+    left.catalogueId === right.catalogueId &&
+    left.publicationRevisionId === right.publicationRevisionId &&
+    left.occurrenceId === right.occurrenceId &&
+    left.bodyLanguage === right.bodyLanguage &&
+    sameReadingTarget(left, right) &&
+    sameCheckpointPosition(left.documentPosition, right.documentPosition)
+  );
+}
+
 /** The metadata response contains no body; the browser needs only its exact address and availability. */
 export type CheckpointView =
   | { state: 'none'; subjectId: string }
@@ -187,6 +205,13 @@ export async function writeHostedCheckpoint(
       : v.strictObject({ subjectId: hostedId, cleared: v.literal(true) });
   const parsed = v.safeParse(schema, result.data);
   if (!parsed.success || parsed.output.subjectId !== command.subjectId) return { state: 'uncertain' };
+  const receipt = parsed.output;
+  if (command.kind === 'save' && (!('address' in receipt) || !sameCheckpointAddress(receipt.address, command.address)))
+    return { state: 'uncertain' };
   const readback = await readHostedCheckpoint(client, authorization, command.subjectId, signal);
-  return readback.state === 'ready' ? readback : { state: 'uncertain' };
+  if (readback.state !== 'ready') return { state: 'uncertain' };
+  // A replay can acknowledge an earlier save even after another device saved the very same position.
+  if ('revision' in receipt && (readback.value.state !== 'saved' || readback.value.revision !== receipt.revision))
+    return { state: 'changed' };
+  return readback;
 }

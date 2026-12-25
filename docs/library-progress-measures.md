@@ -107,6 +107,12 @@ revision, preserving its exact decimal or sparse keys; it does not restore lifec
 Explicit retained clears remain available when recording support changes. Configured scalar controls address their
 exact unit, so their clear preserves sibling measures; a completed occurrence starts a separate reread.
 
+A historical correction keeps the original proposal through a conflict and compares it with the newly read
+value before confirmation. A session-wide clear shows all affected measures. A historical completed-unit
+change can contain both additions and removals under one native limit of 100 distinct IDs. Keep that change
+atomic. In the manual editor, each batch button submits only its own field and leaves the other draft intact.
+Completing or abandoning a newer revision always requires a new choice after reviewing the occurrence.
+
 Unknown commands keep the original sender, credentials, idempotency key and operands. A stale revision needs an
 explicit refresh before a new key. Only that deliberate refresh releases a rejected conflict command; an uncertain
 command retains its captured operands through refresh. Partial success keeps remaining drafts, including when a later

@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ProgressRecordInput } from './progress-reads';
 
@@ -62,6 +62,10 @@ export function ProgressChoice({
 export function ProgressCorrectionReview({
   data,
   measureLabel,
+  children,
+  savedAmount,
+  retry,
+  allowed,
   busy,
   conflict,
   onConfirm,
@@ -70,6 +74,10 @@ export function ProgressCorrectionReview({
 }: {
   data: ProgressRecordInput;
   measureLabel: string | undefined;
+  children: ReactNode;
+  savedAmount: string | undefined;
+  retry: boolean;
+  allowed: boolean;
   busy: boolean;
   conflict: boolean;
   onConfirm: () => void;
@@ -79,7 +87,7 @@ export function ProgressCorrectionReview({
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     heading.current?.focus();
-  }, []);
+  }, [conflict, retry]);
   return (
     <section
       className="min-w-0 space-y-4 border-b pb-5 [overflow-wrap:anywhere]"
@@ -92,6 +100,7 @@ export function ProgressCorrectionReview({
       >
         {m.library_progress_review()}
       </h2>
+      {children}
       {data.measureId !== undefined ? (
         <p className="break-all">
           {m.library_progress_unit()}: {measureLabel ?? data.measureId}
@@ -107,9 +116,12 @@ export function ProgressCorrectionReview({
       ) : (
         <dl className="space-y-3">
           {data.amount !== undefined ? (
-            <div>
-              <dt>{m.library_progress_amount()}</dt>
-              <dd className="break-all">{data.amount}</dd>
+            <div className="space-y-1">
+              <dt className="sr-only">{m.library_progress_amount()}</dt>
+              {savedAmount !== undefined ? (
+                <dd className="text-muted-foreground">{m.library_progress_current_total({ value: savedAmount })}</dd>
+              ) : null}
+              <dd className="font-medium">{m.library_progress_resulting_total({ value: data.amount })}</dd>
             </div>
           ) : null}
           {data.locator !== undefined ? (
@@ -148,15 +160,22 @@ export function ProgressCorrectionReview({
         </dl>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button className="ui-control" disabled={busy} onClick={onConfirm}>
-          {data.clear ? m.library_progress_confirm_clear() : m.library_progress_confirm_correction()}
-        </Button>
-        <Button className="ui-control" variant="outline" disabled={busy} onClick={onCancel}>
-          {m.library_progress_cancel()}
-        </Button>
         {conflict ? (
-          <Button className="ui-control" variant="outline" disabled={busy} onClick={onReload}>
+          <Button className="ui-control" disabled={busy} onClick={onReload}>
             {m.library_progress_review_latest()}
+          </Button>
+        ) : retry || allowed ? (
+          <Button className="ui-control" disabled={busy} onClick={onConfirm}>
+            {retry
+              ? m.library_progress_measures_retry()
+              : data.clear
+                ? m.library_progress_confirm_clear()
+                : m.library_progress_confirm_correction()}
+          </Button>
+        ) : null}
+        {!retry && !conflict ? (
+          <Button className="ui-control" variant="outline" disabled={busy} onClick={onCancel}>
+            {m.library_progress_cancel()}
           </Button>
         ) : null}
       </div>

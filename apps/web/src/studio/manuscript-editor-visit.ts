@@ -144,6 +144,9 @@ export class ManuscriptEditorVisit {
   }
 
   snapshot = () => this.state;
+  /** A first save can identify the draft even if another device wins the race to read it back. */
+  savedTarget = (): ManuscriptReceipt | null =>
+    this.isCurrent() ? this.receipt ?? this.state.saved : null;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {

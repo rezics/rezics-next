@@ -231,7 +231,7 @@ test('replacing the editor reader retires protected catalogue work without cance
   const proposedResponse = await proposed;
   expect(proposedResponse.status()).toBeLessThan(400);
   expect(expectedReader(postData(proposedResponse.request()))).toBe(fixture.aliceAccountId);
-  await page.getByText('Proposed, awaiting review.', { exact: false }).waitFor({ state: 'visible' });
+  await page.getByText('Proposal submitted.', { exact: false }).waitFor({ state: 'visible' });
   const capturedSubmit = capture(proposedResponse.request());
 
   await fixture.stack.flushKernelRequests();
@@ -309,7 +309,7 @@ test('replacing the editor reader retires protected catalogue work without cance
   await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await bobPage.getByRole('heading', { name: 'Edit facts', exact: true }).waitFor({ state: 'visible' });
   await ui(bobPage.getByText('Private proposal draft')).toHaveCount(0);
-  await ui(bobPage.getByText('Proposed, awaiting review.', { exact: false })).toHaveCount(0);
+  await ui(bobPage.getByText('Proposal submitted.', { exact: false })).toHaveCount(0);
   await ui(
     bobPage.getByRole('button', { name: 'Submit changes', exact: true }),
   ).toHaveCount(0);

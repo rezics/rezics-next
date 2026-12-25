@@ -10,6 +10,7 @@ import {
 
 export const narrataApiPrefix = '/api/narrata/';
 export const narrataCursor = v.pipe(v.string(), v.regex(/^commit:[0-9a-f]{64}$/));
+export const narrataGraphGrant = 'x-rezics-narrata-full-graph';
 export const narrataProvider = 'hosted-book';
 export const narrataContent = v.strictObject({
   kind: v.picklist(['body', 'label']),

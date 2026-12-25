@@ -9,13 +9,15 @@ import {
 } from '@tanstack/react-router';
 import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
-import { RecoverySignInNavigation, Route } from '../../../routes/recovery';
+import { Route } from '../../../routes/recovery';
+import { RecoverySignInNavigation } from '../../../recovery-link';
 import { RECOVERY_COMPLETE_NOTICE_KEY } from '../../../api';
 import { m } from '../../../paraglide/messages.js';
 import { button, fill, waitFor } from '../../support/auth-story';
 import { recoveryStartAdvice, recoveryKeyResponse } from '../../support/recovery';
+import { storyWebsite } from '../../support/website-entry';
 
-const storyWebsiteOrigin = 'https://website.recovery-story.invalid';
+const storyWebsiteOrigin = storyWebsite.websiteOrigin;
 
 export default {
   title: 'Account/Recovery/Recovery Return',

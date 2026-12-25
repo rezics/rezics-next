@@ -9,7 +9,7 @@ import { feedConversationActivity, formatConversationReplyCount } from '../../th
 import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
-import { FeedCardAccount, FeedCardByline } from './card-attribution';
+import { FeedCardAccount, FeedCardByline, feedPostByline } from './card-attribution';
 import {
   FeedCardContext,
   FeedCardParentContext,
@@ -50,7 +50,8 @@ export function homeFeedItemPresentation(
       ? feedConversationActivity(summary)
       : null;
   const kind = feedCardKind(item);
-  const conversation = kind === 'discussion' || kind === 'review' || kind === 'reply';
+  const conversation = item.destination.kind === 'thread' || item.destination.kind === 'post';
+  const byline = feedPostByline(item, locale);
   const visual = FeedCardVisual({ item, title });
   const linkPreview =
     href && !conversation && kind !== 'collection'
@@ -82,6 +83,7 @@ export function homeFeedItemPresentation(
     'data-feed-source': item.source,
     ...(href === undefined ? {} : { href }),
     title,
+    ...(byline ? { primaryLinkLabel: `${title} · ${byline}` } : {}),
     linkPreview,
     ...(leadWork ? { titleDataSlot: 'home-lead-work' } : {}),
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),

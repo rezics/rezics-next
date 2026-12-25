@@ -129,18 +129,18 @@ test('a contributor reviews exact changed assertions, jump-back invalidates, and
   const first = waitForProposals(page, 2);
   await submit.click();
   expect(new Set((await first).map(proposalProperty))).toEqual(new Set(['schema:datePublished', 'schema:inLanguage']));
-  await page.getByText('Proposed, awaiting review.', { exact: false }).waitFor({ state: 'visible' });
+  await page.getByText('Proposal submitted.', { exact: false }).waitFor({ state: 'visible' });
   await page.getByRole('alert').filter({ hasText: 'You cannot propose this correction right now.' }).waitFor({
     state: 'visible',
   });
   const board = page.locator('[data-fact-results]');
-  await ui(board.getByRole('heading', { name: 'Proposed, awaiting review', exact: true })).toBeVisible();
+  await ui(board.getByRole('heading', { name: 'Submitted', exact: true })).toBeVisible();
   await ui(board.getByRole('heading', { name: 'Refused', exact: true })).toBeVisible();
 
   const retry = waitForProposals(page, 1);
   await submit.click();
   expect((await retry)[0]!.status()).toBeLessThan(400);
-  await ui(page.getByText('Proposed, awaiting review.', { exact: false })).toHaveCount(2);
+  await ui(page.getByText('Proposal submitted.', { exact: false })).toHaveCount(2);
 
   const subject = new URL(fixture.path, fixture.stack.web).pathname.split('/')[3]!;
   const language = await json<{ candidates: Candidate[] }>(

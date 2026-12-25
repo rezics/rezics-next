@@ -62,12 +62,9 @@ const books: Pick<HostedBookNative, 'readOwn'> & HostedDraftPointNative & Hosted
 };
 
 export function ManuscriptEditor(props: Props) {
-  const [generation, setGeneration] = useState(0);
-  return <EditorSession key={generation} {...props} reopen={() => setGeneration((previous) => previous + 1)} />;
-}
-
-function EditorSession(props: Props & { reopen: () => void }) {
-  const { binding, selection, current } = props;
+  const { binding, current } = props;
+  const [restart, setRestart] = useState<{ origin: ManuscriptSelection; draft: ManuscriptSelection }>();
+  const selection = restart?.origin === props.selection ? restart.draft : props.selection;
   const [visit, setVisit] = useState<ManuscriptEditorVisit>();
   useLayoutEffect(() => {
     const editor = new ManuscriptEditorVisit(selection, binding, { native: manuscriptNative, books }, current);
@@ -76,7 +73,15 @@ function EditorSession(props: Props & { reopen: () => void }) {
     return editor.dispose;
   }, [selection, binding, current]);
   if (!visit || visit.selection !== selection) return null;
-  return <Editor {...props} visit={visit} />;
+  const reopen = () => {
+    const target = visit.savedTarget();
+    if (!target || selection.kind === 'create') return;
+    setRestart({
+      origin: props.selection,
+      draft: selection.kind === 'chapter' ? { ...selection, documentId: target.documentId } : { ...selection },
+    });
+  };
+  return <Editor {...props} selection={selection} visit={visit} reopen={reopen} />;
 }
 
 export function ManuscriptEnded({ locale }: { locale: Locale }) {
@@ -190,8 +195,9 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   );
   const leave = () => {
     if (!visit.isCurrent()) return;
+    const target = visit.savedTarget();
     visit.dispose();
-    onBack(stale || (placement ? Boolean(state.placed) : state.acknowledged), saved?.revisionId, saved?.documentId);
+    onBack(stale || (placement ? Boolean(state.placed) : state.acknowledged), target?.revisionId, target?.documentId);
   };
   const afterDiscard = useRef<'leave' | 'reopen'>('leave');
   const discard = () => {
@@ -283,6 +289,21 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   const done = phase === 'created' || phase === 'placed';
   const editable = !published && !done && !loading && phase !== 'failed-read';
   const recover = editable && !busy && dirty && stale && visit.isCurrent();
+  const changedAfterSave = phase === 'failed-read' && stale && state.acknowledged && selection.kind !== 'create';
+  const editLatest = stale && visit.savedTarget() && selection.kind !== 'create' ? (
+    <Button
+      type="button"
+      className="ui-control w-fit"
+      variant="outline"
+      disabled={uploading || snapshot === 'pending'}
+      onClick={() => {
+        afterDiscard.current = 'reopen';
+        departure.requestDiscard(discard);
+      }}
+    >
+      {opening ? m.studio_workspace_reload({}, options) : m.studio_release_edit_draft({}, options)}
+    </Button>
+  ) : null;
   const canReview = saved && !dirty && !uploading && !stale && !alreadyPinned && !done && !review && !history;
   const destination = state.created ?? owner;
   const reviewLabel = opening ? copy.visibility : placement ? copy.reviewPin : copy.reviewAddition;
@@ -382,17 +403,26 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       ) : null}
       {error && !recover ? (
         <div role="alert" className="studio-stack" ref={failure} tabIndex={-1}>
-          {phase === 'failed-read' && state.acknowledged ? <p>{copy.readback}</p> : null}
+          {phase === 'failed-read' && state.acknowledged ? (
+            changedAfterSave && !opening ? (
+              <p className="wrap-anywhere">
+                <strong>{working.title}</strong> · {m.studio_workspace_saved({}, options)}
+              </p>
+            ) : <p>{copy.readback}</p>
+          ) : null}
           <p>
             {phase === 'uncertain'
               ? m.studio_workspace_failure_uncertain({}, options)
               : stale
                 ? dirty
                   ? m.studio_workspace_failure_stale({}, options)
-                  : copy.stale
+                  : changedAfterSave
+                    ? m.studio_document_stale({}, options)
+                    : copy.stale
                 : error.message || m.studio_workspace_failure_unavailable({}, options)}
           </p>
-          {phase === 'failed-read' && stale && owner ? (
+          {changedAfterSave ? editLatest : null}
+          {phase === 'failed-read' && stale && owner && (!changedAfterSave || placement) ? (
             <BookLinks owner={owner} locale={locale} bookHref={bookHref} />
           ) : null}
           {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
@@ -405,20 +435,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       {recover ? (
         <div ref={failure} tabIndex={-1} className="studio-stack scroll-mt-20 rounded-md focus-visible:outline-offset-4">
           <ManuscriptRecovery visit={visit} state={state} locale={locale} />
-          {selection.kind === 'chapter' && selection.documentId && saved ? (
-            <Button
-              type="button"
-              className="ui-control w-fit"
-              variant="outline"
-              disabled={uploading || snapshot === 'pending'}
-              onClick={() => {
-                afterDiscard.current = 'reopen';
-                departure.requestDiscard(discard);
-              }}
-            >
-              {m.studio_release_edit_draft({}, options)}
-            </Button>
-          ) : null}
+          {editLatest}
         </div>
       ) : null}
       {editable ? (

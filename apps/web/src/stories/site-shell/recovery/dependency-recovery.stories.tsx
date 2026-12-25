@@ -10,10 +10,12 @@ import {
 import { QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
-import { DependencyUnavailablePage } from '../../../shell/dependency-recovery/page';
+import { websiteAccountSwitchHref } from '../../../session/return-target';
+import { DependencyUnavailablePage, InterruptedSignInPage } from '../../../shell/dependency-recovery/page';
 import { applyDependencyErrorComponents } from '../../../shell/dependency-recovery/route-error';
 import { requirePrivatePageAccess } from '../../../session/guard';
 import { sessionQueryKey } from '../../../session/browser-state';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 
 const desktop1440 = { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' }, type: 'desktop' };
@@ -41,9 +43,17 @@ export const ConsumedCallbackRecovery: Story = {
   render: () => (
     <DependencyUnavailablePage
       locale="ja"
-      retryHref="/auth/sign-in?return_to=%2Fja%2Flibrary"
+      retryHref={websiteAccountSwitchHref('/ja/library')}
       returnHref="/ja/library"
     />
+  ),
+};
+
+export const InterruptedSignIn: Story = {
+  render: () => (
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8">
+      <InterruptedSignInPage locale={getLocale()} signInHref={websiteAccountSwitchHref(`/${getLocale()}/drafts`)} />
+    </main>
   ),
 };
 

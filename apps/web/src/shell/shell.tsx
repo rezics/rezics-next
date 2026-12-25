@@ -90,7 +90,7 @@ import { FeatureSlotsProvider } from './feature-slots';
 import { ReadingToolsProvider, ReadingToolsSlot } from './reading-tools';
 import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { useSession } from '../session/query';
-import { websiteAccountSwitchHref, websiteSignUpHref } from '../session/return-target';
+import { websiteAccountSwitchHref, websiteEntryReturn, websiteSignUpHref } from '../session/return-target';
 import manropeFontUrl from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import { resolveAccountSecurity } from './account-menu-security';
 import { PhoneNavigationClearance } from './phone-navigation-clearance';
@@ -342,7 +342,7 @@ export function AccountMenu({
   readIdentity?: () => Promise<MenuIdentity | null>;
 }) {
   const location = useLocation();
-  const returnTo = location.publicHref.split('#')[0]!;
+  const returnTo = websiteEntryReturn(location.publicHref);
   const signInHref = shellSignInHref(location.pathname, returnTo);
   const compactZone = useShellZoneHeader()?.state === 'replaced';
   const { subject } = useSession();
@@ -818,7 +818,7 @@ function ShellContent({
                   notifications={notifications}
                   session={session}
                   pathname={location.pathname}
-                  returnTo={location.publicHref.split('#')[0]!}
+                  returnTo={websiteEntryReturn(location.publicHref)}
                   account={<AccountMenu session={session} csrfToken={csrfToken} />}
                 />
               }
@@ -849,7 +849,7 @@ function ShellContent({
             <PhoneNavigation
               session={session}
               pathname={location.pathname}
-              returnTo={location.publicHref.split('#')[0]!}
+              returnTo={websiteEntryReturn(location.publicHref)}
               account={<AccountMenu session={session} csrfToken={csrfToken} phone />}
             />
           </SidebarProvider>

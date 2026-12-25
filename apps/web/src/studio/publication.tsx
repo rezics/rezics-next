@@ -1,14 +1,16 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
-import { getLocale, type Locale } from '../paraglide/runtime.js';
+import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
 import { fullDateTime } from '../threads/byline-time';
 import { ExactVersionDetails } from './revisions';
 import { bookTocRows, chapterNumbers } from './book-toc';
 import { bookDocumentCopy } from './book-document-copy';
 import type { HostedOwnedBook } from './hosted-contract';
+import { hostedOwnerBookHref } from './hosted-inventory';
+import { manuscriptCopy } from './manuscript-editor-copy';
 import { bookReleaseCopy } from './book-release-copy';
 import { PublicationChapter, releaseChapters, canCompare, versionLabel } from './publication-chapter';
 import { BookPublicationSelection } from './book-publication-selection';
@@ -19,6 +21,39 @@ import {
   type ArticlePublicationPresentation,
 } from './publication-body';
 import type { PublicationReview } from './contract';
+
+export function SupersededRelease({
+  owner,
+  revision,
+  locale,
+  bookHref,
+}: {
+  owner: HostedOwnedBook;
+  revision: string;
+  locale: Locale;
+  bookHref?: string | undefined;
+}) {
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    alert.current?.focus();
+  }, []);
+  return (
+    <div className="studio-stack">
+      <p role="alert" tabIndex={-1} ref={alert} className="scroll-mt-24 max-w-prose outline-offset-4">
+        {bookReleaseCopy[locale].replaced}
+      </p>
+      <a
+        className={buttonVariants({ variant: 'outline', className: 'ui-control w-fit' })}
+        href={bookHref ?? localizeHref(hostedOwnerBookHref(owner.item, owner.viewer), { locale })}
+      >
+        {manuscriptCopy[locale].openBook}
+      </a>
+      <NativeDisclosure label={m.catalogue_technical_details({}, { locale })}>
+        {m.studio_book_history_release_title({ revision }, { locale })}
+      </NativeDisclosure>
+    </div>
+  );
+}
 
 export function WithdrawalDetails({ revision, locale }: { revision: string; locale: Locale }) {
   const options = { locale };
@@ -162,6 +197,17 @@ export function StudioPublication({
   } catch {
     /* The organizer presents an invalid structure. */
   }
+  if (bookOwner && state.issue?.replacedPublicationId)
+    return (
+      <section className="studio-stack" aria-label={m.studio_release_region({}, options)}>
+        <SupersededRelease
+          owner={bookOwner}
+          revision={state.issue.replacedPublicationId}
+          locale={locale}
+          bookHref={manuscriptHref}
+        />
+      </section>
+    );
   if (controller.input.publicationUnavailableReason)
     return (
       <section className="studio-stack" aria-label={m.studio_release_region({}, options)}>

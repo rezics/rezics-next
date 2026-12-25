@@ -48,7 +48,7 @@ import {
 import { LoginAccountChoiceView } from '../login-account-choice-view';
 import { selectAccountOperationStepUp } from '../account-operation-step-up';
 import { selectOrganizationDeleteStepUp } from '../organization-delete-step-up';
-import { RecoveryLink, useEntryNavigation } from '../recovery-link';
+import { RecoveryLink, useEntryNavigation, WebsiteExit } from '../recovery-link';
 
 const emailId = 'login-email';
 const passwordId = 'login-password';
@@ -134,10 +134,12 @@ export function SignInPage({ initialHistory }: { initialHistory?: LoginReturnHis
 
 // Keep navigation ownership local to this form; credentials never enter the blocker or its copy.
 function LoginDeparture({
+  exiting,
   unfinished,
   leave,
   focus,
 }: {
+  exiting: { current: boolean };
   unfinished: { current: boolean };
   leave: () => void;
   focus: () => void;
@@ -150,7 +152,8 @@ function LoginDeparture({
     shouldBlockFn: useCallback(
       ({ next }: { next: { pathname: string } }) => {
         // A replacement authentication request revokes the previous request before any async continuation.
-        if (next.pathname === '/login') {
+        // For external navigation the router reports this page as the next location too.
+        if (!exiting.current && next.pathname === '/login') {
           callbacks.current.leave();
           return false;
         }
@@ -158,7 +161,7 @@ function LoginDeparture({
         returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         return true;
       },
-      [unfinished],
+      [exiting, unfinished],
     ),
     enableBeforeUnload: shouldWarn,
     withResolver: true,
@@ -212,6 +215,7 @@ function LoginForm({
   const navigate = useEntryNavigation();
   const released = useRef(false);
   const unfinished = useRef(false);
+  const exiting = useRef(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [choice, setChoiceState] = useState<LoginAccountChoice>(initialLoginChoice);
@@ -636,6 +640,7 @@ function LoginForm({
   return renderPage(
     <>
       <LoginDeparture
+        exiting={exiting}
         unfinished={unfinished}
         leave={leave}
         focus={() =>
@@ -772,6 +777,7 @@ function LoginForm({
                 {m.auth_privacy_contact_heading()}
               </a>
             ) : null}
+            {!stepUp && !pending ? <WebsiteExit query={query} exiting={exiting} /> : null}
           </AuthHelp>
         </div>
       </AuthTaskSection>

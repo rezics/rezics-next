@@ -986,14 +986,6 @@ export const routes: FakeRoute[] = [
   { method: 'POST', path: /^\/v1\/progressSessions\/([^/:]+):(record|complete|abandon)$/, story: progressAnswer },
   {
     method: 'GET',
-    path: '/v1/accounts',
-    story: ({ request }) =>
-      isAnimeShowcase(new URL(request.url).searchParams.get('agent') ?? undefined)
-        ? { status: 200, accounts: [], next: null }
-        : undefined,
-  },
-  {
-    method: 'GET',
     path: /^\/v1\/realms\/([^/]+)$/,
     story: ({ match, recordings }) =>
       match?.[1] === animeRealm

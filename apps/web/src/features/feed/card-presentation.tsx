@@ -24,7 +24,16 @@ import { threadLocation } from '../../threads/thread-href';
 import { LanguageTag } from '../pages/values';
 import { TextContentPreview } from './content-preview';
 
-export type FeedCardKind = 'work' | 'subject' | 'discussion' | 'reply' | 'review' | 'collection' | 'account' | 'realm';
+export type FeedCardKind =
+  | 'work'
+  | 'subject'
+  | 'discussion'
+  | 'post'
+  | 'reply'
+  | 'review'
+  | 'collection'
+  | 'account'
+  | 'realm';
 
 /** Classify admitted fields only. A catalogue Subject is not necessarily a creative work. */
 export function feedCardKind(item: FeedItem): FeedCardKind {
@@ -36,7 +45,7 @@ export function feedCardKind(item: FeedItem): FeedCardKind {
     case 'account':
       return 'account';
     case 'post':
-      return 'reply';
+      return 'parentContext' in item.summary && item.summary.parentContext?.kind === 'reply' ? 'reply' : 'post';
     case 'thread':
       return 'kind' in item.summary && item.summary.kind === 'review' ? 'review' : 'discussion';
     case 'subject':
@@ -48,6 +57,7 @@ const kindIcons = {
   work: BookOpenIcon,
   subject: FileTextIcon,
   discussion: MessagesSquareIcon,
+  post: FileTextIcon,
   reply: MessageCircleIcon,
   review: MessageSquareQuoteIcon,
   collection: LibraryBigIcon,
@@ -64,6 +74,8 @@ export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
       return m.home_card_kind_subject({}, options);
     case 'discussion':
       return m.home_card_kind_discussion({}, options);
+    case 'post':
+      return m.own_drafts_post({}, options);
     case 'reply':
       return m.home_card_kind_reply({}, options);
     case 'review':
@@ -242,9 +254,10 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
             data-question-scale-max={citation.question.scale.max}
             data-question-display-step={citation.question.scale.displayStep}
           >
+            {item.key.kind === 'post' ? <span className="me-2">{m.home_card_review_rating({}, options)}</span> : null}
             <RecordedRating
               questionId={citation.question.id}
-              label={item.key.kind === 'post' ? m.home_card_review_rating({}, options) : citation.question.label}
+              label={citation.question.label}
               scale={citation.question.scale}
               units={citation.units}
               locale={locale}
@@ -255,15 +268,6 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
         )}
       </div>
     );
-  }
-  if ('kind' in summary && summary.kind === 'review') {
-    // Search's public review summary supplies its reviewed Subject when native context is absent.
-    const subject = 'subject' in summary ? summary.subject : null;
-    return subject ? (
-      <div className="flex min-w-0 flex-col gap-1" data-feed-card-review-context>
-        <ReviewedSubjectLink id={subject.id} title={subject.title} locale={locale} />
-      </div>
-    ) : null;
   }
   return null;
 }
@@ -332,23 +336,27 @@ export function FeedCardParentContext({
     >
       <span className="flex min-w-0 flex-wrap items-center gap-x-2">
         <a href={parentHref} className={feedCardLinkClassName} data-feed-card-parent-post>
-          {m.thread_reply_parent_view({}, options)}
+          {m.thread_branch_parent_destination({}, options)}
         </a>
+        {parent.author ? (
+          <span data-feed-card-parent-author={parent.author.id}>
+            <span aria-hidden="true" className="me-2">
+              ·
+            </span>
+            {authorHandle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(authorHandle) ? (
+              <a href={accountHref(locale, authorHandle)} className={feedCardLinkClassName}>
+                <bdi>{authorName}</bdi>
+              </a>
+            ) : (
+              <bdi>{authorName}</bdi>
+            )}
+          </span>
+        ) : null}
         <LanguageTag lang={parent.language} locale={locale} />
       </span>
-      {parent.author ? (
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2" data-feed-card-parent-author={parent.author.id}>
-          {authorHandle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(authorHandle) ? (
-            <a href={accountHref(locale, authorHandle)} className={feedCardLinkClassName}>
-              <bdi>{authorName}</bdi>
-            </a>
-          ) : (
-            <bdi>{authorName}</bdi>
-          )}
-        </span>
-      ) : null}
       {passage && parent.spoiler ? (
         <SpoilerBlur
+          defer
           key={JSON.stringify([origin?.key, locale, parent.id, parent.revisionId, parent.excerpt])}
           label={m.thread_reveal_spoiler({}, options)}
           hideLabel={m.subject_spoiler_hide({}, options)}

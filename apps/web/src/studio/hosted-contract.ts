@@ -243,6 +243,11 @@ const hostedOwnerBook = v.union([
   }),
 ]);
 
+/** Missing data or a read of the pre-command pointer may still need reconciliation. */
+export function releaseWasReplaced(previous: string | null, receipt: string, observed: string | null) {
+  return observed !== null && observed !== previous && observed !== receipt && receipt !== previous;
+}
+
 export function hostedOpeningVisibility(item: HostedOwnerBook) {
   return item.threadId === null ? item.visibility : item.postVisibility;
 }

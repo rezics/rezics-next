@@ -164,7 +164,7 @@ test('a multi-field Edit facts submit uses the production BFF, keeps public valu
   expect(firstResponses.every((response) => response.status() < 400)).toBe(true);
   expect(new Set(firstResponses.map(proposalProperty))).toEqual(new Set(['schema:datePublished', 'schema:inLanguage']));
   expect(firstResponses.map(proposalReader)).toEqual([fixture.aliceAccountId, fixture.aliceAccountId]);
-  await page.getByText('Proposed, awaiting review.', { exact: false }).waitFor({ state: 'visible' });
+  await page.getByText('Proposal submitted.', { exact: false }).waitFor({ state: 'visible' });
   await page.getByRole('alert').filter({ hasText: 'You cannot propose this correction right now.' }).waitFor({
     state: 'visible',
   });
@@ -196,7 +196,7 @@ test('a multi-field Edit facts submit uses the production BFF, keeps public valu
   expect(retryResponses).toHaveLength(1);
   expect(retryResponses[0]!.status()).toBeLessThan(400);
   expect(proposalReader(retryResponses[0]!)).toBe(fixture.aliceAccountId);
-  await ui(page.getByText('Proposed, awaiting review.', { exact: false })).toHaveCount(2);
+  await ui(page.getByText('Proposal submitted.', { exact: false })).toHaveCount(2);
   await ui(page.getByRole('alert').filter({ hasText: 'You cannot propose this correction right now.' })).toHaveCount(0);
 
   await fixture.stack.flushKernelRequests();

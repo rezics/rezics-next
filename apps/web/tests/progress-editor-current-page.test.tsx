@@ -414,7 +414,7 @@ test('same-page retries keep uncertain intent, successful saves refresh authorit
     expect(h.field(m.library_progress_amount()).value).toBe('0');
     expect(h.key()).toBe(initial.idempotencyKey);
     expect(histories).toHaveLength(0);
-    await h.submit('record');
+    await h.click(m.library_progress_measures_retry());
     expect(commands[1]!.data).toEqual(intent);
     const recorded = success(initial);
     recorded.session.amount = '0';
@@ -473,17 +473,16 @@ test('correction review keeps a closed draft and recovers a conflict only after 
     await h.submit('record');
     const original = commands[0]!.data;
     await settle(() => commands[0]!.work.resolve({ ok: false, reason: 'conflict' }));
-    await h.click(m.library_progress_confirm_correction());
-    expect(commands[1]!.data).toEqual(original);
-    await settle(() => commands[1]!.work.resolve({ ok: false, reason: 'conflict' }));
+    expect(h.body.queryByRole('button', { name: m.library_progress_confirm_correction() })).toBeNull();
+    expect(h.body.queryByRole('button', { name: m.library_progress_measures_retry() })).toBeNull();
     await h.click(m.library_progress_review_latest());
     await settle(() =>
       histories[0]!.work.resolve({ ...initial, session: { ...initial.session, amount: '25', revision: 10 } }),
     );
     expect(h.field(m.library_progress_amount()).value).toBe('0');
     await h.submit('record');
-    expect(commands[2]!.data).toMatchObject({ amount: '0', revision: 10 });
-    expect(commands[2]!.data.idempotencyKey).not.toBe(original.idempotencyKey);
+    expect(commands[1]!.data).toMatchObject({ amount: '0', revision: 10 });
+    expect(commands[1]!.data.idempotencyKey).not.toBe(original.idempotencyKey);
   } finally {
     await h.close();
   }
@@ -635,7 +634,7 @@ test('Internal navigation offers Stay or confirmed Discard and keeps unresolved 
     expect(pending.path()).toBe('/');
     expect(commands).toHaveLength(1);
     await settle(() => commands[0]!.work.reject(new Error('unknown commit outcome')));
-    await pending.click(m.library_progress_confirm_correction());
+    await pending.click(m.library_progress_measures_retry());
     expect(commands[1]!.data).toEqual(original);
     await settle(() => commands[1]!.work.resolve({ ok: false, reason: 'unavailable' }));
   } finally {
@@ -664,7 +663,7 @@ test('clear confirms an unsupported finished session, retries its exact operands
       clear: true,
     });
     await settle(() => commands[0]!.work.reject(new Error('response lost')));
-    await h.click(m.library_progress_confirm_clear());
+    await h.click(m.library_progress_measures_retry());
     expect(commands[1]!.data).toEqual(original);
     const cleared = success(initial);
     cleared.session.amount = null;
@@ -729,11 +728,56 @@ test('decimal corrections explain invalid operands before review and retain exac
       await settle(() => original.work.resolve({ ok: false, reason: 'unavailable' }));
       expect(h.field(label).closest('fieldset')?.disabled).toBe(true);
       expect(h.field(label).value).toBe('999999999999.123456');
-      await h.submit('record');
+      await h.click(m.library_progress_measures_retry());
       expect(commands[1]!.data).toEqual(original.data);
       await settle(() => commands[1]!.work.resolve({ ok: false, reason: 'unavailable' }));
     } finally {
       await h.close();
     }
+  }
+});
+
+test('a rejected completion needs a successful reread and a fresh confirmation, while a lost reply keeps its command', async () => {
+  const initial = page();
+  const h = await mount(initial);
+  try {
+    const first = await h.start('finish');
+    await settle(() => first.work.resolve({ ok: false, reason: 'conflict' }));
+    expect(h.body.queryByRole('button', { name: m.library_progress_confirm_complete() })).toBeNull();
+    await h.click(m.library_progress_finish_recovery_review());
+    await settle(() => histories[0]!.work.reject(new Error('offline')));
+    await h.click(m.library_progress_finish_recovery_review());
+    await settle(() => histories[1]!.work.resolve({ ...initial, session: { ...initial.session, revision: 9 } }));
+    expect(commands).toHaveLength(1);
+    const next = await h.start('finish');
+    expect(next.data).toMatchObject({ action: 'complete', revision: 9 });
+    expect(next.data.idempotencyKey).not.toBe(first.data.idempotencyKey);
+    await settle(() => next.work.reject(new Error('lost response')));
+    expect(h.body.queryByRole('button', { name: m.library_progress_abandon() })).toBeNull();
+    await h.click(m.library_progress_measures_retry());
+    expect(commands[2]!.data).toEqual(next.data);
+  } finally {
+    await h.close();
+  }
+});
+
+test('a saved add batch leaves the unsent remove draft editable against the new revision', async () => {
+  const initial = page('units', 'add');
+  const h = await mount(initial);
+  try {
+    await h.click(m.library_progress_update());
+    await h.fill(m.library_progress_add_units(), 'part:2');
+    await h.fill(m.library_progress_remove_units(), 'part:9');
+    await h.submit('add');
+    expect(commands[0]!.data).not.toHaveProperty('remove');
+    await settle(() => commands[0]!.work.resolve(success(initial)));
+    await settle(() => histories[0]!.work.resolve({ ...initial, session: { ...initial.session, revision: 8 } }));
+    expect(h.field(m.library_progress_add_units()).value).toBe('');
+    expect(h.field(m.library_progress_remove_units()).value).toBe('part:9');
+    await h.submit('remove');
+    expect(commands[1]!.data).toMatchObject({ revision: 8, remove: ['part:9'] });
+    expect(commands[1]!.data).not.toHaveProperty('add');
+  } finally {
+    await h.close();
   }
 });

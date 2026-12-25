@@ -1,4 +1,5 @@
 import { parseText } from '../../../../packages/search-text/src/index.ts';
+import { parseFilter } from '@rezics/filter';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { problemCode } from './refinement/request';
 import { searchFilterWithScope } from './advanced-scope';
@@ -29,20 +30,40 @@ export async function readSearchPage<Response extends SearchResponsePage, Reques
 
 const bookCatalogueTypes = new Set<string>(BOOK_CATALOGUE_TYPES);
 
-export function isBookCatalogueSearch(params: SearchLoaderDeps): params is SearchLoaderDeps & { type: string } {
-  return (
-    !!params.type &&
-    bookCatalogueTypes.has(params.type) &&
-    !params.condition &&
-    !params.filter &&
-    !params.resourceScope &&
-    !params.ratingPopulation &&
-    !params.geo &&
-    !params.kinds?.length &&
-    !Object.keys(params.facets).length &&
-    !Object.keys(params.ranges ?? {}).length &&
-    params.sort === undefined
-  );
+/** Browse, the family recovery and portable links can all express the same single Type predicate.
+ * Leave conjunctions, exact result kinds and every other restriction to Discovery. */
+export function bookCatalogueSelection(params: SearchLoaderDeps): readonly string[] | undefined {
+  if (
+    params.invalidInput ||
+    params.resourceScope ||
+    params.ratingPopulation ||
+    params.geo ||
+    params.kinds?.length ||
+    params.sort !== undefined ||
+    Object.keys(params.ranges ?? {}).length ||
+    Object.keys(params.facets).some((key) => key !== 'type')
+  )
+    return;
+  const selectors = [params.type, params.facets.type, params.condition, params.filter].filter(Boolean);
+  if (selectors.length !== 1) return;
+  let values: readonly string[] | undefined;
+  if (params.type) values = [params.type];
+  else if (params.facets.type) values = params.facets.type;
+  else if (params.condition && 'type' in params.condition) values = params.condition.type.in;
+  else if (params.filter) {
+    try {
+      const filter = parseFilter(JSON.parse(params.filter));
+      if ('type' in filter) values = filter.type.in;
+    } catch {
+      return;
+    }
+  }
+  if (values?.length && values.every((type) => bookCatalogueTypes.has(type)) && new Set(values).size === values.length)
+    return values;
+}
+
+export function isBookCatalogueSearch(params: SearchLoaderDeps): boolean {
+  return bookCatalogueSelection(params) !== undefined;
 }
 
 /** Native mixed Book cards already supply their released facts for these ordinary refinements. */
@@ -67,16 +88,17 @@ export function isFilteredBookSearch(params: SearchLoaderDeps): boolean {
   );
 }
 
-export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]): SubjectSearchRequest | null {
-  if (!isBookCatalogueSearch(params)) return null;
+export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]) {
+  const types = bookCatalogueSelection(params);
+  if (!types) return null;
   return {
-    filter: { type: { in: [params.type] } },
+    filter: { type: { in: [...types] } },
     languages: params.languages ?? languages,
     descriptions: true,
     limit: 20,
     ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
     ...(params.cursor ? { cursor: params.cursor } : {}),
-  };
+  } satisfies SubjectSearchRequest;
 }
 
 /** Preserve every submitted predicate. Native admission owns unsupported fields and kinds. */
