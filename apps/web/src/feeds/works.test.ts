@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { StaleCursorError } from '../library/reads';
 import type { FeedDefinition, FeedSource } from './model';
+import { readFeedPage } from './read';
+import { address } from './reading';
 import { acceptsWork, readWorkEntries } from './works';
 
 const id = (n: number) => `01934567-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -44,7 +47,7 @@ function link(n: number, type: string, property: string, day?: string) {
     summary: { id: id(n), type, label: { value: 'Volume ' + n } },
   };
 }
-const page = (...links: unknown[]) => ({ links, freshness: { caught_up: true } });
+const page = (...links: unknown[]) => ({ links, next: null, freshness: { caught_up: true } });
 function kernel(read: (url: URL, request: Request) => unknown) {
   return createKernelClient('https://kernel.test', {
     fetch: (async (input, init) => {
@@ -61,9 +64,11 @@ test('an edition and its latest chapter retain different clocks and open the exa
       return page(link(2, 'bf:Instance', edition, '2024-06-03'), link(3, 'bf:Instance', edition, '2024-09'));
     if (url.pathname.endsWith('/hostedCatalogues')) {
       expect(url.searchParams.get('includeLatestChapter')).toBe('1');
+      expect(url.searchParams.get('includeTitle')).toBe('1');
       const subjectId = url.pathname.split('/')[3];
       return {
         subjectId,
+        nextCursor: null,
         items:
           subjectId === id(2)
             ? [
@@ -71,6 +76,8 @@ test('an edition and its latest chapter retain different clocks and open the exa
                   catalogueId: id(4),
                   revisionId: id(5),
                   kind: 'publication',
+                  title: 'The crossing · Japanese edition',
+                  sourceRevisionId: id(10),
                   threadId: null,
                   latestChapter: {
                     title: 'The return',
@@ -94,11 +101,16 @@ test('an edition and its latest chapter retain different clocks and open the exa
       },
     };
   });
-  const entries = await readWorkEntries(client, source, feed, 'ja', signal);
+  const { entries } = await readWorkEntries(client, source, feed, 'ja', signal);
   expect(entries.map(({ event, title, at }) => [event, title, at])).toEqual([
     ['updates', 'The return', publishedAt],
     ['releases', 'Volume 2', '2024-06-03'],
   ]);
+  expect(entries[0]!.chapter).toEqual({
+    language: 'ja',
+    publication: 'The crossing · Japanese edition',
+    book: 'Volume 2',
+  });
   const href = new URL(entries[0]!.href, 'https://web.test');
   expect(href.pathname).toBe(`/ja/books/${id(4)}/read`);
   expect(Object.fromEntries(href.searchParams)).toEqual({
@@ -120,11 +132,13 @@ test('an unavailable edition list keeps a readable chapter associated with the w
     if (url.pathname.endsWith('/hostedCatalogues'))
       return {
         subjectId: source.id,
+        nextCursor: null,
         items: [
           {
             catalogueId: id(4),
             revisionId: id(5),
             kind: 'publication',
+            sourceRevisionId: id(10),
             threadId: id(9),
             latestChapter: {
               title: 'Across the water',
@@ -139,12 +153,90 @@ test('an unavailable edition list keeps a readable chapter associated with the w
     return { subject: { id: source.id, type: source.type, labels: { en: source.title }, statements: {} } };
   });
   let partial = false;
-  const entries = await readWorkEntries(client, source, { ...feed, events: ['updates'] }, 'en', signal, () => {
+  const { entries } = await readWorkEntries(client, source, { ...feed, events: ['updates'] }, 'en', signal, () => {
     partial = true;
   });
   expect(partial).toBe(true);
   expect(entries).toHaveLength(1);
   expect(entries[0]!.href).toContain('bodyPost=' + id(7));
+});
+
+test('a selected book reaches a later edition and its sparse publication page only while both remain selected', async () => {
+  const selected: FeedDefinition = {
+    ...feed,
+    collectionId: id(80),
+    collectionSources: ['books'],
+    events: ['updates'],
+  };
+  let member = true;
+  let linked = true;
+  let interrupted = true;
+  const catalogues: string[] = [];
+  const client = kernel((url) => {
+    const cursor = url.searchParams.get('cursor');
+    if (url.pathname === '/v1/collections/' + selected.collectionId + '/members')
+      return {
+        members: member ? [{ subjectId: source.id, subject: { ...source, label: source.title } }] : [],
+        next: 'other-members',
+      };
+    if (url.pathname === '/v1/subjects/' + source.id)
+      return { subject: { id: source.id, type: source.type, statements: {}, labels: { en: source.title } } };
+    if (url.pathname.endsWith('/links')) {
+      expect(url.searchParams.get('limit')).toBe('2');
+      const row = (n: number) => link(n, 'bf:Instance', edition);
+      if (!cursor) return { ...page(row(2), row(3)), next: 'more-editions' };
+      expect(cursor).toBe('more-editions');
+      return linked ? page(row(4)) : page();
+    }
+    if (!url.pathname.endsWith('/hostedCatalogues')) throw new Error('Unexpected source');
+    const subjectId = url.pathname.split('/')[3]!;
+    catalogues.push(subjectId);
+    if (!cursor) return { subjectId, items: [], nextCursor: subjectId === id(4) ? 'more-books' : null };
+    expect(cursor).toBe('more-books');
+    if (interrupted) return new Response(null, { status: 503 });
+    return {
+      subjectId,
+      items: [
+        {
+          catalogueId: id(10),
+          revisionId: id(11),
+          sourceRevisionId: id(12),
+          threadId: null,
+          kind: 'publication',
+          latestChapter: {
+            title: 'Under the bridge',
+            language: 'zh-Hant',
+            occurrenceId: id(13),
+            releasedAt: publishedAt,
+            body: { documentId: id(14), revisionId: id(15), sha256: 'c'.repeat(64) },
+          },
+        },
+      ],
+      nextCursor: null,
+    };
+  });
+  const reader = { client, publicClient: client, signal, authorization: 'Bearer viewer', locale: 'en' };
+  const first = await readFeedPage(reader, selected, {}, false);
+  expect(catalogues).toEqual([source.id, id(2), id(3)]);
+  const second = await readFeedPage(reader, selected, JSON.parse(address(first.next)!), false);
+  expect(second.entries).toEqual([]);
+  expect(catalogues.slice(3)).toEqual([id(4)]);
+  const retry = () => readFeedPage(reader, selected, JSON.parse(address(second.next)!), false);
+  await expect(retry()).rejects.toThrow('Book updates unavailable');
+  interrupted = false;
+  const result = await retry();
+  expect(result.entries.map(({ title, source }) => [title, source.id, source.via])).toEqual([
+    ['Under the bridge', id(1), ['collection']],
+  ]);
+  expect(result.entries[0]!.href).toContain('subject=' + id(4));
+  expect(result.entries[0]!.href).toContain('bodyLanguage=zh-Hant');
+  expect(result.next).toEqual({ members: 'other-members' });
+  linked = false;
+  await expect(retry()).rejects.toBeInstanceOf(StaleCursorError);
+  linked = true;
+  member = false;
+  await expect(retry()).rejects.toBeInstanceOf(StaleCursorError);
+  expect(catalogues.slice(4)).toEqual([id(4), id(4)]);
 });
 
 test('game updates include replacements and add-ons, excluding original versions and future dates', async () => {
@@ -183,7 +275,7 @@ test('game updates include replacements and add-ons, excluding original versions
       },
     };
   });
-  const entries = await readWorkEntries(client, game, games, 'en', signal);
+  const { entries } = await readWorkEntries(client, game, games, 'en', signal);
   expect(entries.map(({ event, href }) => [event, href])).toEqual([
     ['updates', `/en/subjects/${id(3)}/update`],
     ['updates', `/en/subjects/${id(5)}/expansion`],
@@ -219,7 +311,7 @@ test('an author can publish a Hosted book and separately have a current catalogu
       },
     };
   });
-  const result = await readWorkEntries(
+  const { entries: result } = await readWorkEntries(
     client,
     author,
     { ...feed, sources: ['authors'], events: ['releases'] },
@@ -287,7 +379,7 @@ test('studio credits combine with book authorship independently of the same orga
       };
     throw new Error('Unrelated credit');
   });
-  const games = await readWorkEntries(
+  const { entries: games } = await readWorkEntries(
     client,
     { ...studio, accountId: id(10) },
     { ...feed, sources: ['studios'] },
@@ -300,7 +392,18 @@ test('studio credits combine with book authorship independently of the same orga
     ['releases', 'North quay'],
   ]);
   expect(reads.filter((target) => target === id(2))).toHaveLength(1);
-  const both = await readWorkEntries(client, studio, { ...feed, sources: ['authors', 'studios'] }, 'en', signal);
-  expect(both.map((row) => row.credits)).toEqual([['developer'], ['publisher'], ['publisher', 'developer'], ['author']]);
+  const { entries: both } = await readWorkEntries(
+    client,
+    studio,
+    { ...feed, sources: ['authors', 'studios'] },
+    'en',
+    signal,
+  );
+  expect(both.map((row) => row.credits)).toEqual([
+    ['developer'],
+    ['publisher'],
+    ['publisher', 'developer'],
+    ['author'],
+  ]);
   expect(both.map((row) => row.title)).toEqual(['New crossing', 'Switch edition', 'North quay', 'Field notes']);
 });

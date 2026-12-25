@@ -5,8 +5,9 @@ import { gameTypes } from '../features/catalogue/game-profile';
 import { selectedStatements } from '../features/catalogue/release-fidelity/model';
 import { admitWorkReleaseCards, editionProperty } from '../features/catalogue/work-release-cards';
 import { spoilerLevel } from '../features/pages/shared';
+import { StaleCursorError } from '../library/reads';
 import { subjectHref } from '../subject/subject-href';
-import type { FeedDefinition, FeedEntry, FeedSource } from './model';
+import type { BookPosition, FeedDefinition, FeedEntry, FeedSource } from './model';
 import { authorPublications, chapterUpdates } from './works-hosted';
 
 type Subject = SubjectRead['subject'];
@@ -104,11 +105,15 @@ export async function readWorkEntries(
   locale: string,
   signal: AbortSignal,
   onPartial?: () => void,
-): Promise<FeedEntry[]> {
+  position?: BookPosition,
+): Promise<{ entries: FeedEntry[]; next: BookPosition | null }> {
   signal.throwIfAborted();
   const selection = workSelection(source, feed);
-  if (!selection) return [];
+  if (position && (position.source !== source.id || selection?.kind !== 'books' || !feed.events.includes('updates')))
+    throw new StaleCursorError();
+  if (!selection) return { entries: [], next: null };
   const { id } = source;
+  let next: BookPosition | null = null;
   const fetch = { cache: 'no-store', credentials: 'omit', redirect: 'manual', signal } as const;
   const entries = new Map<string, FeedEntry>();
 
@@ -117,7 +122,8 @@ export async function readWorkEntries(
       return await request;
     } catch (error) {
       signal.throwIfAborted();
-      if (!onPartial) throw error;
+      // A failed continuation must retry the same publication page, without skipping a sibling.
+      if (position || !onPartial || error instanceof StaleCursorError) throw error;
       onPartial();
       return fallback;
     }
@@ -148,24 +154,29 @@ export async function readWorkEntries(
 
   async function current(id: string, type: string | undefined) {
     const result = await client.subjects({ id }).get({ query: { language: locale }, fetch });
+    if (position && [401, 410].includes(result.status)) throw new StaleCursorError();
     if (result.status === 403 || result.status === 404 || result.status === 308) return;
     if (result.status !== 200 || !result.data) throw new Error('Publication unavailable');
     const { subject } = result.data;
     if (subject.id === id && (!type || subject.type === type)) return result.data;
   }
 
-  async function associated(property: string, type?: string): Promise<Publication[]> {
+  async function associated(property: string, type?: string, limit = linkLimit, cursor?: string | null) {
     const result = await client.subjects({ id }).links.get({
-      query: { property, language: locale, limit: linkLimit, ...(type ? { type } : {}) },
+      query: { property, language: locale, limit, ...(type ? { type } : {}), ...(cursor ? { cursor } : {}) },
       fetch,
     });
-    if (result.status === 403 || result.status === 404 || result.status === 308) return [];
+    if (position && [308, 400, 401, 403, 404, 410].includes(result.status)) throw new StaleCursorError();
+    if (result.status === 403 || result.status === 404 || result.status === 308) return { rows: [], next: null };
     if (result.status !== 200 || !result.data || !result.data.freshness.caught_up)
       throw new Error('Publication links unavailable');
-    const { links, workReleaseCards } = result.data;
+    const { links, workReleaseCards, next } = result.data;
+    if (links.length > limit || (next !== null && (!next || next.length > 8192)) || (result.data.partial && !next))
+      throw new Error('Invalid publication page');
+    if (cursor && cursor === next) throw new StaleCursorError();
     const cards = workReleaseCards && admitWorkReleaseCards(workReleaseCards, links, id);
     const linked = new Map<string, Publication>();
-    for (const row of links.slice(0, linkLimit)) {
+    for (const row of links) {
       const { assertion, summary } = row;
       if (
         !summary ||
@@ -194,11 +205,14 @@ export async function readWorkEntries(
         day: field?.state === 'available' ? publicationDay(field.statements) : row.date,
       });
     }
-    return [...linked.values()].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''));
+    return { rows: [...linked.values()].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? '')), next };
   }
 
   function links(property: string, type?: string) {
-    return optional(associated(property, type), []);
+    return optional(
+      associated(property, type).then((page) => page.rows),
+      [],
+    );
   }
 
   async function details(rows: Publication[], limit: number, property: string) {
@@ -252,16 +266,28 @@ export async function readWorkEntries(
     for (const entry of hosted) entries.set(entry.id, { ...entry, credits: ['author'] });
   } else {
     const subject = (await current(id, source.type))?.subject;
-    if (!subject) return [];
-    record(publication(subject, locale), gameUpdate(subject));
+    if (!subject) {
+      if (position) throw new StaleCursorError();
+      return { entries: [], next: null };
+    }
+    if (!position) record(publication(subject, locale), gameUpdate(subject));
     if (selection.kind === 'books') {
-      const series = subject.type === 'schema:BookSeries';
-      const children = series
-        ? await links('wdt:P179', 'schema:Book')
-        : subject.type === 'bf:Instance'
-          ? []
-          : await links(editionProperty, 'bf:Instance');
-      if (feed.events.includes('releases')) {
+      const series = subject.type === 'schema:BookSeries' || source.types?.includes('schema:BookSeries');
+      const instance = subject.type === 'bf:Instance' || source.types?.includes('bf:Instance');
+      const updates = feed.events.includes('updates');
+      const outstanding = position?.catalogues ?? [];
+      const limit = updates ? 2 : linkLimit;
+      if (instance && position?.links) throw new StaleCursorError();
+      const window = instance
+        ? { rows: [], next: null }
+        : await optional(
+            series
+              ? associated('wdt:P179', 'schema:Book', limit, position?.links)
+              : associated(editionProperty, 'bf:Instance', limit, position?.links),
+            { rows: [], next: null },
+          );
+      const children = window.rows;
+      if (!outstanding.length && feed.events.includes('releases')) {
         for (const row of children) record(row);
         if (series)
           for (const member of await details(
@@ -271,12 +297,28 @@ export async function readWorkEntries(
           ))
             record(publication(member, locale));
       }
-      if (feed.events.includes('updates')) {
-        const ids = [id, ...children.slice(0, 2).map((row) => row.id)];
+      if (updates) {
+        // Drain only unfinished publication pages before advancing the direct membership window.
+        // Re-admit every subject from the current link read, never from a supplied continuation.
+        const targets = position?.links ? children : [source, ...children];
+        const pending = new Map(outstanding.map((item) => [item.subject, item.cursor]));
+        const selected = outstanding.length ? targets.filter((target) => pending.has(target.id)) : targets;
+        if (outstanding.length && selected.length !== outstanding.length) throw new StaleCursorError();
         const chapters = await Promise.all(
-          ids.map((target) => optional(chapterUpdates(client, target, locale, signal), [])),
+          selected.map((target) =>
+            optional(chapterUpdates(client, target, locale, signal, pending.get(target.id)), {
+              entries: [],
+              next: null,
+            }),
+          ),
         );
-        for (const entry of chapters.flat()) if (!entries.has(entry.id)) entries.set(entry.id, entry);
+        const catalogues: BookPosition['catalogues'] = [];
+        for (const [index, page] of chapters.entries()) {
+          for (const entry of page.entries) if (!entries.has(entry.id)) entries.set(entry.id, entry);
+          if (page.next) catalogues.push({ subject: selected[index]!.id, cursor: page.next });
+        }
+        if (catalogues.length || window.next)
+          next = { source: id, links: catalogues.length ? (position?.links ?? null) : window.next, catalogues };
       }
     } else {
       const property = subject.type === gameRelease ? replaces : editionProperty;
@@ -293,7 +335,10 @@ export async function readWorkEntries(
       for (const version of pages.flat()) record(publication(version, locale), gameUpdate(version));
     }
   }
-  return [...entries.values()].sort(
-    (left, right) => Date.parse(right.at) - Date.parse(left.at) || left.id.localeCompare(right.id),
-  );
+  return {
+    entries: [...entries.values()].sort(
+      (left, right) => Date.parse(right.at) - Date.parse(left.at) || left.id.localeCompare(right.id),
+    ),
+    next,
+  };
 }

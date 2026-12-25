@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { bodySearch, hostedBookHref, hostedBookVisitSchema } from '../books/reader/address';
 import { hostedBodySchema, hostedId } from '../books/reader/native-api';
+import { StaleCursorError } from '../library/reads';
 import type { Locale } from '../paraglide/runtime.js';
 import { readAuthorReleases } from '../syndication/author-releases.server';
 import type { FeedEntry } from './model';
@@ -17,20 +18,26 @@ const chapter = v.strictObject({
 /** Keep the occurrence's first release time while opening its current exact revision. */
 export async function chapterUpdates(
   client: KernelClient,
-  id: string,
+  book: { id: string; title: string },
   locale: string,
   signal: AbortSignal,
-): Promise<FeedEntry[]> {
-  const query = { limit: '2', includeLatestChapter: '1' } as const;
+  cursor?: string,
+) {
+  const { id } = book;
+  const query = { limit: '2', includeTitle: '1', includeLatestChapter: '1', ...(cursor ? { cursor } : {}) } as const;
   const result = await client.subjects({ id }).hostedCatalogues.get({
     query,
     fetch: { cache: 'no-store', credentials: 'omit', redirect: 'manual', signal },
   });
-  if (result.status === 403 || result.status === 404) return [];
+  if (cursor && [400, 401, 403, 404, 410, 412].includes(result.status)) throw new StaleCursorError();
+  if (result.status === 403 || result.status === 404) return { entries: [], next: null };
   if (result.status !== 200 || !result.data || result.data.subjectId !== id || result.data.items.length > 2)
     throw new Error('Book updates unavailable');
-  return result.data.items.flatMap((item): FeedEntry[] => {
-    if (item.kind !== 'publication' || !('latestChapter' in item)) return [];
+  const { items, nextCursor } = result.data;
+  if (nextCursor !== null && (!nextCursor || nextCursor.length > 4096)) throw new Error('Invalid catalogue cursor');
+  if (cursor && nextCursor === cursor) throw new StaleCursorError();
+  const entries = items.flatMap((item): FeedEntry[] => {
+    if (item.kind !== 'publication' || !item.sourceRevisionId || !item.latestChapter) return [];
     const { body, title, releasedAt, occurrenceId, language } = v.parse(chapter, item.latestChapter);
     if (!title.trim() || !(Date.parse(releasedAt) <= Date.now())) return [];
     const visit = v.parse(hostedBookVisitSchema, {
@@ -50,11 +57,13 @@ export async function chapterUpdates(
         id: `chapter:${visit.catalogueId}:${occurrenceId}`,
         event: 'updates',
         title,
+        chapter: { language, publication: item.title?.trim() ?? '', book: book.title },
         href: hostedBookHref(visit.catalogueId, visit.locale, visit.search),
         at: releasedAt,
       },
     ];
   });
+  return { entries, next: nextCursor };
 }
 
 export async function authorPublications(

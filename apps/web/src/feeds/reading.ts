@@ -16,8 +16,8 @@ export function firstPosition(): Position {
 // These keys never enter URLs or history. A null population must stay exhausted on a revisit.
 export function address(frontier: Frontier | null) {
   if (!frontier || !Object.values(frontier).some(Boolean)) return;
-  const { follows, organizations, members } = frontier;
-  return JSON.stringify({ follows, organizations, members });
+  const { follows, organizations, members, books } = frontier;
+  return JSON.stringify({ follows, organizations, members, books });
 }
 
 export function targetPosition(from: Position, cursor: string | undefined, move: PageMove): Position {

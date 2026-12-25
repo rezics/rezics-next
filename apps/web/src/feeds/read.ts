@@ -5,7 +5,15 @@ import { followListQuery, getFollowList, type FollowListKind } from '../library/
 import { libraryListQuery, readLibraryResult, StaleCursorError, type LibraryLabel } from '../library/reads';
 import { m } from '../paraglide/messages.js';
 import { accountHref, subjectHref } from '../subject/subject-href';
-import { mergePages, scopedFeed, type FeedDefinition, type FeedPage, type FeedSource, type Frontier } from './model';
+import {
+  mergePages,
+  scopedFeed,
+  type BookPosition,
+  type FeedDefinition,
+  type FeedPage,
+  type FeedSource,
+  type Frontier,
+} from './model';
 import { acceptsSocial, readSocialEntries } from './social';
 import { acceptsWork, readWorkEntries } from './works';
 
@@ -26,6 +34,7 @@ function checkAccess(status: number) {
 }
 
 type Page = { sources: FeedSource[]; next: string | null };
+type Population = Exclude<keyof Frontier, 'books'>;
 const label = (value?: LibraryLabel) => (typeof value === 'string' ? value : value?.value)?.trim();
 
 function fromSubject(
@@ -53,6 +62,7 @@ async function followed(
   const result = await getFollowList(client, authorization, followListQuery(cursor, size, kind), signal);
   checkAccess(result.status);
   const page = readLibraryResult(result);
+  if (page.follows.length > size) throw new Error('Invalid Follow page');
   const sources: FeedSource[] = [];
   for (const edge of page.follows) {
     const { target, targetType, targetId: id, destination } = edge;
@@ -71,7 +81,7 @@ async function followed(
     }
     if (!('type' in target)) continue;
     if (targetType === 'subject') {
-      sources.push(fromSubject(target, locale));
+      if (target.id === id) sources.push(fromSubject(target, locale));
       continue;
     }
     if (target.id !== id || !('label' in target)) continue;
@@ -94,8 +104,11 @@ async function members(reader: Reader, collectionId: string, cursor: string | un
   checkAccess(result.status);
   const page = readLibraryResult(result);
   if (!('members' in page)) throw new Error('Collection preparing');
+  if (page.members.length > size) throw new Error('Invalid Collection page');
   return {
-    sources: page.members.flatMap(({ subject }) => (subject ? [fromSubject(subject, locale)] : [])),
+    sources: page.members.flatMap(({ subject, subjectId }) =>
+      subject && subject.id === subjectId ? [fromSubject(subject, locale)] : [],
+    ),
     next: page.next,
   };
 }
@@ -149,12 +162,16 @@ export async function readFeedPage(
   const selected = scopedFeed(feed, true);
   // A null frontier stays exhausted while the other populations keep advancing.
   const next: Frontier = {};
-  function exhausted(key: keyof Frontier) {
+  function exhausted(key: Population) {
     if (cursor[key] !== null) return false;
     next[key] = null;
     return true;
   }
-  const pages: { key: keyof Frontier; feed: FeedDefinition; read: Promise<Page> }[] = [];
+  const pages: { key: Population; feed: FeedDefinition; read: Promise<Page> }[] = [];
+  // A feed can take books from exactly one population. Other populations keep their own position.
+  const books = selected?.sources.includes('books') ? 'members' : 'follows';
+  if (cursor.books && (preview || !feed.sources.includes('books') || cursor[books] === null))
+    throw new StaleCursorError();
   const size = preview ? 12 : feed.events.some((event) => event === 'updates' || event === 'releases') ? 4 : 8;
   if (following) {
     // Keep the two native account cursors independent. Neither account kind can starve the other.
@@ -200,7 +217,7 @@ export async function readFeedPage(
   const onPartial = () => {
     page.partial = true;
   };
-  const work: Array<{ source: FeedSource; rule: FeedDefinition }> = [];
+  const work: Array<{ source: FeedSource; rule: FeedDefinition; position?: BookPosition }> = [];
   for (const [index, result] of results.entries()) {
     const { key, feed: rule } = pages[index]!;
     if (result.status === 'rejected') {
@@ -210,35 +227,49 @@ export async function readFeedPage(
     }
     next[key] = result.value.next;
     const unique = new Map(result.value.sources.map((source) => [source.kind + ':' + source.id, source]));
+    const pending = key === books ? cursor.books : undefined;
+    if (pending && pending.some(({ source }) => !unique.has('subject:' + source))) throw new StaleCursorError();
     for (const source of unique.values()) {
-      work.push({ source: { ...source, via: [key === 'members' ? 'collection' : 'following'] }, rule });
+      const position = pending?.find((item) => source.kind === 'subject' && source.id === item.source);
+      if (pending && !position) continue;
+      work.push({
+        source: { ...source, via: [key === 'members' ? 'collection' : 'following'] },
+        rule,
+        ...(position ? { position } : {}),
+      });
     }
   }
+  if (cursor.books && page.partial) throw new Error('Feed sources unavailable');
   for (let index = 0; index < work.length; index += 2) {
     signal.throwIfAborted();
     const rows = await Promise.all(
-      work.slice(index, index + 2).map(async ({ source, rule }) => {
+      work.slice(index, index + 2).map(async ({ source, rule, position }) => {
         let current = source;
         try {
-          current = await resolveChannel(reader, source, rule);
+          if (!position) current = await resolveChannel(reader, source, rule);
         } catch {
           signal.throwIfAborted();
           page.partial = true;
         }
-        const social = acceptsSocial(current, rule);
+        const social = !position && acceptsSocial(current, rule);
         const works = acceptsWork(current, rule);
+        if (position && !works) throw new StaleCursorError();
         if (!social && !works) return;
-        const reads = preview
-          ? []
-          : [
-              ...(social ? [readSocialEntries(client, current, rule, locale, signal, onPartial)] : []),
-              ...(works ? [readWorkEntries(publicClient, current, rule, locale, signal, onPartial)] : []),
-            ];
+        const reads: ReturnType<typeof readWorkEntries>[] = [];
+        if (!preview && social)
+          reads.push(
+            readSocialEntries(client, current, rule, locale, signal, onPartial).then((entries) => ({
+              entries,
+              next: null,
+            })),
+          );
+        if (!preview && works)
+          reads.push(readWorkEntries(publicClient, current, rule, locale, signal, onPartial, position));
         const roles = rule.sources.filter((kind) => {
           const single = { ...rule, sources: [kind] };
           return acceptsSocial(current, single) || acceptsWork(current, single);
         });
-        return { current, roles, results: await Promise.allSettled(reads) };
+        return { current, roles, position, results: await Promise.allSettled(reads) };
       }),
     );
     for (const row of rows) {
@@ -246,10 +277,12 @@ export async function readFeedPage(
       page.sources.push({ ...row.current, roles: row.roles });
       for (const result of row.results) {
         if (result.status === 'rejected') {
+          if (row.position || result.reason instanceof StaleCursorError) throw result.reason;
           page.partial = true;
           continue;
         }
-        for (const { credits, ...entry } of result.value) {
+        if (result.value.next) (next.books ??= []).push(result.value.next);
+        for (const { credits, ...entry } of result.value.entries) {
           // Channel reads check the actual author ID. Discussion subjects and Realms are context only.
           const roles = entry.event === 'posts' || entry.event === 'replies' ? ['author' as const] : credits;
           const source = roles ? { ...row.current, credits: roles } : row.current;
@@ -259,5 +292,11 @@ export async function readFeedPage(
     }
   }
   signal.throwIfAborted();
+  if (next.books) {
+    // Hold the original Follow or Collection page until all of its books finish.
+    const held = cursor[books];
+    if (held) next[books] = held;
+    else delete next[books];
+  }
   return { ...mergePages([page]), next: Object.values(next).some(Boolean) ? next : null };
 }

@@ -223,6 +223,7 @@ function prepareFeeds(saved = false, busy = false) {
                 ]
               : [],
             freshness: { caught_up: true },
+            next: null,
           });
         }
         if (route === '/v1/subjects/' + work.id)
@@ -251,7 +252,7 @@ function prepareFeeds(saved = false, busy = false) {
             },
           });
         if (route === '/v1/subjects/' + work.id + '/hostedCatalogues')
-          return Response.json({ subjectId: work.id, items: [] });
+          return Response.json({ subjectId: work.id, items: [], nextCursor: null });
       }
       if (route === '/v1/subjects/' + author.id + '/links')
         return Response.json({
@@ -265,6 +266,7 @@ function prepareFeeds(saved = false, busy = false) {
             },
           ],
           freshness: { caught_up: true },
+          next: null,
         });
     }
     return previous(input, init);
