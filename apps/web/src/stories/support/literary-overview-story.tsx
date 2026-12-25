@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react';
 import { book, bookEditions, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
 import { prepareTideArchive } from '../../kernel/fake/book-catalogue-stress';
-import { prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
+import { prepareBookVisit } from './book-showcase-story';
+import type { BookScenario } from '../../kernel/fake/book-showcase';
 import accounts from '../../kernel/recorded/accounts.json';
 import { subjectViewHref } from '../../subject/subject-href';
 import { SubjectPage, subjectBody, type SubjectPageData } from '../../features/pages/subject';
@@ -80,13 +81,13 @@ export function LiteraryVisit({
 }) {
   const locale = getLocale();
   const prepareFixture = useCallback(() => {
-    const endVisit = prepareBookShowcase(state);
+    const endVisit = prepareBookVisit(state, !visitor);
     const endPublication = subject === 'series' ? prepareTideArchive() : undefined;
     return () => {
       endPublication?.();
       endVisit();
     };
-  }, [state, subject]);
+  }, [state, subject, visitor]);
   const selected = new URLSearchParams(window.location.search).get('edition');
   const edition = bookEditions.find((item) => item.id === selected?.split('/')[3]);
   const id = subject === 'series' ? bookSeries.id : subject === 'edition' ? (edition ?? bookEditions[2]!).id : book.id;
