@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ChevronDown } from 'lucide-react';
+import { AtSign, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedNotice } from './inbox-decode';
@@ -92,6 +92,13 @@ export function renderInboxCatchUp(
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-x-2">
                 <bdi className="min-w-0 text-base font-semibold leading-snug">{title}</bdi>
+                {unread.some((notice) => notice.kind === 'mention') ? (
+                  <AtSign
+                    role="img"
+                    aria-label={m.inbox_kind_mention()}
+                    className="size-4 shrink-0 self-start mt-0.5 text-foreground"
+                  />
+                ) : null}
                 {unread.length ? (
                   <span
                     aria-hidden="true"

@@ -55,8 +55,7 @@ Inbox list rows and notice details share the actor visual and use UTC for the ex
 compact relative time and full accessible event time. Show the kind when it adds information to the actor and
 summary. For a generic reply, mention or watch event, lead with the admitted discussion title and
 pair the localized event with the actor. Keep specific owner summaries as headings. Place unread dots and
-group counts with the title. Use the first unread actor and summary for a collapsed conversation, falling
-back to the first member when all are read. A named system source needs no missing-account warning. Keep withheld identities anonymous.
+group counts with the title. A named system source needs no missing-account warning. Keep withheld identities anonymous.
 Notice Details, Back to Inbox and the admitted destination
 use keyboard-reachable links with 44 px targets.
 List and detail acknowledgement share the same 44 px control, reading, pending and retry labels, and announced wait.
@@ -85,7 +84,9 @@ owner-admitted displayed boundary may mark notices read. Unread continuation doe
 
 Inbox groups replies, mentions and thread-watch notices when their admitted destinations match the same exact
 thread on the current page. Each expandable group shows its loaded unread count. A collapsed group previews
-the first unread member in native order, falling back to the first member when all are read. Expanding replaces
+the first unread actor and summary in native order, falling back to the first member when all are read.
+Use the Mention filter icon beside the total when any loaded group member has an unread mention.
+Do not attribute that mention to the preview actor or reorder the group. Expanding replaces
 the preview with the individual rows without another read. Each link retains its full accessible context.
 A row omits the visible context only when the group title or the row summary already says it. Board names
 and distinct thread titles remain visible. The original notice destinations

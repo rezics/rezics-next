@@ -18,7 +18,7 @@ import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowDown, ChevronDown, Settings2 } from 'lucide-react';
+import { ArrowDown, AtSign, ChevronDown, Settings2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
@@ -1790,6 +1790,7 @@ export function ViewerInboxPage({
                     className={choiceToggleClass}
                     onPressedChange={(pressed) => chooseFilters(appliedSelection, pressed ? 'mention' : undefined)}
                   >
+                    <AtSign aria-hidden="true" />
                     {m.inbox_kind_mention()}
                   </Toggle>
                 </div>
