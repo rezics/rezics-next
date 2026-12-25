@@ -26,6 +26,7 @@ export default {
 };
 
 export const ManageSharing = { args: { scenario: 'grants' } };
+export const InterruptedRefresh = { args: { scenario: 'readback' } };
 export const ExpiredAtConfirmation = { args: { scenario: 'stale' } };
 export const NoApprovals = { args: { scenario: 'empty' } };
 export const ConnectedApp = {

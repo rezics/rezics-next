@@ -6,7 +6,7 @@ import type { InventoryPage } from '../../../security-inventory';
 import { initial } from '../security/fixtures';
 import { AuthStory, storyAccount } from '../../support/auth-story';
 
-export type SharingScenario = 'grants' | 'empty' | 'stale' | 'sameName' | 'connected';
+export type SharingScenario = 'readback' | 'grants' | 'empty' | 'stale' | 'sameName' | 'connected';
 
 const bookClubs = ['app-322d80a7-e56a-4090-a028-f9376eb1983f', 'app-b927cca5-d169-4d8d-b421-e797e6d44c1c'] as const;
 
@@ -43,7 +43,12 @@ export function exampleTransport(scenario: SharingScenario): SharingTransport {
       name: 'IndependentBookshopAndLibraryMapForTheInternationalAssociationOfBookCollectors',
     }));
   }
+  let failRead = false;
   return async (request) => {
+    if (failRead && request.action !== 'revoke') {
+      failRead = false;
+      return { ok: false, status: 503, body: null, retryAfter: null };
+    }
     if (request.action === 'list') return { ok: true, body: { account_id, grants, next: null } };
     const { client_id } = request;
     const grant = grants.find((row) => row.client_id === client_id);
@@ -55,9 +60,10 @@ export function exampleTransport(scenario: SharingScenario): SharingTransport {
       grants = [];
       return { ok: false, status: 409, body: null, retryAfter: null };
     }
+    failRead = scenario === 'readback';
     grants = grants.flatMap((grant) => {
       if (grant.client_id !== client_id) return [grant];
-      return retain.length ? [{ ...grant, claims: retain, revision: 'e11e8935-f40e-4057-846d-923b7dc7832f' }] : [];
+      return retain.length ? [{ ...grant, claims: retain, revision: crypto.randomUUID() }] : [];
     });
     return { ok: true, body: { account_id, client_id, revision, claims: retain } };
   };
