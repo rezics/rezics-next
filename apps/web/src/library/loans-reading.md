@@ -44,6 +44,12 @@ Keep every disclosed work label and the bounded list facts with the paired copy 
 be available even when the relationship to the work is unsupported. They cannot establish which of two
 physical copies of that edition was lent.
 
+For the private Loans list with available work context, read at most one ordinary inventory window with
+the same owner credential. Match the copy ID and revision before carrying its subject, location and note.
+Keep the native loan order. A miss or inventory outage leaves the loan usable. Never advance the inventory
+cursor or infer absence from that window. The shorter ID in the disclosure is a cue only. Opening it reveals
+both full references. A missing work keeps the full references visible.
+
 Opening review in Open or History, or visiting an exact loan, can inspect one holding with the existing
 `copy.get` permission. The inventory itself never starts per-row lookups. Accept only a matching viewer,
 visit, copy ID and revision. A Copy panel reuses its already admitted holding. Withheld, missing, deleted

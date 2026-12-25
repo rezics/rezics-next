@@ -180,8 +180,13 @@ export function LoanControls({
         >
           {m.library_loans_receipt()}
         </p>
-        {loan && loan.id === state.result.loan.id && loan.copyId === state.result.loan.copyId ? holding : null}
-        <LoanReferences id={`${id}-receipt-ids`} loan={state.result.loan} />
+        {item && item.loan.id === state.result.loan.id && item.loan.copyId === state.result.loan.copyId ? (
+          <LoanIdentity item={item} confirmation receiptId={`${id}-receipt-ids`}>
+            {holding}
+          </LoanIdentity>
+        ) : (
+          <LoanReferences id={`${id}-receipt-ids`} loan={state.result.loan} />
+        )}
         <LoanFacts loan={state.result.loan} today={state.result.boundary.today} />
         {loan?.dueOn && <p className="text-sm">{m.library_loans_calendar_update()}</p>}
         <p className="text-sm text-muted-foreground">{exactRefresh?.receiptHelp ?? m.library_loans_read_distinct()}</p>

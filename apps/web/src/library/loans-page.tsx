@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
@@ -193,11 +194,17 @@ export function LoansPage({
           </Link>
         </nav>
         {page.inventoryState !== 'forbidden' && !emptyList ? (
-          <LoanFilterForm
-            key={JSON.stringify(firstSearch)}
-            address={address}
-            isCurrent={() => originating.isCurrent('copy.list')}
-          />
+          <NativeDisclosure
+            label={m.library_shelf_filters()}
+            open={!!(address.direction || address.dueThrough)}
+            className="text-sm"
+          >
+            <LoanFilterForm
+              key={JSON.stringify(firstSearch)}
+              address={address}
+              isCurrent={() => originating.isCurrent('copy.list')}
+            />
+          </NativeDisclosure>
         ) : null}
       </Exposure>
       <h2
@@ -229,8 +236,8 @@ export function LoansPage({
       {!page.inventoryState && page.items.length ? (
         <ul role="list" className="m-0 min-w-0 list-none divide-y divide-border border-y border-border p-0">
           {page.items.map((item, index) => (
-            <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-5">
-              <div className="grid min-w-0 items-start gap-3 @min-[44rem]/loans:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_10rem] @min-[44rem]/loans:gap-5">
+            <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-4">
+              <div className="grid min-w-0 items-start gap-1 @min-[44rem]/loans:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_9rem] @min-[44rem]/loans:gap-5">
                 <LoanIdentity item={item} id={`${listId}-identity-${index}`} />
                 <div className="min-w-0 group-has-[section:not([hidden])>[data-slot=loan-receipt]]/loan:hidden">
                   <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
