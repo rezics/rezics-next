@@ -11,6 +11,7 @@
   },
   "pages": [
     {
+      "id": "e99d6d2c-4099-4c7c-9cba-23375baa2983",
       "route": "",
       "document": {
         "root": {
@@ -96,6 +97,7 @@
       }
     },
     {
+      "id": "94c8e066-d942-4643-a3b6-15ca384b422a",
       "route": "add-ons",
       "document": {
         "root": {
@@ -162,6 +164,7 @@
       }
     },
     {
+      "id": "cd2d52e4-1883-4743-a6fd-cfbb2eb30f29",
       "route": "releases",
       "document": {
         "root": {

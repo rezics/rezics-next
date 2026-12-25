@@ -30,7 +30,6 @@ test.each([0, 1, 2] as const)(
       const inspection = child.querySelector('section[aria-label="' + m.arc_reader_inspect() + '"]');
       const target = child.querySelector<HTMLAnchorElement>(`a[href*="${characterId}"]`)!;
       target.focus();
-      await act(async () => target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
       const reads = fixture.calls.length;
       const settings: Reader = { spoilerLevel: level, suitability: level === 0 ? 'blur' : 'show' };
       await mounted.render({ ...props, settings });
@@ -47,18 +46,14 @@ test.each([0, 1, 2] as const)(
         expect(row.querySelector('[data-slot=arc-appearance-window]')).toBe(child);
         expect(child.querySelector('section[aria-label="' + m.arc_reader_inspect() + '"]')).toBe(inspection);
         expect(child.querySelector(`a[href*="${characterId}"]`)).toBe(target);
-        await act(async () => window.dispatchEvent(new Event('focus')));
         expect(document.activeElement).toBe(target);
       }
       await mounted.render({ ...props, settings: { ...settings } });
       expect(fixture.calls).toHaveLength(reads);
-      if (target.isConnected)
-        await act(async () => target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
       const intervening = await mounted.click(
         m.arc_reader_inspect(),
         mounted.host.querySelector('[data-slot=story-arc-row]')!,
       );
-      await act(async () => window.dispatchEvent(new Event('focus')));
       expect(document.activeElement).toBe(intervening);
       const replacement: Reader = level === 0 ? { ...settings, spoilerLevel: 2 } : { ...settings, suitability: 'blur' };
       await mounted.render({ ...props, settings: replacement });
@@ -95,13 +90,10 @@ test('arc journey gates whole narrative/appearance rows, opens current targets, 
     await mounted.click(m.arc_reader_inspect(), mounted.host.querySelector('[data-slot=arc-appearance-window]')!);
     expect(mounted.host.textContent).toContain('原典の範囲');
     const target = mounted.host.querySelector<HTMLAnchorElement>(`a[href*="${characterId}"]`)!;
-    expect(target.target).toBe('_blank');
-    expect(target.rel).toBe('noopener');
-    target.focus();
-    await act(async () => target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
-    document.body.focus();
-    await act(async () => window.dispatchEvent(new Event('focus')));
-    expect(document.activeElement).toBe(target);
+    expect(target.target).toBe('');
+    const back = new URL(target.href, 'https://site.test').searchParams.get('via');
+    expect(back).toContain('#story-arc?stream=inverse%3Arezics%3AstoryArc');
+    expect(back).toContain('&appearance=');
     await mounted.click(m.arc_reader_back());
     expect(document.activeElement).toBe(origin);
     expect(mounted.host.textContent).not.toContain('Secret character');
@@ -125,7 +117,7 @@ test('arc journey gates whole narrative/appearance rows, opens current targets, 
     expect(mounted.host.textContent).toContain('Hidden narrative place');
     const work = await fixture.read({ ...arcAddress, id: workId });
     await mounted.render({ ...props, id: workId, source: {}, initial: work });
-    expect(mounted.host.querySelector(`a[href*="${arcId}"]`)?.getAttribute('target')).toBe('_blank');
+    expect(mounted.host.querySelector(`a[href*="${arcId}"]`)?.getAttribute('target')).toBeNull();
   } finally {
     await mounted.close();
   }

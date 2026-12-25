@@ -45,8 +45,10 @@ The arc overview leads with Works in this arc. A member work leads back through 
 use their released labels. Pair the title with a range only for a single unambiguous text value at each end.
 An open, repeated or unknown endpoint keeps the original separate facts. Positions follow the supplied data.
 Never reinterpret a part as an available chapter or a route to the reader. The destination work owns reading
-and Contents. Public links open in a new tab so the originating work or arc keeps the exact mounted page and
-reveals. Keyboard return restores the surviving link or the reader heading.
+and Contents. Public links carry a validated same-tab return to the native stream, cursor and assertion.
+A character link also identifies its member work assertion and filtered appearance window. Return reads that
+window again, restores focus only for a still-disclosed row and otherwise leaves the heading available.
+The catalogue reader lists ordered direct arc parts separately from work memberships and P518 filters.
 
 Characters opens only the appearances filtered to this work and this arc. Connection details opens the holder,
 direction, remaining qualifiers and grouped references separately. Each action closes the other panel. Close
@@ -95,7 +97,7 @@ plus object overhead); no prior row bodies, source objects or reveal consent are
 input; normalized JS objects and transport overhead add to these serialized bounds. Projection and rendering
 are O(admitted bytes + rows), independent of total arc size.
 
-The routed Manga visit follows The Observatory Line to an exact volume and character in separate tabs.
+The routed Manga visit follows The Observatory Line to an exact volume or character and back in the same tab.
 Recovery stories split those volumes into two native-shaped pages and interrupt the first continuation once.
 The isolated reader exercises independent spoiler gates and missing configuration. These are synthetic reads.
 Focused tests use generated native client seams and mounted keyboard, spoiler and retirement journeys.

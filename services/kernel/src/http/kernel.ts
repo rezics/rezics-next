@@ -141,6 +141,7 @@ import { launcherDistributionRoutes } from '../launcher/routes.ts';
 import { canLinkFootprintProgress } from '../library/footprint-progress-link.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { atlasRoutes } from '../atlas/routes.ts';
+import { pathRoutes } from '../paths/routes.ts';
 import { templateRoutes } from '../templates/routes.ts';
 import { applicationDataRoutes } from '../application-data/routes.ts';
 import { atlasExplorationRoutes } from '../application-data/atlas.ts';
@@ -1003,6 +1004,16 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   };
   atlasRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
+  pathRoutes(zones as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    clock,
+    tokens,
+    routeKey: dependencies.routeKey,
+    readResources,
+    get access() {
+      return resourceDependencies.access;
+    },
+  });
   templateRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
   privateFileRoutes(zones as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
@@ -1114,6 +1125,7 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
 type KernelComposition = ZoneComposition &
   ReturnType<typeof launcherDistributionRoutes> &
   ReturnType<typeof atlasRoutes> &
+  ReturnType<typeof pathRoutes> &
   ReturnType<typeof templateRoutes> &
   ReturnType<typeof applicationDataRoutes> &
   ReturnType<typeof atlasExplorationRoutes> &

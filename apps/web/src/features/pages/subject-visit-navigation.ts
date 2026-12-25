@@ -9,6 +9,8 @@ export {
   personBiographyReturnFragment,
   subjectCommunityVisitReturn,
   subjectGraphVisitReturn,
+  crossSubjectLink,
+  subjectReadingOrigin,
   subjectRouteSearchLimit,
   subjectVisitReturn,
   subjectVisitReturnHref,

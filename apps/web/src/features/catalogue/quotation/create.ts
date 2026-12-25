@@ -2,6 +2,20 @@ import { fromPlainText } from '@rezics/document';
 import type { CreateSubjectCommand } from '../create-subject';
 import type { SnakInput } from '../statement-editor-contract';
 
+// Limit suggestions before pagination. Native validation still admits the exact current source.
+export const quotationSearchTargets = [
+  'schema:CreativeWork',
+  'schema:Recipe',
+  'schema:SoftwareApplication',
+  'rezics:SoftwareRelease',
+  'rezics:AIModelFamily',
+  'rezics:AIModel',
+  'rezics:AIModelRelease',
+  'wd:Q20631656',
+  'schema:MusicEvent',
+  'rezics:GameElement',
+];
+
 export type QuoteWork = { id: string; title: string };
 export type QuoteDraft = {
   text: string;

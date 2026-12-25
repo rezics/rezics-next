@@ -161,8 +161,8 @@
       "path": "docs/research/path-authority-astra.md",
       "topic": "resource-addressing",
       "researcher": "gpt-6.3-astra",
-      "state": "open",
-      "owner": "docs/architecture.md#resource-identity"
+      "state": "adopted",
+      "decision": "docs/paths.md#how-names-resolve"
     },
     {
       "path": "docs/research/profile-relative-address-resolution-astra.md",

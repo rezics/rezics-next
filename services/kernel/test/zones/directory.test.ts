@@ -24,7 +24,7 @@ async function createRoom(name: string, visibility: 'private' | 'unlisted' | 'pu
       primaryLanguage: 'en',
       introductions: { en: `Read and discuss ${name}.`, 'zh-Hant': `一起閱讀 ${name}。` },
       scope: [],
-      pages: [{ route: '', document: page(name) }],
+      pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page(name) }],
     },
   });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
@@ -156,7 +156,7 @@ test('a directory language seek follows the current disclosed primary language',
           : Object.fromEntries(UI_LOCALES.map((language) => [language, name])),
         ...(primaryLanguage ? { primaryLanguage } : {}),
         scope: [],
-        pages: [{ route: '', document: page(name) }],
+        pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page(name) }],
       },
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);

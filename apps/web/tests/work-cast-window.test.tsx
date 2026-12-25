@@ -253,8 +253,7 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
     expect(host.textContent).toContain('Credited as: A. Player');
     expect([...host.querySelectorAll('h3')].map((heading) => heading.textContent)).not.toContain('Secret Character');
     const characterLink = [...host.querySelectorAll('a')].find((link) => link.textContent?.includes('The Traveller'))!;
-    expect(characterLink.getAttribute('target')).toBe('_blank');
-    expect(characterLink.getAttribute('rel')).toContain('noopener');
+    expect(characterLink.target).toBe('');
     expect(characterLink.getAttribute('href')).toContain(`/subjects/${id(30)}/`);
     expect(new URL(characterLink.getAttribute('href')!, 'https://rezics.test').searchParams.get('realm')).toBe(realm);
     const via = new URL(characterLink.getAttribute('href')!, 'https://rezics.test').searchParams.get('via');
@@ -271,7 +270,7 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
       history: [],
     });
     const inspection = [...host.querySelectorAll('a')].find((link) => link.textContent === 'Inspect original credit')!;
-    expect(inspection.target).toBe('_blank');
+    expect(inspection.target).toBe('');
     const inspectionAddress = new URL(inspection.href);
     expect(inspectionAddress.pathname).toContain(`/subjects/${work}/`);
     expect(inspectionAddress.searchParams.get('property')).toBe('wdt:P725');

@@ -865,7 +865,11 @@ export const zoneConfiguration = {
   primaryLanguage: 'en',
   headerMode: 'replace',
   pages: configuredPages
-    .map(({ route, document }) => ({ route, document }))
+    .map(({ route, document }, index) => ({
+      id: 'd908a340-8676-4310-9e32-0000000000' + String(index).padStart(2, '0'),
+      route,
+      document,
+    }))
     .sort(({ route: left }, { route: right }) => (left < right ? -1 : left > right ? 1 : 0)),
   scope: [],
 } satisfies ZoneConfiguration;

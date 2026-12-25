@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { Release } from '@rezics/definitions';
+import { bundledRelease as definitions } from '@rezics/definitions/bundled';
+import { memberDelivery, watchChoices } from '../src/features/catalogue/subject-gallery/delivery';
 import { projectSubjectGallery } from '../src/features/catalogue/subject-gallery/model';
 import type { Stmt } from '../src/features/pages/shared';
 import type { Subject } from '../src/subject/read-contract';
@@ -9,15 +10,9 @@ const video = 'rezics:galleryVideo';
 const mediaId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
 const watch = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
 const game = 'schema:VideoGame';
-const definitions = {
-  types: {
-    [game]: { properties: [image, video] },
-    'schema:Movie': { properties: [image, video] },
-    'schema:SoftwareApplication': { properties: [image, video] },
-    'schema:Book': { properties: ['schema:image'] },
-  },
-  properties: { [image]: { datatype: 'media' }, [video]: { datatype: 'url' } },
-} as unknown as Pick<Release, 'types' | 'properties'>;
+const id = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
+const artwork = 'rezics:galleryArtwork';
+const related = { [id]: { type: 'rezics:VideoWork', labels: { en: 'Observatory Signal' } } };
 
 const snak = (id: string, data_type: string, content: unknown) => ({
   property: { id, data_type },
@@ -44,7 +39,7 @@ const screenshot = stmt('screenshot', image, 'media', mediaId, [
   snak('rezics:galleryImagePurpose', 'string', 'screenshot'),
   snak('schema:position', 'string', '2'),
 ]);
-const trailer = stmt('trailer', video, 'url', watch, [
+const trailer = stmt('trailer', video, 'wikibase-item', id, [
   snak('rezics:galleryVideoPurpose', 'string', 'trailer'),
   snak('schema:position', 'string', '1'),
   snak('rezics:galleryCaption', 'monolingualtext', { language: 'en', text: 'Observatory Signal trailer' }),
@@ -56,21 +51,23 @@ test('admitted Game, Screen and Software profiles share the same explicit Galler
     const entries = projectSubjectGallery({
       subject: subject(type, {
         [image]: [screenshot],
-        [video]: [trailer, stmt('duplicate', video, 'url', 'https://youtu.be/M7lc1UVf-VE?si=tracking')],
+        [video]: [trailer],
         'schema:image': [stmt('cover', 'schema:image', 'media', mediaId)],
       }),
       definitions,
+      related,
       locale: 'en',
       reader,
     });
-    if (type === 'schema:Book') expect(entries).toEqual([]);
+    if (type === 'schema:Book') expect(entries).toMatchObject([]);
     else
-      expect(entries).toEqual([
+      expect(entries).toMatchObject([
         {
           id: 'trailer',
-          kind: 'video',
+          kind: 'work',
+          medium: 'video',
           purpose: 'trailer',
-          source: { provider: 'youtube', id: 'M7lc1UVf-VE' },
+          target: { id, type: 'rezics:VideoWork', label: 'Observatory Signal' },
           title: 'Observatory Signal trailer',
           credit: 'Example credit',
         },
@@ -94,12 +91,12 @@ test('a restricted, deprecated, unbound or invalid entry contributes nothing to 
       [video]: [
         hidden,
         { ...trailer, id: 'deprecated', rank: 'deprecated' },
-        stmt('bad-role', video, 'url', watch, [snak('rezics:galleryVideoPurpose', 'string', 'screenshot')]),
-        stmt('credential-url', video, 'url', 'https://user:secret@example.test/video.mp4'),
-        stmt('unsafe-scheme', video, 'url', 'javascript:alert(1)'),
+        stmt('bad-role', video, 'wikibase-item', id, [snak('rezics:galleryVideoPurpose', 'string', 'screenshot')]),
+        stmt('missing', video, 'wikibase-item', mediaId),
       ],
     }),
     definitions,
+    related,
     locale: 'en',
     reader,
   };
@@ -110,14 +107,53 @@ test('a restricted, deprecated, unbound or invalid entry contributes nothing to 
   expect(projectSubjectGallery({ ...input, definitions: undefined })).toEqual([]);
 });
 
-test('an admitted HTTPS video from another provider remains available as an outbound action', () => {
-  const href = 'https://vimeo.com/123456';
+test('repeated membership keeps both statement positions and an independent artwork requires the right target', () => {
+  const artworkEntry = stmt('art', artwork, 'wikibase-item', mediaId);
+  const repeat = stmt('repeat', video, 'wikibase-item', id, [
+    snak('schema:position', 'string', '2'),
+    snak('wdt:P642', 'wikibase-item', id),
+  ]);
+  const input = {
+    subject: subject(game, { [video]: [repeat, trailer], [artwork]: [artworkEntry] }),
+    definitions,
+    reader,
+    locale: 'en',
+  };
+  expect(projectSubjectGallery({ ...input, related: {} })).toEqual([]);
   expect(
-    projectSubjectGallery({
-      subject: subject(game, { [video]: [stmt('external', video, 'url', href)] }),
-      definitions,
-      locale: 'en',
-      reader,
+    projectSubjectGallery({ ...input, related: { ...related, [mediaId]: related[id]! } }).map((row) => row.id),
+  ).toEqual(['trailer', 'repeat']);
+  const result = projectSubjectGallery({
+    ...input,
+    related: { ...related, [mediaId]: { type: 'rezics:CreativeAsset', labels: { en: 'Artwork' } } },
+  });
+  expect(result.map((row) => row.id)).toEqual(['trailer', 'repeat', 'art']);
+});
+
+test('only a matching video and Context can supply safe distinct watch choices', () => {
+  const property = 'rezics:watchUrl';
+  const url = 'https://vimeo.com/123456';
+  const context = '00000000-0000-8000-8000-000000000000';
+  const item = {
+    ...subject('rezics:VideoWork', {
+      'schema:url': [stmt('homepage', 'schema:url', 'url', 'https://official.example/')],
+      [property]: [
+        stmt('youtube', property, 'url', watch),
+        stmt('same', property, 'url', 'https://youtu.be/M7lc1UVf-VE?tracking=1'),
+        stmt('provider', property, 'url', url),
+        stmt('invalid', property, 'url', 'https://user:password@bad.example/v'),
+        stmt('unsafe', property, 'url', 'javascript:alert(1)'),
+      ],
     }),
-  ).toEqual([{ id: 'external', kind: 'video', source: { provider: 'external', href } }]);
+    id,
+    context,
+  };
+  const member = { id, type: 'rezics:VideoWork', context, spoilerLevel: 0 } as const;
+  expect(watchChoices(item, 0)).toEqual([
+    { statement: 'youtube', source: { provider: 'youtube', id: 'M7lc1UVf-VE' } },
+    { statement: 'provider', source: { provider: 'external', href: url } },
+  ]);
+  expect(memberDelivery(item, { ...member, context: mediaId })).toBeNull();
+  expect(memberDelivery(item, { ...member, id: mediaId })).toBeNull();
+  expect(memberDelivery({ ...item, statements: {} }, member)).toEqual({ kind: 'video', choices: [] });
 });

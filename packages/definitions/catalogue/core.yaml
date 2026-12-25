@@ -34,6 +34,8 @@ classes:
     class_uri: schema:CreativeWork
     description: A creative work, including a published realization of a work.
     slots:
+      - featuresWork
+      - usesMusic
       - contributor
       - genre
       - keywords
@@ -75,6 +77,9 @@ classes:
     abstract: true
     is_a: Thing
     slots:
+      - softwarePart
+      - documentation
+      - featuresWork
       - background
       - history
       - culturalImpact
@@ -93,6 +98,7 @@ classes:
               statuses: [{ id: owned }]
   StoryArc:
     slots:
+      - arcPart
       - background
       - history
       - culturalImpact
@@ -486,8 +492,29 @@ slots:
       datatype: string
   appliesToPart:
     slot_uri: wdt:P518
-    description: The story arc of the work to which this appearance or credit applies.
-    range: StoryArc
+    description: The exact part or version where an appearance, credit or use applies.
+    any_of:
+      - range: StoryArc
+      - range: Chapter
+      - range: Episode
+      - range: TVSeason
+      - range: Scene
+      - range: GameRoute
+      - range: GameQuest
+      - range: GameLevel
+      - range: GameEnding
+      - range: Performance
+      - range: VideoGameRelease
+      - range: AnimeRelease
+      - range: Edition
+      - range: MangaVolume
+      - range: MusicRelease
+      - range: GameEdition
+      - range: SoftwareRelease
+      - range: AIModelRelease
+      - range: PackageRelease
+      - range: AssetVersion
+      - range: VideoWork
     multivalued: true
     annotations:
       datatype: wikibase-item
@@ -683,7 +710,17 @@ slots:
   citation:
     slot_uri: schema:citation
     description: An identified work or edition cited by this work. In a reference group it identifies the source for that statement.
-    range: CreativeWork
+    any_of:
+      - range: CreativeWork
+      - range: Recipe
+      - range: SoftwareApplication
+      - range: SoftwareRelease
+      - range: AIModelFamily
+      - range: AIModel
+      - range: AIModelRelease
+      - range: VideoGameRelease
+      - range: MusicEvent
+      - range: GameElement
     multivalued: true
     annotations:
       datatype: wikibase-item

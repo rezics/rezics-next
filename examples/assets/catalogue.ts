@@ -213,7 +213,7 @@ async function run() {
       const url = ['schema:license', 'schema:acquireLicensePage', 'schema:contentUrl'].includes(property.id)
         ? catalogueDestinationUrl(content)
         : catalogueWebUrl(content);
-      if (!url || (property.id === 'rezics:galleryVideo' && !parseGalleryVideo(url))) return [];
+      if (!url || (property.id === 'rezics:watchUrl' && !parseGalleryVideo(url))) return [];
     }
     const target = property.data_type === 'wikibase-item' && typeof content === 'string' ? related[content] : undefined;
     if (property.data_type === 'wikibase-item' && value.type === 'value' && !target) return [];

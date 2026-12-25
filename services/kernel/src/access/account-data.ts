@@ -11,6 +11,7 @@ import accountAuthorityShare from './account-authority-share.sql';
 import accountHomeAuthorityRead from './account-home-authority.sql';
 import publicPage from './public-identity-page.sql';
 import publicIdentityObservationRead from './public-identity-observation.sql';
+import organizationRolesRead from './account-organization-roles.sql';
 import organizationRoleRead from './account-organization-role.sql';
 import { accessNativeWork, type AccessWorkAccounting } from './work.ts';
 import type {
@@ -216,6 +217,27 @@ export async function readPublicIdentityObservations(
 }
 
 /** Reads a single member's role at the caller's authoritative request time on the organization anchor. */
+/** Resolve a bounded set of already admitted, active organization Accounts on the same snapshot. */
+export async function readOrganizationRoles(
+  client: Queryable,
+  organizationIds: string[],
+  memberAccountId: string,
+  at: Date,
+) {
+  const roles = new Map<string, OrganizationRole>();
+  if (!organizationIds.length) return roles;
+  if (organizationIds.length > 100 || organizationIds.some((id) => routeOf(id) === null))
+    throw new RangeError('Invalid organization keys');
+  const rows = await organizationRolesRead.run(client, {
+    routes: organizationIds.map((id) => routeOf(id)!),
+    ids: organizationIds,
+    member_account_id: memberAccountId,
+    at: at.toISOString(),
+  });
+  for (const row of rows) roles.set(row.id, row.role);
+  return roles;
+}
+
 export async function readOrganizationRole(
   client: Queryable,
   route: number,

@@ -153,6 +153,7 @@ export async function createNativeStaticZonesFixture(stack: NativeWebStack): Pro
   ]);
   publicConfiguration.pages = [
     {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
       route: '',
       document: document([
         {
@@ -205,6 +206,7 @@ export async function createNativeStaticZonesFixture(stack: NativeWebStack): Pro
       ]),
     },
     {
+      id: '16e1b9c2-319d-4907-8b07-180e47223135',
       route: 'guide',
       document: document([
         {

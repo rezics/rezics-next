@@ -186,7 +186,7 @@ export const UnavailableCharacterTarget: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(new RegExp(m.subject_value_unlabelled()))).toBeVisible();
-    await expect(canvas.getByRole('link', { name: /Mina Sato/ })).toHaveAttribute('target', '_blank');
+    await expect(canvas.getByRole('link', { name: /Mina Sato/ })).not.toHaveAttribute('target');
   },
 };
 export const OriginalCreditUnavailable: Story = {

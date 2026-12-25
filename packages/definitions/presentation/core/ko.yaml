@@ -22,7 +22,7 @@ properties:
   rezics:editorialNote: '편집자 주'
   schema:citation: '인용 작품'
   schema:pagination: '인용 쪽수'
-  rezics:chapterLocator: '장 또는 절'
+  rezics:chapterLocator: "출처 위치"
   rezics:timecode: '타임코드'
   wdt:P813: '열람일'
   wdt:P1065: '보관 URL'
@@ -193,7 +193,7 @@ propertyDescriptions:
   rezics:storyArc: '이 작품의 이야기 구간입니다. 순서와 첫 에피소드 또는 장 번호, 마지막 번호를 한정자로 기록합니다.'
   rezics:firstPart: '구간의 첫 에피소드 또는 장 번호입니다. 작품의 번호 표기를 따릅니다.'
   rezics:lastPart: '구간의 마지막 에피소드 또는 장 번호입니다. 작품의 번호 표기를 따릅니다.'
-  wdt:P518: '이 등장이나 크레딧이 적용되는 이야기 구간입니다.'
+  wdt:P518: "이 설명이 적용되는 부분이나 판본입니다."
   schema:url: '이 대상을 식별하는 URL입니다.'
   schema:name: '출처의 제목이나 이름을 언어가 지정된 텍스트로 제안한 진술입니다. 표시 이름으로 자동 채택되지는 않습니다.'
   schema:sameAs: '다른 데이터 집합에서 같은 실체를 가리키는 정식 URI입니다. 단순히 관련된 페이지는 해당하지 않습니다.'

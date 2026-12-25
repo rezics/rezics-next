@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type {
   AlbumCurrentVisitReturnProps,
   CataloguePartEditorProps,
+  WorkConnectionsProps,
   CharacterAssociationBridgeProps,
   GameClassificationReturn,
   MangaPublicOrigin,
@@ -66,6 +67,10 @@ export function storyArcPublicOrigin(input: {
   realm?: string;
 }): string | undefined {
   return semanticRenderPort().subjects.storyArcPublicOrigin(input);
+}
+
+export function WorkConnections(props: WorkConnectionsProps): ReactNode {
+  return semanticRenderPort().components.workConnections(props);
 }
 
 export function CataloguePartEditor(props: CataloguePartEditorProps): ReactNode {

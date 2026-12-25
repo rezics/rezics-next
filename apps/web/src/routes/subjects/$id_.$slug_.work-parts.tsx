@@ -14,22 +14,27 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/work-parts')({
       (typeof context !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(context))
     )
       throw notFound();
-    return { context, realm: validatePageRealm(search.realm), child: screenSeriesId(search.child) };
+    const stream =
+      typeof search.stream === 'string' && /^forward:[a-z]+:[A-Za-z0-9]{1,128}$/u.test(search.stream)
+        ? search.stream
+        : undefined;
+    return { stream, context, realm: validatePageRealm(search.realm), child: screenSeriesId(search.child) };
   },
   head: () => ({ meta: [{ title: m.work_parts_title() }, { name: 'robots', content: 'noindex,nofollow' }] }),
   component: WorkPartsRoute,
 });
 function WorkPartsRoute() {
   const { id } = Route.useParams();
-  const { context, realm, child } = Route.useSearch();
+  const { stream, context, realm, child } = Route.useSearch();
   return (
     <WorkPartsSession
-      key={`${id}:${getLocale()}:${context ?? ''}:${realm ?? ''}:${child ?? ''}`}
+      key={`${id}:${getLocale()}:${context ?? ''}:${realm ?? ''}:${child ?? ''}:${stream ?? ''}`}
       id={id}
       locale={getLocale()}
       context={context}
       realm={realm}
       child={child}
+      initialStream={stream}
     />
   );
 }

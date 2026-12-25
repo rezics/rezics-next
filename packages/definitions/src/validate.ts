@@ -1,4 +1,4 @@
-import type { PropertyDefinition, Release } from './portable.ts';
+import { effectiveRelationTargets, type PropertyDefinition, type Release } from './portable.ts';
 import { Compile } from 'typebox/schema';
 import { checkDocument, serializeDocument } from '@rezics/document';
 import spdxLicenseIds from 'spdx-license-ids';
@@ -383,11 +383,11 @@ export function checkSubjectRelease(
   const type = catalogueOnly ? undefined : release.types![input.type as string]!;
   if (!record(input.statements)) return result;
 
-  const sourceUrl = (content: unknown, httpsOnly = false): boolean => {
+  const sourceUrl = (content: unknown): boolean => {
     if (typeof content !== 'string' || !/^https?:\/\//iu.test(content) || /[\u0000-\u0020\u007f-\u009f]/u.test(content))
       return false;
     const url = URL.parse(content);
-    return url !== null && !url.username && !url.password && (!httpsOnly || url.protocol === 'https:');
+    return url !== null && !url.username && !url.password;
   };
   const checkValue = (
     raw: Record<string, unknown>,
@@ -427,9 +427,12 @@ export function checkSubjectRelease(
       add(pointer, 'invalid_format');
       return;
     }
-    if (id === 'rezics:galleryVideo' && (!sourceUrl(content, true) || String(content).length > 1500)) {
-      add(pointer, 'invalid_format');
-      return;
+    if (id === 'rezics:watchUrl') {
+      const watch = catalogueWebUrl(content);
+      if (watch?.protocol !== 'https:' || watch.port || String(content).length > 1500) {
+        add(pointer, 'invalid_format');
+        return;
+      }
     }
     if (authored && record(content)) {
       if (!record(content.document) || !checkDocument(content.document)) add(`${pointer}/document`, 'invalid_format');
@@ -478,7 +481,14 @@ export function checkSubjectRelease(
     ) {
       if (!dateExists(content.time, content.precision, content.calendarmodel)) add(`${pointer}/time`, 'invalid_format');
     } else if (property.datatype === 'wikibase-item' && typeof content === 'string') {
-      items.push({ pointer, id: content, targets: property.targets! });
+      items.push({
+        pointer,
+        id: content,
+        targets:
+          primary && typeof input.type === 'string'
+            ? effectiveRelationTargets(input.type, id, property.targets!)
+            : property.targets!,
+      });
     }
   };
   const propertyId = (raw: unknown): string | undefined =>
@@ -560,6 +570,17 @@ export function checkSubjectRelease(
           if (
             !key ||
             (id !== 'rezics:distributedOn' &&
+              !(
+                property.relation?.slotKey === 'wdt:P642' &&
+                [
+                  'wdt:P642',
+                  'schema:position',
+                  'rezics:musicUse',
+                  'rezics:workUse',
+                  'rezics:galleryVideoPurpose',
+                  'rezics:spoilerLevel',
+                ].includes(key)
+              ) &&
               !(id === 'schema:contentUrl' && ['schema:sha256', 'wdt:P3575'].includes(key)))
           )
             return;
@@ -637,6 +658,7 @@ export function checkStatementInput(
   raw: unknown,
   release: Pick<Release, 'properties'> | undefined,
   options: {
+    holderType?: string;
     /** Only the statement value is primary. Qualifier and reference values are always nested. */
     rejectContent?: (property: PropertyDefinition, primary: boolean) => boolean;
     authoredDocuments?: boolean;
@@ -656,7 +678,7 @@ export function checkStatementInput(
         : error.pointer.replace(prefix, '/statement'),
   });
   // A proposal's subject type must be checked by the caller against its database.
-  const input = { type: '', labels: { en: 'Validation' }, statements: { [property]: [raw] } };
+  const input = { type: options.holderType ?? '', labels: { en: 'Validation' }, statements: { [property]: [raw] } };
   const typed = release
     ? checkSubjectRelease(
         input,

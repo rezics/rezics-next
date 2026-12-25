@@ -1,3 +1,4 @@
+import { zonePageIndex } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import recorded from '../../../kernel/recorded/definitions-release.json';
 import { conditionMetadata } from '../../../search/condition-editor-model';
@@ -21,7 +22,13 @@ export function zoneEditorFixture() {
     },
     configuration: {
       labels: structuredClone(staticZoneHomeFake.zone.labels),
-      pages: [{ route: '', document: structuredClone(staticZoneHomeFake.document) }],
+      pages: [
+        {
+          id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+          route: '',
+          document: structuredClone(staticZoneHomeFake.document),
+        },
+      ],
       scope: [],
     },
     mounts: [],
@@ -110,13 +117,15 @@ export function zoneEditorFixture() {
                 ? 'not_found'
                 : 'platform_closed',
           );
-        const page = resource.configuration.pages.find((page) => page.route === body.target.route);
+        const pages = resource.configuration.pages;
+        const page = pages[zonePageIndex(pages, body.target.route)];
         if (!page) return problem(404, 'not_found');
         const { ownerId: _owner, deletedAt: _deleted, restoreUntil: _restore, ...zone } = resource.zone;
         return response({
           zone,
           profile: staticZoneHomeFake.profile,
           template: { scope: 'route', key: page.route },
+          ...(page.route === body.target.route ? {} : { alias: body.target.route }),
           document: page.document,
           reads: {},
         });

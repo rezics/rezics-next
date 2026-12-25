@@ -10,6 +10,7 @@ import {
   type ViewerActionComponent,
 } from '../../../subject/candidates';
 import { personBounds, personEvidenceFits } from '../person-reader/model';
+import { quotationSource } from '../../pages/type-inheritance';
 import { typeExtends, QUOTATION_PAGE_CAP } from '../../pages/graph-browser';
 import { spoilerLevel, webUrl } from '../../pages/shared';
 import { readAuthoredBody, type AuthoredBody, type AuthoredDocument } from '../authored-field';
@@ -781,7 +782,7 @@ export async function readQuotationPage(
       admitted: true,
       sourceIsWork:
         !isQuotation &&
-        typeExtends(release, type, 'schema:CreativeWork') &&
+        quotationSource(release, type) &&
         admittedProperties(release, quotationRequested.type, ['schema:text', 'schema:about']).length === 2,
       rows,
       selected,
@@ -875,7 +876,7 @@ export async function projectQuotationFromPage(
 
 export function quotationWorkOrCharacter(release: Definitions, type: string) {
   return (
-    typeExtends(release, type, 'schema:CreativeWork') ||
+    quotationSource(release, type) ||
     typeExtends(release, type, 'wd:Q95074') ||
     typeExtends(release, type, quotationRequested.type)
   );

@@ -1,3 +1,4 @@
+import { pathMenuEntry } from '../paths/menu';
 import { postAuthorName, savedPostSource } from '../favorites/post';
 import { FollowSignIn } from '../library/follow-sign-in';
 import { WatchPopover } from './discussion-watch-entry';
@@ -1649,7 +1650,7 @@ export function ThreadReadingPost({
                     closeOnNavigation
                     labels={labels}
                     contentTitle={contentTitle}
-                    extraEntries={entries}
+                    extraEntries={[...entries, pathMenuEntry(target)]}
                     onCopyLink={copyLink}
                     onDelete={deletePost}
                     onEdit={() => {

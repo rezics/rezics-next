@@ -1,3 +1,4 @@
+import { pathManagerHref } from '../../paths/address';
 import { operatorOpeningFragment } from '@rezics/auth-contract';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -17,6 +18,7 @@ import {
   ChevronUp,
   CircleHelp,
   CodeXml,
+  Link2,
   Trash2,
   Pencil,
   Plus,
@@ -1014,6 +1016,12 @@ function OrganizationManagement({
             <Settings aria-hidden="true" className="size-4 shrink-0" />
             {m.managed_options()}
           </a>
+          {role === 'owner' && (
+            <a href={pathManagerHref(getLocale(), { ownerId: account.id })} className={quietLink}>
+              <Link2 aria-hidden="true" className="size-4 shrink-0" />
+              {m.paths_heading()}
+            </a>
+          )}
           {apps?.state === 'available' ? (
             <a href={apps.href} referrerPolicy="no-referrer" className={quietLink}>
               <CodeXml aria-hidden="true" className="size-4 shrink-0" />

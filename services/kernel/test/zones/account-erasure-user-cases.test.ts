@@ -30,7 +30,9 @@ async function zone(visibility: 'private' | 'unlisted') {
   const input = createBody();
   input.configuration.scope = [];
   input.configuration.labels.en = `Personal Zone ${randomUUID()}`;
-  input.configuration.pages = [{ route: '', document: page(`Private Zone page ${randomUUID()}`) }];
+  input.configuration.pages = [
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page(`Private Zone page ${randomUUID()}`) },
+  ];
   const created = await f.call(owner, 'POST', '/v1/zones', input);
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   let resource = created.body.zone as { id: string; revision: string };

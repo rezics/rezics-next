@@ -50,7 +50,17 @@ export const MangaChaptersAndVolumes: Story = {
     const volume = catalogueStressVolumeSubject(mangaCatalogueStress, 1);
     const branch = await openPublishedChapters(canvas, volume.label);
     const collected = exactTarget(await branch.findByRole('link', { name: first }));
-    await openFormat(canvas, m.book_contents_manga_chapters());
+    const collectedChapter = await branch.findByRole('link', { name: /The Blue Dots$/ });
+    const collectedPath = new URL(collectedChapter.getAttribute('href')!, document.baseURI);
+    await openFormat(canvas, m.book_contents_chapters());
+    const serialChapter = new URL(
+      (await canvas.findByRole('link', { name: /The Blue Dots$/ })).getAttribute('href')!,
+      document.baseURI,
+    );
+    await expect(serialChapter.pathname).toBe(collectedPath.pathname);
+    await expect(serialChapter.searchParams.get('via')).not.toBe(collectedPath.searchParams.get('via'));
+    await expect(await canvas.findByRole('link', { name: /A Night at the Depot$/ })).toBeVisible();
+    await openFormat(canvas, m.book_catalogue_read());
     const serialized = exactTarget(await canvas.findByRole('link', { name: first }));
     await expect(serialized.post).toBeTruthy();
     await expect(serialized.post).toBe(collected.post);

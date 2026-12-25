@@ -50,6 +50,8 @@ export declare function readPublicIdentities(client: Queryable, routes: readonly
  */
 export declare function readPublicIdentityObservations(client: Queryable, accountIds: readonly string[]): Promise<PublicIdentityObservation[]>;
 /** Reads a single member's role at the caller's authoritative request time on the organization anchor. */
+/** Resolve a bounded set of already admitted, active organization Accounts on the same snapshot. */
+export declare function readOrganizationRoles(client: Queryable, organizationIds: string[], memberAccountId: string, at: Date): Promise<Map<string, "member" | "owner">>;
 export declare function readOrganizationRole(client: Queryable, route: number, organizationId: string, memberAccountId: string, at: Date): Promise<OrganizationRole | null>;
 export type AgentPagesPage = {
     agentPages: {

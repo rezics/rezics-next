@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { stepAt } from '../subject/step-locator';
 import { getLocale } from '../paraglide/runtime.js';
 import { sessionQueryKey } from '../reader/lifetime/index';
 import { subjectCommunityVisitReturn, subjectVisitReturn } from '../features/pages/subject-visit-navigation';
@@ -57,7 +58,14 @@ export function threadCreationNavigationContext({ pathname, search }: AuthoringL
   const { subject, returnTo } = threadCreationPreset(search);
   const realm = threadCreationSubjectRealm(subject, returnTo);
   const meeting = search.meeting;
-  return JSON.stringify([pathname, subject ?? null, realm ?? null, ...(meeting === undefined ? [] : [meeting])]);
+  const step = stepAt(returnTo);
+  return JSON.stringify([
+    pathname,
+    subject ?? null,
+    realm ?? null,
+    ...(meeting === undefined ? [] : [meeting]),
+    ...(step ? [{ step }] : []),
+  ]);
 }
 
 /** A committed change of Board, preset, required root or meeting starts a replacement editor. */
@@ -66,8 +74,15 @@ export function threadCreationEditorKey(
   presetSubject: string | undefined,
   subjectRoot?: string,
   meetingId?: string,
+  step?: string,
 ): string {
-  return JSON.stringify([boardId, presetSubject ?? null, subjectRoot ?? null, ...(meetingId ? [meetingId] : [])]);
+  return JSON.stringify([
+    boardId,
+    presetSubject ?? null,
+    subjectRoot ?? null,
+    ...(meetingId ? [meetingId] : []),
+    ...(step ? [{ step }] : []),
+  ]);
 }
 
 export type ThreadCreationSession = {

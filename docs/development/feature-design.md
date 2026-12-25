@@ -12,6 +12,10 @@ For a complete product structure, use the [reference-led design guide](reference
 For work and catalogue journeys, apply the [work check](../README.md#a-simple-check-for-every-work)
 before choosing the first action. Walk through the empty-content case, a later publication, and loss
 of access. Verify where the reader can still contribute and where earlier references lead.
+Select a real title from the ordinary page. Follow it in both directions, including a second appearance
+of the same work, then return to that exact entry. Check that a contributor can create a missing target
+from there with a source in hand and no external URL. Separate access actions from the title. If the
+identity is unknown, preserve the clue with its evidence and avoid asserting an equivalence.
 
 ## Complete a capability
 

@@ -23,7 +23,7 @@ async function publicZone() {
   const body = createBody();
   body.configuration.scope = [];
   body.configuration.labels.en = label;
-  body.configuration.pages = [{ route: '', document: page(text) }];
+  body.configuration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page(text) }];
   const created = await f.call('owner', 'POST', '/v1/zones', body);
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const published = await f.call(
@@ -161,9 +161,9 @@ test('edits rebind a covered page through reorder and edit, retain superseded an
   body.configuration.labels.en = `Array label ${randomUUID()}`;
   const notes = `Notes ${randomUUID()}`;
   body.configuration.pages = [
-    { route: '', document: page(`Front ${randomUUID()}`) },
-    { route: 'middle', document: page(`Middle ${randomUUID()}`) },
-    { route: 'notes', document: page(notes) },
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page(`Front ${randomUUID()}`) },
+    { id: 'facd0b68-117d-474f-9515-3b0965f190e1', route: 'middle', document: page(`Middle ${randomUUID()}`) },
+    { id: '47810c5b-cda5-4d1e-8df2-04c0e221442d', route: 'notes', document: page(notes) },
   ];
   const created = await f.call('owner', 'POST', '/v1/zones', body);
   expect(created.status, JSON.stringify(created.body)).toBe(201);
@@ -190,9 +190,8 @@ test('edits rebind a covered page through reorder and edit, retain superseded an
   const current = configuration.body.configuration;
   const home = current.pages[0];
   const middle = current.pages[1];
-  const notesPage = current.pages[2];
-
-  // Canonical route order is required. Renaming the neighbour moves the covered page and its decision.
+  // Moving the covered page changes both its array position and its main path.
+  const notesPage = { ...current.pages[2], route: 'guide/start', aliases: ['notes'] };
   const reordered = await f.call(
     'owner',
     'PUT',
@@ -202,6 +201,7 @@ test('edits rebind a covered page through reorder and edit, retain superseded an
   );
   expect(reordered.status, JSON.stringify(reordered.body)).toBe(200);
   expect((await f.read(zone, 'anonymous', { route: 'notes' })).status).toBe(404);
+  expect((await f.read(zone, 'anonymous', { route: 'guide/start' })).status).toBe(404);
   expect((await f.read(zone)).status).toBe(200);
   const moved = await f.raw(zone);
   expect(Object.keys(moved!.withholding)).toEqual(['/pages/1/document']);

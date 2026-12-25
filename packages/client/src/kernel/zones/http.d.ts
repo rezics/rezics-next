@@ -9019,6 +9019,7 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         route: string;
                                     }[];
                                 };
+                                alias?: string;
                                 classifications?: {
                                     node: string;
                                     property: "schema:genre" | "schema:keywords";

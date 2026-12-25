@@ -196,10 +196,17 @@ test.serial('a claimed address obeys current Realm read authority', async () => 
   const resolved = await call('GET', path, { bearer: owner.bearer });
   expect(resolved.response.status).toBe(200);
   expect(resolved.value).toEqual({ realmId: protectedRealm.realmId });
+  const lookup = `/v1/paths/resolve?path=r/${address}`;
+  expect((await call('GET', lookup)).response.status).toBe(404);
+  expect((await call('GET', lookup, { bearer: unrelated.bearer })).response.status).toBe(404);
+  expect((await call('GET', lookup, { bearer: owner.bearer })).value.target).toMatchObject({
+    family: 'realm',
+    id: protectedRealm.realmId,
+    title: protectedRealm.title,
+  });
 });
 
 test.serial('non-owner updates, an unknown Context and stale-head updates are denied without writes', async () => {
-  // account:suspend is not mounted on this kernel, so this file leaves that case out.
   let before = await snapshot();
   const unauthorized = await call('PATCH', `/v1/realms/${protectedRealm.realmId}`, {
     bearer: unrelated.bearer,

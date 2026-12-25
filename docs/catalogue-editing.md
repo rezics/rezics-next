@@ -82,7 +82,14 @@ statement. Cite each claim and review the terms and initial facts together. See 
 [model and relationship directions](../packages/definitions/README.md#creative-assets-and-packages)
 and the [lighting kit example](../examples/assets/README.md#inspect-the-lighting-kit-offline).
 
-A gallery video accepts an HTTPS watch URL, with optional caption, credit, position and spoiler level.
+For an independently titled trailer, music video or clip, add the **Video work** Subject to the gallery.
+Choose its purpose, caption, credit, position and spoiler level on that appearance. Link an independently
+catalogued illustration through **Gallery artwork**. A work can appear more than once. Keep each
+appearance and its position distinct. On the video itself, add any supported HTTPS viewing links and
+cite their sources. A video can have a catalogue page, discussion and collection entries before it has
+a watch link. See [gallery delivery](../apps/web/src/features/catalogue/subject-gallery/README.md).
+
+For an ordinary attachment, use the gallery image field.
 A new image needs an existing Subject and a [sourced image import](../services/importer/README.md#propose-a-sourced-cover-or-gallery-image).
 Once selected, disclosed images can be picked again in the same Subject's facts editor as cover or gallery
 artwork. The bounded Subject preview reserves a slot for the gallery statement being corrected. A proposal
@@ -103,7 +110,7 @@ reload and authority changes in the mounted application. Each row below is an ac
 | `new` → `people`, `concept`, `recipe` | Keep people and organizations distinct, retain classification and credit handoffs, and require current recipe review. |
 | `new` → `album`, `music-context`, `file` | Check album review, configured music Types, files and release groups. Empty or withdrawn definitions grant no write. |
 | `publication?work=…` or `publication?isbn=…` | Resolve the work before review. Return to that work and retain exact-ID recovery. No unbound shortcut. |
-| `new` → Assets and packages | Choose Asset version, set the parent and kind, add a licence and video, and inspect the review. Change Type and return to the private draft. Verify a withdrawn Type keeps the draft and blocks creation. |
+| `new` → Assets and packages | Choose Asset version, set the parent and kind, add a licence and format, and inspect the review. Change Type and return to the private draft. Verify a withdrawn Type keeps the draft and blocks creation. |
 | `new` → AI models and benchmarks | Choose Model release, add the Model link, version label and evidence. Confirm the link requires an AI model even when an application has the same name. |
 | `new` → Benchmark | Create a suite with a cited component edition. Confirm readers can follow the edition to its original benchmark and the suite. Check that the workspace opens on the chosen Subject. |
 | `new` with a generic Type | Compare sparse, delayed, failed, stale, empty and long multilingual results. Change Type and cancel. Edit a language from review. Retain the draft through rejection and retry the exact command after uncertain delivery. |
@@ -543,19 +550,19 @@ compatibility preview uses the same total cap. Existing Connections owns its nat
 
 ## Browser flow: missing related work
 
-A released work-to-work relation in the relation editor (derivation, world, association, or order groups
-emitted by the current Type descriptor) can search an existing target first. When the draft target is still
-unchosen, **Create a missing related work** opens generic subject creation. Membership, credit identity,
-appearance, Contents, StoryArc children, add-on bases, and edition or release creation stay on their existing
-owners. Decision: admission uses the pinned field targets plus the created Type's exact ID or listed bases from
-the current creation descriptor; no Type list is hardcoded, and a matching title never infers identity.
+From a released work relationship, search the current target range first. **Create a missing entry**
+starts a name-only visit for catalogue parts, placement, usage and ownership links. A matching title
+alone cannot establish identity. A specialist profile remains available for detailed data. The handoff
+admits the actual new Type and its released bases against the original property. Keep people, credit
+roles and classifications in their own editors. When the evidence identifies no target, store a sourced
+editorial note and leave the connection unasserted.
 
 The visit is a private in-memory handoff bound to the source subject, property, optional slot, pinned release,
 current reader, and an immutable copy of the editable draft (qualifiers, grouped references, rank, and qualifier
 holder identities). The URL carries only a local token. Cross-reader, expired, changed-property, and arbitrary UUID
 tokens cannot establish a relationship or authorize a write.
 
-Creation explains the intended relationship and source work as context only. Multilingual terms and native facts are
+Creation explains the intended relationship and source work as context only. Multilingual terms are
 ordinary creation input and never copy source names, credits, dates, citations, or provider identity. Confirmation
 uses the sealed generic create command. Unknown delivery retries the same body and key; a confirmed but unread
 identity retries only the read. Cancellation returns to the preserved relationship draft through an explicit
@@ -668,7 +675,8 @@ authoritative; unavailable terms production stays unavailable.
 The Contents view links to `/{locale}/subjects/{id}/{slug}/work-parts`. This private, noindex editor reads one
 bounded native part stream at a time, with its own opaque continuation, current count semantics and projection
 freshness. Rows retain native stream order; neither a first page nor its array indices describes a complete
-composition. Contents, volumes, episodes and tracks use only existing emitted canonical relations. A missing
+composition. Use the emitted canonical relation for each list, including scenes, game parts, programme entries,
+usages, steps and gallery works. The selected forward stream enters the same position editor. A missing
 relation profile or qualified assertion stays unavailable for editing.
 
 The entry retains the current native Context and Realm address. Current relation contribution APIs admit Global
@@ -1441,13 +1449,17 @@ position and an applies-to-part target. Positions follow the native string const
 accepts a story arc, not an invented track. `wdt:P361` part-of-work has no order qualifier. Series membership uses
 its separate native relation and position.
 
-Use the [part editor](../apps/web/src/features/catalogue/catalogue-part-editor.tsx) from the parent Subject
-to contribute tracks or chapters. The same editor connects a recording to a composition. It rechecks the
-holder Type, current definition and target before proposal. Optional position belongs to the placement.
-For a missing entry, choose a Type and supply a name, check for matches and return to the preserved draft.
-The contributor must confirm the exact new target before proposing the relation. A contributor who checks
-a physical copy may cite the parent and its contents, track list or credits. This is an explicit choice.
-Another source can also be cited. A proposal changes neither delivery rights nor public selection.
+Use the [part editor](../apps/web/src/features/catalogue/catalogue-part-editor.tsx) from the holder
+for a [catalogue placement](../packages/definitions/README.md#catalogue-parts). Verify the holder
+Type, current definition and target before proposing. Order belongs to each placement. Select an
+occurrence Concept to distinguish a repeated target. A person with a physical copy can cite the work
+and enter the exact source location they checked. A URL is optional. Save a missing identity, choose
+it explicitly on return and review the proposed relationship separately. The proposal grants no access
+and does not select the assertion publicly.
+
+From a parent, a release or version creation link supplies a suggested parent, child Type and forward
+property. Read both descriptors again, check that they share a current release and admit that target,
+and present the relationship as an editable initial fact. The contributor can review it before creation.
 
 The initial classification picker is native; correction reuses the shared item-value control for
 admitted classification fields, with independent drafts and the ordinary candidate review.

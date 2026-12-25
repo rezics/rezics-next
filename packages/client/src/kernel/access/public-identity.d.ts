@@ -63,14 +63,22 @@ export type PublicAccountProfile = PublicIdentityFields & {
     subject: PublicSubject | null;
     verified: boolean;
 };
-/** Resolve an immutable Account ID back to its current ordinary public page. */
 export declare function readPublicAccountReportSource(client: Queryable, accountId: string): Promise<{
     id: string;
     handle: string;
     displayName: string | null;
     version: string;
 } | null>;
-/** Resolve an active claim or live former-handle forward, then read the account on its own anchor. */
+/** Public profile destination without avatar, links, verification or Subject hydration. */
+export declare function readPublicAccountDestination(client: Queryable, selector: {
+    id: string;
+} | {
+    handle: string;
+}, at: Date): Promise<{
+    id: string;
+    handle: string;
+    displayName: string | null;
+} | null>;
 export declare function readPublicAccountByHandle(client: Pool, handle: string, at?: Date): Promise<(PublicIdentity | PublicHandleIdentity | PublicAccountProfile)[]>;
 /** Resolve a stored catalogue pointer or native graph link, then confirm current account authority. */
 export declare function readPublicAccountByAgent(client: Pool, subjectId: string): Promise<(PublicIdentity | PublicHandleIdentity | PublicAccountProfile)[]>;

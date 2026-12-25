@@ -12,6 +12,7 @@ import type {
   ZonePageResponse,
   ZonePublishInput,
 } from '../../../zones/appearance';
+import { pageLinksForSave } from './page-paths';
 import { zoneRouteHref } from '../../../zones/destinations';
 import { hasValidOwnerCsrfToken, type OwnerReadObservation } from './owner-lifetime';
 
@@ -68,9 +69,6 @@ export const validRevision = (value: string) => /^[1-9][0-9]*$/.test(value);
 /** Navigation is derived from sorted configured routes; it has no second editable store. */
 export function configurationErrors(draft: ZoneConfigureInput, filters: ReadonlySet<string>): CompositionViolation[] {
   const errors = validateZoneConfiguration(platformRegistry, draft.configuration, { filters });
-  draft.configuration.pages.forEach((page, index) => {
-    if (page.route.split('/')[0] === 'subjects') errors.push({ pointer: `/pages/${index}/route`, code: 'invalid' });
-  });
   if (draft.mounts.length > 16 || new Set(draft.mounts).size !== draft.mounts.length)
     errors.push({ pointer: '/mounts', code: 'limit' });
   return errors;
@@ -289,13 +287,14 @@ export class ZoneEditorSession {
     } else if (!loaded.permissions[operation === 'save' ? 'configure' : 'publish']) return;
     if (operation === 'publish' && this.dirty()) return;
     if (this.attempt && this.lifecycleCommand(this.attempt.input.operation) !== lifecycle) return;
+    const body = operation === 'save' ? pageLinksForSave(saved, draft) : draft;
     if (operation === 'save') {
       // Existing unavailable saved IDs can be retained; new choices come only from the actual release.
       const filters = new Set([
         ...saved.configuration.scope,
         ...(loaded.options.scopes.kind === 'ready' ? loaded.options.scopes.value.ids : []),
       ]);
-      const violations = configurationErrors(draft, filters);
+      const violations = configurationErrors(body, filters);
       if (violations.length) {
         this.update({ violations });
         return;
@@ -309,7 +308,7 @@ export class ZoneEditorSession {
     const request = lifecycle
       ? ({ operation, csrf } as const)
       : operation === 'save'
-        ? ({ operation, body: structuredClone(draft) } as const)
+        ? ({ operation, body } as const)
         : ({ operation, body: { visibility: visibility! } } as const);
     const signature = JSON.stringify([saved.zone.id, saved.zone.revision, request]);
     if (this.attempt?.signature !== signature)
@@ -340,9 +339,10 @@ export class ZoneEditorSession {
             restoreUntil: operation === 'restore' ? null : (result.value.restoreUntil ?? saved.zone.restoreUntil),
           }
         : (result.value as ZoneOwned);
-      const next = { ...(lifecycle ? structuredClone(saved) : structuredClone(draft)), zone };
+      const next = { ...(lifecycle ? structuredClone(saved) : structuredClone(body)), zone };
       this.update({
         saved: next,
+        ...(operation === 'save' ? { draft: body } : {}),
         loaded: { ...loaded, resource: { kind: 'ready', value: next } },
         busy: false,
         notice: operation === 'save' ? 'saved' : operation === 'publish' ? 'published' : undefined,

@@ -46,7 +46,7 @@ export const Route = createFileRoute('/zones/$id_/$')({
       {
         title:
           loaderData?.kind === 'page'
-            ? zonePageTitle(loaderData.page.zone, routeOf(params._splat), getLocale())
+            ? zonePageTitle(loaderData.page.zone, loaderData.page.template.key ?? routeOf(params._splat), getLocale())
             : m.not_found_heading(),
       },
     ],
@@ -82,7 +82,7 @@ function ConfiguredZoneRoute() {
           visit={{
             locale,
             zoneId: id,
-            target: { kind: 'route', route },
+            target: { kind: 'route', route: outcome.page.template.key ?? route },
             ...zoneVisitSearch(search, outcome.cursorRestarted),
           }}
           {...(nonce !== undefined ? { nonce } : {})}

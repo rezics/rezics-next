@@ -116,6 +116,11 @@ Book and Video Game are catalogue types. Viewing a Book as a generic Subject kee
 A Post, its Thread and a work discussed in the Post can each change independently. Their keys stay
 distinct even when two owners happen to use the same UUID.
 
+[Paths](paths.md#how-names-resolve) map an exact local name in a selected namespace to one Resource.
+One Resource can have several names. A namespace has its own ID and optional names in Root.
+Public syntax selects one fixed boundary before looking up the complete local key. Ownership,
+membership and access come from current authority. A shared prefix grants no rights.
+
 Each action admits its own families and selectors. Wire fields such as `targetType` on a Follow or
 `targetKind` on a reaction select a family within that action. Viewer action names stay with the
 operation catalogue. Reporter history shares Content's routed Post lookup, then checks disclosure
@@ -175,6 +180,22 @@ Discussion, quotations and saved references target the Subject. A quotation can 
 edition, page, scene or time. A link to a published reading identifies an exact version. Resolve it
 using current access at the point of use. Delivery can disappear while the catalogue entry remains.
 Apply the [work check](README.md#a-simple-check-for-every-work) in both directions.
+
+Keep four decisions independent in the data and in the interface.
+
+1. A Subject identifies a work, component, version, performance or file. A name in its own language
+   can be sufficient to start. Keep unresolved evidence as a sourced note until someone can identify it.
+2. A statement places that identity in an ordered list or connects it to another work. Each use has
+   its own holder, target and optional occurrence key. Read the reverse direction from the same
+   statement. Reordering changes the position without changing the occurrence or creating a new work.
+3. Discussion, quotations and attribution can address the exact Subject. A source locator can identify
+   the edition, performance, page, section, step or time consulted. Keep an earlier locator intact
+   when a contributor gives the part an independent identity.
+4. A service resolves access to a particular reading, recording, video, download or store listing
+   when requested. Removing that service cannot be a cascade delete of the catalogue.
+
+The [catalogue parts contract](../packages/definitions/README.md#catalogue-parts) defines the supported
+relationships. The [page](subject-pages.md#works-and-their-parts) owns navigation and disclosure.
 
 Within a hosted publication, a chapter is a [placement](../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
 Posts already carry revisions and can declare language. Several Books can select the same

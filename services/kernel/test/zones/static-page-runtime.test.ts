@@ -11,6 +11,7 @@ import { activeProfile } from '../../src/presentation/profiles.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
+import { resolveZonePage, zonePageById } from '../../src/zones/index.ts';
 import { ZonePageResponseSchema } from '../../src/zones/contract.ts';
 import { ZonePageReadProgressSchema } from '../../src/zones/page-continuation.ts';
 import { createReleasedLibraryPopulation } from '../library/support/released-library-population.ts';
@@ -52,16 +53,78 @@ async function grant(id: string, revoke = false) {
   expect(answer.status, JSON.stringify(answer.body)).toBe(revoke ? 200 : 201);
 }
 
+test('a published alias and stable page ID follow the current page and its visibility independently of other paths', async () => {
+  const input = createBody();
+  input.configuration.scope = [];
+  const guide = {
+    id: 'e19fbcc1-b183-4ff3-9876-bd3359c16304',
+    route: 'guide/start',
+    aliases: ['read', 'tips'],
+    document: page('Guide'),
+  };
+  input.configuration.pages = [{ id: crypto.randomUUID(), route: '', document: page('Home') }, guide];
+  const zone = await f.create(input);
+  const dependencies = {
+    pool: f.db.pool,
+    access: f.access.access({ actions: new Map([['zone:read', { anonymous: true }]]) }),
+    tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(74)]]) },
+    clock: f.clock,
+  };
+  const guest = { kind: 'anonymous' } as const;
+  const reverse = () => zonePageById(dependencies, guest, zone.id, guide.id, Date.now() + 5_000);
+  const lookup = (route: string) => resolveZonePage(dependencies, guest, zone.id, route, Date.now() + 5_000);
+  expect(await reverse()).toBeNull();
+  expect(await lookup('read')).toBeNull();
+  const revision = await publish(zone.id, zone.revision, 'unlisted');
+  const target = { id: guide.id, route: guide.route };
+  expect(await lookup('guide')).toBeNull();
+  expect(await lookup('read')).toEqual(target);
+  expect(await reverse()).toEqual(target);
+  const direct = complete(await read(zone.id, 'anonymous', guide.route));
+  const alias = await read(zone.id, 'anonymous', 'read');
+  expect(Compile(ZonePageResponseSchema()).Check(alias.body)).toBe(true);
+  expect(alias.body).toEqual({ ...direct, alias: 'read' });
+  expect(alias.body.zone.navigation).toEqual([{ route: '' }, { route: guide.route }]);
+
+  guide.aliases = ['tips', guide.route];
+  guide.route = 'learn';
+  const saved = await f.call(
+    'owner',
+    'PUT',
+    path(zone.id) + '/configuration',
+    { configuration: input.configuration, mounts: [] },
+    f.conditional(revision),
+  );
+  expect(saved.status).toBe(200);
+  expect(await lookup('read')).toBeNull();
+  expect((await read(zone.id, 'anonymous', 'read')).status).toBe(404);
+  for (const spelling of ['guide/start', 'tips', 'learn']) {
+    expect(await lookup(spelling)).toEqual({ id: guide.id, route: 'learn' });
+  }
+  expect(await reverse()).toEqual({ id: guide.id, route: 'learn' });
+  await publish(zone.id, saved.body.zone.revision, 'private');
+  expect(await lookup('tips')).toBeNull();
+  expect(await reverse()).toBeNull();
+});
+
 test('a published configured static Zone route serves its exact common page and closed public shell through current viewer authority', async () => {
   const input = createBody();
   input.configuration.scope = [];
-  input.configuration.pages = [{ route: '', document: page('Draft') }];
+  input.configuration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Draft') }];
   const zone = await f.create(input);
   const configured = structuredClone(input.configuration);
   configured.pages = [
-    { route: '', document: page('Site home', { density: 'compact', radius: 'lg' }) },
-    { route: 'about', document: page('About this site', { density: 'comfortable' }) },
-    { route: 'empty', document: { root: { props: {} }, content: [] } },
+    {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+      route: '',
+      document: page('Site home', { density: 'compact', radius: 'lg' }),
+    },
+    {
+      id: 'cf9eee73-35c8-4159-8c4e-89b190b64cc2',
+      route: 'about',
+      document: page('About this site', { density: 'comfortable' }),
+    },
+    { id: '503487cf-6270-4198-a939-ef80861458de', route: 'empty', document: { root: { props: {} }, content: [] } },
   ];
   const saved = await f.call(
     'owner',
@@ -198,9 +261,13 @@ test('static Zone reads preserve withheld route concealment and fresh authorizat
   const input = createBody();
   input.configuration.scope = [];
   input.configuration.pages = [
-    { route: '', document: page('Covered home text', { density: 'compact', radius: 'lg' }) },
-    { route: 'about', document: page('Hidden document') },
-    { route: 'empty', document: { root: { props: {} }, content: [] } },
+    {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+      route: '',
+      document: page('Covered home text', { density: 'compact', radius: 'lg' }),
+    },
+    { id: '95a9442f-c9c1-4ffa-893e-b244ce5bd6c2', route: 'about', document: page('Hidden document') },
+    { id: '0e1d6395-d135-40cd-9112-e89503402fdc', route: 'empty', document: { root: { props: {} }, content: [] } },
   ];
   input.mounts = [source.body.collection.id];
   const zone = await f.create(input);
@@ -321,8 +388,8 @@ test('The one mounted Zone source runtime composes actual saved catalogue and co
     // Keep every saved scope from the released starter, including overlaps and the historical predicate.
     const scopes = [...configuration.scope];
     configuration.pages = [
-      { route: '', document },
-      { route: 'about', document: page('Source-independent route') },
+      { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document },
+      { id: 'bfe240e9-0153-4934-9ffc-525a731f8fda', route: 'about', document: page('Source-independent route') },
     ];
     await fixture.grant('editor', ['zone:create'], GLOBAL_CONTEXT);
     const created = await population.request(

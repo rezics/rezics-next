@@ -10,7 +10,7 @@ import {
 } from '@rezics/composition';
 import platform from '@rezics/composition/profiles/platform.json';
 import type { Release } from '@rezics/definitions';
-import { fromPlainText } from '@rezics/document';
+import { fromPlainText, normalizeDocument } from '@rezics/document';
 import type { SubjectPageData } from '../../features/pages/page-model';
 import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
 import type { FakeRoute } from '../fake-modules';
@@ -97,10 +97,11 @@ export function catalogueExamples(prefix: string, name: string, source: string) 
     });
 
   const synopses = new Map<string, Record<string, unknown>>();
-  function synopsis(n: number, text: string, property = 'schema:abstract') {
+  function synopsis(n: number, text: string, property = 'schema:abstract', blockIds?: readonly string[]) {
     const documentId = id(n);
     const digest = 'b'.repeat(64);
     const statement = fact(property, { document: documentId, language: 'en', digest });
+    const body = fromPlainText(text, 'text');
     synopses.set(statement.id, {
       id: documentId,
       candidateId: statement.id,
@@ -111,7 +112,18 @@ export function catalogueExamples(prefix: string, name: string, source: string) 
       author: id(91),
       licence: 'CC0-1.0',
       revision: 1,
-      body: fromPlainText(text, 'text'),
+      body: !blockIds
+        ? body
+        : normalizeDocument({
+            ...body,
+            doc: {
+              ...body.doc,
+              content: body.doc.content!.map((block, index) => ({
+                ...block,
+                attrs: { ...block.attrs, id: blockIds[index] ?? block.attrs?.id },
+              })),
+            },
+          }),
     });
     return statement;
   }

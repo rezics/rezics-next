@@ -47,6 +47,7 @@ type ReturnReceipt = {
   target: string;
   parentReturn?: string;
   focusMembership?: string;
+  arrival?: string;
   observation: object;
 };
 
@@ -180,15 +181,23 @@ function resolveReturnReceipt(
   locale: string,
   observation: object,
   visitReturn: ScreenVisitReturn,
+  arrival: string | undefined,
+  loading: boolean,
 ): { parentReturn?: string; focusMembership?: string } | undefined {
   const saved = returnReceipt;
   if (!saved) return;
-  if (saved.observation !== observation) {
+  if (saved.observation !== observation || (saved.arrival && saved.arrival !== arrival)) {
     returnReceipt = undefined;
     return;
   }
   const currentAddress = canonicalAddress(current);
   if (currentAddress === saved.target) {
+    // The shell can replace a pending reader before its first settled native page.
+    // Wait for that page on this history entry only, never a later visit to the URL.
+    if (saved.focusMembership && arrival && loading) {
+      saved.arrival = arrival;
+      return;
+    }
     returnReceipt = undefined;
     return {
       ...(saved.parentReturn ? { parentReturn: saved.parentReturn } : {}),
@@ -215,6 +224,7 @@ export function useScreenEpisodeVisit({
   settledKey,
   directReturn,
   readerSpoilerLevel,
+  preparingReader = false,
 }: {
   sourceKey: string;
   historyScope?: 'screen-series' | 'screen-season';
@@ -228,6 +238,7 @@ export function useScreenEpisodeVisit({
   settledKey: string;
   directReturn?: { href: string; membershipId: string };
   readerSpoilerLevel?: number;
+  preparingReader?: boolean;
 }): ScreenEpisodeVisit {
   const { visitReturn } = useScreenReadingApplication();
   const router = useRouter({ warn: false });
@@ -262,9 +273,18 @@ export function useScreenEpisodeVisit({
     if (focus.current && (focus.current.source !== sourceKey || focus.current.target !== currentAddress))
       focus.current = undefined;
   }
+  const arrival = router?.state.location.state.__TSR_key;
   const [resolvedReturn, setResolvedReturn] = useState<{ page: string; href?: string }>();
   useLayoutEffect(() => {
-    const restored = resolveReturnReceipt(currentHref, origin.searchStr, locale, observation, visitReturn);
+    const restored = resolveReturnReceipt(
+      currentHref,
+      origin.searchStr,
+      locale,
+      observation,
+      visitReturn,
+      arrival,
+      loading || preparingReader,
+    );
     if (!restored) {
       const intent = pending.current;
       setResolvedReturn((previous) =>
@@ -285,7 +305,19 @@ export function useScreenEpisodeVisit({
         lease: owner.lease,
       };
     }
-  }, [currentHref, currentAddress, pageKey, sourceKey, locale, observation, owner, visitReturn]);
+  }, [
+    currentHref,
+    currentAddress,
+    pageKey,
+    sourceKey,
+    locale,
+    observation,
+    owner,
+    visitReturn,
+    arrival,
+    loading,
+    preparingReader,
+  ]);
 
   const chosenReturn =
     directReturn ??
@@ -326,9 +358,11 @@ export function useScreenEpisodeVisit({
 
   useEffect(() => {
     const consume = () => {
+      if (arrival && returnReceipt?.arrival === arrival) returnReceipt = undefined;
       focus.current = undefined;
     };
     const onFocus = (event: FocusEvent) => {
+      if (arrival && returnReceipt?.arrival === arrival && event.target !== document.body) consume();
       const ticket = focus.current;
       if (!ticket || event.target === document.body) return;
       if (event.target !== ticket.element && (ticket.element?.isConnected || !ticket.allowBody)) consume();
@@ -341,7 +375,7 @@ export function useScreenEpisodeVisit({
       document.removeEventListener('keydown', consume, true);
       document.removeEventListener('focusin', onFocus, true);
     };
-  }, []);
+  }, [arrival]);
 
   useLayoutEffect(() => {
     const ticket = focus.current;

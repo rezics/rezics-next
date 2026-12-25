@@ -7,6 +7,7 @@ const {
   id,
   item,
   fact,
+  snak,
   date,
   synopsis,
   routes: examples,
@@ -61,7 +62,10 @@ const recipe = item(
       82,
       'Peel and core the pears, then cut them into quarters.\n\nBring the water, ginger and lemon juice to a simmer. Add the pears, cover and cook gently for twenty minutes.\n\nRemove the ginger. Serve the pears warm with their syrup.',
       'schema:recipeInstructions',
+      ['prepare-pears', 'gap-one', 'simmer', 'gap-two', 'serve'],
     ),
+    fact('rezics:recipeStep', id(16), [snak('schema:position', '2'), snak('rezics:chapterLocator', 'step:en:simmer')]),
+    fact('rezics:relatedRecipe', id(15), [snak('rezics:chapterLocator', 'step:en:serve')]),
   ],
   'A winter market breakfast served warm with porridge. Choose pears that are just ripe enough to hold their shape as they cook.',
 );
@@ -114,6 +118,8 @@ export const encyclopediaEntries = {
 export const routes = examples({
   items: [
     ...Object.values(referenceSubjects),
+    item(16, 'rezics:RecipeStep', 'Poach the pears', [], 'Keep the syrup below a boil so that the pears stay whole.'),
+    item(15, 'schema:Recipe', 'Oat porridge', [], 'A simple porridge to serve with stewed fruit.'),
     item(8, 'schema:Place', 'North Quay'),
     referenceOperator,
     item(10, 'skos:Concept', 'Folklore'),

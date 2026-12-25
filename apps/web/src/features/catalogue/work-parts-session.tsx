@@ -19,12 +19,14 @@ function WorkPartsSessionLive({
   context,
   realm,
   child,
+  initialStream,
 }: {
   id: string;
   locale: string;
   context?: string | undefined;
   realm?: string | undefined;
   child?: string | undefined;
+  initialStream?: string | undefined;
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
@@ -43,6 +45,7 @@ function WorkPartsSessionLive({
       locale={locale}
       search={search}
       child={child}
+      initialStream={initialStream}
       transport={{
         read: (stream, cursor, session) =>
           readSubjectWorkParts({

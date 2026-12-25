@@ -19,9 +19,9 @@ properties:
 inverseProperties:
   bf:hasPart: '이 작품을 수록한 발행판'
   marcrel:fds: '배급한 발행판'
-  schema:isPartOf: '에피소드'
+  schema:isPartOf: "시즌 및 에피소드"
   wdt:P449: '최초 방영 작품'
-  schema:associatedMedia: '이 파일을 포함한 발행물'
+  schema:associatedMedia: "파일 관련 작품 및 출시판"
   schema:encodesCreativeWork: '이 에피소드를 인코딩한 파일'
 typeDescriptions:
   rezics:AnimeRelease: '작품 자체와 별개로 식별되는 애니메이션의 발행판 또는 배급판. 에피소드, 재생 파일, 개인 소장본과 구별하며 언어나 형식 차이만으로 별도 출시판을 만들지 않습니다.'
@@ -125,9 +125,9 @@ propertyDescriptions:
   schema:copyrightNotice: '출처에 기재된 저작권 고지입니다. 재사용 허락을 입증하지는 않습니다.'
   schema:duration: '명시된 상영 시간을 초(wd:Q11574) 단위의 0 이상 정수 수량으로 기록합니다. 24분은 1440입니다.'
   schema:episodeNumber: '출처의 에피소드 순번을 텍스트로 기록합니다. 0, 특별편, 소수 번호를 허용하며 에피소드 식별자와 구별합니다.'
-  schema:isPartOf: '이 에피소드가 속하는 TV 시리즈 또는 시즌입니다.'
+  schema:isPartOf: "이 부분이 속한 시리즈 또는 시즌입니다."
   schema:numberOfEpisodes: '이 작품이나 시즌의 에피소드 수입니다. 단위 없는 0 이상 정수 수량입니다.'
   wdt:P449: '출처가 최초 방송사로 명시한 조직입니다. 이후의 모든 배급사를 뜻하지 않습니다.'
 
-  schema:associatedMedia: '식별된 애니메이션 발행 릴리스와 연결된 카탈로그 파일입니다. 이 연결이 파일을 발행물과 동일하게 만들지는 않습니다.'
+  schema:associatedMedia: "이 작품 또는 출시판에 연결된 파일 항목입니다."
   schema:encodesCreativeWork: '이 정확한 카탈로그 파일에 인코딩된 에피소드입니다. 이 관계는 소유나 시청 상태를 증명하지 않습니다.'

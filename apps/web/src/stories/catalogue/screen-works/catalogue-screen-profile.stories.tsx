@@ -29,15 +29,17 @@ function ScreenStory({
   scenario = 'ready',
   correction = false,
   type = 'schema:Movie',
+  parent,
 }: {
   scenario?: ScreenScenario;
   correction?: boolean;
   type?: string;
+  parent?: 'schema:TVSeries' | 'schema:TVSeason';
 }) {
   const locale = getLocale();
   const fixture = useMemo(
-    () => screenProfileFixture(scenario, locale, correction, type),
-    [scenario, locale, correction, type],
+    () => screenProfileFixture(scenario, locale, correction, type, parent),
+    [scenario, locale, correction, type, parent],
   );
   return (
     <PatternStory
@@ -49,6 +51,8 @@ function ScreenStory({
           <ScreenProfile
             locale={locale}
             id={correction ? fixture.id : undefined}
+            series={parent ? fixture.id : undefined}
+            part={type === 'schema:TVSeason' ? type : 'schema:Episode'}
             session={scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
             transport={fixture.transport}
             onNavigate={() => {
@@ -97,6 +101,19 @@ const meta = {
 } satisfies Meta<typeof ScreenStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const SeasonOfSeries: Story = {
+  args: { type: 'schema:TVSeason', parent: 'schema:TVSeries' },
+};
+export const SpecialInSeason: Story = {
+  args: { type: 'schema:Episode', parent: 'schema:TVSeason' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByLabelText(m.screen_episode_position());
+    await userEvent.type(input, 'Special 0.5');
+    await userEvent.click(canvas.getByRole('button', { name: m.screen_episode_membership_confirm() }));
+    await expect(await canvas.findByText(m.screen_episode_membership_confirmed())).toBeVisible();
+  },
+};
 const field = (id: string) => screenName(definitions.release as Release, id, getLocale()).text;
 async function chooseField(trigger: HTMLElement, id: string) {
   const type = (definitions.release as Release).types[id];

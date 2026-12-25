@@ -74,7 +74,9 @@ export function SubjectCatalogueDetail({
       <SubjectGalleryTab
         target={fragment?.startsWith('media-') ? fragment.slice(6) : undefined}
         galleryHref={galleryHref}
+        realm={realm}
         subject={subject}
+        related={body.related}
         definitions={definitions}
         locale={locale}
         reader={reader}

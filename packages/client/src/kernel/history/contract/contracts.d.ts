@@ -387,6 +387,10 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
+    'com.rezics.path.changed.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.template.changed.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];

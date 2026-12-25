@@ -3,6 +3,18 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
 
 const labels = {
+  'rezics:DocumentWork': ['文档', '文件作品', 'ドキュメント'],
+  'rezics:GameBundle': ['游戏合集', '遊戲合輯', 'ゲームセット'],
+  'rezics:GameEdition': ['游戏版本', '遊戲版本', 'ゲームの版'],
+  'rezics:GameEnding': ['结局', '結局', 'エンディング'],
+  'rezics:GameLevel': ['关卡', '關卡', 'ステージ'],
+  'rezics:GameQuest': ['任务', '任務', 'クエスト'],
+  'rezics:GameRoute': ['游戏路线', '遊戲路線', '攻略ルート'],
+  'rezics:Performance': ['现场表演', '現場演出', '実演'],
+  'rezics:RecipeStep': ['食谱步骤', '食譜步驟', '調理手順'],
+  'rezics:Scene': ['场景', '場景', 'シーン'],
+  'rezics:SoftwareComponent': ['软件组件', '軟體元件', 'ソフトウェア部品'],
+  'rezics:VideoWork': ['视频作品', '影片作品', '映像作品'],
   'rezics:AIModelFamily': ['AI 模型家族', 'AI 模型家族', 'AI モデルファミリー'],
   'rezics:AIModel': ['AI 模型', 'AI 模型', 'AI モデル'],
   'rezics:AIModelRelease': ['AI 模型发行版', 'AI 模型發行版', 'AI モデルのリリース'],

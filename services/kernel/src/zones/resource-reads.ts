@@ -2,7 +2,7 @@ import { platformRegistry, walkStructuralContent, type CompositionDocument } fro
 import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
+import { authoritativeTimeValue, mintReadTime, type AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -15,9 +15,16 @@ import type {
   ZonePublic,
 } from './contract.ts';
 import { zoneReadEligibility } from './eligibility.ts';
-import { publicDocument, zonePublic, zoneReadable, zoneWithheld } from './resource-projection.ts';
+import { publicZonePage, zonePublic, zoneReadable, zoneWithheld, type ZonePageTarget } from './resource-projection.ts';
 import { hasWithholding } from './takedown.ts';
-import { hasZoneOwnerRole, ownerZoneKeys, readZoneHead, type ZoneHead, zoneOwnerIsActive } from './resource-store.ts';
+import {
+  hasZoneOwnerRole,
+  isCurrentZoneOwner,
+  ownerZoneKeys,
+  readZoneHead,
+  type ZoneHead,
+  zoneOwnerIsActive,
+} from './resource-store.ts';
 import { zoneImages } from './adapters/presentation-media.ts';
 import {
   zoneResourceAccess,
@@ -86,11 +93,9 @@ function bookContinuation(
   )
     return;
 
-  const index = row.configuration!.pages.findIndex((page) => page.route === moreRoute);
-  if (index < 0 || zoneWithheld(row, `/pages/${index}/document`)) return;
   let target: CompositionDocument;
   try {
-    target = publicDocument(row, index);
+    target = publicZonePage(row, { path: moreRoute }).document;
   } catch (error) {
     // A withheld subtree can conceal a destination even when its route is in navigation.
     if (error instanceof ProblemError && error.code === 'not_found') return;
@@ -144,11 +149,26 @@ export type ZoneReadDependencies = ZoneResourceRuntimeDependencies & {
 export function createZoneReads(dependencies: ZoneReadDependencies) {
   const { pool, access, tokens, clock } = dependencies;
   const ports = dependencies.ports ?? zoneResourceAccess();
+  /** A primary name affects every authored page. A delegated editor needs the current owner role too. */
+  async function canName(actor: ZoneActor, id: string, deadline: number): Promise<boolean> {
+    const route = routeOf(id);
+    if (actor.kind !== 'account' || route === null) return false;
+    const configure = await ports.checkAction(access, actor, 'zone:configure', { route, id }, { pool, deadline });
+    return zoneReadTransaction(
+      pool,
+      async (client) => {
+        const time = await mintReadTime(client, clock);
+        return (await isCurrentZoneOwner(client, actor, id, authoritativeTimeValue(time))) && configure(client, time);
+      },
+      deadline,
+      ports,
+    );
+  }
   async function withPublicZone<T>(
     actor: ZoneActor,
     id: string,
     deadline: number,
-    project: (client: ZoneQueryClient, row: ZoneHead) => T | Promise<T>,
+    project: (client: ZoneQueryClient, row: ZoneHead, time: AuthoritativeTime) => T | Promise<T>,
   ): Promise<T> {
     const identity = zoneIdentity(id);
     const resource = { ...identity, eligibility: zoneReadEligibility(identity) };
@@ -168,9 +188,9 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
           }
           throw new ProblemError('not_found');
         }
-        return project(client, row);
+        return project(client, row, time);
       },
-      undefined,
+      deadline,
       ports,
     );
   }
@@ -344,66 +364,53 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
     expectedRevision?: string,
     selection?: ZonePageRequest['selection'],
   ) {
-    const identity = zoneIdentity(id);
-    const check = await ports.checkAction(
-      access,
-      actor,
-      'zone:read',
-      { ...identity, eligibility: zoneReadEligibility(identity) },
-      { pool, deadline },
-    );
-    return zoneReadTransaction(
-      pool,
-      async (client) => {
-        const time = await mintReadTime(client, clock);
-        const row = await readZoneHead(client, identity.route, id);
-        if (!row || !zoneReadable(row) || !row.configuration) throw new ProblemError('not_found');
-        if (!(await zoneOwnerIsActive(client, row))) throw new ProblemError('not_found');
-        if (!(await check(client, time))) {
-          if (actor.kind === 'account') {
-            const account = await ports.readAccount(client, routeOf(actor.accountId)!, actor.accountId);
-            if (!account || account.state !== 'active' || account.fenced) throw new ProblemError('forbidden');
-          }
-          throw new ProblemError('not_found');
-        }
-        if (expectedRevision !== undefined && row.revision !== expectedRevision)
-          throw new ProblemError('precondition_failed');
-        // Direct targets prove Zone authority here; runtime admits source execution separately.
-        const index = row.configuration.pages.findIndex((page) => page.route === route);
-        if (
-          route !== null &&
-          (index < 0 || zoneWithheld(row, `/pages/${index}/route`) || zoneWithheld(row, `/pages/${index}/document`))
-        )
-          throw new ProblemError('not_found');
-        const document = route === null ? null : publicDocument(row, index);
-        const zone = { ...zonePublic(row), ...(await zoneImages(client, row)) };
-        zone.appearance = {
-          ...zone.appearance,
-          ...(document?.root.props.appearance as ZonePublic['appearance'] | undefined),
-        };
-        const partition = await readPartition(client, partitionOf(identity.route));
-        if (!partition) throw new ProblemError('partition_unavailable');
-        return {
-          zone,
-          document,
-          bookContinuation:
-            document && route !== null ? bookContinuation(row, zone, document, route, selection) : undefined,
-          // INTERNAL descriptors from the same authorized native head. Never put these in the shell.
-          sources: {
-            scopes: row.configuration.scope.filter((_, index) => !zoneWithheld(row, `/scope/${index}`)),
-            mounts: (row.mounts ?? []).filter((_, index) => !zoneWithheld(row, `/mounts/${index}`)),
-            releaseDigest: row.releaseDigest,
-            revision: `${row.revision}:${row.lifecycleRevision}`,
-          },
-          time,
-          component: { partition: partition.partitionNo, epoch: partition.epoch, position: partition.position },
-        };
-      },
-      deadline,
-      ports,
-    );
+    return withPublicZone(actor, id, deadline, async (client, row, time) => {
+      if (expectedRevision !== undefined && row.revision !== expectedRevision)
+        throw new ProblemError('precondition_failed');
+      // Direct targets prove Zone authority here; runtime admits source execution separately.
+      const configured = route === null ? null : publicZonePage(row, { path: route });
+      const document = configured?.document ?? null;
+      const zone = { ...zonePublic(row), ...(await zoneImages(client, row)) };
+      zone.appearance = {
+        ...zone.appearance,
+        ...(document?.root.props.appearance as ZonePublic['appearance'] | undefined),
+      };
+      const partition = await readPartition(client, partitionOf(row.route));
+      if (!partition) throw new ProblemError('partition_unavailable');
+      return {
+        zone,
+        document,
+        route: configured?.route ?? null,
+        bookContinuation: configured
+          ? bookContinuation(row, zone, configured.document, configured.route, selection)
+          : undefined,
+        // INTERNAL descriptors from the same authorized native head. Never put these in the shell.
+        sources: {
+          scopes: row.configuration!.scope.filter((_, index) => !zoneWithheld(row, `/scope/${index}`)),
+          mounts: (row.mounts ?? []).filter((_, index) => !zoneWithheld(row, `/mounts/${index}`)),
+          releaseDigest: row.releaseDigest,
+          revision: `${row.revision}:${row.lifecycleRevision}`,
+        },
+        time,
+        component: { partition: partition.partitionNo, epoch: partition.epoch, position: partition.position },
+      };
+    });
   }
+
+  async function resolvePage(actor: ZoneActor, zoneId: string, target: ZonePageTarget, deadline: number) {
+    try {
+      return await withPublicZone(actor, zoneId, deadline, (_client, row) => {
+        const { id, route } = publicZonePage(row, target);
+        return { id, route };
+      });
+    } catch (error) {
+      if (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) return null;
+      throw error;
+    }
+  }
+
   return {
+    resolvePage,
     metadata: (actor: ZoneActor, id: string, deadline: number) => read(actor, id, false, deadline),
     configuration: (actor: ZoneActor, id: string, deadline: number) => read(actor, id, true, deadline),
     collectionBasis(actor: ZoneActor, id: string, deadline: number): Promise<ZoneCollectionBasis> {
@@ -417,6 +424,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
     },
     list,
     page,
+    canName,
   };
 }
 

@@ -235,7 +235,16 @@ export function AssetOverview({
   const link = useMemo<PageLink>(
     () =>
       function AssetLink({ href, ...props }) {
-        return <Link {...props} href={withSubjectVisitReturn(href, `${returnTo}#subject-heading`, locale)} />;
+        return (
+          <Link
+            {...props}
+            href={withSubjectVisitReturn(
+              href,
+              returnTo.includes('#') ? returnTo : `${returnTo}#subject-heading`,
+              locale,
+            )}
+          />
+        );
       },
     [Link, returnTo, locale],
   );
@@ -247,7 +256,7 @@ export function AssetOverview({
   const formats =
     fields.find((field) => field.property === 'schema:encodingFormat')?.rows.map((row) => row.content) ?? [];
   const requirements = fields.find((field) => field.property === 'rezics:requires');
-  const preview = projectSubjectGallery({ subject, definitions, locale, reader });
+  const preview = projectSubjectGallery({ subject, related, definitions, locale, reader });
   const compact = fields.filter((field) => field.group !== 'connection' && field.property !== 'schema:contentUrl');
   const connections = fields.filter((field) => field.group === 'connection' && field !== requirements);
   const rights = fields.some(({ property }) =>
@@ -263,6 +272,8 @@ export function AssetOverview({
       {preview.length > 0 && (
         <SubjectGallery
           subject={subject}
+          related={related}
+          realm={realm}
           definitions={definitions}
           locale={locale}
           reader={reader}

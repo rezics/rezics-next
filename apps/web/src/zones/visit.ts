@@ -1,5 +1,6 @@
 import {
   isView,
+  isZoneRoute,
   UI_LOCALES,
   parseBookSelection,
   type PageFilter,
@@ -10,7 +11,6 @@ import {
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const configuredRoute = /^(?!subjects(?:\/|$))[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const maxCursorLength = 4864;
 const cursorPattern = /^[A-Za-z0-9_-]{1,4864}$/;
 const returnAddressCap = 32768;
@@ -134,9 +134,8 @@ function encodeSegment(value: string): string {
 }
 
 export function zoneConfiguredRoute(value: string | undefined): string | undefined {
-  if (value === undefined || value === '') return '';
-  if (value.length > 255 || !configuredRoute.test(value)) return;
-  return value;
+  if (value === undefined) return '';
+  return isZoneRoute(value) ? value : undefined;
 }
 
 export function validZoneCursor(value: unknown): value is string {

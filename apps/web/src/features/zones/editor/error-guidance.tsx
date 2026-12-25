@@ -146,6 +146,14 @@ export function fieldGuidance(issue: FieldIssue, draft: ZoneConfigureInput | und
         id: index === 0 ? 'zone-pages-heading' : 'zone-route',
         pageIndex: index,
       });
+    if (
+      parts[2] === 'aliases' &&
+      (parts.length === 3 || (parts.length === 4 && (indexOf(parts[3]) ?? Infinity) < (page.aliases?.length ?? 0)))
+    )
+      return result(m.zone_editor_paths({}, options), m.zone_editor_alias_help({}, options), {
+        id: 'zone-alias',
+        pageIndex: index,
+      });
     if (parts[2] === 'document' && documentPath(page.document, parts.slice(3)))
       return result(m.zone_recovery_document({ page: index + 1 }, options), m.zone_recovery_composition({}, options), {
         id: 'zone-compose',

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
+import { childCreateHref, childIntent, prepareChildDraft } from '../src/features/catalogue/child-create';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import {
   genericCreateDescriptor,
@@ -104,4 +105,33 @@ test('blank scaffolds stay terms only and current item properties remain exact-t
   expect(genericCreatePropertySupported(series.propertyDefinitions[targetProperty!])).toBe(true);
   expect(genericCreateSpecializedPath('schema:Book')).toBe('/catalogue/literary');
   expect(genericCreateSpecializedPath('wd:Q2095')).toBeUndefined();
+});
+
+test('an edition draft names its verified parent, even a visual novel, but cannot silently bind a different work', async () => {
+  const parent = '0193d000-0000-7000-8000-000000000073';
+  const type = 'rezics:GameEdition';
+  const property = 'rezics:editionOfGame';
+  const url = new URL(childCreateHref({ locale: 'en', parent, type, property }), 'https://rezics.invalid');
+  const intent = childIntent(Object.fromEntries(url.searchParams))!;
+  const identity = { id: parent, type: 'wd:Q689445', label: 'Letters' };
+  const transport = {
+    read: async () => ({ state: 'ready' as const, href: '/en/subjects/' + parent + '/letters', identity }),
+    typeDirectory: {
+      page: async () => {
+        throw new Error('No directory search needed');
+      },
+      descriptor: async (id: string) => ({ ok: true as const, type: descriptor(id) }),
+    },
+  };
+  const draft = await prepareChildDraft(intent, transport);
+  if (!draft) throw new Error('Expected game edition');
+  expect(draft.fact.targets[0]?.title).toBe(identity.label);
+  const command = prepareGenericCreate(type, [{ ...terms[0]!, label: 'Deluxe' }], [draft.fact], draft.descriptor);
+  expect(command.errors).toEqual([]);
+  expect(command.item.statements?.[property]?.[0]?.value).toEqual({ type: 'value', content: parent });
+  identity.type = 'schema:Movie';
+  expect(await prepareChildDraft(intent, transport)).toBeUndefined();
+  identity.id = '0193d000-0000-7000-8000-000000000003';
+  identity.type = 'schema:VideoGame';
+  expect(await prepareChildDraft(intent, transport)).toBeUndefined();
 });

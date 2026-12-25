@@ -53,7 +53,9 @@ bun examples/assets/catalogue.ts --api "$API" --id "$VERSION" --incoming rezics:
 - Inspect `cover` and `gallery` paths relative to the **Website** origin. The script requests public
   presentation metadata for up to eight distinct visible gallery images. The Website rechecks access
   when displaying a derivative. Keep its credit with the image. For motion, look in `facts` for
-  `rezics:galleryVideo`, captions and credits. The example skips deprecated or spoiler-marked statements.
+  `rezics:galleryVideo` and `rezics:galleryArtwork` memberships. Each points to an independent Subject.
+  Open the video to inspect any `rezics:watchUrl` delivery choices. A missing file does not remove the
+  catalogue entry. The example skips deprecated or spoiler-marked statements.
 - Check the exact version's `schema:author`, `schema:license`, `rezics:licenseName`, references,
   `schema:encodingFormat` and `rezics:compatibleWith`. Follow `rezics:usesAsset` and `rezics:hasFile`
   IDs with `--id` when relevant. Image credits, catalogue sources and package terms have separate scope.

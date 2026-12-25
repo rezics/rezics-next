@@ -5,6 +5,7 @@ import {
   planReads,
   platformRegistry,
   selectBookPage,
+  zonePageIndex,
   type ZoneConfiguration,
 } from '@rezics/composition';
 import type { ZonePageRequest, ZonePublic } from '../../zones/appearance';
@@ -140,7 +141,7 @@ export function readExample(id: string, input: ZonePageRequest) {
       return { status: 200, zone, ...exampleSubjectPage(target.subject, locale) };
     return { status: 404, code: 'not_found' };
   }
-  const page = configuration.pages.find(({ route }) => route === target.route);
+  const page = configuration.pages[zonePageIndex(configuration.pages, target.route)];
   if (!page) return { status: 404, code: 'not_found' };
   let document;
   try {
@@ -190,6 +191,7 @@ export function readExample(id: string, input: ZonePageRequest) {
     zone,
     profile: 'configured-zone-examples',
     template: { scope: 'route', key: page.route },
+    ...(page.route === target.route ? {} : { alias: target.route }),
     document,
     reads,
     ...(classifications ? { classifications } : {}),

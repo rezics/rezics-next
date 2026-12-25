@@ -12,6 +12,10 @@ and page number. A listener can find a song on an album and add it to a playlist
 recording. When the text or audio becomes available, people can read or listen alongside everything
 that others have already contributed.
 
+The same assumption applies to relationships. A film can show a book. An episode can use a song
+twice. Several editions can include the same chapter. Name each work once when the evidence identifies
+the same thing. Keep the placement, role and timing on each use. Readers can start from either end.
+
 ## Why REZICS exists
 
 A player recognises a melody in a game. In REZICS they listen to the soundtrack, open an earlier
@@ -109,6 +113,11 @@ Can a contributor add the missing part using only its identity and what they kno
 Repeat the visit after adding or withdrawing the text or recording. Existing references, contributions
 and personal choices must still lead to the same things, subject to their own access rules.
 
+Check a second journey in reverse. Start at the song and find the episode and the exact scene where
+it plays. Give the same recording two different positions. Hide one as a spoiler. A reader should
+be able to distinguish the two uses without revealing the hidden one. Repeat with an ordinary
+contributor creating the missing entry, returning to the draft and supplying the source.
+
 Use internal destinations for the things people explore. Keep outside links with the evidence or
 the explicit choice to use another service. The [architecture](architecture.md#providing-content-at-scale)
 separates the knowledge we can share from the content we can deliver.
@@ -140,6 +149,9 @@ identifies what people can expect at launch.
 - **What did I save?** A **Resource** keeps its own identity wherever it appears. A reader can save a reply
   or a book directly. A curator can place either one twice in a [Collection](library-and-collections.md)
   with a different note each time. Each reader still needs permission to see the source.
+- **What name can I use?** A [Path](paths.md) names a Resource in a particular namespace.
+  An editor can find a plugin by name using a configured namespace ID. A community can give a
+  Zone and its pages short public addresses. One organization can manage several such catalogs.
 - **What are we talking about?** A **Subject** identifies a work, software release, person, character or
   idea in the shared catalogue. Book, Video Game and Series are Subject types.
   Communities can refer to the same Subject and make different editorial choices about it.

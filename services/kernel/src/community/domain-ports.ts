@@ -7,7 +7,6 @@ export type CommunityDomainPorts = Readonly<{
   readNativeAccountStates: typeof import('../access/account-authority.ts').readNativeAccountStates;
   readPublicIdentities: typeof import('../access/account-data.ts').readPublicIdentities;
   readAccount: typeof import('../access/account-data.ts').readAccount;
-  readOrganizationRole: typeof import('../access/account-data.ts').readOrganizationRole;
   deadlineClient: typeof import('../access/authenticate.ts').deadlineClient;
   isDiscussionReadSnapshot: typeof import('../access/discussion-read.ts').isDiscussionReadSnapshot;
   within: typeof import('../access/authenticate.ts').within;
@@ -28,7 +27,6 @@ export type CommunityDomainPorts = Readonly<{
   resolveRetention: typeof import('../access/erasure.ts').resolveRetention;
   recordLateErasureItem: typeof import('../access/erasure.ts').recordLateErasureItem;
   resolveLateErasureItem: typeof import('../access/erasure.ts').resolveLateErasureItem;
-  handleHolder: typeof import('../access/handle-holder.ts').handleHolder;
   resourceAuthorization: typeof import('../access/index.ts').resourceAuthorization;
   createResourcePublicEligibility: typeof import('../access/index.ts').createResourcePublicEligibility;
   createResourceCreationManifest: typeof import('../access/index.ts').createResourceCreationManifest;
@@ -99,7 +97,6 @@ export type CommunityDomainPorts = Readonly<{
 export let readNativeAccountStates: CommunityDomainPorts['readNativeAccountStates'];
 export let readPublicIdentities: CommunityDomainPorts['readPublicIdentities'];
 export let readAccount: CommunityDomainPorts['readAccount'];
-export let readOrganizationRole: CommunityDomainPorts['readOrganizationRole'];
 export let deadlineClient: CommunityDomainPorts['deadlineClient'];
 export let isDiscussionReadSnapshot: CommunityDomainPorts['isDiscussionReadSnapshot'];
 export let within: CommunityDomainPorts['within'];
@@ -116,7 +113,6 @@ export let acknowledgeErasure: CommunityDomainPorts['acknowledgeErasure'];
 export let resolveRetention: CommunityDomainPorts['resolveRetention'];
 export let recordLateErasureItem: CommunityDomainPorts['recordLateErasureItem'];
 export let resolveLateErasureItem: CommunityDomainPorts['resolveLateErasureItem'];
-export let handleHolder: CommunityDomainPorts['handleHolder'];
 export let resourceAuthorization: CommunityDomainPorts['resourceAuthorization'];
 export let createResourcePublicEligibility: CommunityDomainPorts['createResourcePublicEligibility'];
 export let createResourceCreationManifest: CommunityDomainPorts['createResourceCreationManifest'];
@@ -189,7 +185,6 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     readNativeAccountStates,
     readPublicIdentities,
     readAccount,
-    readOrganizationRole,
     deadlineClient,
     isDiscussionReadSnapshot,
     within,
@@ -206,7 +201,6 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     resolveRetention,
     recordLateErasureItem,
     resolveLateErasureItem,
-    handleHolder,
     resourceAuthorization,
     createResourcePublicEligibility,
     createResourceCreationManifest,

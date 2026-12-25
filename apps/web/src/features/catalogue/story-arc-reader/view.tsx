@@ -2,7 +2,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, t
 import { cn } from '@rezics/ui/utils';
 import { Cover } from '@rezics/ui/cover';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ExternalLink, X } from 'lucide-react';
+import { arcReturn, arcReturnFragment, type ArcReturn } from './navigation';
+import { withSubjectVisitReturn } from '../../pages/subject-visit-return';
+import { X } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
 import { OverviewHeading, OverviewSectionCount, sectionClass } from '../../pages/overview-section';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
@@ -41,6 +43,7 @@ type Props = {
   settings?: Reader | undefined;
   initial?: ArcRead;
   arcSubject?: boolean;
+  address?: string;
 };
 
 export function StoryArcReader(props: Props) {
@@ -102,7 +105,8 @@ export function StoryArcReader(props: Props) {
     >
       {reading.available ? (
         <ArcWindow
-          key={reading.key}
+          key={JSON.stringify([reading.key, props.address?.split('#')[1]])}
+          resume={props.address ? arcReturn(new URL(props.address, 'https://rezics.invalid').hash) : undefined}
           {...props}
           settings={settings}
           renderHeading={renderHeading}
@@ -132,6 +136,8 @@ function SubjectRecovery({ id, locale, realm }: Pick<Props, 'id' | 'locale' | 'r
 
 type WindowProps = Omit<Props, 'source' | 'reader'> & {
   arc?: string;
+  parent?: { href: string; selection: ArcReturn } | undefined;
+  resume?: ArcReturn | undefined;
   renderHeading?: (page?: Ready) => ReactNode;
   current: () => boolean;
   focusHeading: () => void;
@@ -142,6 +148,7 @@ type Member = {
   label: string;
   trigger: HTMLButtonElement;
   keyboard: boolean;
+  resume?: ArcReturn | undefined;
   lease: AddressLease;
 };
 
@@ -155,6 +162,8 @@ function ArcWindow({
   settings = defaultReader,
   initial,
   arc,
+  resume,
+  parent,
   renderHeading,
   current,
   focusHeading,
@@ -163,7 +172,7 @@ function ArcWindow({
   const [selected, setSelected] = useState<string | null>(null);
   const [member, setMember] = useState<Member | null>(null);
   const memberRef = useRef<Member | null>(null);
-  const origin = useRef<{ target: HTMLAnchorElement | null; lease: AddressLease } | null>(null);
+  const restore = useRef(resume);
   const focusAfter = useRef<Element | null>(null);
   const pageOpener = useRef<HTMLButtonElement | null>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -173,13 +182,23 @@ function ArcWindow({
     focusAfter.current = active && container.current?.contains(active) ? active : null;
     memberRef.current?.lease.retire();
     memberRef.current = null;
-    origin.current = null;
     setMember(null);
     setSelected(null);
   };
   const base: ArcAddress = { id, context, ...(arc ? { arc } : {}) };
   const rowId = useId();
-  const windowRead = useArcWindow({ base, initial, transport, current, beforeReplace });
+  const cursor = arc ? resume?.appearanceCursor : resume?.cursor;
+  const opening = resume
+    ? { ...base, stream: arc ? 'forward:schema:character' : resume.stream, ...(cursor ? { cursor } : {}) }
+    : undefined;
+  const windowRead = useArcWindow({
+    base,
+    opening,
+    initial: opening ? undefined : initial,
+    transport,
+    current,
+    beforeReplace,
+  });
   const { page, failure, busy, version, episode } = windowRead;
   const kindLabel = (kind: ArcStream['kind']) =>
     kind === 'sequence'
@@ -215,10 +234,8 @@ function ArcWindow({
   const restart =
     windowRead.previous?.cursor || (!windowRead.previous && (windowRead.accepted?.address.cursor || !page?.caughtUp));
   const isCurrent = () => current() && episode.current();
-  const callbacks = useRef({ current: isCurrent, focusHeading });
-  callbacks.current = { current: isCurrent, focusHeading };
+
   useLayoutEffect(() => {
-    if (origin.current && !origin.current.target?.isConnected) origin.current.target = null;
     // Paging can leave the same button mounted below an entirely different list.
     if (!busy && pageOpener.current) {
       const opener = pageOpener.current;
@@ -235,49 +252,47 @@ function ArcWindow({
     }
   });
   useEffect(() => {
-    const restore = () => {
-      const intent = origin.current;
-      origin.current = null;
-      if (!intent || !callbacks.current.current() || !intent.lease.current()) return;
-      if (
-        intent.target?.isConnected &&
-        (document.activeElement === intent.target || document.activeElement === document.body)
-      )
-        intent.target.focus();
-      else if (!intent.target?.isConnected && document.activeElement === document.body)
-        callbacks.current.focusHeading();
-    };
     const cancel = (event: Event) => {
       if (event.type === 'pointerdown' || (event.target !== pageOpener.current && event.target !== document.body))
         pageOpener.current = null;
       if (event.type === 'pointerdown' || (event.target instanceof Node && !container.current?.contains(event.target)))
         focusAfter.current = null;
-      if (
-        origin.current &&
-        (event.type === 'pointerdown' || (event.target !== origin.current.target && event.target !== document.body))
-      )
-        origin.current = null;
+      if (event.type === 'pointerdown' || event.target !== document.body) restore.current = undefined;
     };
-    window.addEventListener('focus', restore);
     document.addEventListener('focusin', cancel);
     document.addEventListener('pointerdown', cancel);
     return () => {
-      window.removeEventListener('focus', restore);
       document.removeEventListener('focusin', cancel);
       document.removeEventListener('pointerdown', cancel);
-      origin.current = null;
     };
   }, []);
-  const returnFocus = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!isCurrent()) {
-      event.preventDefault();
-      return;
-    }
-    if (event.detail === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey)
-      origin.current = { target: event.currentTarget, lease: episode };
+  const admit = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!isCurrent()) event.preventDefault();
   };
-  const Link: PageLink = (props) => <a {...props} target="_blank" rel="noopener" onClick={returnFocus} />;
-  const href = (target: string, label: string) => contextHref(subjectHref({ id: target, label }, locale).href, realm);
+  const here = new URL(
+    subjectHref({ id, label: page?.subject.label.text ?? '' }, locale).href,
+    'https://rezics.invalid',
+  );
+  here.searchParams.set('context', context);
+  if (realm) here.searchParams.set('realm', realm);
+  const holder = parent?.href ?? here.pathname + here.search;
+  function selection(statement: string): ArcReturn {
+    const cursor = windowRead.accepted?.address.cursor;
+    return parent
+      ? { ...parent.selection, appearance: statement, ...(cursor ? { appearanceCursor: cursor } : {}) }
+      : { stream: page!.stream!.key, statement, ...(cursor ? { cursor } : {}) };
+  }
+  function destination(href: string, statement: string) {
+    if (!href.startsWith('/' + locale + '/subjects/')) return href;
+    const url = new URL(href, 'https://rezics.invalid');
+    url.searchParams.set('context', context);
+    if (realm) url.searchParams.set('realm', realm);
+    return withSubjectVisitReturn(
+      url.pathname + url.search + url.hash,
+      holder + arcReturnFragment(selection(statement)),
+      locale,
+    );
+  }
   const operate = (operation: () => Promise<void> | undefined) => (event: MouseEvent<HTMLButtonElement>) => {
     if (!isCurrent() || busy) return;
     pageOpener.current = event.currentTarget;
@@ -306,7 +321,7 @@ function ArcWindow({
     memberRef.current = null;
     setMember(null);
   };
-  const openMember = (key: string, row: PartRow, event: MouseEvent<HTMLButtonElement>) => {
+  const openMember = (key: string, row: PartRow, trigger: HTMLButtonElement, keyboard: boolean, resume?: ArcReturn) => {
     if (!isCurrent() || busy || !row.summary) return;
     if (memberRef.current?.key === key) {
       closeMember(memberRef.current);
@@ -317,14 +332,38 @@ function ArcWindow({
       key,
       id: row.summary.id,
       label: row.summary.label?.value ?? '',
-      trigger: event.currentTarget,
-      keyboard: event.detail === 0,
+      trigger,
+      keyboard,
+      resume,
       lease: addressLease(() => current() && episode.current()),
     };
     memberRef.current = opened;
     setSelected(null);
     setMember(opened);
   };
+  useLayoutEffect(() => {
+    const target = restore.current;
+    if (!target || busy || !page || !isCurrent()) return;
+    restore.current = undefined;
+    if (document.activeElement !== document.body) return;
+    const statement = arc ? target.appearance : target.statement;
+    const row = page.rows.find((item) => item.statementId === statement);
+    if (!row?.statement || spoilerLevel(row.statement) > settings.spoilerLevel) {
+      focusHeading();
+      return;
+    }
+    const item = container.current?.querySelector<HTMLElement>(`[data-arc-statement="${statement}"]`);
+    if (!arc && target.appearance) {
+      const trigger = item?.querySelector<HTMLButtonElement>('[data-arc-characters]');
+      if (trigger) {
+        openMember(`${version}:${row.holder}:${row.statementId}`, row, trigger, false, target);
+        return;
+      }
+    }
+    const targetLink = item?.querySelector<HTMLAnchorElement>('h3 a');
+    if (targetLink) targetLink.focus();
+    else focusHeading();
+  });
   return (
     <div
       ref={container}
@@ -383,6 +422,7 @@ function ArcWindow({
             key={version}
             locale={locale}
             count={page.rows.length}
+            initiallyExpanded={!!resume}
             limit={page.next || windowRead.accepted?.address.cursor ? page.rows.length : 5}
             fullHref={undefined}
             label={page.stream.label.text || kindLabel(page.stream.kind)}
@@ -399,6 +439,9 @@ function ArcWindow({
                       </li>
                     );
                   const summary = row.summary;
+                  const Link: PageLink = ({ href, ...props }) => (
+                    <a {...props} href={destination(href, row.statementId)} onClick={admit} />
+                  );
                   const inspected = selected === key;
                   const cover = summary?.cover;
                   const image =
@@ -412,7 +455,7 @@ function ArcWindow({
                     page.stream.direction === 'inverse' &&
                     summary;
                   const content = (
-                    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+                    <div data-arc-statement={row.statementId} className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
                       <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
                         {summary && image && (
                           <span className="row-span-2 pt-1 sm:row-span-1 sm:pt-0">
@@ -430,16 +473,15 @@ function ArcWindow({
                           <h3 id={headingId} className="font-medium">
                             {summary ? (
                               <a
-                                title={m.arc_reader_return({}, o)}
                                 className="ui-touch-target inline-flex scroll-mt-32 scroll-mb-20 items-center gap-2 underline-offset-4 hover:underline"
                                 lang={summary.label?.language}
-                                href={href(summary.id, summary.label?.value ?? '')}
-                                target="_blank"
-                                rel="noopener"
-                                onClick={returnFocus}
+                                href={destination(
+                                  subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href,
+                                  row.statementId,
+                                )}
+                                onClick={admit}
                               >
                                 {summary.label?.value || m.arc_reader_open({}, o)}
-                                <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
                               </a>
                             ) : row.statement.value.type !== 'value' ? (
                               <CandidateValue snak={row.statement} related={row.related} locale={locale} link={Link} />
@@ -462,7 +504,8 @@ function ArcWindow({
                               disabled={busy}
                               aria-describedby={headingId}
                               aria-expanded={member?.key === key}
-                              onClick={(event) => openMember(key, row, event)}
+                              data-arc-characters
+                              onClick={(event) => openMember(key, row, event.currentTarget, event.detail === 0)}
                             >
                               {m.arc_reader_characters({}, o)}
                             </button>
@@ -497,6 +540,8 @@ function ArcWindow({
                           {...{ context, locale, realm, transport, settings }}
                           id={member.id}
                           arc={id}
+                          parent={{ href: holder, selection: selection(row.statementId) }}
+                          resume={member.resume}
                           label={member.label}
                           current={member.lease.current}
                           opened={member}
@@ -584,9 +629,7 @@ function ArcWindow({
           <a
             className={linkClassName}
             href={contextHref(`${subjectHref({ id, label: page.subject.label.text }, locale).href}/details`, realm)}
-            target="_blank"
-            rel="noopener"
-            onClick={returnFocus}
+            onClick={admit}
           >
             {m.subject_details({}, o)}
           </a>
