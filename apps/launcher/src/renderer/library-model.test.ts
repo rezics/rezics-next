@@ -57,7 +57,12 @@ const data: GameLibrary = {
 
 test('reading filters index active installations independently and distinguish absent data from a new journal', () => {
   const index = indexLibrary(data, journals);
-  expect(index.duplicateNames).toEqual(new Set([novel.name]));
+  expect(index.editionLabels).toEqual(
+    new Map([
+      [novel.id, novel.id],
+      [second.id, second.id],
+    ]),
+  );
   expect(index.groups.map((g) => g.games.map((item) => item.id))).toEqual([[novel.id], [second.id], [novel.id]]);
   expect(readingMetadata(novel, journals)).toEqual(['Reading', '2/4 routes', '9/10']);
   expect(readingMetadata(second, journals)?.[0]).toBe('Plan to read');
@@ -68,7 +73,7 @@ test('reading filters index active installations independently and distinguish a
   expect(index.all.filter(predicate(plan, index.favorites, index.lastPlayed, journals))).toEqual([second]);
   expect(index.all.filter(predicate(plan, index.favorites, index.lastPlayed))).toEqual([]);
   const archived = indexLibrary({ ...data, instances: [game, second] }, journals);
-  expect(archived.duplicateNames.size).toBe(0);
+  expect(archived.editionLabels.size).toBe(0);
   expect(archived.groups[0]?.games).toEqual([]);
   expect(archived.groups.at(-1)?.games).toEqual([]);
   expect(railGroups(index, 'collection', index.all, false).at(-1)?.games).toEqual([minecraft, game]);
@@ -125,6 +130,11 @@ test('Installed includes every active source and saved source filters follow ind
   const steam: Instance = { ...novel, installSource: { platform: 'steam', steamAppId: '12345' } };
   const standalone: Instance = { ...second, installSource: { platform: 'standalone' } };
   const items = [steam, standalone, game, minecraft];
+  const labels = indexLibrary({ ...data, instances: items }, journals).editionLabels;
+  expect(labels.get(novel.id)).toBe('Steam');
+  expect(labels.get(second.id)).toBe('Standalone');
+  const sameStore = indexLibrary({ ...data, instances: [steam, { ...steam, id: second.id }] }).editionLabels;
+  expect(sameStore.get(second.id)).toBe('Steam · ' + second.id);
   const installed = predicate({ setup: ['installed'] }, new Set(), {});
   expect(items.filter(installed)).toEqual([steam, standalone, game]);
   expect(items.filter(predicate({ installPlatforms: ['unknown', 'standalone'] }, new Set(), {}))).toEqual([

@@ -1,6 +1,6 @@
 import { bundledSurfaces, type Snapshot, type WorkbenchSurface } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { LauncherApp } from '../../renderer/main';
 import { presetFixture } from './presets.fixture';
 import { libraryFor, journalsFor } from '../../renderer/stories/library';
@@ -138,6 +138,9 @@ export const ReturnToTwoEditions: Story = {
     };
   }),
   play: async ({ canvas, userEvent }) => {
+    const games = within(await canvas.findByRole('list', { name: 'Installed games' }));
+    await expect(await games.findByRole('button', { name: /^Night Train Standalone/ })).toBeVisible();
+    await expect(games.getByRole('button', { name: /^Night Train Steam/ })).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', { name: 'Collections' }));
     await userEvent.click(await canvas.findByRole('button', { name: /^Visual novels collection/ }));
     await expect(await canvas.findByRole('button', { name: 'Reading 2' })).toBeVisible();

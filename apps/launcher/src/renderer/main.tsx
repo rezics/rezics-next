@@ -886,7 +886,7 @@ function GameWorkspace({
         </span>
         <div className="game-title">
           <h1>{instance.name}</h1>
-          {library.index.duplicateNames.has(instance.name) && <small className="installation-id">{instance.id}</small>}
+          {library.index.editionLabels.has(instance.id) && <small className="installation-id">{instance.id}</small>}
           <div className="game-subtitle">
             <GameIcon instance={instance} />
             <MetaLine className="muted" items={instanceMetadata(instance)} />

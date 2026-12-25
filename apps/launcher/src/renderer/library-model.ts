@@ -153,11 +153,21 @@ export function predicate(
 
 export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {
   const all = data.instances.toSorted(byName);
-  const names = new Set<string>();
-  const duplicateNames = new Set<string>();
-  for (const game of all) {
-    if (names.has(game.name)) duplicateNames.add(game.name);
-    names.add(game.name);
+  // Compare the whole library, even when filters hide the other copy.
+  const editionLabels = new Map<string, string>();
+  for (const copies of Map.groupBy(all, (game) => game.name).values()) {
+    if (copies.length < 2) continue;
+    const platforms = Map.groupBy(copies, (game) =>
+      game.installSource && game.installSource.platform !== 'unknown'
+        ? installSourceLabel(game.installSource)
+        : undefined,
+    );
+    for (const [platform, games] of platforms) {
+      for (const game of games) {
+        const label = !platform ? game.id : games.length === 1 ? platform : platform + ' · ' + game.id;
+        editionLabels.set(game.id, label);
+      }
+    }
   }
   const byId = new Map(all.map((game) => [game.id, game]));
   const favorites = new Set(data.favorites);
@@ -202,7 +212,7 @@ export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {
         { filter: entry.filter },
       );
   }
-  return { all, duplicateNames, groups, favorites, byId, lastPlayed: data.lastPlayed, journals };
+  return { all, editionLabels, groups, favorites, byId, lastPlayed: data.lastPlayed, journals };
 }
 
 export type LibraryIndex = ReturnType<typeof indexLibrary>;
