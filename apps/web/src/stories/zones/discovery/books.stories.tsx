@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { lazy, Suspense } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { reviewArchiveBook } from '../../../kernel/fixtures/collection-showcase';
 import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PendingPage } from '../../../shell/pending';
-import { createBooksPreview } from '../../../zones/previews/books';
+import { createBooksPreview, type SampleBookWork } from '../../../zones/previews/books';
 import { followZoneHome } from '../zone-navigation';
 import { zonePreviewState, ZonePreview } from '../preview';
 import { openPreviewCatalogue } from './preview-statistic';
@@ -20,11 +21,12 @@ const EditorialZoneSettings = lazy(() =>
   loadEditorialSettings().then(({ EditorialZoneSettings }) => ({ default: EditorialZoneSettings })),
 );
 
-const preview = createBooksPreview((work) => (
+const overview = (work: SampleBookWork) => (
   <Suspense fallback={<PendingPage />}>
     <SampleBookOverview work={work} locale={getLocale()} />
   </Suspense>
-));
+);
+const preview = createBooksPreview(overview);
 
 const meta = {
   title: 'Zones/Discovery/Books',
@@ -52,6 +54,19 @@ export const Guest: Story = { args: { visitor: 'Signed Out' } };
 export const Index: Story = {
   name: 'Catalogue',
   ...zonePreviewState('works', 'All Books'),
+};
+export const Archive: Story = {
+  name: 'Long catalogue',
+  args: { path: 'works' },
+  render: (args) => (
+    <ZonePreview
+      {...args}
+      preview={createBooksPreview(
+        overview,
+        Array.from({ length: 180 }, (_, index) => reviewArchiveBook(index)),
+      )}
+    />
+  ),
 };
 export const HomeReadingDiscovery: Story = {
   tags: ['!dev', 'interaction'],
@@ -165,7 +180,7 @@ export const CataloguePageReturn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const total = await openPreviewCatalogue(canvasElement, preview, 'works', m.rw_home_books());
-    const pageLinks = () => within(canvas.getByRole('navigation', { name: 'Result pages' }));
+    const pageLinks = () => within(canvas.getAllByRole('navigation', { name: 'Result pages' })[0]!);
     const results = () => within(canvas.getByRole('list', { name: 'Book results' }));
     const titles = () =>
       results()
@@ -183,19 +198,19 @@ export const CataloguePageReturn: Story = {
     const sparse = results().getByRole('link', { name: 'A Map Still Unfolding' }).closest('li')!;
     await expect(sparse.querySelector('[data-slot="cover"]')).toHaveAttribute('data-state', 'placeholder');
 
-    await userEvent.click(pageLinks().getByRole('button', { name: 'Next page' }));
+    await userEvent.click(pageLinks().getByRole('link', { name: 'Next page' }));
     await waitFor(() =>
-      expect(pageLinks().getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'),
+      expect(pageLinks().getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'),
     );
     const second = titles();
     ids.push(...workIds());
     await expect(second).toHaveLength(12);
 
-    await userEvent.click(pageLinks().getByRole('button', { name: 'Page 3' }));
+    await userEvent.click(pageLinks().getByRole('link', { name: 'Page 3' }));
     await waitFor(() =>
-      expect(pageLinks().getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page'),
+      expect(pageLinks().getByRole('link', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page'),
     );
-    await expect(pageLinks().queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
+    await expect(pageLinks().queryByRole('link', { name: 'Next page' })).not.toBeInTheDocument();
     const last = titles();
     await expect(last).toHaveLength(total - first.length - second.length);
     await expect(new Set([...ids, ...workIds()]).size).toBe(total);

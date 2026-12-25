@@ -1764,6 +1764,8 @@
   "catalogue_file_title": "目錄檔案",
   "catalogue_file_unknown_codec": "此編碼格式依記錄的內容顯示，並未連結至播放器格式。",
   "catalogue_file_unreleased": "目前定義中沒有目錄檔案與發行組類型，因此無法顯示此資料。",
+  "catalogue_page_jump": "前往頁碼",
+  "catalogue_page_range": "請輸入 1 至 {pages} 之間的整數。",
   "catalogue_reports_account_reports": "帳號檢舉",
   "catalogue_reports_current_subject": "目前的條目",
   "catalogue_reports_hide_effect": "隱藏此條目後，公眾將無法查看，針對該條目的待處理檢舉也會結案。",

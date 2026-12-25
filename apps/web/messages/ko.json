@@ -1764,6 +1764,8 @@
   "catalogue_file_title": "카탈로그 파일",
   "catalogue_file_unknown_codec": "이 코덱은 기록된 대로 표시됩니다. 재생 형식과 연결되어 있지 않습니다.",
   "catalogue_file_unreleased": "카탈로그 파일과 릴리스 그룹 유형이 현재 정의에 없어 이 프로필을 표시할 수 없습니다.",
+  "catalogue_page_jump": "페이지로 이동",
+  "catalogue_page_range": "1부터 {pages}까지의 정수를 입력하세요.",
   "catalogue_reports_account_reports": "계정 신고",
   "catalogue_reports_current_subject": "현재 항목",
   "catalogue_reports_hide_effect": "이 항목을 숨기면 공개되지 않으며 이 항목에 대한 미처리 신고가 종결됩니다.",

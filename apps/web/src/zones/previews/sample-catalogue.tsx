@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type ComponentType } from 'react';
 import { sampleHomeLink } from './address';
 import { distinctWorks } from './catalogue-population';
 import { CatalogueFilterForm, type CatalogueSelectField } from '../../search/catalogue-filter-form';
@@ -125,6 +125,68 @@ function linkedEntries(visit: SampleVisit, entries: readonly SampleEntry[], sele
   return entries.map((entry) => ({ ...entry, href: visit.href(detailPath(entry.work.id), query) }));
 }
 
+export function SampleResultPages({
+  page,
+  pages,
+  hrefForPage,
+  rowCount,
+  summary,
+  children,
+}: {
+  page: number;
+  pages: number;
+  hrefForPage: (page: number) => string;
+  rowCount: number;
+  summary?: ReactNode;
+  children: ReactNode;
+}) {
+  const start = useRef<HTMLDivElement>(null);
+  const previous = useRef(page);
+  useLayoutEffect(() => {
+    if (previous.current === page) return;
+    previous.current = page;
+    const top = start.current;
+    if (!top) return;
+    const current = Array.from(top.querySelectorAll<HTMLElement>('[aria-current="page"]')).find(
+      (item) => item.getClientRects().length > 0,
+    );
+    (current ?? top).focus({ preventScroll: true });
+    // Settle after the route's scroll reset. A page change should land at the rows, below the Zone header.
+    const frame = requestAnimationFrame(() => top.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [page]);
+  const navigation = (
+    <CataloguePageNavigation
+      page={page}
+      pages={pages}
+      hrefForPage={hrefForPage}
+      className="justify-center sm:justify-end"
+      labels={{
+        navigation: 'Result pages',
+        previous: 'Previous page',
+        next: 'Next page',
+        page: (number) => `Page ${number}`,
+      }}
+    />
+  );
+  return (
+    <>
+      {(summary || pages > 1) && (
+        <div
+          ref={start}
+          tabIndex={-1}
+          className="flex scroll-mt-20 flex-wrap items-center justify-between gap-x-4 gap-y-1"
+        >
+          {summary}
+          {pages > 1 && <div className="min-w-0 max-w-full flex-1 basis-64">{navigation}</div>}
+        </div>
+      )}
+      {children}
+      {rowCount > 4 && navigation}
+    </>
+  );
+}
+
 function SampleCataloguePage({
   catalogue,
   visit,
@@ -179,35 +241,30 @@ function SampleCataloguePage({
         submitLabel="Apply filters"
         className="zone-sample-filters"
       />
-      <div className="zone-sample-result-count">
-        <p role={result.total ? 'status' : undefined}>
-          {result.total} {result.total === 1 ? 'result' : 'results'}
-        </p>
-        {search && <a href={visit.href(catalogue.path, origin)}>Clear filters</a>}
-      </div>
-      <PublicResultWindow
-        locale="en"
-        headingLevel={2}
-        state={
-          result.total
-            ? { kind: 'results', rows: <Results entries={entries} /> }
-            : { kind: 'empty', title: 'No works match these filters.' }
+      <SampleResultPages
+        page={result.page}
+        pages={result.pages}
+        rowCount={result.entries.length}
+        hrefForPage={(number) => visit.href(catalogue.path, pageQuery(number))}
+        summary={
+          <div className="zone-sample-result-count">
+            <p role={result.total ? 'status' : undefined}>
+              {result.total} {result.total === 1 ? 'result' : 'results'}
+            </p>
+            {search && <a href={visit.href(catalogue.path, origin)}>Clear filters</a>}
+          </div>
         }
-        navigation={
-          <CataloguePageNavigation
-            page={result.page}
-            pages={result.pages}
-            hrefForPage={(number) => visit.href(catalogue.path, pageQuery(number))}
-            labels={{
-              navigation: 'Result pages',
-              previous: 'Previous page',
-              next: 'Next page',
-              page: (number) => `Page ${number}`,
-            }}
-            className="justify-start"
-          />
-        }
-      />
+      >
+        <PublicResultWindow
+          locale="en"
+          headingLevel={2}
+          state={
+            result.total
+              ? { kind: 'results', rows: <Results entries={entries} /> }
+              : { kind: 'empty', title: 'No works match these filters.' }
+          }
+        />
+      </SampleResultPages>
     </div>
   );
 }

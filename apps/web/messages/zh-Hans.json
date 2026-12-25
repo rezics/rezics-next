@@ -1764,6 +1764,8 @@
   "catalogue_file_title": "目录文件",
   "catalogue_file_unknown_codec": "此编码格式按所记录的内容显示。它并未关联到播放器格式。",
   "catalogue_file_unreleased": "当前定义中没有目录文件和发布组类型，因此无法显示此档案。",
+  "catalogue_page_jump": "跳转到页码",
+  "catalogue_page_range": "请输入 1 到 {pages} 之间的整数。",
   "catalogue_reports_account_reports": "账号举报",
   "catalogue_reports_current_subject": "当前条目",
   "catalogue_reports_hide_effect": "隐藏此条目后，公众将无法查看，针对该条目的待处理举报也将结案。",
