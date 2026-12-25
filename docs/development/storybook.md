@@ -211,23 +211,28 @@ The Web and composed UI builds give content-hashed assets a one-year immutable b
 directories. Keep mutable output such as entry HTML, catalogue indexes and build metadata under the default
 revalidation policy.
 
-A preview can open during a publication or outlive one. All six static catalogues include a small recovery
-script before the entry module. A missing entry, stylesheet or [lazy import](https://vite.dev/guide/build.html#load-error-handling)
-during startup triggers a bounded retry. Probe the available entry, its runtime and styles. If the entry module
-is unchanged, also check all known failed imports, preloads and dependencies in small batches. A module named
-in an error may already be available while its dependencies are still missing. For each failed file fetch a
-fresh copy into the browser cache before automatic or manual reload. The immutable headers can also apply
-to a temporary 404, which a successful HEAD request cannot replace. A browser check for this failure needs
-a real HTTP cache across two visits.
+A preview can open during publication or outlive it. All six static catalogues install a recovery script
+before the entry module. A missing entry, stylesheet or [lazy import](https://vite.dev/guide/build.html#load-error-handling)
+starts recovery. Leave application errors to Storybook.
 
-When the entry module changes, refresh failed files still linked by the new preview, including shared
-module preloads. Ignore retired files. A single probe can see the replacement while the next navigation
-still receives the old HTML. Wait for the same replacement to pass two consecutive checks within the
-existing retry budget. The original module can recover on its first successful check. Reload the
-same address at most once a minute, preserving the query and fragment.
-Offer manual retry if storage is unavailable or the problem persists. Once a story
-is running or the user has interacted, keep their work in place and let them decide whether to reload.
-Leave application errors to Storybook.
+Check the fresh preview HTML and its entry, runtime and styles. Reuse cached bodies for these hashed URLs.
+Refresh known failures with GET before reloading. A temporary 404 can carry the same immutable headers as
+a successful response, and a HEAD can hit another publication. Use real HTTP caching to reproduce this.
+Check up to eight assets at once and keep repairing later batches when an early file is missing.
+
+For the same entry module, include every known failed import and preload. A replacement can reuse a
+failed lazy dependency absent from its HTML. Each catalogue publishes its own list of JavaScript and CSS
+filenames in `preview-assets-<artifact identity>.json`. Fetch that list only when a changed entry leaves
+failures unresolved by its links. Repair the shared files and ignore retired ones. An ordinary visit
+needs no inventory request.
+
+The original module can recover immediately if the first check succeeds. After any failure or change,
+require two consecutive successful checks of the same module. Schedule up to ten checks in a 30-second
+window, with waits capped at four seconds. Let the last scheduled check finish and confirm a viable
+candidate once more even if the window expires. Keep the story address, query and fragment. Reload
+automatically at most once per minute for that address. Offer manual retry if
+storage is unavailable or the problem persists. Recheck the story and user activity after network waits.
+Keep running work in place and cancel a pending manual reload if the user resumes editing.
 
 Publication and status compare the artifact identity in each live preview with `build.json` and request
 the matching JavaScript entries, preloaded iframe runtimes and stylesheets. A matching commit alone can

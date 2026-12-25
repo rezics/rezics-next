@@ -25,6 +25,11 @@ export function installPreviewRecovery(site: string, identity: string) {
     const path = join(site, id, 'iframe.html');
     const html = readFileSync(path, 'utf8');
     if (!existsSync(join(site, id, previewSource(html)))) throw new Error(`Missing preview entry for ${path}.`);
+    // The HTML preloads omit chunks imported only when a story opens. Keep the full list off the normal load path.
+    const assets = readdirSync(join(site, id, 'assets'))
+      .filter((name) => /\.(js|css)$/.test(name))
+      .sort();
+    writeFileSync(join(site, id, `preview-assets-${identity}.json`), JSON.stringify(assets));
     writeFileSync(
       path,
       html.replace(previewScript, (tag) => `${previewMarker(identity)}${guard}</script>\n${tag}`),
