@@ -133,7 +133,11 @@ label the last loaded notices as a current page.
 
 **Decision:** Inbox list and detail share one local actor presenter for available, withheld and system labels and
 identity fallbacks. The closed native actor includes an additive avatar summary with `avatarUrl: null`; presentation
-uses only an admitted variant for that actor, with account initials as fallback. Stored profile URLs are never used.
+uses only an admitted variant for that actor. The list, conversation summary and detail keep the same name
+and valid handle, with the handle alone when the name is absent. The notice opens its admitted destination.
+The actor label does not add a profile link. Use `AccountAvatar` with the admitted ID and visible label for
+the same fallback as the public byline, including after an image error. Withheld, system and unnamed senders
+keep their owner label and event icon. Never derive letters from an opaque ID or use a stored profile URL.
 
 **Decision:** Inbox decodes Content’s closed actor including that additive avatar summary, keeps presentation on owner
 labels, coalesces one count per viewer episode, and records installed `thread_watch` for phone and desktop return.
@@ -198,7 +202,8 @@ Inbox owns `InboxContentPort` in `ports/content.ts`: native actor and destinatio
 destination construction, sign-in prompt and Content media-failure projection. The `/inbox` route supplies
 `inboxContent` from `adapters/presentation.tsx`; server read and unread-count entrypoints bind the matching
 `adapters/content.ts` implementation. Inbox page, detail and actor presenters consume required capabilities and do not
-import `media/kernel`, `threads/initials`, `threads/write-prompts`, `threads/thread-href` or Content upload behavior.
+import `media/kernel`, `threads/write-prompts`, `threads/thread-href` or Content upload behavior. The presentation
+adapter binds initials from `@rezics/ui/avatar-initials`.
 
 Content retains the `MediaProblem` class and translates it through public `media/content-failure.ts`. Inbox retains its
 native page envelope, actor and destination identity checks, owner labels, mark-seen authority and notice summary.

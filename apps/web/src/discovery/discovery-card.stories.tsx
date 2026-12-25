@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { editions, staticEditionSections } from '../kernel/fake/zone-static-editions';
 import recordedRealm from '../kernel/recorded/board-realm-realm.json';
-import { initials } from '../threads/initials';
+import { initials } from '@rezics/ui/avatar-initials';
 import { zoneRouteHref } from '../zones/visit';
 import { DiscoveryCard, type DiscoveryCardProps } from './discovery-card';
 

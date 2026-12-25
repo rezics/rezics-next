@@ -79,16 +79,17 @@ type Story = StoryObj<typeof meta>;
 
 const observe: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
   const row = canvasElement.querySelector('#thread p > span')!;
-  const identity = row.firstElementChild!;
   const author = args.author;
   if (!author || author.state !== 'active') throw new Error('This observation requires an admitted active identity.');
   const canvas = within(row as HTMLElement);
   if (author.displayName) await expect(canvas.getByText(author.displayName, { exact: true })).toBeVisible();
   if (author.handle) await expect(canvas.getByText(`@${author.handle}`, { exact: true })).toBeVisible();
-  if ((author.displayName?.length ?? 0) > 80)
-    await expect(identity.getBoundingClientRect().height).toBeGreaterThan(
-      Number.parseFloat(getComputedStyle(identity).lineHeight),
+  if (author.displayName && author.displayName.length > 80) {
+    const name = canvas.getByText(author.displayName, { exact: true });
+    await expect(name.getBoundingClientRect().height).toBeGreaterThan(
+      Number.parseFloat(getComputedStyle(name).lineHeight),
     );
+  }
   await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
 
@@ -102,7 +103,9 @@ const observe: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
   if (author.handle) {
     const link = links[0]!;
     await expect(link).toHaveAttribute('href', `/${getLocale()}/@${encodeURIComponent(author.handle)}`);
-    await expect(link).toHaveAccessibleName(author.displayName || `@${author.handle}`);
+    await expect(link).toHaveAccessibleName(
+      author.displayName ? `${author.displayName} @${author.handle}` : `@${author.handle}`,
+    );
     if (matchMedia('(width < 768px), (pointer: coarse)').matches) {
       const bounds = link.getBoundingClientRect();
       await expect(Math.min(bounds.width, bounds.height)).toBeGreaterThanOrEqual(44);
@@ -172,7 +175,7 @@ export const WithAvatar: Story = {
   args: { author: { ...carol, avatar } },
   play: async (context) => {
     await observe(context);
-    const link = within(context.canvasElement).getByRole('link', { name: carol.displayName });
+    const link = within(context.canvasElement).getByRole('link', { name: 'Carol @carol' });
     const avatarTarget = link.querySelector<HTMLElement>('[data-slot="avatar"]')!;
     await userEvent.hover(avatarTarget);
     const card = await screen.findByRole('tooltip');
@@ -217,9 +220,9 @@ export const IdentityPrivacy: Story = {
   ),
   play: async ({ canvasElement }) => {
     for (const [index, row] of [...canvasElement.querySelectorAll('[data-private-case]')].entries()) {
-      await expect(within(row as HTMLElement).getByText(privacy[index]!.text(), { exact: true })).toBeVisible();
+      await expect(within(row.querySelector('p')!).getByText(privacy[index]!.text(), { exact: true })).toBeVisible();
       await expect(row.querySelector('a, img, [title]:not(time)')).toBeNull();
-      await expect(row.querySelector('[data-slot="avatar-fallback"]')).toHaveTextContent('?');
+      await expect(row.querySelector('[data-slot="avatar-fallback"] svg')).toBeVisible();
     }
     for (const text of Object.values(poison).filter((value) => typeof value === 'string'))
       await expect(canvasElement.innerHTML).not.toContain(text);
@@ -231,5 +234,46 @@ export const IdentityPrivacy: Story = {
       'href',
       `/${getLocale()}/@carol`,
     );
+  },
+};
+
+const namesakes = [
+  { ...carol, displayName: 'Rae Reader', handle: 'rae_east' },
+  { ...carol, id: '01a17a3a-20f5-72aa-9f14-f4cc56678189', displayName: 'Rae Reader', handle: 'rae_west' },
+  {
+    ...carol,
+    id: '01a17a3a-20f5-72aa-9f14-f4cc56678190',
+    displayName: 'North Pier Press',
+    handle: 'northpier',
+    kind: 'organization',
+  },
+] satisfies PageAuthor[];
+
+export const SharedName: Story = {
+  render: () => (
+    <main className="mx-auto max-w-xl divide-y px-4">
+      {namesakes.map((author) => (
+        <Byline
+          key={author.id}
+          author={author}
+          peers={Object.fromEntries(namesakes.map((entry) => [entry.id, entry]))}
+          size="sm"
+          compact
+          createdAt={createdAt}
+          now={now}
+          className="py-2"
+        />
+      ))}
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    for (const handle of ['rae_east', 'rae_west']) {
+      await expect(view.getByText(`@${handle}`)).toBeVisible();
+      await expect(view.getByRole('link', { name: `Rae Reader @${handle}` })).toHaveAttribute(
+        'href',
+        `/${getLocale()}/@${handle}`,
+      );
+    }
   },
 };

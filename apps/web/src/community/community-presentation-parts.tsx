@@ -8,7 +8,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
 import { CoverCredit } from '../shell/cover-credit';
 import { exactRevisionHref } from '../threads/exact-revision-href';
-import { initials } from '../threads/initials';
+import { initials } from '@rezics/ui/avatar-initials';
 import type { CommunityPresentation, RealmPresentationImage } from '../threads/board-community-source';
 
 /** Shared native presentation parts; no feed, personal session or source reader is mounted here. */

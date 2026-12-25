@@ -374,8 +374,11 @@ name lookup or fabricated richer fields.
 
 Use `AccountAvatar` beside the supplied name, address or identifier. Pass the same admitted account
 ID across surfaces for a stable local colour and use `initials` on the label available in that context.
-Use a generic icon for missing labels. Two people can share initials and colours. Keep the identifying
-text visible, including the handle or domain that distinguishes similar records.
+Pass `src` only for a portrait already admitted with this identity. Removing the portrait or failing to
+load it restores the same fallback at every size, including `sm` for compact rows. Supply `organization`
+only for a known organization. Use a generic icon for missing labels and a null ID for concealed accounts.
+Two people can share initials and colours. Keep the identifying text visible, including the handle or
+domain that distinguishes similar records.
 
 ### Reviewing similar records
 

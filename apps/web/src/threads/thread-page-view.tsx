@@ -1450,6 +1450,7 @@ export function ThreadReadingPost({
       itemRef={itemElement}
       byline={
         <Byline
+          peers={authors}
           author={author}
           size={target.kind === 'thread' ? 'default' : 'sm'}
           compact={target.kind === 'post'}

@@ -1,4 +1,5 @@
 import { recordedReply } from '../../../kernel/fake/notifications';
+import subject from '../../../kernel/recorded/subject.json';
 import recordedThread from '../../../kernel/recorded/thread.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
@@ -504,5 +505,51 @@ export const UnavailableRowAnnouncement: Story = {
     await expect(row.getByText(m.inbox_notice_read())).toBeVisible();
     await expect(item).not.toHaveTextContent(reply.actorName);
     await expect(item).not.toHaveTextContent(reply.context);
+  },
+};
+
+// These adjacent actors deliberately share both initials and a display name.
+const similarSenders = [
+  ['01a17a3a-20f5-72aa-9f14-f4cc56678188', 'Rae Reader', 'rae_east'],
+  ['01a17a3a-20f5-72aa-9f14-f4cc56678189', 'Rae Reader', 'rae_west'],
+  ['01a17a3a-20f5-72aa-9f14-f4cc56678190', '', 'library_mail'],
+] as const;
+
+export const SimilarSenders: Story = {
+  render: () => {
+    const items = similarSenders.map(([accountId, displayName, handle], index) => ({
+      ...reply,
+      id: `library-reply-${index}`,
+      actorId: accountId,
+      actor: {
+        state: 'available' as const,
+        accountId,
+        displayName,
+        handle,
+        automated: false,
+        avatarUrl: null,
+        avatar:
+          index === 0
+            ? { ...subject.summary.cover, variants: [{ format: 'webp' as const, width: 320 }], credit: null }
+            : null,
+      },
+      postId: `reply-${index}`,
+      href: `/threads/reading-group#reply-${index}`,
+    }));
+    return (
+      <main className="mx-auto max-w-3xl px-3 py-8">
+        <h1 className="text-2xl font-semibold">{m.inbox_heading()}</h1>
+        <InboxRows page={{ items, next: null }} content={inboxContent} />
+      </main>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    for (const [index, [, , handle]] of similarSenders.entries()) {
+      const link = view.getByRole('link', { name: (name) => name.includes(`@${handle}`) });
+      await expect(link).toHaveAttribute('href', `/threads/reading-group#reply-${index}`);
+      await expect(view.getByText(`@${handle}`)).toBeVisible();
+    }
+    await expect(view.queryByText(reply.actorName)).toBeNull();
   },
 };

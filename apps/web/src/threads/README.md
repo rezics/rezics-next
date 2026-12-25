@@ -240,7 +240,13 @@ destination and never inherits a Thread action. A report requires the source's r
 verification configuration. Sharing uses the canonical discussion address, without the caller's list
 or account coordinates. A visitor can share the public conversation they are reading.
 
-The byline opens a follow dialog for the selected handle. Only opening it starts the account lookup.
+Build the byline from this window’s public authors. Never carry identity details over from a private notice.
+Keep the portrait, name and visible handle together in one profile link when a valid handle is available.
+Compact rows show the handle when it is the only label or distinguishes namesakes in the window. Use
+`AccountAvatar` with the same admitted ID and label as other account surfaces. Missing and deleted authors
+keep the appropriate owner label and a neutral icon. A suppressed author has no portrait or profile link.
+
+The follow control beside the byline opens a dialog for the selected handle. Only opening it starts the account lookup.
 Keep lookup and follow failures with that author. A fresh public lookup must match
 the visible handle and account, rule out a move, and supply that account's own Subject. The account
 ID itself never becomes the follow target.

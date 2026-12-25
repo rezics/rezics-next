@@ -5,7 +5,7 @@ import { AtSign, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedNotice } from './inbox-decode';
-import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
+import { InboxActorLabel, InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
 
@@ -115,7 +115,10 @@ export function renderInboxCatchUp(
               </span>
               {summary ? (
                 <span className="line-clamp-2 max-w-prose text-muted-foreground group-open/conversation:hidden">
-                  <bdi className="font-medium text-foreground">{actor.label}</bdi> · <bdi>{summary}</bdi>
+                  <span className="me-2 inline-block max-w-full align-top">
+                    <InboxActorLabel actor={actor} />
+                  </span>
+                  <bdi className="inline-block max-w-full align-top">{summary}</bdi>
                   <span className="ms-2 text-xs">
                     <RelativeTime value={preview.createdAt} locale={getLocale()} timeZone="UTC" />
                   </span>

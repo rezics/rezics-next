@@ -2,6 +2,20 @@
 export const coverSrc = (media: string, format: 'avif' | 'webp', width: number): string =>
   `/media/${media}/${format}-${width}`;
 
+// Account summaries supply media derivatives. Never fall back to a stored profile URL.
+export function avatarSrc(
+  avatar:
+    | {
+        media: string;
+        variants: readonly { format: 'avif' | 'webp'; width: number }[];
+      }
+    | null
+    | undefined,
+) {
+  const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 48) ?? avatar?.variants[0];
+  return avatar && variant ? coverSrc(avatar.media, variant.format, variant.width) : undefined;
+}
+
 /** The variant addresses accepted by the site's media transport. */
 export function validVariant(variant: string): boolean {
   if (variant === 'original') return true;

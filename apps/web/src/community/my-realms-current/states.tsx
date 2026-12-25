@@ -6,7 +6,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
-import { initials } from '../../threads/initials';
+import { initials } from '@rezics/ui/avatar-initials';
 import type {
   MyRealmsCurrentActionName,
   MyRealmsCurrentAdvice,
