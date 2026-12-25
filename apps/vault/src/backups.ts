@@ -7,8 +7,9 @@ import { automatic } from './messages';
 type Action = 'check' | 'now' | 'stop' | { choose: number } | { hours: number };
 export type BackupStatus = {
   pending: boolean;
-  error?: 'settings' | 'picker' | 'permission' | 'archive' | 'write';
-  plan?: { name: string; hours: number; saved?: number; next: number };
+  error?: 'settings' | 'permission' | 'archive' | 'write';
+  notice?: 'picker' | 'changed';
+  plan?: { name: string; hours: number; saved?: number; beforeSwitch?: number; next: number };
   run(action: Action): void;
   forget?(): Promise<void>;
 };
@@ -19,6 +20,17 @@ const retry = 5 * 60_000;
 function due(plan: Plan) {
   if (plan.failure) return plan.failure.at + retry;
   return plan.saved ? plan.saved + plan.hours * 3_600_000 : 0;
+}
+
+// A picker may stay open while another manager changes the destination, saves a
+// copy or disables the schedule. Apply a user action only to the plan they saw.
+function matchesReview(stored?: Plan, reviewed?: Plan) {
+  return (
+    stored?.folder.id === reviewed?.folder.id &&
+    stored?.hours === reviewed?.hours &&
+    stored?.saved === reviewed?.saved &&
+    stored?.failure?.at === reviewed?.failure?.at
+  );
 }
 
 // Mounted for the unlocked manager, independent of the active page and selected vault.
@@ -33,6 +45,9 @@ export const startBackups: StartBackups = (client, update) => {
   let timer: ReturnType<typeof setTimeout>;
   let suspended = false;
   let pending = false;
+  let notice: BackupStatus['notice'];
+  let refresh = false;
+  let remoteChange = false;
   let issue: BackupStatus['error'];
 
   function current() {
@@ -47,11 +62,19 @@ export const startBackups: StartBackups = (client, update) => {
   function publish() {
     if (!current()) return;
     const forget = folders?.forget;
+    const reviewed = plan;
     update({
       pending,
+      notice,
       error: issue ?? plan?.failure?.reason,
-      plan: plan && { name: plan.folder.name, hours: plan.hours, saved: plan.saved, next: due(plan) },
-      run: (action) => void run(action),
+      plan: plan && {
+        name: plan.folder.name,
+        hours: plan.hours,
+        saved: plan.saved,
+        beforeSwitch: plan.beforeSwitch,
+        next: due(plan),
+      },
+      run: (action) => void run(action, reviewed),
       // Native storage drops its directory in the same transaction as the profile.
       forget: forget && (() => exclusive(forget)),
     });
@@ -61,6 +84,12 @@ export const startBackups: StartBackups = (client, update) => {
     await folders!.save(plan, next);
     plan = next;
     if (!signal.aborted) changes?.postMessage('changed');
+    else if (changes) {
+      // The initiating window locked while a final write was completing.
+      const notify = new BroadcastChannel(key);
+      notify.postMessage('changed');
+      notify.close();
+    }
   }
 
   async function write(chosen: Plan) {
@@ -87,11 +116,18 @@ export const startBackups: StartBackups = (client, update) => {
       return;
     }
     // Once a write has completed, record its outcome even if the user locked during the write.
-    await save({ ...chosen, saved: Date.now(), failure: undefined });
+    await save({ folder: chosen.folder, hours: chosen.hours, saved: Date.now() });
   }
 
-  async function run(action: Action) {
-    if (!current() || pending || (suspended && action === 'check')) return;
+  async function run(action: Action, reviewed?: Plan) {
+    if (!current() || (suspended && action === 'check')) return;
+    if (pending) {
+      if (action === 'check') refresh = true;
+      return;
+    }
+    if (action !== 'check') notice = undefined;
+    remoteChange = false;
+    refresh = false;
     clearTimeout(timer);
     pending = true;
     issue = undefined;
@@ -118,14 +154,21 @@ export const startBackups: StartBackups = (client, update) => {
             typeof stored.folder.name !== 'string' ||
             !automatic.intervals.some(([hours]) => stored.hours === hours) ||
             !Number.isSafeInteger(stored.saved ?? 0) ||
+            !Number.isFinite(new Date(stored.beforeSwitch ?? 0).getTime()) ||
             !Number.isSafeInteger(stored.failure?.at ?? 0) ||
             !Number.isFinite(new Date(due(stored)).getTime()))
         )
           throw Error('Invalid automatic backup schedule.');
+        if (notice === 'picker' && !matchesReview(stored, plan)) notice = undefined;
         plan = stored;
+        if (action !== 'check' && (remoteChange || !matchesReview(plan, reviewed))) {
+          notice = 'changed';
+          return;
+        }
         if (action === 'stop') return save();
         if (typeof action === 'object') {
-          if ('choose' in action && folder) await save({ folder, hours: action.choose });
+          if ('choose' in action && folder)
+            await save({ folder, hours: action.choose, beforeSwitch: plan?.saved ?? plan?.beforeSwitch });
           if ('hours' in action && plan) await save({ ...plan, hours: action.hours });
         }
         if (!plan || !current() || suspended) return;
@@ -136,12 +179,16 @@ export const startBackups: StartBackups = (client, update) => {
       });
     } catch (error) {
       if (picking && error instanceof DOMException && error.name === 'AbortError') return;
-      issue = picking || error === 'backup-permission' ? 'picker' : 'settings';
+      // A failed selection does not change the existing schedule or its retry deadline.
+      if (picking || error === 'backup-permission') notice = 'picker';
+      else issue = 'settings';
     } finally {
       pending = false;
       if (current() && (folders || issue)) {
         publish();
-        if (!suspended && (plan || issue)) {
+        if (!suspended && (refresh || (picking && !issue))) {
+          queueMicrotask(check);
+        } else if (!suspended && (plan || issue)) {
           const delay = issue || !plan ? retry : Math.max(0, due(plan) - Date.now());
           timer = setTimeout(check, delay);
         }
@@ -163,7 +210,14 @@ export const startBackups: StartBackups = (client, update) => {
       check();
     },
   );
-  changes?.addEventListener('message', check, { signal });
+  changes?.addEventListener(
+    'message',
+    () => {
+      if (pending) remoteChange = true;
+      check();
+    },
+    { signal },
+  );
   window.addEventListener('online', check, { signal });
   check();
   return () => {

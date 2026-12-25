@@ -115,8 +115,14 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
   if (status === null) return <p role="status">{text.loading}</p>;
   if (!status) return <p className="text-sm text-muted-foreground">{automatic.unsupported}</p>;
   const { plan, error, pending, run } = status;
+  const reselect = error === 'permission' || status.notice === 'picker';
   return (
     <FormSection id="automatic-backups" tabIndex={-1} title={automatic.title} description={automatic.detail}>
+      {status.notice === 'changed' && (
+        <p role="status" className="text-sm font-medium">
+          {automatic.changed}
+        </p>
+      )}
       <Label className="grid gap-2">
         {automatic.interval}
         <NativeSelect
@@ -141,9 +147,18 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
         <div className="grid gap-1 rounded-xl bg-muted p-4 text-sm" role="status">
           <strong dir="auto">{plan.name}</strong>
           <p>{plan.saved ? automatic.saved + ' · ' + date(new Date(plan.saved).toISOString()) : automatic.none}</p>
+          {plan.beforeSwitch !== undefined && (
+            <>
+              <p>
+                {automatic.previous} · {date(new Date(plan.beforeSwitch).toISOString())}
+              </p>
+              <p className="text-muted-foreground">{automatic.retained}</p>
+            </>
+          )}
           {pending ? (
             <p>{automatic.busy}</p>
           ) : (
+            error !== 'settings' &&
             plan.next > 0 && (
               <p>
                 {error ? automatic.retry : automatic.next} · {date(new Date(plan.next).toISOString())}
@@ -153,23 +168,24 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
         </div>
       )}
       <Failure message={error && automatic[error]} />
+      {status.notice === 'picker' && <Failure message={plan ? automatic.unchanged : automatic.picker} />}
       <div className="flex flex-wrap gap-2">
         {error === 'settings' && (
           <Button disabled={pending} onClick={() => run('check')}>
             {text.retry}
           </Button>
         )}
-        {plan && error !== 'permission' && error !== 'settings' && (
+        {plan && !reselect && error !== 'settings' && (
           <Button disabled={pending} onClick={() => run('now')}>
             {error ? text.retry : automatic.now}
           </Button>
         )}
         <Button
-          variant={plan && error !== 'permission' ? 'outline' : 'default'}
+          variant={plan && !reselect ? 'outline' : 'default'}
           disabled={pending || error === 'settings'}
           onClick={() => run({ choose: plan?.hours ?? hours })}
         >
-          {error === 'permission' ? automatic.allow : plan ? automatic.choose : automatic.enable}
+          {plan ? (reselect ? automatic.allow : automatic.choose) : automatic.enable}
         </Button>
         {plan && (
           <Button variant="outline" disabled={pending} onClick={() => run('stop')}>
