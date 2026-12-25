@@ -17,7 +17,15 @@ export type FavoriteEntry = {
 };
 type Destination = { collectionId?: string };
 export type FavoritePage = Destination & { entries: FavoriteEntry[]; nextCursor: string | null };
+type SavedCopy = { id: string; audience: 'private' | 'public' };
 export type FavoriteStates = Destination & {
+  copies?: {
+    selected: SavedCopy | null;
+    entries: (SavedCopy & {
+      destination: { kind: 'favorites' } | { kind: 'collection'; id: string; title: string } | null;
+    })[];
+    next: string | null;
+  };
   resource?: FavoritePageKey & { favoriteId: string | null };
   available: boolean;
   threadId: string | null;
@@ -36,12 +44,17 @@ type ContentFavoritesClient = {
   ): Result<FavoritePage>;
   states: {
     get(
-      options: Options & { query: Destination & ({ threadId: string; postIds?: string } | FavoritePageKey) },
+      options: Options & {
+        query: Destination & { copies?: string } & ({ threadId: string; postIds?: string } | FavoritePageKey);
+      },
     ): Result<FavoriteStates>;
   };
   target: {
     put(
-      body: Destination & { audience?: 'public' | 'private' } & ({ threadId: string; postId?: string } | FavoritePageKey),
+      body: Destination & { audience?: 'public' | 'private' } & (
+          | { threadId: string; postId?: string }
+          | FavoritePageKey
+        ),
       options: WriteOptions,
     ): Result<FavoriteId>;
   };

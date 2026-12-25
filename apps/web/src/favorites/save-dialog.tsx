@@ -1,8 +1,14 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { useQuery } from '@tanstack/react-query';
-import { RecordAudienceField, useInitialRecordDefault, type RecordAudience } from '../library/record-audience';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { changeSavedAudience } from '../library/saved-record-actions';
+import {
+  audienceLabel,
+  RecordAudienceField,
+  useInitialRecordDefault,
+  type RecordAudience,
+} from '../library/record-audience';
 import { Bookmark, ExternalLink, Folder } from 'lucide-react';
 import {
   createContext,
@@ -31,7 +37,11 @@ import { useSaveDestinations } from './destinations';
 
 type Save = Extract<FavoriteCommand, { kind: 'save' }>;
 type Destination = { id: string; title: string };
-type Preview = { destinations: Destination[]; has(key: string): boolean; toggle(key: string): void };
+type Preview = {
+  destinations: Destination[];
+  saved: ReadonlyMap<string, RecordAudience>;
+  change(key: string, audience?: RecordAudience): void;
+};
 export const SavedPagesContext = createContext<Preview | null>(null);
 
 type Visit = {
@@ -119,6 +129,9 @@ export function SaveDialog({
   );
 }
 
+type Copies = NonNullable<FavoriteStates['copies']>;
+type Copy = NonNullable<Copies['selected']>;
+
 function PreviewPicker({
   preview,
   resourceKey,
@@ -126,43 +139,78 @@ function PreviewPicker({
   onOpenChange,
 }: Omit<Visit, 'save'> & { preview: Preview; resourceKey: string }) {
   const [destination, select] = useState('');
-  const key = JSON.stringify([destination, resourceKey]);
+  const key = (id: string) => JSON.stringify([id, resourceKey]);
   const [audience, setAudience] = useState<RecordAudience>('private');
-  const saved = preview.has(key);
+  const copies = new Map<string, Copy>();
+  for (const id of ['', ...preview.destinations.map((item) => item.id)]) {
+    const value = preview.saved.get(key(id));
+    if (value) copies.set(id, { id: key(id), audience: value });
+  }
+  const saved = copies.get(destination);
+  const change = (next?: RecordAudience) => {
+    if (!current()) return;
+    preview.change(key(destination), next);
+    if (!saved || !next) onOpenChange(false);
+  };
   return (
     <Choices
       page={{ destinations: preview.destinations, loading: false, failed: false, retry: () => {} }}
       destination={destination}
       select={select}
-      saved={saved}
+      copies={copies}
+      edit={change}
       audience={!saved && <RecordAudienceField value={audience} onChange={setAudience} />}
       busy={false}
       disabled={false}
       cancel={() => onOpenChange(false)}
-      confirm={() => {
-        if (!current()) return;
-        preview.toggle(key);
-        onOpenChange(false);
-      }}
+      confirm={() => change(saved ? undefined : audience)}
     />
   );
 }
 
-/** Read only the selected destination. Every change uses a fresh owner and source observation. */
-function NativePicker({ save, current, onOpenChange }: Visit) {
+function placement(row: Copies['entries'][number]) {
+  return row.destination?.kind === 'collection' ? row.destination.id : row.destination ? '' : 'missing:' + row.id;
+}
+
+function readCopies(states: FavoriteStates | undefined, save: Save) {
+  const copies = states?.copies;
+  if (!copies || membership(states, save) !== (copies.selected?.id ?? null)) return;
+  return copies;
+}
+
+function NativePicker(props: Visit) {
   const reader = useFavoritesReader();
+  return <CurrentPicker key={JSON.stringify([reader?.id, props.save])} {...props} reader={reader} />;
+}
+
+function CurrentPicker({
+  save,
+  current,
+  onOpenChange,
+  reader,
+}: Visit & { reader: ReturnType<typeof useFavoritesReader> }) {
+  const client = useQueryClient();
   const preferred = useInitialRecordDefault('favorite');
   const [selected, setSelected] = useState<RecordAudience>();
   const audience = selected ?? preferred;
   const canRead = useFavoriteAdmission('states') === 'available';
   const canSave = useFavoriteAdmission('save') === 'available';
+  const canUpdate = useFavoriteAdmission('update') === 'available';
   const canRemove = useFavoriteAdmission('remove') === 'available';
-  const enabled = !!reader?.csrfToken && canRead && (canSave || canRemove);
+  const enabled = !!reader?.csrfToken && canRead && (canSave || canRemove || canUpdate);
   const available = useSaveDestinations(reader, enabled);
   const canCreate = useOperationAdmission('collection.create', undefined, true) === 'available';
   const canChoose = useOperationAdmission('collection.list', undefined, true) === 'available';
   const creating = useRef(false);
   const [destination, select] = useState('');
+  const [cursor, setCursor] = useState('first');
+  const [outcome, report] = useState<{ id: string; value: RecordAudience } | 'failed'>();
+  const [saving, setSaving] = useState(false);
+  const flight = useRef(false);
+  const choose = (id: string) => {
+    select(id);
+    report(undefined);
+  };
   useEffect(() => {
     const refresh = () => {
       if (!creating.current || !current() || !reader?.current()) return;
@@ -173,61 +221,159 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
     return () => window.removeEventListener('focus', refresh);
   }, [reader, current, available.restart]);
   const excluded = 'resource' in save && save.resource.resourceKind === 'collection' ? save.resource.resourceId : null;
-  const page = { ...available, destinations: available.destinations.filter(({ id }) => id !== excluded) };
-  const valid =
-    enabled &&
-    (!destination || (!page.loading && !page.failed && page.destinations.some(({ id }) => id === destination)));
+  const missing = destination.startsWith('missing:');
   const command = useMemo<Save>(
-    () => ({ ...save, ...(destination ? { collectionId: destination } : {}), ...(audience ? { audience } : {}) }),
-    [save, destination, audience],
+    () => ({
+      ...save,
+      ...(destination && !missing ? { collectionId: destination } : {}),
+      ...(audience ? { audience } : {}),
+    }),
+    [save, destination, missing, audience],
   );
+  // One owner read covers the target even when a saved collection is outside the chooser page.
   const query = useQuery({
-    queryKey: [...favoritesKey, reader?.id, 'save-dialog', save, destination],
-    enabled: valid,
-    queryFn: ({ signal }) => {
-      const request = { subject: reader!.subject, ...(destination ? { collectionId: destination } : {}) };
-      return readCurrentFavorites(
+    queryKey: [...favoritesKey, reader?.id, 'save-dialog', save, command.collectionId, cursor],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const request = {
+        subject: reader!.subject,
+        copies: cursor,
+        ...(command.collectionId ? { collectionId: command.collectionId } : {}),
+      };
+      const result = await readCurrentFavorites(
         reader!,
         'resource' in command
           ? { ...request, kind: 'resource', resource: command.resource }
           : { ...request, kind: 'states', threadId: command.threadId, postIds: command.postId ? [command.postId] : [] },
         signal,
       );
+      return result.kind === 'states' ? (readCopies(result.states, command) ?? null) : result.kind;
     },
+    placeholderData: (prior) => prior,
     retry: false,
     gcTime: 0,
     staleTime: 0,
   });
-  const saved = membership(!query.isError && query.data?.kind === 'states' ? query.data.states : undefined, command);
-  // A late suggestion for new saves must not retire an in-flight removal of an existing link.
-  const draft = saved === null ? command : save;
-  const visit = useMemo(() => ({ draft, destination, saved }), [draft, destination, saved]);
-  const preparing = saved === null && !audience;
-  const allowed = valid && !query.isFetching && saved !== undefined && (saved ? canRemove : canSave && !preparing);
+  const data = enabled && !query.isError && typeof query.data === 'object' ? query.data : null;
+  const copies = new Map<string, Copy>();
+  const destinations: Destination[] = [];
+  for (const row of data?.entries ?? []) {
+    const id = placement(row);
+    copies.set(id, row);
+    if (id)
+      destinations.push({
+        id,
+        title:
+          row.destination?.kind === 'collection'
+            ? row.destination.title || m.library_archive_recovery_untitled()
+            : m.favorites_destination_unavailable() + ' · ' + row.id,
+      });
+  }
+  if (!query.isPlaceholderData && data?.selected) copies.set(command.collectionId ?? '', data.selected);
+  const page = {
+    ...available,
+    destinations: [
+      ...destinations,
+      ...available.destinations.filter(({ id }) => id !== excluded && !destinations.some((item) => item.id === id)),
+    ],
+  };
+  const valid = enabled && (!destination || page.destinations.some(({ id }) => id === destination));
+  const saved = copies.get(destination);
+  const ready = valid && !!data && !query.isFetching && !query.isPlaceholderData;
+  const visit = useMemo(() => ({ save, destination, id: saved?.id }), [save, destination, saved?.id]);
+  const preparing = !saved && !audience;
+  const allowed = ready && !saving && (saved ? canRemove : !missing && canSave && !preparing);
   const mutation = useFavoriteCommand(
     reader,
     (action) =>
-      allowed && current() && (action.kind === 'remove' ? action.id === saved : saved === null && action === command),
+      allowed && current() && (action.kind === 'remove' ? action.id === saved?.id : !saved && action === command),
     visit,
   );
-  const failed = query.isError || query.data?.kind === 'unavailable';
+  const busy = mutation.busy || saving;
+  async function edit(value: RecordAudience) {
+    if (
+      !saved ||
+      !canUpdate ||
+      !ready ||
+      busy ||
+      flight.current ||
+      !reader?.csrfToken ||
+      !reader.current() ||
+      !current() ||
+      (missing && value === 'public')
+    )
+      return;
+    flight.current = true;
+    setSaving(true);
+    report(undefined);
+    try {
+      await changeSavedAudience({
+        headers: { 'x-csrf-token': reader.csrfToken },
+        data: {
+          id: saved.id,
+          kind: 'favorites',
+          audience: value,
+          idempotencyKey: crypto.randomUUID(),
+          expectedReader: reader.subject,
+          expectedCredential: reader.csrfToken,
+        },
+      }).catch(() => false);
+      if (!reader.current() || !current()) return;
+      void client.invalidateQueries({ queryKey: ['saved-records'] });
+      // A lost receipt can still mean success. Confirm this exact copy from the current owner view.
+      const latest = await query.refetch();
+      if (!reader.current() || !current()) return;
+      const result = latest.isSuccess && typeof latest.data === 'object' ? latest.data : null;
+      const actual = missing ? result?.entries.find((row) => row.id === saved.id) : result?.selected;
+      report(actual?.id === saved.id && actual.audience === value ? { id: saved.id, value } : 'failed');
+    } finally {
+      flight.current = false;
+      setSaving(false);
+    }
+  }
+  const failed = query.isError || query.data === 'unavailable' || query.data === 'missing' || query.data === null;
   let message: string | undefined;
-  if (destination && !valid && enabled) {
+  if (failed) message = m.favorites_state_failed();
+  else if (query.isFetching || (data && preparing)) message = m.favorites_checking_content();
+  else if (!valid && destination && enabled) {
     if (!page.loading && !page.failed) message = m.favorites_choose_destination();
-  } else if (mutation.failed) message = m.favorites_action_failed();
-  else if (failed) message = m.favorites_state_failed();
-  else if (query.isFetching || preparing) message = m.favorites_checking_content();
-  else if (!allowed) message = m.favorites_content_unavailable();
+  } else if (mutation.failed || outcome === 'failed') message = m.favorites_action_failed();
+  else if (outcome && outcome.id === saved?.id && outcome.value === saved.audience)
+    message = m.settings_saved() + ' · ' + audienceLabel(outcome.value);
+  else if (!ready || (!saved && !allowed)) message = m.favorites_content_unavailable();
+  function go(next: string) {
+    choose('');
+    setCursor(next);
+  }
   return (
     <Choices
       page={page}
+      copies={copies}
+      edit={ready && canUpdate && (!missing || saved?.audience === 'public') ? edit : undefined}
+      copyPages={
+        data && (cursor !== 'first' || data.next) ? (
+          <div className="flex flex-wrap items-center gap-2 px-3 text-xs">
+            {m.favorites_saved()}
+            {cursor !== 'first' && (
+              <Button className="ui-control" variant="ghost" onClick={() => go('first')}>
+                {m.library_entries_first_page()}
+              </Button>
+            )}
+            {data.next && (
+              <Button className="ui-control" variant="ghost" onClick={() => go(data.next!)}>
+                {m.favorites_next()}
+              </Button>
+            )}
+          </div>
+        ) : null
+      }
       audience={
-        saved === null && audience ? (
-          <RecordAudienceField value={audience} onChange={setSelected} disabled={mutation.busy} />
+        !saved && ready && audience && canSave ? (
+          <RecordAudienceField value={audience} onChange={setSelected} disabled={busy} />
         ) : undefined
       }
       create={
-        canCreate && canChoose && canSave && !mutation.busy && enabled ? (
+        canCreate && canChoose && canSave && !busy && enabled ? (
           <a
             href={`/${getLocale()}/collections/new`}
             target="_blank"
@@ -245,16 +391,19 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
         ) : null
       }
       destination={destination}
-      select={select}
-      saved={valid && !!saved}
-      busy={mutation.busy}
+      select={choose}
+      busy={busy}
       disabled={!allowed}
       message={message}
-      retry={valid && failed ? () => void query.refetch() : undefined}
+      retry={
+        enabled && failed
+          ? () => (cursor !== 'first' || (destination && query.data === 'missing') ? go('first') : void query.refetch())
+          : undefined
+      }
       cancel={() => onOpenChange(false)}
       confirm={() => {
         if (!allowed || !current() || mutation.busy) return;
-        void mutation.run(saved ? { kind: 'remove', id: saved } : command, () => onOpenChange(false));
+        void mutation.run(saved ? { kind: 'remove', id: saved.id } : command, () => onOpenChange(false));
       }}
     />
   );
@@ -266,7 +415,9 @@ function Choices({
   create,
   destination,
   select,
-  saved,
+  copies,
+  edit,
+  copyPages,
   busy,
   disabled,
   message,
@@ -279,7 +430,9 @@ function Choices({
   create?: ReactNode;
   destination: string;
   select: (id: string) => void;
-  saved: boolean;
+  copies: Map<string, Copy>;
+  edit?: ((value: RecordAudience) => void) | undefined;
+  copyPages?: ReactNode;
   busy: boolean;
   disabled: boolean;
   message?: string | undefined;
@@ -288,12 +441,24 @@ function Choices({
   confirm: () => void;
 }) {
   const group = useId();
+  const selectedRow = useRef<HTMLInputElement>(null);
+  const restore = useRef(false);
+  useEffect(() => {
+    if (!restore.current || busy || !message) return;
+    restore.current = false;
+    selectedRow.current?.focus({ preventScroll: true });
+  }, [busy, message]);
+  const saved = copies.get(destination);
+  const [draft, setDraft] = useState<{ id: string; value: RecordAudience }>();
+  const change = saved && edit && draft?.id === saved.id && draft.value !== saved.audience ? draft.value : undefined;
   const row = ({ id, title }: Destination) => {
     const identify =
       id &&
       (title === m.library_archive_recovery_untitled() ||
         page.destinations.some((other) => other.id !== id && other.title === title));
     const Icon = id ? Folder : Bookmark;
+    const copy = copies.get(id);
+    const description = group + '-' + id;
     return (
       <label
         key={id}
@@ -311,17 +476,24 @@ function Choices({
             </bdi>
           )}
         </span>
-        {saved && id === destination && (
-          <span className="text-xs font-medium text-muted-foreground">{m.favorites_saved()}</span>
+        {copy && (
+          <span id={description} className="max-w-[45%] shrink-0 text-end text-xs font-medium text-muted-foreground">
+            {m.favorites_saved()} · {audienceLabel(copy.audience)}
+          </span>
         )}
         <input
           className="size-4 shrink-0 accent-primary"
           aria-label={identify ? title + ' ' + id : title}
+          ref={id === destination ? selectedRow : undefined}
+          aria-describedby={copy ? description : undefined}
           type="radio"
           name={group}
           value={id}
           checked={id === destination}
-          onChange={() => select(id)}
+          onChange={() => {
+            setDraft(undefined);
+            select(id);
+          }}
         />
       </label>
     );
@@ -331,6 +503,7 @@ function Choices({
       <fieldset disabled={busy} className="min-w-0">
         <legend className="sr-only">{m.favorites_save_to()}</legend>
         {row({ id: '', title: m.favorites_heading() })}
+        {copyPages}
         {(create || page.destinations.length > 0 || page.previous || page.next || page.failed || page.loading) && (
           <>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t px-3 py-1 text-xs font-medium text-muted-foreground">
@@ -370,13 +543,24 @@ function Choices({
           </>
         )}
       </fieldset>
-      {audience && (
+      {(audience || (saved && edit)) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm font-medium">
           {m.library_record_visibility()}
-          {audience}
+          {saved && edit ? (
+            <RecordAudienceField
+              value={change ?? saved.audience}
+              onChange={(value) => setDraft({ id: saved.id, value })}
+              disabled={busy}
+            />
+          ) : (
+            audience
+          )}
         </div>
       )}
-      {message && (
+      {copies.size > 1 || (copies.size && !saved) ? (
+        <p className="text-xs text-muted-foreground">{m.favorites_link_visibility()}</p>
+      ) : null}
+      {message && !change && (
         <div role="status" className="text-sm text-muted-foreground">
           {message}
           {retry && (
@@ -387,18 +571,38 @@ function Choices({
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2 pt-1">
+        {saved && !change && (
+          <Button
+            className="ui-control me-auto"
+            type="button"
+            variant="outline"
+            disabled={busy || disabled}
+            onClick={confirm}
+          >
+            {m.favorites_unsave()}
+          </Button>
+        )}
         <Button className="ui-control" type="button" variant="ghost" onClick={cancel} disabled={busy}>
           {m.action_cancel()}
         </Button>
-        <Button
-          className="ui-control"
-          type="button"
-          variant={saved ? 'outline' : 'default'}
-          disabled={busy || disabled}
-          onClick={confirm}
-        >
-          {saved ? m.favorites_unsave() : m.favorites_save()}
-        </Button>
+        {change && edit ? (
+          <Button
+            className="ui-control"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              restore.current = true;
+              setDraft(undefined);
+              edit(change);
+            }}
+          >
+            {m.settings_privacy_save_choice()}
+          </Button>
+        ) : !saved ? (
+          <Button className="ui-control" type="button" disabled={busy || disabled} onClick={confirm}>
+            {m.favorites_save()}
+          </Button>
+        ) : null}
       </div>
     </>
   );

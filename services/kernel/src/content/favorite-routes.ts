@@ -96,6 +96,18 @@ const states = t.Object(
   {
     ...destination,
     available: t.Boolean(),
+    copies: t.Optional(
+      t.Object(
+        {
+          selected: t.Union([t.Object({ id, audience }, closed), t.Null()]),
+          entries: t.Array(t.Object({ id, audience, destination: recordDestination }, closed), {
+            maxItems: FAVORITE_PAGE_LIMIT,
+          }),
+          next: t.Union([cursor, t.Null()]),
+        },
+        closed,
+      ),
+    ),
     resource: t.Optional(t.Object({ ...resource, favoriteId: t.Union([id, t.Null()]) }, closed)),
     threadId: t.Union([id, t.Null()]),
     threadFavoriteId: t.Union([id, t.Null()]),
@@ -202,6 +214,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
             threadId: t.Optional(id),
             resourceKind: t.Optional(resourceKind),
             resourceId: t.Optional(id),
+            copies: t.Optional(cursor),
             postIds: t.Optional(t.String({ minLength: 36, maxLength: FAVORITE_POST_STATE_LIMIT * 37 - 1 })),
           },
           closed,

@@ -20,8 +20,9 @@ export async function recordWindow<Row extends Anchor>(
   input: RecordSelection,
   epoch: number,
   load: (after: Anchor | null) => Promise<Row[]>,
+  target?: { targetKind: string; targetId: string; postId: string | null },
 ) {
-  const binding = { route, viewer, query: { accountId, audience: input.audience ?? 'all' } };
+  const binding = { route, viewer, query: { accountId, audience: input.audience ?? 'all', ...target } };
   let after: Anchor | null = null;
   if (input.cursor !== undefined) {
     const cursor = await decodeListCursor(tokens, binding, input.cursor, now);

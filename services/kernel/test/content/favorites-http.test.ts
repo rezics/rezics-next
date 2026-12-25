@@ -174,7 +174,9 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await share(peer, 'public')).status).toBe(404);
     expect((await share(owner, 'public')).status).toBe(200);
     // Duplicate saves preserve a deliberate audience. The public projection has no note, ID or location.
-    expect((await saveConversation(published.publicId)).value).toEqual(bookmark.value);
+    expect((await call(owner, 'PUT', favorites + '/target', { ...target, audience: 'private' })).value).toEqual(
+      bookmark.value,
+    );
     expect((await get(null, shared)).value).toEqual({
       entries: [{ target: { ...target, title: 'Reading notes' } }],
       next: null,
@@ -190,6 +192,19 @@ test('native private favorites preserve the owner’s notes and order through cu
       { id: second.value.id, destination: { kind: 'collection', id: reference, title: 'Reference' } },
       { id: bookmark.value.id, destination: { kind: 'favorites' } },
     ]);
+    const copies = () => get(owner, favorites + '/states?' + new URLSearchParams({ ...target, copies: 'first' }));
+    expect((await copies()).value.copies).toEqual({
+      selected: { id: bookmark.value.id, audience: 'public' },
+      entries: [
+        {
+          id: second.value.id,
+          audience: 'public',
+          destination: { kind: 'collection', id: reference, title: 'Reference' },
+        },
+        { id: bookmark.value.id, audience: 'public', destination: { kind: 'favorites' } },
+      ],
+      next: null,
+    });
     const publicEntry = { target: { ...target, title: 'Reading notes' } };
     expect((await get(owner, shared)).value.entries).toEqual([publicEntry, publicEntry]);
     const revision = (await get(owner, '/v1/collections/' + reference)).value.collection.revision;
@@ -199,6 +214,10 @@ test('native private favorites preserve the owner’s notes and order through cu
       destination: null,
     });
     expect((await call(owner, 'PATCH', favorites + '/' + second.value.id, { audience: 'private' })).status).toBe(200);
+    expect((await copies()).value.copies.entries).toMatchObject([
+      { id: second.value.id, audience: 'private', destination: null },
+      { id: bookmark.value.id, audience: 'public' },
+    ]);
     expect((await get(null, shared)).value.entries).toEqual([publicEntry]);
     expect((await remove(owner, second.value.id)).status).toBe(200);
     expect((await get(owner, favorites + '/records?audience=private')).value.entries).toMatchObject([
@@ -224,6 +243,7 @@ test('native private favorites preserve the owner’s notes and order through cu
     ).toBe(200);
     expect((await page(owner)).entries[0]).toMatchObject({ id: bookmark.value.id, note: 'Revisit', target: null });
     expect((await conversationState()).value.resource).toBeUndefined();
+    expect((await copies()).value.copies).toBeUndefined();
     expect((await get(null, shared)).value).toEqual({ entries: [], next: null });
     expect((await saveConversation(published.publicId)).status).toBe(404);
     expect((await remove(owner, bookmark.value.id)).status).toBe(200);
@@ -262,6 +282,13 @@ test('native private favorites preserve the owner’s notes and order through cu
         threadFavoriteId: discussionId,
         posts: [{ postId: reply.id, favoriteId: replyId }],
       },
+    });
+    const replyCopies = () =>
+      get(owner, favorites + '/states?copies=first&threadId=' + thread.id + '&postIds=' + reply.id);
+    expect((await replyCopies()).value.copies).toEqual({
+      selected: { id: replyId, audience: 'private' },
+      entries: [{ id: replyId, audience: 'private', destination: { kind: 'favorites' } }],
+      next: null,
     });
     expect(await states(peer, thread.id, reply.id)).toMatchObject({
       status: 200,
@@ -361,6 +388,7 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await secondDevice(postPath)).status).toBe(404);
     expect((await secondDevice(threadPath)).status).toBe(200);
     expect((await page(owner)).entries).toEqual([{ ...replyFavorite, target: null }, threadFavorite]);
+    expect((await replyCopies()).value.copies).toBeUndefined();
     expect(await states(owner, thread.id, reply.id)).toMatchObject({
       status: 200,
       value: { threadId: thread.id, threadFavoriteId: discussionId, posts: [] },

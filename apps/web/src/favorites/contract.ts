@@ -8,11 +8,17 @@ export const favoriteNoteLimit = 1_000;
 type SaveOptions = Destination & { audience?: 'public' | 'private' };
 type Destination = { collectionId?: string };
 export type FavoriteListRead = Destination & { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
-export type FavoriteStatesRead = Destination & { subject: string; kind: 'states'; threadId: string; postIds: string[] };
+export type FavoriteStatesRead = Destination & {
+  subject: string;
+  kind: 'states';
+  copies?: string;
+  threadId: string;
+  postIds: string[];
+};
 export type FavoriteRead =
   | FavoriteListRead
   | FavoriteStatesRead
-  | (Destination & { subject: string; kind: 'resource'; resource: FavoritePageKey });
+  | (Destination & { subject: string; kind: 'resource'; copies?: string; resource: FavoritePageKey });
 export type FavoriteCommand =
   | (SaveOptions & { kind: 'save'; threadId: string; postId?: string })
   | (SaveOptions & { kind: 'save'; resource: FavoritePageKey })
@@ -74,8 +80,9 @@ export function validateFavoriteRead(value: unknown): FavoriteRead {
   const input = object(value);
   const subject = string(input.subject, 256);
   const destination = input.collectionId === undefined ? {} : { collectionId: id(input.collectionId) };
+  const copies = input.copies === undefined ? {} : { copies: string(input.copies, 4096) };
   if (input.kind === 'resource')
-    return { ...destination, subject, kind: 'resource', resource: pageKey(input.resource) };
+    return { ...destination, ...copies, subject, kind: 'resource', resource: pageKey(input.resource) };
   if (input.kind === 'list')
     return {
       ...destination,
@@ -85,7 +92,14 @@ export function validateFavoriteRead(value: unknown): FavoriteRead {
       ...(input.cursor === undefined ? {} : { cursor: string(input.cursor, 4096) }),
     };
   if (input.kind === 'states' && Array.isArray(input.postIds) && input.postIds.length <= favoriteBatchLimit)
-    return { ...destination, subject, kind: 'states', threadId: id(input.threadId), postIds: input.postIds.map(id) };
+    return {
+      ...destination,
+      ...copies,
+      subject,
+      kind: 'states',
+      threadId: id(input.threadId),
+      postIds: input.postIds.map(id),
+    };
   throw new Error('Invalid favorite read');
 }
 

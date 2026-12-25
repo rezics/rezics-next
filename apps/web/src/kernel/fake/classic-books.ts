@@ -596,7 +596,7 @@ function classicBookVisit() {
     follows: new Set<string>(),
     votes: new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>(),
     watches: new Set<string>(),
-    favorites: new Map<string, string>(),
+    favorites: new Map<string, { id: string; audience: 'public' | 'private' }>(),
   };
 }
 
@@ -885,12 +885,22 @@ export const routes: FakeRoute[] = [
       const collectionId = query.get('collectionId');
       if (!threadId || !openingThreads.some((row) => row.id === threadId)) return;
       if (!request.headers.has('authorization')) return { status: 401 };
+      const selected = selectedVisit.favorites.get(reviewFavoriteKey(threadId, collectionId)) ?? null;
       return {
         status: 200,
         available: true,
+        ...(query.has('copies')
+          ? {
+              copies: {
+                selected,
+                entries: selected ? [{ ...selected, destination: { kind: 'favorites' } }] : [],
+                next: null,
+              },
+            }
+          : {}),
         threadId,
         ...(collectionId ? { collectionId } : {}),
-        threadFavoriteId: selectedVisit.favorites.get(reviewFavoriteKey(threadId, collectionId)) ?? null,
+        threadFavoriteId: selected?.id ?? null,
         posts: [],
       };
     },
@@ -899,7 +909,13 @@ export const routes: FakeRoute[] = [
     method: 'PUT',
     path: '/v1/contentFavorites/target',
     story: async ({ request }) => {
-      const { threadId, postId, collectionId } = (await request.json()) as {
+      const {
+        threadId,
+        postId,
+        collectionId,
+        audience = 'private',
+      } = (await request.json()) as {
+        audience?: 'private' | 'public';
         threadId?: string;
         postId?: string;
         collectionId?: string;
@@ -907,9 +923,9 @@ export const routes: FakeRoute[] = [
       if (!threadId || postId || !openingThreads.some((row) => row.id === threadId)) return;
       if (!request.headers.has('authorization')) return { status: 401 };
       const key = reviewFavoriteKey(threadId, collectionId);
-      const id = selectedVisit.favorites.get(key) ?? crypto.randomUUID();
-      selectedVisit.favorites.set(key, id);
-      return { status: 200, id };
+      const copy = selectedVisit.favorites.get(key) ?? { id: crypto.randomUUID(), audience };
+      selectedVisit.favorites.set(key, copy);
+      return { status: 200, id: copy.id };
     },
   },
   {
@@ -917,7 +933,7 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/contentFavorites\/([^/]+)$/,
     story: ({ request, match }) => {
       if (!request.headers.has('authorization')) return { status: 401 };
-      for (const [key, id] of selectedVisit.favorites) {
+      for (const [key, { id }] of selectedVisit.favorites) {
         if (id !== match?.[1] || !key.startsWith(`${storyAccountId()}:`)) continue;
         selectedVisit.favorites.delete(key);
         return { status: 200 };
