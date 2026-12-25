@@ -90,8 +90,7 @@ const meta = {
     },
     docs: {
       description: {
-        component:
-          'Released film, series, season and episode profiles. Route stories enter the actual application. Interaction examples compose existing typed request fixtures. Native acceptance and Web visual review remain pending; use locale, viewport and theme globals.',
+        component: 'Start a blank screen entry or review the credits and running time of an existing episode.',
       },
     },
   },
@@ -153,14 +152,7 @@ export const Route: Story = {
   render: () => (
     <PageStory visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry path="/catalogue/screen" />
   ),
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'UNRUN: Run this actual route journey at phone390 and desktop1280. It measures owned select, add/remove and citation controls against rendered bounds, uses the real pointer media query for target sizing, and exercises add/remove with the keyboard before preserving the duration-entry oracle. Creation and correction result stories remain unchanged.',
-      },
-    },
-  },
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const document = canvasElement.ownerDocument;
@@ -265,7 +257,7 @@ export const CurrentRoute: Story = {
     await expect(task).toHaveFocus();
   },
 };
-export const Ready: Story = {};
+export const Ready: Story = { name: 'Blank screen entry' };
 export const Loading: Story = { args: { scenario: 'loading' } };
 export const PublicEpisode: Story = {
   args: { correction: true, type: 'schema:Episode', scenario: 'signed-out' },

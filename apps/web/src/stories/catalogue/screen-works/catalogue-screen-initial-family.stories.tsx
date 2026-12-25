@@ -2,7 +2,7 @@ import { catalogueEditor } from '../../../features/catalogue/editor-lifetime';
 import { chooseSelectValue, expectSelectOptionAvailability, expectSelectValue } from '../../support/select-option';
 import { useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import type { Release } from '@rezics/definitions';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ScreenInitialFields, type ScreenRow } from '../../../features/catalogue/screen-profile-fields';
@@ -16,8 +16,6 @@ import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
-// Authored UNRUN. Complete creation, recovery and long examples mount AppShell plus ScreenProfile.
-// Independent field examples stay supplementary. Run the same IDs at phone390/desktop1280 with locale and theme globals.
 const person = '00000000-0000-4000-8000-000000000302';
 const parent = '00000000-0000-4000-8000-000000000301';
 const citation = `https://example.org/credits/${'complete-original-source-'.repeat(12)}?page=24#director`;
@@ -25,7 +23,7 @@ const scalar = '0.50000000000000000000000000000000000000000000000000000000000000
 const longName = (property: string) => `${property} — ${'Full released name 完整名稱 اسم الحقل '.repeat(5)}`.trimEnd();
 const search = async () => [
   { id: parent, title: 'Observatory season', types: ['schema:TVSeason'], typeLabel: 'Season', cover: null },
-  { id: person, title: 'A. Observer', types: ['schema:Person'], typeLabel: 'Person', cover: null },
+  { id: person, title: 'Aya Mori', types: ['schema:Person'], typeLabel: 'Person', cover: null },
   {
     id: '00000000-0000-4000-8000-000000000303',
     title: 'Wrong target',
@@ -227,7 +225,7 @@ function Family({
   );
 }
 const meta = {
-  title: 'Catalogue/Screen Works/Screen Initial Facts and Credits',
+  title: 'Catalogue/Screen Works/Screen Creation',
   id: 'pages-catalogue-screen-initial-facts-and-credits',
   component: Family,
   parameters: {
@@ -240,8 +238,7 @@ const meta = {
     },
     docs: {
       description: {
-        component:
-          'Complete creation, recovery and long examples render AppShell plus the production Screen editor. Independent field examples stay supplementary. Assertions are authored UNRUN. Native, SSR, backend growth and geometry proof remain separate integration obligations.',
+        component: 'Set the release date and director for a film, or switch to a series, season or episode.',
       },
     },
   },
@@ -312,13 +309,13 @@ async function fill(canvasElement: HTMLElement, long = false) {
     } else {
       await userEvent.type(
         section.getByRole('combobox', { name: name(property) }),
-        property === 'schema:director' ? 'Observer' : 'Observatory',
+        property === 'schema:director' ? 'Mori' : 'Observatory',
       );
       const body = within(canvasElement.ownerDocument.body);
       await expect(body.queryByRole('option', { name: /Wrong target/ })).not.toBeInTheDocument();
       await userEvent.click(
         await body.findByRole('option', {
-          name: property === 'schema:director' ? /A\. Observer/ : /Observatory season/,
+          name: property === 'schema:director' ? /Aya Mori/ : /Observatory season/,
         }),
       );
       if (property === 'schema:director') {
@@ -348,7 +345,40 @@ async function fill(canvasElement: HTMLElement, long = false) {
   await expect(canvas.getByText(m.screen_authored_after())).toBeVisible();
   return canvas;
 }
+export const Film: Story = {
+  name: 'Film with a release year and director',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await chooseSelectValue(await canvas.findByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Movie');
+    await fireEvent.change(canvas.getByRole('textbox', { name: m.catalogue_create_language() }), {
+      target: { value: 'en' },
+    });
+    await fireEvent.change(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), {
+      target: { value: 'The Last Projection' },
+    });
+    await fireEvent.change(canvas.getByRole('textbox', { name: m.catalogue_create_description() }), {
+      target: { value: 'A seaside cinema screens one last film.' },
+    });
+    const addFact = canvas.getByRole('button', { name: m.correction_add() });
+    async function add(property: string) {
+      const select = canvas.getByRole('combobox', { name: m.character_add_fact() });
+      await chooseSelectValue(select, property);
+      await userEvent.click(addFact);
+      return within(factSection(canvas, field(property)));
+    }
+    const date = await add('schema:datePublished');
+    await chooseSelectValue(date.getByRole('combobox', { name: m.correction_precision() }), '9');
+    await userEvent.type(date.getByRole('textbox', { name: m.correction_year() }), '2024');
+    const director = await add('schema:director');
+    await userEvent.type(director.getByRole('combobox', { name: field('schema:director') }), 'Mori');
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Aya Mori/ }));
+    canvasElement.querySelector<HTMLElement>(':focus')?.blur();
+    canvasElement.scrollIntoView();
+  },
+};
+
 export const IndependentSelectors: Story = {
+  tags: ['!dev', 'interaction'],
   args: { mode: 'independent' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('main#main-content')).toBeNull();
@@ -402,9 +432,18 @@ const longPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await userEvent.tab();
   await focused(director.getByRole('textbox', { name: m.correction_url() }));
 };
-export const LongLocalizedFactsAndCredits: Story = { args: { mode: 'long' }, play: longPlay };
-export const LongLocalizedRtl: Story = { args: { mode: 'long', rtl: true }, play: longPlay };
+export const LongLocalizedFactsAndCredits: Story = {
+  name: 'Episode with long field names',
+  args: { mode: 'long' },
+  play: longPlay,
+};
+export const LongLocalizedRtl: Story = {
+  name: 'Episode with long field names, RTL',
+  args: { mode: 'long', rtl: true },
+  play: longPlay,
+};
 export const MissingDefinition: Story = {
+  name: 'Credit with a missing field definition',
   args: { mode: 'missing' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -413,12 +452,14 @@ export const MissingDefinition: Story = {
   },
 };
 export const Disabled: Story = {
+  name: 'Read-only episode facts',
   args: { mode: 'disabled' },
   play: async ({ canvasElement }) => {
     for (const control of canvasElement.querySelectorAll('input, select, button')) await expect(control).toBeDisabled();
   },
 };
 export const CompleteCreation: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     await page(canvasElement);
     const canvas = await fill(canvasElement);
@@ -437,6 +478,7 @@ export const CompleteCreation: Story = {
   },
 };
 export const ExactUncertainReplay: Story = {
+  tags: ['!dev', 'interaction'],
   args: { scenario: 'uncertain' },
   play: async ({ canvasElement }) => {
     await page(canvasElement);
@@ -459,6 +501,7 @@ export const ExactUncertainReplay: Story = {
   },
 };
 export const DeniedCreation: Story = {
+  name: 'Creation permission denied',
   args: { scenario: 'denied' },
   play: async ({ canvasElement }) => {
     await page(canvasElement);
@@ -471,6 +514,7 @@ export const DeniedCreation: Story = {
   },
 };
 export const CurrentReaderRetirement: Story = {
+  tags: ['!dev', 'interaction'],
   args: { mode: 'retirement' },
   play: async ({ canvasElement }) => {
     await page(canvasElement);
@@ -504,6 +548,7 @@ export const StaleDefinitionRefresh: Story = {
   },
 };
 export const MultiplicityAndExplicitRemoval: Story = {
+  tags: ['!dev', 'interaction'],
   args: { mode: 'independent' },
   play: async ({ canvasElement }) => {
     const region = canvasElement.querySelector<HTMLElement>('[data-independent="first"]')!;
@@ -528,6 +573,7 @@ export const MultiplicityAndExplicitRemoval: Story = {
   },
 };
 export const CreatedReaderRecovery: Story = {
+  name: 'Recover a newly created episode',
   args: { scenario: 'reader-unavailable' },
   play: async ({ canvasElement }) => {
     await page(canvasElement);
