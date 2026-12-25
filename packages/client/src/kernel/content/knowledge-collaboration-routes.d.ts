@@ -522,6 +522,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

@@ -529,6 +529,7 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {
@@ -8408,6 +8409,7 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {
@@ -16893,6 +16895,7 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {
@@ -24704,6 +24707,7 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

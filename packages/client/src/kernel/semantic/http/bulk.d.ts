@@ -530,6 +530,7 @@ export declare function bulkRoutes(app: ReturnType<typeof subjectRoutes>, { pool
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

@@ -3,7 +3,8 @@
 Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and use the
 [workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) to find the procedure for your assignment.
 
-- Assign scope and acceptance from [Goal definitions](../goals/README.md) and [direct ownership](ownership.md).
+- [Discuss open outcomes](delivery.md#before-assigning-work) before assigning scope and acceptance.
+  [Goal definitions](../goals/README.md) · [Direct ownership](ownership.md)
 - [Design the feature](feature-design.md) and [merge on `dev` in maximum efficiency mode](delivery.md#maximum-efficiency-mode).
   [Qualify and publish a pinned candidate](release.md) separately.
 - [Assess costly work](efficiency.md#make-each-hour-useful), [investigate delays](efficiency.md#incident-method)

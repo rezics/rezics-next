@@ -6,9 +6,10 @@ Archived sessions, grants, queue entries and commands confer no authority on a n
 
 ## Desktop dispatch
 
-Choose [how to delegate](delivery.md#visible-dispatch-and-continuity) first. For a separate desktop assignment,
-start a visible Codex chat and native Goal in its worktree. Use the configured
-project, pool and capacity. Confirm the actual thread and worktree before recording the assignment locally.
+[Discuss open outcomes](delivery.md#before-assigning-work) in the owner's chat. Once you decide to
+[delegate](delivery.md#visible-dispatch-and-continuity), continue there with the agreed scope.
+For desktop implementation, confirm the visible thread and assigned worktree before recording them locally.
+Use the configured project, pool and capacity. Choose a [Goal](#scheduling-and-progress) separately.
 Confirm the assignment supplies a working [manager contact and return path](delivery.md#worker-questions).
 Reconcile an uncertain launch before retrying. If dispatch is unavailable, leave the brief unassigned.
 

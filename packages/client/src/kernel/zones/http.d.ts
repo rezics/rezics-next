@@ -533,6 +533,7 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

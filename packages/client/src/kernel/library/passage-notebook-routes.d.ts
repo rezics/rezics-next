@@ -521,6 +521,7 @@ export declare function passageNotebookRoutes(app: DefinitionRoutes, dependencie
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

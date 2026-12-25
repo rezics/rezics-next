@@ -7575,6 +7575,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

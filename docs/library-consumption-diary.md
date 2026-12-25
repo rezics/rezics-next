@@ -8,18 +8,18 @@ meaning and terminal fences. This reader creates only bounded navigation metadat
 Decision: order occurrences by immutable native recording start time descending, then full session UUID descending;
 use eight expiring owner navigation slots and the existing presented session method for addressed reopening.
 
-Decision: Web keeps at most eight admitted predecessor coordinates in one route visit; a cursorless Previous or First
-re-reads the first window and cancels the replaced continuation only after that window is admitted.
+Decision: Web keeps at most eight admitted predecessor coordinates in one route visit. A cursorless Previous or
+First cancels the replaced continuation only after the fresh window is admitted.
 
 ## Web window navigation
 
 One eligible signed-in route visit holds zero to eight admitted predecessor addresses, one current address and at
-most one staged target. It holds cursor and period coordinates only; the displayed occurrence rows remain the one
+most one staged target. It holds period and window coordinates only. The displayed occurrence rows remain the one
 current native page. Next stages the supplied `next` cursor and adds the current address to predecessor history only
 after the exact target returns ready for the same viewer, credential, permission and applicable summary/page
 revision. A failed target remains staged for an explicit retry, with accepted predecessors intact. Previous rereads
-its exact retained cursor. Previous to the cursorless first address and First issue one fresh first-page read; after
-admission they clear predecessor history and cancel the replaced continuation. A period change likewise starts an
+its retained address, including an initial `startAt` when present. First always opens the latest entries in the same
+period. Either cursorless move clears predecessor history on admission. A period change likewise starts an
 independent first-page basis and cancels its replaced continuation after admission.
 
 Direct later addresses and reloads start without predecessor coordinates. Cursor navigation replaces the current
@@ -31,9 +31,17 @@ metadata only and allocates no native slot by itself.
 
 ## Installed methods for the existing Web diary
 
-The typed Eden client exposes `client.v1.libraryDiary.get({ query: { limit, cursor, year, month } })` and
+The typed Eden client exposes `client.v1.libraryDiary.get({ query: { limit, cursor, startAt, year, month } })` and
 `client.v1.libraryDiary.$cancel.post({ continuation })`. `GET /v1/libraryDiary` defaults to 20 rows and accepts
-1–25. Omit `cursor` for a fresh first page. Pass `next` unchanged with the same limit for a continuation. The reply is:
+1–25. Omit both `cursor` and `startAt` for the latest window. Pass `next` unchanged as `cursor` with the same limit
+and period for a continuation.
+
+A fresh visit may send `startAt` with one native session UUID. Each owner observation looks up that one key under the
+same account, retention and period conditions as the page. It seeks inclusively from the exact recording timestamp
+and UUID, returning the requested reading first and then older entries. A missing, foreign, retired or moved reading
+yields an empty window. Combining `startAt` with `cursor` is invalid. Continuations use their own exclusive boundary.
+
+The reply is:
 
 ```ts
 {

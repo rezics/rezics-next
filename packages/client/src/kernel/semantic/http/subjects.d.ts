@@ -688,6 +688,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

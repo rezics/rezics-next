@@ -49,6 +49,45 @@ test('mixed presentation preserves duplicate occurrences and private Collection 
   expect((await f.send(null, 'GET', f.path(collection.id))).status).toBe(404);
 }, 120_000);
 
+test('owner destination pages promote older matching and mixed lists once without restricting other Types', async () => {
+  const { bearer, accountId } = f.other;
+  const shelf = (title: string, presentationKind: string | null) => f.collection({ title, presentationKind }, bearer);
+  const first = await shelf('Harbour', 'schema:Book');
+  const second = await shelf('Harbour', 'schema:Book');
+  const mixed = await shelf('Mixed', null);
+  const films = [];
+  for (let index = 0; index < 6; index++) films.push((await shelf(`Film ${index}`, 'schema:Movie')).id);
+  const path = (options: Record<string, string>) =>
+    '/v1/collections?' +
+    new URLSearchParams({
+      curatorAccountId: accountId,
+      ownerManagement: 'true',
+      destinationType: 'schema:Book',
+      limit: '4',
+      ...options,
+    });
+  const page = async (options: Record<string, string>) => {
+    const response = await f.send(bearer, 'GET', path(options));
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as { collections: { id: string }[]; next: string | null };
+    return { ids: result.collections.map(({ id }) => id), next: result.next };
+  };
+  const start = await page({});
+  expect(start.ids.slice(0, 2).sort()).toEqual([first.id, second.id].sort());
+  expect(start.ids[2]).toBe(mixed.id);
+  expect(start.next).toBeTruthy();
+  expect((await f.send(f.owner.bearer, 'GET', path({}))).status).toBe(404);
+  expect((await f.send(bearer, 'GET', path({ cursor: start.next!, destinationType: 'schema:Movie' }))).status).toBe(
+    400,
+  );
+  const middle = await page({ cursor: start.next! });
+  expect(middle.next).toBeTruthy();
+  const end = await page({ cursor: middle.next! });
+  expect(end.next).toBeNull();
+  expect([...start.ids.slice(3), ...middle.ids, ...end.ids].sort()).toEqual(films.sort());
+  expect((await page({ title: 'ＨＡＲ' })).ids.sort()).toEqual([first.id, second.id].sort());
+}, 120_000);
+
 test('mixed presentation reveals no hidden Type or Type count', async () => {
   const collection = await f.collection({ visibility: 'public' });
   const hidden = await f.subject('schema:Movie');

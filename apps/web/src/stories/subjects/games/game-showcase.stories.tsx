@@ -515,6 +515,22 @@ export const MissingSharedMedia: Story = {
   args: { entry: 'visitor', view: 'gallery', media: gameId(99999) },
 };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
+export const GalleryCorrection: Story = {
+  name: 'Correct a late screenshot after a preview failure',
+  args: {
+    view: 'gallery',
+    state: 'gallery-correction',
+    media: gameSubjectMap.get(game.id)!.statements['rezics:galleryImage']!.at(-1)!.id,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Propose a correction to the last screenshot. Retry the preview without discarding a caption edit, compare a different image and return to the original selection.',
+      },
+    },
+  },
+};
 export const GalleryNavigation: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {

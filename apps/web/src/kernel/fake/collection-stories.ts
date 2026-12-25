@@ -4,7 +4,7 @@ import memberPage from '../recorded/library-collection-members.json';
 import subject from '../recorded/subject.json';
 import agentPage from '../recorded/agent-page.json';
 import fixtures from '../fixtures.json';
-import type { ReviewItem } from '../fixtures/collection-showcase';
+import { reviewCreators, reviewId, type ReviewItem } from '../fixtures/collection-showcase';
 import type { CollectionMember } from '../../library/reads';
 
 const recordedCollectionId = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2';
@@ -56,9 +56,21 @@ export const collectionStoryMembers = memberPage.members.map((member) => ({
   facts: memberFacts[member.subject.id]!,
 }));
 
-// The Little Prince has its own recorded page. Supply the other three books only at their
-// exact Subject destinations, leaving catalogue search and personal Library reads untouched.
+// Same title as the recorded book, with its own Subject and no borrowed cover.
+export const namesakeBook: ReviewItem = {
+  id: reviewId(7241),
+  type: 'schema:Book',
+  labels: { en: 'The Little Prince' },
+  description: 'A child inherits the smallest island in a harbour where every island has a ruler.',
+  year: 2014,
+  creator: reviewCreators[0],
+  color: '#375064',
+};
+
+// Supply these books only at their exact Subject destinations, leaving catalogue search
+// and personal Library reads untouched.
 export function collectionBookDestination(id: string): ReviewItem | undefined {
+  if (id === namesakeBook.id) return namesakeBook;
   const book = collectionStoryMembers.find((member) => member.subjectId === id);
   if (!book || id === subject.subject.id) return;
   const art = book.subject.cover;

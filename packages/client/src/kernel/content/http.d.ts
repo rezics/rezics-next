@@ -544,6 +544,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                         params: {};
                         query: {
                             ids: string;
+                            artworkStatement?: string;
                         };
                         headers: unknown;
                         response: {
@@ -35058,6 +35059,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                         params: {};
                         query: {
                             ids: string;
+                            artworkStatement?: string;
                         };
                         headers: unknown;
                         response: {

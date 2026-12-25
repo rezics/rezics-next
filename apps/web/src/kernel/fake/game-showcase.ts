@@ -68,7 +68,8 @@ export type GameShowcaseState =
   | 'release-withheld'
   | 'review-failure'
   | 'theme-failure'
-  | 'gallery-failure';
+  | 'gallery-failure'
+  | 'gallery-correction';
 let scenario: GameShowcaseState = 'rich';
 const failures = new Set<string>();
 const entries = new Map<string, { state: string; revision: number }>();
@@ -616,7 +617,7 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {
-      if (fixturePreferences !== 'show' || !request.headers.has('authorization')) return;
+      if (!fixturePreferences || !request.headers.has('authorization')) return;
       const body = (await request.json()) as { resources?: { type: string; id: string }[] };
       if (!body.resources?.some((item) => item.type === 'semantic.subject' && item.id === game.id)) return;
       const response = relationActions(request, body, [game.id], true);
@@ -627,15 +628,25 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/subjects/previews',
     story: ({ request }) => {
-      if (fixturePreferences !== 'show' || new URL(request.url).searchParams.get('ids') !== game.id) return;
+      const query = new URL(request.url).searchParams;
+      if (!gameVisit || query.get('ids') !== game.id) return;
+      const selected = query.get('artworkStatement');
+      if (selected && scenario === 'gallery-correction' && !failures.has('preview')) {
+        failures.add('preview');
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       const summary = gameSummary(game.id, language(request));
-      // The native seven-item preview includes the cover. Later gallery images may be absent.
+      const statements = gameSubjectMap.get(game.id)!.statements['rezics:galleryImage']!;
+      const exact = statements.findIndex((item) => item.id === selected);
+      const images = gameGallery.map(({ id, title }) => ({
+        role: 'gallery',
+        cover: { media: id, ...galleryPresentation(title), placeholder: { thumbhash: '', color: '#173e4c' } },
+      }));
+      // A correction reserves one of the seven slots for its current artwork.
       const artwork = [
+        ...(exact < 0 ? [] : [images[exact]]),
         { role: 'cover', cover: summary.cover },
-        ...gameGallery.slice(0, 6).map(({ id, title }) => ({
-          role: 'gallery',
-          cover: { media: id, ...galleryPresentation(title), placeholder: { thumbhash: '', color: '#173e4c' } },
-        })),
+        ...images.slice(0, selected ? 5 : 6).filter((_, index) => index !== exact),
       ];
       return { status: 200, previews: [{ original: game.id, summary, artwork, typeLabel: '' }] };
     },

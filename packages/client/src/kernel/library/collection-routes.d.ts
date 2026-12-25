@@ -868,6 +868,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {
@@ -9636,6 +9637,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                     curatorAccountId: string | null;
                     ownerManagement?: boolean;
                     title?: string;
+                    destinationType?: string;
                     preview?: string | number;
                 };
                 headers: unknown;

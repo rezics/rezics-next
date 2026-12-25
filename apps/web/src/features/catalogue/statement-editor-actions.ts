@@ -1,7 +1,9 @@
+import { defaultReader } from '../../subject/reader';
+import { projectSubjectGallery } from './subject-gallery/model';
 import { originalReaderInput } from './editor-reader-input';
 import { candidateAuthorization, expectedCandidateReader } from '../../subject/candidate-admission';
 import { createServerFn } from '@tanstack/react-start';
-import { kernelClient } from '../../kernel/client';
+import { kernelClient, requestLocale } from '../../kernel/client';
 import {
   readCandidates,
   selectCandidate,
@@ -30,10 +32,31 @@ export function editorAddress(value: unknown): EditorAddress {
   };
 }
 
+async function correctionRead(data: EditorAddress, authorization?: string): Promise<EditorRead> {
+  const client = kernelClient();
+  const read = await readStatementEditor(client, data, authorization);
+  if (!read.ok || read.source?.property.id !== 'rezics:galleryImage') return read;
+  // The artwork picker admits spoiler-free selections only, even for readers with a higher threshold.
+  const images = projectSubjectGallery({
+    subject: read.public.subject,
+    definitions: read.release,
+    locale: requestLocale() ?? 'en',
+    reader: defaultReader,
+  });
+  if (!images.some((image) => image.kind === 'image' && image.id === data.statement))
+    return { ok: false, reason: 'unavailable' };
+  if (!authorization) return read;
+  const { loadReader } = await import('../../subject/load-reader');
+  const { env } = await import('cloudflare:workers');
+  const { getRequest } = await import('@tanstack/react-start/server');
+  const reader = await loadReader(client, getRequest(), env);
+  return { ...read, artworkSuitability: reader.suitability };
+}
+
 /** Revalidate the public source and released definitions without asking for viewer capabilities. */
 export const readPublicCorrection = createServerFn({ method: 'GET', strict: false })
   .validator(editorAddress)
-  .handler(async ({ data }): Promise<EditorRead> => readStatementEditor(kernelClient(), data));
+  .handler(async ({ data }): Promise<EditorRead> => correctionRead(data));
 
 // POST actions use the existing origin, session and CSRF middleware. Credentials stay on the server.
 export const readCorrection = createServerFn({ method: 'POST', strict: false })
@@ -41,7 +64,7 @@ export const readCorrection = createServerFn({ method: 'POST', strict: false })
   .handler(async ({ data }): Promise<EditorRead> => {
     const authorization = await candidateAuthorization(data.expectedReader);
     if (!authorization) return { ok: false, reason: 'denied' };
-    return readStatementEditor(kernelClient(), data, authorization);
+    return correctionRead(data, authorization);
   });
 
 export const submitCorrection = createServerFn({ method: 'POST', strict: false })
@@ -83,7 +106,6 @@ export const readCorrectionReview = createServerFn({ method: 'POST', strict: fal
     if (!result.ok) return result;
     if (!form.ok) return form;
     const { pickText } = await import('@rezics/composition');
-    const { requestLocale } = await import('../../kernel/client');
     const locale = requestLocale() ?? 'en';
     return {
       ...result,

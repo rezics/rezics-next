@@ -133945,6 +133945,16 @@
           },
           {
             "in": "query",
+            "name": "destinationType",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "preview",
             "required": false,
             "schema": {
@@ -406234,6 +406244,15 @@
             "schema": {
               "maxLength": 2048,
               "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "startAt",
+            "required": false,
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },
@@ -744747,6 +744766,15 @@
             "schema": {
               "maxLength": 1183,
               "minLength": 36,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "artworkStatement",
+            "required": false,
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }

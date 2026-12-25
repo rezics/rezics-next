@@ -522,6 +522,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

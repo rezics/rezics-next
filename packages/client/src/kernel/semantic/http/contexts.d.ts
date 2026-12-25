@@ -529,6 +529,7 @@ declare function contextRoutes(app: ReturnType<typeof definitionRoutes>, depende
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

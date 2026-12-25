@@ -521,6 +521,7 @@ export declare function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourc
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

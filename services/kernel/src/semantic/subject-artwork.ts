@@ -7,6 +7,9 @@ export const artworkRoles = ['avatar', 'cover', 'icon', 'logo', 'banner', 'backg
 type Role = (typeof artworkRoles)[number];
 export type SubjectArtwork = { role: Role; cover: CoverSummary; zoom?: number };
 export type SubjectPreviewDetails = { typeLabel: string; artwork: SubjectArtwork[] };
+/** An editor addresses an existing statement. A proposal contains only the proposed value. */
+export type ArtworkTarget = { statement: string } | { media: string };
+
 export type ArtworkChoice = {
   property: string;
   id: string;
@@ -70,6 +73,7 @@ export function artworkChoices(
   release: Pick<Release, 'types' | 'properties'>,
   type: string,
   choices: readonly ArtworkChoice[],
+  target?: ArtworkTarget,
 ) {
   const ordinary = coverChoice(choices);
   const candidates = choices.flatMap((choice) => {
@@ -102,17 +106,25 @@ export function artworkChoices(
       { id, property, role, media: statement.value.content, x, y, zoom, preferred: statement.rank === 'preferred' },
     ];
   });
+  // The requested choice still has to pass the ordinary candidate, container and media checks.
+  // Reserve a slot even on a miss, so a concealed selection cannot displace a visible alternative.
+  const exact = target && 'statement' in target ? candidates.find((item) => item.id === target.statement) : undefined;
+  const pinned = target && 'statement' in target;
   // Keep a first representative for each role before spending space on alternatives.
   const seen = new Set<Role>();
   const variants = new Set<string>();
   const first: typeof candidates = [];
   const more: typeof candidates = [];
   for (const item of candidates.sort((a, b) => Number(b.preferred) - Number(a.preferred))) {
+    if (target && 'media' in target && item.media !== target.media) continue;
     const key = item.role + '/' + item.media;
     if (variants.has(key)) continue;
     variants.add(key);
     (seen.has(item.role) ? more : first).push(item);
     seen.add(item.role);
   }
-  return [...first, ...more].slice(0, artworkLimit);
+  const alternatives = [...first, ...more].slice(0, pinned ? artworkLimit - 1 : artworkLimit);
+  return exact
+    ? [exact, ...alternatives.filter((item) => item.media !== exact.media || item.role !== exact.role)]
+    : alternatives;
 }

@@ -525,6 +525,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

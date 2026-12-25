@@ -709,6 +709,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

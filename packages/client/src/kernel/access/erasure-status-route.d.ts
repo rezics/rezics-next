@@ -536,6 +536,7 @@ export declare function erasureStatusRoutes(app: ReturnType<typeof definitionRou
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

@@ -465,7 +465,7 @@ test('Complete Collection names, native order and literal zero survive focus, an
   await focusOnly([retained(host.querySelector('[data-add-to-collection]'))]);
   await openCollections();
   expect(pickers).toHaveLength(1);
-  expect(pickers[0]!.data).toEqual({ subjectId: subject.id });
+  expect(pickers[0]!.data).toEqual({ subjectId: subject.id, subjectType: subject.type });
   await act(async () =>
     pickers[0]!.resolve({
       state: 'loaded',

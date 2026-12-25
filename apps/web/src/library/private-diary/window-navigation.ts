@@ -31,6 +31,7 @@ export type DiaryWindowChange = {
 
 function windowAddress(address: DiaryAddress): DiaryAddress {
   return {
+    ...(address.startAt === undefined ? {} : { startAt: address.startAt }),
     ...(address.cursor === undefined ? {} : { cursor: address.cursor }),
     ...(address.year === undefined ? {} : { year: address.year }),
     ...(address.month === undefined ? {} : { month: address.month }),
@@ -41,7 +42,7 @@ function windowAddress(address: DiaryAddress): DiaryAddress {
 
 function addressKey(address: DiaryAddress): string {
   const value = windowAddress(address);
-  return JSON.stringify([value.cursor, value.year, value.month, value.snapshot, value.returnTo]);
+  return JSON.stringify([value.cursor, value.startAt, value.year, value.month, value.snapshot, value.returnTo]);
 }
 
 function periodKey(address: DiaryAddress): string {
@@ -92,7 +93,10 @@ export class PrivateDiaryWindowNavigation {
   }
 
   canStartFirst(address: DiaryAddress) {
-    return this.canUse(address) && (address.cursor !== undefined || this.predecessors.length > 0);
+    return (
+      this.canUse(address) &&
+      (address.cursor !== undefined || address.startAt !== undefined || this.predecessors.length > 0)
+    );
   }
 
   stage(movement: Movement, target: DiaryAddress, focus: boolean): boolean {

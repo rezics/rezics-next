@@ -531,6 +531,7 @@ export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<t
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

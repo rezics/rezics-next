@@ -10340,6 +10340,27 @@ CREATE INDEX collection_deletion_pending_legacy ON library.collection USING btre
 
 
 --
+-- Name: collection_destination_kind; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_destination_kind ON library.collection USING btree (route, curator_account_id, COALESCE("left"(presentation_kind, 129), ''::text) COLLATE "C", updated_at DESC, collection_id DESC) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL) AND (membership_kind = 'curated'::text));
+
+
+--
+-- Name: collection_destination_recent; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_destination_recent ON library.collection USING btree (route, curator_account_id, updated_at DESC, collection_id DESC) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL) AND (membership_kind = 'curated'::text));
+
+
+--
+-- Name: collection_destination_title; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_destination_title ON library.collection USING btree (route, curator_account_id, "left"(lower(NORMALIZE(title, NFKC)), 600) COLLATE "C", collection_id) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL) AND (membership_kind = 'curated'::text));
+
+
+--
 -- Name: collection_kind_audience_origin_owner; Type: INDEX; Schema: library; Owner: -
 --
 

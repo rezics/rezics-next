@@ -3,6 +3,8 @@ import type { KernelClient } from '@rezics/client';
 type DiaryQuery = NonNullable<Parameters<KernelClient['libraryDiary']['get']>[0]>['query'];
 export type DiaryAddress = {
   cursor?: string | undefined;
+  /** Initial native seek. Focus may later name another row of this same window. */
+  startAt?: string | undefined;
   year?: number | undefined;
   month?: NonNullable<DiaryQuery>['month'] | undefined;
   snapshot?: string | undefined;
@@ -12,6 +14,8 @@ export type DiaryAddress = {
 
 export function diarySearch(search: Record<string, unknown>): DiaryAddress {
   const cursor = typeof search.cursor === 'string' && search.cursor.length <= 2048 ? search.cursor : undefined;
+  const startAt =
+    !cursor && typeof search.startAt === 'string' && search.startAt.length <= 128 ? search.startAt : undefined;
   const year =
     typeof search.year === 'number'
       ? search.year
@@ -34,6 +38,7 @@ export function diarySearch(search: Record<string, unknown>): DiaryAddress {
   const returnTo = typeof search.returnTo === 'string' && search.returnTo.length <= 2048 ? search.returnTo : undefined;
   return {
     ...(cursor ? { cursor } : {}),
+    ...(startAt ? { startAt } : {}),
     ...(validYear ? { year } : {}),
     ...(validYear && validMonth ? { month } : {}),
     ...(validYear && snapshot ? { snapshot } : {}),
@@ -53,7 +58,13 @@ export function diaryRouteSearch(search: Record<string, unknown>) {
 }
 
 export function sameDiaryAddress(a: DiaryAddress, b: DiaryAddress) {
-  return a.cursor === b.cursor && a.year === b.year && a.month === b.month && a.snapshot === b.snapshot;
+  return (
+    a.cursor === b.cursor &&
+    a.startAt === b.startAt &&
+    a.year === b.year &&
+    a.month === b.month &&
+    a.snapshot === b.snapshot
+  );
 }
 
 export function safeReturnTo(value: string | undefined): string {
@@ -71,6 +82,7 @@ export function safeReturnTo(value: string | undefined): string {
 export function diaryReturnContext(address: DiaryAddress): string {
   const query = new URLSearchParams();
   if (address.cursor) query.set('cursor', address.cursor);
+  else if (address.startAt) query.set('startAt', address.startAt);
   if (address.year !== undefined) query.set('year', String(address.year));
   if (address.month !== undefined) query.set('month', String(address.month));
   if (address.year !== undefined && address.snapshot) query.set('snapshot', address.snapshot);

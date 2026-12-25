@@ -551,6 +551,7 @@ export declare function readingInsightsRoutes(app: ReturnType<typeof definitionR
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

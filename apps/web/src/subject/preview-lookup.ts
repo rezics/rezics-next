@@ -58,12 +58,14 @@ async function previewClient({ locale, expectedReader }: Reader) {
 }
 
 const readPreviews = createServerFn({ method: 'GET', strict: false })
-  .validator((input: Reader & { ids: string[] }) => {
+  .validator((input: Reader & { ids: string[]; artworkStatement?: string }) => {
     if (
       !validReader(input) ||
       !Array.isArray(input.ids) ||
       !input.ids.length ||
       input.ids.length > previewSubjectsLimit ||
+      (input.artworkStatement !== undefined &&
+        (input.ids.length !== 1 || typeof input.artworkStatement !== 'string' || !uuid.test(input.artworkStatement))) ||
       input.ids.some((id) => typeof id !== 'string' || !uuid.test(id))
     )
       throw new Error('Invalid preview request');
@@ -72,7 +74,7 @@ const readPreviews = createServerFn({ method: 'GET', strict: false })
   .handler(async ({ data }): Promise<PreviewEntry[]> => {
     const { client } = await previewClient(data);
     const page = await client.subjects.previews.get({
-      query: { ids: data.ids.join(',') },
+      query: { ids: data.ids.join(','), ...(data.artworkStatement ? { artworkStatement: data.artworkStatement } : {}) },
       fetch: { cache: 'no-store' },
     });
     if (page.status !== 200 || !page.data) throw new Error('Subject previews unavailable');
@@ -134,10 +136,12 @@ const readCharacters = createServerFn({ method: 'GET', strict: false })
 export async function lookupSubjectPreviews(
   ids: readonly string[],
   signal: AbortSignal,
+  artworkStatement?: string,
 ): Promise<Map<string, SubjectPreviewRecord>> {
   signal.throwIfAborted();
   const reader = currentReader();
   const keys = [...new Set(ids.filter((id) => uuid.test(id)))];
+  if (artworkStatement && keys.length !== 1) throw new Error('An artwork selection requires one Subject');
   const records = new Map<string, SubjectPreviewRecord>();
   // Bounded pages and concurrency even for a full ranking. No module-level cache of a viewer's data.
   for (let i = 0; i < keys.length; i += 2 * previewSubjectsLimit) {
@@ -145,7 +149,9 @@ export async function lookupSubjectPreviews(
     const pages = await Promise.all(
       [keys.slice(i, next), keys.slice(next, next + previewSubjectsLimit)]
         .filter((batch) => batch.length)
-        .map((batch) => readPreviews({ data: { ...reader, ids: batch }, signal })),
+        .map((batch) =>
+          readPreviews({ data: { ...reader, ids: batch, ...(artworkStatement ? { artworkStatement } : {}) }, signal }),
+        ),
     );
     signal.throwIfAborted();
     if (reader.expectedReader !== null && currentReader().expectedReader !== reader.expectedReader)

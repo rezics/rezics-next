@@ -1,4 +1,5 @@
 import { loadSourceUpdates } from '../../features/catalogue/source-updates-actions';
+import { galleryItemHref } from '../../features/catalogue/subject-gallery/return';
 import { CorrectionEntry } from '../../features/catalogue/correction-entry';
 import { CandidateReviewEntry } from '../../subject/candidate-review';
 import { SubjectEditHeading } from '../../features/catalogue/subject-edit-layout';
@@ -355,6 +356,10 @@ function CorrectionRoute(): ReactElement {
         <p role="alert">{m.facts_public_invalid()}</p>
       </article>
     );
+  const galleryReturn =
+    statement && (property === 'rezics:galleryImage' || property === 'rezics:galleryVideo')
+      ? galleryItemHref(`${subjectHref({ id, label }, locale).href}/gallery`, statement)
+      : undefined;
   const sourceReturn =
     statement && returnTo === 'sources' ? (
       <a
@@ -385,7 +390,7 @@ function CorrectionRoute(): ReactElement {
         <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
           {publicVisitReturn}
           {sourceReturn}
-          <SubjectEditHeading title={title} identity={{ id, typeId, summary, href, label }}>
+          <SubjectEditHeading title={title} identity={{ id, typeId, summary, href: galleryReturn ?? href, label }}>
             {state === 'unavailable' && <p role="alert">{m.correction_unavailable()}</p>}
           </SubjectEditHeading>
           {reviewProperty ? (
@@ -412,7 +417,7 @@ function CorrectionRoute(): ReactElement {
         {correctionReturnLink}
         <SubjectEditHeading
           title={title}
-          identity={{ id, typeId, summary, href: subjectHref({ id, label }, locale).href, label }}
+          identity={{ id, typeId, summary, href: galleryReturn ?? subjectHref({ id, label }, locale).href, label }}
         />
         {reviewProperty && returnHref && (
           <Link className="inline-flex ui-control items-center underline" to={returnHref as never}>
@@ -516,6 +521,7 @@ function CorrectionRoute(): ReactElement {
       {correctionReturnLink}
       {sourceReturn}
       <StatementEditor
+        galleryReturn={galleryReturn ? { id, typeId, summary, href: galleryReturn, label } : undefined}
         sourceReturn={
           sourceReturn && (
             <Link

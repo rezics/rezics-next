@@ -522,6 +522,7 @@ export declare function conversationRoutes(app: ReturnType<typeof definitionRout
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

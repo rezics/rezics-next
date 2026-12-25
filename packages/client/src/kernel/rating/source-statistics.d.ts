@@ -2509,6 +2509,7 @@ export declare function sourceStatisticRoutes(app: ReturnType<typeof definitionR
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

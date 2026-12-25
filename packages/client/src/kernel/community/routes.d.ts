@@ -534,6 +534,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

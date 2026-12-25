@@ -669,6 +669,7 @@ export declare function providerReviewQueueRoutes(app: ReturnType<typeof subject
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

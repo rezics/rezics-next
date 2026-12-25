@@ -528,6 +528,7 @@ export declare function mediaModerationRoutes(app: ReturnType<typeof sourceFence
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

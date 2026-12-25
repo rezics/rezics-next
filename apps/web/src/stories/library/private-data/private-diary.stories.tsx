@@ -83,6 +83,11 @@ function diaryRoute(scenario: PrivateDiaryScenario, path = '/library/history', i
   };
 }
 const occurrencePath = `/library/progress/${diarySessionId}`;
+export const PastMonth = diaryRoute(
+  'deep',
+  '/library/history?year=2026&month=11',
+  'Go to the next page to find the evening paperback on November 13. Move its reported finish to December. Open the saved period, revisit the same reading and compare the November morning reading. For a first journal, open All time and go to page three for the undated afternoon reading.',
+);
 export const BusyHistory = diaryRoute(
   'busy',
   '/library/history',

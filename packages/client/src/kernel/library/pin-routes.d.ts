@@ -530,6 +530,7 @@ export declare function pinRoutes(app: ReturnType<typeof definitionRoutes>, deps
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

@@ -521,6 +521,7 @@ export declare function communityPollDirectoryRoutes(app: ReturnType<typeof defi
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

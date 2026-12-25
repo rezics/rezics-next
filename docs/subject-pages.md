@@ -366,9 +366,11 @@ The Subject heading returns to the active selection when the overview contains t
 Returning never restores a reveal decision.
 
 Propose correction opens the selected public statement. Sign-in preserves that edit address.
-Compare current and proposed images using the same reader's Subject preview. This selection is
-bounded and can omit the original. Keep its caption and the return to the original Gallery entry
-available in that case. An edited caption or image remains a proposal until accepted.
+Compare the current image and the draft using the same reader's Subject preview. Reserve a place for
+the original statement even past the first seven choices. Keep the current caption, citation and Gallery
+return when that image cannot load. Retrying the preview keeps the draft. With disclosure required,
+Show artwork reveals one image without choosing a replacement. A spoiler outside the preview policy
+stays unavailable. An edited caption or image remains a proposal until accepted.
 
 ## Discover and reuse a creative asset
 
