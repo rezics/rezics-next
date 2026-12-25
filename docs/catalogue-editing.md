@@ -809,7 +809,10 @@ inspection and return share one public origin pane, separate from Global correct
 uses only the admitted Type properties and exact disclosed statement ID, with ordinary rank and spoiler gates;
 values, holder, property, rank, qualifiers and reference groups stay distinct even for equal literals.
 The pane reads on explicit inspection (or a bounded inspection locator), and return performs one fresh public
-page read in the original Realm. During reads it hides the previous evidence. Focus returns only to a surviving
+page read in the original Realm. Closing the pane releases any pending focus return and keeps the separate
+correction draft. Opening it again reads current evidence. Global failures name the public record. Only a
+Realm visit can report a changed Realm. Within the editor, show populated identifiers first, then the language
+name and literal code if present, then empty fields. Preserve emitted order within each group. During reads it hides the previous evidence. Focus returns only to a surviving
 exact assertion with unchanged Type, releases and Context, otherwise to the current reader heading. Interaction
 or visit retirement cancels pending focus. Session observations, source replacement and new review intent retire
 the visit. No per-occurrence request, source resolution or identity inference follows.
@@ -821,17 +824,21 @@ submission while retaining the draft and sealed key. No proposal changes the cur
 
 Each confirmed result links to its exact property and candidate on this same route and opens the existing native
 candidate reader in place, carrying native session continuity. An absent exact candidate remains absent on that
-page; only the supplied opaque continuation can fetch another page. Review, acceptance, whole-slot adoption and
-confirmed current reading remain distinct. The existing native API owns authority, disclosure, constraints and
+page. Only the supplied opaque continuation can fetch another page. While the target is absent, withhold
+unrelated comparisons and decisions. When a later page contains it, use that page for subsequent action checks
+and reloads in the same visit. Discard its cursor on retirement, refusal or close. A contributor who can
+compare but cannot decide sees the public value beside the proposal and a read-only explanation.
+Review, acceptance, whole-slot adoption and confirmed current reading remain distinct. The existing native API owns authority, disclosure, constraints and
 source-or-consent fences; the page adds no permission or validation engine.
 
 Web capture handoff: `pages-catalogue-ordinary-identifier-evidence-editor--` followed by `route-entry`,
 `current-evidence`, `empty`, `loading`, `signed-out`, `denied`, `unavailable`, `stale-metadata`, `proposed`, `invalid`,
 `uncertain-retry`, `partial-results`, `exact-candidate-continuation`, `accepted-awaiting-selection`, `selected`,
 `pending-reading` or `reader-unavailable`. Use the same IDs with phone390/desktop1280, light/dark and locale globals.
-Connected examples use synthetic native-shaped payloads through production adapters; the route story uses
-`PageStory`. Existing native subject/candidate APIs are bound through the current BFF; execution of the plays,
-normal Web captures and native integration acceptance remain pending. There is no new missing producer adapter.
+Connected examples use synthetic native-shaped payloads through production adapters. The route story uses
+`PageStory` with the English hardback, its ISBN and its bibliography. It opens the exact claim by keyboard,
+checks the source and returns to the same value before showing the editable field. Proposal and selection examples
+use different permissions. These fixtures do not establish live service persistence.
 
 Decision: keep the current identifier editor and candidate controllers; align the fake adoption acknowledgement with
 the native selection envelope and pin expected-head, competing-candidate selection and grouped citation readback.

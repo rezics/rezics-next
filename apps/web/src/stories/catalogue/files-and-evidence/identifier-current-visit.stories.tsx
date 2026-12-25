@@ -105,7 +105,7 @@ export const DuplicateValues: Story = {
     back.focus();
     await userEvent.keyboard('{Enter}');
 
-    const field = await visit.findByRole('region', { name: label });
+    const field = await visit.findByRole('region', { name: `${m.identifiers_public_heading()} ${label}` });
     const claims = within(field).getAllByRole('listitem');
     expect(claims).toHaveLength(2);
     const actions = within(field).getAllByRole('button', { name: m.identifiers_inspect_exact() });
@@ -116,7 +116,9 @@ export const DuplicateValues: Story = {
       expect(claim).toHaveTextContent('978-4-00-000000-0');
       const link = within(claim).getByRole('link', { name: m.identifiers_inspect_link() });
       const query = new URL(link.getAttribute('href')!, 'https://rezics.invalid').searchParams;
-      expect(query.get('inspectStatement')).toBe(index ? identifierExampleDuplicate : identifierExampleAddress.statement);
+      expect(query.get('inspectStatement')).toBe(
+        index ? identifierExampleDuplicate : identifierExampleAddress.statement,
+      );
     }
     expect(field.scrollWidth).toBeLessThanOrEqual(field.clientWidth + 1);
     actions[1]!.focus();
@@ -156,7 +158,7 @@ export const CancelledReturn: Story = {
     await userEvent.click(visit.getByRole('button', { name: m.identifiers_inspect_return() }));
     const continueReading = canvas.getByRole('button', { name: m.prq_continue() });
     await userEvent.click(continueReading);
-    const field = await visit.findByRole('region', { name: isbnLabel() });
+    const field = await visit.findByRole('region', { name: `${m.identifiers_public_heading()} ${isbnLabel()}` });
     expect(within(field).getAllByRole('button', { name: m.identifiers_inspect_exact() })).toHaveLength(2);
     expect(continueReading).toHaveFocus();
   },

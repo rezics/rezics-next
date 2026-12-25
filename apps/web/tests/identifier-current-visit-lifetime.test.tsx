@@ -48,7 +48,7 @@ test('the public origin binds the exact returned Realm and Context and gates dis
   );
   expect(html).toContain('https://catalogue.example/second');
   expect(html).not.toContain('A%2Fb');
-  expect(html).toContain('A particular edition');
+  expect(html).toContain('The Glass Observatory · Japanese hardback');
   expect(html).toContain('ISBN-13');
   expect(html).toContain('Normal');
   expect(survivingIdentifierOccurrence(evidence, evidence, identifierExampleAddress)).toBe(true);

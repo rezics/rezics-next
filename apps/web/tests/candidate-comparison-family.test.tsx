@@ -396,7 +396,7 @@ test('candidate family preserves comparison, private whole selection, independen
           exactCandidate: kind === 'missing' ? '00000000-0000-8000-8000-000000000999' : exact.candidate.id,
         }),
       );
-      await until(() => host.textContent!.includes(m.candidate_unavailable()));
+      await until(() => host.textContent!.includes(m.provider_missing()));
       expect(button(host, m.candidate_reload()).disabled).toBe(false);
       expect(buttons(host, m.candidate_review())).toHaveLength(0);
       expect(buttons(host, m.candidate_accept())).toHaveLength(0);

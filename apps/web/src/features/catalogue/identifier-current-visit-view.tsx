@@ -12,7 +12,7 @@ import {
   type IdentifierEvidence,
   type IdentifierEvidenceTransport,
 } from './identifier-current-visit-evidence';
-import { identifierReturnFocus } from './identifier-current-visit-focus';
+import { catalogueReturnFocus } from './catalogue-return-focus';
 import { m } from '../../paraglide/messages.js';
 import type { IdentifierVisitOrigin } from './identifier-current-visit';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -112,15 +112,16 @@ function IdentifierVisitReader({
   const [opened, setOpened] = useState(!!initialInspection);
   const [inspection, setInspection] = useState(initialInspection);
   const headingId = useId();
+  const panelId = useId();
   // A return must settle against a fresh result even when both reads contain identical claims.
   const [reading, setReading] = useState(0);
   const region = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const targets = useRef(new Map<string, HTMLButtonElement>());
-  const focusLease = useRef<ReturnType<typeof identifierReturnFocus> | undefined>(undefined);
+  const focusLease = useRef<ReturnType<typeof catalogueReturnFocus> | undefined>(undefined);
   const pending = useRef<
     | {
-        focus: ReturnType<typeof identifierReturnFocus>;
+        focus: ReturnType<typeof catalogueReturnFocus>;
         previous: IdentifierEvidence;
         address: IdentifierInspection;
       }
@@ -157,187 +158,209 @@ function IdentifierVisitReader({
   return (
     <section
       ref={region}
-      aria-labelledby={headingId}
+      aria-labelledby={opened ? headingId : undefined}
       aria-busy={query.isFetching}
       data-slot="identifier-current-visit"
       className="mx-auto w-full min-w-0 max-w-4xl border-b border-border px-4 py-3 [overflow-wrap:anywhere] sm:px-6"
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2
-          ref={heading}
-          id={headingId}
-          tabIndex={-1}
-          className="min-w-0 scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {m.identifiers_public_heading({}, o)}
-        </h2>
-        {!opened && (
-          <Button variant="outline" className={visitControl} type="button" onClick={() => setOpened(true)}>
-            {m.identifiers_inspect_open({}, o)}
-          </Button>
+        {opened && (
+          <h2
+            ref={heading}
+            id={headingId}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {m.identifiers_public_heading({}, o)}
+          </h2>
         )}
+        <Button
+          variant="ghost"
+          className={visitControl}
+          type="button"
+          aria-controls={panelId}
+          aria-expanded={opened}
+          onClick={() => {
+            if (!lifetime.active()) return;
+            focusLease.current?.cancel();
+            pending.current = undefined;
+            setInspection(undefined);
+            setReading((revision) => revision + 1);
+            setOpened(!opened);
+          }}
+        >
+          {opened ? m.catalogue_file_inspection_close({}, o) : m.identifiers_inspect_open({}, o)}
+        </Button>
       </div>
-      {opened && (
-        <div className="min-w-0 space-y-4 py-3">
-          {!evidence && (
-            <p role="status">
-              {query.isFetching
-                ? m.candidate_loading({}, o)
-                : result?.kind === 'changed'
-                  ? m.identifiers_origin_changed({}, o)
-                  : result?.kind === 'missing'
-                    ? m.identifiers_origin_missing({}, o)
-                    : result?.kind === 'refused'
-                      ? m.identifiers_origin_refused({}, o)
-                      : m.identifiers_origin_unavailable({}, o)}
-            </p>
-          )}
-          {evidence && (
-            <p className="text-sm text-muted-foreground">
-              {origin?.kind === 'realm'
-                ? origin.state === 'current' && origin.realmTitle
-                  ? m.subject_context_selected({ title: origin.realmTitle }, o)
-                  : m.identifiers_origin_realm({}, o)
-                : m.subject_context_global({}, o)}
-            </p>
-          )}
-          {evidence && inspection ? (
-            <>
-              {statement ? (
-                <IdentifierOccurrence
-                  evidence={evidence}
-                  property={inspection.property}
-                  statement={statement}
-                  locale={locale}
-                />
-              ) : (
-                <p role="status">{m.value_not_selected({}, o)}</p>
-              )}
+      <div hidden={!opened} id={panelId}>
+        {opened && (
+          <div className="min-w-0 space-y-3 py-2">
+            {!evidence && (
+              <p role="status">
+                {query.isFetching
+                  ? m.candidate_loading({}, o)
+                  : !origin
+                    ? m.identifiers_public_unavailable({}, o)
+                    : result?.kind === 'changed'
+                      ? m.identifiers_origin_changed({}, o)
+                      : result?.kind === 'missing'
+                        ? m.identifiers_origin_missing({}, o)
+                        : result?.kind === 'refused'
+                          ? m.identifiers_origin_refused({}, o)
+                          : m.identifiers_origin_unavailable({}, o)}
+              </p>
+            )}
+            {evidence && (
+              <p className="text-sm text-muted-foreground">
+                {origin?.kind === 'realm'
+                  ? origin.state === 'current' && origin.realmTitle
+                    ? m.subject_context_selected({ title: origin.realmTitle }, o)
+                    : m.identifiers_origin_realm({}, o)
+                  : m.subject_context_global({}, o)}
+              </p>
+            )}
+            {evidence && inspection ? (
+              <>
+                {statement ? (
+                  <IdentifierOccurrence
+                    evidence={evidence}
+                    property={inspection.property}
+                    statement={statement}
+                    locale={locale}
+                  />
+                ) : (
+                  <p role="status">{m.value_not_selected({}, o)}</p>
+                )}
+                <Button
+                  variant="outline"
+                  className={visitControl}
+                  type="button"
+                  onClick={() => {
+                    if (!lifetime.active() || pending.current) return;
+                    focusLease.current?.cancel();
+                    focusLease.current = catalogueReturnFocus(region.current!.ownerDocument, lifetime.active);
+                    pending.current = {
+                      focus: focusLease.current,
+                      previous: evidence,
+                      address: inspection,
+                    };
+                    setInspection(undefined);
+                    setReading((revision) => revision + 1);
+                  }}
+                >
+                  {m.identifiers_inspect_return({}, o)}
+                </Button>
+              </>
+            ) : evidence ? (
+              <>
+                <p className="text-base font-medium" lang={pageText(evidence.subject.labels, locale).lang}>
+                  {pageText(evidence.subject.labels, locale).text}
+                </p>
+                {!evidence.properties.some((property) => evidence.subject.statements[property]?.length) && (
+                  <p>{m.facts_no_value({}, o)}</p>
+                )}
+                {evidence.properties
+                  .filter((property) => evidence.subject.statements[property]?.length)
+                  .map((property, fieldIndex) => (
+                    <section
+                      key={property}
+                      aria-labelledby={`${headingId} ${headingId}-field-${fieldIndex}`}
+                      className="grid min-w-0 gap-x-6 gap-y-1 border-t border-border py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]"
+                    >
+                      <h3
+                        id={`${headingId}-field-${fieldIndex}`}
+                        lang={pageText(evidence.definitions.properties[property]?.labels, locale).lang}
+                        className="font-semibold"
+                      >
+                        {pageText(evidence.definitions.properties[property]?.labels, locale).text}
+                      </h3>
+                      <ol className="min-w-0 divide-y divide-border">
+                        {(evidence.subject.statements[property] ?? []).map((item, index) => {
+                          const address = { property, statement: item.id };
+                          const citation =
+                            evidence.subject.statements[property]!.length > 1
+                              ? item.references[0]?.parts.find(
+                                  (part) => part.property.data_type === 'url' && part.value.type === 'value',
+                                )
+                              : undefined;
+                          return (
+                            <li
+                              key={item.id}
+                              aria-labelledby={`${headingId}-claim-${fieldIndex}-${index}`}
+                              className="min-w-0 space-y-2 py-4 first:pt-0 last:pb-0"
+                            >
+                              <h4
+                                id={`${headingId}-claim-${fieldIndex}-${index}`}
+                                className={
+                                  evidence.subject.statements[property]!.length > 1
+                                    ? 'text-sm text-muted-foreground'
+                                    : 'sr-only'
+                                }
+                              >
+                                {m.facts_selected_value({ number: index + 1 }, o)}
+                              </h4>
+                              <div dir="auto" className="min-w-0 text-lg font-medium leading-snug wrap-anywhere">
+                                <CandidateValue snak={item} related={evidence.related} locale={locale} />
+                              </div>
+                              {citation && typeof citation.value.content === 'string' && (
+                                <p className="text-sm text-muted-foreground wrap-anywhere">
+                                  {m.sources_citations({}, o)} · <bdi>{citation.value.content}</bdi>
+                                </p>
+                              )}
+                              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                                <Button
+                                  variant="outline"
+                                  type="button"
+                                  className={visitControl}
+                                  ref={(node) => {
+                                    const key = `${property}:${item.id}`;
+                                    if (node) targets.current.set(key, node);
+                                    else targets.current.delete(key);
+                                  }}
+                                  onClick={(event) => {
+                                    if (!lifetime.active()) return;
+                                    const keyboard =
+                                      event.detail === 0 &&
+                                      event.currentTarget.ownerDocument.activeElement === event.currentTarget;
+                                    focusLease.current?.cancel();
+                                    flushSync(() => setInspection(address));
+                                    if (keyboard && lifetime.active()) heading.current?.focus();
+                                  }}
+                                >
+                                  {m.identifiers_inspect_exact({}, o)}
+                                </Button>
+                                <a className={visitLinkClass} href={identifierInspectionHref(editorHref, address)}>
+                                  {m.identifiers_inspect_link({}, o)}
+                                </a>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </section>
+                  ))}
+              </>
+            ) : null}
+            {!(evidence && inspection) && (
               <Button
                 variant="outline"
-                className={visitControl}
                 type="button"
+                className={visitControl}
+                aria-disabled={query.isFetching}
                 onClick={() => {
-                  if (!lifetime.active() || pending.current) return;
+                  if (!lifetime.active() || query.isFetching) return;
                   focusLease.current?.cancel();
-                  focusLease.current = identifierReturnFocus(region.current!.ownerDocument, lifetime.active);
-                  pending.current = {
-                    focus: focusLease.current,
-                    previous: evidence,
-                    address: inspection,
-                  };
+                  pending.current = undefined;
                   setInspection(undefined);
                   setReading((revision) => revision + 1);
                 }}
               >
-                {m.identifiers_inspect_return({}, o)}
+                {m.identifiers_public_reload({}, o)}
               </Button>
-            </>
-          ) : evidence ? (
-            <>
-              <p className="text-base font-medium" lang={pageText(evidence.subject.labels, locale).lang}>
-                {pageText(evidence.subject.labels, locale).text}
-              </p>
-              {!evidence.properties.some((property) => evidence.subject.statements[property]?.length) && (
-                <p>{m.identifiers_empty({}, o)}</p>
-              )}
-              {evidence.properties
-                .filter((property) => evidence.subject.statements[property]?.length)
-                .map((property, fieldIndex) => (
-                  <section
-                    key={property}
-                    aria-labelledby={`${headingId}-field-${fieldIndex}`}
-                    className="grid min-w-0 gap-x-6 gap-y-3 border-t border-border py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]"
-                  >
-                    <h3
-                      id={`${headingId}-field-${fieldIndex}`}
-                      lang={pageText(evidence.definitions.properties[property]?.labels, locale).lang}
-                      className="font-semibold"
-                    >
-                      {pageText(evidence.definitions.properties[property]?.labels, locale).text}
-                    </h3>
-                    <ol className="min-w-0 divide-y divide-border">
-                      {(evidence.subject.statements[property] ?? []).map((item, index) => {
-                        const address = { property, statement: item.id };
-                        const citation =
-                          evidence.subject.statements[property]!.length > 1
-                            ? item.references[0]?.parts.find(
-                                (part) => part.property.data_type === 'url' && part.value.type === 'value',
-                              )
-                            : undefined;
-                        return (
-                          <li
-                            key={item.id}
-                            aria-labelledby={`${headingId}-claim-${fieldIndex}-${index}`}
-                            className="min-w-0 space-y-2 py-4 first:pt-0 last:pb-0"
-                          >
-                            <h4
-                              id={`${headingId}-claim-${fieldIndex}-${index}`}
-                              className="text-sm text-muted-foreground"
-                            >
-                              {m.facts_selected_value({ number: index + 1 }, o)}
-                            </h4>
-                            <div dir="auto" className="min-w-0 text-lg font-medium leading-snug wrap-anywhere">
-                              <CandidateValue snak={item} related={evidence.related} locale={locale} />
-                            </div>
-                            {citation && typeof citation.value.content === 'string' && (
-                              <p className="text-sm text-muted-foreground wrap-anywhere">
-                                {m.sources_citations({}, o)} · <bdi>{citation.value.content}</bdi>
-                              </p>
-                            )}
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-                              <Button
-                                variant="outline"
-                                type="button"
-                                className={visitControl}
-                                ref={(node) => {
-                                  const key = `${property}:${item.id}`;
-                                  if (node) targets.current.set(key, node);
-                                  else targets.current.delete(key);
-                                }}
-                                onClick={(event) => {
-                                  if (!lifetime.active()) return;
-                                  const keyboard =
-                                    event.detail === 0 &&
-                                    event.currentTarget.ownerDocument.activeElement === event.currentTarget;
-                                  focusLease.current?.cancel();
-                                  flushSync(() => setInspection(address));
-                                  if (keyboard && lifetime.active()) heading.current?.focus();
-                                }}
-                              >
-                                {m.identifiers_inspect_exact({}, o)}
-                              </Button>
-                              <a className={visitLinkClass} href={identifierInspectionHref(editorHref, address)}>
-                                {m.identifiers_inspect_link({}, o)}
-                              </a>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </section>
-                ))}
-            </>
-          ) : null}
-          {!(evidence && inspection) && (
-            <Button
-              variant="link"
-              type="button"
-              className={visitControl}
-              disabled={query.isFetching}
-              onClick={() => {
-                if (!lifetime.active() || query.isFetching) return;
-                focusLease.current?.cancel();
-                pending.current = undefined;
-                setInspection(undefined);
-                setReading((revision) => revision + 1);
-              }}
-            >
-              {m.identifiers_public_reload({}, o)}
-            </Button>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
