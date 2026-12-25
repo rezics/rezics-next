@@ -2,12 +2,17 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import type { MenuIdentity } from '../../../shell/account-menu-identity';
+import { LocaleNavigationProvider } from '../../../shell/locale-navigation/context';
 import { AccountMenu } from '../../../shell/shell';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
+import accountRecording from '../../../kernel/recorded/accounts.json';
 import { sessionQuery } from '../../../session/query';
 
+const { id, displayName: name, handle } = accountRecording.accounts[0]!;
+const member = { id, name, handle };
 const trusted = fn(async () => 'https://auth.example.test/oidc');
 const unresolved = fn(() => new Promise<string>(() => {}));
 const missing = fn(async () => '');
@@ -15,13 +20,14 @@ const rejected = fn(async (): Promise<string> => {
   throw new Error('configuration unavailable');
 });
 
-function Connected({ readIssuer }: { readIssuer: () => Promise<string> }) {
+type MenuExample = { readIssuer: () => Promise<string>; account?: MenuIdentity };
+function Connected({ readIssuer, account }: MenuExample) {
   const client = useQueryClient();
   useState(() => {
     client.setQueryData(sessionQuery.queryKey, {
       state: 'signed-in',
       csrfToken: 'story-csrf-token',
-      subject: 'account-menu-pattern-member',
+      subject: member.id,
     });
   });
   return (
@@ -30,16 +36,19 @@ function Connected({ readIssuer }: { readIssuer: () => Promise<string> }) {
         session="signed-in"
         csrfToken="story-csrf-token"
         readIssuer={readIssuer}
+        {...(account ? { readIdentity: async () => account } : {})}
         phone={window.matchMedia('(max-width: 767px)').matches}
       />
     </div>
   );
 }
 
-function Example({ readIssuer }: { readIssuer: () => Promise<string> }) {
+function Example(props: MenuExample) {
   return (
-    <PatternStory visitor="Signed In">
-      <Connected readIssuer={readIssuer} />
+    <PatternStory visitor="Signed In" accountId={member.id}>
+      <LocaleNavigationProvider>
+        <Connected {...props} />
+      </LocaleNavigationProvider>
     </PatternStory>
   );
 }
@@ -78,6 +87,8 @@ export const TrustedIssuer: Story = {
   render: () => <Example readIssuer={trusted} />,
   play: async (context) => {
     const menu = await open(context);
+    await waitFor(() => expect(menu.getByText(member.name)).toBeVisible());
+    await expect(menu.getByText('@' + member.handle)).toBeVisible();
     await expect(await menu.findByRole('link', { name: m.account_security_settings() })).toHaveAttribute(
       'href',
       'https://auth.example.test/security',
@@ -112,7 +123,7 @@ export const UnresolvedIssuer: Story = {
   beforeEach: () => {
     unresolved.mockClear();
   },
-  render: () => <Example readIssuer={unresolved} />,
+  render: () => <Example readIssuer={unresolved} account={{ ...member, name: null }} />,
   play: async (context) => {
     await expect(unresolved).not.toHaveBeenCalled();
     const menu = await open(context);
@@ -123,10 +134,15 @@ export const UnresolvedIssuer: Story = {
   },
 };
 export const MissingIssuer: Story = {
-  render: () => <Example readIssuer={missing} />,
+  render: () => (
+    <Example
+      readIssuer={missing}
+      account={{ ...member, name: 'Alexandra Chen-Rivera', handle: 'alexandra_chen_rivera' }}
+    />
+  ),
   play: unavailable,
 };
 export const RejectedIssuer: Story = {
-  render: () => <Example readIssuer={rejected} />,
+  render: () => <Example readIssuer={rejected} account={{ ...member, id: '0193b000-0000-7000-8000-000000000012' }} />,
   play: unavailable,
 };
