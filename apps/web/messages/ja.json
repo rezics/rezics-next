@@ -6127,6 +6127,8 @@
   "library_manage_status": "ステータスの公開範囲を管理",
   "library_record_visibility": "この記録を見られる人",
   "library_records": "記録の公開範囲",
+  "library_records_subject_order": "項目 ID 順",
+  "library_records_missing": "このページでは、この記録またはリンクを利用できなくなりました。",
   "library_records_help": "非公開の記録は自分だけが見られます。プロフィールでコレクションを表示すると、公開の記録が表示されます。読書位置やメモは非公開です。",
   "library_rule_choices_updated": "選択肢を更新しました。下書きはそのままです。",
   "library_rule_empty_draft": "検索を保存するには条件を追加してください。",

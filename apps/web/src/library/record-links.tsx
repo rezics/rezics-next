@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDownIcon, ChevronRight, EyeIcon } from 'lucide-react';
@@ -75,13 +76,23 @@ export function ManageRecordVisibility({ selection, menu = false }: { selection:
   );
 }
 
+export function ChangedRecordLink({ selection, audience }: { selection: RecordSelection; audience: RecordAudience }) {
+  return (
+    <Link className="underline underline-offset-4" to="/library/records" search={{ ...selection, audience }}>
+      {m.library_collection_visibility()} · {audienceLabel(audience)}
+    </Link>
+  );
+}
+
 function RecordAudienceLinks({ selection }: { selection: RecordSelection }) {
   return (
     <nav className="grid p-1 text-sm" aria-label={m.library_collection_visibility()}>
       {(['all', 'public', 'private'] as const).map((audience) => (
-        <a
+        <Link
+          to="/library/records"
+          activeOptions={{ exact: true }}
           key={audience}
-          href={recordHref(getLocale(), { ...selection, audience })}
+          search={{ ...selection, audience }}
           aria-current={audience === selection.audience ? 'page' : undefined}
           className="ui-control inline-flex items-center rounded-md px-3 text-muted-foreground hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground"
         >
@@ -90,7 +101,7 @@ function RecordAudienceLinks({ selection }: { selection: RecordSelection }) {
             : audience === 'public'
               ? m.library_visibility_public()
               : m.library_visibility_private()}
-        </a>
+        </Link>
       ))}
     </nav>
   );
@@ -135,18 +146,20 @@ export function RecordKinds({ selection }: { selection: RecordSelection }) {
   return (
     <LibraryKinds label={m.library_records()}>
       {recordKinds.map((kind) => (
-        <a
+        <Link
+          to="/library/records"
+          activeOptions={{ exact: true }}
           key={kind}
           className={libraryKindLink}
           aria-current={kind === selection.kind ? 'page' : undefined}
-          href={recordHref(getLocale(), {
+          search={{
             kind,
             audience: selection.audience,
             ...(selection.accountId ? { accountId: selection.accountId } : {}),
-          })}
+          }}
         >
           {recordKindLabel(kind)}
-        </a>
+        </Link>
       ))}
     </LibraryKinds>
   );

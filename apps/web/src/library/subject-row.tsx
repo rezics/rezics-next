@@ -1,7 +1,7 @@
 import { Cover, sharedRatio, type CoverRatio, type CoverSize, type CoverSubject } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { subjectHref } from '../subject/subject-href';
 import { getLocale } from '../paraglide/runtime.js';
@@ -65,11 +65,13 @@ export function SubjectIdentity({
   ratio,
   size = 'sm',
   children,
+  onVisit,
 }: {
   subject: LibrarySubject | null;
   ratio: CoverRatio;
   size?: CoverSize;
   children?: ReactNode;
+  onVisit?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   const locale = getLocale();
   const title = subject ? pageText(libraryTitleValue(subject.label), locale) : null;
@@ -81,7 +83,13 @@ export function SubjectIdentity({
       <div className="min-w-0 space-y-0.5">
         <p className="font-medium break-words">
           {subject ? (
-            <Link to={href!.to} params={href!.params} className="text-primary underline-offset-4 hover:underline">
+            <Link
+              data-saved-source={onVisit ? '' : undefined}
+              onClick={onVisit}
+              to={href!.to}
+              params={href!.params}
+              className="text-primary underline-offset-4 hover:underline"
+            >
               <LibraryTitle label={subject.label} locale={locale} />
             </Link>
           ) : (

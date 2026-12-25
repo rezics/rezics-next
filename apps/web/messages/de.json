@@ -6127,6 +6127,8 @@
   "library_manage_status": "Sichtbarkeit von Statusangaben verwalten",
   "library_record_visibility": "Wer kann diesen Eintrag sehen?",
   "library_records": "Sichtbarkeit der Einträge",
+  "library_records_subject_order": "Nach Werk-ID",
+  "library_records_missing": "Dieser Eintrag oder Link ist auf dieser Seite nicht mehr verfügbar.",
   "library_records_help": "Private Einträge siehst nur du. Öffentliche Einträge sind sichtbar, wenn du Sammlungen im Profil zeigst. Lesepositionen und Notizen bleiben privat.",
   "library_rule_choices_updated": "Auswahl aktualisiert. Dein Entwurf bleibt unverändert.",
   "library_rule_empty_draft": "Füge eine Bedingung hinzu, um diese Suche zu speichern.",

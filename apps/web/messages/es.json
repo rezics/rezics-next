@@ -6127,6 +6127,8 @@
   "library_manage_status": "Gestionar la visibilidad de los estados",
   "library_record_visibility": "¿Quién puede ver esta actividad?",
   "library_records": "Visibilidad de los registros",
+  "library_records_subject_order": "Por ID de ficha",
+  "library_records_missing": "Este registro o enlace ya no está disponible en esta página.",
   "library_records_help": "Solo tú ves los registros privados. Los públicos aparecen al mostrar las colecciones en tu perfil. Las posiciones de lectura y las notas siguen siendo privadas.",
   "library_rule_choices_updated": "Opciones actualizadas. Tu borrador sigue intacto.",
   "library_rule_empty_draft": "Añade una condición para guardar esta búsqueda.",

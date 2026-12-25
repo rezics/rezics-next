@@ -1,21 +1,26 @@
+import { reviewArchiveBook, reviewSummary } from '../fixtures/collection-showcase';
 import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';
 import entries from '../recorded/library-entries.json';
-import { subject } from '../recorded/subject.json';
+import { subject, summary } from '../recorded/subject.json';
 
 export const profileId = '01a17a3a-20f5-72aa-9f14-f4cc56678188';
 let visit:
   | {
       fail: boolean;
+      archive: boolean;
+      cursor: string;
       interrupt: boolean;
       audience: string;
       hidden: string;
       statuses: Map<string, { audience: string; revision: number }>;
     }
   | undefined;
-export function prepareRecords(fail: boolean) {
+export function prepareRecords(fail: boolean, archive = false) {
   const current: NonNullable<typeof visit> = {
     fail,
+    archive,
+    cursor: crypto.randomUUID(),
     interrupt: fail,
     hidden: 'public',
     audience: 'private',
@@ -28,6 +33,34 @@ export function prepareRecords(fail: boolean) {
 }
 const transactionId = '01a17a3a-20f5-72aa-9f14-f4cc56678180';
 
+function libraryEntries(archive: boolean) {
+  const sample = entries.libraryEntries.slice(0, 4).map((entry, i) => ({
+    ...entry,
+    state: i === 0 ? 'completed' : entry.state,
+    subject:
+      i === 0
+        ? summary
+        : i === 2
+          ? {
+              ...entry.subject,
+              label: 'Around the World in Eighty Days · Illustrated edition with maps and correspondence',
+            }
+          : entry.subject,
+    hidden: i === 3,
+    audience: i % 2 ? 'private' : 'public',
+  }));
+  if (!archive) return sample;
+  return [
+    ...Array.from({ length: 20 }, (_, index) => ({
+      ...entries.libraryEntries[index % 4]!,
+      subject: reviewSummary(reviewArchiveBook(index)),
+      hidden: false,
+      audience: index % 2 ? 'private' : 'public',
+    })),
+    ...sample,
+  ].sort((a, b) => a.subject.id.localeCompare(b.subject.id));
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'PUT',
@@ -35,9 +68,7 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }) => {
       if (!visit || !match?.[1]) return;
       const subjectId = match[1];
-      const entry = entries.libraryEntries
-        .slice(0, 4)
-        .find((row, i) => (i ? row.subject.id : subject.id) === subjectId);
+      const entry = libraryEntries(visit.archive).find((row) => row.subject.id === subjectId);
       if (!entry) return;
       const body = (await request.json()) as { state: string; audience: string; revision: number };
       if (visit.interrupt) {
@@ -135,29 +166,27 @@ export const routes: FakeRoute[] = [
       const audience = visitor ? 'public' : url.searchParams.get('audience');
       const state = url.searchParams.get('state');
       const { statuses } = visit;
-      const records = entries.libraryEntries
-        .slice(0, 4)
-        .map((entry, i) => {
-          const item =
-            i === 0
-              ? { id: subject.id, type: subject.type, label: subject.labels.en }
-              : i === 2
-                ? {
-                    ...entry.subject,
-                    label: 'Around the World in Eighty Days · Illustrated edition with maps and correspondence',
-                  }
-                : entry.subject;
+      const cursor = url.searchParams.get('cursor');
+      if (cursor && cursor !== visit.cursor) return { status: 400 };
+      const start = cursor ? 20 : 0;
+      const records = libraryEntries(visit.archive)
+        .map((entry) => {
+          const item = entry.subject;
           const saved = visitor ? undefined : statuses.get(item.id);
           return {
             subjectId: item.id,
-            subject: i === 3 ? null : item,
+            subject: entry.hidden ? null : item,
             state: entry.state,
-            audience: saved?.audience ?? (i % 2 ? 'private' : 'public'),
+            audience: saved?.audience ?? entry.audience,
             ...(!visitor ? { revision: saved?.revision ?? entry.revision } : {}),
           };
         })
         .filter((row) => (!audience || row.audience === audience) && (!state || row.state === state));
-      return { status: 200, records, next: null };
+      return {
+        status: 200,
+        records: records.slice(start, start + 20),
+        next: records.length > start + 20 ? visit.cursor : null,
+      };
     },
   },
 ];

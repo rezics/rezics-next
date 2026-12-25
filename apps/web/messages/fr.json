@@ -6127,6 +6127,8 @@
   "library_manage_status": "Gérer la visibilité des statuts",
   "library_record_visibility": "Qui peut voir cette activité ?",
   "library_records": "Visibilité des activités",
+  "library_records_subject_order": "Par identifiant de fiche",
+  "library_records_missing": "Cette entrée ou ce lien ne figure plus sur cette page.",
   "library_records_help": "Vous seul voyez vos activités privées. Les activités publiques apparaissent si vous affichez les collections sur votre profil. Vos positions de lecture et notes personnelles restent privées.",
   "library_rule_choices_updated": "Choix actualisés. Votre brouillon reste inchangé.",
   "library_rule_empty_draft": "Ajoutez un critère avant d’enregistrer cette recherche.",

@@ -6127,6 +6127,8 @@
   "library_manage_status": "Manage status visibility",
   "library_record_visibility": "Who can see this record?",
   "library_records": "Record visibility",
+  "library_records_subject_order": "By Subject ID",
+  "library_records_missing": "This record or link is no longer available on this page.",
   "library_records_help": "Only you see private records. Public records appear when you show Collections on your profile. Reading positions and notes stay private.",
   "library_rule_choices_updated": "Choices updated. Your draft is unchanged.",
   "library_rule_empty_draft": "Add a condition before saving this search.",
