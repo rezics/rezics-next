@@ -23,6 +23,7 @@ function CreateZoneRoute() {
   const { lifetime, snapshot } = useOwnerLifetime(route);
   return (
     <CreateZone
+      initialStarter={new URLSearchParams(location.searchStr).get('starter')}
       key={`${route}:${snapshot.incarnation}`}
       owner={lifetime}
       locale={locale}

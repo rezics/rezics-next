@@ -40,8 +40,14 @@ const restoreDomGlobals = installDomGlobals({
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 const { createRoot } = await import('react-dom/client');
-const { createMemoryHistory, createRootRoute, createRoute: defineRoute, createRouter, Outlet, RouterProvider } =
-  await import('@tanstack/react-router');
+const {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute: defineRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} = await import('@tanstack/react-router');
 const { userEvent, within } = await import('storybook/test');
 const { QueryClient, notifyManager } = await import('@tanstack/react-query');
 const { OwnerLifetime } = await import('../src/features/zones/editor/owner-lifetime');
@@ -582,23 +588,29 @@ test('conflict review unlocks the retained draft, focuses its own starter and al
   }
 });
 
-for (const session of ['unknown', 'signed-out', 'unavailable'] as const) {
+test('a visitor can choose a starter and return to it without creating anything', async () => {
+  const visit = await mount({ session: 'signed-out' });
+  try {
+    await choose(visit.host, 'book');
+    expect(visit.host.querySelector('a[href^="/auth/sign-in"]')?.getAttribute('href')).toBe(
+      '/auth/sign-in?return_to=%2Fen%2Fmy%2Fzones%2Fnew%3Fstarter%3Dbook',
+    );
+    await requestInvalidSubmit(visit.host);
+    expect(visit.native.calls).toHaveLength(0);
+  } finally {
+    await visit.close();
+  }
+});
+
+for (const session of ['unknown', 'unavailable'] as const) {
   test(`initial ${session} is distinct from an empty unselected creation form`, async () => {
     const visit = await mount({ session });
     try {
       expect(visit.host.querySelector('form')).toBeNull();
       expect(visit.native.calls).toHaveLength(0);
       expect(visit.host.textContent).toContain(
-        session === 'unknown'
-          ? m.zones_owner_loading()
-          : session === 'signed-out'
-            ? m.zones_owner_signed_out()
-            : m.zones_owner_unavailable(),
+        session === 'unknown' ? m.zones_owner_loading() : m.zones_owner_unavailable(),
       );
-      if (session === 'signed-out')
-        expect(visit.host.querySelector('a[href^="/auth/sign-in"]')?.getAttribute('href')).toBe(
-          '/auth/sign-in?return_to=%2Fen%2Fmy%2Fzones%2Fnew',
-        );
       expect(visit.host.querySelector('[role="alert"]') !== null).toBe(session !== 'unknown');
     } finally {
       await visit.close();
