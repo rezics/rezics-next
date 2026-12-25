@@ -5965,6 +5965,7 @@
   "knowledge_reference_repair_target_unavailable": "Das neue Ziel konnte nicht überprüft werden.",
   "knowledge_reference_restore": "Kompatiblen Text wiederherstellen",
   "knowledge_reference_revisionId": "Revisions-ID",
+  "knowledge_reference_return_passage": "Zurück zur Textstelle",
   "knowledge_reference_role": "Beziehung",
   "knowledge_reference_role_about": "Über",
   "knowledge_reference_role_cites": "Zitiert",

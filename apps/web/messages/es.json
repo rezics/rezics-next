@@ -5965,6 +5965,7 @@
   "knowledge_reference_repair_target_unavailable": "No se pudo verificar el nuevo destino.",
   "knowledge_reference_restore": "Restaurar el texto compatible",
   "knowledge_reference_revisionId": "ID de revisión",
+  "knowledge_reference_return_passage": "Volver al pasaje",
   "knowledge_reference_role": "Relación",
   "knowledge_reference_role_about": "Acerca de",
   "knowledge_reference_role_cites": "Cita",

@@ -5965,6 +5965,7 @@
   "knowledge_reference_repair_target_unavailable": "無法驗證替換目標。",
   "knowledge_reference_restore": "還原相容的本文",
   "knowledge_reference_revisionId": "修訂 ID",
+  "knowledge_reference_return_passage": "返回引用處",
   "knowledge_reference_role": "關係",
   "knowledge_reference_role_about": "關於",
   "knowledge_reference_role_cites": "引用",

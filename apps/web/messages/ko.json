@@ -5965,6 +5965,7 @@
   "knowledge_reference_repair_target_unavailable": "새 대상을 확인할 수 없습니다.",
   "knowledge_reference_restore": "호환되는 본문 복원",
   "knowledge_reference_revisionId": "개정 ID",
+  "knowledge_reference_return_passage": "본문으로 돌아가기",
   "knowledge_reference_role": "관계",
   "knowledge_reference_role_about": "소개",
   "knowledge_reference_role_cites": "인용",

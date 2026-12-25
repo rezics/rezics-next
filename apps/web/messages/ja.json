@@ -5965,6 +5965,7 @@
   "knowledge_reference_repair_target_unavailable": "新しい参照先を確認できませんでした。",
   "knowledge_reference_restore": "互換性のある本文を復元",
   "knowledge_reference_revisionId": "改訂 ID",
+  "knowledge_reference_return_passage": "本文に戻る",
   "knowledge_reference_role": "関係",
   "knowledge_reference_role_about": "主題",
   "knowledge_reference_role_cites": "引用",
