@@ -310,7 +310,10 @@ Subject and supplied Collection covers use 88 px on phone, 112 px at the small b
 Account avatars use 64 px on phone and 80 px on desktop. The supplied images keep their proportions.
 
 `homeFeedItemPresentation` composes `card-presentation` and `card-attribution` into the existing ContentItem slots.
-Put author and creation date above the post title. Show the supplied source beside the kind, with Continue for a progress row. A work groups its progress and
+Put author and creation date above the post title. In mixed Home, show the supplied source beside the kind,
+with Continue for a progress row. Guest discovery and Following already name their single source.
+Use separate links for the Collection, its disclosed preview entries and any public curator destination.
+A work groups its progress and
 current reader’s score beside its title. The action row holds commands and counts that describe those commands.
 The labelled bookmark carries saved state and opens the Library destination. No card adds a personal lookup or writer.
 Keep the author, reviewed Subject and verified identity independently operable.

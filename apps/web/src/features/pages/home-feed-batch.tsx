@@ -171,7 +171,10 @@ function BatchRows({
   const reactions = useHomeReactionCurrentness(result, displayed, stream, signedIn, stale);
 
   return items.map((item) => {
-    const presentation = homeFeedItemPresentation(item, locale, reactions.origin, item === lead);
+    const presentation = homeFeedItemPresentation(item, locale, reactions.origin, {
+      leadWork: item === lead,
+      mixed: signedIn && stream === 'home',
+    });
     const card: FeedItemPresentation = {
       ...presentation,
       tabIndex: -1,

@@ -90,7 +90,17 @@ export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
 }
 
 /** The supplied source branch is the entire explanation; no ranking rationale is implied. */
-export function FeedCardContext({ item, kind, locale }: { item: FeedItem; kind: FeedCardKind; locale: string }) {
+export function FeedCardContext({
+  item,
+  kind,
+  locale,
+  mixed,
+}: {
+  item: FeedItem;
+  kind: FeedCardKind;
+  locale: string;
+  mixed: boolean;
+}) {
   const options = { locale: locale as Locale };
   const Icon = kindIcons[kind];
   const source =
@@ -107,9 +117,11 @@ export function FeedCardContext({ item, kind, locale }: { item: FeedItem; kind: 
           ? m.library_bangumi_medium_book({}, options)
           : feedCardKindLabel(kind, locale)}
       </span>
-      <span className="text-xs text-muted-foreground" data-feed-card-source={item.source}>
-        {source}
-      </span>
+      {mixed && (
+        <span className="text-xs text-muted-foreground" data-feed-card-source={item.source}>
+          {source}
+        </span>
+      )}
     </div>
   );
 }

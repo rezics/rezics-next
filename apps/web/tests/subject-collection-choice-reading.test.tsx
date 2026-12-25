@@ -186,6 +186,24 @@ test('cancelling a repeat after refresh keeps the accepted occurrence beyond the
   expect(button(m.library_subject_chooser_repeat()).disabled).toBe(false);
 });
 
+test('expanding the quick choices reveals the remaining rows before paging in either direction', async () => {
+  const rows = (page: number) =>
+    Array.from({ length: 8 }, (_, i) => row(`${page}-${i}`, { title: `List ${page}-${i}` }));
+  const lists = () => host.querySelectorAll('[data-collection-rows] > li');
+  await paint({
+    collections: rows(1),
+    readPage: async (cursor) => ({ state: 'loaded', collections: rows(cursor ? 2 : 1), next: cursor ? null : 'next' }),
+  });
+  expect(lists()).toHaveLength(4);
+  expect(host.textContent).not.toContain(m.library_subject_continuation_next());
+  await click(button(m.library_subject_chooser_more({ count: 4 })));
+  expect(lists()).toHaveLength(8);
+  await click(button(m.library_subject_continuation_next()));
+  expect(lists().item(7)?.textContent).toContain('List 2-7');
+  await click(button(m.library_subject_continuation_previous()));
+  expect(lists().item(7)?.textContent).toContain('List 1-7');
+});
+
 test('lifetime: page-local inspection retires while captured add target survives paging and detached callbacks fail', async () => {
   await paint({ collections: [row('one', { visibility: 'private' }), row('two', { visibility: 'public' })] });
   await inspect();

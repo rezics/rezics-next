@@ -116,9 +116,12 @@ Within the same browser visit the Shell remembers the current history key, reade
 viewport offset in memory. Each accepted continuation replaces the current descriptor without adding a
 Back step. Home remembers the order and exact activated request for this one entry. Back reads that request
 again. In continuous scrolling, where the viewport crossed a boundary it can also read one adjacent response on either side,
-serially, after the same selector validation. The anonymous seed cannot consume a member return. Only that same surviving card can regain
-focus and position through its primary link. A changed reader,
-selection, removed activity or deliberate interaction during loading prevents restoration. Modified clicks,
+serially, after the same selector validation. The anonymous seed cannot consume a member return. The
+same entry can reuse the selected public type label in memory until the directory supplies it again.
+Only the surviving card can regain focus and position. Within a Collection, restore the selected member
+by occurrence and Subject, or the linked curator by account. If that choice changed or disappeared,
+fall back to the same Collection link. The book's own Back to collection link still targets the member
+in the Collection. A changed reader, selection, removed activity or deliberate interaction during loading prevents restoration. Modified clicks,
 downloads and navigation before hydration remain native links. No activity ID, offset or account is added to the
 history entry or URL.
 

@@ -204,15 +204,15 @@ function ChooserVisit({
   );
   const [issue, setIssue] = useState<'expired' | 'closed' | 'unavailable' | null>(problem);
   const [busy, setBusy] = useState(false);
-  const [expandedPage, setExpandedPage] = useState<number>();
+  const [expanded, setExpanded] = useState(false);
   const firstExtra = useRef<HTMLLIElement>(null);
   const expandFocus = useRef(false);
   useLayoutEffect(() => {
     if (!expandFocus.current) return;
     expandFocus.current = false;
-    if (expandedPage === page.generation && callbacks.current.current())
+    if (expanded && callbacks.current.current())
       firstExtra.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus();
-  }, [expandedPage, page.generation]);
+  }, [expanded]);
   const [prefix, setPrefix] = useState('');
   const [draft, setDraft] = useState('');
   const review = useRef<HTMLParagraphElement>(null);
@@ -413,6 +413,7 @@ function ChooserVisit({
 
   async function load(visit: SubjectCollectionVisit, control: HTMLElement, keyboard: boolean, title = prefix) {
     if (busyRef.current || !live.current || !callbacks.current.current()) return;
+    if (visit.page > 1) setExpanded(true);
     setPrefix(title);
     setDraft(title);
     const episode = ++version.current;
@@ -525,7 +526,7 @@ function ChooserVisit({
   }
   const comparisons = compareCollectionTitles(destinations.map((item) => item.row));
   const searchable = hydrated && (prefix || page.next || page.visit.page > 1 || destinations.length > 4);
-  const collapsed = hydrated && !prefix && destinations.length > 5 && expandedPage !== page.generation;
+  const collapsed = hydrated && !prefix && !expanded && destinations.length > 5;
   const visible = collapsed ? destinations.slice(0, 4) : destinations;
   const canChoose = hydrated && !!csrfToken && admitted && !pending && !retry;
   const inspected = inspection && rowCurrent(inspection.page, inspection.row, inspection.episode) ? inspection : null;
@@ -822,7 +823,7 @@ function ChooserVisit({
                   variant="outline"
                   onClick={(event) => {
                     expandFocus.current = event.detail === 0;
-                    setExpandedPage(page.generation);
+                    setExpanded(true);
                   }}
                 >
                   {m.library_subject_chooser_more({ count: destinations.length - visible.length })}
@@ -853,7 +854,7 @@ function ChooserVisit({
                   {m.library_subject_continuation_restart()}
                 </Button>
               ) : null}
-              {page.next && !issue ? (
+              {page.next && !collapsed ? (
                 <Button
                   className="ui-control"
                   type="button"

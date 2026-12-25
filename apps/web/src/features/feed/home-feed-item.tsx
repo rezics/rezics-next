@@ -39,7 +39,7 @@ export function homeFeedItemPresentation(
   item: FeedItem,
   locale: string,
   origin?: FeedActionBarProps['origin'],
-  leadWork = false,
+  { leadWork, mixed } = { leadWork: false, mixed: true },
 ): FeedItemPresentation {
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
@@ -52,7 +52,7 @@ export function homeFeedItemPresentation(
   const kind = feedCardKind(item);
   const conversation = item.destination.kind === 'thread' || item.destination.kind === 'post';
   const byline = feedPostByline(item, locale);
-  const visual = FeedCardVisual({ item, title });
+  const visual = kind === 'collection' && !href ? undefined : FeedCardVisual({ item, title });
   const linkPreview =
     href && !conversation && kind !== 'collection'
       ? {
@@ -93,6 +93,15 @@ export function homeFeedItemPresentation(
       '@max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1',
       visual &&
         '@min-[32rem]/content-item:[&_[data-content-item-slot=visual]]:row-span-2 @min-[32rem]/content-item:[&_:has(>[data-content-item-slot=actions])]:col-auto',
+      visual &&
+        kind === 'collection' &&
+        'grid grid-cols-[auto_minmax(0,1fr)] gap-y-2 [&>div:has([data-content-item-slot=title])]:contents ' +
+          '@max-[32rem]/content-item:[&_div:has(>[data-content-item-slot=title])]:contents ' +
+          '@max-[32rem]/content-item:[&_[data-content-item-slot=visual]]:row-span-3 ' +
+          '@max-[32rem]/content-item:[&_[data-content-item-slot=context]]:mb-0 ' +
+          '@max-[32rem]/content-item:[&_[data-content-item-slot=metadata]]:mt-0 ' +
+          '@max-[32rem]/content-item:[&_[data-content-item-slot=preview]]:col-span-full ' +
+          '@max-[32rem]/content-item:[&_[data-content-item-slot=preview]]:mt-0',
       leadWork
         ? 'sm:gap-x-5 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight @min-[32rem]/content-item:[&_[data-content-item-slot=title]]:text-[1.75rem]'
         : !conversation &&
@@ -101,7 +110,7 @@ export function homeFeedItemPresentation(
     visual,
     context: (
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-        <FeedCardContext item={item} kind={kind} locale={locale} />
+        <FeedCardContext item={item} kind={kind} locale={locale} mixed={mixed} />
         {conversation && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <FeedCardByline item={item} locale={locale} />

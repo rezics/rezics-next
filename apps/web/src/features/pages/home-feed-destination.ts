@@ -47,6 +47,7 @@ export function homeFeedDestination(item: FeedItem, locale: string): string | un
     (item.key.id !== destination.id || item.summary.id !== destination.id)
   )
     return;
+  if (destination.kind === 'collection' && 'card' in item.summary && item.summary.card.id !== destination.id) return;
   if (
     destination.kind === 'realm' &&
     (item.key.owner !== 'community' ||
