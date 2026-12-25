@@ -9,6 +9,10 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 - Parallelize [complete user journeys](#parallel-ownership). The manager resolves routine decisions, handles
   small shared edits and integrates ready commits manually while other owners continue.
+- [Trace the intended result](feature-design.md#complete-a-capability) using the owner's existing decisions,
+  production callers and prior observations. Reason from them when they settle the question. Investigate the
+  specific uncertainty that could change the fix. A second owner can reuse the conclusion and concentrate on
+  their own boundary. Distinguish inferred behavior from what someone actually observed.
 - For interface design, rendering alternatives, inspecting the actual images and using the changed interaction
   are [part of authorship](interface-review.md). Schedule them with the journey. Keep unrelated browser sweeps
   and release checks out of the merge path.
