@@ -100,7 +100,9 @@
   accent-color: var(--primary);
 }
 .upload-warning {
-  max-height: 30vh;
+  max-height: 42dvh;
+  flex: none;
+  border-bottom: 1px solid var(--border);
   overflow: auto;
 }
 .upload-warning p {

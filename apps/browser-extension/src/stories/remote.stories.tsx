@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useRef } from 'react';
+import { expect } from 'storybook/test';
+import { Button } from '@rezics/ui/shadcn/button';
+import { InterruptedUploads, type UploadReviews } from '../../../browser/src/remote/sftp/uploads';
+import '../../../browser/src/remote/sftp/files.css';
+import { useState, useRef } from 'react';
 import { RemoteView } from '../../../browser/src/remote/RemoteTab';
 
 function Server({ system, desktop }: { system: string; desktop: boolean }) {
@@ -57,3 +61,86 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const SavedDestination: Story = {};
 export const DesktopConfirmation: Story = { args: { desktop: true } };
+
+function InterruptedSession({
+  reviews,
+  ended,
+  interrupt,
+}: {
+  reviews: UploadReviews;
+  ended: boolean;
+  interrupt: () => void;
+}) {
+  const [folder, open] = useState('/home/mira');
+  const staged = '/recordings/.rezics-upload-003913741a547902cc616f43818daca9';
+  return (
+    <>
+      <InterruptedUploads
+        reviews={reviews}
+        directory={
+          ended
+            ? undefined
+            : {
+                type: 'entries',
+                path: folder,
+                incomplete: false,
+                items:
+                  folder === '/recordings'
+                    ? [{ kind: 'file', name: staged.slice(staged.lastIndexOf('/') + 1), size: 32768, modified: null }]
+                    : [],
+              }
+        }
+        openFolder={ended ? undefined : open}
+      />
+      {!ended && (
+        <div className="grid gap-3 p-4">
+          <code>{folder}</code>
+          {!reviews.pending.length && (
+            <Button
+              className="w-fit"
+              onClick={() => {
+                reviews.remember({ staged, name: 'Morning tide.wav' });
+                interrupt();
+              }}
+            >
+              Simulate interrupted upload
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+export const InterruptedUpload: Story = {
+  render: () => (
+    <RemoteView
+      initial={{ name: 'Field recordings', kind: 'sftp', username: 'mira', host: 'audio.example.invalid', port: 2222 }}
+      system="linux"
+      start={(_target, _platform, end) => ({
+        close: () => {},
+        pane: (ended, reviews) => (
+          <InterruptedSession ended={ended} reviews={reviews} interrupt={() => end('Connection ended.')} />
+        ),
+      })}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Follow a simulated interruption to the original upload folder. No connection is made and no files are transferred.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    await click('Connect');
+    await click('Simulate interrupted upload');
+    await click('Review connection');
+    await click('Reconnect');
+    await click('Open upload folder');
+    await expect(await canvas.findByText('Temporary file · Listed')).toBeVisible();
+    await expect(canvas.getByText('Destination · Not listed')).toBeVisible();
+  },
+};

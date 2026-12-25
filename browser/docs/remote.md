@@ -32,7 +32,9 @@ SFTP starts in the remote account's home directory. Open a folder or enter an ab
 
 New files are staged in the target directory with owner-only permissions and moved into place with SFTP v3 rename. Choose a different filename if a destination already exists. Cancellation attempts to remove the staged file. A broken connection can leave a hidden `.rezics-upload-*` file on the server.
 
-If the server acknowledged creation but the browser could not confirm the rename or cleanup, the open tab lists the exact temporary path under **Upload status unknown**. Copy the path before leaving the tab. Reconnect manually and check both the destination and the temporary file before retrying or deleting anything. A matching filename alone cannot establish ownership. Closing the tab discards the warning.
+If the server confirmed creation but the connection ended before rename or cleanup was confirmed, **Upload status unknown** shows both the intended destination and the temporary path. Choose **Review connection**, check the server, port and username, then **Reconnect**. Use **Open upload folder** to list the original folder or **Refresh folder** to check it again. Names may be missing from incomplete listings. Verify ownership and contents before retrying or deleting anything.
+
+Reminders stay in the open tab for that SFTP address and username only. Switching accounts hides them. **Dismiss reminder** clears the notice without changing files. Reloading or closing the tab clears all reminders. Nothing reconnects, retries or deletes automatically.
 
 Create folders, rename entries or confirm permanent deletion of individual files and empty folders. Deletion never recurses. A listing shows up to 1,000 entries and flags incomplete results. Names must fit in 255 UTF-8 bytes without control characters or bidirectional overrides. Only regular files with a reported size can be downloaded.
 

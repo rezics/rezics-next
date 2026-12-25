@@ -17,6 +17,7 @@ import {
 import { RemoteError, type PaneProps } from '../host';
 import { type Directory, type Entry, FileSession } from './session';
 import { download, upload } from './transfers';
+import { InterruptedUploads } from './uploads';
 import './files.css';
 
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -29,7 +30,7 @@ function bytes(value: number) {
 
 type Transfer = { name: string; total: number; value: number; controller: AbortController };
 
-export default function Files({ host: port, ended }: PaneProps) {
+export default function Files({ host: port, ended, uploads }: PaneProps) {
   const host = useMemo(() => new FileSession(port), [port]);
   const [directory, setDirectory] = useState<Directory>();
   const [address, setAddress] = useState('.');
@@ -37,7 +38,8 @@ export default function Files({ host: port, ended }: PaneProps) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [transfer, setTransfer] = useState<Transfer>();
-  const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
+  const { remember } = uploads;
+  const [stale, setStale] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const path = directory?.path ?? '.';
   const editingPath = path !== address;
@@ -64,6 +66,7 @@ export default function Files({ host: port, ended }: PaneProps) {
     response.items.sort(
       (a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || names.compare(a.name, b.name),
     );
+    setStale(false);
     setDirectory(response);
     setAddress(response.path);
   }
@@ -75,9 +78,12 @@ export default function Files({ host: port, ended }: PaneProps) {
   useEffect(() => {
     host.start(
       () => go('.'),
-      (staged) => setUnconfirmed((previous) => [...previous, staged]),
+      (item) => {
+        setStale(true);
+        remember(item);
+      },
     );
-  }, [host]);
+  }, [host, remember]);
 
   function createFolder() {
     const name = window.prompt('New folder name');
@@ -139,26 +145,18 @@ export default function Files({ host: port, ended }: PaneProps) {
     }
   }
 
-  if (ended && !directory && !unconfirmed.length)
+  if (ended && !directory && !uploads.pending.length)
     return <p className="remote-notice">Check your username and SSH agent before reconnecting.</p>;
 
   const unavailable = !directory && !!error && !ended;
   return (
     <div className="remote-files">
-      {!!unconfirmed.length && (
-        <aside className="remote-notice upload-warning" role="alert">
-          <strong>Upload status unknown</strong>
-          <p>
-            Check the destination before retrying. These temporary paths may still exist on the server. Verify each file
-            before deleting it.
-          </p>
-          {unconfirmed.map((staged) => (
-            <code key={staged}>
-              <bdi>{staged}</bdi>
-            </code>
-          ))}
-        </aside>
-      )}
+      <InterruptedUploads
+        reviews={uploads}
+        directory={ended || stale ? undefined : directory}
+        openFolder={ended ? undefined : go}
+        busy={!!busy || editingPath}
+      />
       <fieldset disabled={Boolean(busy) || ended}>
         <div className="remote-tools">
           <form

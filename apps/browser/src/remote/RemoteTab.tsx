@@ -4,13 +4,14 @@ import { ArrowLeft, ArrowRight, Power } from 'lucide-react';
 import { address, protocols, supportedSystems, type Connection } from './catalog';
 import { useConnectionForm } from './ConnectionForm';
 import { RemoteError, RemoteHost, UNAVAILABLE } from './host';
+import { useUploadReviews, type UploadReviews } from './sftp/uploads';
 import './remote.css';
 
 type Saved = Connection & { name: string };
 type Session = {
   close: () => void;
   warning?: () => string | undefined;
-  pane: (ended: boolean) => ReactNode;
+  pane: (ended: boolean, uploads: UploadReviews) => ReactNode;
 };
 type Start = (
   target: Connection,
@@ -29,7 +30,7 @@ const start: Start = (target, platform, ended, event) => {
   return {
     close: () => host.close(),
     warning: () => host.disconnectWarning?.(),
-    pane: (ended) => <Pane host={host} ended={ended} />,
+    pane: (ended, uploads) => <Pane host={host} ended={ended} uploads={uploads} />,
   };
 };
 
@@ -44,6 +45,7 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
     connection,
     system,
   );
+  const uploads = useUploadReviews(connection);
   const [session, setSession] = useState<Session>();
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
@@ -91,7 +93,9 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
             {reason}
           </div>
         )}
-        <Suspense fallback={<div className="remote-notice">Opening…</div>}>{session.pane(Boolean(reason))}</Suspense>
+        <Suspense fallback={<div className="remote-notice">Opening…</div>}>
+          {session.pane(Boolean(reason), uploads)}
+        </Suspense>
       </main>
     );
   }
@@ -153,6 +157,12 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
               </p>
               <p>{protocol.notice(platform)}</p>
             </div>
+            {disconnected && !!uploads.pending.length && (
+              <p role="status">
+                An upload needs review. Reconnect to this server with the same username to check it. Closing or
+                reloading this tab clears the reminder.
+              </p>
+            )}
             {reason && <div role="alert">{reason}</div>}
             {notice && <div role="status">{notice}</div>}
             <Button type="submit" className="ui-control" disabled={busy}>

@@ -33,12 +33,12 @@ type Message =
 
 // SFTP has one outstanding request. A chunk needs a reply before the next one.
 export class FileSession {
-  private pending?: { resolve: (value: Response) => void; reject: (error: Error) => void };
-  private staging?: string;
+  private pending?: { uploadName?: string; resolve: (value: Response) => void; reject: (error: Error) => void };
+  private staging?: { staged: string; name: string };
 
   constructor(private readonly host: RemoteHost) {}
 
-  start(ready: () => void, interrupted: (path: string) => void) {
+  start(ready: () => void, interrupted: (upload: { staged: string; name: string }) => void) {
     const uncertain = () => {
       if (this.staging) interrupted(this.staging);
       this.staging = undefined;
@@ -52,7 +52,7 @@ export class FileSession {
         if (message.type === 'ready') return ready();
         // Progress notices never consume the pending chunk's reply.
         if (message.type === 'staged') {
-          this.staging = message.path;
+          if (this.pending?.uploadName) this.staging = { staged: message.path, name: this.pending.uploadName };
           return;
         }
         if (message.type === 'cleaned') {
@@ -77,7 +77,7 @@ export class FileSession {
   file(request: Request): Promise<Response> {
     if (this.pending) return Promise.reject(new RemoteError('The connection is busy.'));
     return new Promise((resolve, reject) => {
-      this.pending = { resolve, reject };
+      this.pending = { resolve, reject, uploadName: request.type === 'upload' ? request.name : undefined };
       if (!this.host.send(request)) {
         this.pending = undefined;
         reject(new RemoteError('Connection ended.'));
