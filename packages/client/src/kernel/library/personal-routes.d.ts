@@ -546,6 +546,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

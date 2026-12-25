@@ -531,6 +531,7 @@ export declare function yearlyCompletionGoalRoutes(app: ReturnType<typeof defini
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

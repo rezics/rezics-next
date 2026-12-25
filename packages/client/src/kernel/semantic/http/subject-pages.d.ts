@@ -525,6 +525,7 @@ export declare function subjectPageRoutes(app: ReturnType<typeof subjectRoutes>,
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

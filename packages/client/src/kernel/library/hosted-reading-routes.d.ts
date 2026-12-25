@@ -532,6 +532,7 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

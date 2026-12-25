@@ -33,6 +33,8 @@ export type DiaryFilter = {
 export type DiaryQuery = {
     limit?: number;
     cursor?: string;
+    /** Start a fresh window at this retained occurrence in the selected period. Exclusive with cursor. */
+    startAt?: string;
     year?: number;
     month?: number | 'unallocated';
 };

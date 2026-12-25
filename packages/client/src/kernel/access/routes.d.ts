@@ -540,6 +540,7 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

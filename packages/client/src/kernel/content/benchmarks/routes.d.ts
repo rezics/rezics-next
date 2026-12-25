@@ -521,6 +521,7 @@ export declare function benchmarkRoutes(app: ReturnType<typeof definitionRoutes>
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

@@ -524,6 +524,7 @@ export declare function libraryArchiveMergeRoutes(app: ReturnType<typeof definit
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

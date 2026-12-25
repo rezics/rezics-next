@@ -524,6 +524,7 @@ export declare function copyArchiveRoutes(app: ReturnType<typeof definitionRoute
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

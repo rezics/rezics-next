@@ -19,6 +19,7 @@ type CuratorPageOptions = {
     limit?: number;
     ownerManagement?: boolean;
     title?: string;
+    destinationType?: string;
 };
 export type CollectionView = CollectionPresentation & Partial<CollectionPreview> & {
     membershipKind?: 'curated';

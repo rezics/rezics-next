@@ -544,6 +544,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                         params: {};
                         query: {
                             ids: string;
+                            artworkStatement?: string;
                         };
                         headers: unknown;
                         response: {

@@ -535,6 +535,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {
@@ -21942,6 +21943,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

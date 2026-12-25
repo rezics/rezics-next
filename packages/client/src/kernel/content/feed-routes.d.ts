@@ -528,6 +528,7 @@ export declare function feedRoutes(app: ReturnType<typeof definitionRoutes>, dep
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

@@ -523,6 +523,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {
@@ -24487,6 +24488,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

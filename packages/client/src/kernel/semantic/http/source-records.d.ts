@@ -529,6 +529,7 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

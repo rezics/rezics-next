@@ -521,6 +521,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

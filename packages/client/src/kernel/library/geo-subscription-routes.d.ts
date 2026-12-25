@@ -521,6 +521,7 @@ export declare function geoSubscriptionRoutes(app: ReturnType<typeof definitionR
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {

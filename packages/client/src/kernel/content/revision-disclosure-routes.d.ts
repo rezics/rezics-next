@@ -523,6 +523,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                     params: {};
                     query: {
                         ids: string;
+                        artworkStatement?: string;
                     };
                     headers: unknown;
                     response: {
