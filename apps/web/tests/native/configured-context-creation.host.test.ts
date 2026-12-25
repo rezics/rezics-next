@@ -120,7 +120,6 @@ async function visit(path: string): Promise<Page> {
 async function openSavedSettings(page: Page) {
   await page.locator('[data-context-captured-settings] [data-slot="resource-details"] button').click();
   const label = m.ctx_reader_settings_details();
-  await page.locator('[data-slot="menu-entry-label"]').and(page.getByText(label, { exact: true })).click();
   return page.getByRole('dialog', { name: label, exact: true });
 }
 

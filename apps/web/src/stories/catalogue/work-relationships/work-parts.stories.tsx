@@ -259,7 +259,7 @@ export const Partial: Story = {
     target(contents);
     await expect(contents).toHaveAttribute('href', expect.stringMatching(/\/contents$/));
     target(page.getByRole('combobox', { name: m.work_parts_relation() }));
-    const more = within(row).getByRole('button', { name: m.report_more() });
+    const more = within(row).getByRole('button', { name: m.catalogue_technical_details() });
     target(more);
     await openResourceDetails(row, m.catalogue_technical_details());
     await userEvent.keyboard('{Escape}');
@@ -542,7 +542,9 @@ export const IndependentMounts: Story = {
     const row = articles[0]!.querySelector('li')!;
     await openResourceDetails(row, m.catalogue_technical_details());
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(within(row).getByRole('button', { name: m.report_more() })).toHaveFocus());
+    await waitFor(() =>
+      expect(within(row).getByRole('button', { name: m.catalogue_technical_details() })).toHaveFocus(),
+    );
     await userEvent.click(within(row).getByRole('button', { name: m.work_parts_correct() }));
     await expect(
       articles[0]!.querySelector(':scope > div > section > [data-slot="resource-details"] button'),

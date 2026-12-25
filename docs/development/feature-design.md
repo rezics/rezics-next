@@ -60,8 +60,9 @@ uses the same menu from its directory card and on either route to its home. Thos
 Zones and Collections use the shared menu with their
 admitted copy destinations.
 
-Put supplementary resource details in the resource's existing More menu. Open the selected entry in a
-named responsive dialog and return focus to More on close. Keep identity, the primary content and visible
+Add supplementary details to the resource's existing More menu. When details are the only action,
+use a named information button that opens the same responsive dialog directly. On close, return focus
+to the button that opened it. Keep identity, the primary content and visible
 ratings in place. Metadata, revision identifiers and provenance belong in the dialog. Use the same pattern
 on cards, detail pages and replies.
 
