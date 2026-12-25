@@ -33,8 +33,9 @@ preserves the original hydration and editing assertions while preventing timed-o
 The reading page offers a rating and a direct link to the dedicated review composer. The link preserves
 the current work, publication place and return region. Guests authenticate with that composer as their
 destination. The composer reads fresh publication advice before showing the work and editor. Authors can
-change from Global to a joined Realm or back. Keep the current place beside Publish while the heading
-is out of view. Disable publication while choosing. Check the selected place before leaving and let
+change from Global to a joined Realm or back. Keep the current place and any selected ratings beside Publish
+while the heading is out of view. Leave private answers out of that reminder until explicitly selected.
+Disable publication while choosing. Check the selected place before leaving and let
 the writer retry or stay with their writing on refusal.
 
 With writing present, offer a one-time browser copy for the new place before guarded navigation.
