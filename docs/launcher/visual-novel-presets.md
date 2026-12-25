@@ -81,6 +81,17 @@ settings or supported launch options.
 
 ## After a failed launch
 
+If a file disappears between selecting a setup and pressing **Play**, Launcher checks it again
+before starting. It never falls back to another executable. After reconnecting a drive, choose
+**Check again**. For a moved original, choose **Locate game** or **Review settings** from Logs.
+For a missing or changed alternate, choose **Review presets** from Logs. Edit the preset or
+review switching to direct launch. If the selection changed before Play, review it again.
+No setup is attributed to an attempt rejected for a stale selection.
+
+When the operating system cannot start the game, Logs shows no game exit code. A previous exit
+code under **Previous launch** belongs to the earlier process. Save a correction and press
+**Play** to try it. The failed attempt stays in Logs while you work.
+
 With **Track game process**, a failed attempt appears under Play when you return to this installation.
 Check the time and exit code. The setup above Play describes your next launch. The failure below
 identifies the earlier attempt even if you changed the selection or restarted Launcher.

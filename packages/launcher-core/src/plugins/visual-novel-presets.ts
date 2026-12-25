@@ -10,7 +10,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import * as v from 'valibot';
-import { LaunchFailure, visualNovelExecutableIssue } from '../launch-issues.ts';
+import { LaunchFailure, visualNovelExecutableIssue, visualNovelPresetIssue } from '../launch-issues.ts';
 import { readBounded, revisionOf } from '../extensions/registry.ts';
 import type { Instances, LocalInstance } from '../instances.ts';
 import { fileInfo, pathnameId, writeJson, type Locks } from '../storage.ts';
@@ -225,27 +225,46 @@ export function createVisualNovelPresets(
 
   // The session already owns the instance lock. Do not re-enter it during Play.
   async function launch(instance: LocalInstance, expectedRevision?: string) {
-    const { state, damaged, registrations, revision } = await read(instance);
+    const { state, damaged, registrations, revision } = await read(instance).catch(() => {
+      throw new LaunchFailure({
+        ...visualNovelPresetIssue,
+        summary: 'Cannot read the launch presets. Check the preset file before playing.',
+      });
+    });
     if (expectedRevision !== undefined && expectedRevision !== revision)
       throw new LaunchFailure({
-        ...visualNovelExecutableIssue,
+        ...visualNovelPresetIssue,
         summary: 'Launch setup changed. Review the current preset before playing.',
       });
-    if (damaged) throw new Error(damagedMessage);
+    if (damaged) throw new LaunchFailure({ ...visualNovelPresetIssue, summary: damagedMessage });
     if (!state.active) {
       const issue = await directIssue(instance);
-      if (issue) throw new LaunchFailure({ ...visualNovelExecutableIssue, summary: issue });
+      if (issue) throw new LaunchFailure({ ...visualNovelExecutableIssue, summary: issue }, null);
       return;
     }
-    const current = await instances.visualNovel(instance.id);
-    if (current.executable !== instance.executable || current.workingDirectory !== instance.workingDirectory) {
-      throw new Error(changed);
+    try {
+      const current = await instances.visualNovel(instance.id);
+      if (current.executable !== instance.executable || current.workingDirectory !== instance.workingDirectory) {
+        throw new Error(changed);
+      }
+      return await resolve(
+        instance,
+        state.presets.find((item) => item.id === state.active)!,
+        registrations,
+      );
+    } catch (error) {
+      // A moved installation can invalidate every preset. Repair the original location first.
+      const location = await directIssue(instance);
+      if (location)
+        throw new LaunchFailure(
+          { ...visualNovelExecutableIssue, summary: 'Check the original installation in Settings. ' + location },
+          state.active,
+        );
+      throw new LaunchFailure(
+        { ...visualNovelPresetIssue, summary: error instanceof PresetLocationError ? error.message : changed },
+        state.active,
+      );
     }
-    return resolve(
-      instance,
-      state.presets.find((item) => item.id === state.active)!,
-      registrations,
-    );
   }
   return { api, launch };
 }

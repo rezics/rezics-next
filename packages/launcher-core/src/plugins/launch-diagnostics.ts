@@ -8,7 +8,13 @@ import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { launchIssues, processLaunchIssue, safeLaunchFailure, visualNovelExecutableIssue } from '../launch-issues.ts';
+import {
+  launchIssues,
+  processLaunchIssue,
+  safeLaunchFailure,
+  visualNovelExecutableIssue,
+  visualNovelPresetIssue,
+} from '../launch-issues.ts';
 import { credentialRedactor, redactDiagnosticCopy, redactLogText } from '../launch-redaction.ts';
 import { fileInfo, Locks, readJson, writeJson } from '../storage.ts';
 import { crashExcerptLimit, observeMinecraftCrashes } from './minecraft-crash-reports.ts';
@@ -32,8 +38,12 @@ class Recording {
 
   constructor(
     private readonly minecraft: boolean,
-    private readonly startupIssue: LaunchIssue,
+    private readonly defaultStartupIssue: LaunchIssue,
   ) {}
+
+  get startupIssue() {
+    return this.visualNovelSetup?.presetId ? visualNovelPresetIssue : this.defaultStartupIssue;
+  }
 
   view(): LaunchReport {
     return {
@@ -113,6 +123,8 @@ class Recording {
       stream.once('close', finish);
     }
     const ended = (code: number | null, signal: NodeJS.Signals | null) => {
+      // A failed spawn can close with an OS error number even though no game process existed.
+      if (!child.pid && this.state === 'failed') return;
       this.exitCode = code;
       this.signal = signal;
       if (this.userStopped) {
@@ -141,11 +153,14 @@ class Recording {
   }
 
   fail(error: unknown) {
-    this.failIssue(safeLaunchFailure(error).issue);
+    const failure = safeLaunchFailure(error);
+    if (failure.presetId !== undefined) this.visualNovelSetup = { presetId: failure.presetId, outputSuppressed: false };
+    this.failIssue(failure.issue);
   }
 
   private failIssue(issue: LaunchIssue) {
     this.state = 'failed';
+    if (this.visualNovelSetup) this.visualNovelSetup.outputSuppressed = false;
     this.issue = issue;
     this.error = issue.summary;
   }
@@ -205,7 +220,8 @@ function storedReport(value?: LaunchReport): LaunchReport | null {
     Object.hasOwn(launchIssues, value.issue.kind) &&
     (value.issue.action === launchIssues[value.issue.kind].action ||
       (value.issue.kind === visualNovelExecutableIssue.kind &&
-        value.issue.action === visualNovelExecutableIssue.action)) &&
+        (value.issue.action === visualNovelExecutableIssue.action ||
+          value.issue.action === visualNovelPresetIssue.action))) &&
     typeof value.issue.summary === 'string'
       ? {
           kind: value.issue.kind,
@@ -411,6 +427,9 @@ class GameLogs {
       });
     };
     return {
+      get startupIssue() {
+        return recording.startupIssue;
+      },
       visualNovelSetup(presetId: string | null, outputSuppressed: boolean) {
         recording.visualNovelSetup = { presetId, outputSuppressed };
       },

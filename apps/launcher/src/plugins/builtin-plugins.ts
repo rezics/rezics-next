@@ -96,6 +96,7 @@ export type LocalImportContribution<Api> = {
 };
 
 export type LaunchSetup = {
+  issue?: string | undefined;
   blocked: boolean;
   revision: string | undefined;
   refresh: () => void;

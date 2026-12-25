@@ -25,8 +25,10 @@ export function presetPath(value: unknown): string {
 }
 
 export class PresetLocationError extends Error {
-  constructor() {
-    super('Choose the game and working folder inside this installation, away from other registered games.');
+  constructor(
+    message = 'Choose the game and working folder inside this installation, away from other registered games.',
+  ) {
+    super(message);
   }
 }
 
@@ -113,6 +115,6 @@ export async function presetTarget(
     );
     return { executable, workingDirectory, stamp };
   } catch {
-    throw new Error('Choose an accessible game executable and working folder outside Launcher storage, without links.');
+    throw new PresetLocationError('Check the executable and working folder for this preset.');
   }
 }

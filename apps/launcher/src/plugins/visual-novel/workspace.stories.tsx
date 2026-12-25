@@ -329,3 +329,81 @@ export const FailedPreset: Story = {
     );
   },
 };
+
+export const MissingPresetAtPlay: Story = {
+  beforeEach: withDesktop('returning', () => {
+    const presets = presetFixture();
+    const id = 'game-night-train';
+    const summary = 'Check the executable and working folder for this preset.';
+    const previous = { state: 'exited' as const, exitCode: 0, finishedAt: Date.parse('2026-06-08T12:00:00Z') };
+    const failure = {
+      state: 'failed' as const,
+      exitCode: null,
+      issue: 'executable' as const,
+      finishedAt: previous.finishedAt + 60000,
+    };
+    let failedSetup: string | undefined;
+    let retried = false;
+    const read: typeof presets.readVisualNovelPresets = async (instance) => {
+      const current = await presets.readVisualNovelPresets(instance);
+      return {
+        ...current,
+        presets: current.presets.map((preset) => (preset.id === failedSetup ? { ...preset, issue: summary } : preset)),
+      };
+    };
+    return {
+      readVisualNovelPresets: read,
+      async editVisualNovelPresets(instance, change, revision) {
+        await presets.editVisualNovelPresets(instance, change, revision);
+        return read(instance);
+      },
+      async readLastLaunchFailure(instance) {
+        return instance === id && failedSetup && !retried
+          ? { ...failure, action: 'presets', visualNovelSetup: { presetId: failedSetup, outputSuppressed: false } }
+          : null;
+      },
+      async readLaunchReport(instance) {
+        if (instance !== id) return null;
+        const report = { signal: null, output: '', truncated: false };
+        if (failedSetup && !retried)
+          return {
+            ...report,
+            state: failure.state,
+            exitCode: null,
+            issue: { kind: 'executable', action: 'presets', summary },
+            visualNovelSetup: { presetId: failedSetup, outputSuppressed: false },
+            terminalSummaries: [failure, previous],
+          };
+        return {
+          ...report,
+          state: previous.state,
+          exitCode: 0,
+          visualNovelSetup: { presetId: null, outputSuppressed: false },
+          terminalSummaries: retried ? [{ ...previous, finishedAt: failure.finishedAt + 60000 }, failure] : [previous],
+        };
+      },
+      async launch(instance, _tracking, revision) {
+        const current = await presets.readVisualNovelPresets(instance);
+        if (id !== instance || current.revision !== revision) throw Error('Review the setup first.');
+        if (current.active) {
+          failedSetup = current.active;
+          throw Error(summary);
+        }
+        retried = true;
+        return {
+          sessionId: 'simulation',
+          instanceId: id,
+          title: 'Night Train',
+          pid: 123,
+          startedAt: Date.now(),
+          destinations: [],
+        };
+      },
+    };
+  }),
+  play: async (context) => {
+    await ReadingAndSaves.play!(context);
+    await context.userEvent.click(await context.canvas.findByRole('button', { name: 'Play' }));
+    await expect(await context.canvas.findByRole('button', { name: /Review Coastal edition/ })).toBeVisible();
+  },
+};

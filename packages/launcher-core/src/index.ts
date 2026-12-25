@@ -1684,7 +1684,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
               });
             } catch (error) {
               if (error instanceof LaunchFailure) throw error;
-              throw new LaunchFailure(startupIssue);
+              throw new LaunchFailure(recording.startupIssue);
             }
             trackGameWork(recording.watch(child));
           }
@@ -1710,7 +1710,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
           notify(null);
         });
         const pid = await spawned(child).catch(async () => {
-          const failure = new LaunchFailure(startupIssue);
+          const failure = new LaunchFailure(recording.startupIssue);
           await recording.fail(failure).catch(() => {});
           throw failure;
         });

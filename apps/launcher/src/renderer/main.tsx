@@ -712,6 +712,10 @@ function GameWorkspace({
   });
   const [resolvedLaunchRevision, setResolvedLaunchRevision] = useState(0);
   const launchError = resolvedLaunchRevision < launchRevision ? action.error : undefined;
+  // The setup control owns validation errors it can now explain and clear on repair.
+  useEffect(() => {
+    if (setup?.issue && launchError?.endsWith(setup.issue)) setResolvedLaunchRevision(launchRevision);
+  }, [setup?.issue, launchError, launchRevision]);
   const activeSession = session?.instanceId === instance.id ? session : null;
   const presentation = bundledInstancePresentation(instance);
   const LaunchRecovery = presentation?.LaunchRecovery;
@@ -1017,7 +1021,7 @@ function GameWorkspace({
         <LaunchRecovery key={instance.id} api={api} instance={instance} selectPanel={selectPanel} />
       )}
       <Failure error={launchError} />
-      {launchError && navigation?.panel !== 'logs' && (
+      {(launchError || (action.error && setup?.issue)) && navigation?.panel !== 'logs' && (
         <div>
           <Button variant="outline" size="sm" onClick={() => selectPanel('logs', 'launch-log-heading')}>
             View launch log

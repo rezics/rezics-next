@@ -340,7 +340,7 @@ test('reads old reports with safe errors and classifies host prelaunch boundarie
     await rm(local);
     await expect(launcher.launch(game.id)).rejects.toThrow('selected game executable could not be started');
     const report = await launcher.readLaunchReport(game.id);
-    expect(report).toMatchObject({ state: 'failed', issue: { kind: 'executable', action: 'none' } });
+    expect(report).toMatchObject({ state: 'failed', exitCode: null, issue: { kind: 'executable', action: 'none' } });
     expect(JSON.stringify(report)).not.toContain(local);
   } finally {
     await rm(root, { force: true, recursive: true });

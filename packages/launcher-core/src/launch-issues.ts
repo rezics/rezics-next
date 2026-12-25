@@ -60,12 +60,21 @@ export const launchIssues = {
 
 export const visualNovelExecutableIssue = {
   ...launchIssues.executable,
-  summary: 'Check the game executable in Settings and the selected launch preset.',
+  summary: 'Check the original executable and working folder in Settings.',
   action: 'settings',
 } as const;
 
+export const visualNovelPresetIssue = {
+  ...launchIssues.executable,
+  summary: 'This preset could not start the game. Review its executable and working folder or switch to direct launch.',
+  action: 'presets',
+} as const;
+
 export class LaunchFailure extends Error {
-  constructor(readonly issue: LaunchIssue) {
+  constructor(
+    readonly issue: LaunchIssue,
+    readonly presetId?: string | null,
+  ) {
     super(issue.summary);
   }
 }

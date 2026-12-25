@@ -75,13 +75,14 @@ export function VisualNovelSetup({ api, instance, children }: LaunchSetupProps) 
       <LaunchPresetNames value={names}>
         {children({
           blocked: launch.blocked,
+          issue: launch.directIssue ?? launch.active?.issue,
           revision: launch.read.data?.revision,
           refresh: launch.read.reload,
           control: (open) => (
             <VisualNovelLaunchChoice
               launch={launch}
               open={() => open('presets', 'vn-launch-presets')}
-              settings={() => open('settings', 'game-panel-settings')}
+              settings={() => open('settings', 'vn-game-settings')}
             />
           ),
         })}
@@ -144,7 +145,7 @@ function VisualNovelLaunchChoice({
             (known && known.issue ? known.issue : 'Setup unavailable. Review the launch presets before playing.')}
         </p>
       )}
-      {(locate || saveIssue) && (
+      {(locate || saveIssue || (known && known.issue)) && (
         <div className="flex flex-wrap items-center gap-x-3">
           {!locate && saveIssue && (
             <>
@@ -163,7 +164,12 @@ function VisualNovelLaunchChoice({
   );
 }
 
-export function VisualNovelPresetsPanel({ api, instance, running }: Props) {
+export function VisualNovelPresetsPanel({
+  api,
+  instance,
+  running,
+  resolveLaunchIssue,
+}: Props & { resolveLaunchIssue?: (kind: 'executable') => Promise<void> }) {
   const launchPresets = useContext(LaunchPresetContext);
   if (!launchPresets) throw new Error('Launch presets require the current game workspace.');
   const { read, apply } = launchPresets;
@@ -179,7 +185,10 @@ export function VisualNovelPresetsPanel({ api, instance, running }: Props) {
           instance={instance}
           data={read.data}
           setEditing={launchPresets.setEditing}
-          save={apply}
+          save={async (change, revision) => {
+            await apply(change, revision);
+            await resolveLaunchIssue?.('executable');
+          }}
           reload={read.reload}
         />
       )}
