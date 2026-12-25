@@ -34,3 +34,13 @@
   grid-column: 1 / -1;
   padding-inline-start: 1.75rem;
 }
+
+/* The registry checkbox uses the same tick for full and partial selections. */
+.studio-book-release-choice [data-slot='checkbox-indicator'][data-indeterminate] {
+  inline-size: 0.55rem;
+  border-block-start: 2px solid currentColor;
+}
+
+.studio-book-release-choice [data-slot='checkbox-indicator'][data-indeterminate] > svg {
+  display: none;
+}
