@@ -13,6 +13,9 @@ import type {
   LauncherReleaseActivationResult,
   LocalInstanceInput,
   MinecraftCustomJava,
+  MinecraftSelection,
+  MinecraftJavaPolicy,
+  MinecraftUpgradeMode,
   MinecraftWorld,
   MinecraftWorldPreview,
   MinecraftWorldImportVersionRisk,
@@ -128,6 +131,7 @@ export type DesktopApi = WorkbenchDesktopApi &
     | 'importMinecraftWorldFolder'
     | 'exportMinecraftWorldArchive'
     | 'setMinecraftJava'
+    | 'startMinecraftUpgrade'
     | 'instanceFolder'
     | 'minecraftModFolder'
     | 'inspectModrinthPack'
@@ -191,6 +195,15 @@ export type DesktopApi = WorkbenchDesktopApi &
     ): Promise<MinecraftWorld | null>;
     exportMinecraftWorldArchive(instanceId: string, worldId: string, attemptId?: string): Promise<string | null>;
     chooseMinecraftJava(instanceId: string): Promise<Instance | null>;
+    startMinecraftUpgrade(
+      instanceId: string,
+      selection: MinecraftSelection,
+      mode: MinecraftUpgradeMode,
+      worldIds: readonly string[] | undefined,
+      confirmation: MinecraftWorldVersionRisk | undefined,
+      java: MinecraftJavaPolicy | undefined,
+      expectedSource: MinecraftSelection,
+    ): Promise<MinecraftPreparation>;
     chooseMinecraftUpgradeJava(instanceId: string, version: string): Promise<MinecraftCustomJava | null>;
     openInstanceFolder(instanceId: string): Promise<void>;
     openMinecraftModFolder(instanceId: string): Promise<void>;
