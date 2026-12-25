@@ -7,7 +7,7 @@ const meta = {
   title: 'Layout/Show',
   component: Show,
   tags: ['autodocs'],
-  args: { children: <MetaLine items={['4.6 out of 5', '287 member ratings']} />, when: true },
+  args: { children: <MetaLine items={['9.2/10', '287 member ratings']} />, when: true },
   parameters: {
     docs: {
       description: {
@@ -38,7 +38,7 @@ const RatingSummary = ({ hasRatings = true }: { hasRatings?: boolean }) => (
       when={hasRatings}
     >
       <p className="mt-2 text-sm text-foreground">
-        <MetaLine items={['4.6 out of 5', '287 member ratings']} />
+        <MetaLine items={['9.2/10', '287 member ratings']} />
       </p>
     </Show>
   </section>
