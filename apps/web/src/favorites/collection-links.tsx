@@ -15,7 +15,7 @@ import {
   type FavoritesReader,
 } from './current';
 import { LinkVisibility } from './link-visibility';
-import { favoriteHref } from './destination';
+import { SavedItem, savedIdentity } from './saved-item';
 import { SavedPagesContext } from './menu';
 
 type Destination = { collectionId: string; collectionTitle: string; isCurrent: () => boolean };
@@ -130,26 +130,14 @@ function CurrentLinks({ reader, collectionId, collectionTitle, isCurrent }: Dest
         <ul className="mt-2 divide-y">
           {page.entries.map((entry) => {
             const { target } = entry;
-            const title =
-              target?.title || (target && 'threadId' in target ? m.threads_untitled() : m.subject_value_unlabelled());
-            const label = !target
-              ? m.favorites_content_unavailable()
-              : 'postId' in target && target.postId
-                ? m.favorites_post_in({ title })
-                : title;
+            const identity = savedIdentity(entry, page.entries);
+            const { label } = identity;
             const confirming = removing?.visit === visit && removing.entry === entry;
             return (
               <li key={entry.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                {target ? (
-                  <a
-                    href={favoriteHref(getLocale(), target)}
-                    className="min-w-0 flex-1 basis-44 font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:underline"
-                  >
-                    {label}
-                  </a>
-                ) : (
-                  <span className="flex-1 text-muted-foreground">{label}</span>
-                )}
+                <div className="min-w-0 flex-1 basis-52">
+                  <SavedItem target={target} identity={identity} />
+                </div>
                 <LinkVisibility
                   entry={entry}
                   title={label}

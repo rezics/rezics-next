@@ -1,0 +1,136 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Folder, Globe, MapPin, MessageCircle, MessagesSquare, Notebook, Unlink } from 'lucide-react';
+import type { MouseEvent, ReactNode } from 'react';
+import { SubjectCover } from '../library/subject-row';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import type { FavoriteTarget } from './contract';
+import { favoriteHref } from './destination';
+
+type Target = FavoriteTarget;
+type Entry = { target: Target | null; id?: string | undefined; createdAt?: string; savedAt?: string | undefined };
+type Identity = { title: string; label: string; saved?: string };
+function savedTime(entry: Entry) {
+  const time = entry.createdAt ?? entry.savedAt;
+  return time
+    ? new Date(time).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC'
+    : null;
+}
+
+function name(target: Target | null) {
+  if (!target) return m.favorites_content_unavailable();
+  if ('threadId' in target) {
+    const title = target.title || m.threads_untitled();
+    return target.postId ? m.favorites_post_in({ title }) : title;
+  }
+  return target.title || m.subject_value_unlabelled();
+}
+function source({ target, id }: Entry) {
+  if (!target) return id;
+  return 'threadId' in target ? (target.postId ?? target.threadId) : target.resourceId;
+}
+
+function kind(target: Target | null) {
+  if (!target) return { label: null, Icon: Unlink };
+  if ('threadId' in target)
+    return target.postId
+      ? { label: null, Icon: MessageCircle }
+      : { label: m.own_drafts_thread(), Icon: MessagesSquare };
+  switch (target.resourceKind) {
+    case 'subject':
+      return { label: target.subject?.typeLabel ?? m.library_entry_review_subject(), Icon: Notebook };
+    case 'realm':
+      return { label: m.library_following_kind_realm(), Icon: Globe };
+    case 'zone':
+      return { label: m.library_following_kind_zone(), Icon: MapPin };
+    case 'collection':
+      return { label: m.library_following_kind_collection(), Icon: Folder };
+    case 'conversation':
+      return { label: m.conversation_title(), Icon: MessagesSquare };
+  }
+}
+
+// Repeated placements keep the same source identity. Only collisions between different sources need a suffix.
+export function savedIdentity(entry: Entry, rows: readonly Entry[]): Identity {
+  const title = name(entry.target);
+  const key = (value: string) => value.normalize().trim().replace(/\s+/gu, ' ').toLowerCase();
+  const id = source(entry);
+  if (!entry.target || !id) return { title, label: title };
+  const peers = rows.filter((other) => source(other) !== id && key(name(other.target)) === key(title));
+  if (!peers.length && (!entry.target || entry.target.title)) return { title, label: title };
+  // Only the owner receives the save time. A visitor or a same-minute collision needs an exact reference.
+  const time = savedTime(entry);
+  if (time && !peers.some((other) => savedTime(other) === time)) {
+    const saved = m.favorites_saved() + ' · ' + time;
+    return { title, label: title + ' · ' + saved, saved };
+  }
+  const distinct =
+    title +
+    ' · ' +
+    shortenIdentifier(
+      id,
+      peers.flatMap((other) => source(other) ?? []),
+    );
+  return { title: distinct, label: distinct };
+}
+
+export function SavedItem({
+  target,
+  identity,
+  onVisit,
+  detail,
+  children,
+}: {
+  target: Target | null;
+  identity: Identity;
+  onVisit?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
+  detail?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { label } = kind(target);
+  const { title, saved } = identity;
+  return (
+    <div className="flex min-w-0 flex-1 items-start gap-3">
+      <SavedItemVisual target={target} />
+      <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
+        {target ? (
+          <a
+            data-saved-source=""
+            aria-label={saved ? identity.label : undefined}
+            href={favoriteHref(getLocale(), target)}
+            onClick={onVisit}
+            className="rounded-sm font-semibold leading-6 underline-offset-4 hover:underline focus-visible:underline"
+            dir="auto"
+          >
+            {title}
+          </a>
+        ) : (
+          <p className="font-medium text-muted-foreground">{title}</p>
+        )}
+        {(label || detail || saved) && (
+          <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+            {label && <span>{label}</span>}
+            {saved && <span>{saved}</span>}
+            {detail}
+          </div>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function SavedItemVisual({ target }: { target: Target | null }) {
+  const { Icon } = kind(target);
+  const subject = target?.subject;
+  return subject && target && 'resourceId' in target && subject.id === target.resourceId ? (
+    <SubjectCover subject={subject} ratio="2:3" size="xs" />
+  ) : (
+    <span
+      aria-hidden
+      className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+    >
+      <Icon className="size-5" />
+    </span>
+  );
+}

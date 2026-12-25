@@ -1,6 +1,10 @@
 import type { FakeRoute } from '../fake-modules';
 import { collection } from '../recorded/library-collection.json';
-import { subject } from '../recorded/subject.json';
+import { reviewBooks, reviewMedia, reviewSummary, classicCatalogueBooks } from '../fixtures/collection-showcase';
+import { thread } from '../recorded/thread.json';
+import { posts } from '../recorded/thread-posts.json';
+import definitions from '../recorded/definitions-release.json';
+import { subject, summary } from '../recorded/subject.json';
 
 const titles = [
   'Snow Country',
@@ -31,7 +35,7 @@ function savedLinks() {
     { id: crypto.randomUUID(), target: book, audience: 'public', destination },
     ...titles.map((title) => ({
       id: crypto.randomUUID(),
-      target: { ...book, resourceId: crypto.randomUUID(), title },
+      target: { resourceKind: 'subject', resourceId: crypto.randomUUID(), title },
       audience: 'public',
       destination,
     })),
@@ -52,16 +56,84 @@ function savedLinks() {
   ].map((row, index) => ({ ...row, savedAt: new Date(Date.UTC(2026, 10, 24 - index, 8)).toISOString() }));
 }
 
-let visit: ReturnType<typeof savedLinks> | undefined;
-export function prepareSavedLinks() {
-  const rows = savedLinks();
+function readingList(locale: string) {
+  const destination = { kind: 'favorites' };
+  const source = (entry: (typeof reviewBooks)[number]) => {
+    const summary = reviewSummary(entry, locale);
+    return { resourceKind: 'subject', resourceId: entry.id, title: summary.label?.value ?? entry.labels.en };
+  };
+  const reply = (postId: string | null) => ({ threadId: thread.id, postId, title: thread.title });
+  const atlas = source(reviewBooks[0]!);
+  const targets = [
+    atlas,
+    source(reviewMedia[0]!),
+    reply(posts[1]!.id),
+    { resourceKind: 'subject', resourceId: subject.id, title: subject.labels.en },
+    reply(posts[2]!.id),
+    reply(null),
+    { resourceKind: 'collection', resourceId: collection.id, title: collection.title },
+    ...reviewBooks.slice(1).map(source),
+    ...reviewMedia.slice(1).map(source),
+    ...classicCatalogueBooks.slice(0, 6).map(source),
+  ];
+  const items = targets.map((target, index) => ({
+    destination,
+    target,
+    note:
+      index === 0
+        ? 'Compare the hand-drawn maps in the two editions.'
+        : index === 2
+          ? 'Check the translation before the reading group.'
+          : null,
+    audience: index % 3 === 1 ? 'public' : 'private',
+  }));
+  return [
+    {
+      ...items[0]!,
+      destination: { kind: 'collection', id: collection.id, title: collection.title },
+      audience: 'public',
+      note: null,
+    },
+    ...items,
+  ].map((row, index) => ({
+    ...row,
+    id: crypto.randomUUID(),
+    savedAt: new Date(Date.UTC(2026, 10, 24, 8 - index * 4)).toISOString(),
+  }));
+}
+
+type Link = (ReturnType<typeof readingList>[number] | ReturnType<typeof savedLinks>[number]) & { note?: string | null };
+let visit: Link[] | undefined;
+let language = 'en';
+export function prepareSavedLinks(locale?: string) {
+  const rows = locale ? readingList(locale) : savedLinks();
   visit = rows;
+  language = locale ?? 'en';
   return () => {
     if (visit === rows) visit = undefined;
   };
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      if (!visit) return;
+      const ids = new URL(request.url).searchParams.get('ids')?.split(',') ?? [];
+      const catalogue = [...reviewBooks, ...reviewMedia, ...classicCatalogueBooks];
+      const previews = ids.flatMap((original) => {
+        const source = catalogue.find((entry) => entry.id === original);
+        const item = source ? reviewSummary(source, language) : original === subject.id ? summary : null;
+        if (!item) return [];
+        const labels: Record<string, string> =
+          definitions.release.types[item.type as keyof typeof definitions.release.types].labels;
+        const name = labels[language] ?? labels.en ?? '';
+        return [{ original, summary: item, typeLabel: name.charAt(0).toUpperCase() + name.slice(1), artwork: [] }];
+      });
+      return { status: 200, previews };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/contentFavorites',
@@ -76,18 +148,20 @@ export const routes: FakeRoute[] = [
             ? destination && 'id' in destination && destination.id === collectionId
             : destination?.kind === 'favorites',
         )
-        .map(({ id, target, savedAt, audience }) => ({
+        .map(({ id, target, savedAt, audience, note }) => ({
           id,
           audience,
           target,
           createdAt: savedAt,
           updatedAt: savedAt,
           note:
-            target === null
-              ? 'Compare the earlier translation.'
-              : target.resourceId === subject.id
-                ? 'Read the translation aloud.'
-                : null,
+            note !== undefined
+              ? note
+              : target === null
+                ? 'Compare the earlier translation.'
+                : 'resourceId' in target && target.resourceId === subject.id
+                  ? 'Read the translation aloud.'
+                  : null,
         }));
       if (query.get('sort') === 'oldest') entries.reverse();
       const start = query.get('cursor') === 'later' ? 20 : 0;
@@ -101,6 +175,15 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: '/v1/publicFavoriteRecords',
+    story: ({ request }) => {
+      if (!visit || new URL(request.url).searchParams.get('accountId') !== collection.curatorAccountId) return;
+      const entries = visit.flatMap(({ target, audience }) => (audience === 'public' && target ? [{ target }] : []));
+      return { status: 200, entries, next: null };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/contentFavorites/records',
     story: ({ request }) => {
       if (!visit) return;
@@ -109,7 +192,10 @@ export const routes: FakeRoute[] = [
       const filter = query.get('audience');
       const rows = visit.filter((row) => !filter || filter === row.audience);
       const start = query.get('cursor') === 'later' ? 20 : 0;
-      return { status: 200, entries: rows.slice(start, start + 20), next: rows.length > start + 20 ? 'later' : null };
+      const entries = rows
+        .slice(start, start + 20)
+        .map(({ id, target, audience, destination, savedAt }) => ({ id, target, audience, destination, savedAt }));
+      return { status: 200, entries, next: rows.length > start + 20 ? 'later' : null };
     },
   },
   {
@@ -132,7 +218,23 @@ export const routes: FakeRoute[] = [
       if (!request.headers.has('authorization')) return { status: 401 };
       const entry = visit.find(({ id }) => id === match?.[1]);
       if (!entry) return { status: 404 };
-      const { audience } = (await request.json()) as { audience: string };
+      const changes = (await request.json()) as {
+        audience?: string;
+        note?: string | null;
+        expectedNote?: string | null;
+        moveToFirst?: true;
+      };
+      if (changes.note !== undefined) {
+        if (entry.note !== changes.expectedNote) return { status: 409 };
+        entry.note = changes.note;
+        return { status: 200, id: entry.id };
+      }
+      if (changes.moveToFirst) {
+        visit.splice(visit.indexOf(entry), 1);
+        visit.unshift(entry);
+        return { status: 200, id: entry.id };
+      }
+      const { audience } = changes;
       if (audience !== 'private' && audience !== 'public') return { status: 400 };
       entry.audience = audience;
       return { status: 200, id: entry.id };

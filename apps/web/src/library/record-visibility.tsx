@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { ChevronDownIcon, GlobeIcon, LockKeyholeIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
@@ -34,6 +34,7 @@ export function useRecordReturn(loading: boolean) {
 export function RecordVisibility({
   id,
   title,
+  visual,
   detail,
   value,
   disabled,
@@ -41,6 +42,7 @@ export function RecordVisibility({
 }: {
   id: string;
   title: string;
+  visual?: ReactNode;
   detail: string;
   value: RecordAudience;
   disabled: boolean;
@@ -70,9 +72,19 @@ export function RecordVisibility({
           align="end"
           className="w-80 max-w-[calc(100vw-2rem)] max-h-[var(--available-height)] gap-3 overflow-y-auto wrap-anywhere"
         >
-          <PopoverTitle>
-            <bdi>{title}</bdi> · {detail}
-          </PopoverTitle>
+          {visual ? (
+            <div className="flex items-start gap-3">
+              {visual}
+              <PopoverTitle className="min-w-0">
+                <bdi>{title}</bdi>
+                <span className="mt-1 block text-sm font-normal text-muted-foreground">{detail}</span>
+              </PopoverTitle>
+            </div>
+          ) : (
+            <PopoverTitle>
+              <bdi>{title}</bdi> · {detail}
+            </PopoverTitle>
+          )}
           <PopoverDescription>{m.library_records_help()}</PopoverDescription>
           <RadioGroup
             aria-label={m.library_record_visibility()}
