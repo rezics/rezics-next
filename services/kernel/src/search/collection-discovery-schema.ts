@@ -52,7 +52,7 @@ function collectionCard() {
           curator: CollectionCuratorSchema,
           preview: CollectionPreviewSchema,
           membershipKind: t.Literal('curated'),
-          memberCount: t.Integer({ minimum: 0 }),
+          memberCount: t.Union([t.Integer({ minimum: 0 }), t.Null()]),
           orderEpoch: t.Integer({ minimum: 0 }),
           createdAt: t.String({ format: 'date-time' }),
           updatedAt: t.String({ format: 'date-time' }),

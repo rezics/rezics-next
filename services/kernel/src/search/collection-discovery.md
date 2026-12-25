@@ -3,7 +3,7 @@
 The composition root supplies Commerce's `publicCollectionDiscoverySource({pool})` to
 `createNativeCollectionDiscoveryAdapter(dependencies, metadata)`, which binds it to
 `readPublicCollectionDiscoverySummaries(dependencies, ids, context, query)`. Dependencies are the installed
-`PublicCollectionDiscoveryDependencies` (pool, Access, optional route key and clock); metadata is the Collection
+`PublicCollectionDiscoveryDependencies` (pool, Access, optional route key, resource reader and clock); metadata is the Collection
 registry metadata (`id: 'collection'`, localized labels and icon). There is no optional ready producer.
 `createCollectionDiscoveryAdapter(producer)` remains the validation boundary over these native contracts;
 missing or preparing producers retain typed readiness.
@@ -49,7 +49,9 @@ Search preserves its `PublicCollectionDiscoveryResult`: ready carries summaries 
 unavailable carries `native_authority`, `changed`, `access`, `partition` or `deadline` and no cards. Infrastructure
 and media errors propagate. No indexed hint supplies viewer authority, member sets or saved-rule evaluation.
 
-Curated cards retain the authorized public memberCount, orderEpoch and timestamps. Dynamic cards carry
+Curated cards retain orderEpoch and timestamps. Their memberCount is null unless Library can verify the exact
+public occurrence count within its four-row probe. Search and Feed share the closed preview union of Subject and
+public resource summaries. Both preserve occurrence order and exclude private notes and Post attribution. Dynamic cards carry
 outputGeneration and no member count: completed empty A is valid and remains selected while B prepares;
 no completed A is unavailable native_authority. Current withdrawal, deletion, private or unlisted state omits
 cards even during index lag; restoration rereads native truth. Retention/currentness comes from Commerce;
@@ -102,7 +104,7 @@ readiness rather than a partial listing.
 - Native hydration uses two authorized batch snapshots per partition batch, including final disclosure
   revalidation; each snapshot includes one Collection/curator batch, Access decisions, selected-output witness,
   bounded four-member preview, optional exact Subject membership and follow-count operands. It adds bounded
-  Account/Subject disclosure observations, cover resolution and a final source currentness read, without
+  Account, Subject and resource disclosure observations, cover resolution and a final source currentness read, without
   per-candidate full Collection reads. Direct hydrate admits 100 duplicate-inclusive IDs in one partition.
 - The installed owner caller admits 200 IDs. Directory occupancy finishes inside 600 identities with hydration
   and revalidation in batches of 100, so each owner call stays inside that 200-key admission. For distinct

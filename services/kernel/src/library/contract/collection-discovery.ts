@@ -1,3 +1,4 @@
+import type { ResourceSummary } from '@rezics/operations/resource';
 import type { LibraryCoverSummary } from './capabilities.ts';
 
 /** Values shared by Library's public Collection card and its native producer. */
@@ -5,15 +6,17 @@ export type CollectionCurator =
   | Readonly<{ state: 'available'; id: string; label: string | null; destination: string | null }>
   | Readonly<{ state: 'unavailable'; reason: 'deidentified' | 'withheld' | 'native_projection' }>;
 
-export type CollectionPreviewMember = Readonly<{
-  id: string;
-  subject: {
-    id: string;
-    type: string;
-    types: string[];
-    label: { value: string; language: string } | null;
-  };
-}>;
+export type CollectionPreviewMember =
+  | Readonly<{ id: string; resource: ResourceSummary }>
+  | Readonly<{
+      id: string;
+      subject: {
+        id: string;
+        type: string;
+        types: string[];
+        label: { value: string; language: string } | null;
+      };
+    }>;
 
 export type CollectionPreview =
   | Readonly<{ state: 'available'; members: readonly CollectionPreviewMember[]; partial: boolean; truncated: boolean }>
@@ -48,7 +51,7 @@ export type PublicCollectionDiscoverySummary = PublicCollectionCard &
   (
     | Readonly<{
         membershipKind: 'curated';
-        memberCount: number;
+        memberCount: number | null;
         orderEpoch: number;
         createdAt: string;
         updatedAt: string;

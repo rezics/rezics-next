@@ -91,7 +91,9 @@ export type PublicCollectionDiscoveryResult =
       state: 'unavailable';
       reason: 'native_authority' | 'changed' | 'access' | 'partition' | 'deadline' | 'follow_count';
     }>;
-export type PublicCollectionDiscoveryDependencies = PresentationDependencies;
+export type PublicCollectionDiscoveryDependencies = PresentationDependencies & {
+  readResources?: import('../resource/reader.ts').ResourceReader;
+};
 
 type Row = Awaited<ReturnType<typeof rowsQuery.run>>[number];
 type Observed = {
@@ -314,6 +316,7 @@ function card(
   observed: Observed,
   presentation: Omit<CollectionPresentation, 'coverMediaId'>,
   context: CollectionDiscoveryContext,
+  disclosedCount: number | undefined,
 ): PublicCollectionDiscoverySummary {
   const { row, output } = observed;
   const common: Card = {
@@ -335,7 +338,8 @@ function card(
   return {
     ...common,
     membershipKind: 'curated',
-    memberCount: row.memberCount,
+    memberCount:
+      row.memberCount === 0 ? 0 : row.memberCount === observed.members.length ? (disclosedCount ?? null) : null,
     orderEpoch: row.orderEpoch,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
@@ -416,7 +420,9 @@ export async function readPublicCollectionDiscoverySummaries(
         if (!original) continue; // Newly public candidates can be picked up by the next request.
         if (!current.authority || !original.authority) return unavailable('native_authority');
         if (current.signature !== original.signature) return unavailable('changed');
-        summaries.push(card(current, presentations.get(id)!, publicContext.values.get(id)!));
+        summaries.push(
+          card(current, presentations.get(id)!, publicContext.values.get(id)!, publicContext.disclosedCounts.get(id)),
+        );
         operands.push(
           operand(
             current,

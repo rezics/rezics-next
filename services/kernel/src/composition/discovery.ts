@@ -1,3 +1,4 @@
+import { createNativeResourceReader } from '../resource/native.ts';
 import { accountDiscoverySource } from '../access/account-discovery-source.ts';
 import { createReviewDiscoverySource, type ReviewDiscoverySource } from '../content/review-discovery.ts';
 import { publicCollectionDiscoverySource } from '../library/collection-discovery-source.ts';
@@ -47,6 +48,9 @@ export function createDiscoveryProducerEntry(input: {
     routeKey,
     access,
     clock,
+    ...(input.tokens
+      ? { readResources: createNativeResourceReader({ pool, routeKey, access, clock, tokens: input.tokens }) }
+      : {}),
     collectionSource: publicCollectionDiscoverySource({ pool }),
     ...(input.reviewSource ? { reviewSource: input.reviewSource } : {}),
     ...(nativeReviewSource ? { nativeReviewSource } : {}),
