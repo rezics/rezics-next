@@ -67,9 +67,9 @@ function render(state: DiscoveryState, locale: string) {
 }
 
 function row(html: string, accountId: string): string {
-  const match = html.match(new RegExp(`<li\\b(?=[^>]*data-discovery-account="${accountId}")[^>]*>[\\s\\S]*?<\\/li>`));
+  const match = html.split('<li ').find((block) => block.includes(`data-discovery-account="${accountId}"`));
   if (!match) throw new Error(`Missing discovery account row ${accountId}.`);
-  return match[0];
+  return match.split('</li>')[0]!;
 }
 
 function together(state: DiscoveryState) {
