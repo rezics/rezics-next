@@ -9,6 +9,7 @@ import { readCursors } from '../../accounts/management/data';
 import { AccountManagementPage } from '../../accounts/management/pages';
 
 export const Route = createFileRoute('/accounts/$accountId')({
+  staticData: { publicCache: false, readingWindowSearch: /^(membersCursor|operatorsCursor)$/ },
   beforeLoad: requireSignedIn,
   validateSearch: readCursors,
   loaderDeps: ({ search }) => search,
@@ -33,7 +34,7 @@ function AccountWindow() {
     cursors,
     target: Route.useParams().accountId,
     navigate: (search) => {
-      void router.navigate({ to: '.', search });
+      void router.navigate({ to: '.', search, resetScroll: false });
     },
     retry: () => {
       void router.invalidate();

@@ -299,13 +299,13 @@ test('directory, organization, account and recovery retain independent phone con
             page={ready(inventory)}
             cursors={cursors}
             retry={retry}
-            navigation={{ previous: () => ({ cursor: undefined }), move: () => {} }}
+            navigation={{ trail: () => ({ page: 2, prior: [undefined] }), move: () => {} }}
           />,
           <AccountManagementPage
             page={ready(detail)}
             cursors={cursors}
             retry={retry}
-            navigation={{ previous: () => ({ cursor: undefined }), move: () => {} }}
+            navigation={{ trail: () => ({ page: 2, prior: [undefined] }), move: () => {} }}
           />,
         ]) {
           await mount(view);
@@ -315,10 +315,9 @@ test('directory, organization, account and recovery retain independent phone con
             const backward = [...region.querySelectorAll<HTMLAnchorElement>('nav a')].filter(
               (anchor) => anchor.rel !== 'next',
             );
-            expect(backward.map((anchor) => anchor.textContent)).toEqual([
-              m.prq_previous(),
-              m.settings_managed_start_first_page(),
-            ]);
+            expect(backward).toHaveLength(1);
+            expect(backward[0]!.rel).toBe('prev');
+            expect(backward[0]!.textContent).toBe('1');
             for (const anchor of backward) {
               const query = new URL(anchor.href).searchParams;
               expect(query.has(field)).toBe(false);
@@ -412,7 +411,9 @@ test('directory, organization, account and recovery retain independent phone con
           }),
         ),
       );
-      expect(host.querySelectorAll('li')).toHaveLength(size);
+      expect(host.querySelectorAll('[data-management-feed="organizationsCursor"] [data-directory-row]')).toHaveLength(
+        size,
+      );
     }
     expect(requests).toBe(0);
   } finally {

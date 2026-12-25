@@ -2,7 +2,8 @@ import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import type { BrowserObservationSnapshot } from '../../session/observation';
 import { getLocale } from '../../paraglide/runtime.js';
-import type { Inventory } from './data';
+import type { Inventory, Cursors } from './data';
+import type { DirectoryPages } from './window';
 
 export type DirectoryRow =
   | { section: 'personal' | 'organizationsCursor' }
@@ -10,6 +11,7 @@ export type DirectoryRow =
 
 type Origin = {
   row: DirectoryRow;
+  pages: DirectoryPages;
   href: string;
   locale: string;
   sourceKey: string;
@@ -27,11 +29,24 @@ export function directoryOrigin(router: AnyRouter, reader: BrowserObservationSna
   if (origin.sourceKey === state.__TSR_key || token === origin.token) return origin;
 }
 
+// Restore only displayed ordinals on this exact return. The new visit still rereads every row.
+export function returningPages(origin: Origin | undefined, cursors: Cursors) {
+  if (!origin) return;
+  const from = new URLSearchParams(origin.href.split('?')[1]);
+  if (
+    from.get('fromOrganizations') !== (cursors.organizationsCursor ?? null) ||
+    from.get('fromOperators') !== (cursors.operatorsCursor ?? null)
+  )
+    return;
+  return origin.pages;
+}
+
 export function followManagementLink(
   router: AnyRouter,
   reader: BrowserObservationSnapshot,
   event: MouseEvent<HTMLElement>,
   origin: Origin | undefined,
+  pages: DirectoryPages,
   row?: DirectoryRow,
 ) {
   if (
@@ -51,7 +66,7 @@ export function followManagementLink(
   const sourceKey = router.state.location.state.__TSR_key;
   if (!href || !sourceKey || link.target || link.hasAttribute('download')) return;
   if (row) {
-    origin = { row, href, locale: getLocale(), sourceKey, token: crypto.randomUUID() };
+    origin = { row, pages, href, locale: getLocale(), sourceKey, token: crypto.randomUUID() };
     openers.set(reader, origin);
   }
   if (!origin || openers.get(reader) !== origin) return;
