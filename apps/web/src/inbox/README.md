@@ -13,12 +13,18 @@ the disclosure boundary: each closed item supplies its current actor and target 
 identity, one-item mark-seen identity and unread state. The reader sends All or Unread, the optional Mention filter
 and the page size. The opaque cursor binds that scope, the current viewer, client/authn currentness and page size.
 Changing either filter restarts without a cursor. Previous and browser return re-admit the exact filter and cursor.
-The page returns the current viewer, applied filters and owner-admitted page actions. Mention pages allow explicit
+An account mismatch at the page boundary retires the list and all row commands. Each admitted response
+supplies the current viewer, applied filters and page actions. Mention pages allow explicit
 individual acknowledgement, hide the separate achievement notices, and use the same account unread summary. The Web
 page uses a default limit of 20 and carries the opaque continuation unchanged. A malformed or unknown item fails the
 whole page. Next replaces the displayed page, including when it is sparse. Only an empty first page of All without
 Mention or a continuation can describe the entire Inbox as caught up. Keep Retry and Back to latest separate
 when an older page fails. Retry stays in the same keyboard position as Next.
+
+Count pages from the latest page. Offer direct jumps to the latest page and recent addresses in the current
+filter. Next follows the single native continuation. A direct visit to an opaque address has no known page number.
+Keep at most eight previous addresses and the current page number during a visit to a source, detail or setting.
+This private same-tab trail contains no rows and never enters the URL. Every jump requests a fresh page.
 
 In the admitted achievement list the title opens the saved proof for that key, version and proof ID.
 Keep the definition, contribution references and exact times on the proof page. The link to all achievements
@@ -52,12 +58,13 @@ absolute wait on the current viewer; expiry enables that retry and does not fetc
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
 Inbox list rows and notice details share the actor visual and use UTC for the exact event time. The list keeps its
-compact relative time and full accessible event time. Show the kind when it adds information to the actor and
+compact relative time and full accessible event time. Add a visible UTC time to distinguish same-day updates
+with the same title, event and actor label. Show the kind when it adds information to the actor and
 summary. For a generic reply, mention or watch event, lead with the admitted discussion title and
-pair the localized event with the actor. Keep specific owner summaries as headings. Place unread dots and
-group counts with the title. A named system source needs no missing-account warning. Keep withheld identities anonymous.
-Notice Details, Back to Inbox and the admitted destination
-use keyboard-reachable links with 44 px targets.
+pair the localized event with the actor. Keep specific owner summaries as headings. Show the unread dot
+beside the avatar and the group unread count beside the conversation title. A named system source needs
+no missing-account warning. Keep withheld identities anonymous. Notice Details, Back to Inbox and the
+admitted destination use keyboard-reachable links with 44 px targets.
 List and detail acknowledgement share the same 44 px control, reading, pending and retry labels, and announced wait.
 The original list or exact-notice owner still admits the action and keeps its uncertain command. A withdrawn or
 unavailable detail keeps the same Back link and current filter coordinates.
@@ -75,6 +82,7 @@ The thread watch toggle remains on its existing thread page and board subscripti
 Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
 runs on expansion and on explicit status checks. A change hands focus to Check mute status. If a receipt is lost,
 only a fresh read can offer another change. Muted discussions opens Settings for inventory management.
+Back from that link returns to the same notice and checks the discussion again if still admitted.
 Muting gates future optional delivery without acknowledging an existing notice or changing the account's unread summary calculation.
 
 **Decision:** Inbox publishes the same Library consumer port and adapter as Settings so the web-performance/web-library pair has one typed Collection/Shelf contract. Inbox pages do not mount Collection privacy or Shelf editors; `/settings` composition binds `adapters/library.ts` and `adapters/library-view.tsx`.
@@ -90,8 +98,9 @@ Do not attribute that mention to the preview actor or reorder the group. Expandi
 the preview with the individual rows without another read. Each link retains its full accessible context.
 A row omits the visible context only when the group title or the row summary already says it. Board names
 and distinct thread titles remain visible. The original notice destinations
-and individual acknowledgements stay inside the group. Returning from an unread member reopens its group before
-restoring focus. The account unread summary continues to use its own native observation.
+and individual acknowledgements stay inside the group. Returning from any member reopens its group and restores
+the unread action or, on a read notice, the admitted source link. The account unread summary continues to
+use its own native observation.
 
 On All, including Mention, First unread and Next unread follow the displayed order on the current page.
 They reveal only the selected conversation, focus its notice and leave filters, acknowledgement and paging
@@ -236,13 +245,15 @@ Keep the applied choice and existing rows visible while the first page of a new 
 progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a
 detail with the pending address. A failed filter replacement drops those rows. A denial retires the page.
 
-The title opens only the admitted destination. Keep Details and Mark as read directly reachable beside the
-message and describe each with the row title. In Details, pair the summary with its current context. Name the
-destination from the admitted action, including report status when the underlying content is withheld.
-A grouped discussion exposes its title and loaded unread state on the disclosure itself. Delivery options
-use the exact Settings switch label as the linked reason. Show the standalone explanation only when there
-is no preference link. Keep admitted discussion controls separate. Expanding the
-reason does not read mute state. Returning from Settings reopens the group and delivery options before focus.
+The title opens only the admitted destination. Mark as read and Options sit beside the notice. Both controls
+are named and described by the notice. Keep all ordinary reading space available for the title and context.
+Options reveals the reason for delivery, then Details and any relevant settings. In Details, pair the summary
+with its current context. Name the destination from the admitted action, including report status when the
+underlying content is withheld.
+A grouped discussion exposes its title and loaded unread state on the disclosure itself. The row preference
+link names the exact Settings switch in its accessible label. In Details, the switch label itself is the link.
+Keep admitted discussion controls separate. Expanding Options does not read mute state. Returning from
+Settings reopens the group and Options before restoring focus.
 
 The [December 2 notification review](../../../../docs/research/inbox-notice-continuation-astra.md) distinguishes
 GitHub's read and done actions and records Master UI's keyboard continuation at phone and desktop widths.

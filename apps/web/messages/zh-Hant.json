@@ -5619,6 +5619,7 @@
   "inbox_unread_lower_bound": "至少 {count} 則未讀通知",
   "inbox_unread_mismatch": "未讀通知總數與本頁顯示的內容不符。",
   "inbox_unread_none": "沒有未讀通知。",
+  "inbox_unread_one": "1 則未讀通知",
   "inbox_unread_retry": "重試未讀摘要",
   "inbox_unread_signed_out": "請登入以查看未讀摘要。",
   "inbox_unread_summary": "未讀摘要",

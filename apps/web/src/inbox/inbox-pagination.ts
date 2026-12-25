@@ -25,6 +25,8 @@ export type InboxPagination = {
   /** Distinguishes fresh admissions of the same opaque address inside one mounted episode. */
   readId: number;
   cursor: string | undefined;
+  /** Only a walk from the latest page establishes an ordinal for an opaque cursor. */
+  position: number | null;
   history: readonly InboxPageAddress[];
   earlier: ResolvedInboxPage | null;
   current: ResolvedInboxPage | null;
@@ -44,6 +46,7 @@ export const emptyInboxPagination: InboxPagination = {
   episode: 0,
   readId: 0,
   cursor: undefined,
+  position: 1,
   history: [],
   earlier: null,
   current: null,
@@ -57,9 +60,12 @@ export function inboxPaginationFor(
   readId = 0,
   cursor?: string,
   kind?: InboxKindFilter,
+  trail?: Pick<InboxPagination, 'position' | 'history'>,
 ): InboxPagination {
   return {
     ...emptyInboxPagination,
+    position: cursor === undefined ? 1 : (trail?.position ?? null),
+    history: trail?.history.map((address) => ({ ...address, episode })) ?? [],
     selection,
     episode,
     readId,
@@ -211,6 +217,7 @@ export function nextInboxPage(state: InboxPagination): InboxPagination {
     ...state,
     readId: state.readId + 1,
     cursor: page.next,
+    position: state.position === null ? null : state.position + 1,
     history,
     earlier: page,
     current: null,
@@ -220,9 +227,10 @@ export function nextInboxPage(state: InboxPagination): InboxPagination {
 }
 
 /** Re-admit the preceding exact address; no prior page body is retained as a replacement. */
-export function previousInboxPage(state: InboxPagination): InboxPagination {
+export function previousInboxPage(state: InboxPagination, distance = 1): InboxPagination {
   if (!state.result?.signedIn || state.result.state !== 'ready' || state.history.length === 0) return state;
-  const address = state.history[state.history.length - 1];
+  if (!Number.isInteger(distance) || distance < 1) return state;
+  const address = state.history[state.history.length - distance];
   const page = readableInboxPage(state);
   if (
     !address ||
@@ -237,7 +245,8 @@ export function previousInboxPage(state: InboxPagination): InboxPagination {
     ...state,
     readId: state.readId + 1,
     cursor: address.cursor,
-    history: state.history.slice(0, -1),
+    position: state.position === null ? null : state.position - distance,
+    history: state.history.slice(0, -distance),
     earlier: page,
     current: null,
     result: undefined,

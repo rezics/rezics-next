@@ -11,6 +11,7 @@ import { readInboxPage, readyInboxPage, type InboxPage, type InboxPageQuery } fr
 import { m } from '../../../paraglide/messages.js';
 import { sessionQuery } from '../../../session/query';
 import { AppShell } from '../../../shell/shell';
+import { InboxVisit } from './inbox-visit';
 import { PageStory, PatternStory } from '../../page';
 import {
   recordedReply,
@@ -18,7 +19,6 @@ import {
   inboxSeenAccessStory,
   inboxSeenRecoveryStory,
   largeInboxNoticeCount,
-  resetLargeInbox,
 } from '../../../kernel/fake/notifications';
 import { INBOX_PAGE_SIZE } from '../../../inbox/inbox-work';
 import { env } from '../../../../.storybook/cloudflare-workers';
@@ -57,7 +57,7 @@ function noticeLink(list: HTMLElement, label: string) {
 
 async function readablePostAnchor({ canvasElement }: { canvasElement: HTMLElement }) {
   const list = await inboxNoticeList(canvasElement);
-  await expect(noticeLink(list, 'A useful update summary')).toHaveAttribute('href', recordedPostHref());
+  await expect(noticeLink(list, recordedThread.thread.title)).toHaveAttribute('href', recordedPostHref());
 }
 
 async function emptyReady({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -65,39 +65,36 @@ async function emptyReady({ canvasElement }: { canvasElement: HTMLElement }) {
 }
 
 function InboxStory({ fixture }: { fixture: string }) {
+  if (fixture === 'mixed' || fixture === 'large-inbox' || fixture.startsWith('report-'))
+    return <InboxVisit fixture={fixture} />;
   return <PageStory visitor="Signed In" path={`/inbox?fixture=${fixture}`} />;
 }
 
 export const Mixed: Story = {
   name: 'Mixed replies and moderation',
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId="01a17a3b-0884-721b-91ef-d7ffd7bb58f6"
-      credentialMode="session"
-      path="/inbox?fixture=mixed"
-    />
-  ),
+  render: () => <InboxVisit fixture="mixed" />,
   play: async ({ canvasElement }) => {
     await readablePostAnchor({ canvasElement });
     const list = await inboxNoticeList(canvasElement);
-    const row = noticeLink(list, 'A useful update summary').closest<HTMLElement>('[data-notice-id]')!;
+    const row = noticeLink(list, recordedThread.thread.title).closest<HTMLElement>('[data-notice-id]')!;
     const entry = within(row);
     const main = within(await inboxMain(canvasElement));
     const bulk = main.getByRole('button', { name: m.inbox_triage_mark() });
     await expect(bulk).toHaveAccessibleDescription(m.inbox_triage_mark_help());
     await expect(main.queryByRole('button', { name: m.inbox_triage_mark_older() })).toBeNull();
+    const reason = row.querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!;
+    await expect(reason.open).toBe(false);
+    const disclosure = reason.querySelector('summary')!;
+    await userEvent.click(disclosure);
+    await expect(reason.open).toBe(true);
     await expect(entry.getByRole('link', { name: m.inbox_notice_detail_link() })).toHaveAttribute(
       'href',
       expect.stringContaining('/inbox/notice?noticeId='),
     );
-    const reason = row.querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!;
-    await expect(reason.open).toBe(false);
-    const disclosure = entry.getByText(m.rw_messages_delivery(), { selector: 'summary' });
-    await userEvent.click(disclosure);
-    await expect(reason.open).toBe(true);
-    await expect(entry.queryByText(m.inbox_notice_reason_reply())).toBeNull();
+    await expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible();
     disclosure.focus();
+    await userEvent.tab();
+    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_link() })).toHaveFocus();
     await userEvent.tab();
     await expect(
       entry.getByRole('link', {
@@ -109,6 +106,7 @@ export const Mixed: Story = {
     await expect(row).toHaveAttribute('data-unread', 'true');
     await expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
     await userEvent.click(disclosure);
+    disclosure.blur();
     await expect(reason.open).toBe(false);
     const viewport = canvasElement.ownerDocument.documentElement;
     await expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
@@ -124,7 +122,8 @@ export const NoUnread: Story = {
     const list = await inboxNoticeList(canvasElement);
     await expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(0);
     await expect(main.queryByRole('button', { name: m.rwtriage_first() })).toBeNull();
-    await expect(main.getByText(m.inbox_triage_no_unread_loaded())).toBeVisible();
+    await expect(await main.findByText(m.inbox_unread_none())).toBeVisible();
+    await expect(main.queryByText(m.inbox_triage_no_unread_loaded())).toBeNull();
     const unread = main.getByRole('button', { name: m.inbox_triage_filter_unread() });
     await userEvent.click(unread);
     await expect(await main.findByRole('heading', { name: m.inbox_triage_no_unread_loaded() })).toBeVisible();
@@ -225,7 +224,7 @@ export const MoreThanNinetyNine: Story = {
 const largeInboxDescription = {
   docs: {
     description: {
-      story: `Synthetic inbox with ${largeInboxNoticeCount} notices, mixed read states, varied titles and independent cursor pages for All and Unread.`,
+      story: `Synthetic inbox with ${largeInboxNoticeCount} notices and independent All and Unread cursor pages. Open the first conversation or the read reply from Mira Okabe on the second page for a routed post and exact Back. Other topics illustrate density.`,
     },
   },
 };
@@ -234,13 +233,11 @@ export const LargeInbox: Story = {
   name: '247 notices',
   render: () => <InboxStory fixture="large-inbox" />,
   parameters: largeInboxDescription,
-  beforeEach: resetLargeInbox,
 };
 
 export const FirstUnread: Story = {
   tags: ['interaction'],
   parameters: largeInboxDescription,
-  beforeEach: resetLargeInbox,
   render: () => <InboxStory fixture="large-inbox" />,
   play: async ({ canvasElement }) => {
     const list = await inboxNoticeList(canvasElement);
@@ -271,8 +268,9 @@ export const UnreadReturn: Story = {
     await userEvent.click(view.getByRole('button', { name: m.rwtriage_first() }));
     await expect(first).toHaveFocus();
     const details = { name: m.inbox_notice_detail_link() };
+    await userEvent.click(first.querySelector('details[data-inbox-reason] summary')!);
     await userEvent.click(within(first).getByRole('link', details));
-    await view.findByRole('heading', { level: 1, name: 'A useful update summary' });
+    await view.findByRole('heading', { level: 1, name: recordedThread.thread.title });
     const back = view.getByRole('link', { name: m.inbox_notice_back() });
     back.focus();
     await userEvent.keyboard('{Enter}');
@@ -302,7 +300,6 @@ export const UnreadReturn: Story = {
 export const LargeInboxPagination: Story = {
   tags: ['!dev'],
   parameters: largeInboxDescription,
-  beforeEach: resetLargeInbox,
   render: () => <InboxStory fixture="large-inbox" />,
   play: async ({ canvasElement }) => {
     const main = within(await inboxMain(canvasElement));
@@ -465,7 +462,10 @@ export const RejectedContinuation: Story = {
     const main = within(await inboxMain(context.canvasElement));
     await userEvent.click(main.getByRole('button', { name: m.inbox_retry() }));
     await waitFor(() => expect(restartRequests).toEqual([undefined, rejectedCursor, rejectedCursor]));
-    await expect(main.getByText(m.inbox_unavailable()).closest('section')).toHaveAttribute('data-response-status', '409');
+    await expect(main.getByText(m.inbox_unavailable()).closest('section')).toHaveAttribute(
+      'data-response-status',
+      '409',
+    );
     await waitFor(() => expect(main.getByRole('button', { name: m.inbox_start_first_page() })).toBeEnabled(), {
       timeout: 5000,
     });
@@ -667,7 +667,7 @@ export const SeenDeniedAccessRecovery: Story = {
     await within(status).findByText(m.inbox_seen_readable());
     await expect(main.queryByText(m.inbox_empty())).toBeNull();
     const rows = await main.findByRole('list', { name: m.inbox_heading() });
-    await expect(noticeLink(rows, 'A useful update summary')).toHaveAttribute('href', recordedPostHref());
+    await expect(noticeLink(rows, recordedThread.thread.title)).toHaveAttribute('href', recordedPostHref());
     await expect(rows.querySelector('[data-unread="true"]')).not.toBeNull();
     await expect(inboxSeenRecoveryStory.commands).toHaveLength(1);
     const original = inboxSeenRecoveryStory.commands[0]!;

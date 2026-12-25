@@ -1,3 +1,4 @@
+import { storyAccountId } from '../../../kernel/fake/identities';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { InboxPageView } from '../../../inbox/inbox-page';
@@ -87,7 +88,7 @@ export const MixedWatch: Story = {
 function Example({ state }: { state: 'inaccessible' | 'failed' }) {
   const loadPage = async (query: InboxPageQuery): Promise<InboxPage> => {
     if (state === 'failed') return { signedIn: true, state: 'unavailable', failure: { status: 503, retryable: true } };
-    return readyInboxPage(withheldItems(), null, 'alice', query.selection);
+    return readyInboxPage(withheldItems(), null, storyAccountId(), query.selection);
   };
   return (
     <PatternStory visitor="Signed In" path={state === 'failed' ? '/inbox' : '/inbox?fixture=withheld-watch'}>

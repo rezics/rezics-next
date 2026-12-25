@@ -1,223 +1,105 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
-import { InboxPageView } from '../../../inbox/inbox-page';
-import { inboxContent } from '../../../inbox/adapters/presentation';
-import {
-  nativeInboxEnvelope,
-  resolveInboxItems,
-  type InboxNotice,
-  type InboxPage,
-  type InboxPageQuery,
-} from '../../../inbox/inbox-read';
-import type { InboxNoticeSeenAttempt } from '../../../inbox/inbox-read';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { inboxNoticeStoryIds, inboxTriageStory, inboxStoryRecipient } from '../../../kernel/fake/notifications';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { InboxVisit } from './inbox-visit';
 
 const meta = {
   title: 'Account/Inbox/Inbox Update Triage',
   id: 'pages-account-inbox-update-triage',
   tags: ['interaction'],
-  parameters: {
-    layout: 'fullscreen',
-    docs: {
-      description: {
-        component:
-          'Connected Inbox page fixtures demonstrate chosen acknowledgement, sparse continuation, withheld report context, unavailable reads and exact retry. These authored fixtures establish no native runtime or rendered acceptance.',
-      },
-    },
-  },
+  parameters: { layout: 'fullscreen' },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type View = 'mixed' | 'mixed-previous' | 'sparse' | 'report' | 'unavailable' | 'uncertain';
 
-const timestamp = '2026-11-03T10:00:00.000Z';
-
-function nativeNotice(id: string, kind: InboxNotice['kind']): InboxNotice {
-  const moderation = kind === 'moderation_decision';
-  const reportId = moderation && id === 'report-outcome' ? 'report-1' : null;
-  const decisionId = moderation && reportId === null ? 'decision-1' : null;
-  const board = kind === 'publication_activity';
-  const threadId = moderation ? null : kind === 'thread_watch' ? 'watched-thread' : 'thread-1';
-  const postId = moderation ? null : 'post-1';
-  const target = moderation
-    ? { state: 'withheld' as const, threadId: null, postId: null, boardId: null, threadTitle: null, boardTitle: null }
-    : {
-        state: 'available' as const,
-        threadId,
-        postId,
-        boardId: board ? 'board-1' : null,
-        threadTitle: threadId ? (kind === 'thread_watch' ? 'Reading together' : 'A current discussion') : null,
-        boardTitle: board ? 'Books and reading' : null,
-      };
-  const actor = moderation
-    ? {
-        state: 'system' as const,
-        displayName: 'Moderation team' as const,
-        handle: null,
-        avatar: null,
-        avatarUrl: null,
-      }
-    : {
-        state: 'available' as const,
-        accountId: 'actor-1',
-        displayName: 'Momo',
-        handle: 'momo',
-        avatar: null,
-        avatarUrl: null,
-        automated: false,
-      };
-  const open = moderation
-    ? reportId
-      ? { kind: 'report_outcome' as const, reportId }
-      : { kind: 'moderation_decision' as const, decisionId: decisionId! }
-    : { kind: 'thread_post' as const, threadId: threadId!, postId: postId! };
-  return {
-    id,
-    kind,
-    createdAt: timestamp,
-    unread: true,
-    actorId: actor.state === 'available' ? actor.accountId : null,
-    threadId,
-    postId,
-    decisionId,
-    reportId,
-    actor,
-    target,
-    summary: reportId ? 'Your report was actioned' : 'A useful update summary',
-    actions: {
-      open,
-      markSeen: { method: 'POST', path: `/v1/accounts/alice/notifications/${id}:markSeen` },
-    },
-  };
-}
-
-const mixedNotices = [
-  nativeNotice('reply-1', 'reply'),
-  nativeNotice('mention-1', 'mention'),
-  nativeNotice('thread-watch-1', 'thread_watch'),
-  nativeNotice('board-activity-1', 'publication_activity'),
-  nativeNotice('report-outcome', 'moderation_decision'),
-];
-
-async function readyPage(
-  notices: InboxNotice[],
-  next: string | null,
-  selection: InboxPageQuery['selection'] = 'all',
-): Promise<InboxPage> {
-  const resolved = await resolveInboxItems(
-    nativeInboxEnvelope(notices, next, 'alice', selection),
-    inboxContent.threadHref,
+async function markOne(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const list = await canvas.findByRole('list', { name: m.inbox_heading() });
+  const [chosen, other] = Array.from(list.querySelectorAll<HTMLElement>('[data-notice-id][data-unread=true]')).filter(
+    (row) => !row.closest('details:not([open])'),
   );
-  return { signedIn: true, state: 'ready', ...resolved };
-}
-
-function Preview({
-  view,
-  attempts,
-  cursors,
-}: {
-  view: View;
-  attempts: InboxNoticeSeenAttempt[];
-  cursors: (string | null)[];
-}) {
-  const loadPage = useMemo(
-    () =>
-      async (query: InboxPageQuery): Promise<InboxPage> => {
-        cursors.push(query.cursor ?? null);
-        if (view === 'unavailable')
-          return { signedIn: true, state: 'unavailable', failure: { status: 503, code: 'dependency_unavailable' } };
-        if (view === 'sparse')
-          return readyPage([], query.cursor === undefined ? 'opaque/+continuation==' : null, query.selection);
-        if (view === 'report')
-          return readyPage([nativeNotice('report-outcome', 'moderation_decision')], null, query.selection);
-        if (view === 'uncertain') return readyPage([nativeNotice('reply-1', 'reply')], null, query.selection);
-        if (view === 'mixed-previous' && query.cursor === 'opaque/+older==')
-          return readyPage(
-            [nativeNotice('older-reply', 'reply'), nativeNotice('older-report', 'moderation_decision')],
-            null,
-            query.selection,
-          );
-        return readyPage(mixedNotices, view === 'mixed-previous' ? 'opaque/+older==' : null, query.selection);
-      },
-    [cursors, view],
+  if (!chosen || !other) throw new Error('Expected two visible unread notices');
+  const id = chosen.dataset.noticeId!;
+  await userEvent.click(within(chosen).getByRole('button', { name: m.inbox_notice_mark_seen() }));
+  await within(chosen).findByText(m.inbox_notice_marked_seen());
+  await expect(other).toHaveAttribute('data-unread', 'true');
+  await expect(inboxTriageStory.writes).toHaveLength(1);
+  await expect(inboxTriageStory.writes[0]?.through).toBe(
+    `/v1/accounts/${inboxStoryRecipient}/notifications/${id}:markSeen`,
   );
-  const acknowledgeNotice = async (attempt: InboxNoticeSeenAttempt) => {
-    attempts.push(attempt);
-    if (view === 'uncertain' && attempts.length === 1) throw new Error('Response lost');
-  };
-  return (
-    <PatternStory visitor="Signed In" path="/inbox">
-      <AppShell>
-        <InboxPageView loadPage={loadPage} acknowledgeNotice={acknowledgeNotice} content={inboxContent} />
-      </AppShell>
-    </PatternStory>
-  );
+  return id;
 }
 
-function journey(view: View): Story {
-  const attempts: InboxNoticeSeenAttempt[] = [];
-  const cursors: (string | null)[] = [];
-  return {
-    render: () => <Preview view={view} attempts={attempts} cursors={cursors} />,
-    play: async ({ canvasElement }) => {
-      const canvas = within(canvasElement);
-      await canvas.findByRole('heading', { name: m.inbox_heading() });
-      if (view === 'mixed' || view === 'mixed-previous') {
-        const list = within(await canvas.findByRole('list', { name: m.inbox_heading() }));
-        const rows = await list.findAllByRole('listitem');
-        await expect(rows).toHaveLength(5);
-        await userEvent.click(within(rows[0]!).getByRole('button', { name: m.inbox_notice_mark_seen() }));
-        await within(rows[0]!).findByText(m.inbox_notice_marked_seen());
-        await expect(rows[1]).toHaveAttribute('data-unread', 'true');
-        await expect(attempts[0]).toMatchObject({ accountId: 'alice', noticeId: 'reply-1' });
-        if (view === 'mixed-previous') {
-          await userEvent.click(await canvas.findByRole('button', { name: m.inbox_next_page() }));
-          await canvas.findByRole('link', { name: 'A useful update summary' });
-          await userEvent.click(await canvas.findByRole('button', { name: m.inbox_previous_page() }));
-          await expect(cursors).toEqual([null, 'opaque/+older==', null]);
-          await expect(
-            within(await canvas.findByRole('list', { name: m.inbox_heading() })).getAllByRole('listitem'),
-          ).toHaveLength(5);
-        }
-      } else if (view === 'sparse') {
-        await canvas.findByText(m.inbox_selection_sparse());
-        const next = await canvas.findByRole('button', { name: m.inbox_next_page() });
-        next.focus();
-        await expect(next).toHaveFocus();
-        await userEvent.keyboard('{Enter}');
-        await expect(cursors).toEqual([null, 'opaque/+continuation==']);
-        await canvas.findByText(m.inbox_triage_no_loaded());
-      } else if (view === 'report') {
-        const link = await canvas.findByRole('link', { name: 'Your report was actioned' });
-        await expect(link).toHaveAttribute('href', `/${getLocale()}/moderation/reports/report-1`);
-        await expect(canvas.queryByText('Hidden target')).toBeNull();
-      } else if (view === 'unavailable') {
-        await canvas.findByText(m.inbox_unavailable());
-      } else {
-        const list = within(await canvas.findByRole('list', { name: m.inbox_heading() }));
-        const row = (await list.findAllByRole('listitem'))[0]!;
-        await userEvent.click(within(row).getByRole('button', { name: m.inbox_notice_mark_seen() }));
-        await within(row).findByText(m.inbox_notice_seen_unknown());
-        await userEvent.click(within(row).getByRole('button', { name: m.inbox_notice_seen_retry() }));
-        await within(row).findByText(m.inbox_notice_marked_seen());
-        await expect(attempts).toHaveLength(2);
-        await expect(attempts[1]).toBe(attempts[0]);
-      }
-    },
-  };
-}
+export const MixedWithPrevious: Story = {
+  render: () => <InboxVisit fixture="large-inbox" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const id = await markOne(canvasElement);
+    const chosen = () => canvasElement.querySelector(`[data-notice-id="${id}"]`);
+    await userEvent.click(canvas.getByRole('button', { name: m.inbox_next_page() }));
+    await waitFor(() => expect(chosen()).toBeNull());
+    await userEvent.click(await canvas.findByRole('button', { name: m.inbox_previous_page() }));
+    await waitFor(() => expect(chosen()).toHaveAttribute('data-unread', 'false'));
+    await expect(inboxTriageStory.writes).toHaveLength(1);
+  },
+};
 
-export const MixedWithPrevious = journey('mixed-previous');
-export const Mixed = journey('mixed');
+export const Mixed: Story = {
+  render: () => <InboxVisit fixture="mixed" />,
+  play: async ({ canvasElement }) => {
+    await markOne(canvasElement);
+  },
+};
 
-export const Sparse = journey('sparse');
+export const Sparse: Story = {
+  render: () => <InboxVisit fixture="sparse-unread" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.inbox_selection_sparse());
+    const next = canvas.getByRole('button', { name: m.inbox_next_page() });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('list', { name: m.inbox_heading() });
+  },
+};
 
-export const ReportWithheld = journey('report');
+export const ReportWithheld: Story = {
+  render: () => <InboxVisit fixture="report-unavailable" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = await canvas.findByRole('list', { name: m.inbox_heading() });
+    const link = within(list).getByRole('link', { name: (name) => name.startsWith(m.inbox_notice_report_dismissed()) });
+    await expect(link).toHaveAttribute(
+      'href',
+      `/${getLocale()}/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3`,
+    );
+    await expect(list.querySelector('[data-actor-id]')).toBeNull();
+  },
+};
 
-export const Unavailable = journey('unavailable');
+export const Unavailable: Story = {
+  render: () => <InboxVisit fixture="unavailable-operation" />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.inbox_unavailable());
+  },
+};
 
-export const Uncertain = journey('uncertain');
+export const Uncertain: Story = {
+  render: () => <InboxVisit fixture="triage-journey" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.inbox_next_page() }));
+    const action = await canvas.findByRole('button', { name: m.inbox_notice_mark_seen() });
+    const row = action.closest<HTMLElement>('[data-notice-id]')!;
+    await expect(row).toHaveAttribute('data-notice-id', inboxNoticeStoryIds.reportOutcome);
+    await userEvent.click(action);
+    await within(row).findByText(m.inbox_notice_seen_unknown());
+    await userEvent.click(within(row).getByRole('button', { name: m.inbox_notice_seen_retry() }));
+    await within(row).findByText(m.inbox_notice_marked_seen());
+    await expect(inboxTriageStory.writes).toHaveLength(2);
+    await expect(inboxTriageStory.writes[0]?.key).toBeTruthy();
+    await expect(inboxTriageStory.writes[1]).toEqual(inboxTriageStory.writes[0]);
+  },
+};

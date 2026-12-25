@@ -1,3 +1,4 @@
+import recordedThread from '../../../kernel/recorded/thread.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { inboxNoticeStoryIds } from '../../../kernel/fake/notifications';
@@ -16,8 +17,8 @@ export const Reply: Story = {
   render: () => <PageStory visitor="Signed In" path={`/inbox/notice?noticeId=${inboxNoticeStoryIds.reply}`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(await view.findByRole('heading', { level: 1, name: 'A useful update summary' })).toBeVisible();
-    await expect(view.getByText('@momo')).toBeVisible();
+    await expect(await view.findByRole('heading', { level: 1, name: recordedThread.thread.title })).toBeVisible();
+    await expect(view.getByText('@mira')).toBeVisible();
     await expect(view.getByRole('link', { name: m.inbox_notice_open_post() })).toHaveAttribute(
       'href',
       expect.stringContaining('#post-'),

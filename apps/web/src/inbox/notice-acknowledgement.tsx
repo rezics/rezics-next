@@ -1,3 +1,4 @@
+import { MailCheck } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { MouseEventHandler } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -42,6 +43,7 @@ export function NoticeAcknowledgement({
       <Button
         type="button"
         variant={compact && state === 'ready' ? 'ghost' : 'outline'}
+        title={compact && state === 'ready' ? label : undefined}
         aria-describedby={describedBy}
         className={`h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere ${compact && state === 'ready' ? 'px-0' : 'px-2'}`}
         data-inbox-notice-action="true"
@@ -49,7 +51,14 @@ export function NoticeAcknowledgement({
         focusableWhenDisabled={focusableWhilePending && state === 'pending'}
         onClick={onActivate}
       >
-        {label}
+        {compact && state === 'ready' ? (
+          <>
+            <MailCheck aria-hidden="true" className="size-5" />
+            <span className="sr-only">{label}</span>
+          </>
+        ) : (
+          label
+        )}
       </Button>
     </div>
   );

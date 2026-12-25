@@ -232,6 +232,10 @@ test('Previous re-admits exact paired addresses, caps history at eight, and clea
   expect(
     current.history.map(({ cursor, selection, episode: addressEpisode }) => [cursor, selection, addressEpisode]),
   ).toEqual(Array.from({ length: 8 }, (_, index) => [`cursor-${index + 2}`, 'unread', episode]));
+  expect(current.position).toBe(11);
+  const jump = previousInboxPage(current, 8);
+  expect(jump).toMatchObject({ cursor: 'cursor-2', position: 3, history: [] });
+  expect(previousInboxPage(current, 9)).toBe(current);
   const previous = previousInboxPage(current);
   expect(previous.cursor).toBe('cursor-9');
   expect(previous.readId).toBe(current.readId + 1);

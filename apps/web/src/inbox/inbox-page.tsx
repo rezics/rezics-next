@@ -15,10 +15,11 @@ import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui
 import { Toggle } from '@rezics/ui/shadcn/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowDown, AtSign, ChevronDown, Settings2 } from 'lucide-react';
+import { ArrowDown, AtSign, Ellipsis, Info, Settings2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
@@ -73,11 +74,12 @@ import {
   type ResolvedInboxPage,
 } from './inbox-read';
 import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
+import { mutedDiscussionsHref } from './discussion-mute-actions';
 import { ConversationMute } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary, noticeDiscussionTitle } from './notice-summary';
 import { NoticeAcknowledgement } from './notice-acknowledgement';
-import { inboxNoticeDateFormat } from './notice-time';
+import { inboxNoticeDateFormat, repeatedNoticeTimes } from './notice-time';
 import { inboxNoticeDetailHref } from './inbox-notice-detail';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 import {
@@ -125,6 +127,8 @@ function unreadNoticeFocus(intent: InboxPageIntent, event: MouseEvent<HTMLButton
 function supplementalKind(item: ResolvedInboxPage['items'][number], title: string) {
   const label = inboxKindLabel(item);
   if (item.kind === 'geo_subscription' || label === title) return null;
+  if (item.reportId && (title === m.inbox_notice_report_actioned() || title === m.inbox_notice_report_dismissed()))
+    return null;
   if (!item.watch && !item.reportId) {
     if (item.kind === 'reply' && title === m.inbox_notice_reply_summary()) return null;
     if (item.kind === 'mention' && title === m.inbox_notice_mention_summary()) return null;
@@ -140,6 +144,17 @@ function mutableConversation(item: ResolvedInboxPage['items'][number]): string |
   if (open?.kind === 'thread_post' && open.threadId === item.target.threadId && open.postId === item.target.postId)
     return open.threadId;
   return null;
+}
+
+function noticeDestination(
+  item: ResolvedInboxPage['items'][number],
+  destination: InboxReturnReceipt['source'],
+  detailHref?: (id: string) => string,
+) {
+  if (destination === 'detail') return detailHref?.(item.id);
+  if (destination === 'preferences') return inboxNoticeReason(item, !!item.href)?.preference?.href;
+  if (destination === 'mutes') return mutableConversation(item) ? mutedDiscussionsHref() : undefined;
+  return item.href;
 }
 
 function accessRefused(failure: NativeInboxFailure | undefined) {
@@ -204,6 +219,7 @@ export function InboxRows({
   const listId = useId();
   const locale = getLocale();
   const exactDate = inboxNoticeDateFormat(locale);
+  const times = repeatedNoticeTimes(page.items, locale);
   const entries = inboxCatchUpEntries(page.items, groupConversations);
   const ordered = triage ? entries.flatMap((entry) => ('notices' in entry ? entry.notices : [entry])) : [];
   const position = ordered.findIndex((item) => item.id === triage?.noticeId);
@@ -235,18 +251,17 @@ export function InboxRows({
           const noticeId = row?.dataset.noticeId;
           const item = noticeId ? page.items.find((candidate) => candidate.id === noticeId) : undefined;
           if (!noticeId || !item || !onOpenNotice) return;
-          const preferences = anchor.hasAttribute('data-inbox-notice-preference');
-          const detail = anchor.hasAttribute('data-inbox-notice-detail');
-          const href = detail
-            ? noticeDetailHref?.(noticeId)
-            : preferences
-              ? inboxNoticeReason(item, !!item.href)?.preference?.href
-              : item.href;
+          const source = anchor.hasAttribute('data-inbox-notice-detail')
+            ? 'detail'
+            : anchor.hasAttribute('data-inbox-notice-preference')
+              ? 'preferences'
+              : anchor.hasAttribute('data-inbox-muted-discussions')
+                ? 'mutes'
+                : undefined;
+          const href = noticeDestination(item, source, noticeDetailHref);
           if (!href || anchor.getAttribute('href') !== href) return;
           event.preventDefault();
-          if (detail) onOpenNotice(noticeId, 'detail');
-          else if (preferences) onOpenNotice(noticeId, 'preferences');
-          else onOpenNotice(noticeId);
+          onOpenNotice(noticeId, source);
         }}
       >
         {renderInboxCatchUp(entries, content.initials, (item, groupTitle) => {
@@ -303,6 +318,20 @@ export function InboxRows({
                 onActivate={retryNotice ? onRetrySeen : (event) => onMarkSeen(item.id, event)}
               />
             ) : null;
+          const compactAction = chosenAction && !retryNotice && !noticePending;
+          const details =
+            noticeDetailHref && hasComposedDisclosure ? (
+              <a
+                data-inbox-notice-detail=""
+                aria-describedby={titleId}
+                className="inline-flex min-h-11 min-w-11 max-w-full items-center gap-1.5 rounded-sm text-foreground underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+                href={noticeDetailHref(item.id)}
+              >
+                <Info aria-hidden="true" className="size-4 shrink-0" />
+                {m.inbox_notice_detail_link()}
+              </a>
+            ) : null;
+          const options = reason || details;
           const primaryLinkLabel = [text, context, actor.label, kind, readState, date].filter(Boolean).join('. ');
           const visual = (
             <InboxNoticeActorVisual
@@ -322,11 +351,23 @@ export function InboxRows({
               data-actor-id={actor.actorId ?? undefined}
               className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-lg px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:py-3"
             >
-              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 sm:gap-x-3 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start">
-                <div data-content-item-slot="visual" className="flex w-8 justify-center self-start">
+              <article className="relative grid min-h-11 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 sm:gap-x-3">
+                <div data-content-item-slot="visual" className="relative flex w-8 justify-center self-start">
                   {visual}
+                  {item.unread ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -end-0.5 top-0 size-2.5 rounded-full bg-primary ring-2 ring-background"
+                    />
+                  ) : null}
                 </div>
                 <div className="min-w-0 wrap-anywhere">
+                  {compactAction || options ? (
+                    <span
+                      aria-hidden="true"
+                      className={`float-end h-11 ${compactAction && options ? 'w-22' : 'w-11'}`}
+                    />
+                  ) : null}
                   <div data-content-item-slot="title">
                     {href ? <ListRowLink id={titleId} href={href} aria-label={primaryLinkLabel} /> : null}
                     <h2
@@ -334,11 +375,8 @@ export function InboxRows({
                       className={`flex max-w-prose items-start text-base leading-snug wrap-anywhere ${item.unread ? 'font-semibold' : 'font-medium'}`}
                     >
                       <bdi className="min-w-0">{text}</bdi>
-                      {item.unread ? (
-                        <span
-                          aria-hidden="true"
-                          className="ms-2 mt-1.5 size-2 shrink-0 rounded-full bg-primary"
-                        />
+                      {item.unread && item.kind === 'mention' && title ? (
+                        <AtSign aria-hidden="true" className="ms-2 mt-0.5 size-4 shrink-0" />
                       ) : null}
                     </h2>
                   </div>
@@ -361,6 +399,7 @@ export function InboxRows({
                     </span>
                     <span aria-hidden="true" className="text-xs">
                       <RelativeTime value={item.createdAt} locale={locale} timeZone="UTC" />
+                      {times.has(item.id) ? <span className="ms-1 whitespace-nowrap">{times.get(item.id)}</span> : null}
                     </span>
                     {!href ? (
                       <time className="sr-only" dateTime={new Date(item.createdAt).toISOString()}>
@@ -390,75 +429,65 @@ export function InboxRows({
                     </p>
                   ) : null}
                 </div>
-                {chosenAction ||
-                conversationMute ||
-                reason ||
-                current ||
-                (noticeDetailHref && hasComposedDisclosure) ? (
+                {chosenAction ? (
                   <ListRowControl
                     data-content-item-slot="actions"
-                    className="col-start-2 flex w-fit min-w-0 max-w-full flex-wrap items-center gap-x-4 text-sm text-muted-foreground has-[details[open]]:max-sm:col-span-2 has-[details[open]]:max-sm:col-start-1 md:col-start-3 md:max-w-72 md:self-center md:has-[details[open]]:col-span-2 md:has-[details[open]]:col-start-2 md:has-[details[open]]:max-w-full"
+                    className={
+                      compactAction
+                        ? `absolute top-0 text-muted-foreground ${options ? 'end-11' : 'end-0'}`
+                        : 'col-span-2 mt-2 text-sm sm:col-start-2 sm:col-span-1'
+                    }
                   >
                     {chosenAction}
-                    {noticeDetailHref && hasComposedDisclosure ? (
-                      <a
-                        data-inbox-notice-detail=""
-                        aria-describedby={titleId}
-                        className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-center rounded-sm font-medium underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                        href={noticeDetailHref(item.id)}
-                      >
-                        {m.inbox_notice_detail_link()}
-                      </a>
-                    ) : null}
-                    <div className={current ? 'flex max-w-full flex-wrap items-center gap-x-4' : 'contents'}>
-                      {current && triage ? (
-                        nextUnread ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="ui-control-sm px-0 font-semibold text-foreground"
-                            disabled={triage.busy}
-                            onClick={() => triage.jump(nextUnread.id)}
-                          >
-                            <ArrowDown aria-hidden="true" />
-                            {m.rwtriage_next()}
-                          </Button>
-                        ) : (
-                          <span aria-hidden="true" className="py-3 text-muted-foreground wrap-anywhere">
-                            {endMessage}
-                          </span>
-                        )
-                      ) : null}
+                  </ListRowControl>
+                ) : null}
+                {options ? (
+                  <details
+                    data-inbox-reason=""
+                    className="group/options col-span-2 min-w-0 text-sm text-muted-foreground sm:col-start-2 sm:col-span-1"
+                  >
+                    <NativeDisclosureSummary
+                      title={m.rw_messages_delivery()}
+                      aria-describedby={titleId}
+                      className="absolute end-0 top-0 z-10 flex size-11 items-center justify-center rounded-full hover:bg-muted group-open/options:bg-muted"
+                    >
+                      <Ellipsis aria-hidden="true" className="size-5" />
+                      <span className="sr-only">{m.rw_messages_delivery()}</span>
+                    </NativeDisclosureSummary>
+                    <ListRowControl className="mt-2 min-w-0">
                       {reason ? (
-                        <NativeDisclosure
-                          data-inbox-reason=""
-                          label={
-                            <>
-                              {reason.preference || conversationMute
-                                ? m.rw_messages_delivery()
-                                : m.inbox_notice_reason_heading()}
-                              <ChevronDown
-                                aria-hidden="true"
-                                className="size-4 shrink-0 group-open/disclosure:rotate-180"
-                              />
-                            </>
-                          }
-                          className="max-w-full text-muted-foreground open:w-full [&>summary]:inline-flex [&>summary]:min-h-11 [&>summary]:min-w-11 [&>summary]:items-center [&>summary]:gap-1"
-                        >
-                          <InboxNoticeReason reason={reason}>{conversationMute}</InboxNoticeReason>
-                        </NativeDisclosure>
+                        <InboxNoticeReason reason={reason} details={details}>
+                          {conversationMute}
+                        </InboxNoticeReason>
                       ) : (
-                        conversationMute
+                        details
                       )}
-                    </div>
+                    </ListRowControl>
+                  </details>
+                ) : null}
+                {current && triage ? (
+                  <ListRowControl className="col-start-2 w-fit max-w-full text-sm text-muted-foreground">
+                    {nextUnread ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="ui-control-sm px-0 font-semibold text-foreground"
+                        disabled={triage.busy}
+                        onClick={() => triage.jump(nextUnread.id)}
+                      >
+                        <ArrowDown aria-hidden="true" />
+                        {m.rwtriage_next()}
+                      </Button>
+                    ) : (
+                      <span aria-hidden="true" className="block py-3 wrap-anywhere">
+                        {endMessage}
+                      </span>
+                    )}
                   </ListRowControl>
                 ) : null}
                 {item.id === returnNoticeId ? (
-                  <p
-                    role="status"
-                    className="col-span-2 text-sm text-muted-foreground wrap-anywhere sm:col-span-1 sm:col-start-2"
-                  >
+                  <p role="status" className="col-start-2 mt-1 text-sm text-muted-foreground wrap-anywhere">
                     {m.inbox_return_notice_restored()}
                   </p>
                 ) : null}
@@ -637,17 +666,18 @@ export function ViewerInboxPage({
   );
   const [pagination, setPagination] = useState(() => {
     const address = admittedReturn ?? initialAddress;
-    return inboxPaginationFor(address.selection, episode, 0, address.cursor, address.kind);
+    return inboxPaginationFor(address.selection, episode, 0, address.cursor, address.kind, admittedReturn?.trail);
   });
   const boundaryId = useId();
   const boundary = useRef<HTMLHeadingElement>(null);
   const settingsLink = useRef<HTMLAnchorElement>(null);
+  const continuationAction = useRef<HTMLButtonElement>(null);
   const noticeList = useRef<HTMLOListElement>(null);
   const [triage, setTriage] = useState<{ intent: InboxPageIntent; noticeId: string } | null>(null);
   const continuation = useRef<{
     cursor: string | undefined;
     readId: number;
-    direction: 'next' | 'previous';
+    direction: 'next' | 'previous' | 'first';
     focusVersion: number;
   } | null>(null);
   const focusVersion = useRef(0);
@@ -893,15 +923,23 @@ export function ViewerInboxPage({
     setContinuing(false);
     if (!pageQuery.isError && received.result.signedIn && received.result.state === 'ready') {
       setContinuationMessage(
-        request.direction === 'previous'
-          ? m.inbox_previous_page_loaded()
-          : received.result.next
-            ? m.inbox_page_loaded()
-            : m.inbox_page_end(),
+        request.direction === 'first'
+          ? ''
+          : request.direction === 'previous'
+            ? m.inbox_previous_page_loaded()
+            : received.result.next
+              ? m.inbox_page_loaded()
+              : m.inbox_page_end(),
       );
       if (focusVersion.current === request.focusVersion && episodeOwnerCurrent()) boundary.current?.focus();
     } else {
-      // The same control remains mounted as the exact retry; failure never moves focus.
+      // Next becomes Retry in place. A numbered jump can remove its own control.
+      if (
+        request.direction !== 'next' &&
+        focusVersion.current === request.focusVersion &&
+        document.activeElement === document.body
+      )
+        continuationAction.current?.focus();
       setContinuationMessage('');
     }
   });
@@ -925,7 +963,11 @@ export function ViewerInboxPage({
     if (request.intent.selection === 'all') {
       const row = noticeRow(noticeConfirmedId);
       if (row?.dataset.unread === 'false' && !row.closest('details:not([open])')) {
-        (row.querySelector<HTMLAnchorElement>('[data-inbox-notice-detail]') ?? row).focus();
+        (
+          row.querySelector<HTMLElement>('details[data-inbox-reason][open] [data-inbox-notice-detail]') ??
+          row.querySelector<HTMLElement>('details[data-inbox-reason] summary') ??
+          row
+        ).focus();
       }
       return;
     }
@@ -1012,15 +1054,21 @@ export function ViewerInboxPage({
     if (!completed.restoreFocus || !episodeOwnerCurrent() || !completed.receipt.owner.isCurrent()) return;
     const preferences = completed.receipt.source === 'preferences';
     const detail = completed.receipt.source === 'detail';
-    if (item && (preferences || detail || item.unread)) {
+    const mutes = completed.receipt.source === 'mutes';
+    if (item) {
       const row = noticeRow(item.id);
       revealInboxConversation(row);
       if (detail) setTriage({ intent: pageIntent, noticeId: item.id });
-      const action = detail
-        ? row?.querySelector<HTMLAnchorElement>('[data-inbox-notice-detail]')
+      const selector = detail
+        ? '[data-inbox-notice-detail]'
         : preferences
-          ? row?.querySelector<HTMLAnchorElement>('[data-inbox-notice-preference]')
-          : row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]:not(:disabled)');
+          ? '[data-inbox-notice-preference]'
+          : mutes
+            ? '[data-inbox-notice-mute]'
+            : '[data-inbox-notice-action]:not(:disabled)';
+      const origin = row?.querySelector<HTMLElement>(selector);
+      if (mutes && origin) setOpenMute({ intent: pageIntent, noticeId: item.id });
+      const action = origin ?? row?.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]') ?? row;
       const reason = action?.closest<HTMLDetailsElement>('details[data-inbox-reason]');
       if (reason) reason.open = true;
       if (row && action) {
@@ -1199,12 +1247,7 @@ export function ViewerInboxPage({
   const captureNoticeDeparture = (noticeId: string, destination?: InboxReturnReceipt['source']) => {
     const item = readable?.items.find((candidate) => candidate.id === noticeId);
     if (!item) return;
-    const href =
-      destination === 'detail'
-        ? detailHref(noticeId)
-        : destination === 'preferences'
-          ? inboxNoticeReason(item, !!item.href)?.preference?.href
-          : item.href;
+    const href = noticeDestination(item, destination, detailHref);
     if (href) navigateFromInbox(href, noticeId, destination);
   };
 
@@ -1234,6 +1277,7 @@ export function ViewerInboxPage({
         selection,
         ...(kind === undefined ? {} : { kind }),
         cursor,
+        trail: { position: received.position, history: received.history },
         noticeId,
         ...(destination ? { source: destination } : {}),
         owner: {
@@ -1388,84 +1432,43 @@ export function ViewerInboxPage({
     }
   };
 
-  const loadMore = () => {
+  const visitPage = (target: typeof received) => {
     if (
+      target === received ||
       !active.current ||
       pageIntentRef.current !== pageIntent ||
       !episodeOwnerCurrent() ||
       continuation.current ||
       noticeAttempt.current !== null ||
       pageQueryFetching(pageIntent) ||
-      accessPending.current ||
-      !page?.next
-    )
-      return;
-    const next = nextInboxPage(received);
-    if (next === received) return;
-    retireInboxReturn(router);
-    setReturnNoticeState(null);
-    setReturnNoticeId(null);
-    returnDataUpdateCount.current = null;
-    continuation.current = {
-      cursor: next.cursor,
-      readId: next.readId,
-      direction: 'next',
-      focusVersion: focusVersion.current,
-    };
-    setContinuing(true);
-    setContinuationMessage(m.inbox_page_loading());
-    setPagination(next);
-  };
-  const loadPrevious = () => {
-    if (
-      !active.current ||
-      pageIntentRef.current !== pageIntent ||
-      !episodeOwnerCurrent() ||
-      continuation.current ||
-      pageQueryFetching(pageIntent) ||
-      noticeAttempt.current !== null ||
-      accessPending.current ||
-      !received.history.length
-    )
-      return;
-    const previous = previousInboxPage(received);
-    if (previous === received) return;
-    retireInboxReturn(router);
-    setReturnNoticeState(null);
-    setReturnNoticeId(null);
-    returnDataUpdateCount.current = null;
-    continuation.current = {
-      cursor: previous.cursor,
-      readId: previous.readId,
-      direction: 'previous',
-      focusVersion: focusVersion.current,
-    };
-    setContinuing(true);
-    setContinuationMessage(m.inbox_page_loading());
-    setPagination(previous);
-  };
-  const startAtFirstPage = (forceRead = false) => {
-    if (
-      !active.current ||
-      pageIntentRef.current !== pageIntent ||
-      pageQueryFetching(pageIntent) ||
-      noticeAttempt.current !== null ||
-      accessPending.current ||
       pageWaitActive(pageIntent) ||
-      !episodeOwnerCurrent()
+      accessPending.current
     )
       return;
-    const first = restartInboxPage(received, forceRead);
-    if (first === received) return;
     retireInboxReturn(router);
     setReturnNoticeState(null);
     setReturnNoticeId(null);
     returnDataUpdateCount.current = null;
-    // Retire cached pages and any stale responses before observing the native first-page query.
-    void queryClient.cancelQueries({ queryKey: inboxViewerQueryKey(viewer) });
-    queryClient.removeQueries({ queryKey: inboxViewerQueryKey(viewer) });
-    setPagination(first);
+    continuation.current = {
+      cursor: target.cursor,
+      readId: target.readId,
+      direction: target.direction ?? 'first',
+      focusVersion: focusVersion.current,
+    };
+    setContinuing(true);
+    setContinuationMessage(m.inbox_page_loading());
+    if (target.direction === null) {
+      // A deliberate restart retires cached pages before the first-page query.
+      void queryClient.cancelQueries({ queryKey: inboxViewerQueryKey(viewer) });
+      queryClient.removeQueries({ queryKey: inboxViewerQueryKey(viewer) });
+    }
+    setPagination(target);
   };
+  const loadMore = () => {
+    if (page?.next) visitPage(nextInboxPage(received));
+  };
+  const loadPrevious = (distance = 1) => visitPage(previousInboxPage(received, distance));
+  const startAtFirstPage = (forceRead = false) => visitPage(restartInboxPage(received, forceRead));
   const retryPage = () => {
     if (
       !active.current ||
@@ -1509,6 +1512,14 @@ export function ViewerInboxPage({
     observationRecoveryView?.page === true && (!operationState || transientInboxPageFailure(operationState));
   const showPageFailure = failed && !recoveringPageObservation;
   const showLatest = cursor !== undefined && !failed && page !== null && returnNoticeState !== 'missing';
+  const position = received.position;
+  const pageLabel =
+    position === null ? m.subject_connections_current_page() : m.subject_connections_page_status({ page: position });
+  const recentHistory = received.history.slice(-2);
+  const firstVisiblePosition = position === null ? null : position - recentHistory.length;
+  const canPage = !!readable && !failed && (!!readable.next || !!cursor || !!received.history.length);
+  const navigationBusy =
+    continuing || pageQueryFetching(pageIntent) || checkingAccess || pageWaitActive(pageIntent) || observationWaiting;
   const noticeAttemptRowVisible =
     noticeAttemptView !== null && visibleItems.some((item) => item.id === noticeAttemptView.noticeId);
   const findUnconfirmedNotice = () => {
@@ -1564,12 +1575,7 @@ export function ViewerInboxPage({
       {noticeFailure && noticeAttemptRowVisible ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <p role="status">{m.inbox_seen_unavailable()}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            onClick={findUnconfirmedNotice}
-          >
+          <Button type="button" variant="outline" className="ui-control" onClick={findUnconfirmedNotice}>
             {m.rwnoticeseen_find()}
           </Button>
         </div>
@@ -1704,7 +1710,10 @@ export function ViewerInboxPage({
           >
             {m.inbox_heading()}
           </h1>
-          <InboxUnreadSummary loadedUnread={loadedUnread} />
+          <InboxUnreadSummary
+            loadedUnread={loadedUnread}
+            showPageStatus={triagePage && !hasUnread && !rangeConfirmation && !pageQuery.isFetching}
+          />
         </div>
         {!pageSignedOut ? (
           <InboxPreferencesLink ref={settingsLink} onOpen={(href) => navigateFromInbox(href, null, 'settings')} />
@@ -1811,7 +1820,10 @@ export function ViewerInboxPage({
                     <p role="status" className="px-2 text-sm text-muted-foreground wrap-anywhere">
                       {m.inbox_notice_marking_seen()}
                     </p>
-                  ) : admittedMarkSeen && !seenFailure && admittedMarkSeen.through !== markedThrough.current ? (
+                  ) : admittedMarkSeen &&
+                    hasUnread &&
+                    !seenFailure &&
+                    admittedMarkSeen.through !== markedThrough.current ? (
                     <>
                       <Button
                         type="button"
@@ -1862,11 +1874,12 @@ export function ViewerInboxPage({
                         checkingAccess ||
                         pageWaitActive(pageIntent)
                       }
-                      onClick={loadPrevious}
+                      onClick={() => loadPrevious()}
                     >
                       {m.inbox_previous_page()}
                     </Button>
                   ) : null}
+                  {showLatest ? <span className="self-center text-sm text-muted-foreground">{pageLabel}</span> : null}
                   {showLatest ? (
                     <Button
                       type="button"
@@ -1888,11 +1901,6 @@ export function ViewerInboxPage({
             </section>
           ) : null}
           {acknowledgementRecovery}
-          {triagePage && !hasUnread && !rangeConfirmation && !pageQuery.isFetching ? (
-            <p role="status" className="mt-2 text-sm text-muted-foreground">
-              {m.inbox_triage_no_unread_loaded()}
-            </p>
-          ) : null}
           {pageQuery.isPending && !readable ? (
             <div role="status" className="mt-4 space-y-6 border-t py-5">
               <span className="sr-only">{m.inbox_loading()}</span>
@@ -1968,7 +1976,8 @@ export function ViewerInboxPage({
           ) : null}
           {(pageQuery.isFetching && readable && !continuing) ||
           failure ||
-          (failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
+          canPage ||
+          (failed && showPageFailure && !seenNeedsAccess) ? (
             <div data-inbox-continuation className="mt-4 flex min-w-0 flex-wrap items-center gap-3 border-t pt-4">
               {pageQuery.isFetching && readable && !continuing ? (
                 <p role="status" className="text-muted-foreground">
@@ -1976,41 +1985,87 @@ export function ViewerInboxPage({
                 </p>
               ) : null}
               {failure}
-              {(failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ui-control"
-                  aria-controls={boundaryId}
-                  aria-describedby={failed ? `${boundaryId}-failure` : undefined}
-                  aria-busy={continuing}
-                  aria-disabled={
-                    continuing ||
-                    pageQueryFetching(pageIntent) ||
-                    checkingAccess ||
-                    (failed && pageWaitActive(pageIntent)) ||
-                    observationWaiting
-                  }
-                  onClick={failed ? retryPage : loadMore}
-                >
-                  {continuing
-                    ? m.inbox_page_loading()
-                    : failed
-                      ? m.inbox_retry()
-                      : m.inbox_next_page()}
-                </Button>
-              ) : null}
-              {showPageFailure && cursor !== undefined ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="ui-control"
-                  onClick={() => startAtFirstPage()}
-                  disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
-                >
-                  {m.inbox_start_first_page()}
-                </Button>
-              ) : null}
+              <Pagination aria-label={m.inbox_heading()} className="flex-wrap items-center gap-1">
+                {canPage && !continuing ? (
+                  <>
+                    {firstVisiblePosition === null || firstVisiblePosition > 1 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="ui-control min-w-11 px-2"
+                        aria-label={m.subject_connections_page_status({ page: 1 })}
+                        aria-disabled={navigationBusy}
+                        onClick={() => startAtFirstPage()}
+                      >
+                        1
+                      </Button>
+                    ) : null}
+                    {firstVisiblePosition === null || firstVisiblePosition > 2 ? (
+                      <span aria-hidden="true" className="text-muted-foreground">
+                        …
+                      </span>
+                    ) : null}
+                    {position !== null
+                      ? recentHistory.map((_, i, recent) => {
+                          const distance = recent.length - i;
+                          const pageNumber = position - distance;
+                          return (
+                            <Button
+                              type="button"
+                              key={pageNumber}
+                              variant="ghost"
+                              className="ui-control min-w-11 px-2"
+                              aria-label={m.subject_connections_page_status({ page: pageNumber })}
+                              aria-disabled={navigationBusy}
+                              onClick={() => loadPrevious(distance)}
+                            >
+                              {pageNumber}
+                            </Button>
+                          );
+                        })
+                      : null}
+                    <span
+                      aria-current="page"
+                      aria-label={pageLabel}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                    >
+                      {position && position > 1 ? position : pageLabel}
+                    </span>
+                  </>
+                ) : null}
+                {(failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ui-control"
+                    aria-controls={boundaryId}
+                    ref={continuationAction}
+                    aria-describedby={failed ? `${boundaryId}-failure` : undefined}
+                    aria-busy={continuing}
+                    aria-disabled={
+                      continuing ||
+                      pageQueryFetching(pageIntent) ||
+                      checkingAccess ||
+                      (failed && pageWaitActive(pageIntent)) ||
+                      observationWaiting
+                    }
+                    onClick={failed ? retryPage : loadMore}
+                  >
+                    {continuing ? m.inbox_page_loading() : failed ? m.inbox_retry() : m.inbox_next_page()}
+                  </Button>
+                ) : null}
+                {showPageFailure && cursor !== undefined ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="ui-control"
+                    onClick={() => startAtFirstPage()}
+                    disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
+                  >
+                    {m.inbox_start_first_page()}
+                  </Button>
+                ) : null}
+              </Pagination>
             </div>
           ) : null}
         </>

@@ -1,3 +1,4 @@
+import { SESSION_HEADER } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules.ts';
 import { nativeInboxEnvelope } from '../../inbox/inbox-decode';
@@ -7,9 +8,26 @@ import recordedAccounts from '../recorded/accounts.json';
 import recordedPosts from '../recorded/thread-posts.json';
 import recordedThread from '../recorded/thread.json';
 
+export const inboxStoryRecipient = '01a17a3b-0884-721b-91ef-d7ffd7bb58f6';
+let inboxVisit: { fixture: string } | null = null;
+
+export function prepareInboxVisit(fixture: string) {
+  const visit = { fixture };
+  inboxVisit = visit;
+  if (fixture === 'large-inbox') resetLargeInbox();
+  else resetInboxTriageStory();
+  return () => {
+    if (inboxVisit !== visit) return;
+    inboxVisit = null;
+    resetInboxTriageStory();
+  };
+}
+
 function storyFixture(request: Request): string | null {
   const context = (globalThis as typeof globalThis & { __rezicsStoryContext?: { url: string } }).__rezicsStoryContext;
-  return context ? new URL(context.url, request.url).searchParams.get('fixture') : null;
+  return (
+    (context ? new URL(context.url, request.url).searchParams.get('fixture') : null) ?? inboxVisit?.fixture ?? null
+  );
 }
 
 const accountRoute = /^\/v1\/accounts\/[^/]+\/notifications(?:\/count)?$/;
@@ -111,21 +129,17 @@ function composeNotice(
           threadId: item.threadId,
           postId: item.postId,
           boardId: board ? storyBoard : null,
-          threadTitle: threadTitle ?? (item.kind === 'thread_watch' ? 'Reading together' : 'Current discussion'),
+          threadTitle: threadTitle ?? (item.threadId === storyThread ? 'Reading together' : 'Current discussion'),
           boardTitle: board ? 'Books' : null,
         }
       : withheldTarget,
     summary:
       item.summary ??
-      (report
-        ? 'your report was actioned'
-        : decision
-          ? 'a moderation outcome was recorded'
-          : item.kind === 'thread_watch'
-            ? 'A new post on a thread you watch'
-            : item.kind === 'publication_activity'
-              ? 'A newly published discussion'
-              : 'A useful update summary'),
+      (item.kind === 'moderation_decision'
+        ? report
+          ? 'your report was actioned'
+          : 'a moderation outcome was recorded'
+        : summaries[item.kind]),
     actions: {
       open,
       markSeen: { method: 'POST' as const, path: `/v1/accounts/${accountId}/notifications/${item.id}:markSeen` },
@@ -163,6 +177,14 @@ const summaries = {
   publication_activity: 'new discussion in a watched place',
 };
 const storyId = (value: number) => `01a17a3b-0884-721b-91ef-${value.toString(16).padStart(12, '0')}`;
+export const recordedReply = recordedPosts.posts.find((post) => post.parentId === recordedThread.thread.firstPost.id)!;
+const replyTarget = {
+  actorId: recordedReply.authorId,
+  threadId: recordedReply.threadId,
+  threadTitle: recordedThread.thread.title,
+  postId: recordedReply.id,
+};
+
 const largeInboxRows = Array.from(
   { length: largeInboxNoticeCount },
   (_, index): Parameters<typeof composeNotice>[0] => {
@@ -179,23 +201,22 @@ const largeInboxRows = Array.from(
       reportId: null,
       unread: index % 3 !== 2,
       threadTitle: largeInboxTopics[topic]!,
+      // A grouped arrival and a read reply two screens into page two open actual recorded posts.
+      ...(index === 0 ? replyTarget : {}),
+      ...(index === 3
+        ? { ...replyTarget, postId: recordedThread.thread.firstPost.id, actorId: recordedThread.thread.authorId }
+        : {}),
+      ...(index === 29 ? { ...replyTarget, kind: 'reply', summary: summaries.reply } : {}),
     };
   },
 );
 
 export function resetLargeInbox() {
+  resetInboxTriageStory();
   largeInboxRows.forEach((row, index) => {
     row.unread = index % 3 !== 2;
   });
 }
-
-export const recordedReply = recordedPosts.posts.find((post) => post.parentId === recordedThread.thread.firstPost.id)!;
-const replyTarget = {
-  actorId: recordedReply.authorId,
-  threadId: recordedReply.threadId,
-  threadTitle: recordedThread.thread.title,
-  postId: recordedReply.id,
-};
 
 const fixtureRows = {
   mixed: [
@@ -328,6 +349,10 @@ const fixtureRows = {
   ],
 };
 
+const originalReadStates = [...fixtureRows.mixed, ...fixtureRows['thread-watch']].map(
+  (row) => [row, row.unread] as const,
+);
+
 export const inboxNoticeStoryIds = {
   reply: fixtureRows.mixed[0]!.id,
   reportOutcome: fixtureRows.mixed[1]!.id,
@@ -336,11 +361,17 @@ export const inboxNoticeStoryIds = {
 const noticeDetail: FakeRoute = {
   method: 'GET',
   path: /^\/v1\/accounts\/([^/]+)\/notifications\/([^/]+)$/,
-  story: ({ match }) => {
+  story: ({ request, match }) => {
     const accountId = match?.[1];
-    const item = [...fixtureRows.mixed, ...largeInboxRows].find(({ id }) => id === match?.[2]);
+    const item = [...fixtureRows.mixed, ...fixtureRows['thread-watch'], ...largeInboxRows].find(
+      ({ id }) => id === match?.[2],
+    );
     if (accountId && item) {
-      return { status: 200, viewer: { state: 'current' }, notice: composeNotice(item, accountId) };
+      const notice =
+        item.reportId && storyFixture(request) === 'report-unavailable'
+          ? { ...item, summary: 'your report was dismissed' }
+          : item;
+      return { status: 200, viewer: { state: 'current' }, notice: composeNotice(notice, accountId) };
     }
   },
 };
@@ -372,10 +403,17 @@ export const inboxTriageStory = {
   denyNextRead: false,
 };
 
+export function inboxTriageVisit() {
+  resetInboxTriageStory();
+  return resetInboxTriageStory;
+}
+
 export function resetInboxTriageStory() {
   inboxTriageStory.pageReads = 0;
   inboxTriageStory.writes = [];
   inboxTriageStory.denyNextRead = false;
+  muted = false;
+  for (const [row, unread] of originalReadStates) row.unread = unread;
 }
 
 function seenAccessRows() {
@@ -390,7 +428,7 @@ function fixtureUnreadCount(fixture: string | null) {
   const unread = (rows: readonly { unread: boolean }[]) => rows.filter((row) => row.unread).length;
   if (fixture === 'seen-access-recovery') return unread(seenAccessRows());
   if (fixture.startsWith('seen-') || fixture === 'sparse-unread') return unread(fixtureRows.mixed);
-  if (fixture === 'observation-recovery') return unread(fixtureRows['thread-watch']);
+  if (fixture === 'observation-recovery' || fixture === 'watch-recovery') return unread(fixtureRows['thread-watch']);
   if (fixture === 'keyboard-return') return unread(fixtureRows['thread-watch'].slice(0, 1));
   if (fixture.startsWith('report-')) return unread(fixtureRows.mixed.slice(1, 2));
   if (fixture === 'triage-journey') return unread(fixtureRows.mixed.slice(1));
@@ -492,7 +530,8 @@ const list: FakeRoute = {
         null,
       );
     }
-    if (fixture === 'thread-watch') return listPage(request, fixtureRows['thread-watch'], null);
+    if (fixture === 'thread-watch' || fixture === 'watch-recovery')
+      return listPage(request, fixtureRows['thread-watch'], null);
     if (fixture === 'observation-recovery') {
       inboxTriageStory.pageReads++;
       if (inboxTriageStory.writes.length > 0)
@@ -540,6 +579,8 @@ const list: FakeRoute = {
         retryable: true,
         request_id: 'story-inbox-unavailable',
       };
+    if (fixture === 'report-unavailable')
+      return listPage(request, [{ ...fixtureRows.mixed[1]!, summary: 'your report was dismissed' }], null);
     if (fixture?.startsWith('report-')) return listPage(request, [fixtureRows.mixed[1]!], null);
     return fixture === 'empty' || !fixture
       ? listPage(request, [], null)
@@ -580,10 +621,19 @@ const storyTargets: FakeRoute[] = [
         const { targetAvailability: _availability, ...report } = ownReport;
         return { status: 200, report: { ...report, partition: 1, transactionId: storyDecision } };
       }
+      if (
+        inboxVisit &&
+        (!request.headers.has('authorization') || new URL(request.url).searchParams.get('view') !== 'reporter')
+      )
+        return { status: 403, code: 'forbidden' };
       return {
         status: 200,
+        ...(inboxVisit && {
+          headers: { [SESSION_HEADER]: 'story-inbox-reporter', 'cache-control': 'private, no-store' },
+        }),
         report: {
           ...ownReport,
+          ...(inboxVisit && { reporterId: inboxStoryRecipient }),
           ...(fixture === 'report-unavailable' ? { targetAvailability: 'unavailable', outcome: 'dismissed' } : {}),
         },
       };
@@ -601,11 +651,12 @@ const seen: FakeRoute = {
   path: /^\/v1\/accounts\/[^/]+\/notifications:markSeen$/,
   story: async ({ request }) => {
     const fixture = storyFixture(request);
-    if (fixture === 'large-inbox') {
+    if (fixture === 'large-inbox' || fixture === 'mixed' || fixture === 'thread-watch') {
+      const rows = fixture === 'large-inbox' ? largeInboxRows : fixtureRows[fixture];
       const { through } = (await request.json()) as { through: string };
-      const index = largeInboxRows.findIndex((row) => row.id === through);
+      const index = rows.findIndex((row) => row.id === through);
       if (index < 0) return { status: 404 };
-      for (const row of largeInboxRows.slice(index)) row.unread = false;
+      for (const row of rows.slice(index)) row.unread = false;
       return { status: 204 };
     }
     if (fixture === 'triage-journey') {
@@ -661,27 +712,29 @@ const noticeSeen: FakeRoute = {
   path: /^\/v1\/accounts\/[^/]+\/notifications\/[^/]+(?:\$markSeen|:markSeen)$/,
   story: async ({ request }) => {
     const fixture = storyFixture(request);
-    if (fixture === 'large-inbox') {
+    if (
+      fixture === 'large-inbox' ||
+      fixture === 'mixed' ||
+      fixture?.startsWith('report-') ||
+      fixture === 'triage-journey' ||
+      fixture === 'thread-watch' ||
+      fixture === 'watch-recovery' ||
+      fixture === 'observation-recovery'
+    ) {
       const path = new URL(request.url).pathname;
-      const item = largeInboxRows.find((row) => path.includes(`/${row.id}`));
+      const rows =
+        fixture === 'large-inbox'
+          ? largeInboxRows
+          : fixture === 'mixed' || fixture?.startsWith('report-') || fixture === 'triage-journey'
+            ? fixtureRows.mixed
+            : fixtureRows['thread-watch'];
+      const item = rows.find((row) => path.endsWith(`/${row.id}:markSeen`));
       if (!item) return { status: 404 };
+      inboxTriageStory.writes.push({ through: path, key: request.headers.get('idempotency-key'), body: null });
+      if (inboxTriageStory.writes.length === 1 && (fixture === 'triage-journey' || fixture === 'watch-recovery'))
+        return { status: 503, code: 'deadline_exceeded', retryable: true, request_id: 'story-inbox-notice-unknown' };
       item.unread = false;
       return { status: 204 };
-    }
-    if (fixture === 'triage-journey' || fixture === 'thread-watch' || fixture === 'observation-recovery') {
-      inboxTriageStory.writes.push({
-        through: new URL(request.url).pathname,
-        key: request.headers.get('idempotency-key'),
-        body: null,
-      });
-      return inboxTriageStory.writes.length === 1 && fixture === 'triage-journey'
-        ? {
-            status: 503,
-            code: 'deadline_exceeded',
-            retryable: true,
-            request_id: 'story-inbox-notice-unknown',
-          }
-        : { status: 204 };
     }
     if (fixture === 'seen-wait') {
       inboxSeenRecoveryStory.commands.push({
@@ -710,7 +763,8 @@ const discussionMute: FakeRoute[] = ['GET', 'PUT'].map((method) => ({
   method,
   path: mutePath,
   story: async ({ request, match }) => {
-    if (storyFixture(request) !== 'mixed' || match?.[1] !== recordedReply.threadId) return;
+    const fixture = storyFixture(request);
+    if ((fixture !== 'mixed' && fixture !== 'large-inbox') || match?.[1] !== recordedReply.threadId) return;
     if (method === 'PUT') {
       const choice = (await request.json()) as { muted: boolean };
       muted = choice.muted;
