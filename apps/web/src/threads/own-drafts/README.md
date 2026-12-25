@@ -25,6 +25,11 @@ review belong to Studio; the native account command adapter remains the only wri
 Decision: Keep browser and server writing as independent sources after every command acknowledgement. Require a
 named body choice before opening the editor, retain the browser copy, and report a later current read separately.
 
+The editor shows the source and its timestamp as the starting point. Local edits do not advance that
+timestamp. When a save or publication is uncertain, show the request state beside the writing and distinguish
+later edits from the submitted version. Retrying sends only the original. Keeping text in the editor does
+not establish a saved browser copy or make it available on another device.
+
 An uncertain save or publication offers **Read current post** beside the recovery guidance. Each explicit read
 shows the current visibility, revision and supplied body under its own reading visit. It cannot acknowledge
 the request, replace either writing source or change the revision used for retry. Retrying the original command

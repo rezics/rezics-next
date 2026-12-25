@@ -94,3 +94,12 @@
   font-size: 0.75rem;
   font-weight: 400;
 }
+
+.studio-navigation-entry[data-current='true'] {
+  box-shadow: inset 3px 0 var(--foreground);
+}
+
+.studio-navigation-entry[data-current='true'] > .studio-navigation-row {
+  background: transparent;
+  font-weight: 650;
+}

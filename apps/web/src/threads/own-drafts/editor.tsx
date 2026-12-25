@@ -21,6 +21,7 @@ export function OwnDraftEditor({
   entry,
   selection,
   source,
+  sourceDate,
   browserWriting,
   commands,
   authority,
@@ -33,6 +34,7 @@ export function OwnDraftEditor({
   entry: OwnDraftEntry;
   selection: OwnDraftSelection;
   source: 'server' | 'browser';
+  sourceDate: string;
   browserWriting: SavedWriting | null;
   commands: OwnDraftCommands;
   authority: object;
@@ -147,10 +149,11 @@ export function OwnDraftEditor({
       }
     };
 
+  const startedFrom = source === 'server' ? m.own_drafts_started_server() : m.own_drafts_started_browser();
   return (
-    <section aria-label={source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source()}>
-      <h2 ref={sourceHeading} tabIndex={-1} className="mb-3 scroll-mt-24 text-base font-semibold">
-        {source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source()}
+    <section aria-label={startedFrom}>
+      <h2 ref={sourceHeading} tabIndex={-1} className="mb-3 scroll-mt-24 text-sm text-muted-foreground">
+        {startedFrom} · {sourceDate}
       </h2>
       <InlinePostEditor
         reviewScope={
@@ -165,7 +168,7 @@ export function OwnDraftEditor({
           previewContext: [
             ...(initialTitle === undefined ? [entry.title ?? m.own_drafts_no_title()] : []),
             entry.board.title ?? m.own_drafts_board_unavailable(),
-            source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source(),
+            startedFrom,
           ].join(' · '),
           postId: entry.id,
           threadId: entry.threadId,

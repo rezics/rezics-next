@@ -467,7 +467,16 @@ export const UncertainCommand: Story = {
     await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect() }))[0]!);
     await userEvent.click(await view.findByRole('button', { name: m.own_drafts_use_server() }));
     await userEvent.click(await view.findByRole('button', { name: m.thread_edit_save() }));
-    await expect(view.findByRole('button', { name: m.thread_recovery_retry_original() })).resolves.toBeVisible();
+    const retry = await view.findByRole('button', { name: m.thread_recovery_retry_original() });
+    await expect(view.getByText(m.own_drafts_editor_uncertain())).toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.thread_recovery_working() }));
+    const editor = view.getByRole('textbox', { name: m.own_drafts_body_heading() });
+    await userEvent.type(editor, ' Extra question.');
+    await waitFor(() => expect(view.getByText(m.own_drafts_editor_later())).toBeVisible());
+    await userEvent.click(retry);
+    await waitFor(() => expect(retry).toBeEnabled());
+    await expect(editor).toHaveTextContent('Extra question.');
+    await expect(view.getByText(m.own_drafts_editor_later())).toBeVisible();
   },
 };
 export const EraseReview: Story = {

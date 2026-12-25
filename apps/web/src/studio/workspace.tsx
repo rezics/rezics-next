@@ -64,6 +64,7 @@ import { DeviceDraftControl, type StudioDeviceDraftViewer } from './device-draft
 import { StudioDraftPreview } from './draft-preview';
 import { choiceMarkerBlock, type NarrataChoice, type NarrataChoiceBinding } from './narrata-choice';
 import { NarrataChoiceEditor } from './narrata-choice-view';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../shell/contextual-navigation';
 import { workbenchCopy } from './workbench-copy';
 import './studio.css';
@@ -76,7 +77,7 @@ const noSnapshot = () => noBookStart;
 
 type CanvasDestination =
   | { kind: 'create' }
-  | { kind: 'document'; post: string }
+  | { kind: 'document'; post: string; title?: string | undefined }
   | { kind: 'organize'; request: BookOrganizationRequest };
 
 export type StudioWorkspaceProps = {
@@ -268,6 +269,11 @@ function StudioWorkbenchVisit({
         ? m.rw_studio_discussion_drafts({}, options)
         : m.studio_workspace_articles({}, options);
   const postId = selected?.source.revision.exact.postId ?? null;
+  function switchHeading(destination: CanvasDestination) {
+    return destination.kind === 'document' && destination.title
+      ? m.studio_book_switch_to({ title: destination.title }, options)
+      : m.studio_workspace_switch_heading({}, options);
+  }
   const previousPost = useRef(postId);
   const placedPosts = new Set(
     state.structure?.placements.flatMap((placement) =>
@@ -670,21 +676,21 @@ function StudioWorkbenchVisit({
     setPendingOrganization(null);
     if (target.kind === 'create') beginCreation();
     else if (target.kind === 'organize') beginOrganization(target.request);
-    else openDocument(target.post);
+    else openDocument(target.post, target.title);
   }
-  function open(post: string) {
+  function open(post: string, title?: string) {
     if (post === postId) {
       returnToCurrentDraft();
       return;
     }
     if (blocked) return;
     if (organization.dirty) {
-      reviewOrganizationSwitch({ kind: 'document', post });
+      reviewOrganizationSwitch({ kind: 'document', post, title });
       return;
     }
-    openDocument(post);
+    openDocument(post, title);
   }
-  function openDocument(post: string) {
+  function openDocument(post: string, title?: string) {
     if (blocked) return;
     organization.discard();
     const before = controller.snapshot();
@@ -693,7 +699,7 @@ function StudioWorkbenchVisit({
       return;
     }
     if (selected?.dirty || selected?.snapshotPending || selected?.uploading) {
-      setPendingOpen({ kind: 'document', post });
+      setPendingOpen({ kind: 'document', post, title });
       selectNavigation(!blocked && port.isCurrent(), () =>
         revealNavigationFocus(switchReview.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? null),
       );
@@ -740,7 +746,7 @@ function StudioWorkbenchVisit({
         }
       >
         <div className={manuscriptHref ? 'hidden' : creatingDiscussion ? 'sr-only' : 'studio-work-heading'}>
-          <p className="studio-eyebrow">
+          <p className={state.structure ? 'studio-eyebrow hidden md:block' : 'studio-eyebrow'}>
             {input.profile.kind === 'book'
               ? m.studio_workspace_book_profile({}, options)
               : input.profile.seriesTitle
@@ -755,6 +761,9 @@ function StudioWorkbenchVisit({
           ) : null}
         </div>
         <div className="studio-header-actions">
+          {state.structure ? (
+            <WorkspaceSectionButton label={m.studio_book_outline_heading({}, options)} current={workTitle} compact />
+          ) : null}
           {input.canCreateDraft && canvas !== 'create' ? (
             <Button
               className="ui-control"
@@ -808,7 +817,8 @@ function StudioWorkbenchVisit({
       </header>
       {showPublishingLimit ? (
         <p className="studio-help mb-3" role="status">
-          {publishingLimit}
+          {selected?.source.permissions.edit ? <>{m.studio_book_draft_effect({}, options)}{' '}</> : null}
+          <span>{publishingLimit}</span>
         </p>
       ) : null}
       <div className="studio-status" aria-live="polite" aria-atomic="true">
@@ -857,7 +867,7 @@ function StudioWorkbenchVisit({
           className="studio-organization-switch studio-stack"
           aria-label={m.studio_book_organize({}, options)}
         >
-          <h2>{m.studio_workspace_switch_heading({}, options)}</h2>
+          <h2>{switchHeading(pendingOrganization)}</h2>
           <p>
             {m.studio_workspace_unsaved({}, options)}: {m.studio_book_organize({}, options)}
           </p>
@@ -892,7 +902,7 @@ function StudioWorkbenchVisit({
           className="studio-navigation-confirm studio-stack"
           aria-label={m.studio_workspace_switch_region({}, options)}
         >
-          <h2>{m.studio_workspace_switch_heading({}, options)}</h2>
+          <h2>{switchHeading(pendingOpen)}</h2>
           <p>{m.studio_workspace_switch_help({}, options)}</p>
           <div className="studio-action-row">
             <Button
@@ -1073,12 +1083,12 @@ function StudioWorkbenchVisit({
         >
           {selected ? (
             <>
-              <div className="studio-document-toolbar">
+              <div className="studio-document-toolbar has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring">
                 <div className="min-w-0 flex-1">
                   <h2
                     ref={editorHeading}
                     tabIndex={-1}
-                    className={historyOpen ? 'studio-toolbar-current' : 'sr-only focus:not-sr-only'}
+                    className={historyOpen ? 'studio-toolbar-current' : 'sr-only'}
                   >
                     {documentTitle}
                   </h2>

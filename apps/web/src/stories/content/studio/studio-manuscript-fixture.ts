@@ -54,9 +54,9 @@ const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptR
 });
 
 export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
-type Scenario = 'empty' | 'placed' | 'saved' | 'endings' | 'release' | 'published' | 'changed-outline';
+type Scenario = 'many' | 'empty' | 'placed' | 'saved' | 'endings' | 'release' | 'published' | 'changed-outline';
 
-/** One original book, one bounded page per list and separate document and outline revisions per visit. */
+/** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
   let headRevisionId = id(72);
@@ -128,6 +128,17 @@ async function manuscriptResponses(scenario: Scenario) {
     });
   }
 
+  if (scenario === 'many') {
+    for (let day = 1; day <= 22; day++) {
+      await save(id(300 + day), {
+        title: `Night ${day} · ${day % 2 ? 'Departure' : 'Return'}`,
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+        body: fromPlainText(`Night ${day}. The lights are on at both ends of the crossing.`, 'blocks'),
+      });
+    }
+  }
+
   const releases = new Map<string, HostedOutlineWindowPage>();
   let publicationId: string | null = null;
   function release(selected: string[]) {
@@ -144,10 +155,10 @@ async function manuscriptResponses(scenario: Scenario) {
   }
   if (scenario === 'release') release([id(74)]);
 
-  function page(views: ManuscriptView[]) {
+  function page(views: ManuscriptView[], nextCursor: string | null = null) {
     return Response.json({
       items: views.map((view) => ({ ...target(view), title: view.title, updatedAt: date })),
-      nextCursor: null,
+      nextCursor,
     });
   }
 
@@ -165,6 +176,14 @@ async function manuscriptResponses(scenario: Scenario) {
       publicationId,
       createdAt: date,
     };
+    if (scenario === 'many' && method === 'GET' && pathname === documents) {
+      const rows = [...versions.values()].map((history) => history[0]!)
+        .filter((row) => row.documentId !== catalogueId)
+        .sort((a, b) => b.revisionId.localeCompare(a.revisionId));
+      const cursor = searchParams.get('cursor');
+      if (cursor === 'remaining') return page(rows.slice(20));
+      return cursor ? missing() : page(rows.slice(0, 20), 'remaining');
+    }
     if (searchParams.has('cursor')) return missing();
     if (method === 'GET' && pathname === inventory)
       return Response.json({ ...binding, items: book ? [book] : [], nextCursor: null });
