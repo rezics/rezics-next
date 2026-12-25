@@ -93,7 +93,11 @@ export function subjectQuestionAnchor(threadId: string) {
   return `subject-question-${threadId}`;
 }
 
-/** Restore the originating Subject reading window and only the current Thread's question row. */
+export function subjectRepliesAnchor(threadId: string) {
+  return `subject-replies-${threadId}`;
+}
+
+/** Only a return to the current Thread can name an exact row in the admitted Subject window. */
 export function subjectPublicationReturn(
   value: unknown,
   subjectIds: readonly string[],
@@ -104,6 +108,8 @@ export function subjectPublicationReturn(
   if (!accepted) return;
   const url = new URL(accepted, 'https://rezics.invalid');
   if (url.hash.startsWith('#subject-question-') && (!threadId || url.hash !== `#${subjectQuestionAnchor(threadId)}`))
+    return;
+  if (url.hash.startsWith('#subject-replies-') && (!threadId || url.hash !== `#${subjectRepliesAnchor(threadId)}`))
     return;
   const [, , area, subjectId] = url.pathname.split('/');
   if (area === 'subjects' && subjectId && subjectIds.includes(subjectId)) return accepted;

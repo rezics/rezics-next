@@ -102,6 +102,9 @@ export const CharacterDiscussion: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: 'What does the fox teach the prince?' })).toBeVisible();
+    const replies = canvas.getByRole('link', { name: m.board_thread_replies({ count: '2' }) });
+    await expect(replies).toHaveAttribute('href', expect.stringMatching(/#thread-posts-heading$/));
+    await expect(canvas.queryByRole('link', { name: m.subject_community_more() })).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.subject_community_discuss() })).toBeNull();
   },
 };

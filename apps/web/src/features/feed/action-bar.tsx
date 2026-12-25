@@ -41,7 +41,10 @@ export type FeedActionBarProps = {
   /** A matching reader is present, but their selection is unknown. */
   viewerReactionUnavailable?: boolean;
   /** Public links read the conversation; detail callbacks open the installed composer. */
-  reply?: { onReply(): void; disabled?: boolean; label?: string } | { href: string; public?: boolean } | undefined;
+  reply?:
+    | { onReply(): void; disabled?: boolean; label?: string }
+    | { href: string; public?: boolean; id?: string }
+    | undefined;
   /** The source has withheld reply, including a guest sign-in invitation. */
   replyUnavailable?: boolean;
   /** Canonical link explicitly admitted for public sharing by the source. */
@@ -321,6 +324,7 @@ function ActionVisit({
       ) : reply && 'href' in reply ? (
         <a
           href={reply.href}
+          id={reply.id}
           aria-label={replyName}
           data-slot={publicReply ? 'community-activity' : 'feed-reply-action'}
           className={linkPill}
@@ -393,8 +397,8 @@ function ActionVisit({
     <div
       data-slot="feed-action-bar"
       className={cn(
-        '@container/feed-actions relative z-10 flex w-full min-w-0 flex-wrap items-center',
-        layout === 'detail' ? 'gap-x-1 gap-y-0.5' : 'gap-x-3 gap-y-2',
+        'relative z-10 flex w-full min-w-0 flex-wrap items-center',
+        layout === 'detail' ? '@container/feed-actions gap-x-1 gap-y-0.5' : 'gap-x-3 gap-y-2',
       )}
     >
       {reaction || unavailableReaction ? (

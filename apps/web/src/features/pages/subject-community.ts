@@ -11,15 +11,11 @@ import {
   type PageRead,
 } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
-import {
-  attachedDocumentPhotoAlts,
-  checkDocument,
-  hasDocumentContent,
-  type DocumentSnapshot,
-} from '@rezics/document';
+import { attachedDocumentPhotoAlts, checkDocument, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import type { Count } from '../count';
 import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
+import { conversationActivity, threadActivity } from '../../threads/activity';
 import type { ReactionKind } from '../../threads/reaction-request';
 import { GLOBAL } from './subject-ratings';
 import { pageContext, type SubjectPageData } from './page-model';
@@ -78,6 +74,18 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   nativeCard?: CommunityNativeCard;
   actions?: CommunityActionAdvice;
 };
+
+/** The current native card owns disclosure. A withheld count must not fall back to historical activity. */
+export function subjectReplyCount(thread: CommunityThread) {
+  if (thread.nativeCard) {
+    const activity = conversationActivity(thread.nativeCard.comments);
+    return activity.state === 'current' ? activity.count : undefined;
+  }
+  const recorded = thread.card?.activity;
+  const value = recorded && threadActivity(recorded).replyCount;
+  return value == null ? undefined : { kind: 'exact' as const, value };
+}
+
 export type CommunityEntryAction = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
 /** Native creation advice is scoped to the current Subject, publication place and kind. */
 export type CommunityEntry =

@@ -1,3 +1,4 @@
+import { conversationActivity } from '../../threads/activity';
 import type { ReadingPage } from '../../threads/thread-page';
 import type { FakeRoute } from '../fake-modules';
 import recordedThread from '../recorded/thread.json';
@@ -8,12 +9,16 @@ export function authoredReadingPage(
   items: ReadingPage['replies']['items'] = [],
   authors: ReadingPage['authors']['items'] = [],
 ): ReadingPage {
+  const card = 'card' in thread ? thread.card : undefined;
+  const activity =
+    card && typeof card === 'object' && 'comments' in card ? conversationActivity(card.comments) : undefined;
   return {
     target: { threadId: thread.id, boardId: thread.boardId, boardSecurityRevision: '1' },
     viewer: { kind: 'anonymous' },
     query: { cursor: null, limit: 20 },
     thread,
-    conversationActivity: { state: 'unavailable', retryable: true },
+    conversationActivity:
+      activity?.state === 'current' ? { ...activity, cohort: 'public' } : { state: 'unavailable', retryable: true },
     documentMedia: { state: 'unavailable', documents: [] },
     replies: { items, next: null },
     authors: { state: 'current', retryable: false, items: authors },

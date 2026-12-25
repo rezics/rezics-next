@@ -29,7 +29,6 @@ import { m } from '../../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { ReviewSummary, useReviewSummary } from '../../about-post';
-import { Byline } from '../../threads/byline';
 import { threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import type { ThreadWatchProps } from '../../threads/thread-watch';
@@ -57,8 +56,7 @@ import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { linkClass, linkColor, type LinkProps } from './shared';
 import { OverviewTitle } from './overview-section';
 import { StreamHeading, useStreamHeadingLevel } from './view-heading';
-import { CommunityCardPresentation } from './subject-community-card-view';
-import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
+import { CommunityByline, CommunityCardPresentation, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
 import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
 import { FollowedReviewFilter, reviewFilterNavigation, useFollowedReviews } from './followed-reviews';
@@ -1139,7 +1137,7 @@ export function SubjectCommunityRegion({
         }
         if (subjectReviews && currentHref && isDomElement(target)) {
           const link = target.closest<HTMLAnchorElement>(
-            'a[data-book-review-return][href], [data-slot="review-summary-post"] a[href]',
+            'a[data-book-review-return][href], a[data-slot="community-activity"][href], [data-slot="review-summary-post"] a[href]',
           );
           if (link) rememberBookReviewReturn(currentHref, link, event.nativeEvent);
         }
@@ -1360,25 +1358,13 @@ export function SubjectCommunityRegion({
                       railPlacement="below"
                       context={
                         <FeedCardHeader menu={menu}>
-                          <div className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal">
-                            {thread.nativeCard ? (
-                              <CommunityNativeByline
-                                author={authors?.[thread.authorId]}
-                                createdAt={thread.publishedAt ?? thread.createdAt}
-                                now={now}
-                                locale={locale}
-                              />
-                            ) : (
-                              <Byline
-                                locale={locale}
-                                author={authors?.[thread.authorId]}
-                                createdAt={thread.publishedAt ?? thread.createdAt}
-                                now={now}
-                                showAuthor
-                                size="sm"
-                              />
-                            )}
-                          </div>
+                          <CommunityByline
+                            author={authors?.[thread.authorId]}
+                            licence={thread.licence}
+                            createdAt={thread.publishedAt ?? thread.createdAt}
+                            now={now}
+                            locale={locale}
+                          />
                         </FeedCardHeader>
                       }
                       preview={
@@ -1437,7 +1423,7 @@ export function SubjectCommunityRegion({
           {literary ? m.subject_book_more_reviews({}, options) : m.work_reviews_more({}, options)}
         </a>
       )}
-      {next && !following.active && !compact && (
+      {next && !following.active && (paged || (empty && !subjectReviews)) && (
         <a
           data-slot="community-next"
           className={actionClass}
