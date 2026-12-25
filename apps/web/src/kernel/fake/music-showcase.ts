@@ -84,6 +84,18 @@ const reissue = item(
   [...contributors(), date('2016-10-14'), ...tags()],
   'The Harbour Ensemble recorded this set in one night. North Quay Records later issued it again on vinyl.',
 );
+const reprise = item(
+  55,
+  'schema:MusicRecording',
+  'Harbour at low tide',
+  [fact('schema:byArtist', id(11)), duration(216), fact('wdt:P361', reissue.id)],
+  'The 2024 vinyl reissue repeats the opening recording at the end of the set.',
+);
+const bridge = item(56, 'schema:MusicRecording', 'Kilometre zero', [
+  fact('schema:byArtist', id(11)),
+  duration(432),
+  fact('wdt:P361', reissue.id),
+]);
 const pressings = ['HQ-12', 'NQ-12-CD', 'NQ-12-LP'].map((number, i) =>
   item(51 + i, 'schema:MusicRelease', 'Soundings', [
     fact('schema:releaseOf', reissue.id),
@@ -92,6 +104,9 @@ const pressings = ['HQ-12', 'NQ-12-CD', 'NQ-12-LP'].map((number, i) =>
     fact('wdt:P437', id(i === 1 ? 20 : 22)),
     fact('schema:recordLabel', id(12)),
     ...contributors(),
+    fact('schema:track', reprise.id, [position(1), snak('wdt:P642', id(57))]),
+    fact('schema:track', bridge.id, [position(2)]),
+    ...(i === 2 ? [fact('schema:track', reprise.id, [position(3), snak('wdt:P642', id(58))])] : []),
   ]),
 );
 const venue = item(
@@ -136,6 +151,10 @@ const items = [
   album,
   reissue,
   ...pressings,
+  reprise,
+  bridge,
+  item(57, 'skos:Concept', 'Opening'),
+  item(58, 'skos:Concept', 'Reprise'),
   sparse,
   ...editions,
   ...recordings,
