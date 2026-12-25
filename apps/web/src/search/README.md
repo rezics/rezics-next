@@ -204,7 +204,9 @@ when the workspace reader changes, and never mount a public fallback for a pendi
 The current admitted page can register a header search preset with its display scope, local Search action and
 the ordinary Search URL parameters. The same contract accepts a text query, nested conditions, exact kinds,
 properties, ranges, languages and sort. Search owns parsing, executing and editing those values. Use the shared
-Avatar for the scope identity. Bound the visible return action to two lines, keep both ends of long names
+Avatar for the scope identity. Keep the scope next to a nonempty query in the phone trigger, reserving
+room for both. Without a current name, show the localized resource kind and a short ID. The exact ID
+stays in the applied predicate and Search options. Bound the visible return action to two lines, keep both ends of long names
 and preserve the full accessible name. Entering a page seeds its draft. A committed result URL, including browser
 Back and Forward, supplies the committed values. Presentation changes preserve the reader's edits.
 

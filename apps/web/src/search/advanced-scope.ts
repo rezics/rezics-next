@@ -141,7 +141,3 @@ export function searchResourceScopeAction(locale: string, scope: SearchResourceS
   const filter = encodeURIComponent(JSON.stringify(searchResourceScopeClause(scope)));
   return `/${encodeURIComponent(locale)}/search?filter=${filter}`;
 }
-
-export function searchResourceScopeName(scope: SearchResourceScope): string {
-  return `${scope.kind === 'realm' ? 'Realm' : 'Collection'} ${scope.id}`;
-}

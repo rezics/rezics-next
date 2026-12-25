@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
-import { searchResourceScopeName } from '../../../search/advanced-scope';
+import { searchResourceScopeName } from '../../../search/header-search/scope-chip';
 import { suggestionResponse } from '../../../search/suggestions';
 import searchRecording from '../../../kernel/recorded/search.json';
 import type { SuggestionResult } from '../../../search/suggestions';

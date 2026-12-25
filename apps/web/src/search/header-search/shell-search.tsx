@@ -3,7 +3,8 @@ import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { getLocale } from '../../paraglide/runtime.js';
 import { searchFormFields, searchLoaderDeps } from '../search-params';
-import { searchResourceScopeAction, searchResourceScopeName } from '../advanced-scope';
+import { searchResourceScopeAction } from '../advanced-scope';
+import { searchResourceScopeName } from './scope-chip';
 import { m } from '../../paraglide/messages.js';
 import { parseSearch } from '../../router-search';
 import { useSession } from '../../session/query';
@@ -73,7 +74,7 @@ export function ShellSearch({
     ? {
         kind,
         id: resource.id,
-        name: remembered?.name ?? searchResourceScopeName(resource),
+        name: remembered?.name.trim() || searchResourceScopeName(resource),
         ...(remembered?.image ? { image: remembered.image } : {}),
         searchAction: searchResourceScopeAction(getLocale(), resource),
       }

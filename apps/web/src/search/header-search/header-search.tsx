@@ -400,11 +400,11 @@ export function HeaderSearchView({
   const count = new Intl.NumberFormat(locale).format(region?.activeCount ?? 0);
   const subjects =
     suggestions === 'ready' ? (result?.subjects ?? []).slice(0, HEADER_SUGGESTION_LIMIT - pages.length) : [];
-  const triggerLabel =
-    query ||
-    (scope
-      ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
-      : m.header_search_global({}, messageOptions));
+  const triggerLabel = scope
+    ? query
+      ? `${scope.name} · ${query}`
+      : m.header_search_in_scope({ scope: scope.name }, messageOptions)
+    : query || m.header_search_global({}, messageOptions);
   const shortcutLabel = 'Ctrl/⌘ K';
   const submit = !editorOpen && expanded && (
     <Button
@@ -521,7 +521,16 @@ export function HeaderSearchView({
         )}
       >
         <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
-        {!iconTrigger && <span className="truncate">{triggerLabel}</span>}
+        {!iconTrigger &&
+          (scope && query ? (
+            <span className="flex min-w-0 flex-1 items-center">
+              <bdi className="max-w-[60%] truncate font-medium text-foreground">{scope.name}</bdi>
+              <span className="shrink-0 whitespace-pre"> · </span>
+              <bdi className="min-w-0 truncate">{query}</bdi>
+            </span>
+          ) : (
+            <span className="truncate">{triggerLabel}</span>
+          ))}
         {!iconTrigger && keyboardShortcut && (
           <Kbd
             aria-hidden="true"
