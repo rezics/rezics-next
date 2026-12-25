@@ -9,7 +9,7 @@ import { PasswordChange } from './login-password';
 import { origin } from './site-origin';
 import { SiteTrash } from './site-trash';
 import { matchesLogin, logins, trashedLogins, type Login } from './site-logins';
-import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
+import { blocked, exceptionsUnavailable, revoked, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
 import { group, itemAudience, writable } from './model';
 import { ProfileIdentity } from './vault-profile';
@@ -358,7 +358,7 @@ function Choose({
         />
       )}
       {!state.delegation && state.siteExceptions !== null && (
-        <SiteControl site={site} denied={denied} active={active} />
+        <SiteControl site={site} variant="ghost" denied={denied} active={active} />
       )}
       <Button variant="ghost" disabled={busy} onClick={dismiss}>
         Dismiss
@@ -437,14 +437,24 @@ export function useSiteRequest(): SiteRequest {
   const target = useSyncExternalStore(subscribe, () => request);
   async function confirm(selected: Login, purpose: Purpose = 'login', replaced?: string) {
     if (typeof target !== 'object' || request !== target || document.hidden) return;
+    const policy = client.snapshot();
+    function permitted(page: Target, allowed: boolean) {
+      if (request !== page) return false;
+      if (!allowed || revoked(policy, client.snapshot(), page.origin)) {
+        publish('Vault or site access changed. Nothing was sent. Open Vault from the website again to review logins.');
+        return false;
+      }
+      return true;
+    }
     try {
+      // Reconcile dormant managers before opening a secret, then recheck
+      // after the entry and tab reads immediately before disclosure.
+      if (!permitted(target, await client.siteAllowed(target.origin))) return;
       const [entry] = await client.entries(selected.vaultId, [selected.revision]);
       const tab = await chrome.tabs.get(target.tabId);
-      const allowed = await client.siteAllowed(target.origin);
-      if (request !== target) return;
+      if (!permitted(target, await client.siteAllowed(target.origin))) return;
       const current = logins(client.snapshot(), target.origin).find((login) => login.id === selected.id);
       if (
-        !allowed ||
         !current ||
         current.username !== selected.username ||
         !matchesLogin(entry, current, target.origin) ||
@@ -519,14 +529,20 @@ export function SiteLogins({
     updated?: { id: string; open?: boolean };
   }>();
   const draft = editor?.draft;
-  const source = draft?.site?.origin ?? editor?.password?.site ?? (editor?.key === key ? site : undefined);
-  // A later Allow starts with ordinary login choices. Never revive an editor,
-  // generated sign-up or retry after this origin became blocked.
-  useEffect(() => {
-    if (source && blocked(state, source) && editor && !editor.revoked && !editor.receipt) {
-      setEditor(editor.draft || editor.password ? { key: editor.key, revoked: true } : undefined);
+  const source = draft?.site?.origin ?? editor?.password?.site ?? site;
+  const { siteBlock, siteExceptions } = state;
+  const [policy, remember] = useState({ siteBlock, siteExceptions });
+  const [reset, restart] = useState(0);
+  // Drop the chooser, including any in-flight selection, before rendering
+  // another allowed snapshot. A draft can outlive its original page request.
+  if (policy.siteBlock?.id !== siteBlock?.id || policy.siteExceptions !== siteExceptions) {
+    remember({ siteBlock, siteExceptions });
+    if (source && revoked(policy, state, source)) {
+      restart(reset + 1);
+      if (!editor?.revoked && !editor?.receipt)
+        setEditor(editor?.draft || editor?.password ? { key: editor.key, revoked: true } : undefined);
     }
-  }, [editor, source, state]);
+  }
   const edit = (draft: Draft) => setEditor({ key, draft });
   if (state.locked || !state.profileId) return null;
   async function update(login: Login, signal: AbortSignal) {
@@ -539,6 +555,7 @@ export function SiteLogins({
     if (
       document.hidden ||
       document.documentElement.hasAttribute('data-vault-covered') ||
+      revoked(state, latest, site) ||
       latest.profileId !== state.profileId ||
       !logins(latest, site).some((candidate) => candidate.id === login.id && !candidate.readOnly) ||
       !active() ||
@@ -559,10 +576,10 @@ export function SiteLogins({
     return (
       <Prompt
         title="Site access changed"
-        description="Vault closed this edit. Review blocked sites in Settings before trying again."
+        description="Vault closed the site review and discarded any unsaved changes. Check Logins for saved changes before trying again."
         close={close}
       >
-        <Button onClick={close}>Close</Button>
+        <Button onClick={close}>Back to Vault</Button>
       </Prompt>
     );
   }
@@ -715,7 +732,7 @@ export function SiteLogins({
       password={(password) => setEditor({ key, password })}
       update={update}
       active={active}
-      key={key}
+      key={JSON.stringify([key, reset])}
       site={site}
       dismiss={dismiss}
       confirm={confirm}

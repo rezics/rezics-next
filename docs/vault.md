@@ -79,9 +79,19 @@ Browser Logins and Settings share the installation’s encrypted site exceptions
 single current Login with an explicit HTTPS origin can offer an exception change from
 its details. This is a profile preference across all matching accounts, independent of
 write access to an item. Exclude delegation. Show the origin and local profile for review.
-A matching active website request owns its own controls. Blocking drops pending site edits
-and sign-up shortcuts. Allowing restores ordinary review only. Keep manual item access
-available even if the exception list cannot be read.
+A matching active website request owns its own controls. Confirm both blocking and
+allowing in the site panel, login details and Settings. Blocking drops pending site edits,
+reviews and saved-login shortcuts. Allowing restores ordinary review only. Keep manual
+item access available even if the exception list cannot be read.
+
+A dormant manager can miss both a block and its removal. Each block stores a fresh
+random ID and the preceding block ID in the same local manifest as the sealed list.
+Allowing removes the origin and leaves those two opaque IDs unchanged. Keep them
+out of sync and portable backups. Preserve an unrelated site's review only when the
+new snapshot accounts for a single intervening block on a different origin. If the
+change is ambiguous, clear the site review and unsaved site draft. Never discard a
+manual edit for this reason. Recheck durable access before opening a selected login
+for filling and again immediately before sending it to the original document.
 
 The destination chooser serves both site requests and manual creation. Check the current profile,
 access epoch, write rights and readers before opening the editor. Site requests additionally

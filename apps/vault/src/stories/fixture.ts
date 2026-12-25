@@ -721,7 +721,8 @@ export function previewClient(scenario: Scenario): Client {
       const sites = new Set(state.siteExceptions ?? []);
       if (blocked) sites.add(site);
       else sites.delete(site);
-      publish({ siteExceptions: [...sites].sort() });
+      const siteBlock = blocked ? { id: crypto.randomUUID(), previous: state.siteBlock?.id } : state.siteBlock;
+      publish({ siteExceptions: [...sites].sort(), siteBlock });
     },
     async save(key, edits) {
       if (edits.some((edit) => edit.attachment)) return unavailable();

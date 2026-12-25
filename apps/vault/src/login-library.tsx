@@ -401,7 +401,6 @@ export function LoginLibrary({
                     key={accountRow.id}
                     site={site}
                     denied={denied}
-                    reviewAllow
                     active={() => {
                       const latest = client.snapshot();
                       const source = latest.vaults.find((v) => v.directory.id === view.directory.id);

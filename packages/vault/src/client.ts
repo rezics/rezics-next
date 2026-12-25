@@ -100,6 +100,7 @@ export type State = {
   device: string;
   vaults: View[];
   siteExceptions?: readonly string[] | null;
+  siteBlock?: { id: string; previous?: string };
   server?: string;
   signedIn: boolean;
   setupAccount?: string;

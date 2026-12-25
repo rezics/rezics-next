@@ -14,6 +14,20 @@ export function blocked(state: State, site: string) {
   return state.siteExceptions === null || !!state.siteExceptions?.includes(site);
 }
 
+type SitePolicy = Pick<State, 'siteBlock' | 'siteExceptions'>;
+
+// A dormant manager can observe block and allow together. Only a single
+// identifiable new block on another origin can preserve an open review.
+export function revoked(previous: SitePolicy, next: State, site: string) {
+  if (blocked(next, site)) return true;
+  if (previous.siteBlock?.id === next.siteBlock?.id) return false;
+  return (
+    !next.siteBlock ||
+    next.siteBlock.previous !== previous.siteBlock?.id ||
+    !next.siteExceptions?.some((origin) => !previous.siteExceptions?.includes(origin))
+  );
+}
+
 function SiteReview({
   allow = false,
   site,
@@ -63,12 +77,14 @@ export function SiteControl({
   site,
   denied,
   active,
-  reviewAllow = false,
+  variant = 'outline',
+  allowed,
 }: {
   site: string;
   denied: boolean;
   active: () => boolean;
-  reviewAllow?: boolean;
+  variant?: 'outline' | 'ghost';
+  allowed?: () => void;
 }) {
   const client = useClient();
   const control = useRef<HTMLButtonElement>(null);
@@ -94,18 +110,19 @@ export function SiteControl({
       await client.setSiteException(site, !denied);
       setReview(undefined);
       restore.current = true;
+      if (denied) allowed?.();
     });
   }
   return (
     <>
       <Button
         ref={control}
-        variant={denied || reviewAllow ? 'outline' : 'ghost'}
+        variant={denied ? 'outline' : variant}
+        aria-label={allowed ? `Allow logins for ${site}` : undefined}
         disabled={pending}
         onClick={() => {
           clearError();
-          if (denied && !reviewAllow) change();
-          else setReview(denied);
+          setReview(denied);
         }}
       >
         {denied ? 'Allow logins' : 'Block site'}
@@ -278,21 +295,16 @@ export function SiteExceptions({ state }: { state: State }) {
         {list.slice(matches).map((site) => (
           <div key={site} className="flex flex-wrap items-center justify-between gap-2">
             <bdi className="break-all">{site}</bdi>
-            <Button
-              variant="outline"
-              aria-label={`Allow logins for ${site}`}
-              disabled={pending}
-              onClick={() =>
-                run(async () => {
-                  await client.setSiteException(site, false);
-                  setAllowed(site);
-                  setAdded('');
-                  details.current?.querySelector('summary')?.focus();
-                })
-              }
-            >
-              Allow logins
-            </Button>
+            <SiteControl
+              site={site}
+              denied
+              active={() => client.snapshot().profileId === state.profileId}
+              allowed={() => {
+                setAllowed(site);
+                setAdded('');
+                details.current?.querySelector('summary')?.focus();
+              }}
+            />
           </div>
         ))}
         {list.controls(matches.length)}
