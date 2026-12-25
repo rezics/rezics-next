@@ -36,7 +36,7 @@ export type RelationScenario =
 
 function exactDescriptor(release: Release, typeId: string, digest: string): RelationTypeDescriptor {
   const definition = release.types[typeId]!;
-  const ids = new Set(definition.properties);
+  const ids = new Set([...definition.properties, 'schema:citation', 'rezics:chapterLocator']);
   for (const id of definition.properties)
     for (const qualifier of release.properties[id]?.qualifiers ?? []) ids.add(qualifier);
   return {

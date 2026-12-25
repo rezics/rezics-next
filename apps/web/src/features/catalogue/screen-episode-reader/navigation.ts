@@ -122,11 +122,14 @@ export function screenEpisodeSubjectHref(
   const target = new URL(href, 'https://rezics.invalid');
   const search = new URLSearchParams();
   if (realm && uuid.test(realm)) search.set('realm', realm);
+  const context = source.get('context');
+  if (context && uuid.test(context)) search.set('context', context);
   if (pathIsSubjectOverview(origin.pathname, locale)) {
-    // A subject return remains one hop. Carry every supported local context field and
-    // the current native window, while the incoming via stays local to the current page.
+    // Retain one admitted series membership across a season reload or a fresh tab.
+    // Other upstream visits remain local to the current page.
     const parent = new URLSearchParams(origin.searchStr);
-    parent.delete('via');
+    const upstream = screenEpisodeReturn(origin.searchStr, locale, hrefs.visitReturn);
+    if (!upstream || new URL(upstream.href, 'https://rezics.invalid').searchParams.has('via')) parent.delete('via');
     parent.delete(SCREEN_EPISODE_SELECTION);
     const current = hrefs.visitReturn(queryAddress(origin.pathname, parent, ''), locale);
     const returnUrl = current ? new URL(current, 'https://rezics.invalid') : undefined;

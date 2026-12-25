@@ -1,4 +1,7 @@
-import { serializeDocument } from '@rezics/document';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { stepAt } from '../subject/step-locator';
+import { browserPublicOrigin } from '../shell/origin';
+import { normalizeDocument, withDocumentIds, documentVersion, serializeDocument } from '@rezics/document';
 import { Cover } from '@rezics/ui/cover';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -87,7 +90,13 @@ type NewThreadCompositionProps = {
 export function NewThreadComposition(props: NewThreadCompositionProps) {
   const subjectRoot = props.publication.subjectId;
   const destination = JSON.stringify(props.publication);
-  const context = threadCreationEditorKey(destination, props.presetSubject, subjectRoot, props.meeting?.id);
+  const context = threadCreationEditorKey(
+    destination,
+    props.presetSubject,
+    subjectRoot,
+    props.meeting?.id,
+    stepAt(props.returnTo),
+  );
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
     // Search navigation can reuse loader data. A replacement must never borrow the retired intent's key.
@@ -252,6 +261,43 @@ function NewThreadEditor({
       .forEach((meta) => meta.setAttribute('content', title));
   }, [bound, origin.label]);
 
+  const subjectTitle = origin.presetSubjectTitle ?? m.subject_value_unlabelled();
+  const subject =
+    bound && origin.subjectRoot ? subjectHref({ id: origin.subjectRoot, label: subjectTitle }, getLocale()) : null;
+  const subjectReturn =
+    subject && origin.subjectRoot
+      ? subjectPublicationReturn(origin.returnTo, [origin.subjectRoot], getLocale())
+      : undefined;
+  const subjectAddress = subject?.href;
+  const initialStep = useMemo(() => {
+    const step = stepAt(subjectReturn);
+    if (!subjectAddress || !subjectReturn || review || question || !step || typeof window === 'undefined') return;
+    const url = new URL(subjectAddress, browserPublicOrigin());
+    if ((new URL(subjectReturn, url).searchParams.get('realm') ?? PAGE_GLOBAL_CONTEXT) !== placeId) return;
+    if (placeId !== PAGE_GLOBAL_CONTEXT) url.searchParams.set('realm', placeId);
+    url.hash = step;
+    // A step discussion carries an ordinary, editable citation. Keep the source text out of the address.
+    return normalizeDocument({
+      version: documentVersion,
+      profile: 'blocks',
+      doc: withDocumentIds({
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: m.recipe_step_reference({ title: subjectTitle }),
+                marks: [{ type: 'link', attrs: { href: url.href } }],
+              },
+            ],
+          },
+          { type: 'paragraph' },
+        ],
+      }),
+    });
+  }, [subjectAddress, subjectReturn, review, question, placeId, subjectTitle]);
   if (!initiallyAdmitted || (!bound && !lifetime.retainsDraft()))
     return <p role="status">{m.thread_authoring_session_changed()}</p>;
 
@@ -283,13 +329,6 @@ function NewThreadEditor({
       isCurrent={destinationIsCurrent}
     />
   ) : null;
-  const subjectTitle = origin.presetSubjectTitle ?? m.subject_value_unlabelled();
-  const subject =
-    bound && origin.subjectRoot ? subjectHref({ id: origin.subjectRoot, label: subjectTitle }, getLocale()) : null;
-  const subjectReturn =
-    subject && origin.subjectRoot
-      ? subjectPublicationReturn(origin.returnTo, [origin.subjectRoot], getLocale())
-      : undefined;
   const realmReturn = realm && origin.returnTo === `/${getLocale()}/realms/${realm.realmId}` ? realm : null;
   const delivery = accountDraft
     ? m.thread_new_private_save()
@@ -532,6 +571,7 @@ function NewThreadEditor({
                 <SlowModePortProvider port={slowModePort}>
                   <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                     initialKey={origin.idempotencyKey}
+                    {...(initialStep ? { initialBody: initialStep } : {})}
                     titleRequired
                     renderTitleSuggestions={
                       !review && editable && admitted

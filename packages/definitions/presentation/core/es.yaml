@@ -22,7 +22,7 @@ properties:
   rezics:editorialNote: 'Nota editorial'
   schema:citation: 'Obra citada'
   schema:pagination: 'Páginas'
-  rezics:chapterLocator: 'Capítulo o sección'
+  rezics:chapterLocator: "Ubicación de la fuente"
   rezics:timecode: 'Código de tiempo'
   wdt:P813: 'Fecha de consulta'
   wdt:P1065: 'URL de archivo'
@@ -57,7 +57,7 @@ properties:
   schema:birthDate: 'fecha de nacimiento'
   schema:deathDate: 'fecha de fallecimiento'
   schema:author: 'autor'
-  schema:position: 'orden dentro de la serie'
+  schema:position: posición
   schema:datePublished: 'fecha de publicación'
   schema:version: 'versión'
   schema:dateModified: 'última actualización'
@@ -204,7 +204,7 @@ propertyDescriptions:
   rezics:storyArc: 'Un arco narrativo de esta obra; los calificadores indican orden y números del primer y último episodio o capítulo.'
   rezics:firstPart: 'El número del primer episodio o capítulo del arco según la numeración de la obra.'
   rezics:lastPart: 'El número del último episodio o capítulo del arco según la numeración de la obra.'
-  wdt:P518: 'El arco narrativo al que se aplica esta aparición o crédito concreto.'
+  wdt:P518: "Parte o edición a la que se aplica esta afirmación."
   schema:url: 'Una URL que identifica este sujeto.'
   schema:name: 'Un título o nombre de la fuente como texto con idioma, propuesto en una declaración; no pasa a ser la etiqueta visible automáticamente.'
   schema:sameAs: 'La URI canónica de esta misma entidad en otro conjunto de datos; una página relacionada no es una coincidencia exacta.'

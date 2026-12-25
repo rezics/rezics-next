@@ -7,6 +7,8 @@ import {
   type ScopedTargetSearch,
 } from './credit-fields';
 import { currentPosition, replacePosition } from './work-parts-ordering';
+import { workLinkProperty } from './work-lists';
+import { workRoles } from './work-roles';
 import { partAction } from './catalogue-part-editor';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
@@ -83,7 +85,7 @@ const relationSurface = [
 
 type Snak = RelationDraft['qualifiers'][number];
 const sourceSpoiler = (relation: string, qualifier: RelationQualifier) =>
-  (relation === 'schema:citation' || relation === 'rezics:furtherReading') &&
+  (relation === 'schema:citation' || relation === 'rezics:furtherReading' || workLinkProperty(relation)) &&
   qualifier.id === 'rezics:spoilerLevel' &&
   qualifier.datatype === 'quantity';
 type CompositionCloseDecision = { active: () => boolean; close: () => void };
@@ -147,6 +149,7 @@ function RelationEditorLive({
   autoOpen = false,
   openCreator,
   initialProperty,
+  initialLocator,
   initialSlot,
   initialTarget,
   resolveTarget,
@@ -177,6 +180,7 @@ function RelationEditorLive({
   openCreator?: (href: string) => void;
   /** Preselects one admitted field after the current subject read arrives. */
   initialProperty?: string | undefined;
+  initialLocator?: string | undefined;
   initialSlot?: RelationSlot | undefined;
   /** Selects an already created target once the admitted field is current; proposing stays explicit. */
   initialTarget?: { id: string; title: string; types: readonly string[] } | undefined;
@@ -204,7 +208,20 @@ function RelationEditorLive({
   const formId = useId();
   const [read, setRead] = useState(initial);
   const [draft, setDraft] = useState<RelationDraft>(() =>
-    structuredClone(composition?.statement ?? blankDraft(initialProperty ?? '')),
+    initialLocator &&
+    initialProperty &&
+    ['rezics:recipeStep', 'rezics:relatedRecipe', 'schema:citation'].includes(initialProperty) &&
+    !composition
+      ? {
+          ...blankDraft(initialProperty),
+          qualifiers: [
+            {
+              property: { id: 'rezics:chapterLocator', data_type: 'string' },
+              value: { type: 'value', content: initialLocator },
+            },
+          ],
+        }
+      : structuredClone(composition?.statement ?? blankDraft(initialProperty ?? '')),
   );
   const initialProposal = useRef(JSON.stringify([composition?.statement ?? blankDraft(initialProperty ?? ''), '']));
   const [slot, setSlot] = useState<RelationSlot | undefined>(composition?.slot ?? initialSlot);
@@ -534,7 +551,17 @@ function RelationEditorLive({
           (part.value.type !== 'value' || !purchaseDestination(part.value.content)),
       ));
   const qualifierAvailable = (definition: RelationQualifier) =>
+    (!partHeading ||
+      ![
+        field?.slotKey,
+        'rezics:musicUse',
+        'rezics:workUse',
+        'rezics:galleryVideoPurpose',
+        'rezics:versionConstraint',
+      ].includes(definition.id) ||
+      !draft.qualifiers.some((q) => q.property.id === definition.id)) &&
     (['string', 'external-id', 'url', 'wikibase-item'].includes(definition.datatype) ||
+      (!!partHeading && definition.id === 'rezics:galleryCaption' && definition.datatype === 'monolingualtext') ||
       (sourceSpoiler(draft.property.id, definition) &&
         !draft.qualifiers.some((part) => part.property.id === definition.id))) &&
     !(directPosition && definition.id === 'schema:position') &&
@@ -609,13 +636,17 @@ function RelationEditorLive({
   // A typed URL is still outside the proposal until the contributor explicitly adds it.
   const partSource =
     partHeading &&
-    current?.descriptor?.properties['schema:citation']?.datatype === 'wikibase-item' &&
+    current?.descriptor?.properties['schema:citation']?.targets?.some(
+      (base) => base === current.descriptor?.typeId || current.descriptor?.definition.bases.includes(base),
+    ) &&
     current.descriptor.properties['rezics:chapterLocator']?.datatype === 'string'
       ? field?.id === 'rezics:chapter'
         ? m.subject_contents({}, options)
         : field?.id === 'schema:track'
           ? m.music_release_occurrences({}, options)
-          : m.subject_credits({}, options)
+          : field?.id === 'schema:recordingOf'
+            ? m.subject_credits({}, options)
+            : field?.label
       : undefined;
   const ownSource = partSource
     ? draft.references.find(
@@ -626,7 +657,7 @@ function RelationEditorLive({
           parts[0].value.content === id &&
           parts[1]?.property.id === 'rezics:chapterLocator' &&
           parts[1].value.type === 'value' &&
-          parts[1].value.content === partSource,
+          typeof parts[1].value.content === 'string',
       )
     : undefined;
   const pendingCitation = !!(consentField || partHeading) && !!citation.trim();
@@ -838,7 +869,9 @@ function RelationEditorLive({
       property: { id: qualifierDefinition.id, data_type: qualifierDefinition.datatype },
       value: sourceSpoiler(field.id, qualifierDefinition)
         ? { type: 'value', content: { amount: '+2', unit: '1' } }
-        : { type: 'value', content: '' },
+        : qualifierDefinition.datatype === 'monolingualtext'
+          ? { type: 'value', content: { language: locale, text: '' } }
+          : { type: 'value', content: '' },
     };
     edit({ ...draft, qualifiers: [...draft.qualifiers, snak] });
     setQualifierChoice(undefined);
@@ -2175,8 +2208,23 @@ function RelationEditorLive({
                           })}
                           <details hidden={!field.qualifiers.length} open={!artist && !partHeading}>
                             <summary className={artist || partHeading ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
-                              {m.relation_credit_details({}, options)}
+                              {partHeading
+                                ? m.relation_add_qualifier({}, options)
+                                : m.relation_credit_details({}, options)}
                             </summary>
+                            {field.slotKey === 'wdt:P642' && (
+                              <p className="text-sm text-muted-foreground">
+                                {m.work_parts_placement({}, options)}{' '}
+                                <a
+                                  href={`/${locale}/catalogue/concept`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-destination underline"
+                                >
+                                  {m.concept_create_title({}, options)} · {m.catalogue_context_new_tab({}, options)}
+                                </a>
+                              </p>
+                            )}
                             <Field>
                               <FieldLabel htmlFor={`${formId}-add-qualifier`}>
                                 {m.relation_qualifier({}, options)}
@@ -2259,10 +2307,39 @@ function RelationEditorLive({
                                 ? m.catalogue_part_cite_contents({}, options)
                                 : field.id === 'schema:track'
                                   ? m.catalogue_part_cite_tracks({}, options)
-                                  : m.catalogue_part_cite_credits({}, options)}
+                                  : field.id === 'schema:recordingOf'
+                                    ? m.catalogue_part_cite_credits({}, options)
+                                    : m.work_parts_cite({}, options)}
                             </FieldLabel>
                           </Field>
                         )}
+                        {ownSource &&
+                          ownSource.parts[1]?.value.type === 'value' &&
+                          typeof ownSource.parts[1].value.content === 'string' && (
+                            <Field>
+                              <FieldLabel htmlFor={formId + '-locator'}>{m.work_parts_locator({}, options)}</FieldLabel>
+                              <Input
+                                id={formId + '-locator'}
+                                value={ownSource.parts[1].value.content}
+                                onChange={(event) => {
+                                  const content = event.target.value;
+                                  edit({
+                                    ...draft,
+                                    references: draft.references.map((reference) =>
+                                      reference === ownSource
+                                        ? {
+                                            ...reference,
+                                            parts: reference.parts.map((snak, index) =>
+                                              index === 1 ? { ...snak, value: { type: 'value', content } } : snak,
+                                            ),
+                                          }
+                                        : reference,
+                                    ),
+                                  });
+                                }}
+                              />
+                            </Field>
+                          )}
                         {draft.references.some((ref) => ref !== ownSource) && (
                           <div className="space-y-2">
                             <p className="text-sm font-medium">{m.candidate_source({}, options)}</p>
@@ -2844,6 +2921,58 @@ function QualifierInput({
             </SelectGroup>
           </SelectContent>
         </Select>
+      </Field>
+    );
+  }
+  const choices = definition && locale ? workRoles(definition.id, locale) : undefined;
+  if (choices)
+    return (
+      <Field>
+        <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
+        <Select
+          items={choices}
+          disabled={disabled}
+          value={typeof value === 'string' && value ? value : null}
+          onValueChange={(next) => {
+            if (next && choices.some((c) => c.value === next)) onChange({ type: 'value', content: next });
+          }}
+        >
+          <SelectTrigger id={controlId}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {choices.map((c) => (
+                <SelectItem key={c.value} value={c.value}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+    );
+  if (
+    definition?.datatype === 'monolingualtext' &&
+    typeof value === 'object' &&
+    value &&
+    'language' in value &&
+    'text' in value &&
+    typeof value.text === 'string'
+  ) {
+    return (
+      <Field>
+        <FieldLabel htmlFor={controlId}>
+          {label} · {String(value.language)}
+        </FieldLabel>
+        <Input
+          id={controlId}
+          disabled={disabled}
+          value={value.text}
+          onChange={(event) =>
+            onChange({ type: 'value', content: { language: String(value.language), text: event.target.value } })
+          }
+        />
       </Field>
     );
   }

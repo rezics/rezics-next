@@ -115,16 +115,18 @@ test('anonymous application, history and exact release visits read the normal na
 
   const overview = await readPage(app.href);
   expect(overview).toContain('data-slot="software-application-facts"');
-  expect(overview).toContain(`href="${current.href}"`);
+  expect(overview).toContain(`href="${current.href}?via=${encodeURIComponent(app.href + '#subject-heading')}"`);
   expect(overview).toContain(`href="${app.href}/releases"`);
   expect(overview).toContain(`href="${source}/license"`);
   expect(overview).toContain('Apache-2.0');
   const history = await readPage(`${app.href}/releases`);
-  for (const release of [old, current, archived]) expect(history).toContain(`href="${release.href}"`);
+  const historyReturn = encodeURIComponent(app.href + '/releases?node=software-releases#software-releases');
+  for (const release of [old, current, archived])
+    expect(history).toContain(`href="${release.href}?via=${historyReturn}"`);
 
   const older = await readPage(old.href);
   expect(older).toContain('data-slot="software-release-facts"');
-  expect(older).toContain(`href="${app.href}"`);
+  expect(older).toContain(`href="${app.href}?via=${encodeURIComponent(old.href + '#subject-heading')}"`);
   expect(older).toContain('1.13-willow');
   expect(older).toContain('MIT');
   expect(older).toContain(`href="${source}/willow/license"`);
@@ -135,15 +137,16 @@ test('anonymous application, history and exact release visits read the normal na
   expect(newer).toContain('MPL-2.0');
   expect(newer).toContain(`href="${source}/fen/license"`);
   const sparse = await readPage(archived.href);
-  expect(sparse).toContain(`href="${app.href}"`);
+  expect(sparse).toContain(`href="${app.href}?via=${encodeURIComponent(archived.href + '#subject-heading')}"`);
   expect(sparse).not.toContain('Apache-2.0');
   expect(sparse).not.toContain('/willow/license');
 }, 120_000);
 
-test('the server-rendered Gallery includes the admitted trailer caption, credit and watch link', async () => {
+test('Gallery links to the identified trailer whose own page offers playback', async () => {
   const watch = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
+  const film = await create('rezics:VideoWork', 'The Observatory trailer', [cited('rezics:watchUrl', watch, '/film')]);
   const trailer = {
-    ...cited('rezics:galleryVideo', watch, '/observatory/trailer'),
+    ...cited('rezics:galleryVideo', film.id, '/observatory/trailer'),
     qualifiers: [
       value('rezics:galleryVideoPurpose', 'trailer'),
       value('rezics:galleryCredit', 'Observatory Demo Team'),
@@ -157,7 +160,7 @@ test('the server-rendered Gallery includes the admitted trailer caption, credit 
   const read = await json<SubjectRead>(await stack.kernel(`/v1/subjects/${game.id}`), 200);
   expect(read.subject.statements['rezics:galleryVideo']).toMatchObject([
     {
-      value: { type: 'value', content: watch },
+      value: { type: 'value', content: film.id },
       qualifiers: expect.arrayContaining([
         {
           property: expect.objectContaining({ id: 'rezics:galleryVideoPurpose' }),
@@ -172,7 +175,9 @@ test('the server-rendered Gallery includes the admitted trailer caption, credit 
   expect(gallery).toContain('data-slot="gallery"');
   expect(gallery).toContain('Observatory Signal trailer');
   expect(gallery).toContain('Observatory Demo Team');
-  expect(gallery).toContain(`href="${watch}"`);
+  expect(gallery).toContain(film.href + '?via=');
+  expect(gallery).not.toContain(watch);
+  expect(await readPage(film.href)).toContain(`href="${watch}"`);
 }, 120_000);
 
 test('the work requirements tab opens the exact release requirements and retains their citation', async () => {

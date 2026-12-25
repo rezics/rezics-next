@@ -17,7 +17,11 @@ import {
   type WorkPartsRead,
   type PartRow,
 } from '../../features/catalogue/work-parts';
-import { seriesEpisodeEntry } from '../../features/catalogue/screen-episode-membership';
+import {
+  seriesEpisodeEntry,
+  episodeMembershipAdmission,
+  seasonType,
+} from '../../features/catalogue/screen-episode-membership';
 import type { WorkPartsTransport } from '../../features/catalogue/work-parts-page';
 import recording from '../recorded/subject.json';
 import type { FakeRoute } from '../fake-modules';
@@ -192,6 +196,7 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
       caughtUp: scenario !== 'pending',
       session: 'parts-session',
       episodeCreate: seriesEpisodeEntry(release, anchor.subject.type),
+      seasonCreate: episodeMembershipAdmission(release, anchor.subject.type, seasonType).seriesAdmitted,
     };
   }
   const json = (body: unknown, status = 200) =>

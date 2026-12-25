@@ -1,4 +1,36 @@
-import type { MusicLocationAddress, MusicLocationRead } from '../model';
+import { subjectVisitReturn } from '../../../pages/subject-visit-navigation';
+import { musicReleaseRoute } from '../../music-release-reader/navigation';
+import type { MusicLocationAddress, MusicLocationRead, MusicLocationSnapshot } from '../model';
+
+/** A public return restores only a window of the same currently admitted Subject. Never restore native sessions. */
+export function musicLocationReturn(
+  href: string | undefined,
+  snapshot: MusicLocationSnapshot,
+  locale: string,
+  realm?: string,
+) {
+  const accepted = subjectVisitReturn(href, locale);
+  if (!accepted) return;
+  const url = new URL(accepted, 'https://rezics.invalid');
+  const segments = url.pathname.split('/');
+  if (
+    segments.length !== 5 ||
+    segments[2] !== 'subjects' ||
+    segments[3] !== snapshot.id ||
+    (url.searchParams.get('realm') ?? undefined) !== realm ||
+    url.searchParams.get('context') !== snapshot.context
+  )
+    return;
+  const { address, focus } = musicReleaseRoute(url.search, { id: snapshot.id, context: snapshot.context });
+  if (
+    !address.stream ||
+    !focus ||
+    address.expectedRevision !== snapshot.revision ||
+    address.expectedDigest !== snapshot.release
+  )
+    return;
+  return { stream: address.stream, cursor: address.cursor, occurrence: focus.holder + ':' + focus.statementId };
+}
 
 type Ready = Extract<MusicLocationRead, { ok: true }>;
 export type NavigationIntent = 'open' | 'stream' | 'more' | 'previous' | 'start';

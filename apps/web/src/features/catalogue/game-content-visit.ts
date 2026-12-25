@@ -1,0 +1,52 @@
+/** Public statement and target identity on one native page. */
+export type GameSlot = { holder: string; statement: string; cursor?: string };
+export type GameItemAddress = GameSlot & {
+  group: 'edition' | 'bundle' | 'addon' | 'release';
+  included?: GameSlot;
+};
+const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+const slot = '(' + uuid + ')-(' + uuid + ')(?:~([^?]+))?';
+const item = new RegExp('^#game-item-(edition|bundle|addon|release)-' + slot + '(?:[?]included=' + slot + ')?$');
+
+function point({ holder, statement, cursor }: GameSlot) {
+  return holder + '-' + statement + (cursor ? '~' + encodeURIComponent(cursor) : '');
+}
+export function gameItemFragment(address: GameItemAddress) {
+  return (
+    '#game-item-' +
+    address.group +
+    '-' +
+    point(address) +
+    (address.included ? '?included=' + point(address.included) : '')
+  );
+}
+function parseSlot(match: RegExpExecArray, index: number): GameSlot | undefined {
+  const holder = match[index],
+    statement = match[index + 1],
+    token = match[index + 2];
+  if (!holder || !statement) return;
+  const cursor = token && decodeURIComponent(token);
+  if (cursor && (cursor.length > 4096 || /[\u0000-\u001f\u007f]/u.test(cursor))) return;
+  return { holder, statement, ...(cursor ? { cursor } : {}) };
+}
+export function gameItemReturn(fragment: string): GameItemAddress | undefined {
+  if (fragment.length > 25000) return;
+  const match = item.exec(fragment);
+  if (!match) return;
+  try {
+    const group = match[1] as GameItemAddress['group'];
+    const base = parseSlot(match, 2);
+    if (!base) return;
+    const included = group === 'edition' || group === 'bundle' ? parseSlot(match, 5) : undefined;
+    const address = { group, ...base, ...(included ? { included } : {}) };
+    if (gameItemFragment(address) === fragment) return address;
+  } catch {
+    return;
+  }
+}
+
+const appearance = new RegExp('^#vn-character-(' + uuid + ')-(' + uuid + ')(?:-voice-(' + uuid + '))?$');
+export function characterReturn(fragment: string) {
+  const match = appearance.exec(fragment);
+  return match ? { character: match[1]!, statement: match[2]!, voice: match[3] } : undefined;
+}

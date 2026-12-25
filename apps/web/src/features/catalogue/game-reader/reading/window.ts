@@ -8,6 +8,7 @@ type Request = { address: GameReaderAddress; intent: Intent };
 export function useEditionWindow(input: {
   address: GameReaderAddress;
   initial?: GameReaderRead | undefined;
+  returnCursor?: string | undefined;
   transport: GameReaderTransport;
   current: () => boolean;
   replaced: () => void;
@@ -99,7 +100,11 @@ export function useEditionWindow(input: {
   };
   useEffect(() => {
     mounted.current = true;
-    if (!initial) void read({ address, intent: 'start' });
+    if (!initial || input.returnCursor)
+      void read({
+        address: input.returnCursor ? { ...address, cursor: input.returnCursor } : address,
+        intent: 'start',
+      });
     return () => {
       mounted.current = false;
       flight.current = false;

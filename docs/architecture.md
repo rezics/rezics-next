@@ -181,6 +181,22 @@ edition, page, scene or time. A link to a published reading identifies an exact 
 using current access at the point of use. Delivery can disappear while the catalogue entry remains.
 Apply the [work check](README.md#a-simple-check-for-every-work) in both directions.
 
+Keep four decisions independent in the data and in the interface.
+
+1. A Subject identifies a work, component, version, performance or file. A name in its own language
+   can be sufficient to start. Keep unresolved evidence as a sourced note until someone can identify it.
+2. A statement places that identity in an ordered list or connects it to another work. Each use has
+   its own holder, target and optional occurrence key. Read the reverse direction from the same
+   statement. Reordering changes the position without changing the occurrence or creating a new work.
+3. Discussion, quotations and attribution can address the exact Subject. A source locator can identify
+   the edition, performance, page, section, step or time consulted. Keep an earlier locator intact
+   when a contributor gives the part an independent identity.
+4. A service resolves access to a particular reading, recording, video, download or store listing
+   when requested. Removing that service cannot be a cascade delete of the catalogue.
+
+The [catalogue parts contract](../packages/definitions/README.md#catalogue-parts) defines the supported
+relationships. The [page](subject-pages.md#works-and-their-parts) owns navigation and disclosure.
+
 Within a hosted publication, a chapter is a [placement](../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
 Posts already carry revisions and can declare language. Several Books can select the same
 Post revision under different titles, positions and language choices. Share verified content.

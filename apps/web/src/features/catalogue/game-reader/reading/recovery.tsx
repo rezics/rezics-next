@@ -1,10 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../../subject/load-subject';
 import { contextHref } from '../../../pages/context-navigation';
-import { useReaderFocus } from './focus';
 import { action, linkClass } from './controls';
 
 type Address = { id: string; locale: string; realm?: string | undefined };
@@ -13,33 +12,12 @@ type Address = { id: string; locale: string; realm?: string | undefined };
 export function SafeNavigation({ id, locale, realm }: Address) {
   const o = { locale: locale as never };
   const base = subjectHref({ id, label: '' }, locale);
-  const nav = useRef<HTMLElement>(null);
-  const active = useCallback(() => true, []);
-  const heading = useCallback(() => {
-    nav.current
-      ?.closest('[data-slot="game-work"]')
-      ?.querySelector<HTMLHeadingElement>('[data-game-work-heading]')
-      ?.focus();
-  }, []);
-  const focus = useReaderFocus(active, heading);
   return (
-    <nav ref={nav} aria-label={m.game_reader_fallback({}, o)} className="flex flex-wrap gap-x-4">
-      <a
-        onClick={focus.navigate}
-        className={linkClass}
-        href={contextHref(base.href, realm)}
-        target="_blank"
-        rel="noopener"
-      >
+    <nav aria-label={m.game_reader_fallback({}, o)} className="flex flex-wrap gap-x-4">
+      <a className={linkClass} href={contextHref(base.href, realm)}>
         {m.game_reader_current_subject({}, o)}
       </a>
-      <a
-        onClick={focus.navigate}
-        className={linkClass}
-        href={contextHref(subjectUrlForView(base, 'details'), realm)}
-        target="_blank"
-        rel="noopener"
-      >
+      <a className={linkClass} href={contextHref(subjectUrlForView(base, 'details'), realm)}>
         {m.game_reader_fallback({}, o)}
       </a>
     </nav>
@@ -59,7 +37,6 @@ export function RetiredReading(props: Address & { refresh?: (() => Promise<void>
       aria-busy={busy}
     >
       <p role="status">{m.game_reader_retired({}, o)}</p>
-      <p className="text-sm text-muted-foreground">{m.game_reader_return({}, o)}</p>
       {props.refresh ? (
         <button
           type="button"

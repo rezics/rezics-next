@@ -7,6 +7,8 @@ import { planReads, platformRegistry, type CompositionDocument, type View } from
 import {
   game,
   gameSparse,
+  gamePackages,
+  gameAddOns,
   gameDefinitions,
   gameDigest,
   gameId,
@@ -21,6 +23,7 @@ import {
   gameSynopsisDocument,
   gameSynopsisId,
 } from '../src/kernel/fixtures/game-showcase';
+import { readGameContent } from '../src/features/catalogue/game-reader/contents';
 import { gameEntryState, gameShowcasePage, selectGameShowcase } from '../src/kernel/fake/game-showcase';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { gameOverviewInitial } from '../src/features/pages/game-overview';
@@ -124,12 +127,36 @@ test('each disclosed release has an exact destination, comparison, native date a
   expect(initial?.ok && initial.editions).toEqual(reading.editions);
 });
 
+test('game add-ons come from their own parent statements, while bundle inclusions and editions stay independent', async () => {
+  const client = kernel();
+  const work = gameSubjectRead(game.id).subject;
+  expect(work.statements['rezics:expansionCounterpart']).toBeUndefined();
+  const { id, context } = work;
+  const read = (group: 'addon' | 'edition' | 'bundle') => readGameContent(client, { id, context, group }, 'en');
+  const additions = await read('addon');
+  if (!additions.ok || !additions.next) throw new Error('Expected a second page');
+  expect(additions.count).toEqual({ value: 58, exact: true });
+  const continuation = await readGameContent(client, { id, context, group: 'addon', cursor: additions.next }, 'en');
+  expect(continuation.ok && continuation.rows[0]?.summary?.id).toBe(gameAddOns[20]!.id);
+  const editions = await read('edition');
+  expect(editions.ok && editions.rows.map((row) => row.summary?.id)).toEqual(
+    gamePackages.slice(0, 2).map((row) => row.id),
+  );
+  const bundle = await read('bundle');
+  expect(bundle.ok && bundle.rows.map((row) => row.summary?.id)).toEqual([gamePackages[2]!.id]);
+  const included = await readGameContent(client, { id: gamePackages[2]!.id, context, group: 'included' }, 'en');
+  expect(included.ok && included.rows.map((row) => row.summary?.id)).toEqual([
+    id,
+    gameAddOns[0]!.id,
+    gameAddOns[1]!.id,
+  ]);
+});
+
 test('the rich catalogue publishes the Gallery and work/exact Requirements views with genuine fixture media', async () => {
   const client = kernel();
   const gallery = gameShowcasePage(game.id, 'gallery');
   const mounted = leaf(gallery, 'catalogue-gallery-subject').body as ReturnType<typeof gameSubjectRead>;
   expect(mounted.subject.statements['rezics:galleryImage']).toHaveLength(11);
-  expect(mounted.subject.statements['rezics:expansionCounterpart']).toHaveLength(58);
   const art = await client.media.presentations.post({ ids: gameGallery.map(({ id }) => id) });
   expect(art.status).toBe(200);
   expect(art.data?.images.map(({ id }) => id)).toEqual(gameGallery.map(({ id }) => id));
@@ -242,13 +269,16 @@ test('a reusable model publishes terms only for its exact version and public pre
   expect(model.video).toEqual([
     {
       '@type': 'VideoObject',
-      url: 'https://north-quay.example/previews/lantern',
+      '@id': 'https://rezics.com/id/' + gameId(931),
+      url: expect.stringContaining('/en/subjects/' + gameId(931) + '/lantern-turntable'),
+      caption: 'Lantern turntable',
       name: 'Lantern turntable',
       creditText: 'North Quay Studio',
     },
   ]);
   expect(metadata).not.toContain(gameGallery[0]!.id);
-  expect(metadata).not.toContain('previews/ending');
+  expect(metadata).not.toContain(gameId(932));
+  expect(metadata).not.toContain('north-quay.example/previews');
   const identity = model['https://rezics.com/vocab/versionOfAsset']['@id'].split('/').at(-1);
   const parent = JSON.parse(subjectPageJsonLd(gameShowcasePage(identity), 'en')!)['@graph'][0];
   expect(parent.name).toBe('North Quay lantern');

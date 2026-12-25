@@ -1,4 +1,6 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, useRef, useEffect, type ReactNode } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { characterReturn } from '../../catalogue/game-content-visit';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { Cover, type CoverProps } from '@rezics/ui/cover';
@@ -93,6 +95,17 @@ function CharacterRow({
   duplicate: boolean;
 }) {
   const o = { locale: locale as never };
+  const article = useRef<HTMLElement>(null);
+  const router = useRouter({ warn: false });
+  useEffect(() => {
+    const source = characterReturn(router ? '#' + router.state.location.hash : window.location.hash);
+    if (!source || source.statement !== row.key || source.character !== row.id || !article.current) return;
+    const link = article.current.querySelector<HTMLAnchorElement>(
+      source.voice ? 'a[href*="/subjects/' + source.voice + '/"]' : 'h3 a',
+    );
+    link?.focus({ preventScroll: true });
+    link?.scrollIntoView?.({ block: 'center' });
+  }, [row.id, row.key, router]);
   const facts = row.facts.filter((fact) => !fact.sexual || showSexual);
   const voices = row.voices ?? [];
   const preview = duplicate && row.description?.text;
@@ -111,12 +124,7 @@ function CharacterRow({
                 <Item key={index} lang={entry.lang} className={entry.spoiler ? 'text-muted-foreground' : undefined}>
                   {!fact.stack && index > 0 ? ', ' : null}
                   {entry.href ? (
-                    <Link
-                      className="text-primary underline-offset-3 hover:underline"
-                      href={entry.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                    <Link className="text-primary underline-offset-3 hover:underline" href={entry.href}>
                       <bdi>{entry.text}</bdi>
                     </Link>
                   ) : (
@@ -161,7 +169,7 @@ function CharacterRow({
           />
         </div>
       )}
-      <article className="@container min-w-0 wrap-anywhere">
+      <article ref={article} className="@container min-w-0 wrap-anywhere">
         <Collapsible
           key={showSexual ? 'revealed' : 'ordinary'}
           className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2"
@@ -170,8 +178,6 @@ function CharacterRow({
             <h3 className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-base font-semibold">
               <Link
                 className="inline-flex min-h-11 max-w-full items-center rounded-sm text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring md:pointer-fine:min-h-8"
-                target="_blank"
-                rel="noopener noreferrer"
                 href={row.href}
                 lang={row.lang}
               >
@@ -206,8 +212,6 @@ function CharacterRow({
                         className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 hover:decoration-2 md:pointer-fine:min-h-8"
                         href={voice.href}
                         lang={voice.lang}
-                        target="_blank"
-                        rel="noopener noreferrer"
                       >
                         <bdi>{voice.text}</bdi>
                       </Link>

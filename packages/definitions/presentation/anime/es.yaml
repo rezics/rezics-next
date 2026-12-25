@@ -19,9 +19,9 @@ properties:
 inverseProperties:
   bf:hasPart: 'Publicaciones que incluyen esta obra'
   marcrel:fds: 'Distribuciones cinematográficas'
-  schema:isPartOf: 'Episodios'
+  schema:isPartOf: "Temporadas y episodios"
   wdt:P449: 'Emisiones originales'
-  schema:associatedMedia: 'lanzamientos que incluyen este archivo'
+  schema:associatedMedia: "Obras y ediciones con este archivo"
   schema:encodesCreativeWork: 'archivos que codifican este episodio'
 typeDescriptions:
   rezics:AnimeRelease: 'Una publicación o versión distribuida de contenido de anime con identidad propia. Distinta de la obra, episodio, archivo o copia personal; los idiomas y formatos por sí solos no crean lanzamientos separados.'
@@ -133,9 +133,9 @@ propertyDescriptions:
   schema:copyrightNotice: 'El aviso de derechos de autor declarado por la fuente; no establece una licencia de reutilización.'
   schema:duration: 'Duración declarada como cantidad entera no negativa en segundos (wd:Q11574), por ejemplo 1440 para 24 minutos.'
   schema:episodeNumber: 'El ordinal del episodio en la fuente como texto, incluidos 0, especiales o fracciones; separado de su identificador.'
-  schema:isPartOf: 'La serie televisiva o temporada que contiene este episodio.'
+  schema:isPartOf: "Serie o temporada que contiene esta parte."
   schema:numberOfEpisodes: 'Número de episodios de esta obra o temporada como cantidad entera no negativa y sin unidad.'
   wdt:P449: 'La organización que la fuente identifica como emisora original; no cualquier distribuidor posterior.'
 
-  schema:associatedMedia: 'Un archivo de catálogo asociado a este lanzamiento de anime identificado; el vínculo no convierte el archivo en el lanzamiento.'
+  schema:associatedMedia: "Archivo de catálogo de esta obra o edición."
   schema:encodesCreativeWork: 'El episodio codificado por este archivo de catálogo exacto; la relación no demuestra posesión ni que se haya visto.'

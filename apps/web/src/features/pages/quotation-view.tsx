@@ -13,6 +13,7 @@ import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { DocumentBody } from '../../document-body';
 import { m } from '../../paraglide/messages.js';
+import { stepLocator } from '../../subject/step-locator';
 import { subjectHref } from '../../subject/load-subject';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { candidateContext } from './visit-host-port';
@@ -50,7 +51,7 @@ function option(locale: string) {
 function contextualVisitHref(href: string, context: string, returnTo: string, locale: string) {
   const address = new URL(href, 'https://rezics.invalid');
   address.searchParams.set('context', context);
-  return withSubjectVisitReturn(`${address.pathname}${address.search}`, returnTo, locale);
+  return withSubjectVisitReturn(`${address.pathname}${address.search}${address.hash}`, returnTo, locale);
 }
 
 function contextRole(kind: QuotationContext['kind'], locale: string) {
@@ -158,14 +159,27 @@ function publicSource(href: string) {
   if (!url.username && !url.password) return href;
 }
 
+function stepCitation(parts: QuotationPart[]): string | undefined {
+  const locations = parts.filter((p) => p.property === 'rezics:chapterLocator');
+  if (
+    locations.length !== 1 ||
+    locations[0]?.status !== 'current' ||
+    parts.filter((p) => p.property === 'schema:citation').length !== 1
+  )
+    return;
+  return stepLocator(locations[0].value);
+}
+
 function SourcePart({
   part,
+  locator,
   position,
   locale,
   returnTo,
   context,
 }: {
   part: QuotationPart;
+  locator?: string | undefined;
   position: string;
   locale: string;
   returnTo: string;
@@ -177,7 +191,8 @@ function SourcePart({
     partStatus(part, locale) ?? (part.href && !externalHref ? m.quotation_unsupported({}, option(locale)) : undefined);
   const internalHref =
     part.status === 'current' && part.id && part.value
-      ? subjectHref({ id: part.id, label: part.value }, locale).href
+      ? subjectHref({ id: part.id, label: part.value }, locale).href +
+        (part.property === 'schema:citation' && locator ? '#' + locator : '')
       : undefined;
   return (
     <li className="min-w-0 text-sm leading-relaxed wrap-anywhere">
@@ -330,6 +345,11 @@ function Evidence({
                     {reference.parts.map((part, partIndex) => (
                       <SourcePart
                         key={partIndex}
+                        locator={
+                          part.property === 'schema:citation' && reference.status === 'current'
+                            ? stepCitation(reference.parts)
+                            : undefined
+                        }
                         position={`reference:${index}:${partIndex}`}
                         part={part}
                         locale={locale}

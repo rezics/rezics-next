@@ -391,7 +391,7 @@ export const FilmInteractions: Story = {
     await expect(within(pick).getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
     await userEvent.selectOptions(pick, filmClips[0]!.title);
     await expect(
-      preview.getByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
+      await preview.findByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
     ).toHaveAttribute('href', filmClips[0]!.href);
     const visitGallery = preview.getByRole('link', {
       name: m.subject_gallery(),

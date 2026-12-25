@@ -19,9 +19,9 @@ properties:
 inverseProperties:
   bf:hasPart: '收录此作品的发行版'
   marcrel:fds: '发行的影片版本'
-  schema:isPartOf: '集数'
+  schema:isPartOf: "季与单集"
   wdt:P449: '首播作品'
-  schema:associatedMedia: '包含此文件的发行版'
+  schema:associatedMedia: "关联此文件的作品与发行版"
   schema:encodesCreativeWork: '编码此单集的文件'
 typeDescriptions:
   rezics:AnimeRelease: '独立标识的动画出版或发行版本，与作品本身分开。也与单集、播放文件和个人副本区分，不因语言或格式不同就自动创建多个发行版。'
@@ -125,9 +125,9 @@ propertyDescriptions:
   schema:copyrightNotice: '来源记载的版权声明，本身不构成再利用许可。'
   schema:duration: '来源明确给出的片长，以秒（wd:Q11574）为单位的非负整数数量记录；例如 24 分钟写作 1440。'
   schema:episodeNumber: '来源中的单集序号，以文本保存，可含 0、特别篇或小数编号；与单集标识分开。'
-  schema:isPartOf: '此单集所属的电视系列或季。'
+  schema:isPartOf: "此部分所属的剧集或季。"
   schema:numberOfEpisodes: '此作品或季的集数，以无单位的非负整数数量记录。'
   wdt:P449: '来源明确标识的首播机构，不泛指后来所有发行者。'
 
-  schema:associatedMedia: '与此已标识动画出版发行版关联的目录文件；此关联不会使文件等同于发行版。'
+  schema:associatedMedia: "与此作品或发行版关联的文件条目。"
   schema:encodesCreativeWork: '此精确目录文件所编码的单集；该关系不证明拥有文件或已观看。'

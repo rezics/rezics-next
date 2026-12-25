@@ -20,7 +20,10 @@ and unsupported coordinate strings never become invented values or links. No map
 provider mapping is added.
 
 Decision: previous navigation evicts the oldest address first at eight addresses; Start explicitly reads the selected
-stream again. Related Subjects open in the same tab with a localized return to the source Subject.
+stream again. Titles, qualifiers and source Subjects open in the same tab. The return address names the exact
+stream, opaque cursor and row on the admitted Subject. Reopen the row only if the Context, Realm,
+revision and release still match. Make a fresh authorized read. A URL never contains a reader session,
+a cached page or permission to disclose the target.
 
 ## Cost
 

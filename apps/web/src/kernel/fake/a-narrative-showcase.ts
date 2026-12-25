@@ -30,10 +30,20 @@ const publication = () => [
   fact('schema:inLanguage', 'ja'),
   fact('schema:genre', id(24)),
 ];
+// The extra was published in the serial only. The two collected chapters keep the same Subjects.
+const chapters = [
+  item(401, 'schema:Chapter', 'The Blue Dots'),
+  item(402, 'schema:Chapter', 'A Ticket for Kiri'),
+  item(403, 'schema:Chapter', 'Extra · A Night at the Depot'),
+];
+const collected = () =>
+  chapters.slice(0, 2).map((chapter, index) => fact('rezics:chapter', chapter.id, [position(index + 1)]));
 const series = {
   ...item(1, mangaCatalogueStress.type, mangaCatalogueStress.label, [
     ...publication(),
     date('2021-08-19'),
+    ...collected(),
+    fact('rezics:chapter', chapters[2]!.id, [snak('schema:position', '2.5')]),
     fact('wdt:P2635', {
       amount: `+${mangaCatalogueStress.volumeCount * mangaCatalogueStress.chaptersPerVolume}`,
       unit: 'http://www.wikidata.org/entity/Q1980247',
@@ -49,6 +59,7 @@ const series = {
 };
 const sparse = item(2, 'schema:ComicSeries', 'Moth Season');
 const arc = item(3, 'wd:Q2620972', 'The Observatory Line', [
+  fact('rezics:arcPart', chapters[0]!.id, [position(1)]),
   fact('schema:genre', id(24)),
   synopsis(
     82,
@@ -64,6 +75,7 @@ const volumes = Array.from({ length: mangaCatalogueStress.volumeCount }, (_, ind
       ...publication(),
       date(`${2021 + Math.floor(index / 2)}-${index % 2 ? '12' : '08'}-19`),
       fact('wdt:P179', series.id, [position(number)]),
+      ...(index === 0 ? collected() : []),
       ...(index === 0
         ? [
             synopsis(
@@ -97,6 +109,7 @@ const items = [
   sparse,
   arc,
   ...volumes,
+  ...chapters,
   item(21, 'schema:Person', 'Rei Miyata'),
   item(22, 'schema:Person', 'Noa Hara'),
   item(23, 'schema:Organization', 'Lantern Press'),

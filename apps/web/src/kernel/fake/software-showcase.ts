@@ -85,7 +85,8 @@ const maintainers = [
 const writer = { id: id(63), label: 'Mia Xu', type: 'schema:Person' };
 const documentation = { id: id(64), label: 'Documentation', type: 'skos:Concept' };
 const translator = { id: id(65), label: 'Lin Wu', type: 'schema:Person' };
-const creditTargets = [fieldnotesDeveloper, ...maintainers, writer, documentation, translator];
+const walkthrough = { id: id(66), label: 'Fieldnotes · A walk through the archive', type: 'rezics:VideoWork' };
+const creditTargets = [walkthrough, fieldnotesDeveloper, ...maintainers, writer, documentation, translator];
 type Item = typeof fieldnotes | typeof fieldnotesCurrent | (typeof creditTargets)[number];
 
 const creditSummaries = new Map(
@@ -148,7 +149,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
             ],
           }),
         ),
-        assertion(34, 'rezics:galleryVideo', 'https://www.youtube.com/watch?v=FNPreview24', {
+        assertion(34, 'rezics:galleryVideo', walkthrough.id, {
           qualifiers: [
             snak('rezics:galleryVideoPurpose', 'trailer'),
             snak('rezics:galleryCaption', { language: 'en', text: 'Fieldnotes desktop walkthrough' }),
@@ -201,6 +202,8 @@ function subjectRead(target: Item, locale: string): SubjectRead {
           ),
         ]
       : [];
+  if (target === walkthrough)
+    statements.push(assertion(76, 'rezics:watchUrl', 'https://www.youtube.com/watch?v=FNPreview24'));
   if (release === fieldnotesCurrent) {
     statements.push(
       assertion(74, 'schema:translator', translator.id, { qualifiers: [snak('schema:inLanguage', 'zh-Hant')] }),

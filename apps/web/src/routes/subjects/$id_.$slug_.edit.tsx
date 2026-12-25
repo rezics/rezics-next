@@ -357,7 +357,7 @@ function CorrectionRoute(): ReactElement {
       </article>
     );
   const galleryReturn =
-    statement && (property === 'rezics:galleryImage' || property === 'rezics:galleryVideo')
+    statement && property === 'rezics:galleryImage'
       ? galleryItemHref(`${subjectHref({ id, label }, locale).href}/gallery`, statement)
       : undefined;
   const sourceReturn =

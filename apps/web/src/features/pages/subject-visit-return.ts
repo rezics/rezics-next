@@ -1,3 +1,6 @@
+import { characterReturn, gameItemReturn } from '../catalogue/game-content-visit';
+import { stepAt } from '../../subject/step-locator';
+import { arcReturn } from '../catalogue/story-arc-reader/navigation';
 import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { questionListReturn } from '../../threads/publication-return';
 import { realmReadingReturn } from '../../community/realm-reading-return';
@@ -945,6 +948,17 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
     const gameReturnAddress = `${url.pathname}${url.search}${url.hash}`;
     const screenReturn = screenCursor !== null || screenSelection !== null || screenEntry !== null;
     const bookChaptersReturn = subject?.[2] === 'contents' && url.hash === bookContentsChaptersFragment;
+    // The native property list has no composition node. Its cursor belongs to that exact Global filter.
+    const propertyWindow =
+      subject?.[2] === 'relations' &&
+      node === null &&
+      property !== null &&
+      property.length <= 128 &&
+      /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z0-9_.-]+$/u.test(property) &&
+      keys.every((key) => key === 'property' || key === 'cursor' || key === 'via') &&
+      cursor !== null &&
+      cursor.length <= 4096 &&
+      !url.hash;
     const literaryPosition = url.hash === '#literary-reader' || bookChaptersReturn;
     const literaryOverviewStream =
       !!subject &&
@@ -990,7 +1004,11 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
           (musicStatement !== null && !new RegExp(`^${uuid}$`, 'i').test(musicStatement)))) ||
       (node !== null && (!(subject?.[2] || literaryOverviewStream) || !/^[A-Za-z0-9_-]{1,64}$/.test(node))) ||
       (cursor !== null &&
-        (!subject?.[2] || node === null || !cursor || cursor.length > 8192 || /[\u0000-\u001f\u007f]/u.test(cursor))) ||
+        (!subject?.[2] ||
+          (node === null && !propertyWindow) ||
+          !cursor ||
+          cursor.length > 8192 ||
+          /[\u0000-\u001f\u007f]/u.test(cursor))) ||
       (property !== null &&
         (!subject?.[2] || !property.trim() || property.length > 256 || /[\u0000-\u001f\u007f]/u.test(property))) ||
       (history !== null && (!literaryPosition || !validLiteraryHistory(history))) ||
@@ -1051,12 +1069,26 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject && !subject[2] && organizationHistoryVisitReturn(fragment)) &&
       fragment !== '#connections' &&
       fragment !== '#subject-heading' &&
+      !(
+        subject &&
+        (!subject[2] || subject[2] === 'gallery') &&
+        new RegExp('^#media-' + uuid + '$', 'i').test(fragment)
+      ) &&
       !(fullView && node !== null && fragment === `#${node}`) &&
       !(subject && !subject[2] && fragment === '#supplied-names') &&
+      !(
+        subject &&
+        fragment.startsWith('#work-parts?') &&
+        connectionReturnWindow(fragment.replace('#work-parts?', '#connections?'))
+      ) &&
       !(subject && connectionReturnWindow(fragment)) &&
       !(subject && workCastVisitReturn(fragment)) &&
+      !(subject && !subject[2] && arcReturn(fragment)) &&
+      !(subject && !subject[2] && stepAt(fragment)) &&
       !(subject && summaryReadingReturn(fragment)) &&
       !(subject && !subject[2] && gameReturn) &&
+      !(subject?.[2] === 'characters' && characterReturn(fragment)) &&
+      !(subject && (!subject[2] || subject[2] === 'contents') && gameItemReturn(fragment)) &&
       fragment !== '#manga-reader' &&
       !(
         subject &&
@@ -1143,7 +1175,9 @@ export function subjectCommunityVisitReturn(value: unknown, locale?: string): st
   if (discussion) return discussion;
   const accepted = subjectVisitReturn(value, locale);
   if (!accepted) return;
-  return subjectCommunityFragment.test(new URL(accepted, 'https://rezics.invalid').hash) ? accepted : undefined;
+  return subjectCommunityFragment.test(new URL(accepted, 'https://rezics.invalid').hash) || stepAt(accepted)
+    ? accepted
+    : undefined;
 }
 
 /** Bound route search by its fixed fields plus one validated opaque return address and current cursor. */
@@ -1160,8 +1194,23 @@ export function subjectRouteSearchLimit(search: string, cursor?: string): number
       : undefined;
   try {
     const currentCursor = cursor && cursor.length <= 8192 ? encodeURIComponent(cursor).length : 0;
+    const musicCursor = parameters.get('musicReturnCursor');
+    const musicBudget =
+      musicCursor &&
+      musicCursor.length <= 4096 &&
+      parameters.has('musicReturnStream') &&
+      parameters.has('musicReturnDigest') &&
+      parameters.has('musicReturnRevision')
+        ? encodeURIComponent(musicCursor).length
+        : 0;
     const recipeReturnBudget = recipeReturn.length === 1 && recipeReturn[0]!.length <= 8192 ? 8192 : 0;
-    return 2048 + (acceptedVia ? encodeURIComponent(acceptedVia).length : 0) + recipeReturnBudget + currentCursor;
+    return (
+      2048 +
+      (acceptedVia ? encodeURIComponent(acceptedVia).length : 0) +
+      recipeReturnBudget +
+      currentCursor +
+      musicBudget
+    );
   } catch {
     return 2048;
   }
@@ -1181,6 +1230,35 @@ export function connectionReturnHref(
 
 export function zoneVisitReturn(value: unknown, locale?: string): string | undefined {
   return parseZoneVisitReturn(value, locale);
+}
+
+/** Keep the actual public view of this Subject. A previous inbound visit is never the origin of a new hop. */
+export function subjectReadingOrigin(current: string, fallback: string, locale: string): string | undefined {
+  const expected = new URL(fallback, 'https://rezics.invalid');
+  const identity = subjectDestination.exec(expected.pathname);
+  if (!identity || identity[1] !== locale) return;
+  const admitted = subjectVisitReturn(current, locale);
+  if (admitted) {
+    const source = new URL(admitted, expected);
+    const actual = subjectDestination.exec(source.pathname);
+    if (
+      actual &&
+      actual[2] === identity[2] &&
+      source.pathname.split('/')[3] === expected.pathname.split('/')[3] &&
+      source.searchParams.get('realm') === expected.searchParams.get('realm')
+    ) {
+      if (!actual[2] && !current.includes('#')) source.hash = 'subject-heading';
+      return subjectVisitReturn(source.pathname + source.search + source.hash, locale);
+    }
+  }
+  if (!identity[2]) expected.hash = 'subject-heading';
+  return subjectVisitReturn(expected.pathname + expected.search + expected.hash, locale);
+}
+
+/** Only ordinary links between two different Subjects receive the shared reader return. */
+export function crossSubjectLink(pathname: string, id: string, locale: string) {
+  const destination = subjectDestination.exec(pathname);
+  return destination?.[1] === locale && pathname.split('/')[3] !== id && (!destination[2] || isView(destination[2]));
 }
 
 export function withSubjectVisitReturn(href: string, value: string, locale: string): string {

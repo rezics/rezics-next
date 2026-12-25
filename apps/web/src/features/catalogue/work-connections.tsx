@@ -1,0 +1,424 @@
+import { catalogueWebUrl } from '@rezics/definitions/contract';
+import { StatementReferenceGroups } from './statement-reference-groups';
+import { pickText } from '@rezics/composition';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { Plus } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { useSession } from '../../session/query';
+import { subjectHref, subjectViewHref } from '../../subject/subject-href';
+import type { WorkConnectionsProps } from '../pages/semantic-render-port';
+import { isRecord, spoilerLevel } from '../pages/shared';
+import { SpoilerBlur } from '../pages/values';
+import { loadSubjectConnections } from '../pages/subject-connections-query';
+import { connectionReturn, createConnectionWindow, type ConnectionRead } from '../pages/subject-connections-window';
+import {
+  connectionReturnWindow,
+  connectionWindowFragment,
+  subjectVisitReturn,
+  withSubjectVisitReturn,
+  type ConnectionReturnWindow,
+} from '../pages/subject-visit-navigation';
+import { candidateContext } from './candidate-context';
+import { childCreateHref } from './child-create';
+import { workLists, type WorkList } from './work-lists';
+import { workOccurrences, type WorkOccurrence } from './work-connection-model';
+import { workRoles } from './work-roles';
+
+type Props = WorkConnectionsProps & { read?: ConnectionRead };
+const production: ConnectionRead = (data, signal) => loadSubjectConnections({ data, signal });
+const link =
+  'ui-touch-target inline-flex items-center gap-1.5 text-destination hover:underline focus-visible:underline';
+
+function address(props: Props, id: string, label: string) {
+  const href = subjectHref({ id, label }, props.locale).href;
+  const query: Record<string, string> | undefined = props.realm
+    ? { realm: props.realm }
+    : props.context !== candidateContext
+      ? { context: props.context }
+      : undefined;
+  return query ? href + '?' + new URLSearchParams(query) : href;
+}
+
+function Occurrence({ row, origin, profile }: { row: WorkOccurrence; origin: string; profile: Props }) {
+  const { locale, release, spoiler = 0 } = profile;
+  const o = { locale: locale as never };
+  const internal = (id: string, title: string) => (
+    <a className={link} href={withSubjectVisitReturn(address(profile, id, title), origin, locale)}>
+      {title}
+    </a>
+  );
+  const notes = row.statement.qualifiers.map(({ property, value }, index) => {
+    if (value.type !== 'value' || property.id === 'rezics:spoilerLevel') return null;
+    const raw = value.content;
+    const key = property.id + index;
+    if (property.data_type === 'wikibase-item') {
+      if (typeof raw !== 'string') return null;
+      const item = row.related[raw];
+      if (!isRecord(item) || item.id !== raw || !isRecord(item.label) || typeof item.label.value !== 'string')
+        return null;
+      return (
+        <a
+          className={link}
+          key={key}
+          href={withSubjectVisitReturn(address(profile, raw, item.label.value), origin, locale)}
+        >
+          {item.label.value}
+        </a>
+      );
+    }
+    const valueText = isRecord(raw) ? raw.text : raw;
+    if (typeof valueText !== 'string') return null;
+    const name = pickText(release?.properties[property.id]?.labels ?? {}, locale).text;
+    if (property.id === 'schema:position')
+      return (
+        <span className="font-medium tabular-nums" key={key}>
+          #{valueText}
+        </span>
+      );
+    const role = workRoles(property.id, locale)?.find((r) => r.value === valueText);
+    return <span key={key}>{role?.label ?? [name, valueText].filter(Boolean).join(' · ')}</span>;
+  });
+  const title = row.title || m.subject_value_unlabelled({}, o);
+  const content = (
+    <>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 wrap-anywhere">
+        <a
+          href={withSubjectVisitReturn(address(profile, row.id, row.title), origin, locale)}
+          lang={row.language}
+          data-work-holder={row.holder}
+          data-work-id={row.statement.id}
+          className={link + ' font-medium'}
+        >
+          {title}
+        </a>
+        <span className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">{notes}</span>
+      </div>
+      {row.statement.references.length > 0 && (
+        <details className="min-w-0 text-sm">
+          <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
+            {m.correction_references({}, o)}
+          </NativeDisclosureSummary>
+          <StatementReferenceGroups
+            references={row.statement.references}
+            locale={locale}
+            showPropertyIds={false}
+            label={(key) => pickText(release?.properties[key]?.labels ?? {}, locale)}
+            value={({ property, value }) => {
+              const raw = value.type === 'value' ? value.content : undefined;
+              if (property.data_type === 'wikibase-item' && typeof raw === 'string') {
+                if (raw === profile.id) return profile.label || m.subject_value_unlabelled({}, o);
+                if (raw === row.id) return internal(raw, title);
+                const source = row.related[raw];
+                return isRecord(source) &&
+                  source.id === raw &&
+                  isRecord(source.label) &&
+                  typeof source.label.value === 'string'
+                  ? internal(raw, source.label.value)
+                  : m.subject_value_unlabelled({}, o);
+              }
+              if (property.data_type === 'url') {
+                const url = catalogueWebUrl(raw);
+                return url ? (
+                  <a className={link} href={url.href} rel="noreferrer" target="_blank">
+                    {url.hostname}
+                  </a>
+                ) : (
+                  m.subject_value_unlabelled({}, o)
+                );
+              }
+              return typeof raw === 'string'
+                ? raw
+                : isRecord(raw) && typeof raw.text === 'string'
+                  ? raw.text
+                  : m.subject_value_unlabelled({}, o);
+            }}
+          />
+        </details>
+      )}
+    </>
+  );
+  return (
+    <li className="min-w-0 py-1">
+      {spoilerLevel(row.statement) > spoiler ? (
+        <SpoilerBlur
+          defer
+          resetKey={spoiler}
+          label={m.subject_spoiler_show({}, o)}
+          hideLabel={m.subject_spoiler_hide({}, o)}
+        >
+          {content}
+        </SpoilerBlur>
+      ) : (
+        content
+      )}
+    </li>
+  );
+}
+
+type Scope = Props & { choices: WorkList[]; viewer?: string | undefined; resume?: ConnectionReturnWindow | undefined };
+function Reading(props: Scope) {
+  const { id, locale, context, realm, viewer, digest, label, choices, only, resume } = props;
+  const o = { locale: locale as never };
+  const [selected, setSelected] = useState(
+    () =>
+      choices.find((c) => c.key === resume?.stream) ??
+      choices.find((c) => !c.inbound && props.populated?.includes(c.property)) ??
+      choices[0]!,
+  );
+  const [visit] = useState(() =>
+    createConnectionWindow(
+      {
+        id,
+        locale,
+        context,
+        realm,
+        viewer,
+        release: digest,
+        only: 'relations',
+        selection: {
+          relations: {
+            stream: selected.key,
+            ...(resume?.cursor ? { cursor: resume.cursor } : {}),
+            ...(resume?.reading ? { reading: resume.reading } : {}),
+          },
+        },
+      },
+      props.read ?? production,
+      resume?.history && resume.index !== undefined
+        ? { group: 'relations', stream: resume.stream, history: resume.history, index: resume.index }
+        : undefined,
+    ),
+  );
+  const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    void visit.load();
+    return () => {
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (!mounted.current) visit.retire();
+      });
+    };
+  }, [visit]);
+  const here = snapshot.visit?.sections.relations;
+  const page = snapshot.pages?.relations;
+  const busy = snapshot.pending.size > 0 || (!snapshot.failure && !snapshot.visit);
+  const rows = here?.stream.key === selected.key ? workOccurrences(id, here) : undefined;
+  const region = useRef<HTMLDivElement>(null);
+  const restore = useRef(resume);
+  useEffect(() => {
+    const target = restore.current;
+    if (busy || !target || !region.current) return;
+    restore.current = undefined;
+    const row =
+      target.reading === here?.reading && target.focus
+        ? region.current.querySelector<HTMLElement>(
+            `[data-work-holder="${target.holder}"][data-work-id="${target.focus}"]`,
+          )
+        : null;
+    const focus = row ?? region.current;
+    focus.focus({ preventScroll: true });
+    focus.scrollIntoView({ block: 'center' });
+  }, [busy, here]);
+  const edit = context === candidateContext && !realm;
+  const href = edit
+    ? selected.inbound
+      ? selected.child
+        ? childCreateHref({ locale, parent: id, property: selected.property, type: selected.child })
+        : undefined
+      : subjectViewHref(
+          { id, label: label ?? '' },
+          locale,
+          'relation-edit',
+          new URLSearchParams({ property: selected.property }).toString(),
+        )
+    : undefined;
+  const order = props.release?.properties[selected.property]?.relation;
+  const correction =
+    edit && !selected.inbound && order?.order === 'position' && order.slotKey === 'wdt:P642' && rows?.length
+      ? subjectViewHref(
+          { id, label: label ?? '' },
+          locale,
+          'work-parts',
+          new URLSearchParams({ stream: 'forward:' + selected.property }).toString(),
+        )
+      : undefined;
+  const base = address(props, id, label ?? '');
+  const origin = (row: WorkOccurrence) => {
+    const point = here && connectionReturn(here, page, row.statement.id, row.holder);
+    const current =
+      typeof window !== 'undefined' && window.location.pathname.includes('/subjects/' + id + '/')
+        ? window.location.pathname + window.location.search
+        : base;
+    const source = new URL(current, 'https://rezics.invalid');
+    source.searchParams.delete('via');
+    const fragment = connectionWindowFragment(point ?? { stream: selected.key }).replace(
+      '#connections?',
+      '#work-parts?',
+    );
+    return subjectVisitReturn(source.pathname + source.search + fragment, locale) ?? base + fragment;
+  };
+  return (
+    <div className="min-w-0 space-y-2" ref={region} tabIndex={-1} aria-busy={busy}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        {only || choices.length === 1 ? (
+          <h3 className="font-semibold">{selected.label}</h3>
+        ) : (
+          <Select
+            value={selected.key}
+            items={choices.map((c) => ({ value: c.key, label: c.label }))}
+            disabled={busy}
+            onValueChange={(key) => {
+              const next = choices.find((c) => c.key === key);
+              if (next && key !== selected.key) {
+                setSelected(next);
+                void visit.load('relations', { stream: next.key });
+              }
+            }}
+          >
+            <SelectTrigger className="max-w-full" aria-label={m.subject_connections_relation({}, o)}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {choices.map((c) => (
+                  <SelectItem key={c.key} value={c.key}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        )}
+        {href && (
+          <a className={link + ' text-sm font-medium'} href={href}>
+            <Plus className="size-4" aria-hidden />
+            {selected.inbound ? m.catalogue_part_create({}, o) : m.work_parts_link({}, o)}
+          </a>
+        )}
+      </div>
+      {busy ? (
+        <p role="status">{m.subject_relation_loading({}, o)}</p>
+      ) : rows ? (
+        <>
+          {rows.length ? (
+            <ol className="divide-y divide-border">
+              {rows.map((row) => (
+                <Occurrence key={row.holder + row.statement.id} row={row} origin={origin(row)} profile={props} />
+              ))}
+            </ol>
+          ) : (
+            <p className="py-1 text-sm text-muted-foreground" role="status">
+              {m.subject_relation_empty_page({}, o)}
+            </p>
+          )}
+          {here?.section.ok &&
+          here.section.body.freshness &&
+          isRecord(here.section.body.freshness) &&
+          here.section.body.freshness.caught_up === false ? (
+            <p role="status">{m.subject_connections_truncated({}, o)}</p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {correction && (
+              <a className={link + ' text-sm'} href={correction}>
+                {m.work_parts_title({}, o)}
+              </a>
+            )}
+            {page && page.index > 0 ? (
+              <Button variant="outline" onClick={() => void visit.previous('relations')}>
+                {m.subject_connections_previous({}, o)}
+              </Button>
+            ) : page?.history[0]?.cursor ? (
+              <Button variant="outline" onClick={() => void visit.restartGroup('relations')}>
+                {m.subject_relation_restart({}, o)}
+              </Button>
+            ) : null}
+            {here?.section.ok && typeof here.section.body.next === 'string' && (
+              <Button variant="outline" onClick={() => void visit.next('relations')}>
+                {m.subject_connections_next({}, o)}
+              </Button>
+            )}
+          </div>
+        </>
+      ) : (
+        <div role="alert" className="space-y-2">
+          <p>{m.subject_relation_unavailable({}, o)}</p>
+          <Button variant="outline" onClick={() => void visit.load('relations', { stream: selected.key })}>
+            {m.subject_relation_restart({}, o)}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ListRegion(props: Scope) {
+  const { locale, choices, only } = props;
+  const o = { locale: locale as never };
+  const [resume, setResume] = useState<ConnectionReturnWindow>();
+  const [open, setOpen] = useState(
+    () => !!only || choices.some((c) => !c.inbound && props.populated?.includes(c.property)),
+  );
+  useEffect(() => {
+    const restore = () => {
+      const hash = window.location.hash;
+      if (!hash.startsWith('#work-parts?') || !window.location.pathname.includes('/subjects/' + props.id + '/')) return;
+      const target = connectionReturnWindow(hash.replace('#work-parts?', '#connections?'));
+      if (target && choices.some((c) => c.key === target.stream)) {
+        setResume(target);
+        setOpen(true);
+      }
+    };
+    if (window.location.hash.startsWith('#work-parts?')) restore();
+    window.addEventListener('hashchange', restore);
+    return () => window.removeEventListener('hashchange', restore);
+  }, [props.id, choices]);
+  const content = open && <Reading key={JSON.stringify(resume)} {...props} resume={resume} />;
+  if (only) return content;
+  return (
+    <details
+      className="min-w-0 space-y-2 border-y border-border py-2"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <NativeDisclosureSummary className="ui-touch-target cursor-pointer font-semibold">
+        {m.work_parts_overview({}, o)}
+      </NativeDisclosureSummary>
+      {content}
+    </details>
+  );
+}
+
+export function WorkConnections(props: Props) {
+  const session = useSession();
+  if (!props.release) return null;
+  const choices = workLists(props.release, props.type, props.locale, props.only);
+  if (!choices.length) return null;
+  const viewer = session.state === 'signed-in' ? (session.subject ?? undefined) : undefined;
+  if (!props.read && session.state === 'unknown') return null;
+  if (!props.read && (session.state === 'unavailable' || (session.state === 'signed-in' && !viewer)))
+    return <p role="status">{m.subject_relation_unavailable({}, { locale: props.locale as never })}</p>;
+  return (
+    <ListRegion
+      key={JSON.stringify([
+        props.id,
+        props.context,
+        props.realm,
+        props.locale,
+        props.digest,
+        props.only,
+        props.spoiler,
+        viewer,
+        session.state,
+        session.csrfToken,
+      ])}
+      {...props}
+      choices={choices}
+      viewer={viewer}
+    />
+  );
+}

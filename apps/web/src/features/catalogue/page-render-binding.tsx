@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { pageDataBinding } from './page-data-binding';
 import { mangaObservedOrigin } from './manga-public-visit';
 import { conceptPublicReturnHref } from './source-concept-explorer/public-visit';
+import { WorkConnections } from './work-connections';
 import { CataloguePartEditor } from './catalogue-part-editor';
 import { HostedChapterEditor } from './hosted-chapter-editor';
 import { SubjectQuotes } from './quotation/subject-quotes';
@@ -38,6 +39,7 @@ function component<P extends object>(value: ComponentType<P>): SemanticPageCompo
 /** Concrete catalogue implementations installed by the Subject page's React composition boundary. */
 export const pageRenderBinding: SemanticRenderPort = {
   components: {
+    workConnections: component(WorkConnections),
     cataloguePartEditor: component(CataloguePartEditor),
     hostedChapterEditor: component(HostedChapterEditor),
     subjectQuotes: component(SubjectQuotes),

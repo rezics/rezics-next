@@ -1,7 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { PropertyDefinition, Release, TypeDefinition } from '@rezics/definitions';
 import { checkStatementInput } from '@rezics/definitions/validate';
-import { isTargetSlottedClassification } from '@rezics/definitions/contract';
+import { effectiveRelationTargets, isTargetSlottedClassification } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
 import {
   candidateContext,
@@ -139,6 +139,7 @@ export function relationFields(
       return [
         {
           ...field,
+          targets: effectiveRelationTargets(descriptor?.typeId ?? typeOrLocale, id, field.targets),
           group: property.relation.group,
           ...(property.disclosure ? { disclosure: property.disclosure } : {}),
           ...(property.relation.slotKey ? { slotKey: property.relation.slotKey } : {}),

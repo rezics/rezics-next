@@ -196,6 +196,7 @@ function CreateSubjectFormLive({
   onNavigate,
   profile,
   readyReceipt,
+  childDraft,
   onAcknowledged,
   onCreated,
   navigation,
@@ -204,6 +205,7 @@ function CreateSubjectFormLive({
   restoredAcknowledgementId,
   recoveryOnly = false,
 }: {
+  childDraft?: import('./child-create').ChildDraft;
   readyReceipt?: { id: string; content: (href: string) => ReactNode };
   profile?: {
     title: string;
@@ -265,6 +267,8 @@ function CreateSubjectFormLive({
   /** A containing workspace composes creation state into its shared departure decision. */
   navigation?: (state: Parameters<typeof CreateSubjectLifetime>[0]) => ReactNode;
   typeAdmission?: {
+    /** The handoff creates an identity only. Further editing belongs to the specialist profile. */
+    identityOnly?: boolean;
     offered?: readonly CreateType[];
     unavailable?: readonly string[];
     admitType?: (type: CreateType) => boolean;
@@ -345,12 +349,12 @@ function CreateSubjectFormLive({
     boundConcept && profile.metadata?.ready && profile.metadata.types.length === 1
       ? profile.metadata.types[0]?.id
       : undefined;
-  const [type, setType] = useState(profile?.type ?? soleConcept ?? '');
-  const [directoryType, setDirectoryType] = useState<CreateType | null>(null);
+  const [type, setType] = useState(profile?.type ?? soleConcept ?? childDraft?.descriptor.id ?? '');
+  const [directoryType, setDirectoryType] = useState<CreateType | null>(childDraft?.descriptor ?? null);
   const [directoryPending, setDirectoryPending] = useState(false);
   const [directoryDescriptorState, setDirectoryDescriptorState] = useState<
     'idle' | 'reading' | 'current' | 'missing' | 'unavailable' | 'unadmitted'
-  >('idle');
+  >(childDraft ? 'current' : 'idle');
   const [directoryCheckError, setDirectoryCheckError] = useState<'missing' | 'unavailable' | 'unadmitted' | null>(null);
   const [directoryRefreshToken, setDirectoryRefreshToken] = useState(0);
   const [rows, setRows] = useState<TermDraft[]>([
@@ -362,7 +366,9 @@ function CreateSubjectFormLive({
   const form = useRef<HTMLFormElement>(null);
   rowsRef.current = rows;
   const typeRows = useRef(new Map<string, TermDraft[]>());
-  const [genericFactsByType, setGenericFactsByType] = useState<Record<string, GenericCreateFact[]>>({});
+  const [genericFactsByType, setGenericFactsByType] = useState<Record<string, GenericCreateFact[]>>(() =>
+    childDraft ? { [childDraft.descriptor.id]: [childDraft.fact] } : {},
+  );
   const [failure, setFailure] = useState<CreateFailure>();
   // Capture profile addresses at rejection, before row deletion or Type changes can shift native indices.
   const targets = useRef(new Map<string, CreationTarget>());
@@ -477,7 +483,9 @@ function CreateSubjectFormLive({
   const genericDescriptor = directoryMode ? genericCreateDescriptor(directoryType) : undefined;
   const genericFacts = directoryMode && directoryType ? (genericFactsByType[directoryType.id] ?? []) : [];
   const specializedCreatePath =
-    directoryMode && directoryType ? genericCreateSpecializedPath(directoryType) : undefined;
+    directoryMode && directoryType && !typeAdmission?.identityOnly
+      ? genericCreateSpecializedPath(directoryType)
+      : undefined;
   const selectedTypeName = selectedType?.label.trim();
   const showWorkHint =
     directoryMode &&
@@ -743,7 +751,7 @@ function CreateSubjectFormLive({
             setDirectoryCheckError('unavailable');
             return;
           }
-          if (genericCreateSpecializedPath(currentDescriptor)) {
+          if (!typeAdmission?.identityOnly && genericCreateSpecializedPath(currentDescriptor)) {
             setDirectoryType(result.type);
             setDirectoryDescriptorState('current');
             return;
@@ -759,7 +767,12 @@ function CreateSubjectFormLive({
             invalidateReview();
             return;
           }
-          const prepared = prepareGenericCreate(type, rows, genericFacts, currentDescriptor);
+          const prepared = prepareGenericCreate(
+            type,
+            rows,
+            typeAdmission?.identityOnly ? [] : genericFacts,
+            currentDescriptor,
+          );
           draft.item = prepared.item;
           draft.errors = prepared.errors;
           genericFactTargets.current = prepared.factTargets;
@@ -881,8 +894,8 @@ function CreateSubjectFormLive({
     dirty:
       profileDirty ||
       !!profile?.beforeTerms?.dirty ||
-      Object.values(genericFactsByType).some((facts) => facts.length > 0) ||
-      hasInitialDraft(type, profile?.type ?? soleConcept ?? '', rows),
+      Object.values(genericFactsByType).some((facts) => facts.some((fact) => fact !== childDraft?.fact)) ||
+      hasInitialDraft(type, profile?.type ?? soleConcept ?? childDraft?.descriptor.id ?? '', rows),
     pending: !created && request.current !== null,
     confirmed: !!created,
     isActive: () => lifetime.active() && !confirmed.current,
@@ -1470,7 +1483,7 @@ function CreateSubjectFormLive({
                   {profile.fields(type, disabled, edit.active, invalidateReview, discardTypeDraft)}
                 </CreateSubjectProfileDraft>
               )}
-              {directoryMode && selectedType && (
+              {directoryMode && selectedType && !typeAdmission?.identityOnly && (
                 <GenericCreateFactsWorkspace
                   key={selectedType.id}
                   type={selectedType.id}

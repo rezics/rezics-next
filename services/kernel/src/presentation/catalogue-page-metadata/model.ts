@@ -48,9 +48,15 @@ export function cataloguePageMetadata(
   digest: string | undefined,
   type: string,
 ): CataloguePageMetadata | undefined {
-  const standalone = ['rezics:Platform', 'rezics:GameElement', 'rezics:Benchmark', 'rezics:AIModelRelease'].includes(
-    type,
-  );
+  const standalone = [
+    'rezics:Platform',
+    'rezics:GameElement',
+    'rezics:Benchmark',
+    'rezics:AIModelRelease',
+    'rezics:AIModel',
+    'rezics:AIModelFamily',
+    'schema:MusicEvent',
+  ].includes(type);
   const candidate = [
     ...catalogueFileTypes,
     ...catalogueGroupTypes,

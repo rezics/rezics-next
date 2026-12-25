@@ -20,8 +20,14 @@ Only a page change for the same reading and publication revision preserves the b
 Previous can revisit the same successor. A jump into a cycle still stops. Each address uses its opaque
 cursor. The next page cannot be inferred from the last episode number.
 
-Opening a season or episode supplies one validated return destination. The originating series link
-survives the episode round trip within the current visit. Browser Back uses separate series and season
+The series and season actions open Work parts at inverse `schema:isPartOf`. Link an existing part or create
+one. A series accepts seasons and episodes, while a season accepts episodes. The create form reads the parent
+in the current context and locks the chosen child type. An explicit confirmation carries the parent and
+optional published position into the create command. A separate membership proposal remains available for
+a created but unlinked part. No delivery or progress state establishes membership.
+
+Opening an episode retains one validated upstream series membership on the season return address.
+Both links survive a fresh load. Browser Back uses separate series and season
 openers bound to the history entry and reading. Both returns reveal the exact position when admitted.
 Only Sources opens the source controls. Concealing a spoiler again removes its title, link and evidence.
 
@@ -43,7 +49,7 @@ Subject, Type, release, Context, Realm, viewer, session/credential observation, 
 browser-address replacement retain their existing retirement. Retired rows, callbacks and focus never revive.
 Normal Back/Previous, explicit Retry and stale-window restart remain native reads of their original addresses.
 
-The [navigation owner](navigation.ts) owns cursor, selection and one-hop episode return addresses;
+The [navigation owner](navigation.ts) owns cursor, selection and bounded episode return addresses;
 [current visits](../screen-current-visit.ts) own correction/occurrence returns. The shared
 [Subject address owner](../../pages/subject-visit-navigation.ts) validates return addresses, and the
 [session owner](../../../session/README.md) owns browser observations and address leases.

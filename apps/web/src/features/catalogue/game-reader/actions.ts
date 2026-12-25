@@ -1,3 +1,4 @@
+import { readGameContent, validContentAddress, type ContentAddress, type GameContentWindow } from './contents';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient, requestLocale } from '../../../kernel/client';
@@ -19,4 +20,20 @@ export const loadGameReader = createServerFn({ method: 'GET', strict: false })
     const locale = requestLocale() ?? 'en';
     const client = kernelClient(locale);
     return readGameReader(client, fetchGuideRelease(client), data, locale);
+  });
+
+export const loadGameContent = createServerFn({ method: 'GET', strict: false })
+  .validator((input: ContentAddress) => {
+    if (!validContentAddress(input)) throw new Error('Invalid game content window');
+    return {
+      id: input.id,
+      context: input.context,
+      group: input.group,
+      ...(input.cursor ? { cursor: input.cursor } : {}),
+    };
+  })
+  .handler(async ({ data }): Promise<GameContentWindow> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const locale = requestLocale() ?? 'en';
+    return readGameContent(kernelClient(locale), data, locale);
   });

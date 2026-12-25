@@ -11,6 +11,8 @@ import {
   musicPlaceId,
 } from '../src/features/catalogue/music-location-reader/examples';
 import type { MusicLocationRead } from '../src/features/catalogue/music-location-reader/model';
+import { musicLocationReturn } from '../src/features/catalogue/music-location-reader/reading/navigation';
+import { GREGORIAN_CALENDAR } from '../src/subject/time-presentation';
 import { musicContextKind } from '../src/features/catalogue/music-context-profile';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -64,7 +66,7 @@ test('place, area, event and instrument retain distinct released identity and di
   expect(venue.ok && venue.rows[0]?.summary?.id).toBe(musicEventId);
   expect(venue.ok && venue.rows[0]?.statement?.qualifiers[0]?.value).toEqual({
     type: 'value',
-    content: { time: '+2024-05-00T00:00:00Z', precision: 10 },
+    content: { time: '+2024-05-00T00:00:00Z', precision: 10, calendarmodel: GREGORIAN_CALENDAR },
   });
   expect(venue.ok && venue.rows[0]?.statement?.references[0]?.parts[0]?.value).toEqual({
     type: 'value',
@@ -137,7 +139,18 @@ test('exact disclosed destinations open in the route locale with a return to the
     expect(target).not.toBeNull();
     expect(target?.href).toContain('/en/subjects/');
     expect(target?.target).toBe('');
-    expect(new URL(target!.href).searchParams.get('via')).toContain(fixture.address.id);
+    const origin = new URL(target!.href).searchParams.get('via')!;
+    const restored = musicLocationReturn(origin, fixture.address, 'en');
+    expect(restored).toMatchObject({
+      stream: 'in:schema:location',
+      occurrence: musicEventId + ':' + initial.rows[0]!.statementId,
+    });
+    expect(origin).not.toContain('session');
+    expect(
+      musicLocationReturn(origin, { ...fixture.address, revision: fixture.address.revision + 1 }, 'en'),
+    ).toBeUndefined();
+    expect(musicLocationReturn(origin, { ...fixture.address, id: musicAreaId }, 'en')).toBeUndefined();
+    expect(musicLocationReturn(origin, fixture.address, 'en', musicAreaId)).toBeUndefined();
     expect(mounted.host.textContent).toContain('Venue for');
     expect(mounted.host.textContent).toContain('2024');
   } finally {

@@ -22,7 +22,7 @@ properties:
   rezics:editorialNote: 'Redaktionelle Anmerkung'
   schema:citation: 'Zitiertes Werk'
   schema:pagination: 'Seiten'
-  rezics:chapterLocator: 'Kapitel oder Abschnitt'
+  rezics:chapterLocator: "Fundstelle"
   rezics:timecode: 'Zeitmarke'
   wdt:P813: 'Abrufdatum'
   wdt:P1065: 'Archiv-URL'
@@ -204,7 +204,7 @@ propertyDescriptions:
   rezics:storyArc: 'Ein Handlungsabschnitt dieses Werks; Qualifikatoren nennen Reihenfolge sowie erste und letzte Folgen- oder Kapitelnummer.'
   rezics:firstPart: 'Die erste Folgen- oder Kapitelnummer des Abschnitts in der Nummerierung des Werks.'
   rezics:lastPart: 'Die letzte Folgen- oder Kapitelnummer des Abschnitts in der Nummerierung des Werks.'
-  wdt:P518: 'Der Handlungsabschnitt, für den dieser Auftritt oder diese Mitwirkung gilt.'
+  wdt:P518: "Teil oder Ausgabe, für die diese Aussage gilt."
   schema:url: 'Eine URL, die dieses Subjekt identifiziert.'
   schema:name: 'Ein Titel oder Name aus einer Quelle als Text mit Sprachangabe; der Vorschlag wird nicht automatisch zur Anzeigebezeichnung.'
   schema:sameAs: 'Die kanonische URI derselben Entität in einem anderen Datenbestand; eine nur verwandte Seite genügt nicht.'

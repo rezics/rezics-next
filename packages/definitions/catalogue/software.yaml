@@ -23,6 +23,7 @@ classes:
       - aboutPost
       - galleryImage
       - galleryVideo
+      - galleryArtwork
       - softwareLicense
       - author
       - developer
@@ -39,6 +40,8 @@ classes:
     class_uri: rezics:SoftwareRelease
     description: An independently identified upstream release of an application.
     slots:
+      - releaseNotes
+      - hasFile
       - translator
       - releaseOfSoftware
       - softwareVersion

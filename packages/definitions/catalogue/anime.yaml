@@ -103,6 +103,7 @@ classes:
     slots:
       - galleryImage
       - galleryVideo
+      - galleryArtwork
       - bangumiSubjectId
       - abstract
       - alternateName
@@ -174,8 +175,10 @@ classes:
     exact_mappings:
       - wd:Q11424
     slots:
+      - sceneEntry
       - galleryImage
       - galleryVideo
+      - galleryArtwork
       - bangumiSubjectId
       - alternateName
       - datePublished
@@ -243,8 +246,10 @@ classes:
     exact_mappings:
       - wd:Q3464665
     slots:
+      - isPartOf
       - galleryImage
       - galleryVideo
+      - galleryArtwork
       - bangumiSubjectId
       - datePublished
       - startDate
@@ -309,8 +314,10 @@ classes:
     exact_mappings:
       - wd:Q1983062
     slots:
+      - sceneEntry
       - galleryImage
       - galleryVideo
+      - galleryArtwork
       - translator
       - publisher
       - developer
@@ -397,7 +404,7 @@ slots:
       relation_filter: [wdt:P3831, wdt:P518]
   associatedMedia:
     slot_uri: schema:associatedMedia
-    description: A catalogue file associated with this identified anime publication release.
+    description: A catalogue file associated with this video work or publication release.
     range: MediaObject
     multivalued: true
     annotations:
@@ -466,7 +473,7 @@ slots:
       datatype: string
   isPartOf:
     slot_uri: schema:isPartOf
-    description: The television series or season containing this episode.
+    description: The series containing a season or episode, or the season containing an episode.
     any_of:
       - range: TVSeries
       - range: TVSeason

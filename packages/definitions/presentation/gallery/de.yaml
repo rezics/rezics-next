@@ -7,8 +7,10 @@ properties:
   rezics:galleryCredit: 'Videoquellenangabe'
 propertyDescriptions:
   rezics:galleryImage: 'Ein hochgeladenes Bild für diese Galerie. Quellenangabe und Lizenz stehen im Medieneintrag.'
-  rezics:galleryVideo: 'Die öffentliche Wiedergabeadresse eines externen Videos in dieser Galerie.'
+  rezics:galleryVideo: "Videowerk in dieser Galerie."
   rezics:galleryImagePurpose: 'Wähle screenshot für ein Bild des Bildschirminhalts.'
-  rezics:galleryVideoPurpose: 'Wähle trailer, wenn das Video eine Vorschau auf das Werk ist.'
+  rezics:galleryVideoPurpose: "Videoart (trailer, mv, opening, ending, promo, clip)"
   rezics:galleryCaption: 'Eine kurze Beschreibung des Mediums in der angegebenen Sprache.'
-  rezics:galleryCredit: 'Die Quellenangabe für das externe Video. Belege gehören in die Referenzen der Aussage.'
+  rezics:galleryCredit: "Urheberangabe für dieses Video."
+inverseProperties:
+  rezics:galleryVideo: "Videogalerien"

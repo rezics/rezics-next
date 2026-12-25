@@ -7,8 +7,10 @@ properties:
   rezics:galleryCredit: '動画のクレジット'
 propertyDescriptions:
   rezics:galleryImage: 'このギャラリーに掲載するアップロード済みの画像です。クレジットとライセンスはメディアに記録します。'
-  rezics:galleryVideo: 'このギャラリーに掲載する外部動画の公開視聴 URL です。'
+  rezics:galleryVideo: "このギャラリーに掲載する映像作品。"
   rezics:galleryImagePurpose: '画面の表示内容を撮った画像には screenshot を指定します。'
-  rezics:galleryVideoPurpose: '作品の予告編には trailer を指定します。'
+  rezics:galleryVideoPurpose: "映像の種類 (trailer, mv, opening, ending, promo, clip)"
   rezics:galleryCaption: '指定した言語でメディアの内容を短く説明します。'
-  rezics:galleryCredit: '外部動画のクレジットです。根拠は記述の出典に記録します。'
+  rezics:galleryCredit: "映像のクレジット。"
+inverseProperties:
+  rezics:galleryVideo: "掲載ギャラリー"

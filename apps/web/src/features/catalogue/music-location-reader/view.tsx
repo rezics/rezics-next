@@ -6,14 +6,17 @@ import { bestRank, fieldLabel, pageText } from '../../pages/shared';
 import { ReadingOverviewContext } from '../../pages/reading-overview';
 import { CandidateValue } from '../../pages/scalar-value';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import type { SubjectRead } from '@rezics/client';
 import { m } from '../../../paraglide/messages.js';
 import { ReadingValue } from './reading/value';
-import { musicLocationHref } from '../music-navigation';
+import { musicReleaseLinkHref } from '../music-release-reader/navigation';
+import { subjectHref } from '../../../subject/subject-href';
+import type { PageLink } from '../../pages/shared';
+import { musicLocationReturn } from './reading/navigation';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 
 import type { MusicLocationRead, MusicLocationTransport } from './model';
@@ -35,6 +38,7 @@ export type MusicLocationReaderProps = {
   initial?: MusicLocationRead | undefined;
   refresh?: ((stream?: string) => Promise<void>) | undefined;
   restoreStream?: string | undefined;
+  currentHref?: string | undefined;
 };
 
 function kindLabel(kind: Ready['kind'], locale: string) {
@@ -50,10 +54,13 @@ function kindLabel(kind: Ready['kind'], locale: string) {
 export function MusicLocationReader(props: MusicLocationReaderProps) {
   const headingId = useId();
   const snapshot = musicLocationSnapshot(props.subject.subject, props.context);
+  const restore = props.restoreStream
+    ? undefined
+    : musicLocationReturn(props.currentHref, snapshot, props.locale, props.realm);
   const reading = useSubjectCommunityReading({
     source: props.source,
     reader: props.reader,
-    descriptor: JSON.stringify([snapshot, props.locale, props.realm]),
+    descriptor: JSON.stringify([snapshot, props.locale, props.realm, restore]),
   });
   const options = { locale: props.locale as never };
   const dates = ['schema:startDate', 'schema:endDate'].flatMap((property) => {
@@ -92,7 +99,7 @@ export function MusicLocationReader(props: MusicLocationReaderProps) {
         headingProps={{ tabIndex: -1 }}
       >
         {reading.available ? (
-          <MusicLocationWindow key={reading.key} {...props} current={reading.isCurrent} />
+          <MusicLocationWindow key={reading.key} {...props} restore={restore} current={reading.isCurrent} />
         ) : (
           <p role="status">{m.music_context_unavailable({}, options)}</p>
         )}
@@ -113,7 +120,11 @@ export function MusicLocationWindow({
   current,
   refresh,
   restoreStream,
-}: Omit<MusicLocationReaderProps, 'source' | 'reader'> & { current: () => boolean }) {
+  restore,
+}: Omit<MusicLocationReaderProps, 'source' | 'reader'> & {
+  current: () => boolean;
+  restore?: ReturnType<typeof musicLocationReturn>;
+}) {
   const options = { locale: locale as never };
   const reading = useMusicLocationReading({
     snapshot: musicLocationSnapshot(subject.subject, context),
@@ -121,11 +132,23 @@ export function MusicLocationWindow({
     transport,
     current,
     refresh,
-    restoreStream,
+    restoreStream: restoreStream ?? restore?.stream,
+    restoreCursor: restore?.cursor,
   });
   const { navigation, selected, requested, failure, busy, refreshing } = reading;
   const accepted = navigation.accepted;
   const page = accepted?.page;
+  const content = useRef<HTMLDivElement>(null);
+  const arrived = useRef(false);
+  useLayoutEffect(() => {
+    if (!restore || arrived.current || !accepted || !content.current) return;
+    arrived.current = true;
+    if (accepted.address.stream !== restore.stream || accepted.address.cursor !== restore.cursor) return;
+    const row = content.current.querySelector<HTMLAnchorElement>(`a[data-occurrence="${restore.occurrence}"]`);
+    if (!row || (document.activeElement !== document.body && document.activeElement?.id !== 'main-content')) return;
+    row.scrollIntoView({ block: 'center' });
+    row.focus({ preventScroll: true });
+  }, [restore, accepted]);
   const selectedDescriptor = page?.streams.find((stream) => stream.key === selected);
   const retained = !!page && !!requested;
   const streamRequest = requested?.intent === 'open' || requested?.intent === 'stream';
@@ -135,6 +158,7 @@ export function MusicLocationWindow({
   // supporting statements and the other admitted directions available on demand.
   const referenceOnly = !!(
     overview &&
+    !restore &&
     page?.stream &&
     page.caughtUp &&
     !page.next &&
@@ -203,14 +227,24 @@ export function MusicLocationWindow({
                 row.statement?.qualifiers.filter(
                   (snak) => !['schema:position', 'rezics:spoilerLevel'].includes(snak.property.id),
                 ) ?? [];
-              const href = summary
-                ? musicLocationHref(
-                    { id: summary.id, label: summary.label?.value ?? '' },
-                    { id: subject.subject.id, label: pageText(subject.subject.labels, locale).text },
-                    locale,
+              const visit = (href: string) =>
+                musicReleaseLinkHref(href, {
+                  address: {
+                    id: subject.subject.id,
                     context,
-                    realm,
-                  )
+                    ...(page.stream ? { stream: page.stream.key } : {}),
+                    ...(accepted?.address.cursor ? { cursor: accepted.address.cursor } : {}),
+                  },
+                  locale,
+                  ...(realm ? { realm } : {}),
+                  label: pageText(subject.subject.labels, locale).text,
+                  revision: subject.subject.revision,
+                  digest: subject.subject.release,
+                  focus: { holder: row.holder, statementId: row.statementId },
+                });
+              const link: PageLink = ({ href, ...props }) => <a {...props} href={visit(href)} />;
+              const href = summary
+                ? visit(subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href)
                 : undefined;
               return (
                 <li key={`${row.holder}:${row.statementId}`} data-slot="music-location-row" className="min-w-0">
@@ -250,7 +284,7 @@ export function MusicLocationWindow({
                                   {page.labels[snak.property.id]?.text || snak.property.id}
                                 </dt>
                                 <dd className="min-w-0 pt-1">
-                                  <ReadingValue snak={snak} related={row.related} locale={locale} />
+                                  <ReadingValue snak={snak} related={row.related} locale={locale} link={link} />
                                 </dd>
                               </div>
                             ))}
@@ -274,7 +308,7 @@ export function MusicLocationWindow({
                                     {page.labels[snak.property.id]?.text || snak.property.id}
                                   </dt>
                                   <dd>
-                                    <ReadingValue snak={snak} related={row.related} locale={locale} />
+                                    <ReadingValue snak={snak} related={row.related} locale={locale} link={link} />
                                   </dd>
                                 </div>
                               ))}
@@ -293,7 +327,7 @@ export function MusicLocationWindow({
     </section>
   ) : null;
   return (
-    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={disabled}>
+    <div ref={content} className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={disabled}>
       <div className="min-w-0 space-y-3">
         {retained && selectedDescriptor && selected !== page.stream?.key ? (
           <p data-slot="music-location-selected" className="min-w-0">

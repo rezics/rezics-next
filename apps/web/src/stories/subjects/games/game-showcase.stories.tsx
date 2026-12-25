@@ -13,6 +13,7 @@ import {
   gameGallery,
   gameSubjectMap,
   gameAddon,
+  gamePackages,
   gameAddOns,
   gameRelated,
   gameReleases,
@@ -30,59 +31,11 @@ import {
 } from '../../../kernel/fake/game-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { PAGE_GLOBAL_CONTEXT, type View } from '@rezics/composition';
-import { GamePackagesProvider, type GameContentOption } from '../../../features/catalogue/game-reader/reading/contents';
+import type { View } from '@rezics/composition';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 import { harbourShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { SubjectReviewProfileStory } from '../../support/subject-review-profile-story';
-
-// These editorial offers are fictional and have no authority to initiate checkout.
-const harbourPackages = {
-  work: game.id,
-  context: PAGE_GLOBAL_CONTEXT,
-  packages: [
-    {
-      id: gameId(2150),
-      kind: 'edition',
-      release: gameReleases[0]!.id,
-      title: { en: 'Standard Edition', 'zh-Hant': '標準版', 'zh-Hans': '标准版' },
-      description: {
-        en: 'Play the complete lighthouse story',
-        'zh-Hant': '完整收錄守塔人的故事',
-        'zh-Hans': '完整收录守塔人的故事',
-      },
-      items: [game.id],
-      price: { currency: 'USD', amount: 14.99 },
-    },
-    {
-      id: gameId(2151),
-      kind: 'edition',
-      release: gameReleases[3]!.id,
-      title: { en: 'Deluxe Edition', 'zh-Hant': '豪華版', 'zh-Hans': '豪华版' },
-      description: {
-        en: 'Continue the story on the winter ferry route',
-        'zh-Hant': '登上冬季渡輪，繼續北碼頭的故事',
-        'zh-Hans': '登上冬季渡轮，继续北码头的故事',
-      },
-      items: [game.id, gameAddon.id],
-      price: { currency: 'USD', amount: 19.99, original: 24.99 },
-    },
-    {
-      id: gameId(2152),
-      kind: 'bundle',
-      release: gameReleases[1]!.id,
-      title: { en: 'North Quay Bundle', 'zh-Hant': '北碼頭組合包', 'zh-Hans': '北码头组合包' },
-      description: {
-        en: 'Explore the harbour with The Last Ferry and Jetty Field Notes',
-        'zh-Hant': '帶著《棧橋手記》搭上末班渡輪',
-        'zh-Hans': '带着《栈桥手记》搭上末班渡轮',
-      },
-      items: [game.id, gameAddon.id, gameAddOns[1]!.id],
-      price: { currency: 'USD', amount: 26.99, original: 29.99 },
-    },
-  ] satisfies GameContentOption[],
-};
 
 function GameShowcase({
   state = 'rich',
@@ -94,7 +47,12 @@ function GameShowcase({
   state?: GameShowcaseState;
   entry?:
     | 'work'
+    | 'trailer'
+    | 'opening'
+    | 'artwork'
     | 'series'
+    | 'edition'
+    | 'bundle'
     | 'expansion'
     | 'release'
     | 'download'
@@ -119,8 +77,13 @@ function GameShowcase({
   const id = {
     work,
     visitor: work,
+    trailer: gameId(930),
+    opening: gameId(934),
+    artwork: gameId(933),
     series: gameSeries.id,
     expansion: gameAddon.id,
+    edition: gamePackages[1]!.id,
+    bundle: gamePackages[2]!.id,
     release: gameReleases[1]!.id,
     download: gameReleases[0]!.id,
     short: gameRelated[0]!.id,
@@ -153,23 +116,20 @@ function GameShowcase({
     [state, signedIn, artwork],
   );
   const page = (
-    <GamePackagesProvider value={state === 'rich' ? harbourPackages : undefined}>
-      <PageStory
-        key={`${state}:${entry}:${view}:${locale}`}
-        visitor={signedIn ? 'Signed In' : 'Signed Out'}
-        {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
-        credentialMode={signedIn ? 'session' : 'anonymous'}
-        previewNewTabs
-        path={
-          entry === 'release' && view === 'overview'
-            ? subjectUrlForView(address, 'release')
-            : subjectUrlForView(address, view) + (media ? '#media-' + media : '')
-        }
-        audienceFixture={state === 'rich' ? 'game' : undefined}
-        ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-        prepareFixture={configure}
-      />
-    </GamePackagesProvider>
+    <PageStory
+      key={`${state}:${entry}:${view}:${locale}`}
+      visitor={signedIn ? 'Signed In' : 'Signed Out'}
+      {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
+      credentialMode={signedIn ? 'session' : 'anonymous'}
+      path={
+        entry === 'release' && view === 'overview'
+          ? subjectUrlForView(address, 'release')
+          : subjectUrlForView(address, view) + (media ? '#media-' + media : '')
+      }
+      audienceFixture={state === 'rich' ? 'game' : undefined}
+      ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+      prepareFixture={configure}
+    />
   );
   return state === 'rich' && entry === 'work' ? (
     <SubjectReviewProfileStory
@@ -238,14 +198,11 @@ export const Main: Story = {
     await expect(await lead.findByRole('button', { name: collectionButtonName })).toBeVisible();
     await expect(lead.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;
-    const bundle = within(section.querySelector<HTMLElement>('[data-content-kind="bundle"]')!);
-    for (const id of harbourPackages.packages[2]!.items) {
-      const label = gameSummary(id, getLocale()).label.value;
-      await expect(bundle.getByRole('link', { name: label })).toHaveAttribute(
-        'href',
-        subjectHref({ id, label }, getLocale()).href,
-      );
-    }
+    const bundleName = gameSummary(gamePackages[2]!.id, getLocale()).label.value;
+    const link = await within(section).findByRole('link', { name: bundleName }, { timeout: 15000 });
+    await expect(link).not.toHaveAttribute('target');
+    await expect(link).toHaveAttribute('href', expect.stringContaining(gamePackages[2]!.id));
+    await expect(section).not.toHaveTextContent('$26.99');
     await expect(within(section).getByRole('link', { name: m.subject_contents() })).toHaveAttribute(
       'href',
       expect.stringContaining('/contents'),
@@ -285,6 +242,31 @@ export const Series: Story = {
   name: 'Game series',
   args: { entry: 'series' },
 };
+export const Edition: Story = { name: 'Deluxe edition', args: { entry: 'edition' } };
+export const Bundle: Story = { name: 'North Quay bundle', args: { entry: 'bundle' } };
+export const IncludedWorks: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const label = gameSummary(gamePackages[2]!.id, getLocale()).label.value;
+    const toggle = await page.findByRole('button', { name: m.game_included() + ' · ' + label }, { timeout: 15000 });
+    await userEvent.click(toggle);
+    const list = within(await page.findByRole('list', { name: m.game_included() }));
+    for (const id of [game.id, gameAddon.id, gameAddOns[1]!.id]) {
+      const title = gameSummary(id, getLocale()).label.value;
+      const link = list.getByRole('link', { name: title });
+      await expect(link).toHaveAttribute(
+        'href',
+        expect.stringContaining(subjectHref({ id, label: title }, getLocale()).href),
+      );
+      await expect(link).not.toHaveAttribute('target');
+      await expect(new URL(link.getAttribute('href')!, document.baseURI).searchParams.get('via')).toContain(
+        '?included=' + id,
+      );
+    }
+    await expect(list.queryAllByRole('link')).toHaveLength(3);
+  },
+};
 export const Expansion: Story = {
   name: 'Game expansion',
   args: { entry: 'expansion' },
@@ -299,18 +281,16 @@ export const AdditionalContent: Story = {
     const link = await page.findByRole('link', { name });
     await expect(link).toHaveAttribute('href', expect.stringContaining('/contents#game-additional-content'));
     await userEvent.click(link);
-    const filter = await page.findByRole('searchbox', { name }, { timeout: 15000 });
-    const back = within(page.getByRole('region', { name })).getByRole('link', { name: m.subject_overview() });
-    await userEvent.type(filter, last.label.value);
-    const list = within(page.getByRole('list', { name }));
-    await expect(list.getByRole('link', { name: last.label.value })).toHaveAttribute(
-      'href',
-      subjectHref({ id: last.id, label: last.label.value }, getLocale()).href,
-    );
-
-    await userEvent.click(back);
-    const returned = await page.findByRole('link', { name }, { timeout: 15000 });
-    await waitFor(() => expect(returned).toHaveFocus());
+    await page.findByRole('link', { name: m.game_create_addon() }, { timeout: 15000 });
+    for (let i = 0; i < 2; i++) {
+      const group = within(page.getByRole('region', { name }));
+      await userEvent.click(await group.findByRole('button', { name: m.work_parts_more() }));
+    }
+    const item = await page.findByRole('link', { name: last.label.value });
+    const target = new URL(item.getAttribute('href')!, document.baseURI);
+    await expect(target.pathname).toBe(subjectHref({ id: last.id, label: last.label.value }, getLocale()).href);
+    await expect(target.searchParams.get('via')).toContain('/contents#game-item-addon-' + last.id);
+    await expect(item).not.toHaveAttribute('target');
   },
 };
 export const ReviewExcerpt: Story = {
@@ -503,6 +483,12 @@ export const Releases: Story = {
   name: 'All releases',
   args: { view: 'editions' },
 };
+export const VideoWork: Story = { args: { entry: 'trailer' } };
+export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
+export const IndependentArtwork: Story = { args: { entry: 'artwork' } };
+export const GalleryArtwork: Story = {
+  args: { view: 'gallery', media: gameSubjectMap.get(game.id)!.statements['rezics:galleryArtwork']![0]!.id },
+};
 export const Gallery: Story = { args: { view: 'gallery' } };
 export const SharedScreenshot: Story = {
   args: {
@@ -542,12 +528,17 @@ export const GalleryNavigation: Story = {
     const first = strip.getByRole('button', { name: gameGallery[0]!.title });
     first.focus();
     await userEvent.keyboard('{ArrowRight}');
-    const expectTrailer = (container: HTMLElement) =>
-      waitFor(async () => {
+    const expectTrailer = async (container: HTMLElement) => {
+      const player = within(container);
+      await expect(await player.findByRole('link', { name: 'Harbour Lights · Launch trailer' })).toBeVisible();
+      await expect(container.querySelector('iframe')).toBeNull();
+      await userEvent.click(await player.findByRole('button', { name: /YouTube/ }));
+      await waitFor(async () => {
         const src = container.querySelector('iframe')?.src;
         await expect(src).toContain('https://www.youtube-nocookie.com/embed/');
         await expect(src).not.toContain('autoplay=1');
       });
+    };
     await expectTrailer(region);
     const expand = gallery.getByRole('button', { name: m.subject_gallery_expand() });
     await userEvent.click(expand);

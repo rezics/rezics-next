@@ -44,7 +44,7 @@ import { m } from '../../paraglide/messages.js';
 import { validateViewCursor, validatePageRealm, validatePageNode } from '../../features/pages/view-cursor';
 import { subjectHead } from '../../features/pages/subject-head';
 import { pageHeadContext } from '../../shell/head-context';
-import { subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
+import { subjectRouteSearchLimit, subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
 
 const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -62,7 +62,7 @@ const readRelations = createServerFn({ method: 'GET', strict: false })
       typeof locale !== 'string' ||
       locale.length > 35 ||
       typeof search !== 'string' ||
-      search.length > 2048 + (typeof cursor === 'string' ? encodeURIComponent(cursor).length : 0)
+      search.length > subjectRouteSearchLimit(search, typeof cursor === 'string' ? cursor : undefined)
     )
       throw notFound();
     if (

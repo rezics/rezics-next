@@ -450,9 +450,10 @@ characters on distinct statements keep those statement identities. The three dis
 appearance and profile spoiler qualifiers before rendering. A malformed spoiler qualifier stays hidden.
 The controls apply to the current visit. The routed Subject and Zone use the already admitted overview
 identity when the Characters document contains only the relationship stream. The signed-in reader's initial
-preference read settles before the page offers spoiler choices or release filters. Open a character or
-performer in another tab to leave the roster and its display level intact. Each link carries the admitted
-source address, without any spoiler choice. A fresh visit starts from reader preferences. Both profiles bind the first
+preference read settles before the page offers spoiler choices or release filters. Open characters, performers and linked
+profile facts in the current tab. The return address identifies the character appearance, native page and
+optional voice performer. A fresh visit starts from reader preferences. Restore the link only when the
+same appearance and destination are still visible. Both profiles bind the first
 prepared preference once, preserving their public facts through initial preparation.
 
 Put the displayed and original names beside any voice credits. On a dense page, keep detailed

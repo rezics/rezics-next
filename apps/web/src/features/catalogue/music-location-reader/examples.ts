@@ -1,4 +1,5 @@
 import { createKernelClient, type KernelClient, type SubjectRead } from '@rezics/client';
+import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { readMusicLocation, musicLocationSnapshot, type MusicLocationAddress } from './model';
 
@@ -58,7 +59,7 @@ function statement(
 }
 
 function time(content: string, precision: number): Statement['value'] {
-  return { type: 'value', content: { time: content, precision } };
+  return { type: 'value', content: { time: content, precision, calendarmodel: GREGORIAN_CALENDAR } };
 }
 
 function releaseForExamples() {

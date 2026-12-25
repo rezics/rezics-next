@@ -38,6 +38,9 @@ import { ScreenEpisodeMembership, ScreenEpisodeResult } from './screen-episode-m
 import {
   episodeJourneyFromCreate,
   episodeType,
+  seasonType,
+  createScreenPartHref,
+  type ScreenPartType,
   membershipCreateStatement,
   type EpisodeJourney,
   type MembershipDraft,
@@ -127,6 +130,7 @@ function readingName(read: ScreenCurrent, property: string, locale: string) {
 function ScreenProfileLive({
   id,
   series,
+  part = episodeType,
   context = candidateContext,
   realm,
   locale,
@@ -142,6 +146,7 @@ function ScreenProfileLive({
 }: {
   id?: string | undefined;
   series?: string | undefined;
+  part?: ScreenPartType | undefined;
   context?: string;
   realm?: string | undefined;
   locale: string;
@@ -164,6 +169,7 @@ function ScreenProfileLive({
     incarnation,
     id,
     series,
+    part,
     context,
     realm ?? '',
     locale,
@@ -178,6 +184,7 @@ function ScreenProfileLive({
     classificationHandoffToken ?? '',
     lifetime.generation,
   ];
+  const partTitle = part === seasonType ? m.work_parts_create_season({}, o) : m.screen_episode_from_series({}, o);
   const [membershipDraft, setMembershipDraft] = useState<MembershipDraft>();
   const [episodeJourney, setEpisodeJourney] = useState<Exclude<EpisodeJourney, { stage: 'edit' }>>();
   const membershipRef = useRef(membershipDraft);
@@ -473,7 +480,7 @@ function ScreenProfileLive({
       <div className="mx-auto w-full max-w-4xl min-w-0 space-y-6 px-4 py-8 sm:px-6">
         <header className="min-w-0 space-y-3">
           <ViewHeading
-            label={read.seriesId ? m.screen_episode_from_series({}, o) : m.screen_title({}, o)}
+            label={read.seriesId ? partTitle : m.screen_title({}, o)}
             headingRef={creationHeading}
             headingTabIndex={-1}
             headingClassName="font-sans"
@@ -494,7 +501,7 @@ function ScreenProfileLive({
               episodeJourneyFromCreate(
                 result,
                 draft,
-                !!membershipCreateStatement(read.release, read.series?.subject.type, draft),
+                !!membershipCreateStatement(read.release, read.series?.subject.type, draft, part),
               ),
             );
           }}
@@ -517,19 +524,22 @@ function ScreenProfileLive({
             read: async (createdId) => admitReader(createdId, await transport.read(createdId)),
           }}
           profile={{
-            title: read.seriesId ? m.screen_episode_from_series({}, o) : m.screen_title({}, o),
-            scope: read.seriesId ? 'screen-episode-from-series' : 'screen-profile',
+            title: read.seriesId ? partTitle : m.screen_title({}, o),
+            scope: read.seriesId ? `screen-part:${read.seriesId}:${part}` : 'screen-profile',
             hideHeading: true,
-            href: read.seriesId
-              ? `/${locale}/catalogue/screen?series=${encodeURIComponent(read.seriesId)}`
-              : `/${locale}/catalogue/screen`,
-            ...(read.seriesId ? { type: episodeType, readOnlyType: true } : {}),
+            href: read.seriesId ? createScreenPartHref(read.seriesId, locale, part) : `/${locale}/catalogue/screen`,
+            ...(read.seriesId ? { type: part, readOnlyType: true } : {}),
             labelLanguage: (type) => pickText(read.release.types[type]?.labels ?? {}, locale).lang ?? undefined,
             descriptionLanguage: (type) =>
               pickText(read.release.types[type]?.descriptions ?? {}, locale).lang ?? undefined,
             prepare: (item) => {
               const statements = (drafts[item.type] ?? []).map((row) => row.statement);
-              const membership = membershipCreateStatement(read.release, read.series?.subject.type, membershipDraft);
+              const membership = membershipCreateStatement(
+                read.release,
+                read.series?.subject.type,
+                membershipDraft,
+                part,
+              );
               if (membership) statements.push(membership);
               const prepared = screenInitialFacts(read.release, item, statements);
               setFailure(
@@ -545,6 +555,7 @@ function ScreenProfileLive({
                 <>
                   {read.seriesId && (
                     <ScreenEpisodeMembership
+                      part={part}
                       read={read}
                       locale={locale}
                       disabled={disabled}
@@ -658,6 +669,7 @@ function ScreenProfileLive({
         />
         {episodeJourney && read.seriesId && (
           <ScreenEpisodeResult
+            part={part}
             journey={episodeJourney}
             series={{
               id: read.series?.subject.id ?? read.seriesId,

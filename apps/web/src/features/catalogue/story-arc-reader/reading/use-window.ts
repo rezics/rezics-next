@@ -24,6 +24,7 @@ const normalized = (address: ArcAddress, page: Ready): ArcAddress => ({
 /** Eight addresses, never eight page bodies. Every navigation uses the native transport again. */
 export function useArcWindow(input: {
   base: ArcAddress;
+  opening?: ArcAddress | undefined;
   initial?: ArcRead | undefined;
   transport: ArcTransport;
   current: () => boolean;
@@ -36,7 +37,7 @@ export function useArcWindow(input: {
     busy: !input.initial,
     version: 0,
     ...(input.initial && !input.initial.ok ? { failure: input.initial } : {}),
-    pending: { address: input.base, intent: 'open' },
+    pending: { address: input.opening ?? input.base, intent: 'open' },
   }));
   const live = useRef(state);
   live.current = state;
@@ -110,7 +111,7 @@ export function useArcWindow(input: {
   };
   useEffect(() => {
     mounted.current = true;
-    if (!input.initial) void read({ address: input.base, intent: 'open' });
+    if (!input.initial) void read({ address: input.opening ?? input.base, intent: 'open' });
     return () => {
       mounted.current = false;
       dispatching.current = false;

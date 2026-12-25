@@ -1,0 +1,482 @@
+id: https://rezics.com/catalogue/parts
+name: parts
+version: 1.0.0
+description: Named components and sourced occurrences of works, independent of delivery.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  schema: http://schema.org/
+  rezics: https://rezics.com/vocab/
+default_range: string
+imports:
+  - linkml:types
+  - core
+  - works
+  - anime
+  - asset
+  - recipe
+  - music
+  - ai
+classes:
+  VideoWork:
+    is_a: CreativeWork
+    class_uri: rezics:VideoWork
+    description: An identified video such as a trailer or music video, with optional access links.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - character
+      - voiceActor
+      - sceneEntry
+      - watchUrl
+      - associatedMedia
+      - duration
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  Scene:
+    is_a: CreativeWork
+    class_uri: rezics:Scene
+    description: An independently cited sequence or segment of a screen work.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - character
+      - voiceActor
+      - duration
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  GameRoute:
+    is_a: CreativeWork
+    class_uri: rezics:GameRoute
+    description: An identifiable route in a game or visual novel.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - character
+      - voiceActor
+      - gamePart
+      - gameChoice
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  GameQuest:
+    is_a: CreativeWork
+    class_uri: rezics:GameQuest
+    description: An identifiable quest in a game or visual novel.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - character
+      - voiceActor
+      - gamePart
+      - gameChoice
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  GameLevel:
+    is_a: CreativeWork
+    class_uri: rezics:GameLevel
+    description: An identifiable level in a game or visual novel.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - character
+      - voiceActor
+      - gamePart
+      - gameChoice
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  GameEnding:
+    is_a: CreativeWork
+    class_uri: rezics:GameEnding
+    description: An identifiable ending in a game or visual novel.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - character
+      - voiceActor
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  GameEdition:
+    is_a: CreativeWork
+    class_uri: rezics:GameEdition
+    description: A named edition of a game with its own contents.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - editionOfGame
+      - includedWork
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  GameBundle:
+    is_a: CreativeWork
+    class_uri: rezics:GameBundle
+    description: A named collection of games or add-ons.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - bundleOfGame
+      - includedWork
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  Performance:
+    is_a: CreativeWork
+    class_uri: rezics:Performance
+    description: One performance at a particular event, independent of any recording.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - performer
+      - performedWork
+      - performanceRecording
+      - duration
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  DocumentWork:
+    is_a: CreativeWork
+    class_uri: rezics:DocumentWork
+    description: A guide, manual or release note that can be cited independently.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - chapterEntry
+      - hasFile
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  SoftwareComponent:
+    is_a: CreativeWork
+    class_uri: rezics:SoftwareComponent
+    description: An independently named module or plug-in.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - softwarePart
+      - documentation
+      - hasFile
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+  RecipeStep:
+    is_a: CreativeWork
+    class_uri: rezics:RecipeStep
+    description: A named cooking step that can be discussed independently.
+    slots:
+      - abstract
+      - author
+      - citation
+      - inLanguage
+      - datePublished
+      - relatedRecipe
+    annotations:
+      schema_org_type: https://schema.org/CreativeWork
+slots:
+  watchUrl:
+    slot_uri: rezics:watchUrl
+    description: A public HTTPS address where the video can be watched.
+    range: uri
+    multivalued: true
+    annotations:
+      datatype: url
+  musicUse:
+    slot_uri: rezics:musicUse
+    description: The role of the music in this particular placement.
+    pattern: '^(opening|ending|theme|insert|background|soundtrack|image|character|promo|sample)$'
+    annotations:
+      datatype: string
+  workUse:
+    slot_uri: rezics:workUse
+    description: How this other work appears in the source.
+    pattern: '^(depiction|excerpt|sample|quotation|reference|adaptation|tribute)$'
+    annotations:
+      datatype: string
+  branchCondition:
+    slot_uri: rezics:branchCondition
+    description: The choice or prerequisite for reaching this branch.
+    annotations:
+      datatype: string
+  galleryArtwork:
+    slot_uri: rezics:galleryArtwork
+    description: An independent artwork selected for a gallery.
+    range: CreativeAsset
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel galleryCaption
+      relation_group: membership
+      inverse: rezics:artworkInGallery
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  sceneEntry:
+    slot_uri: rezics:scene
+    description: A scene or segment included in this work.
+    range: Scene
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel timecode
+      relation_group: membership
+      inverse: rezics:sceneOf
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  arcPart:
+    slot_uri: rezics:arcPart
+    description: An exact part belonging to this story arc.
+    any_of:
+      - range: Chapter
+      - range: Episode
+      - range: Scene
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel chapterLocator
+      relation_group: membership
+      inverse: rezics:partOfArc
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  gamePart:
+    slot_uri: rezics:gamePart
+    description: A playable or narrative part of this game.
+    any_of:
+      - range: Chapter
+      - range: GameRoute
+      - range: GameQuest
+      - range: GameLevel
+      - range: GameEnding
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel branchCondition
+      relation_group: membership
+      inverse: rezics:partOfGame
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  gameChoice:
+    slot_uri: rezics:gameChoice
+    description: A choice leading to another part of the game.
+    any_of:
+      - range: Chapter
+      - range: GameRoute
+      - range: GameQuest
+      - range: GameLevel
+      - range: GameEnding
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel branchCondition
+      relation_group: association
+      inverse: rezics:reachedFrom
+      relation_order: position
+      relation_slot_key: wdt:P642
+  editionOfGame:
+    slot_uri: rezics:editionOfGame
+    description: The game published in this edition.
+    range: VideoGame
+    annotations:
+      datatype: wikibase-item
+      relation_group: derivation
+      inverse: rezics:gameEditions
+      relation_order: name
+  bundleOfGame:
+    slot_uri: rezics:bundleOfGame
+    description: A game offered in this bundle.
+    range: VideoGame
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: rezics:gameBundles
+      relation_order: name
+      acyclic: true
+  includedWork:
+    slot_uri: rezics:includedWork
+    description: A work included in the contents of this edition or bundle.
+    range: CreativeWork
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel chapterLocator
+      relation_group: membership
+      inverse: rezics:includedBy
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  usesMusic:
+    slot_uri: rezics:usesMusic
+    description: Music used in this work at the stated placement.
+    any_of:
+      - range: MusicRecording
+      - range: MusicComposition
+      - range: MusicAlbum
+      - range: MusicRelease
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel musicUse chapterLocator timecode appliesToPart versionConstraint creditedAs
+      relation_group: association
+      inverse: rezics:musicUsedIn
+      relation_order: position
+      relation_slot_key: wdt:P642
+  featuresWork:
+    slot_uri: rezics:featuresWork
+    description: A work depicted, sampled, cited or otherwise used here.
+    any_of:
+      - range: CreativeWork
+      - range: SoftwareApplication
+      - range: AIModel
+      - range: AIModelRelease
+      - range: SoftwareRelease
+      - range: VideoGameRelease
+      - range: Recipe
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel workUse chapterLocator timecode appliesToPart versionConstraint creditedAs
+      relation_group: association
+      inverse: rezics:featuredIn
+      relation_order: position
+      relation_slot_key: wdt:P642
+  programme:
+    slot_uri: rezics:programme
+    description: A session or performance in programme order.
+    any_of:
+      - range: MusicEvent
+      - range: Performance
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel timecode
+      relation_group: membership
+      inverse: rezics:onProgramme
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  performedWork:
+    slot_uri: rezics:performedWork
+    description: A musical work on this set list.
+    any_of:
+      - range: MusicComposition
+      - range: MusicRecording
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel timecode
+      relation_group: membership
+      inverse: rezics:performedAt
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  performanceRecording:
+    slot_uri: rezics:performanceRecording
+    description: A recording of this particular performance.
+    any_of:
+      - range: MusicRecording
+      - range: VideoWork
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel timecode
+      relation_group: association
+      inverse: rezics:recordedPerformance
+      relation_order: position
+      relation_slot_key: wdt:P642
+  softwarePart:
+    slot_uri: rezics:softwarePart
+    description: A module, extension or package included in this version.
+    any_of:
+      - range: SoftwareComponent
+      - range: SoftwareApplication
+      - range: Package
+      - range: PackageRelease
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel versionConstraint
+      relation_group: membership
+      inverse: rezics:componentOf
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  documentation:
+    slot_uri: rezics:documentation
+    description: A manual, guide or technical document for this work.
+    range: DocumentWork
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel versionConstraint
+      relation_group: membership
+      inverse: rezics:documentationOf
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  releaseNotes:
+    slot_uri: rezics:releaseNotes
+    description: A document describing the changes in this release.
+    range: DocumentWork
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel
+      relation_group: membership
+      inverse: rezics:notesForRelease
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  recipeStep:
+    slot_uri: rezics:recipeStep
+    description: A step in this recipe, with an optional source step locator.
+    range: RecipeStep
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel chapterLocator
+      relation_group: membership
+      inverse: rezics:stepOfRecipe
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  relatedRecipe:
+    slot_uri: rezics:relatedRecipe
+    description: Another recipe used in this preparation.
+    range: Recipe
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart spoilerLevel chapterLocator
+      relation_group: association
+      inverse: rezics:preparedFor
+      relation_order: position
+      relation_slot_key: wdt:P642

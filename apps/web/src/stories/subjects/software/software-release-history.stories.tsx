@@ -28,6 +28,9 @@ function SoftwareReleaseStory({
   const forRelease = scenario === 'historical' || scenario === 'sparse';
   const selected = scenario === 'historical' ? older : scenario === 'sparse' ? sparse : application;
   const fields = example.fields(selected);
+  const returnTo =
+    subjectViewHref({ id: selected.subject.id, label: selected.subject.labels.en! }, locale, 'overview') +
+    '#subject-heading';
   const currentStatement = application.subject.statements[currentSoftwareRelease]![0]!;
   const versionStatement = newer.subject.statements[softwareVersion]![0]!;
   const current: SoftwareCurrent = {
@@ -51,13 +54,23 @@ function SoftwareReleaseStory({
         <h1 className="text-3xl font-semibold">{selected.subject.labels.en}</h1>
         {fields &&
           (forRelease ? (
-            <SoftwareReleaseFacts fields={fields} locale={locale} />
+            <SoftwareReleaseFacts returnTo={returnTo} fields={fields} locale={locale} />
           ) : scenario === 'application' ? (
-            <SoftwareApplicationFacts fields={fields} current={current} historyHref={historyHref} locale={locale} />
+            <SoftwareApplicationFacts
+              returnTo={returnTo}
+              fields={fields}
+              current={current}
+              historyHref={historyHref}
+              locale={locale}
+            />
           ) : (
             <>
               <h2 className="text-xl font-semibold">{fields.labels.history.text}</h2>
-              <SoftwareReleaseHistory history={history} firstHref={historyHref} locale={locale} />
+              <SoftwareReleaseHistory
+                history={history}
+                firstHref={historyHref + '?node=software-releases'}
+                locale={locale}
+              />
             </>
           ))}
       </main>
