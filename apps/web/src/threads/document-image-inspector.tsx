@@ -201,13 +201,7 @@ function DocumentImageSlide({
 
   return (
     <div className="relative min-h-0 min-w-0 text-white">
-      <div
-        data-slot="document-image-inspection-stage"
-        data-scale={mode}
-        role="region"
-        aria-label={labels.label}
-        className="size-full min-h-0 min-w-0"
-      >
+      <div data-slot="document-image-inspection-stage" data-scale={mode} className="size-full min-h-0 min-w-0">
         <MediaStage
           index={index}
           count={count}
