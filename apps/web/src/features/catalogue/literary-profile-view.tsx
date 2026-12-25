@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { WorkFactScope, WorkIdentity, workLink } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import {
@@ -364,7 +364,9 @@ export function InitialFacts({
   return (
     <fieldset disabled={disabled} className="min-w-0 max-w-full">
       <legend className="max-w-full px-1 font-semibold [overflow-wrap:anywhere]">
-        {m.literary_bibliography({}, o)}
+        <span role="heading" aria-level={2}>
+          {m.literary_bibliography({}, o)}
+        </span>
       </legend>
       <ContentItemFrame as="div" className="min-w-0 space-y-4 rounded-xl bg-card p-4 sm:p-6 [overflow-wrap:anywhere]">
         <p className="text-sm text-muted-foreground">{m.literary_initial_help({}, o)}</p>
@@ -388,7 +390,7 @@ export function InitialFacts({
                     locale={locale}
                     feedback={{ id: `literary-fact-${id}`, errors: [] }}
                     guideReturn={`/${locale}/catalogue/literary`}
-                    heading="h4"
+                    heading="h3"
                     change={(next) => update(row, next)}
                     reuse={
                       onReuse && editable() && admittedRows.length > 1
@@ -416,7 +418,10 @@ export function InitialFacts({
             </section>
           );
         })}
-        <div className="flex flex-wrap items-end gap-3 max-md:flex-col max-md:items-stretch pointer-coarse:flex-col pointer-coarse:items-stretch">
+        <div
+          data-literary-property
+          className="flex flex-wrap items-end gap-3 max-md:flex-col max-md:items-stretch pointer-coarse:flex-col pointer-coarse:items-stretch"
+        >
           <Field className="w-full min-w-0 flex-1">
             <FieldLabel
               className="min-w-0 max-w-full flex-wrap whitespace-normal [overflow-wrap:anywhere]"
@@ -425,13 +430,11 @@ export function InitialFacts({
               {m.refinement_property({}, o)}
             </FieldLabel>
             <Select
-              value={
-                (fields.includes(property) ? property : '') === '' ? null : fields.includes(property) ? property : ''
-              }
+              value={fields.includes(property) ? property : null}
               onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
             >
               <SelectTrigger id={propertyId} className={initialPropertySelect}>
-                <SelectValue />
+                <SelectValue placeholder={m.refinement_choose_property({}, o)} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -570,6 +573,7 @@ function LiteraryProfileLive({
   const [refresh, setRefresh] = useState({ key: readingKey, sequence: 0, pending: false });
   const readingRefresh = refresh.key === readingKey ? refresh : { key: readingKey, sequence: 0, pending: false };
   const [creationRetry, setCreationRetry] = useState<'pending' | 'settled'>();
+  const creationRoot = useRef<HTMLElement>(null);
   const creationHeading = useRef<HTMLHeadingElement>(null);
   const creationOpener = useRef<HTMLButtonElement>(null);
   const creationAttempt = useRef<
@@ -644,21 +648,22 @@ function LiteraryProfileLive({
   const [drafts, setDrafts] = useState<Record<string, InitialRow[]>>({});
   const [reuse, setReuse] = useState<LiteraryReuseState | null>(null);
   const [focusCopy, setFocusCopy] = useState<{ holder: string; index: number; nonce: number }>();
-  const [created, setCreated] = useState<{ id: string; book: boolean }>();
   const expectedCreateType = useRef<string | undefined>(undefined);
   // Keep independently entered facts when switching Types; only the currently chosen Type is submitted.
   const latest = useRef(drafts);
   latest.current = drafts;
   function jump(id: string) {
-    const target = document.getElementById(id);
+    const target = creationRoot.current?.querySelector<HTMLElement>(`[id="${id}"]`);
     if (!target) return;
     for (let parent = target.parentElement; parent; parent = parent.parentElement)
       if (parent.tagName === 'DETAILS') (parent as HTMLDetailsElement).open = true;
-    const focus = target.matches('input, select, textarea, button')
-      ? target
-      : target.querySelector<HTMLElement>(
-          'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
-        );
+    const focus =
+      target.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ??
+      (target.matches('input, select, textarea, button')
+        ? target
+        : target.querySelector<HTMLElement>(
+            'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+          ));
     if (focus) focus.focus();
     else {
       target.setAttribute('tabindex', '-1');
@@ -676,39 +681,6 @@ function LiteraryProfileLive({
         headingRef={!id ? creationHeading : undefined}
         headingTabIndex={!id ? -1 : undefined}
       />
-      {!id && (
-        <>
-          {!created && (
-            <div className="space-y-1 text-sm">
-              <p>
-                {m.literary_create_hint({}, o)}{' '}
-                <a
-                  className="inline-flex min-h-11 items-center gap-1 font-medium"
-                  href={bookDiscoveryHref(locale, 'schema:Book')}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {m.book_curate_search({}, o)}
-                  <ExternalLink aria-hidden className="size-3.5 shrink-0" />
-                  <span className="sr-only"> {m.books_catalogue_new_tab({}, o)}</span>
-                </a>
-              </p>
-              <NativeDisclosure label={m.rw_works_scope({}, o)}>
-                <p>{m.literary_intro({}, o)}</p>
-                <p>{m.literary_grain({}, o)}</p>
-              </NativeDisclosure>
-            </div>
-          )}
-          {created && (
-            <>
-              <p role="status">
-                {m.literary_created_id({}, o)} <code className="break-all">{created.id}</code>
-              </p>
-              {created.book && <PublicationEditorEntry work={created.id} locale={locale} />}
-            </>
-          )}
-        </>
-      )}
     </header>
   );
   if (!id && !read)
@@ -738,15 +710,12 @@ function LiteraryProfileLive({
     );
   if (!id && read)
     return (
-      <section className="mx-auto max-w-3xl space-y-6 py-6">
+      <section ref={creationRoot} className="mx-auto max-w-3xl space-y-6 py-6">
         {heading}
         <CreateSubjectForm
           locale={locale}
           session={session}
-          onAcknowledged={(id) => setCreated({ id, book: expectedCreateType.current === 'schema:Book' })}
-          onNavigate={() => {
-            /* Keep the exact current-reader link visible. */
-          }}
+          onNavigate={null}
           transport={{
             ...transport,
             definitions: async (refresh) => {
@@ -785,6 +754,54 @@ function LiteraryProfileLive({
           }}
           profile={{
             scope: 'literary',
+            retainTypeDrafts: true,
+            initialLanguage: locale,
+            titleChoices: {
+              question: m.manga_grain({}, o),
+              choice: (type) =>
+                type === 'schema:BookSeries'
+                  ? {
+                      label: m.work_franchise_kind_book_series({}, o),
+                      hint: m.literary_choice_series({}, o),
+                      href: bookDiscoveryHref(locale, 'schema:BookSeries'),
+                    }
+                  : {
+                      label: m.work_franchise_kind_book({}, o),
+                      hint: m.literary_choice_book({}, o),
+                      href: bookDiscoveryHref(locale, 'schema:Book'),
+                    },
+              more: (
+                <p className="text-sm text-muted-foreground">
+                  {m.literary_create_hint({}, o)}{' '}
+                  {session !== 'signed-out' && (
+                    <a
+                      className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+                      href={bookDiscoveryHref(locale, 'schema:Book')}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {m.book_curate_search({}, o)} <ExternalLink aria-hidden className="inline size-3.5" />
+                      <span className="sr-only"> {m.books_catalogue_new_tab({}, o)}</span>
+                    </a>
+                  )}
+                </p>
+              ),
+              lookup: (type, title) =>
+                title && isLiteraryType(type) ? (
+                  <a
+                    className="inline-flex items-center gap-1 text-primary underline underline-offset-4"
+                    href={bookDiscoveryHref(locale, type, title)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {m.literary_lookup({}, o)}
+                    <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+                    <span className="sr-only">{m.guide_new_tab({}, o)}</span>
+                  </a>
+                ) : null,
+            },
+            afterCreation: (id, item) =>
+              item.type === 'schema:Book' && <PublicationEditorEntry work={id} locale={locale} />,
             metadata: {
               ready: !query.isError && query.data?.ok === true && !query.isFetching,
               pending: query.isFetching,

@@ -94,7 +94,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
   const click = (scope: HTMLElement, name: string) =>
     act(async () => user.click(within(scope).getByRole('button', { name })));
   const confirm = async () => {
-    await click(host, m.catalogue_create_submit());
+    await click(host, m.rw_catalogue_review());
     if (host.querySelector('[data-screen-create-review]')) await click(host, m.catalogue_create_submit());
   };
   const chooseType = (id: 'schema:Episode' | 'schema:Movie') =>
@@ -200,7 +200,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
   const citation = `https://example.org/original/${'complete-citation-'.repeat(16)}?page=24#director`;
   const longScalar = '0.5000000000000000000000000000000000000000000000000000000000000000000001';
   const queuedSubmit = () => {
-    const submit = within(host).getByRole('button', { name: m.catalogue_create_submit() });
+    const submit = within(host).getByRole('button', { name: m.rw_catalogue_review() });
     const form = submit.closest('form')!;
     // A form's named-property proxy need not enumerate React's expando keys.
     // Its submit button exposes the same renderer key for the queued callback.
@@ -609,7 +609,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     );
     await prepare();
     const invalid = await add(host, 'schema:duration');
-    await click(host, m.catalogue_create_submit());
+    await click(host, m.rw_catalogue_review());
     await until(() => host.textContent!.includes(m.catalogue_create_invalid()));
     expect(commands).toHaveLength(0);
     const anchor = [...host.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].find((node) =>
@@ -729,7 +729,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     await until(() => host.textContent!.includes(m.correction_stale()));
     expect(section(host, 'schema:episodeNumber')).toBe(staleRow);
     expect(nativeWrites(staleRelease)).toHaveLength(1);
-    await click(host, m.catalogue_create_submit());
+    await click(host, m.rw_catalogue_review());
     expect(nativeWrites(staleRelease)).toHaveLength(1);
 
     // A rejected second credit resolves to its own inner controls through metadata failure and Type changes.
@@ -795,7 +795,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     expect(host.querySelector<HTMLInputElement>('#create-label-1')!.value).toBe('天文台');
     expect(host.textContent).toContain(m.catalogue_create_unavailable());
     expect(
-      (within(host).getByRole('button', { name: m.catalogue_create_submit() }) as HTMLButtonElement).disabled,
+      (within(host).getByRole('button', { name: m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
     ).toBe(true);
     const metadata = client
       .getQueryCache()
@@ -827,7 +827,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     await until(
       () =>
         metadataReads === 5 &&
-        !(within(host).getByRole('button', { name: m.catalogue_create_submit() }) as HTMLButtonElement).disabled,
+        !(within(host).getByRole('button', { name: m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
     );
     expect(host.textContent).not.toContain(m.catalogue_create_unavailable());
     expect(host.querySelector<HTMLInputElement>('#create-label-1')!.value).toBe('天文台');

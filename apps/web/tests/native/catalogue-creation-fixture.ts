@@ -110,7 +110,7 @@ export async function creationReadStatuses(stack: NativeWebStack, id: string) {
 export async function reviewAndCreate(page: Page, reviewTitle: string) {
   const { m } = await import('../../src/paraglide/messages.js');
   const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
-  await submit.click();
+  await page.getByRole('button', { name: m.rw_catalogue_review(), exact: true }).click();
   await page.getByRole('region', { name: reviewTitle, exact: true }).waitFor();
   await submit.click();
 }

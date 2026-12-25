@@ -1,3 +1,4 @@
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { CandidateReaderBoundary } from '../../../subject/candidate-lifetime';
 import { inspectCorrectionIdentity } from '../../support/correction-identity';
 import { chooseSelectValue, expectSelectOptionAvailability, expectSelectValue } from '../../support/select-option';
@@ -10,6 +11,7 @@ import { LiteraryProfile } from '../../../features/catalogue/literary-profile-vi
 import type { LiteraryType } from '../../../features/catalogue/literary-profile';
 import {
   literaryFixture,
+  mountLiteraryVisit,
   literaryWorkId,
   literaryRelease,
   type LiteraryScenario,
@@ -141,11 +143,15 @@ type Story = StoryObj<typeof meta>;
 
 async function enterWork(canvasElement: HTMLElement, type = 'schema:Book') {
   const canvas = within(canvasElement);
-  await chooseSelectValue(await canvas.findByRole('combobox', { name: m.catalogue_create_type() }), type);
+  await userEvent.click(
+    await canvas.findByRole('radio', {
+      name: type === 'schema:BookSeries' ? m.work_franchise_kind_book_series() : m.work_franchise_kind_book(),
+    }),
+  );
   const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
   await userEvent.clear(language);
   await userEvent.type(language, 'ja');
-  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), '原語の作品名');
+  await userEvent.type(canvas.getByRole('textbox', { name: m.work_names_label() }), '原語の作品名');
   if (type === 'schema:Book') {
     await chooseSelectValue(canvas.getByRole('combobox', { name: m.refinement_property() }), 'schema:wordCount');
     await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
@@ -154,19 +160,36 @@ async function enterWork(canvasElement: HTMLElement, type = 'schema:Book') {
   }
   return canvas;
 }
+async function confirmEntry(canvas: ReturnType<typeof within>) {
+  await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
+  await expect(await canvas.findByRole('region', { name: m.literary_review_title() })).toBeVisible();
+  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+}
 async function submit(canvasElement: HTMLElement) {
   const canvas = await enterWork(canvasElement);
-  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+  await confirmEntry(canvas);
   return canvas;
 }
-export const Create: Story = {};
+export const Create: Story = {
+  beforeEach: mountLiteraryVisit,
+  render: () => (
+    <PageStory visitor="Signed In" path="/catalogue/literary" accountId={catalogueContributor} prepareSessionOnEntry />
+  ),
+};
 export const CurrentBook: Story = { args: { editing: true } };
 export const CurrentBookSeries: Story = { args: { editing: true, type: 'schema:BookSeries' } };
 export const CreateOriginalLanguageWork: Story = {
+  ...Create,
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     const link = await canvas.findByRole('link', { name: m.catalogue_create_open() });
-    expect(link.getAttribute('href')).toContain(`/subjects/${literaryWorkId}/`);
+    const id = canvasElement.querySelector('[role="status"] code')?.textContent;
+    await expect(id).toBeTruthy();
+    await expect(link).toHaveAttribute('href', expect.stringContaining(`/subjects/${id}/`));
+    await expect(canvas.getByRole('link', { name: m.publication_add() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`work=${id}`),
+    );
     expect(canvas.queryByRole('button', { name: m.catalogue_create_submit() })).toBeNull();
   },
 };
@@ -175,8 +198,7 @@ export const ReviewInitialTerms: Story = {
     const canvas = await enterWork(canvasElement);
     const description = canvas.getByRole('textbox', { name: m.catalogue_create_description() });
     await userEvent.type(description, '初版用の説明');
-    const publish = canvas.getByRole('button', { name: m.catalogue_create_submit() });
-    await userEvent.click(publish);
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     const review = within(await canvas.findByRole('region', { name: m.literary_review_terms() }));
     await expect(review.getByText('初版用の説明')).toHaveAttribute('lang', 'ja');
     const edit = review.getByRole('button', {
@@ -187,10 +209,18 @@ export const ReviewInitialTerms: Story = {
     await userEvent.clear(description);
     await userEvent.type(description, '訂正した説明');
     await expect(canvas.getByText(m.literary_review_stale())).toBeVisible();
-    await userEvent.click(publish);
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await expect(review.getByText('訂正した説明')).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
-    await userEvent.click(publish);
+    await userEvent.click(
+      review.getByRole('button', {
+        name: `${m.facts_review_open_field()} · ${m.catalogue_create_description()}`,
+      }),
+    );
+    await expect(description).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
       expect.stringContaining(literaryWorkId),
@@ -198,6 +228,7 @@ export const ReviewInitialTerms: Story = {
   },
 };
 export const CreateBookSeries: Story = {
+  ...Create,
   play: async ({ canvasElement }) => {
     const canvas = await enterWork(canvasElement, 'schema:BookSeries');
     await expectSelectOptionAvailability(
@@ -205,17 +236,18 @@ export const CreateBookSeries: Story = {
       'schema:wordCount',
       false,
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
-    expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
-      'href',
-      expect.stringContaining(literaryWorkId),
-    );
+    await confirmEntry(canvas);
+    const link = await canvas.findByRole('link', { name: m.catalogue_create_open() });
+    const id = canvasElement.querySelector('[role="status"] code')?.textContent;
+    await expect(id).toBeTruthy();
+    await expect(link).toHaveAttribute('href', expect.stringContaining(`/subjects/${id}/`));
+    await expect(canvas.queryByRole('link', { name: m.publication_add() })).toBeNull();
   },
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
 export const Unavailable: Story = { args: { scenario: 'metadata-unavailable' } };
 export const NoReleasedProfiles: Story = { args: { scenario: 'empty' } };
-export const SignedOut: Story = { args: { signedOut: true } };
+export const SignedOut: Story = { render: () => <PageStory visitor="Signed Out" path="/catalogue/literary" /> };
 export const Denied: Story = {
   args: { scenario: 'denied' },
   play: async ({ canvasElement }) => {
@@ -243,7 +275,7 @@ export const Uncertain: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.catalogue_create_uncertain());
-    expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toBeDisabled();
+    expect(canvas.getByRole('textbox', { name: m.work_names_label() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
@@ -424,7 +456,7 @@ function initialBibliographyPanel(scope: HTMLElement) {
 }
 
 async function addInitialFact(scope: HTMLElement, property: string) {
-  const panel = within(initialBibliographyPanel(scope));
+  const panel = within(initialBibliographyPanel(scope).querySelector<HTMLElement>('[data-literary-property]')!);
   await chooseSelectValue(panel.getByRole('combobox', { name: m.refinement_property() }), property);
   await userEvent.click(panel.getByRole('button', { name: m.correction_add() }));
 }
@@ -432,7 +464,7 @@ async function addInitialFact(scope: HTMLElement, property: string) {
 async function inspectInitialBibliography(canvasElement: HTMLElement) {
   const canvas = await enterWork(canvasElement);
   const fieldset = initialBibliographyPanel(canvasElement);
-  const fact = fieldset.querySelector<HTMLElement>('section[id^="literary-fact-"]')!;
+  const fact = fieldset.querySelector<HTMLElement>('section[aria-label][id^="literary-fact-"]')!;
   const heading = within(fact).getByRole('heading', { level: 3 });
   const select = within(fieldset).getByRole('combobox', { name: m.refinement_property() });
   const description = fact.querySelector('p')!;
@@ -447,19 +479,18 @@ async function inspectInitialBibliography(canvasElement: HTMLElement) {
   await expect(fact.closest('form')).toBe(fieldset.closest('form'));
   await expect(fact.closest('fieldset')).toBe(fieldset);
   await expect(fieldset.firstElementChild?.tagName).toBe('LEGEND');
-  await expect(fact.querySelector('h4')).toHaveTextContent(m.correction_references());
-  await expect(fact.querySelector('a,summary')).toBeNull();
+  await expect(within(fact).getByRole('heading', { level: 4, name: m.correction_references() })).toBeVisible();
+  await expect(fact.querySelector('a[target="_blank"]')).toBeVisible();
   await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(citation);
   const label = Array.from(fieldset.querySelectorAll<HTMLLabelElement>('label')).find(
     (element) => element.htmlFor === select.id,
   )!;
   await expect(label.control).toBe(select);
   const bounds = fieldset.getBoundingClientRect();
-  const targets = [
-    select,
-    within(fieldset).getByRole('button', { name: m.correction_add() }),
-    within(fact).getByRole('button', { name: m.literary_remove_fact() }),
-  ];
+  const add = within(fieldset.querySelector<HTMLElement>('[data-literary-property]')!).getByRole('button', {
+    name: m.correction_add(),
+  });
+  const targets = [select, add, within(fact).getByRole('button', { name: m.literary_remove_fact() })];
   for (const target of targets) {
     const rect = target.getBoundingClientRect();
     await expect(target).toBeVisible();
@@ -480,18 +511,15 @@ async function inspectInitialBibliography(canvasElement: HTMLElement) {
   await expect(view.getComputedStyle(select).outlineWidth).not.toBe('0px');
   await chooseSelectValue(select, 'schema:inLanguage');
   await userEvent.tab();
-  const add = within(fieldset).getByRole('button', { name: m.correction_add() });
   await expect(add).toHaveFocus();
   await expect(view.getComputedStyle(add).outlineWidth).not.toBe('0px');
   await userEvent.keyboard('{Enter}');
-  const added = fieldset.querySelectorAll<HTMLElement>('section[id^="literary-fact-"]')[1]!;
+  const added = fieldset.querySelectorAll<HTMLElement>('section[aria-label][id^="literary-fact-"]')[1]!;
   await expect(within(added).getByRole('heading', { level: 3 })).toHaveTextContent(
     pickText(literaryRelease.properties['schema:inLanguage']!.labels, getLocale()).text,
   );
   const remove = within(added).getByRole('button', { name: m.literary_remove_fact() });
-  const citationInput = within(added).getByRole('textbox', { name: m.correction_url() });
-  citationInput.focus();
-  await userEvent.tab();
+  remove.focus();
   await expect(remove).toHaveFocus();
   await expect(view.getComputedStyle(remove).outlineWidth).not.toBe('0px');
   await userEvent.keyboard('{Enter}');
@@ -516,8 +544,7 @@ export const InitialBibliographyIndependent: Story = {
       canvas.getByRole('region', { name: 'Create bibliography 2' }),
     ];
     for (const region of regions) {
-      const type = await within(region).findByRole('combobox');
-      await chooseSelectValue(type, 'schema:Book');
+      await userEvent.click(await within(region).findByRole('radio', { name: m.work_franchise_kind_book() }));
     }
     const selectors = regions.map((region) =>
       within(initialBibliographyPanel(region)).getByRole('combobox', {
@@ -547,15 +574,20 @@ export const InitialBibliographyDraftsAndLimit: Story = {
   render: () => <InitialBibliographyStory />,
   play: async ({ canvasElement }) => {
     const canvas = await enterWork(canvasElement);
-    const type = canvas.getByRole('combobox', { name: m.catalogue_create_type() });
-    const bookRow = canvasElement.querySelector('section[id^="literary-fact-"]')!;
-    await chooseSelectValue(type, 'schema:BookSeries');
+    const book = canvas.getByRole('radio', { name: m.work_franchise_kind_book() });
+    const series = canvas.getByRole('radio', { name: m.work_franchise_kind_book_series() });
+    const bookRow = canvasElement.querySelector('section[aria-label][id^="literary-fact-"]')!;
+    await userEvent.click(series);
+    const title = canvas.getByRole('textbox', { name: m.work_names_label() });
+    await expect(title).toHaveValue('');
+    await userEvent.type(title, '山の物語');
     await expect(canvas.queryByRole('textbox', { name: m.correction_amount() })).toBeNull();
     await addInitialFact(canvasElement, 'wdt:P2635');
     await userEvent.type(canvas.getByRole('textbox', { name: m.correction_amount() }), '+6');
-    const seriesRow = canvasElement.querySelector('section[id^="literary-fact-"]')!;
-    await chooseSelectValue(type, 'schema:Book');
-    await expect(canvasElement.querySelector('section[id^="literary-fact-"]')!.id).toBe(bookRow.id);
+    const seriesRow = canvasElement.querySelector('section[aria-label][id^="literary-fact-"]')!;
+    await userEvent.click(book);
+    await expect(canvas.getByRole('textbox', { name: m.work_names_label() })).toHaveValue('原語の作品名');
+    await expect(canvasElement.querySelector('section[aria-label][id^="literary-fact-"]')!.id).toBe(bookRow.id);
     await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('+12000');
     const fieldset = initialBibliographyPanel(canvasElement);
     const property = within(fieldset).getByRole('combobox', { name: m.refinement_property() });
@@ -563,13 +595,21 @@ export const InitialBibliographyDraftsAndLimit: Story = {
     for (let index = 1; index < 12; index++) await addInitialFact(canvasElement, 'schema:inLanguage');
     await chooseSelectValue(property, 'schema:inLanguage');
     await expect(fieldset.querySelectorAll('h3')).toHaveLength(12);
-    await expect(within(fieldset).getByRole('button', { name: m.correction_add() })).toBeDisabled();
+    const add = within(fieldset.querySelector<HTMLElement>('[data-literary-property]')!).getByRole('button', {
+      name: m.correction_add(),
+    });
+    await expect(add).toBeDisabled();
     await userEvent.click(within(fieldset).getAllByRole('button', { name: m.literary_remove_fact() })[0]!);
+    const confirmation = within(fieldset).getByRole('group', {
+      name: m.candidate_confirm_title({ action: m.literary_remove_fact() }),
+    });
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.literary_remove_fact() }));
     await expect(fieldset.querySelectorAll('h3')).toHaveLength(11);
-    await expect(within(fieldset).getByRole('button', { name: m.correction_add() })).toBeEnabled();
+    await expect(add).toBeEnabled();
     await expectSelectOptionAvailability(property, 'schema:wordCount', true);
-    await chooseSelectValue(type, 'schema:BookSeries');
-    await expect(canvasElement.querySelector('section[id^="literary-fact-"]')!.id).toBe(seriesRow.id);
+    await userEvent.click(series);
+    await expect(canvas.getByRole('textbox', { name: m.work_names_label() })).toHaveValue('山の物語');
+    await expect(canvasElement.querySelector('section[aria-label][id^="literary-fact-"]')!.id).toBe(seriesRow.id);
     await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('+6');
   },
 };
@@ -582,7 +622,7 @@ export const InitialBibliographyMissingDefinition: Story = {
     await expect(fieldset.querySelector('h3')).toBeNull();
     await userEvent.click(within(fieldset).getByRole('button', { name: m.literary_remove_fact() }));
     await expect(within(fieldset).queryByText(m.correction_stale())).toBeNull();
-    await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('原語の作品名');
+    await expect(canvas.getByRole('textbox', { name: m.work_names_label() })).toHaveValue('原語の作品名');
   },
 };
 export const InitialBibliographyUncertainReference: Story = {
@@ -591,7 +631,7 @@ export const InitialBibliographyUncertainReference: Story = {
     const canvas = await enterWork(canvasElement);
     const citation = 'https://Example.org/Original%2FSource?edition=First#Original';
     await userEvent.type(canvas.getByRole('textbox', { name: m.correction_url() }), citation);
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await confirmEntry(canvas);
     await expect(await canvas.findByText(m.catalogue_create_uncertain())).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(citation);
     await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toBeDisabled();
@@ -607,11 +647,11 @@ async function initialReferenceFailure(canvasElement: HTMLElement, message: stri
   const canvas = await enterWork(canvasElement);
   const citation = 'https://Example.org/Original%2FSource?edition=First#Original';
   await userEvent.type(canvas.getByRole('textbox', { name: m.correction_url() }), citation);
-  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+  await confirmEntry(canvas);
   await expect(await canvas.findByText(message)).toBeVisible();
   await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('+12000');
   await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(citation);
-  await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('原語の作品名');
+  await expect(canvas.getByRole('textbox', { name: m.work_names_label() })).toHaveValue('原語の作品名');
 }
 export const InitialBibliographyDeniedReference: Story = {
   render: () => <InitialBibliographyStory scenario="denied" />,

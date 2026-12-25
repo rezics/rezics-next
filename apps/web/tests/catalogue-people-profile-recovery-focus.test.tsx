@@ -144,7 +144,7 @@ test('People correction focus stays current and profile creation keeps authority
     const label = within(host).getByRole('textbox', { name: m.catalogue_create_label() });
     await act(async () => user.type(label, 'Retained profile draft'));
     expect(
-      (within(host).getByRole('button', { name: m.catalogue_create_submit() }) as HTMLButtonElement).disabled,
+      (within(host).getByRole('button', { name: m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
     ).toBe(true);
 
     authority = { state: 'unknown', reason: 'unavailable' };

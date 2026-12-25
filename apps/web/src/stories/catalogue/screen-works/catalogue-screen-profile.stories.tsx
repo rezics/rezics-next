@@ -1,3 +1,4 @@
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { pickText } from '@rezics/composition';
 import { chooseSelectOptionByName, expectSelectValue } from '../../support/select-option';
 import {
@@ -144,11 +145,12 @@ async function fill(canvasElement: HTMLElement) {
       await userEvent.click(await body.findByRole('option', { name: /Observatory season/ }));
     }
   }
+  await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
   return canvas;
 }
 export const Route: Story = {
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/catalogue/screen" />,
+  render: () => <PageStory visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry path="/catalogue/screen" />,
   parameters: {
     docs: {
       description: {
@@ -316,7 +318,7 @@ export const DurationCorrection: Story = {
     const name = field('schema:duration');
     await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.character_add_fact() }), name);
     await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     const summary = (await canvas.findByText(m.catalogue_create_invalid())).closest<HTMLElement>('[role="alert"]')!;
     const link = within(summary).getByRole('link', { name });
     const row = canvas.getByRole('heading', { name }).closest('section')!;

@@ -477,12 +477,11 @@ export function ScreenInitialFields({
   }));
   const editable = () => (canEdit ? canEdit() : !disabled);
   return (
-    <fieldset
-      disabled={disabled}
-      className="min-w-0 space-y-5"
-    >
+    <fieldset disabled={disabled} className="min-w-0 space-y-5">
       <legend className="min-w-0 max-w-full text-lg font-semibold [overflow-wrap:anywhere]">
-        {m.screen_initial_facts({}, o)}
+        <span role="heading" aria-level={2}>
+          {m.screen_initial_facts({}, o)}
+        </span>
       </legend>
       <p className="text-sm text-muted-foreground">{m.screen_native_help({}, o)}</p>
       <Field className="min-w-0">
@@ -571,7 +570,7 @@ export function ScreenInitialFields({
         );
         return (
           <ContentItemFrame as="div" key={row.key} className="min-w-0 py-4 sm:py-5">
-            <section id={id} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+            <section id={id} aria-labelledby={`${id}-heading`} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
               <ContentItemHeading
                 id={`${id}-heading`}
                 level={3}

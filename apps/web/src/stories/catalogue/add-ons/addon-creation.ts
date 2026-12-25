@@ -16,7 +16,7 @@ export async function chooseAddonBase(scope: HTMLElement) {
 
 export async function confirmAddonCreation(scope: HTMLElement) {
   const canvas = within(scope);
-  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+  await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
   await expect(await canvas.findByRole('region', { name: m.addon_create_review_title() })).toBeVisible();
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
 }

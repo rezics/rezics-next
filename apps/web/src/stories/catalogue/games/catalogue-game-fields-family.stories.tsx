@@ -422,7 +422,7 @@ export const GameCreation: Story = {
     const frame = canvasElement.querySelector<HTMLElement>('[data-slot="game-initial-fact"]')!;
     await userEvent.type(within(frame).getByRole('textbox', { name: m.correction_value() }), 'ja');
     await inspectFrames(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await expect(canvasElement.querySelector('[data-game-create-review]')).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.catalogue_create_created())).toBeVisible();

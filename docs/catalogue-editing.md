@@ -22,6 +22,11 @@ draft. Preserve its citations. Returning with a created item offers it for expli
 then reviews the source, relation, target, qualifiers and citations together before proposing the change.
 Creation and proposal are independent of acceptance and adoption.
 
+When the editor reviews the whole entry, **Review subject** prepares the current values for inspection.
+After a correction, review them again. **Create subject** submits the reviewed values. Pressing Enter in
+a field cannot confirm a reviewed entry or repeat a request whose outcome is unknown. Use the retry
+action to send the same request again.
+
 The [desktop reference review of 2026-12-12](../ref/web/reference-structure.md#outside-references) found
 named groups of links in LINUX DO and a visible selected category beside GitHub Discussions results.
 Use those two patterns to make the first choice easy to scan and to keep the current Type identifiable
@@ -1190,6 +1195,12 @@ The existing create entry and the Book or BookSeries subject’s Contribute menu
 `schema:BookSeries` properties, constraints, units and relation metadata. Labels and descriptions keep their actual
 metadata language and the existing fallback. They do not publish definitions or change a subject's Type.
 
+Choose **Book** for a single work or **Book series** for the group. For an ISBN or a specific printing,
+find the Book first and add an edition from there. Signed-out readers can follow either choice to its
+search results. A contributor can check an entered title in a new tab with the selected Type applied.
+Switching between the two choices in the open form keeps each title, data language, description, aliases
+and facts with its own draft. Only the selected draft enters review. Leaving the form ends this retention.
+
 Creation sends only entered multilingual terms and explicitly added initial scalar facts through ordinary
 `POST /v1/subjects`. Each fact reuses the shared value, qualifier and grouped-reference controls, with a URL-first
 citation part for the existing quick-entry path. Additional parts stay in their chosen reference group and order;
@@ -1199,7 +1210,7 @@ from another field. The shared creator reads current `subject.create` authority 
 requires an allowed observation for fresh creation; guest, refusal and unavailable states stay distinct while
 released Book and BookSeries descriptors remain readable. It rechecks before the write, and native execution
 reauthorizes the command. Decision: Literary initial entry remains scalar-only; relation qualifiers stay in the existing
-post-creation relation editor. The form retains independent drafts across Type choices. Native rejection refreshes
+post-creation relation editor. Native rejection refreshes
 metadata while retaining the draft. Uncertain delivery retains the exact command and key. A valid native 201
 acknowledges the exact identity. A Book unlocks its publication entry while the first public read is still in flight.
 BookSeries has no edition profile. New work intake links to Book search for contributors with edition facts.

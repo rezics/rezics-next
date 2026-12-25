@@ -58,7 +58,7 @@ suite.test('creates cited StoryArc evidence, repairs a native nested diagnostic,
   await reuse.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
 
   const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
-  await submit.click();
+  await page.getByRole('button', { name: m.rw_catalogue_review(), exact: true }).click();
   const review = page.getByRole('region', { name: m.story_arc_create_review_title() });
   await playExpect(review).toBeVisible();
   await playExpect(review).toContainText(alternate);
@@ -74,7 +74,7 @@ suite.test('creates cited StoryArc evidence, repairs a native nested diagnostic,
   await playExpect(url).toBeFocused();
   await url.fill(correctedUrl);
 
-  await submit.click();
+  await page.getByRole('button', { name: m.rw_catalogue_review(), exact: true }).click();
   await playExpect(review).toBeVisible();
   await loseCreationResponse(page, label, () => submit.click());
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();

@@ -1,3 +1,4 @@
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
@@ -143,7 +144,7 @@ async function assertCallerTarget(target: HTMLElement, container: HTMLElement, v
   }
 }
 
-export const RouteEntry: Story = { render: () => <PageStory visitor="Signed In" path="/catalogue/story-arc" /> };
+export const RouteEntry: Story = { render: () => <PageStory visitor="Signed In" path="/catalogue/story-arc" accountId={catalogueContributor} prepareSessionOnEntry /> };
 export const Create: Story = {};
 export const CurrentArc: Story = { args: { existing: true } };
 export const PublicGlobalOrigin: Story = {
@@ -225,6 +226,7 @@ export const WorkOrder: Story = {
 async function create(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_create_label() }), 'A real arc');
+  await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
   return canvas;
 }
@@ -237,14 +239,14 @@ export const Created: Story = {
     const continueLink = await canvas.findByRole('link', { name: m.story_arc_continue() });
     await expect(continueLink).toBeVisible();
 
-    const article = canvas.getByRole('article');
+    const article = canvas.getByRole('main');
     const view = canvasElement.ownerDocument.defaultView;
     if (!view) throw new Error('Story Arc profile story requires a browser window.');
     const phoneOrCoarse =
       canvasElement.ownerDocument.documentElement.clientWidth < 768 || view.matchMedia('(pointer: coarse)').matches;
     const reload = canvas.getByRole('button', { name: m.correction_reload() });
-    const existing = canvas.getByRole('textbox', { name: m.story_arc_choose_existing() });
-    const work = canvas.getByRole('textbox', { name: m.story_arc_choose_work() });
+    const existing = canvas.getByRole('combobox', { name: m.story_arc_choose_existing() });
+    const work = canvas.getByRole('combobox', { name: m.story_arc_choose_work() });
     for (const action of [reload, existing, work, continueLink])
       await assertCallerTarget(action, article, view, phoneOrCoarse);
 

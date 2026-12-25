@@ -71,7 +71,7 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
     });
   }
   async function confirm() {
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(host.querySelector('[data-people-create-review]')).not.toBeNull();
     expect(host.textContent).toContain(m.people_profile_review_credit());
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
@@ -116,7 +116,7 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
     const copied = within(row('schema:sameAs')).getByRole('group', { name: `${m.correction_references()} 2` });
     const copiedUrl = within(copied).getByRole('textbox', { name: m.correction_url() }) as HTMLInputElement;
     expect(copiedUrl.value).toBe('https://example.org/person-source');
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
     expect(host.querySelector('[data-people-create-review]')?.textContent).toContain(
       'https://example.org/person-source',

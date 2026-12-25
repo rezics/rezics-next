@@ -150,7 +150,7 @@ export const Created: Story = {
     await chooseSelectValue(row.getByRole('combobox', { name: m.correction_add_qualifier() }), 'schema:inLanguage');
     await userEvent.click(row.getByRole('button', { name: m.correction_add() }));
     await userEvent.type(row.getByRole('textbox', { name: m.correction_value() }), 'ja');
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await expect(canvasElement.querySelector('[data-game-create-review]')).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.catalogue_create_created())).toBeVisible();
@@ -164,7 +164,7 @@ export const Retry: Story = {
   args: { scenario: 'uncertain' },
   play: async ({ canvasElement }) => {
     const canvas = await fill(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await expect(canvasElement.querySelector('[data-game-create-review]')).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.catalogue_create_uncertain())).toBeVisible();
@@ -175,7 +175,7 @@ export const Retry: Story = {
 };
 async function refused(canvasElement: HTMLElement) {
   const canvas = await fill(canvasElement);
-  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+  await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
   await expect(canvasElement.querySelector('[data-game-create-review]')).not.toBeNull();
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
   await expect(await canvas.findByRole('alert')).toBeVisible();
@@ -188,7 +188,7 @@ export const ReaderUnavailable: Story = {
   args: { scenario: 'reader-unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = await fill(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await expect(canvasElement.querySelector('[data-game-create-review]')).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();

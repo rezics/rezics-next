@@ -13,6 +13,8 @@ import { proposeFact, type FactsTransport } from '../../features/catalogue/subje
 import { readStatementEditor, type SnakInput, type StatementInput } from '../../features/catalogue/statement-editor';
 import type { LiteraryTransport } from '../../features/catalogue/literary-profile-view';
 import type { CandidateTransport } from '../../subject/candidate-review';
+import { catalogueContributor } from './catalogue-actions';
+import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';
 import definitions from '../recorded/definitions-release.json';
 
@@ -50,14 +52,14 @@ const initial = (type: LiteraryType): LiteraryItem => ({
   aliases: { ja: ['別名'] },
   statements: type === 'schema:Book' ? { 'schema:wordCount': [literaryWords] } : {},
 });
-function subject(item: LiteraryItem): SubjectRead {
+function subject(item: LiteraryItem, id = literaryWorkId): SubjectRead {
   const snak = (part: SnakInput) => ({
     property: { id: part.property.id, data_type: literaryRelease.properties[part.property.id]!.datatype },
     value: structuredClone(part.value),
   });
   return {
     subject: {
-      id: literaryWorkId,
+      id,
       type: item.type,
       revision: 1,
       release: definitions.digest,
@@ -211,8 +213,41 @@ export function literaryFixture(
   };
 }
 
-// A real route story reads the same identity through the application's ordinary fake HTTP dispatcher.
+// Keep the demo write and its anonymous read in this visit. Never replace the correction example.
+let visit: { key: string; read: SubjectRead } | undefined;
+let mounted = false;
+export function mountLiteraryVisit() {
+  mounted = true;
+  return () => {
+    mounted = false;
+    visit = undefined;
+  };
+}
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/subjects',
+    story: async ({ request }) => {
+      if (
+        !mounted ||
+        storyAccountId() !== catalogueContributor ||
+        request.headers.get('authorization') !== 'Bearer recorded-story-token'
+      )
+        return;
+      const key = request.headers.get('idempotency-key');
+      const item = (await request.json()) as LiteraryItem;
+      if (!key || (item.type !== 'schema:Book' && item.type !== 'schema:BookSeries')) return;
+      if (visit?.key !== key) visit = { key, read: subject(item, crypto.randomUUID()) };
+      return { status: 201, subject: visit.read.subject };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([0-9a-f-]+)$/,
+    story: ({ match }) => {
+      if (visit && match?.[1] === visit.read.subject.id) return { status: 200, ...visit.read };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/subjects/${literaryWorkId}`,

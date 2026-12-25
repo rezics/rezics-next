@@ -295,7 +295,8 @@ async function fill(canvasElement: HTMLElement, long = false) {
     await userEvent.keyboard('{Enter}');
     const region = factSection(canvas, name(property));
     const section = within(region);
-    await expect(region.id).toBe(screenFactId(property));
+    await expect(region.id.startsWith(screenFactId(property) + '-')).toBe(true);
+    await expect(region).toHaveAttribute('aria-labelledby', region.id + '-heading');
     await expect(region.closest('fieldset')?.querySelector('legend')).toHaveTextContent(m.screen_initial_facts());
     if (property === 'schema:duration') {
       await userEvent.type(section.getByRole('textbox', { name: m.correction_amount() }), '+1440');
@@ -322,13 +323,14 @@ async function fill(canvasElement: HTMLElement, long = false) {
           section.getByRole('combobox', { name: m.correction_add_qualifier() }),
           'schema:position',
         );
-        await userEvent.click(section.getByRole('button', { name: m.relation_add_qualifier() }));
+        const qualifier = section.getByRole('combobox', { name: m.correction_add_qualifier() });
+        await userEvent.click(within(qualifier.closest<HTMLElement>('[data-add-part]')!).getByRole('button', { name: m.correction_add() }));
         await userEvent.type(section.getByRole('textbox', { name: m.correction_value() }), '2');
-        await userEvent.type(section.getByRole('textbox', { name: m.relation_citation() }), citation);
+        await userEvent.type(section.getByRole('textbox', { name: m.correction_url() }), citation);
         for (const action of section.getAllByRole('button', { name: m.relation_remove() }))
           await target(action, region);
         await target(section.getByRole('combobox', { name: m.correction_add_qualifier() }), region);
-        await target(section.getByRole('textbox', { name: m.relation_citation() }), region);
+        await target(section.getByRole('textbox', { name: m.correction_url() }), region);
       }
     }
   }
@@ -393,7 +395,7 @@ const longPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const qualifier = director.getByRole('combobox', { name: m.correction_add_qualifier() });
   qualifier.focus();
   await userEvent.tab();
-  await focused(director.getByRole('textbox', { name: m.relation_citation() }));
+  await focused(director.getByRole('textbox', { name: m.correction_url() }));
 };
 export const LongLocalizedFactsAndCredits: Story = { args: { mode: 'long' }, play: longPlay };
 export const LongLocalizedRtl: Story = { args: { mode: 'long', rtl: true }, play: longPlay };
@@ -418,6 +420,7 @@ export const CompleteCreation: Story = {
     const run = runFor(canvasElement);
     await expect(run.commands).toHaveLength(0);
     await expect(run.loads).toBe(1);
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.catalogue_create_created())).toBeVisible();
     await expect(run.commands).toHaveLength(1);
@@ -434,6 +437,7 @@ export const ExactUncertainReplay: Story = {
     await page(canvasElement);
     const canvas = await fill(canvasElement);
     const run = runFor(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.catalogue_create_uncertain())).toBeVisible();
     const frozen = structuredClone(run.commands[0]!);
@@ -454,6 +458,7 @@ export const DeniedCreation: Story = {
   play: async ({ canvasElement }) => {
     await page(canvasElement);
     const canvas = await fill(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.catalogue_create_denied())).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('The observatory');
@@ -465,6 +470,7 @@ export const CurrentReaderRetirement: Story = {
   play: async ({ canvasElement }) => {
     await page(canvasElement);
     const canvas = await fill(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     const run = runFor(canvasElement);
     await waitFor(() => expect(run.deliver).toBeDefined());
@@ -481,13 +487,14 @@ export const StaleDefinitionRefresh: Story = {
   play: async ({ canvasElement }) => {
     await page(canvasElement);
     const canvas = await fill(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.correction_preserved())).toBeVisible();
     await expect(canvas.getByRole('heading', { name: 'schema:episodeNumber', level: 3 })).toBeVisible();
     const duration = within(factSection(canvas, field('schema:duration')));
     await expect(duration.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('+1440');
     await expect(runFor(canvasElement).commands).toHaveLength(1);
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await expect(runFor(canvasElement).commands).toHaveLength(1);
   },
 };
@@ -505,12 +512,12 @@ export const MultiplicityAndExplicitRemoval: Story = {
     const credits = scope.getAllByRole('heading', { name: field('schema:director'), level: 3 });
     await expect(credits).toHaveLength(2);
     const retained = credits[1]!.closest('section')!;
-    const citationControl = within(retained).getByRole('textbox', { name: m.relation_citation() });
+    const citationControl = within(retained).getByRole('textbox', { name: m.correction_url() });
     const retainedId = citationControl.id;
     const remove = within(credits[0]!.closest('section')!).getByRole('button', { name: m.relation_remove() });
     remove.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(retained).toHaveAttribute('id', screenFactId('schema:director'));
+    await expect(retained.id.startsWith(screenFactId('schema:director') + '-')).toBe(true);
     await expect(citationControl).toHaveAttribute('id', retainedId);
     await expect(scope.getAllByRole('heading', { name: field('schema:director'), level: 3 })).toHaveLength(1);
   },
@@ -521,6 +528,7 @@ export const CreatedReaderRecovery: Story = {
     await page(canvasElement);
     const canvas = await fill(canvasElement);
     const run = runFor(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();

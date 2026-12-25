@@ -1,5 +1,6 @@
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { openResourceDetails } from '../../support/resource-details';
-import { chooseAddonBase, confirmAddonCreation } from './addon-creation';
+import { confirmAddonCreation } from './addon-creation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -103,7 +104,7 @@ const meta = {
 } satisfies Meta<typeof Example>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const RouteEntry: Story = { render: () => <PageStory visitor="Signed In" path="/catalogue/addon" /> };
+export const RouteEntry: Story = { render: () => <PageStory visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry path="/catalogue/addon" /> };
 export const Create: Story = {};
 export const BaseWork: Story = { args: { work: true } };
 export const CurrentProfile: Story = { args: { existing: true } };
@@ -117,7 +118,8 @@ export const Created: Story = {
   args: { work: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await chooseAddonBase(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', {name: m.addon_base_use()}));
+    await expect(await canvas.findByText(m.addon_base_draft_note())).toBeVisible();
     await create(canvasElement);
     const correction = await canvas.findByRole('link', { name: m.addon_correct() });
     expect(correction.getAttribute('href')).toContain(`/subjects/${addonCreatedId}/northern-lights/addon`);
