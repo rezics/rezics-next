@@ -27,8 +27,8 @@ type PublicCachePathMatch = { marked: boolean; specificity: number[]; depth: num
 function routePattern(path: string): RegExp {
   const segments = path.split('/').map((segment) => {
     if (/^@\{\$[^}]+\}_?$/.test(segment)) return '@[^/]+';
+    if (segment === '*' || segment === '$') return '.+';
     if (segment.startsWith('$')) return '[^/]+';
-    if (segment === '*') return '.+';
     return segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   });
   return new RegExp(`^${segments.join('/')}/?$`);
@@ -39,7 +39,7 @@ function routeSpecificity(path: string): number[] {
     .split('/')
     .filter(Boolean)
     .map((segment) => {
-      if (segment === '*') return 0;
+      if (segment === '*' || segment === '$') return 0;
       if (segment.startsWith('$') || /^@\{\$[^}]+\}_?$/.test(segment)) return 1;
       return 2;
     });

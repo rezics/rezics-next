@@ -6,6 +6,7 @@ import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ShareLinkField } from '../media/share-link-field';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
+import { pathMenuEntry } from '../paths/menu';
 import { FlagIcon, Share2Icon } from 'lucide-react';
 import {
   useCallback,
@@ -844,6 +845,9 @@ function ReportActionsVisit({
   };
 
   const entries = [...(extraEntries ?? [])];
+  if (target.kind !== 'manuscript' && canonicalHref && showCopyLink) {
+    entries.push(pathMenuEntry({ kind: target.kind, id: target.id }));
+  }
   if (shareTitle && canonicalHref && showCopyLink) {
     entries.unshift({
       type: 'item',

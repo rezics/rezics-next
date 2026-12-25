@@ -1,3 +1,5 @@
+import { pathManagerHref } from '../paths/address';
+import { m } from '../paraglide/messages.js';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useId } from 'react';
@@ -101,6 +103,13 @@ function ProjectDownloads({
               </a>
             </>
           )}
+          {' · '}
+          <a
+            className="underline underline-offset-4"
+            href={pathManagerHref(locale, { family: 'launcher-package', targetId: release.packageId })}
+          >
+            {m.paths_heading()}
+          </a>
         </p>
       </div>
       <LauncherHandoffButton

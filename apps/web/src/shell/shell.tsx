@@ -63,6 +63,7 @@ import {
   UserPlus,
   Folders,
   Footprints,
+  Link2,
   Globe,
   Library,
   ArrowRightLeft,
@@ -577,6 +578,10 @@ export function AccountMenu({
               <Link to="/check-in" className="ui-menu-row">
                 <CalendarCheck aria-hidden="true" />
                 {m.checkin_title()}
+              </Link>
+              <Link to="/my/paths" className="ui-menu-row">
+                <Link2 aria-hidden="true" />
+                {m.paths_heading()}
               </Link>
               <Link to="/my/footprints" className="ui-menu-row">
                 <Footprints aria-hidden="true" />
