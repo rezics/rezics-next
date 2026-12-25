@@ -2,7 +2,7 @@
 
 Can REZICS offer names like `npm/acme/ui` without creating an organization at `npm/acme`? Can a Profile, package and Collection all be called Acme? This report considers both questions together. The proposal is open. The existing [Resource identity contract](../architecture.md#resource-identity) and [Account handles](../accounts.md#handles) govern current behavior.
 
-**Recommendation.** Select a naming authority once, then resolve one exact, possibly multi-component key to one stable Resource. A prefix can help people browse. Only an explicit grant can let a principal allocate names under it. Keep each resource owner's visibility and publication checks. Reserve recursive traversal for a product that actually needs delegated directories.
+**Recommendation.** Give independently administered names explicit prefixes such as `u/`, `r/`, `z/` and `pkg/`. Select a naming authority, then resolve one exact, possibly multi-component key to one stable Resource. A prefix can help people browse. Only an explicit grant can let a principal allocate names under it. Keep each resource owner's visibility and publication checks. Reserve recursive traversal for a product that actually needs delegated directories.
 
 ## Three names that should survive independent changes
 
@@ -15,7 +15,48 @@ Imagine the public registry holds an unscoped package `acme` and a scoped packag
 | `npm/acme/ui` | The same R, scoped name with scope `acme` and name `ui`. | Only a principal authorized for this registry scope can allocate that name. |
 | `studio/acme/ui` | An independent REZICS naming authority S with the local key `[acme, ui]`. | S may bind a Collection or an eligible Subject. One claim wins if they compete for this exact key. |
 
-These are illustrative Path spellings. The existing Account route is real. Publishing a package in the second row must never grant authority over the third. The third must work even when the first two have never existed. A separate, authenticated association could identify a common publisher.
+This table uses the current profile URL and relative names in a package field or workspace. The next section proposes complete public addresses from a clean slate. Publishing a package in the second row must never grant authority over the third. The third must work even when the first two have never existed. A separate, authenticated association could identify a common publisher.
+
+## A clean-slate public grammar
+
+Three choices differ when unrelated groups want the same spelling.
+
+| Policy | What happens to an account, Realm and Zone all called Aurora? | Cost |
+| --- | --- | --- |
+| One public name pool | One holder wins `aurora`. It can host a page linking to the other two. | Control of that page becomes a cross-product governance decision. A brand with one controller benefits. Independent communities compete. |
+| A special Profile channel and an ordinary channel | `@aurora` selects the profile. The Realm and Zone still compete for `aurora`. | Adding more resource-specific symbols or probing visible types shifts the conflict to clients. |
+| Explicit namespaces | `u/aurora`, `r/aurora` and `z/aurora` can resolve independently. | Readers need the prefix or a typed link. Matching spelling provides no evidence of affiliation. |
+
+**Prefer explicit namespaces.** A namespace is warranted when people need to claim names under independent rules. Most resource families can keep their stable ID links. A generic workspace can admit multiple families with one winner per key. A package registry can admit only packages. None of this requires a new symbol, table or namespace for each new family.
+
+[Matrix URI syntax](https://spec.matrix.org/latest/appendices/#matrix-uri-scheme) uses `u` for a user, `r` for a room alias and a separate designation for a room ID. It converts a symbolic identifier into a typed URI. [Reddit Markdown](https://support.reddithelp.com/hc/en-us/articles/360043033952-Formatting-Guide) recognizes `u/` and `r/` links in ordinary text. [MediaWiki](https://www.mediawiki.org/wiki/Manual:Namespace/en) permits the same title in different namespaces and gives namespaces numeric identities. Its warning about adding a new prefix that shadows an existing title argues for reserving the dispatch position early. These are precedents for the grammar. They establish no quantitative preference for a particular letter.
+
+### One allocation, several input forms
+
+The following paths omit the site’s origin and locale. Reserve the first position for a closed set of platform routes. A missing or unknown prefix in a shared Path fails. Search can suggest matches across namespaces without resolving a link. Each row states where Path lookup ends.
+
+| Proposed public path | Exact name lookup | Remaining work |
+| --- | --- | --- |
+| `u/aurora` | Account namespace, `[aurora]` → Account A | Render the current profile. Actors and organizations share the namespace since a bare mention must be unambiguous. |
+| `u/aurora/-/collections` | Same Account A | The Account view owner decides whether the tab is available. |
+| `r/aurora/-/members` | Realm namespace, `[aurora]` → Realm R | Community decides which members, if any, the viewer may see. |
+| `z/aurora/guides/start` | Zone namespace, `[aurora]` → Zone Z | The Zone reader looks up the complete authored page key `[guides, start]` in Z's published configuration. A page called `guides` need never exist. |
+| `z/aurora/settings` | Same Zone Z | Render an authored page if registered. |
+| `z/aurora/-/settings` | Same Zone Z | Enforce Zone management access. An absent or hidden page never changes the interpretation. |
+| `pkg/npm/acme/ui` | `pkg` selects package grammar. A configured `npm` root selects registry R1. Resolve one scoped package key in R1. | Display R1 with the native name `@acme/ui`. The release selector belongs to the registry. |
+| `pkg/company/acme/ui` | A different configured registry R2, also compatible with npm. | A missing package at R2 cannot resolve through R1. |
+
+Choose one canonical public rendering for each binding. In a package-only field, `npm/acme/ui` is a relative input because the field already supplies `pkg`. A raw `@aurora` in mention syntax can expand to `u/aurora`. Avoid a second claim for that spelling. An editor can also use `@` to open a multi-kind picker, as [Notion's mention model](https://developers.notion.com/reference/rich-text#mention) illustrates. A deliberate Realm choice should render as a labeled Realm link or `r/aurora`, never an ambiguous account mention. Persist the selected typed ID for durable references. Merely linking a resource must not notify a person.
+
+[GitLab's routing guidance](https://docs.gitlab.com/development/routing/) explains its use of `/-/` to separate names from application routes. Reserve the complete `-` component in REZICS-authored routes that support this convention. Keep provider-native keys under their own grammar. A fixed one-component Realm or Account name already determines where its views begin. The marker there would provide consistency across products, at the cost of extra characters. It is essential to provide an unambiguous boundary wherever names and views accept overlapping suffixes.
+
+Only a primary route whose grammar explicitly admits a suffix can dispatch it. A generic alias for Z opens the Zone itself. Appending a page to that alias fails. A change to the primary Zone handle does affect every authored URL under it. Treat it as a separate rename operation, reserve the retired handle, disclose its effect before committing and keep internal page lookups keyed by Z. A stable Zone ID does not preserve a renamed page key by itself. If permanent page citations are required, give those pages stable owner-defined identities. The alternative with zero prefix-wide renames is to use stable Zone IDs for page URLs and permit handles only on landing pages.
+
+### Which current decisions would change
+
+- [Account handles](../accounts.md#handles) and [Realm address claims](../../services/kernel/src/community/README.md) currently interact. A live or reserved account handle blocks an unrelated claimant for that Realm address. With independent public namespaces, remove that automatic veto. Keep explicit platform reservations and impersonation review. Show the resource kind and verified links between independently controlled resources wherever affiliation matters. Control of `u/aurora` proves nothing about `r/aurora`, `z/aurora` or the npm scope.
+- Use Path as the one allocator for the proposed public keys, with Access and Community authorizing eligible claims and owning their underlying records. Avoid a second writable copy in each service. Every operation accepting an account handle should use the same authoritative lookup. Cross-owner claim activation and retirement need a recoverable protocol before implementation.
+- [Zones](../zones.md) already have [localized authored names](../../services/kernel/src/zones/README.md#authored-names) and page routes under a Zone ID. Give the proposed handle a separate explicit allocation. Never derive it from a translated title. The [current URL contract](../seo.md#urls) would also need an explicit replacement for profile links. These changes are options under review.
 
 ## Evidence that changes the model
 
@@ -35,7 +76,7 @@ Suppose a curator adds `studio/featured` as an alias to the resource at `studio/
 
 [Saltzer's naming model](https://web.mit.edu/Saltzer/www/publications/nbo/nbo.html) makes the interpretation context part of resolution. The [W3C Web architecture, §§2.2.1 and 2.5](https://www.w3.org/TR/webarch/#URI-collision) explains the cost of giving one URI incompatible meanings. [Kubernetes API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-uris) demonstrate an alternative where the API group and resource type are explicitly supplied in the request. In that system a Pod and Deployment can share a local name. A link with neither type supplied needs its own unambiguous allocation rule.
 
-REZICS already has a concrete collision. The [account route](../../apps/web/src/routes/@%7B$handle%7D_.$view.tsx) interprets `/@acme/collections` using the [profile view grammar](../../apps/web/src/features/pages/agent-page.ts) and [named views](../../packages/composition/src/views.ts). Trying a Path lookup when a tab is hidden could send different readers of the same link to unrelated objects. [GitLab's reserved names](https://docs.gitlab.com/user/reserved_names/) document the ongoing restrictions that sharing a route grammar imposes. Give the Web resolver a disjoint entry point, for example `/path/studio/acme/collections`. Leave the profile route with its existing owner even if a tab disappears. No specific URL prefix is adopted here.
+REZICS already has a concrete collision. The [account route](../../apps/web/src/routes/@%7B$handle%7D_.$view.tsx) interprets `/@acme/collections` using the [profile view grammar](../../apps/web/src/features/pages/agent-page.ts) and [named views](../../packages/composition/src/views.ts). Trying a Path lookup when a tab is hidden could send different readers of the same link to unrelated objects. [GitLab's reserved names](https://docs.gitlab.com/user/reserved_names/) document the ongoing restrictions that sharing a route grammar imposes. The proposed grammar separates the Account view from independently allocated names even if a tab disappears.
 
 ### Package scope and source matter to users
 
@@ -81,4 +122,4 @@ An exact key makes an internal prefix rename expensive. Renaming `acme` as one r
 
 Before adoption, trace the three independent holders through registration in both orders, a private target, an added alias followed by a new descendant, concurrent conflicting claims, prefix-grant revocation and a locked reinstall after rename. Include a profile view that disappears for one reader. None of these actions should silently select another resource.
 
-Sources inspected on 2026-12-26 in the project time zone. Local observations use dev revision `7b86979947b76`. Confidence is high in the distinction between exact bindings, scope delegation and resource authority. The preferred public spelling and demand for movable subtrees remain open. This is a literature and source review. No live claims, implementation changes, performance experiments or usability measurements were made.
+Sources inspected on 2026-12-26 in the project time zone. Local observations use dev revisions `7b86979947b76` and `33442cd977420`. Confidence is high in the distinction between exact bindings, scope delegation and resource authority. The preferred public spelling and demand for movable subtrees remain open. This is a literature and source review. No live claims, implementation changes, performance experiments or usability measurements were made.
