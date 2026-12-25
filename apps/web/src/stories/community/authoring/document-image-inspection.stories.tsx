@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { DocumentImagePresentation } from '../../../threads/document-media';
 import type { ThreadDocumentMedia } from '../../../threads/document-media-read';
 import { selectDocumentImageInspectionVariant } from '../../../threads/document-image-inspection';
@@ -70,7 +70,7 @@ async function inspectAndReturn({ canvasElement }: { canvasElement: HTMLElement 
   const trigger = await canvas.findByRole('button', {
     name: `${m.document_image_inspect()} — ${readingAlt}`,
   });
-  const sources = canvas.getByRole('region', { name: m.subject_sources() });
+  const sources = canvas.getByRole('list', { name: m.document_image_credit() });
   await expect(sources).toHaveTextContent(image.credit!.rightsHolder);
   await userEvent.click(within(trigger).getByRole('img'));
   const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog');
@@ -79,7 +79,7 @@ async function inspectAndReturn({ canvasElement }: { canvasElement: HTMLElement 
   const info = within(dialog).getByRole('button', { name: m.subject_gallery_info() });
   await expect(info).toHaveAttribute('aria-expanded', 'false');
   await userEvent.click(info);
-  await expect(within(dialog).getByRole('region', { name: m.subject_gallery_info() })).toBeVisible();
+  await waitFor(() => expect(within(dialog).getByRole('region', { name: m.subject_gallery_info() })).toBeVisible());
   const delivered = selectDocumentImageInspectionVariant(image)!;
   await expect(dialog).toHaveTextContent(
     m.document_image_inspection_size({
@@ -90,7 +90,7 @@ async function inspectAndReturn({ canvasElement }: { canvasElement: HTMLElement 
   await userEvent.click(info);
   await userEvent.click(
     within(dialog).getByRole('button', {
-      name: m.document_image_inspection_actual(),
+      name: `1:1 ${m.document_image_inspection_actual()}`,
     }),
   );
   await expect(dialog.querySelector('[data-slot="document-image-inspection-stage"]')).toHaveAttribute(

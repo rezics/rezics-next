@@ -1,3 +1,4 @@
+import { emptyProgressJournal } from './empty-progress-journal';
 import {
   PAGE_GLOBAL_CONTEXT,
   profileDigest,
@@ -17,6 +18,7 @@ import {
   anime,
   animeContext,
   animeDigest,
+  animeEpisodes,
   animeGlobal,
   animeId,
   animePageSubjectRead,
@@ -79,6 +81,13 @@ type ProgressState = {
   completedAt: string | null;
 };
 const progress = new Map<string, ProgressState>();
+const seasonEpisodes = animeEpisodes.filter((episode) =>
+  episode.statements['schema:isPartOf']?.some(
+    ({ value }) => value.type === 'value' && value.content === animeSeasons[0]!.id,
+  ),
+);
+const marks = new Set<string>();
+const markReceipts = new Map<string, { revision: number; body: string }>();
 const progressReplays = new Map<string, ReturnType<typeof animeProgressSession>>();
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
@@ -119,6 +128,11 @@ export function selectAnimeShowcase(next?: AnimeScenario) {
   votes.clear();
   progress.clear();
   progressReplays.clear();
+  marks.clear();
+  // Exact marks leave a gap and remain independent of the three-episode scalar.
+  marks.add(seasonEpisodes[0]!.id);
+  marks.add(seasonEpisodes[2]!.id);
+  markReceipts.clear();
   if (!scenario) return;
   for (const id of [anime.id, animeSeasons[0]!.id, animeSpecial.id]) {
     entries.set(id, { state: activeState(id)!, revision: 1 });
@@ -864,13 +878,95 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/progressSessions\/([^/]+)(\/changes|\/completedUnits)?$/,
+    path: /^\/v1\/progressSessions\/([^/]+)(\/changes|\/completedUnits|\/journal)?$/,
     story: ({ request, match }) => {
       const id = progressSubject(match?.[1]);
       if (!id) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
-      if (match?.[2]) return { status: 200, [match[2] === '/changes' ? 'changes' : 'completedUnits']: [], next: null };
+      if (match?.[2] === '/journal') return { status: 200, journal: emptyProgressJournal(match[1]!) };
+      if (match?.[2] === '/completedUnits') return { status: 200, completedUnits: [], next: null };
+      if (match?.[2] === '/changes') {
+        return {
+          status: 200,
+          changes: [
+            {
+              id: animeId(id === anime.id ? 502 : 503),
+              createdAt: '2026-11-01T18:30:00.000Z',
+              revision: 1,
+              intent: { amount: '3' },
+            },
+          ],
+          next: null,
+        };
+      }
       return { status: 200, progressSession: animeProgressSession(id, language(request)) };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/progressSessions/${animeId(501)}/episodes`,
+    story: ({ request }) => {
+      const session = progress.get(animeSeasons[0]!.id);
+      if (!session) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const query = new URL(request.url).searchParams;
+      const ids = query.get('ids')?.split(',') ?? [...marks];
+      if (ids.length > 20 || ids.some((id) => !seasonEpisodes.some((episode) => episode.id === id)))
+        return { status: 400, code: 'invalid_request' };
+      return {
+        status: 200,
+        revision: session.revision,
+        next: null,
+        episodes: ids.map((episodeSubjectId) => ({
+          episodeSubjectId,
+          completed: marks.has(episodeSubjectId),
+          membership: 'member',
+          ordinal: String(seasonEpisodes.findIndex(({ id }) => id === episodeSubjectId) + 1),
+        })),
+      };
+    },
+  },
+  {
+    method: 'POST',
+    path: `/v1/progressSessions/${animeId(501)}:recordEpisodes`,
+    story: async ({ request }) => {
+      const session = progress.get(animeSeasons[0]!.id);
+      if (!session) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const key = request.headers.get('idempotency-key');
+      if (!key) return { status: 400, code: 'invalid_request' };
+      const body = await request.text();
+      const receipt = markReceipts.get(key);
+      if (receipt)
+        return receipt.body === body
+          ? { status: 200, revision: receipt.revision }
+          : { status: 409, code: 'idempotency_conflict' };
+      const {
+        revision,
+        add = [],
+        remove = [],
+        clear,
+      } = JSON.parse(body) as {
+        revision: number;
+        add?: string[];
+        remove?: string[];
+        clear?: true;
+      };
+      if (session.revision !== revision) return { status: 409, code: 'revision_conflict' };
+      const ids = [...add, ...remove];
+      if (
+        (clear ? ids.length !== 0 : !ids.length) ||
+        ids.length > 20 ||
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => !seasonEpisodes.some((episode) => episode.id === id))
+      )
+        return { status: 400, code: 'invalid_request' };
+      if (clear) marks.clear();
+      for (const id of add) marks.add(id);
+      for (const id of remove) marks.delete(id);
+      session.revision++;
+      markReceipts.set(key, { body, revision: session.revision });
+      return { status: 200, revision: session.revision };
     },
   },
   { method: 'POST', path: /^\/v1\/progressSessions\/([^/:]+):(record|complete|abandon)$/, story: progressAnswer },

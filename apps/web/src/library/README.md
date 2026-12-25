@@ -374,7 +374,11 @@ Keep the primary measure's exact label on the preview. Only the record gives the
 missing label never permits inferring the historical meaning from a current definition or the unit ID.
 Back from Progress to Continue restores the exact link only on a matching mounted list for the same
 reader. Never select an adjacent work when the original row disappears. The session page owns
-[editing independent units](../../../../docs/library-progress-measures.md#web-consumer).
+[editing independent units](../../../../docs/library-progress-measures.md#web-consumer). Use Progress across
+media. Group the exact return links before starting another session or inspecting Footprints. Keep the
+private journal entry available even on first use. Omit a redundant saved-value list only for an untouched
+revision zero with all values null and no unresolved observation. Preserve a zero score, intentionally
+empty text and later cleared values. Retirement applies to the session and remains a separate decision.
 
 In selection review a status change needs a current mutation credential, admission for preview and
 confirmation and a state shared by every selected entry. Keep review available to readers who can only

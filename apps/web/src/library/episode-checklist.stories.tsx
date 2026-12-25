@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -75,25 +75,25 @@ function EpisodeChecklistExample({ example = 'detached' }: { example?: Example }
     });
   }, [currentBinding, example]);
   const attempts = useRef<Parameters<EpisodeSender>[0][]>([]);
-  const continuedCursor = useRef<string | undefined>(undefined);
+  const [continuedCursor, setContinuedCursor] = useState<string>();
+  const [exactReplay, setExactReplay] = useState(false);
   const sender = useCallback<EpisodeSender>(
     async (input) => {
       attempts.current.push(input);
+      setExactReplay(attempts.current.length === 2 && JSON.stringify(attempts.current[0]) === JSON.stringify(input));
       if (example === 'uncertain' && attempts.current.length === 1) throw new Error('Illustrative lost response');
       return { ok: true, revision: input.revision + 1 };
     },
     [example],
   );
   const continueRetained = useCallback(async (cursor?: string) => {
-    continuedCursor.current = cursor;
+    setContinuedCursor(cursor);
     if (cursor?.startsWith(cursorPrefix)) return largePage(Number(cursor.slice(cursorPrefix.length)));
     if (cursor === 'opaque:cursor/first-page') {
       return { rows: [], next: 'opaque:cursor/after-sparse-page', revision: 3 };
     }
     return { rows: [row(episodeId, true, 'detached')], next: null, revision: 3 };
   }, []);
-  const exactReplay =
-    attempts.current.length === 2 && JSON.stringify(attempts.current[0]) === JSON.stringify(attempts.current[1]);
 
   return (
     <PatternStory visitor="Signed In" path={`/library/progress/${sessionId}`}>
@@ -109,10 +109,19 @@ function EpisodeChecklistExample({ example = 'detached' }: { example?: Example }
             isCurrent={() => true}
             sender={sender}
             initial={initial}
+            {...(example === 'uncertain'
+              ? {
+                  inspect: async () => {
+                    const sent = attempts.current.at(-1)!;
+                    const marked = sent.intent.kind === 'patch' && sent.intent.add.includes(episodeId);
+                    return { rows: [row(episodeId, marked, 'member', 'inspect')], revision: sent.revision + 1 };
+                  },
+                }
+              : {})}
             {...(example === 'sparse' || example === 'large' ? { continueRetained } : {})}
           />
           <div data-testid="episode-story-replay" data-exact={String(exactReplay)} />
-          <div data-testid="episode-story-cursor" data-value={continuedCursor.current ?? ''} />
+          <div data-testid="episode-story-cursor" data-value={continuedCursor ?? ''} />
         </div>
       </AppShell>
     </PatternStory>
@@ -152,6 +161,7 @@ export const SparseNextPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_progress_episodes_continue() }));
+    await expect(await canvas.findByText(m.library_progress_episodes_empty())).toBeVisible();
     await expect(canvas.queryAllByRole('listitem')).toHaveLength(0);
     await expect(canvas.getByRole('button', { name: m.library_progress_episodes_continue() })).toBeVisible();
     await expect(canvas.getByTestId('episode-story-cursor')).toHaveAttribute('data-value', 'opaque:cursor/first-page');
@@ -163,10 +173,11 @@ export const UncertainExactReplay: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('checkbox'));
-    await userEvent.click(canvas.getByRole('button', { name: m.library_progress_episodes_apply() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_progress_episodes_apply() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.library_progress_confirm_correction() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.library_progress_measures_retry() }));
     await canvas.findByText(m.library_progress_episodes_accepted());
+    await expect(await canvas.findByRole('checkbox', { checked: true })).toBeEnabled();
     await expect(canvas.getByTestId('episode-story-replay')).toHaveAttribute('data-exact', 'true');
   },
 };

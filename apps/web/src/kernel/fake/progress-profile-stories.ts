@@ -1,3 +1,4 @@
+import { emptyProgressJournal } from './empty-progress-journal';
 import type { NativeProgressSession } from '../../library/progress-reads';
 import type { FakeRoute } from '../fake-modules';
 
@@ -60,6 +61,16 @@ export const manualProgressSessions: NativeProgressSession[] = [
 export const manualSparseKeys = ['1', '3', '7'];
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/progressSessions\/([^/]+)\/journal$/,
+    story: ({ request, match }) => {
+      const session = manualProgressSessions.find(({ id }) => id === match?.[1]);
+      if (!session) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      return { status: 200, journal: emptyProgressJournal(session.id) };
+    },
+  },
   {
     method: 'GET',
     path: /^\/v1\/progressSessions\/([^/]+)$/,

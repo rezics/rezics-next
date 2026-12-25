@@ -48,7 +48,8 @@ export type EpisodeChecklistHost = {
   inspect?: ChecklistInspect;
   continueRetained?: ChecklistContinue;
   initial?: ChecklistVisit;
-  work?: { id: string; label?: string | null };
+  /** The session host already supplies the heading and exact return routes. */
+  embedded?: boolean;
 };
 
 function focusStatus(root: HTMLElement | null, current: () => boolean, selector = '[data-checklist-status]') {
@@ -100,7 +101,7 @@ export function EpisodeChecklistVisit({
   inspect,
   continueRetained,
   initial,
-  work,
+  embedded = false,
 }: EpisodeChecklistHost) {
   const [visit, setVisitState] = useState<ChecklistVisit>(() => initial ?? preparingVisit(binding));
   const [clearing, setClearing] = useState(false);
@@ -208,12 +209,17 @@ export function EpisodeChecklistVisit({
       if (current()) updateVisit(next);
     });
   }, [visit.kind, binding?.sessionId, binding?.viewer, load, token, updateVisit]);
+  const reviewOpener = useRef('[data-checklist-apply]');
   const previousKind = useRef(visit.kind);
   useLayoutEffect(() => {
     if (previousKind.current === visit.kind) return;
     const previous = previousKind.current;
     previousKind.current = visit.kind;
-    if (
+    if (visit.kind === 'review') {
+      focusStatus(root.current, current, '[data-checklist-review]');
+    } else if (previous === 'review' && visit.kind === 'ready') {
+      focusStatus(root.current, current, reviewOpener.current);
+    } else if (
       (previous === 'submitting' ||
         previous === 'accepted' ||
         previous === 'retry' ||
@@ -389,7 +395,7 @@ export function EpisodeChecklistVisit({
 
   return (
     <div ref={root} className="space-y-6">
-      <EpisodeChecklistReadout visit={visit} {...(work ? { work } : {})} />
+      <EpisodeChecklistReadout visit={visit} embedded={embedded} />
       {recovery ? (
         <EpisodeChecklistRecovery
           kind={visit.kind}
@@ -411,7 +417,13 @@ export function EpisodeChecklistVisit({
         </p>
       ) : null}
       {visit.kind === 'accepted' && visit.pending && load ? (
-        <Button className="ui-control" type="button" variant="outline" disabled={activity !== null} onClick={() => void refresh()}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={activity !== null}
+          onClick={() => void refresh()}
+        >
           {m.library_progress_retry()}
         </Button>
       ) : null}
@@ -431,6 +443,7 @@ export function EpisodeChecklistVisit({
         />
       ) : visit.kind === 'ready' || visit.kind === 'empty' || visit.kind === 'accepted' ? (
         <EpisodeChecklistEditor
+          embedded
           visit={visit}
           busy={editingUnavailable}
           onToggle={(id, completed) => {
@@ -449,12 +462,14 @@ export function EpisodeChecklistVisit({
           }}
           onReview={() => {
             if (current() && !activityRef.current && !visitRef.current.pending) {
+              reviewOpener.current = '[data-checklist-apply]';
               setClearing(false);
               updateVisit((currentVisit) => stageChecklistReview(currentVisit));
             }
           }}
           onClear={() => {
             if (current() && !activityRef.current && !visitRef.current.pending) {
+              reviewOpener.current = '[data-checklist-clear]';
               setClearing(true);
               admittedFacts.current.clear();
               updateVisit((currentVisit) => stageChecklistClear(currentVisit));

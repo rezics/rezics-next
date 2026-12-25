@@ -6,6 +6,7 @@ import type { WorkPartsRead } from '../src/features/catalogue/work-parts';
 import {
   CHECKLIST_VISIT_READ_CALLS,
   appendRetainedPage,
+  applyReadback,
   bindFromIndex,
   captureEpisodeCommand,
   continueRetainedEpisodes,
@@ -118,6 +119,25 @@ test('gaps stay unmarked and specials keep distinct identities', () => {
   expect(visit.rows.find((item) => item.episodeSubjectId === episode2)?.completed).toBe(false);
   expect(visit.selection.add).toEqual([episode1, episode3]);
   expect(special).not.toBe(episode3);
+});
+
+test('inspection after an episode edit keeps a title only for the same disclosed member', () => {
+  const visit = readyVisit(binding(), [
+    { ...row(episode1, false, 'member', '1'), label: 'The Key' },
+    { ...row(episode2, true, 'member', '2'), label: 'A Window Facing North' },
+    { ...row(episode3, false, 'member', '3'), label: 'The Visitor' },
+  ]);
+  const next = applyReadback(
+    visit,
+    [row(episode2, false, 'member', '1'), redactedRow('inspect'), row(episode3, true, 'detached')],
+    4,
+    null,
+  );
+  expect(next.rows).toEqual([
+    { ...row(episode2, false, 'member', '1'), label: 'A Window Facing North' },
+    redactedRow('inspect'),
+    row(episode3, true, 'detached'),
+  ]);
 });
 
 test('supplied-ID inspection preserves order and redacts unavailable rows', () => {
