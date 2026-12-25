@@ -66,6 +66,7 @@ export function PublicProfilePage({
         labels={{
           moreActions: m.report_profile_more(),
           report: m.report_profile_action(),
+          target: `@${handle}`,
         }}
       />
     ) : null;

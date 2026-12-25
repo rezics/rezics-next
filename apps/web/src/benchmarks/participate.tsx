@@ -48,12 +48,14 @@ function answer(form: FormData, prefix: string): BenchmarkAnswer {
 }
 
 function Model({
+  initial,
   detail,
   prefix,
   options,
   locked,
 }: {
   detail: BenchmarkDetail;
+  initial?: { id: string; label: string } | undefined;
   prefix: string;
   options: Record<string, string> | null;
   locked: boolean;
@@ -67,6 +69,7 @@ function Model({
       ) : (
         <>
           <SubjectField
+            {...(initial && { initial })}
             name={prefix + 'release'}
             label={m.conversation_release()}
             type="rezics:AIModelRelease"
@@ -141,6 +144,8 @@ function Model({
 }
 
 export function Participate({
+  releaseId,
+  intent,
   detail,
   task,
   providers,
@@ -150,6 +155,8 @@ export function Participate({
 }: {
   detail: BenchmarkDetail;
   task: number;
+  releaseId: string | undefined;
+  intent: 'run' | 'submit' | undefined;
   providers: Providers;
   labels: Labels;
   send: Send;
@@ -157,11 +164,15 @@ export function Participate({
 }) {
   const available = providers.filter((provider) => provider.outputType === detail.outputType);
   const [action, setAction] = useState(
-    detail.mode === 'arena' && available.length >= 2
-      ? 'match'
-      : detail.mode === 'reported' || (!available.length && detail.mode !== 'rubric')
-        ? 'submit'
-        : 'run',
+    intent === 'submit' && detail.mode !== 'rubric'
+      ? 'submit'
+      : intent === 'run' && detail.mode !== 'reported'
+        ? 'run'
+        : detail.mode === 'arena' && available.length >= 2
+          ? 'match'
+          : detail.mode === 'reported' || (!available.length && detail.mode !== 'rubric')
+            ? 'submit'
+            : 'run',
   );
   const [revision, setRevision] = useState(0);
   const run = action === 'run';
@@ -208,7 +219,7 @@ export function Participate({
   return (
     <section className="grid min-w-0 gap-4 border-t pt-5">
       <div className={row}>
-        <h2 className={heading}>{m.benchmark_participate()}</h2>
+        {!canChoose && <h2 className={heading}>{m.benchmark_participate()}</h2>}
         {canChoose && (
           <div className="min-w-0">
             <Select
@@ -236,7 +247,13 @@ export function Participate({
               <p>{m.benchmark_blind()}</p>
             ) : (
               <div className={pair ? columns : 'max-w-xl'}>
-                <Model detail={detail} prefix="A" options={options} locked={locked} />
+                <Model
+                  initial={releaseId ? { id: releaseId, label: labels.get(releaseId) ?? releaseId } : undefined}
+                  detail={detail}
+                  prefix="A"
+                  options={options}
+                  locked={locked}
+                />
                 {pair && <Model detail={detail} prefix="B" options={options} locked={locked} />}
               </div>
             )}

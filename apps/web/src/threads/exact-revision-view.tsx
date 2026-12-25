@@ -4,6 +4,8 @@ import { renderSubjectExtension } from './subject-boards/reader';
 import { PostImageSources } from './document-image-credit';
 import { PostLanguages } from './post-languages';
 import { PostReadingBody } from './post-reading-body';
+import { standardBookReviewRating } from '@rezics/composition';
+import { ReviewScore } from '../features/pages/book-rating-stars';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostInspection } from './post-inspection';
@@ -54,6 +56,13 @@ export function ExactRevisionView({
   ) {
     page = { state: 'unavailable', status: 404 };
   }
+  // Only the standard question has a fixed scale. The exact read has no custom question snapshots.
+  const recordedRating =
+    page.state === 'ready'
+      ? (page.revision.voteCitations ?? [page.revision.voteCitation])
+          .map(standardBookReviewRating)
+          .find((value) => value !== undefined)
+      : undefined;
   const returnHref =
     page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
   const realm = page.state === 'ready' ? page.rulesRealm : undefined;
@@ -100,6 +109,7 @@ export function ExactRevisionView({
         {historyLink ?? threadReturn}
         <div className="space-y-2">
           <PageHeading>{m.exact_revision_heading()}</PageHeading>
+          {recordedRating !== undefined && <ReviewScore value={recordedRating} locale={locale} />}
           {page.state === 'ready' && page.thread.differentHead ? (
             <p className="flex min-w-0 items-start gap-2 text-sm leading-6 text-muted-foreground">
               <History aria-hidden="true" className="mt-1 size-4 shrink-0" />

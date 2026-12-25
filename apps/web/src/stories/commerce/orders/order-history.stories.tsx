@@ -19,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open a Receipt and Return uses the served order history and receipt routes with recorded order identities and constructed price facts. The other cases isolate how the history page presents empty windows, unknown facts and independent recovery links.',
+          'Open a paid receipt from Your Orders, then check the purchase it unlocked. Similar Purchases compares three orders for the same title. The other cases isolate how the history page presents empty windows, unknown facts and independent recovery links.',
       },
     },
   },
@@ -27,7 +27,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// UNRUN component examples. Recorded identity plus explicit money fixtures are not native list evidence.
 const order: BuyerOrder = {
   ...paid.order,
   ...receiptStoryMoney,
@@ -59,6 +58,7 @@ function OrdersStory({
 }
 
 export const History: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Paid Order with a Next Page',
   render: () => <OrdersStory page={{ orders: [order], next }} />,
   async play({ canvasElement }) {
@@ -81,12 +81,17 @@ function prepareOrderHistory() {
   return () => setReceiptMoneyStory(false);
 }
 
-export const InspectReceiptAndReturn: Story = {
-  name: 'Open a Receipt and Return',
-  tags: ['interaction'],
+export const YourOrders: Story = {
+  name: 'Find a paid order among failed and pending payments',
   render: () => (
     <PageStory visitor="Signed In" credentialMode="session" path="/orders" prepareFixture={prepareOrderHistory} />
   ),
+};
+
+export const InspectReceiptAndReturn: Story = {
+  ...YourOrders,
+  name: 'Open a Receipt and Return',
+  tags: ['!dev', 'interaction'],
   async play(context) {
     const canvas = within(context.canvasElement);
     const rows = await within(await canvas.findByRole('main')).findAllByRole('listitem');

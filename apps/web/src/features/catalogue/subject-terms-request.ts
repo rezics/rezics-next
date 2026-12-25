@@ -127,6 +127,7 @@ export async function readSubjectTerms(
       state: 'ready',
       snapshot: {
         subject: { id: subjectId, type, revision, labels, descriptions, aliases },
+        summary: result.data.summary,
         etag,
         href: profileHref ?? subjectHref({ id, label: pickText(labels, locale).text }, locale).href,
         ...(profileHref ? { profileHref } : {}),

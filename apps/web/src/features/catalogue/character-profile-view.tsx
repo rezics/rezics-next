@@ -266,6 +266,7 @@ function CharacterProfileLive({
     <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 px-4 py-5 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
       {editing ? (
         <WorkIdentity
+          summary={character?.summary}
           heading="h1"
           actions={reloadFields}
           subject={character.subject}

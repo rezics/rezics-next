@@ -8,6 +8,7 @@ import type { FollowActionPresentation } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
 import { atlasListHref } from '../atlas/address';
 import { useTemplateMode } from '../templates/api';
+import { websiteSignInHref } from '../session/return-target';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import type { NativeRealmHomeObservation } from './realm-home-native';
 import type { CommunityVisitApplication } from './contract/visit';
@@ -46,7 +47,6 @@ export function RealmHomeActions({
     session === 'signed-in' &&
     atlasHome?.viewer.state === 'member' &&
     (atlasHome.viewer.membership === 'member' || atlasHome.actions.manage === 'admitted');
-  const [accountOpen, setAccountOpen] = useState(false);
   const more = useRef<HTMLDivElement>(null);
 
   function guardDiscussion(event: MouseEvent) {
@@ -101,7 +101,7 @@ export function RealmHomeActions({
 
   function controls({ following, entry, visibility, openOptions }: FollowActionPresentation) {
     const actions: MenuEntry[] = [];
-    if (!following && entry?.type === 'item') {
+    if (!following && (entry?.type === 'item' || entry?.type === 'link')) {
       actions.push({ ...entry, icon: <UserPlusIcon /> });
       if (visibility?.type === 'item')
         actions.push({
@@ -110,7 +110,36 @@ export function RealmHomeActions({
         });
     }
     return (
-      <div className="flex min-w-0 flex-wrap items-start justify-end gap-2" data-slot="community-home-actions">
+      <>
+        {following ? (
+          <RealmFollowNotifications
+            locale={locale}
+            more={more}
+            entry={entry}
+            visibility={visibility}
+            openOptions={openOptions}
+            discussionWatch={discussionWatch}
+          />
+        ) : null}
+        {/* Leave copy and report feedback in flow when the trigger stays beside the title. */}
+        <div
+          ref={more}
+          className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
+        >
+          {moreActions(actions)}
+        </div>
+      </>
+    );
+  }
+
+  // A Follow read changes the menu host as it resolves. Keep the membership command,
+  // focus and confirmation mounted through that independent transition.
+  return (
+    <>
+      <div
+        className="flex min-w-0 flex-wrap items-start justify-start gap-2 @3xl/realm:justify-end"
+        data-slot="community-home-actions"
+      >
         {startDiscussion()}
         {session === 'signed-in' && discussion?.current() && discussion.observation.viewer.state === 'member' && (
           <Link
@@ -140,50 +169,20 @@ export function RealmHomeActions({
             {m.atlas_gallery_title()}
           </a>
         )}
-        {following ? (
-          <RealmFollowNotifications
-            locale={locale}
-            more={more}
-            entry={entry}
-            visibility={visibility}
-            openOptions={openOptions}
-            discussionWatch={discussionWatch}
-          />
-        ) : null}
+        {session === 'signed-in' ? (
+          <Follow targetId={targetId} {...(panelTarget ? { panelTarget } : {})} renderAction={controls} />
+        ) : (
+          controls(
+            session === 'signed-out'
+              ? {
+                  following: false,
+                  entry: { type: 'link', label: m.library_follow(), href: websiteSignInHref(returnTo) },
+                }
+              : emptyFollow,
+          )
+        )}
         {membership}
-        {/* Leave copy and report feedback in flow when the trigger stays beside the title. */}
-        <div
-          ref={more}
-          className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
-        >
-          {moreActions(actions)}
-        </div>
       </div>
-    );
-  }
-
-  return (
-    <>
-      {session === 'signed-in' ? (
-        <Follow targetId={targetId} {...(panelTarget ? { panelTarget } : {})} renderAction={controls} />
-      ) : (
-        controls(
-          session === 'signed-out'
-            ? {
-                following: false,
-                entry: { type: 'item', label: m.library_follow(), onSelect: () => setAccountOpen(true) },
-              }
-            : emptyFollow,
-        )
-      )}
-      {session === 'signed-out' ? (
-        <AccountActionDialog
-          returnTo={returnTo}
-          open={accountOpen}
-          onOpenChange={setAccountOpen}
-          finalFocus={() => more.current?.querySelector('button') ?? null}
-        />
-      ) : null}
       {session === 'unavailable' ? (
         <Button className="ui-control" type="button" variant="outline" onClick={() => window.location.reload()}>
           {m.shell_client_reload()}

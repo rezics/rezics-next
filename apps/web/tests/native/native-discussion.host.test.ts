@@ -246,7 +246,7 @@ nativeTest(
     });
     const startBoundary = anonymousPage.getByRole('button', { name: 'Start a new thread', exact: true });
     await startBoundary.press('Enter');
-    const dialog = anonymousPage.getByRole('dialog', { name: 'Join REZICS' });
+    const dialog = anonymousPage.getByRole('dialog', { name: 'Start a new thread' });
     const signIn = dialog.getByRole('link', { name: 'Sign in', exact: true });
     const signInUrl = new URL((await signIn.getAttribute('href'))!, stack.web);
     expect(signInUrl.pathname).toBe('/auth/sign-in');
@@ -273,7 +273,17 @@ nativeTest(
     await anonymousPage.getByText('Opening post 01', { exact: true }).waitFor();
     await anonymousPage.getByText('Attributed reply by Bob', { exact: true }).waitFor();
     expectReadingPage((await requestsNow()).slice(publicThreadStart), publicThread.id, false);
-    expect(await anonymousPage.getByRole('link', { name: 'Sign in to reply', exact: true }).count()).toBe(1);
+    const replyBoundary = anonymousPage.getByRole('button', { name: 'Write a reply', exact: true });
+    await replyBoundary.press('Enter');
+    const replyDialog = anonymousPage.getByRole('dialog', { name: 'Write a reply', exact: true });
+    const login = replyDialog.getByRole('link', { name: 'Sign in', exact: true });
+    const loginUrl = new URL((await login.getAttribute('href'))!, stack.web);
+    expect(loginUrl.pathname).toBe('/auth/sign-in');
+    const replyReturn = new URL(loginUrl.searchParams.get('return_to')!, stack.web);
+    expect(replyReturn.pathname).toBe(threadLocation('en', publicThread));
+    expect(replyReturn.hash).toBe('#reply');
+    await anonymousPage.keyboard.press('Escape');
+    await browserExpect(replyBoundary).toBeFocused();
     const publicPosts = await waitFor(
       async () =>
         responseJson<{ posts: { id: string; authorId: string; body: unknown }[] }>(

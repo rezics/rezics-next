@@ -84,8 +84,10 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
   const stageFocus = useRef<HTMLDivElement>(null);
   const previousStage = useRef(snap.stage);
   useEffect(() => {
-    if (snap.stage !== previousStage.current && snap.stage !== 'cleanup')
+    if (snap.stage !== previousStage.current && snap.stage !== 'cleanup') {
       stageFocus.current?.focus({ preventScroll: true });
+      stageFocus.current?.scrollIntoView?.({ block: 'start' });
+    }
     previousStage.current = snap.stage;
   }, [snap.stage]);
   const locked = snap.busy || snap.notice?.kind === 'unknown' || snap.cleanupPending;
@@ -212,6 +214,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
 
   return (
     <AniListWorkspace
+      upload={snap.importId}
       stage={snap.stage}
       allowSourceChange={!locked && !snap.importId}
       focusRef={stageFocus}

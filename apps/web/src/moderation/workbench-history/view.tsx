@@ -61,7 +61,7 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
           {context.state === 'concealed' ? m.moderation_target_withheld() : m.moderation_target_unavailable()}
         </p>
       )}
-      <ModerationReference
+      <ModerationReference label={m.moderation_workbench_case_reference()}
         fields={[
           { label: m.moderation_case_details_decision_id(), value: decision.id },
           { label: m.moderation_case_details_target_id(), value: decision.targetId },

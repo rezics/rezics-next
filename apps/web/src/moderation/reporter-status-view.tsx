@@ -451,7 +451,7 @@ export function ReporterStatusView({
             </Button>
           ) : null}
           {withdrawal && report.outcome === null ? (
-            <WithdrawReportControl withdrawal={withdrawal} canAct={isCurrent ?? (() => true)} />
+            <WithdrawReportControl report={report} withdrawal={withdrawal} canAct={isCurrent ?? (() => true)} />
           ) : null}
         </div>
       </header>
@@ -772,7 +772,15 @@ function StatusRetry({ onRetry, label }: { onRetry: Retry; label: string }) {
   );
 }
 
-function WithdrawReportControl({ withdrawal, canAct }: { withdrawal: Withdrawal; canAct: () => boolean }) {
+function WithdrawReportControl({
+  report,
+  withdrawal,
+  canAct,
+}: {
+  report: ReporterStatus;
+  withdrawal: Withdrawal;
+  canAct: () => boolean;
+}) {
   const [open, setOpen] = useState(false);
   const { submit, pending, failed } = withdrawal;
   return (
@@ -784,7 +792,16 @@ function WithdrawReportControl({ withdrawal, canAct }: { withdrawal: Withdrawal;
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{m.reporter_status_withdraw_confirm()}</AlertDialogTitle>
-            <AlertDialogDescription>{m.reporter_status_withdraw_description()}</AlertDialogDescription>
+            <AlertDialogDescription className="space-y-2 wrap-anywhere">
+              <span className="block font-medium text-foreground">
+                {reportTargetKind(report.target.kind)} · {submittedReason(report.reason)}
+              </span>
+              <span className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 sm:justify-start">
+                <ReportMarker id={report.id} />
+                <ReportTime instant={report.createdAt} />
+              </span>
+              <span className="block">{m.reporter_status_withdraw_description()}</span>
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{m.reporter_status_withdraw_cancel()}</AlertDialogCancel>

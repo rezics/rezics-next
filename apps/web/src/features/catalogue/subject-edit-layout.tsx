@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
+import { CorrectionSubject, type CorrectionSubjectIdentity } from './correction-subject';
 import { ArrowLeft } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { PageHeading } from '../../shell/page-heading';
@@ -17,12 +18,15 @@ export function SubjectEditHeading({
   title: string;
   headingRef?: Ref<HTMLHeadingElement> | undefined;
   headingId?: string;
-  identity?: { href: string; label: string; lang?: string | undefined; type?: string | undefined } | undefined;
+  identity?:
+    | CorrectionSubjectIdentity
+    | { href: string; label: string; lang?: string | undefined; type?: string | undefined }
+    | undefined;
   children?: ReactNode;
 }) {
   return (
     <header className="min-w-0 space-y-2">
-      {identity && (
+      {identity && !('id' in identity) && (
         <p className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
           <a
             href={identity.href}
@@ -40,10 +44,15 @@ export function SubjectEditHeading({
         id={headingId}
         ref={headingRef}
         tabIndex={-1}
-        className="focus-visible:outline-2 focus-visible:outline-ring"
+        className={
+          identity && 'id' in identity
+            ? 'text-sm font-medium tracking-normal text-muted-foreground sm:text-base focus-visible:outline-2 focus-visible:outline-ring'
+            : 'focus-visible:outline-2 focus-visible:outline-ring'
+        }
       >
         {title}
       </PageHeading>
+      {identity && 'id' in identity && <CorrectionSubject identity={identity} />}
       {children}
     </header>
   );

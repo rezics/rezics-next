@@ -52,8 +52,8 @@ export function OfferPurchaseWorkspace({
       data-idempotency-key={idempotencyKey}
     >
       {back && <div className="mb-4">{back}</div>}
-      <div className="grid min-w-0 items-start gap-5 @min-[48rem]/buyer:grid-cols-[minmax(0,1.35fr)_minmax(19rem,1fr)] @min-[48rem]/buyer:gap-x-10">
-        <div className="min-w-0 space-y-3">
+      <div className="grid min-w-0 items-start gap-3 sm:gap-5 @min-[48rem]/buyer:grid-cols-[minmax(0,1.35fr)_minmax(19rem,1fr)] @min-[48rem]/buyer:gap-x-10">
+        <div className="min-w-0 space-y-3 sm:space-y-5">
           {productIdentity}
           {supportingDetails && (
             <Button
@@ -77,7 +77,7 @@ export function OfferPurchaseWorkspace({
         <section
           data-slot="offer-decision"
           aria-labelledby={`${panelId}-price`}
-          className="min-w-0 space-y-2 border-t pt-5 @min-[48rem]/buyer:border-t-0 @min-[48rem]/buyer:border-s @min-[48rem]/buyer:pt-0 @min-[48rem]/buyer:ps-8"
+          className="min-w-0 space-y-3 rounded-xl bg-muted/50 p-4 sm:p-6"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <h2
@@ -114,7 +114,12 @@ export function OfferPurchaseWorkspace({
               <h2 id={`${panelId}-title`} className="text-xl font-semibold">
                 {m.offer_full_titles()}
               </h2>
-              <Button className="ui-control" type="button" variant="outline" onClick={() => onFullTitlesOpenChange(false)}>
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                onClick={() => onFullTitlesOpenChange(false)}
+              >
                 {m.library_destination_close()}
               </Button>
             </div>

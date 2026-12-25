@@ -8,6 +8,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { Route, SignInPage } from '../../../routes/login';
+import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import type { LoginReturnHistory } from '../../../login-return';
 import { m } from '../../../paraglide/messages.js';
@@ -33,7 +34,9 @@ function Page({ mode, records }: { mode: Mode; records?: LoginReturnHistory }) {
     const login = createRoute({
       getParentRoute: () => parent,
       path: '/login',
-      component: records ? () => <SignInPage initialHistory={records} /> : Route.options.component!,
+      component: observeLocaleComponent(
+        records ? () => <SignInPage initialHistory={records} /> : Route.options.component!,
+      ),
     });
     return createRouter({
       history: createMemoryHistory({ initialEntries: ['/login?return_to=%2Fsecurity'] }),

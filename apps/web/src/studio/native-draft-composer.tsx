@@ -1,3 +1,4 @@
+import { WritingTitle } from './writing-title';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import {
   useEffect,
@@ -10,7 +11,7 @@ import {
   type FormEvent,
 } from 'react';
 import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
-import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
+import { FormFields } from '@rezics/ui/form-layout';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -91,7 +92,7 @@ export function NativeDraftComposer({
   const [retained, setRetained] = useState(false);
   const mounted = useRef(false);
   const formElement = useRef<HTMLFormElement>(null);
-  const titleElement = useRef<HTMLInputElement>(null);
+  const titleElement = useRef<HTMLTextAreaElement>(null);
   const authoringSelection = useAuthoringSelection(formElement, String(generation));
   const [restoreSelection, setRestoreSelection] = useState(false);
   const previouslyActive = useRef(active);
@@ -252,7 +253,7 @@ export function NativeDraftComposer({
           !event.altKey &&
           !event.shiftKey &&
           event.key.toLowerCase() === 's' &&
-          event.target instanceof HTMLInputElement &&
+          (event.target instanceof HTMLInputElement || event.target instanceof window.HTMLTextAreaElement) &&
           event.target.form === event.currentTarget
         ) {
           event.preventDefault();
@@ -268,67 +269,82 @@ export function NativeDraftComposer({
       aria-describedby={`${id}-privacy`}
       onBlurCapture={(event) => authoringSelection.remember(event.target)}
     >
-      <header className="space-y-2">
-        <h2 id={`${id}-heading`} className="text-xl font-semibold">
+      <header>
+        <h2 id={`${id}-heading`} className="sr-only">
           {m.studio_account_create({}, options)}
         </h2>
         <p id={`${id}-privacy`} className="studio-help">
           {m.studio_workspace_private_help({}, options)}
         </p>
       </header>
-      <FormSection>
-        <FormFields className="sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor={`${id}-place`}>{m.studio_account_board({}, options)}</FieldLabel>
-            <Input
-              id={`${id}-place`}
-              value={form.placeId}
-              placeholder={m.ctxw_global({}, options)}
-              maxLength={128}
-              disabled={editingBlocked}
-              onChange={(event) => update({ placeId: event.target.value })}
-            />
-          </Field>
-          <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor={`${id}-title`}>{m.studio_account_title({}, options)}</FieldLabel>
-            <Input
-              ref={titleElement}
-              id={`${id}-title`}
-              value={form.title}
-              required
-              maxLength={512}
-              disabled={editingBlocked}
-              onChange={(event) => update({ title: event.target.value })}
-            />
-          </Field>
-        </FormFields>
-      </FormSection>
-      <nav className="studio-action-row border-b border-border pb-2" aria-label={m.studio_workspace_views({}, options)}>
+      <div className="studio-document-toolbar studio-action-row">
         <Button
           className="ui-control"
           type="button"
-          variant={view.mode === 'write' ? 'default' : 'outline'}
-          aria-pressed={view.mode === 'write'}
+          variant="outline"
+          disabled={view.mode === 'write' && !previewReady}
           onClick={() => {
-            if (current()) changeView('write');
-          }}
-        >
-          {m.studio_workspace_write({}, options)}
-        </Button>
-        <Button
-          className="ui-control"
-          type="button"
-          variant={view.mode === 'preview' ? 'default' : 'outline'}
-          aria-pressed={view.mode === 'preview'}
-          disabled={!previewReady}
-          onClick={() => {
+            if (!current()) return;
             const live = currentForm.current;
-            if (current() && live.snapshot === 'ready' && hasDocumentContent(live.body)) changeView('preview');
+            if (view.mode === 'preview') changeView('write');
+            else if (live.snapshot === 'ready' && hasDocumentContent(live.body)) changeView('preview');
           }}
         >
-          {m.studio_workspace_preview({}, options)}
+          {view.mode === 'preview' ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)}
         </Button>
-      </nav>
+        <Button className="ui-control" type="submit" disabled={!ready}>
+          {m.studio_account_create({}, options)}
+        </Button>
+      </div>
+      {submission ? (
+        <section
+          className="studio-stack min-w-0 border-t border-border pt-4"
+          aria-label={m.studio_native_submitted({}, options)}
+          aria-live="polite"
+        >
+          <p>
+            {state.operation === 'native-create'
+              ? m.studio_workspace_creating({}, options)
+              : m.studio_native_replay_help({}, options)}
+          </p>
+          <dl className="grid min-w-0 gap-4 border-t border-border pt-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="text-sm text-muted-foreground">{m.studio_account_title({}, options)}</dt>
+              <dd className="[overflow-wrap:anywhere]">{submission.title}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-sm text-muted-foreground">{m.studio_account_review_destination({}, options)}</dt>
+              <dd className="[overflow-wrap:anywhere]">
+                {submission.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : submission.placeId}
+              </dd>
+            </div>
+          </dl>
+          {form.version !== submission.version ? <p>{m.studio_native_later_edits({}, options)}</p> : null}
+          {state.issue && controller.hasUnresolvedCommand() ? (
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={Boolean(state.operation)}
+              onClick={() => void controller.retry()}
+            >
+              {m.studio_native_retry({}, options)}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+      {failed ? <p role="status">{m.studio_native_failed({}, options)}</p> : null}
+      {retained ? <p role="status">{m.studio_native_retained({}, options)}</p> : null}
+      <WritingTitle
+        ref={titleElement}
+        id={`${id}-title`}
+        label={m.studio_account_title({}, options)}
+        value={form.title}
+        required
+        maxLength={512}
+        disabled={editingBlocked}
+        onTitle={(title) => update({ title })}
+      />
       {/* Keep the editor mounted across preview so undo and pending snapshot ownership survive. */}
       <section
         hidden={view.mode !== 'write'}
@@ -354,6 +370,7 @@ export function NativeDraftComposer({
       {active && view.mode === 'preview' && previewReady ? (
         <StudioDraftPreview
           heading="h3"
+          editingTitle
           title={form.title.trim() || m.own_drafts_no_title({}, options)}
           unsaved
           locale={locale}
@@ -369,7 +386,7 @@ export function NativeDraftComposer({
           />
         </StudioDraftPreview>
       ) : null}
-      {atRisk && (!ownsCommand || form.snapshot !== 'ready') ? (
+      {atRisk && !(view.mode === 'preview' && previewReady) && (!ownsCommand || form.snapshot !== 'ready') ? (
         <p className="studio-help" role="status">
           {form.snapshot === 'invalid'
             ? m.studio_workspace_snapshot_error({}, options)
@@ -378,6 +395,26 @@ export function NativeDraftComposer({
               : m.studio_workspace_unsaved({}, options)}
         </p>
       ) : null}
+      <NativeDisclosure
+        label={
+          <span className="wrap-anywhere">
+            {m.studio_account_review_destination({}, options)} ·{' '}
+            {!form.placeId.trim() || form.placeId.trim() === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : form.placeId}
+          </span>
+        }
+      >
+        <Field className="min-w-0 gap-2">
+          <FieldLabel htmlFor={`${id}-place`}>{m.studio_account_board({}, options)}</FieldLabel>
+          <Input
+            id={`${id}-place`}
+            value={form.placeId}
+            placeholder={m.ctxw_global({}, options)}
+            maxLength={128}
+            disabled={editingBlocked}
+            onChange={(event) => update({ placeId: event.target.value })}
+          />
+        </Field>
+      </NativeDisclosure>
       <NativeDisclosure label={m.studio_native_metadata({}, options)}>
         <FormFields>
           <Field className="min-w-0 gap-2 sm:col-span-2">
@@ -415,45 +452,6 @@ export function NativeDraftComposer({
           </Field>
         </FormFields>
       </NativeDisclosure>
-      {submission ? (
-        <section
-          className="studio-stack min-w-0 border-t border-border pt-4"
-          aria-label={m.studio_native_submitted({}, options)}
-          aria-live="polite"
-        >
-          <p>
-            {state.operation === 'native-create'
-              ? m.studio_workspace_creating({}, options)
-              : m.studio_native_replay_help({}, options)}
-          </p>
-          <dl className="grid min-w-0 gap-4 border-t border-border pt-3 sm:grid-cols-2">
-            <div className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{m.studio_account_title({}, options)}</dt>
-              <dd className="[overflow-wrap:anywhere]">{submission.title}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{m.studio_account_board({}, options)}</dt>
-              <dd className="[overflow-wrap:anywhere]">
-                {submission.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : submission.placeId}
-              </dd>
-            </div>
-          </dl>
-          {form.version !== submission.version ? <p>{m.studio_native_later_edits({}, options)}</p> : null}
-          {state.issue && controller.hasUnresolvedCommand() ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={Boolean(state.operation)}
-              onClick={() => void controller.retry()}
-            >
-              {m.studio_native_retry({}, options)}
-            </Button>
-          ) : null}
-        </section>
-      ) : null}
-      {failed ? <p role="status">{m.studio_native_failed({}, options)}</p> : null}
-      {retained ? <p role="status">{m.studio_native_retained({}, options)}</p> : null}
       {discard ? (
         <section className="studio-stack" aria-label={m.studio_native_discard_prompt({}, options)}>
           <p>{m.studio_native_discard_prompt({}, options)}</p>
@@ -466,7 +464,7 @@ export function NativeDraftComposer({
               onClick={() => {
                 if (!current() || submitted.current) return;
                 reset();
-                titleElement.current?.focus({ preventScroll: true });
+                titleElement.current?.focus();
               }}
             >
               {m.studio_workspace_discard({}, options)}
@@ -477,20 +475,15 @@ export function NativeDraftComposer({
           </div>
         </section>
       ) : null}
-      <FormActions>
-        <Button className="ui-control" type="submit" disabled={!ready}>
-          {m.studio_account_create({}, options)}
-        </Button>
-        <Button
-          className="ui-control"
-          type="button"
-          variant="outline"
-          disabled={!atRisk || ownsCommand || editingBlocked}
-          onClick={() => setDiscard(true)}
-        >
-          {m.studio_workspace_discard_review({}, options)}
-        </Button>
-      </FormActions>
+      <Button
+        className="ui-control"
+        type="button"
+        variant="outline"
+        disabled={!atRisk || ownsCommand || editingBlocked}
+        onClick={() => setDiscard(true)}
+      >
+        {m.studio_workspace_discard_review({}, options)}
+      </Button>
       {disabled && !ownsCommand ? <p className="studio-help">{m.studio_workspace_create_wait({}, options)}</p> : null}
     </form>
   );

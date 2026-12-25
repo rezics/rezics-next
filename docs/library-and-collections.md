@@ -45,20 +45,23 @@ Like. Personal notes, exact progress, dates, history, labels and holdings stay p
 | Saved link | The accessible target without notes or its save destination |
 | Upvote or downvote | No individual vote or voter identity |
 
-In Library, **Record visibility** opens the owner's records. From My Collections, open Liked and choose
-**Manage Like visibility**. Everything and individual state Collections link to status visibility, preserving
+In Library, **Record visibility** opens the owner's records. From My Collections, open Liked to browse
+Subjects. **View all likes on Subjects, discussions and posts** opens the full list with visibility controls
+and links to the original discussion or exact post. Everything and individual state Collections link to status visibility, preserving
 the selected state. Following and Favorites also link to their records. All, Public and Private filter the
 list. To change one record, open its current audience, choose a new one and save. For a rating,
 manage the answer on its original question and edit the score and visibility together or separately.
 Cancelling or keeping the original choice sends no change. A saved record can leave a filtered view.
 Reopen it under All to see the current audience. Shortcuts are optional.
 
-In a Subject’s Collections chooser, press **Add to Liked**. On a discussion or post, press **Like**.
-A new Like uses the displayed Like preference. Public Likes can appear on the profile when Collections
-are shown and the target is public. A filled heart shows the saved audience. Press it again to remove
-the Like. To edit its audience, open **Record visibility → Liked** and choose the record’s Public or
-Private button. Right-click, hold or press Shift+F10 on the original heart for the same choices there.
-If confirmation is lost, refresh the record before deciding whether to retry.
+In a Subject’s Collections chooser, **Add to Liked** saves with the displayed preference.
+The filled heart removes the Like. The separate Public or Private button opens audience choices
+without changing membership. Choose an audience and confirm to override the default once or edit an
+existing Like. Right-click, hold or press Shift+F10 on the heart for the same choices. On a discussion
+or post, open **Save link** and select **Add to Liked** or **Liked** to review that target’s Like.
+Public Likes can appear on the profile when Collections are shown and the target is public.
+**Record visibility → Liked** also offers the audience of each Like. If confirmation is lost, refresh
+the record before deciding whether to retry.
 
 In **Settings → Privacy → My collections**, open the title to check items and curator notes. Select an
 audience and save the choice on that collection's row. **Use current visibility** discards an unsent

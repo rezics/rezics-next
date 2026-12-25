@@ -17,6 +17,7 @@ export function LiteraryStreams({
   locale,
   heading,
   compact = false,
+  directoryOwnsChoices = false,
   stateFor,
   hrefFor,
   children,
@@ -27,6 +28,7 @@ export function LiteraryStreams({
   locale: string;
   heading: string;
   compact?: boolean;
+  directoryOwnsChoices?: boolean;
   stateFor: (native: ProfileRelationWindow) => LiteraryState;
   hrefFor: (native: ProfileRelationWindow, current: boolean) => string;
   children: ReactNode;
@@ -81,7 +83,8 @@ export function LiteraryStreams({
   );
   return (
     <section data-slot="literary-streams" className="min-w-0 space-y-5 sm:space-y-6" aria-label={heading}>
-      {candidates.length > 1 &&
+      {!directoryOwnsChoices &&
+        candidates.length > 1 &&
         (compact ? (
           <details>
             <NativeDisclosureSummary className="w-fit cursor-pointer text-sm text-muted-foreground hover:text-foreground">

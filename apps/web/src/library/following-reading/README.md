@@ -1,7 +1,8 @@
 # Following target reading
 
-The title opens the supplied destination. Inspection, removal and page refresh stay independent. Native kind
-stays visible. A named follow from the Library or a membership shows its origin beside the kind.
+The title opens the supplied destination. Inspection, removal and page refresh stay independent. Show the most specific
+kind once. On account rows keep the handle beside the name and leave the native kind and source
+in inspection. Other named follows from the Library or a membership show their origin beside the kind.
 Direct follows keep that detail in inspection. A missing identity gets no extra origin line.
 Missing identity, Collection
 exposure withdrawal and return suspension explain why opening is unavailable without changing the follow. Inspection
@@ -14,6 +15,11 @@ and optional public review fragment. The destination admits each visit independe
 change count or review grant. Account attribution and missing or mismatched rows offer no editorial shortcuts.
 
 ## Choosing who can see a follow
+
+Signed-out readers use the same Follow placement on a disclosed target. Open sign-in with the local
+reading address, including its view and fragment. Carry no command or audience across authentication.
+On return, read the current viewer and edge before accepting a new action. Keep unavailable sessions,
+private lists, owner controls and withheld identities behind their existing checks.
 
 One click on Follow, including in More, submits the displayed starting audience. Keep the button
 whole. A lock means private. A public default adds Public to the action and a globe on the button.
@@ -62,7 +68,7 @@ controls in place. Search and ordering never issue a read, refill a page, change
 the sources in the Realm reading and encyclopedia review panels. An unsettled removal keeps the search
 field and Clear filters disabled so the reader can still reach recovery.
 
-An openable row with matching target identity offers the shared sidebar actions, except for Realm
+Inspect an openable row with matching target identity to find its shared sidebar actions, except for Realm
 categories. Favorites and sidebar placement are independent of following and membership. For People
 and Organizations the action uses the disclosed account kind with the original followed Subject ID.
 Withdrawing Collection access, suspending opening or losing the destination removes the shortcuts.
@@ -105,14 +111,13 @@ Illustrative stories do not establish native admission or browser acceptance.
 
 Following keeps the current kind above the matching rows, applying the
 [2026-12-12 GitHub Discussions observation](../../../../../ref/web/reference-structure.md#outside-references)
-so narrowing the list leaves the active choice in view. A narrow page scrolls the kind links horizontally
-without moving the page. The first terminal empty page names the selected kind. An empty continuation or
+so narrowing the list leaves the active choice in view. Kind links wrap on a narrow page. The first terminal empty page names the selected kind. An empty continuation or
 local removal speaks only for that page. After removal, focus in the removed row moves to the next or prior
 visible Inspect control, falling back to the heading. One inspection precedes the list on phones and sits
 beside it on wide screens. Closing it restores the surviving row's Inspect control.
 
 For an agent Subject, a People or Organizations page can supply a live account name, kind and current
-handle. Search matches that handle with or without @. Include it when naming Inspect and visibility controls
+handle. Use the disclosed account ID only to match the profile avatar color. Search matches that handle with or without @. Include it when naming Inspect and visibility controls
 and use it as the title when the account has no display name. Open the followed
 Subject by its original target ID and a neutral slug. Never substitute the account ID. Deleted attribution
 supplies no destination. The account presentation requires no additional read.

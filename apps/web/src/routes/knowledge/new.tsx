@@ -4,7 +4,10 @@ import { chapterSource } from '../../knowledge/chapter-source';
 import { knowledgeLink } from '../../knowledge/workspace';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { useSession } from '../../session/query';
+import { websiteSignInHref } from '../../session/return-target';
+import { getLocale } from '../../paraglide/runtime.js';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { KnowledgePrivatePage } from '../../knowledge/private-page';
 import {
   isKnowledgeId,
@@ -22,7 +25,9 @@ export const Route = createFileRoute('/knowledge/new')({
   staleTime: 0,
   gcTime: 0,
   shouldReload: true,
-  validateSearch(search: Record<string, unknown>):
+  validateSearch(
+    search: Record<string, unknown>,
+  ):
     | { subjectId?: string; chapter?: string; citation?: string }
     | { rootNotebookId: string }
     | KnowledgeChildNoteAddress {
@@ -48,7 +53,9 @@ export const Route = createFileRoute('/knowledge/new')({
     if (search.chapter !== undefined && !chapter) throw notFound();
     return {
       ...(chapter ? { chapter } : {}),
-      ...(search.subjectId === undefined ? {} : { subjectId: typeof search.subjectId === 'string' ? search.subjectId : '' }),
+      ...(search.subjectId === undefined
+        ? {}
+        : { subjectId: typeof search.subjectId === 'string' ? search.subjectId : '' }),
     };
   },
   loaderDeps: ({ search }) => search,
@@ -80,7 +87,14 @@ function KnowledgePrivateNewRoute() {
 
 function ChooseSubject({ chapter }: { chapter: string | undefined }) {
   const navigate = Route.useNavigate();
+  const session = useSession();
   const [selected, setSelected] = useState<ProgressPickerSubject[]>([]);
+  const subjectId = selected[0]?.id;
+  const search = subjectId ? { subjectId, ...(chapter ? { chapter } : {}) } : null;
+  const guestHref =
+    session.state === 'signed-out' && search
+      ? websiteSignInHref(`/${getLocale()}/knowledge/new?${new URLSearchParams(search)}`)
+      : null;
   return (
     <section className="mx-auto w-full max-w-3xl space-y-6">
       <header className="space-y-2 border-b border-border pb-5">
@@ -99,15 +113,21 @@ function ChooseSubject({ chapter }: { chapter: string | undefined }) {
         className="grid max-w-xl gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          const subjectId = selected[0]?.id;
-          if (subjectId) void navigate({ search: { subjectId, ...(chapter ? { chapter } : {}) } });
+          if (guestHref) window.location.assign(guestHref);
+          else if (search) void navigate({ search });
         }}
       >
         <h2 className="text-base font-semibold">{m.knowledge_private_subject()}</h2>
         <ProgressPicker label={m.search_label()} value={selected} onValueChange={setSelected} />
-        <Button type="submit" className="ui-control justify-self-start" disabled={!selected.length}>
-          {m.knowledge_private_choose_notebook()}
-        </Button>
+        {guestHref ? (
+          <a href={guestHref} className={buttonVariants({ className: 'ui-control justify-self-start' })}>
+            {m.knowledge_private_choose_notebook()}
+          </a>
+        ) : (
+          <Button type="submit" className="ui-control justify-self-start" disabled={!selected.length}>
+            {m.knowledge_private_choose_notebook()}
+          </Button>
+        )}
       </form>
     </section>
   );

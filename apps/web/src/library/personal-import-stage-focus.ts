@@ -83,4 +83,6 @@ export function consumeStageFocusHandoff(
 
   const focusTarget = handoff.restoreOpener && canFocus(handoff.opener) ? handoff.opener : target;
   focusTarget.focus();
+  // Focusing a long region may leave its first item above the viewport.
+  if (focusTarget === target && stage === 'confirm') target.scrollIntoView?.({ block: 'start' });
 }

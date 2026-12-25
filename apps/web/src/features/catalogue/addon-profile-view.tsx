@@ -261,6 +261,7 @@ function AddonProfileLive({
               {read.public && (
                 <div data-slot="profile-addon-reference">
                   <WorkIdentity
+                    summary={read.public?.summary}
                     subject={read.public.subject}
                     release={read.release}
                     locale={locale}

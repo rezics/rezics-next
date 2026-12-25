@@ -174,7 +174,8 @@ test('viewer replacement and access loss retire private state; anonymous reading
   });
   await settle();
   expect(reads).toHaveLength(2);
-  expect(host.textContent).toContain(m.thread_watch_anonymous());
+  expect(button(m.thread_watch_watch())).toBeDefined();
+  expect(commands).toHaveLength(1);
 });
 
 test('a point status read never settles an unknown command or grants its inverse', async () => {

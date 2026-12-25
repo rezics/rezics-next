@@ -1,3 +1,4 @@
+import { AccountActionDialog } from '../../session/account-action-dialog';
 import { pillClass } from './pill-class';
 import { websiteSignInHref } from '../../session/return-target';
 import {
@@ -42,7 +43,12 @@ export type FeedActionBarProps = {
   viewerReactionUnavailable?: boolean;
   /** Public links read the conversation; detail callbacks open the installed composer. */
   reply?:
-    | { onReply(): void; disabled?: boolean; label?: string }
+    | {
+        onReply(): void;
+        disabled?: boolean;
+        label?: string;
+        guestReply?: { returnTo: string; target: string } | undefined;
+      }
     | { href: string; public?: boolean; id?: string }
     | undefined;
   /** The source has withheld reply, including a guest sign-in invitation. */
@@ -240,7 +246,7 @@ function ActionVisit({
     ) : (
       m.thread_reading_share({}, options)
     );
-  const guardDestination = (event: MouseEvent<HTMLAnchorElement>) => {
+  const guardDestination = (event: MouseEvent<HTMLElement>) => {
     if (!current()) event.preventDefault();
   };
   const linkPill = cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionStyle);
@@ -301,7 +307,25 @@ function ActionVisit({
       className={layout === 'row' ? 'flex min-w-0 max-w-full flex-wrap items-center gap-3' : 'contents'}
       data-slot="feed-secondary-actions"
     >
-      {!signedIn && reply && !replyUnavailable && !publicReply ? (
+      {!signedIn && reply && 'onReply' in reply && reply.guestReply && !replyUnavailable ? (
+        <AccountActionDialog
+          action={{ label: replyName, target: reply.guestReply.target }}
+          returnTo={reply.guestReply.returnTo}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={actionStyle}
+              aria-label={replyName}
+              data-slot="feed-reply-action"
+              onClickCapture={guardDestination}
+            >
+              {replyContent}
+            </Button>
+          }
+        />
+      ) : !signedIn && reply && !replyUnavailable && !publicReply ? (
         <a
           href={reply && 'href' in reply ? websiteSignInHref(reply.href) : signIn}
           aria-label={replyName}

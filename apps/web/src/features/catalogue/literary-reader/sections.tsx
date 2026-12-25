@@ -216,8 +216,8 @@ export function LiteraryNativeWindow({
     reader.spoilerLevel,
   );
   const editionList = native.property === 'schema:exampleOfWork' && native.direction === 'inverse';
-  const showNextNotice = native.next && (!editionList || !rows.length || state !== 'ready');
-  const showRestart = restartHref && state !== 'empty' && (!editionList || continued || state !== 'ready');
+  const showNextNotice = canRead && native.next && (!rows.length || state !== 'ready');
+  const showRestart = restartHref && (continued || state === 'unavailable');
   const visible = comparison ? rows.filter(({ row }) => filter.matches(row)) : rows;
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
@@ -325,11 +325,6 @@ export function LiteraryNativeWindow({
                   data-statement-id={row.statement.id}
                   className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 space-y-3 py-4 sm:py-5'}
                 >
-                  {positions.length > 0 && (
-                    <p className="ps-2 text-xs font-medium text-muted-foreground tabular-nums wrap-anywhere">
-                      {positions.map(({ text }) => text).join(' · ')}
-                    </p>
-                  )}
                   {edition ? (
                     <div className="flex min-w-0 items-start gap-4">
                       <Cover
@@ -364,6 +359,7 @@ export function LiteraryNativeWindow({
                     </div>
                   ) : volume ? (
                     <VolumeContents
+                      position={positions.map(({ text }) => text).join(' · ')}
                       subjectId={row.id}
                       type={row.type}
                       title={label}

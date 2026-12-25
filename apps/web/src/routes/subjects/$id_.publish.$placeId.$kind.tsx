@@ -100,6 +100,7 @@ function SubjectPublicationComposer() {
       returnTo={returnHref}
       presetSubject={subject.id}
       presetSubjectTitle={label}
+      {...(subject.artwork ? { reviewArtwork: subject.artwork } : {})}
     />
   );
 }

@@ -1,3 +1,4 @@
+import { visitGuestShelf } from '../../support/book-shelf';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import subjectRecording from '../../../kernel/recorded/subject.json';
@@ -41,12 +42,7 @@ async function signedOutReader(context: { canvasElement: HTMLElement }, current:
   const slots = frame.querySelectorAll<HTMLElement>('[data-slot="subject-library"]');
   await expect(slots).toHaveLength(1);
   const slot = slots[0]!;
-  const signIn = await within(await revealSubjectView(slot)).findByRole('link', { name: m.account_sign_in() });
-  const url = new URL(current, 'https://rezics.invalid');
-  await expect(signIn).toHaveAttribute(
-    'href',
-    `/auth/sign-in?return_to=${encodeURIComponent(url.pathname + url.search)}`,
-  );
+  await visitGuestShelf(await revealSubjectView(slot), current);
   await expect(slot.querySelector('form')).toBeNull();
   await expect(frame.querySelector('[data-slot="view-tabs"]')).not.toBeNull();
 }

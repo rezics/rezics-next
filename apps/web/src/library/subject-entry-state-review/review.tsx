@@ -10,9 +10,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rezics/ui/shadcn/select';
-import { GlobeIcon, LockKeyholeIcon, Loader2Icon, Pencil, SettingsIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { ChevronDownIcon, GlobeIcon, LockKeyholeIcon, Loader2Icon, Pencil, SettingsIcon } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { AccountActionDialog } from '../../session/account-action-dialog';
 import { getLocale } from '../../paraglide/runtime.js';
 import { RecordAudienceField, audienceLabel, useRecordDefault, type RecordAudience } from '../record-audience';
 import { libraryEntryTitle } from '../entry-title';
@@ -20,6 +21,48 @@ import type { LibraryStateChoice } from '../profiles';
 import type { SubjectSlotEntry, SubjectLibraryMutationResponse, LibraryEntryStateWrite } from '../subject-slot';
 import type { SlotLifetime } from '../subject-library-current-origin';
 import type { SubjectReference } from '../subject-ref';
+
+/** A guest gets a dialog button in the same place as the member’s status selector. */
+export function SubjectEntryTrigger({
+  bookLayout,
+  inCollections,
+  guest,
+  ...select
+}: ComponentProps<typeof SelectTrigger> & {
+  bookLayout: boolean;
+  inCollections?: boolean;
+  guest?: { returnTo: string; target: string };
+}) {
+  const className = bookLayout
+    ? cn(
+        'min-h-11 w-full min-w-0 justify-center px-2 py-2 text-center whitespace-normal wrap-anywhere data-[size=default]:h-auto',
+        inCollections
+          ? 'border-border bg-background hover:bg-muted'
+          : 'border-primary bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85 [&>svg:last-child]:text-current',
+      )
+    : 'max-w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto data-[size=default]:min-h-9';
+  const action = bookLayout ? 'state' : undefined;
+  if (guest)
+    return (
+      <AccountActionDialog
+        returnTo={guest.returnTo}
+        action={{ label: m.library_subject_sign_in(), target: guest.target }}
+        trigger={
+          <Button
+            type="button"
+            variant={bookLayout ? 'default' : 'outline'}
+            className={cn(className, 'h-auto font-normal')}
+            data-book-action={action}
+            data-library-sign-in="entry"
+          >
+            <span className="min-w-0">{m.library_subject_add()}</span>
+            <ChevronDownIcon className="size-4 shrink-0" aria-hidden />
+          </Button>
+        }
+      />
+    );
+  return <SelectTrigger {...select} data-book-action={action} className={className} />;
+}
 
 const unknownStateValue = '__library_unknown_received_state__';
 const visibilityValue = '__library_status_visibility__';
@@ -156,7 +199,9 @@ function LibraryStateSelect({
         }}
         value={value}
       >
-        <SelectTrigger
+        <SubjectEntryTrigger
+          bookLayout={bookLayout}
+          inCollections={inCollections}
           ref={control}
           {...(audience && secondary)}
           aria-keyshortcuts={audience ? 'Shift+F10' : undefined}
@@ -172,17 +217,6 @@ function LibraryStateSelect({
           aria-busy={busy ? true : undefined}
           aria-label={m.library_subject_entry()}
           data-entry-state-trigger
-          data-book-action={bookLayout ? 'state' : undefined}
-          className={
-            bookLayout
-              ? cn(
-                  'min-h-11 w-full min-w-0 justify-center px-2 py-2 text-center whitespace-normal wrap-anywhere data-[size=default]:h-auto',
-                  inCollections
-                    ? 'border-border bg-background hover:bg-muted'
-                    : 'border-primary bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85 [&>svg:last-child]:text-current',
-                )
-              : 'max-w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto data-[size=default]:min-h-9'
-          }
         >
           {showLabel && (
             <span className="me-auto min-w-0 text-start text-muted-foreground">{m.library_subject_entry()}</span>
@@ -195,7 +229,7 @@ function LibraryStateSelect({
             }
             placeholder={m.library_subject_add()}
           />
-        </SelectTrigger>
+        </SubjectEntryTrigger>
         <SelectContent
           alignItemWithTrigger={false}
           className={cn(

@@ -110,13 +110,20 @@ export const SignedOut: Story = {
   args: { scenario: 'signed-out' },
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
-    await expect(await main.findByRole('link', { name: m.zones_owner_sign_in() })).toHaveAttribute(
-      'href',
-      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/my/zones/new`)}`,
+    const choice = starterChoices.find(({ id }) => id === 'simple')!;
+    await selectSharedOption(
+      await main.findByRole('combobox', { name: m.zones_create_starter() }),
+      pickText(choice.labels, getLocale()).text,
     );
-    await expect(main.queryByRole('combobox')).toBeNull();
-    await expect(main.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
+    await expect(await main.findByRole('link', { name: m.zones_create_submit() })).toHaveAttribute(
+      'href',
+      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/my/zones/new?starter=simple`)}`,
+    );
   },
+};
+export const ResumeStarter: Story = {
+  name: 'Continue with the selected starter after sign-in',
+  render: () => <ZoneOwnerStory path="/my/zones/new?starter=simple" scenario="empty" />,
 };
 const createdName = 'Night Train · Reader editions';
 

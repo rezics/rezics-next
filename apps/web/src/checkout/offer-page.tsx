@@ -10,6 +10,7 @@ import { PageHeading } from '../shell/page-heading';
 import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover } from './subject-cover';
 import { BenefitDetails } from './benefit-details';
+import { PublicCredit } from '../identity/public-credit';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { hasPurchaseTerms } from './benefit';
 import { formatMinorAmount } from './money';
@@ -58,6 +59,7 @@ function OfferPurchase({
   const separateTitle = offer.title !== offer.subject.subject.title;
   const longTitles = offer.title.length > 40 || offer.subject.subject.title.length > 40;
   const titles = useRef<HTMLDivElement>(null);
+  const subjectTitle = useRef<HTMLSpanElement>(null);
   const [clipped, setClipped] = useState(true);
   useLayoutEffect(() => {
     const group = titles.current;
@@ -66,7 +68,7 @@ function OfferPurchase({
       if (!group.clientWidth) return;
       // Glyphs can extend a few pixels beyond the line box even when the whole title fits.
       setClipped(
-        Array.from(group.children).some(
+        [...Array.from(group.children), ...(subjectTitle.current ? [subjectTitle.current] : [])].some(
           (title) => title.scrollHeight - title.clientHeight > parseFloat(getComputedStyle(title).lineHeight) / 2,
         ),
       );
@@ -75,6 +77,7 @@ function OfferPurchase({
     if (typeof ResizeObserver !== 'function') return;
     const observer = new ResizeObserver(measure);
     observer.observe(group);
+    if (subjectTitle.current) observer.observe(subjectTitle.current);
     return () => observer.disconnect();
   }, [offer.title, offer.subject.subject.title, longTitles, fullTitlesOpen]);
   const focusResult = useRef(false);
@@ -185,21 +188,35 @@ function OfferPurchase({
       back={
         offer.subject.href ? (
           <BuyerLink back href={offer.subject.href}>
-            {m.order_open_subject()}
+            {separateTitle ? (
+              <span ref={subjectTitle} className="line-clamp-1">
+                {offer.subject.subject.title}
+              </span>
+            ) : (
+              m.order_open_subject()
+            )}
           </BuyerLink>
         ) : null
       }
       productIdentity={
         <header className="flex min-w-0 items-start gap-4 sm:gap-6">
-          <SubjectCover data={offer.subject} />
-          <div ref={titles} className="min-w-0 space-y-2">
-            <PageHeading className={longTitles ? 'line-clamp-3 break-words' : 'break-words'}>
-              {offer.subject.subject.title}
-            </PageHeading>
-            {separateTitle && (
-              <p className={`break-words text-base leading-relaxed ${longTitles ? 'line-clamp-3' : ''}`}>
-                <span className="font-medium">{m.subject_choice_title_label()}: </span>
+          <SubjectCover data={offer.subject} size={offer.subject.cover ? 'sm' : 'xs'} />
+          <div className="min-w-0 space-y-3">
+            <div ref={titles}>
+              <PageHeading
+                className={`text-[1.375rem] leading-tight sm:text-3xl ${longTitles ? 'line-clamp-3' : ''}`}
+              >
                 {offer.title}
+              </PageHeading>
+            </div>
+            {offer.benefit?.kind === 'mapped' && (
+              <p className="text-sm leading-relaxed">
+                <span className="me-2 text-muted-foreground">{m.benefit_creator()}</span>
+                {offer.creatorName ? (
+                  <PublicCredit name={offer.creatorName} handle={offer.creatorHandle} locale={getLocale()} />
+                ) : (
+                  m.benefit_creator_unavailable()
+                )}
               </p>
             )}
           </div>
@@ -208,7 +225,7 @@ function OfferPurchase({
       revision={m.offer_terms_revision({ revision: String(offer.revision) })}
       priceDecision={
         <div ref={decision} className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <p className="min-w-0 max-w-full">
               <span
                 className={`block font-semibold tracking-tight leading-tight text-foreground tabular-nums [overflow-wrap:anywhere] ${price.length > 24 ? 'text-xl' : 'text-4xl'}`}
@@ -216,17 +233,20 @@ function OfferPurchase({
                 {price}
               </span>
             </p>
-            <dl className="min-w-0 flex-[1_1_14rem] space-y-1 text-sm [&_dt]:text-muted-foreground [&_dd]:font-medium">
+            <dl className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm [&_dt]:sr-only [&_dd]:font-medium">
               <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                 <dt>{m.order_currency()}</dt>
                 <dd>{offer.currency.toUpperCase()}</dd>
               </div>
               <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                 <dt>{m.subject_choice_tax_label()}</dt>
-                <dd>{offer.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}</dd>
+                <dd className="text-muted-foreground">
+                  {offer.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
+                </dd>
               </div>
             </dl>
           </div>
+          {offer.benefit?.kind === 'mapped' && <p className="text-sm leading-relaxed">{m.benefit_acquisition()}</p>}
           <div className="space-y-3">
             {note && (
               <Alert role="status" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-ring">
@@ -300,11 +320,7 @@ function OfferPurchase({
           )}
         </div>
       }
-      benefitReview={
-        offer.benefit?.kind === 'mapped' ? (
-          <BenefitDetails benefit={offer.benefit} creatorName={offer.creatorName} creatorHandle={offer.creatorHandle} />
-        ) : null
-      }
+      benefitReview={offer.benefit?.kind === 'mapped' ? <BenefitDetails benefit={offer.benefit} review /> : null}
       supportingDetails={
         longTitles &&
         clipped && (

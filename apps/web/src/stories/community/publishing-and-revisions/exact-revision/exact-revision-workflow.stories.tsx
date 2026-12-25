@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { BOOK_REVIEW_QUESTION_ID } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../../paraglide/messages.js';
@@ -73,10 +74,23 @@ export const NativeRetry: Story = {
     await canvas.findByText('The original edition leaves room for the reader to pause.');
     await expect(canvas.queryByRole('alert')).toBeNull();
     await expect(await canvas.findByText(m.exact_revision_different_head())).toBeVisible();
+    const number = new Intl.NumberFormat(getLocale());
+    await expect(canvasElement.querySelector('[data-slot="review-score"]')).toHaveTextContent(
+      number.format(0) + ' / ' + number.format(10),
+    );
   },
 };
 export const DifferentCurrentHead: Story = {
-  args: { initial: { ...ready, thread: { ...ready.thread, differentHead: true } } },
+  args: {
+    initial: {
+      ...ready,
+      revision: {
+        ...selected,
+        voteCitations: [selected.voteCitation!, { questionId: BOOK_REVIEW_QUESTION_ID, units: 0, revision: 1 }],
+      },
+      thread: { ...ready.thread, differentHead: true },
+    },
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.exact_revision_different_head())).toBeVisible();

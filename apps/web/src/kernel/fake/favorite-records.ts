@@ -1,4 +1,5 @@
 import type { FakeRoute } from '../fake-modules';
+import { collection } from '../recorded/library-collection.json';
 import { subject } from '../recorded/subject.json';
 
 const titles = [
@@ -38,7 +39,7 @@ function savedLinks() {
       id: crypto.randomUUID(),
       target: book,
       audience: 'public',
-      destination: { kind: 'collection', id: '01a17a3a-20f5-72aa-9f14-f4cc56678183', title: 'Books I come back to' },
+      destination: { kind: 'collection', id: collection.id, title: collection.title },
     },
     {
       id: crypto.randomUUID(),
@@ -68,11 +69,16 @@ export const routes: FakeRoute[] = [
       if (!visit) return;
       if (!request.headers.has('authorization')) return { status: 401 };
       const query = new URL(request.url).searchParams;
-      if (query.has('collectionId')) return;
+      const collectionId = query.get('collectionId');
       const entries = visit
-        .filter(({ destination }) => destination?.kind === 'favorites')
-        .map(({ id, target, savedAt }) => ({
+        .filter(({ destination }) =>
+          collectionId
+            ? destination && 'id' in destination && destination.id === collectionId
+            : destination?.kind === 'favorites',
+        )
+        .map(({ id, target, savedAt, audience }) => ({
           id,
+          audience,
           target,
           createdAt: savedAt,
           updatedAt: savedAt,
@@ -87,6 +93,7 @@ export const routes: FakeRoute[] = [
       const start = query.get('cursor') === 'later' ? 20 : 0;
       return {
         status: 200,
+        ...(collectionId ? { collectionId } : {}),
         entries: entries.slice(start, start + 20),
         nextCursor: entries.length > start + 20 ? 'later' : null,
       };
@@ -103,6 +110,18 @@ export const routes: FakeRoute[] = [
       const rows = visit.filter((row) => !filter || filter === row.audience);
       const start = query.get('cursor') === 'later' ? 20 : 0;
       return { status: 200, entries: rows.slice(start, start + 20), next: rows.length > start + 20 ? 'later' : null };
+    },
+  },
+  {
+    method: 'DELETE',
+    path: /^\/v1\/contentFavorites\/([^/]+)$/,
+    story: ({ request, match }) => {
+      if (!visit) return;
+      if (!request.headers.has('authorization')) return { status: 401 };
+      const index = visit.findIndex(({ id }) => id === match?.[1]);
+      if (index < 0) return { status: 404 };
+      visit.splice(index, 1);
+      return { status: 200 };
     },
   },
   {

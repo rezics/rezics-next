@@ -1,6 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useRecordVisit } from '../library/record-visit';
 import type { RecordAudience } from '../library/record-audience';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -28,8 +29,7 @@ export function LikeRecords({ accountId, audience }: Props) {
 
 function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
   const locale = getLocale();
-  const [pages, setPages] = useState<string[]>([]);
-  const returnTo = useRef<{ id: string; index: number } | null>(null);
+  const { pages, setPages, returnTo, remember } = useRecordVisit();
   const cursor = pages.at(-1);
   const query = useQuery({
     queryKey: ['content-likes', locale, accountId, subject, audience, cursor],
@@ -55,11 +55,14 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
     const target = returnTo.current;
     if (!container || !target) return;
     returnTo.current = null;
-    if (document.activeElement !== document.body) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.id !== 'main-content') return;
     const links = container.querySelectorAll('li a');
     const index = query.data?.entries.findIndex((entry) => entry.targetId === target.id) ?? -1;
     const link = links.item(index >= 0 ? index : Math.min(target.index, links.length - 1));
-    (link instanceof HTMLElement ? link : container).focus();
+    const destination = link instanceof HTMLElement ? link : container;
+    destination.focus({ preventScroll: true });
+    destination.scrollIntoView({ block: 'nearest' });
   }
   if (query.isError)
     return (
@@ -84,6 +87,16 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
                 ? m.own_drafts_post()
                 : m.own_drafts_thread();
             const title = entry.title || (subjectTarget ? m.subject_value_unlabelled() : m.threads_untitled());
+            const peers = entries.filter((row) => row.targetKind === entry.targetKind && row.title === entry.title);
+            const detail =
+              peers.length > 1
+                ? type +
+                  ' · ' +
+                  shortenIdentifier(
+                    entry.targetId,
+                    peers.map((row) => row.targetId),
+                  )
+                : type;
             const href = subjectTarget
               ? subjectHref({ id: entry.targetId, label: entry.title ?? '' }, locale).href
               : threadLocation(
@@ -95,15 +108,21 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
             return (
               <li key={entry.targetId} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <a href={href} dir="auto" className="font-medium wrap-anywhere hover:underline">
+                  <a
+                    href={href}
+                    aria-label={title + ' · ' + detail}
+                    dir="auto"
+                    onClick={subject ? (event) => remember(event, { id: entry.targetId, index }) : undefined}
+                    className="font-medium wrap-anywhere hover:underline"
+                  >
                     {title}
                   </a>
-                  <p className="text-sm text-muted-foreground">{type}</p>
+                  <p className="text-sm text-muted-foreground wrap-anywhere">{detail}</p>
                 </div>
                 {subject && (
                   <LikeAction
                     target={{ kind: entry.targetKind, id: entry.targetId }}
-                    record={{ audience: entry.audience, title }}
+                    record={{ audience: entry.audience, title: title + ' · ' + detail }}
                     onChange={() => {
                       returnTo.current = { id: entry.targetId, index };
                       void query.refetch();

@@ -2,11 +2,16 @@ import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { useRecordDefault } from '../../library/record-audience';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Pencil } from 'lucide-react';
 import { useContext, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { websiteSignInHref } from '../../session/return-target';
-import { bookRatingText, bookStarUnits, CoverRatingContext } from './book-rating-stars';
+import {
+  bookRatingText,
+  bookStarUnits,
+  CoverRatingContext,
+  GuestRatingLink,
+  ratingTriggerClass,
+  RatingTriggerLabel,
+} from './book-rating-stars';
 import { OverviewContext } from './overview-context';
 import type { RatingControlState } from './rating-control';
 import { ReadingDomainContext } from './reading-overview';
@@ -54,14 +59,7 @@ export function CoverRating({
   if (state.kind === 'signed-out')
     return (
       <div data-slot="rating-control-reserved">
-        <a
-          href={websiteSignInHref(returnTo)}
-          className="flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <Pencil aria-hidden className="size-3.5" />
-          {label}
-          <span className="sr-only"> {m.subject_rating_control_signed_out({}, options)}</span>
-        </a>
+        <GuestRatingLink locale={locale} returnTo={returnTo} />
       </div>
     );
   if (state.kind !== 'ready' && !recovering)
@@ -90,11 +88,10 @@ export function CoverRating({
         data-slot="personal-rating-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="h-auto min-h-11 w-full gap-1 px-0.5 text-sm tabular-nums whitespace-normal wrap-anywhere"
+        className={ratingTriggerClass}
         onClick={edit}
       >
-        <span>{text}</span>
-        <Pencil aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        <RatingTriggerLabel text={text} />
       </Button>
       {!open && failure && (
         <p className="text-sm wrap-anywhere" role="status">

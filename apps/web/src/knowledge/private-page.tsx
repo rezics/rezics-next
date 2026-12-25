@@ -1,3 +1,4 @@
+import './writing.css';
 import { citationSource } from './reference-paste';
 import { appendChapter, chapterSource, containsChapter } from './chapter-source';
 import { subjectHref } from '../subject/subject-href';
@@ -26,7 +27,7 @@ import type { EditorEditPosition, EditorEditPositionRestorer, RichTextEditorLabe
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { ArrowLeft, ArrowUp, Eye, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Eye, Globe, History, Pencil } from 'lucide-react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -576,14 +577,11 @@ function AccessNotice({
         ? websiteSignInHref(knowledgeNewNotePath(returnPath, entry))
         : sessionRecoverySignInHref(returnPath);
     return (
-      <section className="min-w-0 space-y-4 border-t border-border pt-4 text-foreground">
-        <p role="status" className="break-words">
-          {m.knowledge_private_signed_out({}, options)}
-        </p>
-        <a className={knowledgeActionLink} href={signInHref}>
-          {m.knowledge_private_sign_in({}, options)}
-        </a>
-      </section>
+      <a className={buttonVariants({ className: controlClass })} href={signInHref}>
+        {entry?.kind === 'create'
+          ? m.knowledge_private_choose_notebook({}, options)
+          : m.knowledge_private_open_document({}, options)}
+      </a>
     );
   }
   return <FailureNotice state={state} locale={locale} retry={retry} />;
@@ -777,6 +775,8 @@ function PrivateKnowledgeEditor({
   const [documentReceipt, setDocumentReceipt] = useState<KnowledgeDocumentReceipt | null>(null);
   const [preview, setPreview] = useState(false);
   const workspace = useRef<HTMLDivElement>(null);
+  const saveIssue = useRef<HTMLElement>(null);
+  const previewArticle = useRef<HTMLElement>(null);
   const writingField = useRef<HTMLElement | null>(null);
   const backToDocument = useRef<HTMLButtonElement>(null);
   const [jump, setJump] = useState<{ panel: 'knowledge-revisions' | 'knowledge-publication' } | null>(null);
@@ -2277,6 +2277,7 @@ function PrivateKnowledgeEditor({
     if (dirty && versionRestored) return m.studio_workspace_restored({}, options);
     if (dirty && revisionReceipt) return m.knowledge_private_new_edits({}, options);
     if (dirty) return m.knowledge_workspace_unsaved({}, options);
+    if (revisionReceipt && readbackState === 'ready') return m.knowledge_private_readback_confirmed({}, options);
     return acknowledgedDraft ? null : m.knowledge_private_current_head({}, options);
   }
   const status = draftStatus();
@@ -2321,6 +2322,7 @@ function PrivateKnowledgeEditor({
     (!revisionReceipt || readbackState === 'ready');
   const canReplay = !!revisionIntent && !pending && !publicationBusy && !lifecycle.locked;
   const showRevisionFailure = !['idle', 'pending', 'acknowledged'].includes(revisionState);
+  const readbackIssue = !!revisionReceipt && !['preparing', 'ready'].includes(readbackState);
   const showHistory =
     !access.collaborationRole || !!(requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId);
   function returnToDocument() {
@@ -2399,14 +2401,49 @@ function PrivateKnowledgeEditor({
       locale={locale}
       lifecycleFocusBoundaryRef={lifecycle.enabled ? lifecycleFocusBoundaryRef : undefined}
       lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
-      returnLink={<>{returnLink}{sourceReturn}</>}
+      returnLink={
+        <>
+          {returnLink}
+          {sourceReturn}
+          {showHistory && (
+            <div className="flex min-w-0 flex-wrap gap-x-1 sm:gap-x-4">
+              <Button
+                type="button"
+                variant="ghost"
+                className={`${controlClass} min-w-11 px-2 text-muted-foreground sm:px-1`}
+                title={access.collaborationRole ? m.knowledge_history_comparison({}, options) : m.knowledge_history_heading({}, options)}
+                aria-controls="knowledge-revisions"
+                onClick={() => setJump({ panel: 'knowledge-revisions' })}
+              >
+                <History aria-hidden />
+                <span className="max-sm:sr-only">{access.collaborationRole
+                  ? m.knowledge_history_comparison({}, options)
+                  : m.knowledge_history_heading({}, options)}</span>
+              </Button>
+              {!access.collaborationRole && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={`${controlClass} min-w-11 px-2 text-muted-foreground sm:px-1`}
+                  title={m.knowledge_publication_heading({}, options)}
+                  aria-controls="knowledge-publication"
+                  onClick={() => setJump({ panel: 'knowledge-publication' })}
+                >
+                  <Globe aria-hidden />
+                  <span className="max-sm:sr-only">{m.knowledge_publication_heading({}, options)}</span>
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      }
       editing
       role={access.collaborationRole}
       navigation={workspaceNavigation}
     >
       <div ref={workspace} className="min-w-0 space-y-8">
         <form
-          className="min-w-0 space-y-5"
+          className="min-w-0 space-y-3"
           onSubmit={(event) => void submitRevision(event)}
           onFocusCapture={({ target }) => {
             if (target instanceof HTMLElement && (target.id === ids.documentTitle || target.isContentEditable)) {
@@ -2414,8 +2451,21 @@ function PrivateKnowledgeEditor({
             }
           }}
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border pb-3">
-            <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+          <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex min-w-0 flex-wrap items-center justify-between gap-1 border-b border-border bg-background py-1">
+            <div className="flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+              {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className={`${controlClass} px-0`}
+                  onClick={() => {
+                    saveIssue.current?.focus({ preventScroll: true });
+                    saveIssue.current?.scrollIntoView({ block: 'center' });
+                  }}
+                >
+                  {m.knowledge_note_save_issue({}, options)}
+                </Button>
+              )}
               {status && (
                 <p
                   role="status"
@@ -2429,43 +2479,18 @@ function PrivateKnowledgeEditor({
                   {m.knowledge_workspace_publication_selected({}, options)}
                 </span>
               )}
-              {showHistory && (
-                <div className="flex min-w-0 flex-wrap gap-x-4">
-                  <Button
-                    type="button"
-                    variant="link"
-                    className={`${controlClass} px-0`}
-                    aria-controls="knowledge-revisions"
-                    onClick={() => setJump({ panel: 'knowledge-revisions' })}
-                  >
-                    {access.collaborationRole
-                      ? m.knowledge_history_comparison({}, options)
-                      : m.knowledge_history_heading({}, options)}
-                  </Button>
-                  {!access.collaborationRole && (
-                    <Button
-                      type="button"
-                      variant="link"
-                      className={`${controlClass} px-0`}
-                      aria-controls="knowledge-publication"
-                      onClick={() => setJump({ panel: 'knowledge-publication' })}
-                    >
-                      {m.knowledge_publication_heading({}, options)}
-                    </Button>
-                  )}
-                </div>
-              )}
             </div>
             <div className="flex min-w-0 flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
-                className={controlClass}
+                className={`${controlClass} min-w-11`}
+                title={preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
                 disabled={!preview && (editorPending || referenceIssues(draft).length > 0)}
                 onClick={() => setPreview((value) => !value)}
               >
                 {preview ? <Pencil aria-hidden /> : <Eye aria-hidden />}
-                {preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
+                <span className={preview ? undefined : "max-sm:sr-only"}>{preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}</span>
               </Button>
               <Button type="submit" className={controlClass} disabled={!canSave}>
                 {revisionBusy ? m.knowledge_private_saving({}, options) : m.knowledge_private_save({}, options)}
@@ -2474,7 +2499,7 @@ function PrivateKnowledgeEditor({
           </div>
           {access.revise !== 'available' ? <FailureNotice state={access.revise} locale={locale} /> : null}
           {!reviewHead && (requiresHeadReview || showRevisionFailure) && (
-            <section className="min-w-0 space-y-3 border-s-2 border-foreground ps-4">
+            <section ref={saveIssue} tabIndex={-1} className="min-w-0 space-y-3 border-s-2 border-foreground ps-4">
               {showRevisionFailure ? (
                 <p role="alert" className="break-words">
                   {revisionIntent ? m.knowledge_private_save_unconfirmed({}, options) : statusText(revisionState, locale)}
@@ -2506,16 +2531,14 @@ function PrivateKnowledgeEditor({
           {head.publicOrigin && !access.collaborationRole && !requiresHeadReview && !readBusy ? (
             <PrivateSourceComparison key={head.revisionId} source={head.publicOrigin} locale={locale} />
           ) : null}
-          {revisionReceipt ? (
-            <section className="min-w-0 space-y-3" aria-live="polite">
+          {revisionReceipt && readbackState !== 'ready' ? (
+            <section ref={saveIssue} tabIndex={-1} className="min-w-0 space-y-3" aria-live="polite">
               <p role="status">
-                {readbackState === 'ready'
-                  ? m.knowledge_private_readback_confirmed({}, options)
-                  : readbackState === 'preparing'
-                    ? m.knowledge_private_saved_receipt({}, options)
-                    : readbackState === 'unavailable'
-                      ? m.knowledge_private_readback_failed({}, options)
-                      : m.knowledge_private_document_acknowledged({}, options)}
+                {readbackState === 'preparing'
+                  ? m.knowledge_private_saved_receipt({}, options)
+                  : readbackState === 'unavailable'
+                    ? m.knowledge_private_readback_failed({}, options)
+                    : m.knowledge_private_document_acknowledged({}, options)}
               </p>
               <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
                 <dl>
@@ -2613,6 +2636,7 @@ function PrivateKnowledgeEditor({
           ) : null}
           {preview && (
             <article
+              ref={previewArticle}
               aria-label={m.authored_draft_preview({}, options)}
               className="mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed"
               lang={draft.language ?? undefined}
@@ -2632,6 +2656,7 @@ function PrivateKnowledgeEditor({
             <DocumentDraftFields
               heading
               preview={preview}
+              previewArticle={previewArticle}
               key={editorGeneration}
               ids={ids}
               locale={locale}
@@ -2670,13 +2695,13 @@ function PrivateKnowledgeEditor({
             />
           </div>
         </form>
-        <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
+        <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
           <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
             <IdentityValue label={m.knowledge_private_notebook_id({}, options)} value={head.notebookId} exact />
             <IdentityValue label={m.knowledge_private_document_id({}, options)} value={head.documentId} exact />
             <IdentityValue label={m.knowledge_private_revision({}, options)} value={head.revisionId} exact />
           </dl>
-        </ResourceDetails>
+        </KnowledgeDetails>
         {showHistory && jump?.panel === 'knowledge-revisions' && returnControl}
         {showHistory && (
           <KnowledgeHistoryPanel
@@ -2797,6 +2822,7 @@ function PrivateKnowledgeEditor({
 
 function DocumentDraftFields({
   heading = false,
+  previewArticle,
   preview,
   ids,
   locale,
@@ -2813,6 +2839,7 @@ function DocumentDraftFields({
   uploadBinding = null,
   mediaSelection = null,
 }: {
+  previewArticle?: React.RefObject<HTMLElement | null>;
   heading?: boolean;
   citation?: string | undefined;
   preview?: boolean;
@@ -2843,12 +2870,24 @@ function DocumentDraftFields({
   const wasPreviewing = useRef(preview);
   useLayoutEffect(() => {
     // Consume the return once, after the mounted editor is visible. A later unlock must never take focus.
+    const entering = !wasPreviewing.current && preview;
     const returning = wasPreviewing.current && !preview;
     wasPreviewing.current = preview;
     const { snapshot, reference, image } = pending.current;
-    if (returning && !disabled && !snapshot && !reference && !image && lastEdit.current)
-      revealEdit.current?.(lastEdit.current);
-  }, [preview, disabled]);
+    const position = lastEdit.current;
+    if (!position) return;
+    if (entering && previewArticle?.current) {
+      // Reading and editing have different measures. Pixel offsets cannot identify a repeated paragraph.
+      const blocks = previewArticle.current.querySelectorAll<HTMLElement>('[data-block-id]');
+      const block = Array.from(blocks).find((item) => item.dataset.blockId === position.blockId);
+      block?.scrollIntoView({ block: 'center' });
+    }
+    if (returning && !disabled && !snapshot && !reference && !image && revealEdit.current?.(position)) {
+      // The editor can restore the caret underneath the phone navigation.
+      const selection = window.getSelection();
+      selection?.focusNode?.parentElement?.closest('[data-block-id]')?.scrollIntoView({ block: 'center' });
+    }
+  }, [preview, previewArticle, disabled]);
   function updatePending(kind: keyof typeof pending.current, busy: boolean) {
     pending.current[kind] = busy;
     const { snapshot, reference, image } = pending.current;
@@ -2861,7 +2900,7 @@ function DocumentDraftFields({
       id={ids.documentTitle}
       className={
         heading
-          ? 'peer col-start-1 row-start-1 h-full min-h-11 min-w-0 rounded-sm border-transparent bg-transparent px-1 py-2 text-2xl font-semibold tracking-tight text-transparent shadow-none transition-none placeholder:text-transparent hover:border-border focus:h-auto focus:text-foreground focus:placeholder:text-muted-foreground md:text-3xl dark:bg-transparent'
+          ? 'peer col-start-1 row-start-1 h-full min-h-11 min-w-0 rounded-sm border-transparent bg-transparent px-1 py-2 text-3xl font-semibold tracking-tight text-transparent shadow-none transition-none placeholder:text-transparent hover:border-border focus:h-auto focus:text-foreground focus:placeholder:text-muted-foreground md:text-4xl dark:bg-transparent'
           : inputClass
       }
       value={draft.title}
@@ -2869,16 +2908,19 @@ function DocumentDraftFields({
       maxLength={512}
       autoComplete="off"
       disabled={disabled}
-      onChange={(event) => onChange({ ...draft, title: event.currentTarget.value })}
+      onChange={(event) => {
+        lastEdit.current = null;
+        onChange({ ...draft, title: event.currentTarget.value });
+      }}
     />
   );
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-3">
       {heading ? (
         <PageHeading
           tabIndex={-1}
           aria-label={draft.title || m.knowledge_private_default_document({}, options)}
-          className="grid grid-cols-[minmax(0,1fr)] text-2xl sm:text-2xl md:text-3xl"
+          className="grid grid-cols-[minmax(0,1fr)] text-3xl sm:text-3xl md:text-4xl"
         >
           <Label htmlFor={ids.documentTitle} className="sr-only">
             {m.knowledge_private_document_title({}, options)}
@@ -2950,7 +2992,7 @@ function DocumentDraftFields({
           {...(draft.language ? { lang: draft.language } : {})}
           toolbar="always"
           disabled={disabled || referencePending}
-          className="min-w-0 [overflow-wrap:anywhere]"
+          className="knowledge-writing min-w-0 [overflow-wrap:anywhere]"
         />
       </div>
       {!heading && !uploadBinding ? (
@@ -3259,7 +3301,15 @@ export function KnowledgePrivateAccessEntry({
 
 function KnowledgePrivateVisitBoundary({ children }: { children: React.ReactNode }) {
   return (
-    <AuthoringDepartureBoundary sessionBound navigationContext={knowledgeAuthoringNavigationContext}>
+    <AuthoringDepartureBoundary
+      sessionBound
+      navigationContext={knowledgeAuthoringNavigationContext}
+      navigationMessages={{
+        title: m.knowledge_note_leave_title(),
+        unsaved: m.knowledge_note_leave_unsaved(),
+        pending: m.knowledge_note_leave_pending(),
+      }}
+    >
       {children}
     </AuthoringDepartureBoundary>
   );

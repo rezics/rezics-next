@@ -7,6 +7,7 @@ import {
   conversationDiscussion,
   conversationLong,
   conversationUntitled,
+  discussionAuthors,
   largeConversationThread,
   otherAuthorsQuestionThread,
   questionThread,
@@ -28,7 +29,7 @@ const second = [questionThread, conversationUntitled];
 const authors = [
   [conversationDiscussion.authorId, 'Mira Okabe', 'mira'],
   [conversationLong.authorId, 'Jonas Lind', 'jonas'],
-  [largeConversationThread.authorId, 'A reader with a long name who keeps detailed notes', 'careful_reader'],
+  [largeConversationThread.authorId, discussionAuthors.ana.displayName, discussionAuthors.ana.handle],
   [questionThread.authorId, 'Casey Reader', 'casey'],
 ].map(([id, displayName, handle]) => ({ id, displayName, handle, state: 'active', kind: 'actor', automated: false }));
 
@@ -128,6 +129,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const NewDiscussions: Story = {
+  name: 'Latest discussions as a visitor',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const pins = await canvas.findByRole('region', { name: m.board_pin_section_heading() });
@@ -144,6 +146,7 @@ export const NewDiscussions: Story = {
   },
 };
 export const HotDiscussions: Story = {
+  name: 'Popular discussions as a member',
   args: { visitor: 'Signed In', credentialMode: 'session', path: '/discussions?sort=hot' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -187,7 +190,7 @@ export const Expired: Story = {
 export const Unavailable: Story = { args: { prepareFixture: directory('unavailable') } };
 
 export const DiscussionMenuInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const pins = within(await canvas.findByRole('region', { name: m.board_pin_section_heading() }));
@@ -216,11 +219,11 @@ export const DiscussionMenuInteraction: Story = {
 };
 
 export const GuestStartInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const start = await within(canvasElement).findByRole('button', { name: m.board_start_thread() });
     await userEvent.click(start);
-    const dialog = await screen.findByRole('dialog', { name: m.account_action_dialog_title() });
+    const dialog = await screen.findByRole('dialog', { name: m.board_start_thread() });
     await expect(within(dialog).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
       'href',
       expect.stringContaining(encodeURIComponent(`/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}`)),
@@ -230,8 +233,28 @@ export const GuestStartInteraction: Story = {
   },
 };
 
-export const ExpiredRestartInteraction: Story = {
+export const GuestWatchInteraction: Story = {
   tags: ['interaction'],
+  args: { path: '/discussions?sort=hot' },
+  play: async ({ canvasElement }) => {
+    const bell = await within(canvasElement).findByRole('button', { name: m.realm_follow_discussion_notifications() });
+    await userEvent.click(bell);
+    const watch = await screen.findByRole('button', { name: m.board_watch_start() });
+    await userEvent.click(watch);
+    const dialog = await screen.findByRole('dialog', { name: m.board_watch_start() });
+    const login = within(dialog).getByRole('link', { name: m.account_sign_in() });
+    await expect(new URL(login.getAttribute('href')!, window.location.href).searchParams.get('return_to')).toBe(
+      `/${getLocale()}/discussions?sort=hot`,
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(watch).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(bell).toHaveFocus());
+  },
+};
+
+export const ExpiredRestartInteraction: Story = {
+  tags: ['!dev', 'interaction'],
   args: { path: '/discussions?sort=hot&cursor=expired' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -246,7 +269,7 @@ export const ExpiredRestartInteraction: Story = {
 };
 
 export const RetryInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   args: { prepareFixture: directory('unavailable') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -257,7 +280,7 @@ export const RetryInteraction: Story = {
 };
 
 export const SortAndReturnInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   args: { prepareFixture: directory('delayed') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

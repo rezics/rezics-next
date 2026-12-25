@@ -13,7 +13,9 @@ import {
 } from '../../../library/personal-bangumi-import/contract';
 import type { BangumiVisit } from '../../../library/personal-bangumi-import/visit';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { PatternStory } from '../../page';
+import { cataloguePreviews } from './catalogue';
+import { reviewBooks } from '../../../kernel/fixtures/collection-showcase';
+import { PageStory, PatternStory } from '../../page';
 
 type CleanupState = 'unknown' | 'unavailable';
 
@@ -59,7 +61,15 @@ const collections = [
     subject: { name: 'A Letter to Momo — annotated edition' },
   },
 ];
-function makePort(navigation?: NavigationState, cleanup?: CleanupState): BangumiImportPort {
+const books = collections.map((entry, index) => ({
+  ...entry,
+  subject_type: 1,
+  subject: { name: reviewBooks[index]!.labels.en! },
+}));
+function prepareBooks() {
+  return cataloguePreviews({ [subjectId]: reviewBooks[0]! });
+}
+function makePort(navigation?: NavigationState, cleanup?: CleanupState, catalogue = false): BangumiImportPort {
   let cleanupAttempts = 0;
   let lastAfter = -1;
   let failPrevious = navigation === 'failed-previous';
@@ -72,12 +82,14 @@ function makePort(navigation?: NavigationState, cleanup?: CleanupState): Bangumi
           ...collections[ordinal % collections.length]!,
           subject_id: 12345 + ordinal,
         }))
-      : collections;
+      : catalogue
+        ? books
+        : collections;
   const rows: BangumiRow[] = supplied.map((source, ordinal) => ({
     ordinal,
     evidence: {
       source,
-      medium: 'anime',
+      medium: catalogue ? 'book' : 'anime',
       stateRole: 'active',
       fields: [
         { field: 'rate', value: source.rate, meaning: 'known', reason: 'Original 1–10 source scale; zero is unrated' },
@@ -218,7 +230,12 @@ function makePort(navigation?: NavigationState, cleanup?: CleanupState): Bangumi
         review: {
           token,
           rowRevision: command.rowRevision,
-          subject: { subjectId, identityEpoch: '1', acceptingType: 'ex:Anime', releaseDigest: 'a'.repeat(64) },
+          subject: {
+            subjectId,
+            identityEpoch: '1',
+            acceptingType: catalogue ? 'schema:Book' : 'ex:Anime',
+            releaseDigest: 'a'.repeat(64),
+          },
           evidence: 'known',
           items: command.mappings.map((mapping) => ({
             index: mapping.index,
@@ -261,8 +278,12 @@ function makePort(navigation?: NavigationState, cleanup?: CleanupState): Bangumi
     },
   };
 }
-function BangumiImportStory({ navigation, cleanup }: { navigation?: NavigationState; cleanup?: CleanupState } = {}) {
-  const port = useMemo(() => makePort(navigation, cleanup), [navigation, cleanup]);
+function BangumiImportStory({
+  navigation,
+  cleanup,
+  catalogue = false,
+}: { catalogue?: boolean; navigation?: NavigationState; cleanup?: CleanupState } = {}) {
+  const port = useMemo(() => makePort(navigation, cleanup, catalogue), [navigation, cleanup, catalogue]);
   const visit = useMemo<BangumiVisit>(() => {
     const controller = new AbortController();
     return {
@@ -275,6 +296,17 @@ function BangumiImportStory({ navigation, cleanup }: { navigation?: NavigationSt
       retire: () => controller.abort(),
     };
   }, [navigation, cleanup]);
+  if (catalogue)
+    return (
+      <BangumiImportPortContext.Provider value={port}>
+        <PageStory
+          visitor="Signed In"
+          path="/library/import-bangumi"
+          prepareSessionOnEntry
+          prepareFixture={prepareBooks}
+        />
+      </BangumiImportPortContext.Provider>
+    );
   return (
     <PatternStory path="/library/import-bangumi" visitor="Signed In">
       <aside className="mx-auto max-w-5xl space-y-2 border-b p-4 text-sm">
@@ -326,6 +358,20 @@ const meta = {
 } satisfies Meta<typeof BangumiImportStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const BookReview: Story = {
+  parameters: { admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'] },
+  args: { catalogue: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.upload(
+      await canvas.findByLabelText(m.library_bangumi_file_label()),
+      new File([JSON.stringify({ format: BANGUMI_FORMAT, collections: books })], 'books.json', {
+        type: 'application/json',
+      }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.library_bangumi_upload() }));
+  },
+};
 export const ReviewedSetNeedsConsent: Story = {};
 
 export const JumpToEditedTarget: Story = {
@@ -341,6 +387,7 @@ export const JumpToEditedTarget: Story = {
     const target = await canvas.findByLabelText(m.library_bangumi_target_id());
     await userEvent.type(findTitle(), 'Momo');
     const replacement = '0192f3a0-6c1e-7b2a-9d4e-00000000dddd';
+    await userEvent.click(target.closest('details')!.querySelector('summary')!);
     await userEvent.type(target, replacement);
     await userEvent.keyboard('{Backspace}');
     const jump = canvas.getByRole('button', { name: m.rwimportjump_next() });

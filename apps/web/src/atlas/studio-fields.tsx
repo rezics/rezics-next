@@ -63,8 +63,8 @@ export function ChoiceField({
           if (next !== null || empty) change(next ?? undefined);
         }}
       >
-        <SelectTrigger id={id} className="w-full min-w-0">
-          <SelectValue className="truncate" />
+        <SelectTrigger id={id} className="h-auto min-h-11 w-full min-w-0">
+          <SelectValue className="min-w-0 text-start whitespace-normal wrap-anywhere" />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>

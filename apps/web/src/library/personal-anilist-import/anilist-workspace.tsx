@@ -1,4 +1,4 @@
-import { PageContent } from '../../shell/page-content';
+import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import type { ReactNode, Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -9,6 +9,7 @@ import { aniListWrapperLabel } from './meaning';
 
 /** Local presentation frame for the mounted, private AniList import journey. */
 export function AniListWorkspace({
+  upload,
   stage,
   allowSourceChange,
   focusRef,
@@ -17,6 +18,7 @@ export function AniListWorkspace({
   secondaryActions,
   children,
 }: {
+  upload?: string | null | undefined;
   stage: AniListStage;
   allowSourceChange: boolean;
   focusRef: Ref<HTMLDivElement>;
@@ -26,10 +28,14 @@ export function AniListWorkspace({
   children: ReactNode;
 }) {
   return (
-    <PageContent className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6">
+    <ImportPageContent upload={upload} className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6">
       <header className="min-w-0 space-y-4">
         <PageHeading>{m.library_anilist_title()}</PageHeading>
-        <div ref={focusRef} tabIndex={-1} className="space-y-1 focus-visible:outline-2 focus-visible:outline-ring">
+        <div
+          ref={focusRef}
+          tabIndex={-1}
+          className="scroll-mt-20 space-y-1 focus-visible:outline-2 focus-visible:outline-ring"
+        >
           <ImportJourney stage={stage} allowSourceChange={allowSourceChange} />
         </div>
         {completeness ? (
@@ -60,6 +66,6 @@ export function AniListWorkspace({
           {secondaryActions}
         </div>
       ) : null}
-    </PageContent>
+    </ImportPageContent>
   );
 }

@@ -845,6 +845,7 @@ function RecipeEditorLive({
       <div ref={readingHeader} className="min-w-0 space-y-2 border-b border-border pb-3">
         {id && read && releasedRecipe && currentHref ? (
           <WorkIdentity
+            summary={releasedRecipe?.summary}
             heading="h1"
             subject={releasedRecipe.subject}
             release={read.release}

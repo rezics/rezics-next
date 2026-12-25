@@ -130,7 +130,7 @@ export const reviewBooks: ReviewItem[] = [
   item(
     7,
     'Letters from Beyond the Last Tide — A Chronicle of Names, Memory and Returning Home',
-    'A multilingual family chronicle whose long title belongs to one work, with no invented edition or series identity.',
+    'Three generations trace their family name through the letters left behind at a closing post office.',
     {
       type: 'schema:Book',
       creator: reviewCreators[1],
@@ -141,12 +141,11 @@ export const reviewBooks: ReviewItem[] = [
       color: '#663f59',
     },
   ),
-  item(
-    8,
-    'A Map Still Unfolding',
-    'An incomplete catalogue record: no supplied creator, publication year or cover. Those facts remain absent.',
-    { type: 'schema:Book', genre: reviewGenres[1], color: '#536761' },
-  ),
+  item(8, 'A Map Still Unfolding', 'A traveller folds a map along each new road until the paper gives way.', {
+    type: 'schema:Book',
+    genre: reviewGenres[1],
+    color: '#536761',
+  }),
 ];
 reviewBooks[0]!.labels.ja = '静かな港の地図帳';
 reviewBooks[0]!.labels['zh-Hant'] = '寧靜港灣的地圖集';
@@ -360,15 +359,71 @@ export function readingGroupMembers(locale: string) {
 export const bookReviewMembers = (locale = 'en') =>
   reviewBooks.map((entry, index) => reviewMember(entry, 401 + index, locale));
 export const mediaReviewMembers = (locale = 'en') => [
-  reviewMember(reviewBooks[0]!, 501, locale),
-  reviewMember(reviewMedia[0]!, 502, locale),
-  reviewMember(reviewMedia[2]!, 503, locale),
-  reviewMember(reviewBooks[1]!, 504, locale),
-  reviewMember(reviewMedia[1]!, 505, locale),
-  reviewMember(reviewMedia[3]!, 506, locale),
-  reviewMember(reviewBooks[4]!, 507, locale),
-  reviewMember(reviewBooks[0]!, 508, locale, 'A second occurrence for our reread, with an independent curator note.'),
-  reviewMember(reviewBooks[7]!, 509, locale),
+  reviewMember(
+    reviewBooks[0]!,
+    501,
+    locale,
+    'Start with the map inside the front cover. Keep a finger on the little red pier.',
+  ),
+  reviewMember(
+    reviewMedia[0]!,
+    502,
+    locale,
+    'Sail east at low tide. You can walk to that same pier before the water returns.',
+  ),
+  reviewMember(
+    reviewMedia[2]!,
+    503,
+    locale,
+    'Watch the first episode with the sound up. The ferry bell tells you when the tide changes.',
+  ),
+  reviewMember(
+    reviewBooks[1]!,
+    504,
+    locale,
+    'Take the railway inland for a night. Read the sisters’ letters in the order they were sent.',
+  ),
+  reviewMember(reviewMedia[1]!, 505, locale, 'Play this one with a friend. Compare the names you gave the trees.'),
+  reviewMember(
+    reviewMedia[3]!,
+    506,
+    locale,
+    'A good place to pause. Stay through the closing credits for the view from the water.',
+  ),
+  reviewMember(reviewBooks[4]!, 507, locale, 'Find the island word for home. Leave a bookmark here.'),
+  reviewMember(
+    reviewBooks[0]!,
+    508,
+    locale,
+    'Open the atlas again. This time, look for the name of the pier in the index.',
+  ),
+  reviewMember(reviewBooks[7]!, 509, locale, 'Trace the folds on the map. Which road disappears first?'),
+  reviewMember(
+    reviewBooks[2]!,
+    510,
+    locale,
+    'Start this on the train. By the third passenger, you’ll recognize the station.',
+  ),
+  reviewMember(reviewBooks[3]!, 511, locale, 'Look for a little brass bell on the shop shelf.'),
+  reviewMember(
+    reviewBooks[5]!,
+    512,
+    locale,
+    'Read the last entry in the log twice. The keeper writes down the wind, the names of three ships and the time the lamp went out. On the facing page a child has drawn the same ships with three little lines leading out to sea. Hold this page up to the map in the atlas. Look for the lighthouse on the far shore. Who left the lamp burning?',
+  ),
+  reviewMember(reviewMedia[0]!, 513, locale, 'Return to your saved game at night and steer toward the lighthouse.'),
+  reviewMember(
+    reviewMedia[2]!,
+    514,
+    locale,
+    'Finish the series now. Look back across the deck when the last ferry leaves.',
+  ),
+  reviewMember(
+    reviewBooks[6]!,
+    515,
+    locale,
+    'Close with the letter to the keeper. Then go back to the word you marked in the dictionary.',
+  ),
 ];
 
 type Subject = SubjectRead['subject'];

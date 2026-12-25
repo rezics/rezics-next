@@ -420,8 +420,9 @@ function offerReady(recording: typeof offerRecording, available: boolean) {
     const { currency, title, unitAmountMinor } = recording.offer;
     const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
     const subjectLabels = subjectRecording.subject.labels as Record<string, string>;
-    await view.findByRole('heading', { level: 1, name: subjectLabels[getLocale()] ?? subjectLabels.en! });
-    await view.findByText(title, { exact: false, selector: 'header p' });
+    await view.findByRole('heading', { level: 1, name: title });
+    const subject = await view.findByRole('link', { name: subjectLabels[getLocale()] ?? subjectLabels.en! });
+    await expect(subject.getAttribute('href')).toContain('/subjects/');
     await view.findByText(
       new Intl.NumberFormat(getLocale(), { style: 'currency', currency }).format(unitAmountMinor / 10 ** (digits ?? 2)),
     );

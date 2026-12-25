@@ -153,15 +153,15 @@ export function KnowledgeNavigationEntry({
       />
     ) : (
       <div className="space-y-4" role={access === 'denied' || access === 'unavailable' ? 'alert' : 'status'}>
-        <p>
-          {access === 'signed-out'
-            ? m.knowledge_navigation_signed_out({}, options)
-            : access === 'denied'
+        {access !== 'signed-out' && (
+          <p>
+            {access === 'denied'
               ? m.knowledge_navigation_denied({}, options)
               : access === 'unavailable'
                 ? m.knowledge_navigation_unavailable({}, options)
                 : m.knowledge_navigation_preparing({}, options)}
-        </p>
+          </p>
+        )}
         {access === 'signed-out' && (
           <a
             className={knowledgeNavigationLink}
@@ -171,7 +171,9 @@ export function KnowledgeNavigationEntry({
                 : `/${locale}/knowledge/notebooks/${address.notebookId}`,
             )}
           >
-            {m.knowledge_private_sign_in({}, options)}
+            {address.kind === 'owned'
+              ? m.rw_knowledge_notebooks({}, options)
+              : m.knowledge_navigation_open_notebook({}, options)}
           </a>
         )}
         {access === 'unavailable' && retryAccess && (

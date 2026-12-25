@@ -82,7 +82,7 @@ function SignalRow({
             </p>
           </section>
         ) : null}
-        <ModerationReference
+        <ModerationReference label={m.moderation_workbench_case_reference()}
           fields={[
             { label: m.moderation_signals_reference_signal(), value: item.id },
             { label: m.moderation_signals_reference_post(), value: item.postId },

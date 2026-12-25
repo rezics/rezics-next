@@ -690,7 +690,9 @@ test('live contribution attribution names the Subject without substituting an ac
   expect(JSON.stringify(rows)).not.toContain('hidden');
   expect(rows[0]?.follow.target?.accountKind).toBe('actor');
   expect(rows[0]?.destination?.href).toContain(`/en/subjects/${agent}/`);
-  expect(JSON.stringify(rows)).not.toContain(account);
+  expect(rows[0]?.follow.target?.avatarAccountId).toBe(account);
+  expect(rows[0]?.follow.target?.id).toBe(agent);
+  expect(rows[0]?.destination?.href).not.toContain(account);
   expect(rows[1]?.follow.target).toBeNull();
   expect(rows[1]?.destination).toBeNull();
 });

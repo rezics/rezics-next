@@ -332,7 +332,9 @@ export const NewDraft: Story = {
     const composer = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
     await expect(composer.getByRole('textbox', { name: m.studio_account_title() })).toBeVisible();
     await expect(composer.getByRole('textbox', { name: m.studio_account_body() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: workbenchCopy[getLocale()].returnToDocument })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: workbenchCopy[getLocale()].returnToDocument })).toBeNull();
+    await expect(composer.queryByRole('textbox', { name: m.studio_account_board() })).toBeNull();
+    await expect(composer.getByText(m.studio_account_review_destination(), { exact: false })).toHaveTextContent(m.ctxw_global());
   },
 };
 

@@ -2,6 +2,9 @@ import { useContext, useMemo } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
+import { m } from '../../paraglide/messages.js';
+import { openCaseVisit } from '../case-visit';
+import { privateReaderSessionSource } from '../private-reader-lifetime';
 import { bindPrivateReaderRoute, type PrivateReaderRouteRead } from '../private-reader-navigation';
 import { workbenchHistoryWindows } from '../workbench-history/window-history';
 import { WorkbenchPage } from './page';
@@ -70,7 +73,12 @@ export function WorkbenchRoutePage({
       search={search}
       navigation={navigation}
       onSearch={onSearch}
-      onOpenCase={(_item, href) => void router.navigate({ href })}
+      onOpenCase={(_item, href) => {
+        if (search.scope !== 'catalogue' || !client) return void router.navigate({ href });
+        const source = privateReaderSessionSource(client);
+        const revision = source.snapshot();
+        openCaseVisit(router, href, m.moderation_workbench_history_return, () => source.snapshot() === revision);
+      }}
       onRetry={() => void navigation.reload()}
       onRefresh={navigation.reload}
     />

@@ -499,11 +499,13 @@ export function MapExplorer({
 }
 
 export function MapFrame({
+  toolbar,
   title,
   root: suppliedRoot,
   children,
 }: {
   title: string;
+  toolbar?: ReactNode;
   root?: RefObject<HTMLDivElement | null>;
   children: (expanded: boolean) => ReactNode;
 }) {
@@ -526,10 +528,14 @@ export function MapFrame({
         }}
       >
         <div className="flex items-center gap-2">
-          <strong className="me-auto min-w-0 wrap-anywhere">{title}</strong>
+          {toolbar ? (
+            <div className="me-auto min-w-0">{toolbar}</div>
+          ) : (
+            <strong className="me-auto min-w-0 wrap-anywhere">{title}</strong>
+          )}
           <DialogTrigger render={<Button type="button" variant="ghost" size="sm" className={action} />}>
             <Maximize aria-hidden />
-            {m.subject_map_expand()}
+            <span className={toolbar ? 'sr-only sm:not-sr-only' : undefined}>{m.subject_map_expand()}</span>
           </DialogTrigger>
         </div>
         {expanded ? (

@@ -268,7 +268,7 @@ function ContentsSession({ source, subjectId, locale, workReturn }: Scope) {
         )}
         {publications.empty && (
           <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
-            {m.book_reader_catalogues_empty({}, options)}
+            {m.book_contents_no_chapters({}, options)}
           </p>
         )}
         <ContentsControls contents={publications} locale={locale} controls={id} />

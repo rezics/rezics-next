@@ -1,9 +1,11 @@
+import accounts from '../../kernel/recorded/accounts.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
 import { prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
 
+const submission = () => prepareBenchmarks('submission');
 const extended = () => prepareBenchmarks('extended');
 const prepare = () => prepareBenchmarks();
 const recover = () => prepareBenchmarks('retry');
@@ -107,4 +109,37 @@ export const LongRankings: Story = {
 
 export const LongIndex: Story = {
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={extended} />,
+};
+
+// The sign-in destination carries the immutable task and requested action only.
+export const ResumeTask: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
+      path={'/benchmarks?id=' + timetable + '#task-3-submit'}
+      prepareFixture={submission}
+    />
+  ),
+};
+
+// A different task and provider already have the first answer in this version.
+export const SubmittedAnswer: Story = {
+  ...ResumeTask,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    await userEvent.click(await page.findByRole('button', { name: m.bd_collection_use() }));
+    await userEvent.type(page.getByLabelText(m.draft_preview_subject_id()), kestrel);
+    await userEvent.type(page.getByLabelText(m.benchmark_provider()), 'Station East');
+    await userEvent.type(page.getByLabelText(m.benchmark_output()), '08:45');
+    await userEvent.type(page.getByLabelText(m.benchmark_source()), 'https://example.org/december-trains');
+    await userEvent.click(page.getByRole('button', { name: m.benchmark_submit() }));
+    const answer = await page.findByRole('article');
+    await expect(page.getByRole('combobox', { name: m.benchmark_evidence_task() })).toHaveValue('2');
+    await expect(within(answer).getByText('08:45')).toBeVisible();
+    await expect(within(answer).getByRole('link', { name: /example\.org\/december-trains/ })).toBeVisible();
+    answer.scrollIntoView({ block: 'center' });
+  },
 };

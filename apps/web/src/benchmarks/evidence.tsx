@@ -1,3 +1,4 @@
+import { websiteSignInHref } from '../session/return-target';
 import { cohortKey } from '@rezics/document/benchmarks';
 import { ExportAnswers } from './conversation';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
@@ -20,12 +21,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@rezics/ui/shadcn/alert-dialog';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { SubjectLink, type Labels } from '../subject/public-labels';
-import { columns, date, help, link, number, prose, row, type Send } from './shared';
+import { columns, date, help, href, link, number, prose, row, type Send } from './shared';
 
 type Model = Pick<BenchmarkRanking, 'releaseId' | 'provider' | 'origin' | 'settings'>;
 type RemoveProps = { id: string; send: Send; locked: boolean; entryId?: string };
@@ -294,7 +295,7 @@ export function Battle({ detail, labels, battle, send, locked }: EntryProps & { 
   const votes = ['left', 'right', 'tie', 'neither'] as const;
   const reveal = battle.reveal;
   return (
-    <article className="grid min-w-0 gap-4 border-t py-5">
+    <article id={'battle-' + battle.id} className="grid min-w-0 gap-4 border-t py-5 scroll-mt-24">
       <p className={prose} dir="auto">
         {detail.tasks[battle.task]?.input}
       </p>
@@ -324,9 +325,9 @@ export function Battle({ detail, labels, battle, send, locked }: EntryProps & { 
           </div>
         </>
       ) : (
-        send && (
-          <div className={row}>
-            {votes.map((choice) => (
+        <div className={row}>
+          {votes.map((choice) =>
+            send ? (
               <Button
                 key={choice}
                 disabled={locked}
@@ -336,9 +337,18 @@ export function Battle({ detail, labels, battle, send, locked }: EntryProps & { 
               >
                 {choices[choice]}
               </Button>
-            ))}
-          </div>
-        )
+            ) : (
+              <a
+                key={choice}
+                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                href={websiteSignInHref(href({ id: detail.id }) + '#battle-' + battle.id)}
+                aria-description={m.account_sign_in()}
+              >
+                {choices[choice]}
+              </a>
+            ),
+          )}
+        </div>
       )}
       {battle.owned && send && (
         <div>

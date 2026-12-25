@@ -1,8 +1,9 @@
-import { PageContent } from '../../shell/page-content';
+import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import type { ReactNode, Ref } from 'react';
 
 /** Provider-local layout for the mounted VNDB journey and its retained recovery state. */
 export function VndbWorkspace({
+  upload,
   stage,
   mainRef,
   heading,
@@ -11,6 +12,7 @@ export function VndbWorkspace({
   children,
   footer,
 }: {
+  upload?: string | null | undefined;
   stage: string;
   mainRef?: Ref<HTMLElement>;
   heading: ReactNode;
@@ -20,7 +22,8 @@ export function VndbWorkspace({
   footer?: ReactNode;
 }) {
   return (
-    <PageContent
+    <ImportPageContent
+      upload={upload}
       ref={mainRef}
       className="mx-auto w-full min-w-0 max-w-6xl space-y-6 px-4 py-6"
       data-vndb-workspace-stage={stage}
@@ -38,7 +41,7 @@ export function VndbWorkspace({
         {children}
       </div>
       {footer ? <footer className="min-w-0 space-y-4 border-t pt-4">{footer}</footer> : null}
-    </PageContent>
+    </ImportPageContent>
   );
 }
 
@@ -46,7 +49,7 @@ export function VndbWorkspace({
 export function VndbStage({ stage, children, actions }: { stage: string; children: ReactNode; actions: ReactNode }) {
   return (
     <section
-      className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)]"
+      className="grid min-w-0 scroll-mt-20 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)]"
       data-vndb-stage={stage}
       tabIndex={-1}
     >

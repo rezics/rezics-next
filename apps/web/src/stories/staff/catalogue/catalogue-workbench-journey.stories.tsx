@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
+  catalogueReviewer,
   catalogueWorkbenchCursor,
   catalogueWorkbenchSubject,
   earlierCatalogueReport,
@@ -41,7 +42,7 @@ const meta = {
       },
     },
   },
-  args: { visitor: 'Signed In', credentialMode: 'session', path: origin, prepareFixture },
+  args: { accountId: catalogueReviewer, visitor: 'Signed In', credentialMode: 'session', path: origin, prepareFixture },
 } satisfies Meta<typeof PageStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;

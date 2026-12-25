@@ -164,7 +164,9 @@ async function mountCurrent(
 }
 
 function button(host: HTMLElement, label: string) {
-  return [...host.querySelectorAll('button')].find((item) => item.textContent?.includes(label));
+  return [...host.querySelectorAll('button')].find(
+    (item) => item.getAttribute('aria-label') === label || item.textContent?.includes(label),
+  );
 }
 
 test('Catalogue loading, refusal and loaded views reuse the AppShell main landmark', async () => {
@@ -626,12 +628,16 @@ test('restoring current Subject visibility leaves an actioned report actioned', 
     cache,
     initial,
     readPage: async () => initial,
-    readSubject: async (id) => ({ subjectId: id, readerOrigin: origin, result: { state: 'unavailable' } }),
+    readSubject: async (id) => ({ subjectId: id, readerOrigin: origin, result: { state: 'unavailable', canRequestRestore: true } }),
     action: async (input) => {
       command = input;
       return { ok: true, result: { kind: 'visibility', subjectId, visibility: 'visible' } };
     },
   });
+  journey.changeReason('The current entry can be restored.');
+  journey.act('restore', reportId);
+  expect(command).toBeUndefined();
+  await journey.select(reportId);
   journey.changeReason('The current entry can be restored.');
   journey.act('restore', id(402));
   expect(command).toBeUndefined();

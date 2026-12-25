@@ -189,7 +189,9 @@ admitted link in the freshly loaded owner window. The shared URL carries no acco
 The Privacy section is available when record preferences or the collection inventory are admitted.
 Record defaults have a separate Save and departure decision. A default applies to a future action.
 For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
-does not update any future default. See [Public and private records](../../../../docs/library-and-collections.md#public-and-private-records).
+does not update any future default. From the Like and Save link defaults, open earlier public records
+in the owner’s list with the appropriate filter. Keep the departure decision for unsaved settings.
+After Back, restore the originating link only for the current owner. See [Public and private records](../../../../docs/library-and-collections.md#public-and-private-records).
 
 **Decision:** Settings consumes private Collection owner windows, privacy command/readback and Shelf type/default/column preferences through the typed Library port (`ports/library.ts`). Visibility, occurrence, frontier and preference vocabulary live in Library `settings-contract`; transport binds at `settings-adapter` and `adapters/library.ts`, presentation at `adapters/library-view.tsx`, composed from ordinary `/settings`. Exact failed cursors, independent command/read deadlines, drafts and acknowledged-original recovery stay on that port. Fewest tests: keep the existing Collection privacy and Shelf recovery suites and add one port-composition pin rather than a second suite.
 

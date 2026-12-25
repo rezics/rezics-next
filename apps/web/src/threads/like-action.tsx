@@ -75,15 +75,18 @@ function LikeControl({
 }: Props & { subject: string; csrfToken: string; current: () => boolean }) {
   const managedAudience = record?.audience;
   const trigger = useRef<HTMLButtonElement>(null);
+  const visibilityTrigger = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<HTMLButtonElement | null>(null);
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState(false);
   const finishEditing = () => {
     setEditing(false);
-    const button = trigger.current;
+    const button = returnTo.current ?? trigger.current;
+    returnTo.current = null;
     if (
       button &&
       (button.ownerDocument.activeElement === button.ownerDocument.body ||
-        button.parentElement?.contains(button.ownerDocument.activeElement))
+        (button.closest('[data-subject-like]') ?? button.parentElement)?.contains(button.ownerDocument.activeElement))
     )
       button.focus();
   };
@@ -97,15 +100,16 @@ function LikeControl({
   const audience = saved === null ? preference : saved;
   const ready = !!audience && !busy;
   const disabled = editing || (managedAudience ? busy : !ready);
-  function edit() {
+  function edit(opener = trigger.current) {
     if (busy || !current() || (!managedAudience && !ready)) return;
+    returnTo.current = opener;
     if (managedAudience) {
       setSaved(undefined);
       setFailure(undefined);
     }
     setEditing(true);
   }
-  const secondary = useSecondaryAction(edit, disabled);
+  const secondary = useSecondaryAction(() => edit(), disabled);
   const shouldRead = savePanel ? savePanel.open : managedAudience ? editing : visible;
   useEffect(() => {
     if (savePanel && !savePanel.open) {
@@ -128,6 +132,13 @@ function LikeControl({
         const page = await readLikes({ data: { subject, targetId: target.id }, signal: controller.signal });
         if (controller.signal.aborted || !stillCurrent()) return;
         const actual = readAudience(page, target);
+        // A management row may disappear or change on another device. Never offer to recreate it with a default.
+        if (managedAudience && actual !== managedAudience) {
+          pending.current = null;
+          setEditing(false);
+          recovered();
+          return;
+        }
         setSaved(actual);
         if (pending.current?.audience === actual) {
           pending.current = null;
@@ -139,7 +150,7 @@ function LikeControl({
     }
     void load();
     return () => controller.abort();
-  }, [shouldRead, subject, target.id, target.kind, reload]);
+  }, [shouldRead, subject, target.id, target.kind, managedAudience, reload]);
 
   async function change(audience: RecordAudience | null) {
     if (writing.current || !current() || saved === undefined || saved === audience) return;
@@ -209,6 +220,12 @@ function LikeControl({
   const display = managedAudience ?? audience;
   const note = display === 'public' ? m.like_public_note() : m.like_private_note();
   const hint = display ? (saved && collectionPanel ? m.like_remove() : note) : undefined;
+  const visibility = display && (
+    <span className="flex items-center gap-1 text-sm font-normal">
+      {display === 'private' ? <LockKeyhole aria-hidden /> : <Globe aria-hidden />}
+      {audienceLabel(display)}
+    </span>
+  );
   const label = saved || !display ? m.library_dynamic_liked() : m.like_add_to_liked();
   const control = (
     <Button
@@ -226,7 +243,7 @@ function LikeControl({
       aria-expanded={savePanel ? editing : undefined}
       aria-busy={busy || (!display && !failure) || undefined}
       aria-disabled={disabled}
-      aria-description={hint}
+      aria-description={record ? record.title + ' · ' + hint : hint}
       title={hint}
       onClick={() => {
         if (editing) return;
@@ -246,12 +263,7 @@ function LikeControl({
           <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
         </>
       )}
-      {display && !(savePanel && editing) && (
-        <span className="flex items-center gap-1 text-sm font-normal">
-          {display === 'private' ? <LockKeyhole aria-hidden /> : <Globe aria-hidden />}
-          {audienceLabel(display)}
-        </span>
-      )}
+      {!collectionPanel && !(savePanel && editing) && visibility}
       {savePanel && !editing && ready && <ChevronRight aria-hidden className="rtl:rotate-180" />}
     </Button>
   );
@@ -270,7 +282,32 @@ function LikeControl({
           }
         }}
       >
-        {control}
+        {collectionPanel ? (
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            {control}
+            {display && (
+              <Button
+                type="button"
+                ref={visibilityTrigger}
+                variant="outline"
+                className="ui-control h-auto max-w-40 gap-1 px-3 whitespace-normal wrap-anywhere"
+                aria-label={m.library_manage_likes() + ' · ' + audienceLabel(display)}
+                aria-expanded={editing}
+                aria-disabled={busy}
+                onClick={() => {
+                  if (busy) return;
+                  if (editing) finishEditing();
+                  else edit(visibilityTrigger.current);
+                }}
+              >
+                {visibility}
+                <ChevronRight aria-hidden className={editing ? 'rotate-90' : 'rtl:rotate-180'} />
+              </Button>
+            )}
+          </div>
+        ) : (
+          control
+        )}
         {editing && editor}
         {collectionPanel && !editing && audience === 'public' && !saved && (
           <p className="text-muted-foreground">{note}</p>

@@ -194,7 +194,7 @@ export const ReadExactOccurrence: Story = {
     await userEvent.keyboard('{Enter}');
     const back = await waitFor(() => {
       const link = canvas
-        .getAllByRole('link', { name: m.recording_reader_return() })
+        .getAllByRole('link', { name: m.rw_collections_back() })
         .find((candidate) => candidate.getAttribute('href') === returnHref);
       expect(link).toBeDefined();
       return link!;
@@ -273,7 +273,7 @@ function unavailableAfterVisit(disposition: 'withdrawn' | 'private'): Story {
         const href = `/${getLocale()}${publicPath}${fragment}`;
         expect(
           canvas
-            .getAllByRole('link', { name: m.recording_reader_return() })
+            .getAllByRole('link', { name: m.rw_collections_back() })
             .some((link) => link.getAttribute('href') === href),
         ).toBe(true);
       });

@@ -6,9 +6,9 @@ import * as v from 'valibot';
 import { readOwnedHostedBook } from '../studio/hosted-actions';
 import { hostedId } from '../studio/hosted-contract';
 import { m } from '../paraglide/messages.js';
-import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
+import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
-import { hostedBookAnchor, hostedOwnerBookHref } from '../studio/hosted-inventory';
+import { hostedBookAnchor } from '../studio/hosted-inventory';
 import { manuscriptCopy } from '../studio/manuscript-editor-copy';
 import { useSession } from '../session/query';
 import { requireSignedIn } from '../session/guard';
@@ -158,6 +158,8 @@ function ReopenBook({
   locale: Locale;
 }) {
   const client = useQueryClient();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const request = useRef<AbortController | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'failed' | 'ended'>('idle');
   useEffect(() => () => request.current?.abort(), [client]);
@@ -202,16 +204,33 @@ function ReopenBook({
       setState('failed');
       return;
     }
-    const href = hostedOwnerBookHref(fresh.value.item, fresh.value.viewer);
-    const continuation = cursor ? `&${new URLSearchParams({ cursor })}` : '';
-    window.location.assign(localizeHref(href + continuation, { locale }));
+    // Resume the requested editor, never a pending command. The route still verifies
+    // the requested occurrence against the original outline revision.
+    const ownerEpoch = String(fresh.value.viewer.authnEpoch);
+    await navigate({
+      to: '/studio',
+      replace: true,
+      reloadDocument: ownerEpoch === search.ownerEpoch,
+      search: {
+        catalogueId,
+        ownerAccount: accountId,
+        ownerEpoch,
+        chapter: search.chapter,
+        outlineRevision: search.outlineRevision,
+        cursor,
+      },
+    }).catch(() => setState('failed'));
   }
 
+  const copy = manuscriptCopy[locale];
+  const action = search.chapter === 'drafts' ? copy.chapters
+    : search.chapter === 'new' ? copy.newChapter
+    : search.chapter ? m.rw_studio_resume({}, { locale }) : copy.openBook;
   if (state === 'ended') return <p role="alert">{m.studio_books_ended({}, { locale })}</p>;
   return (
     <div>
       <Button className="ui-control" type="button" disabled={state === 'loading'} onClick={() => void reopen()}>
-        {state === 'loading' ? m.studio_draft_point_loading({}, { locale }) : manuscriptCopy[locale].openBook}
+        {state === 'loading' ? m.studio_draft_point_loading({}, { locale }) : action}
       </Button>
       {state === 'failed' ? <p role="alert">{m.studio_workspace_book_unavailable({}, { locale })}</p> : null}
     </div>

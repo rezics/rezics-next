@@ -256,7 +256,20 @@ const series = subject(bookSeries.id, 'schema:BookSeries', bookSeries.label, [
   bookStatement('schema:datePublished', date('2014-09-18')),
   bookStatement('schema:author', bookAuthor.id),
 ]);
-series.descriptions = { en: 'Four novels set around the same changing harbour, in publication order.' };
+series.labels = { ...series.labels, 'zh-Hant': '潮汐檔案', 'zh-Hans': '潮汐档案' };
+series.descriptions = {
+  en: 'Four novels follow the families of a harbour where the streets change with every tide.',
+  'zh-Hant': '潮水一漲，港城的街道便換了位置。四部小說沿著海岸，記下幾個家族在這座城裡的聚散。',
+  'zh-Hans': '潮水一涨，港城的街道便换了位置。四部小说沿着海岸，记下几个家族在这座城里的聚散。',
+};
+for (const [index, [traditional, simplified]] of [
+  ['歸船的果園', '归船的果园'],
+  ['退潮城來信', '退潮城来信'],
+  ['渡船人的年曆', '渡船人的年历'],
+].entries()) {
+  const volume = seriesVolumes[index + 1]!;
+  volume.labels = { ...volume.labels, 'zh-Hant': traditional!, 'zh-Hans': simplified! };
+}
 const people = [
   subject(bookAuthor.id, 'schema:Person', bookAuthor.label, [
     bookStatement('schema:abstract', {

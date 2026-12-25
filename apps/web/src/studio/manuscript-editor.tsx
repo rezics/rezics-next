@@ -1,3 +1,4 @@
+import { WritingTitle, ScrolledTitle } from './writing-title';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { hasDocumentContent } from '@rezics/document';
@@ -168,11 +169,11 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   const imageSource = state.copiedFrom ?? saved;
   const renderImage = useManuscriptImages(
     binding,
-    published || state.placementRevision ? null : imageSource,
+    published || state.placed ? null : imageSource,
     visit.isCurrent,
   );
   const placementDirty =
-    placementTitle !== undefined && !state.placementRevision && title !== (placement?.title ?? saved?.title);
+    placementTitle !== undefined && !state.placed && title !== (placement?.title ?? saved?.title);
   const imageUploads = useMemo(
     () => (selection.kind === 'create' ? {} : manuscriptUploader(visit, binding, selection.catalogueId)),
     [visit, binding, selection],
@@ -180,7 +181,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   const leave = () => {
     if (!visit.isCurrent()) return;
     visit.dispose();
-    onBack(stale || (placement ? Boolean(state.placementRevision) : state.acknowledged), saved?.revisionId);
+    onBack(stale || (placement ? Boolean(state.placed) : state.acknowledged), saved?.revisionId);
   };
   const afterDiscard = useRef<'leave' | 'reopen'>('leave');
   const discard = () => {
@@ -204,7 +205,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
     if (state.copiedFrom) copyNotice.current?.focus();
   }, [state.copiedFrom]);
   useEffect(() => {
-    (writing.current?.querySelector<HTMLInputElement>('input') ?? back.current)?.focus();
+    (writing.current?.querySelector<HTMLTextAreaElement>('.studio-writing-title') ?? back.current)?.focus();
   }, [visit]);
   useEffect(() => {
     if (phase === 'review') {
@@ -258,7 +259,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
         : saved
           ? workbenchCopy[locale].chapter
           : copy.newChapter;
-  const heading = fromChapterList && owner?.item.title?.trim() ? owner.item.title : documentHeading;
+  const heading = !opening && owner?.item.title?.trim() ? owner.item.title : documentHeading;
   const loading = phase === 'opening' || (phase === 'confirming' && !state.acknowledged);
   const done = phase === 'created' || phase === 'placed';
   const editable = !published && !done && !loading && phase !== 'failed-read';
@@ -281,11 +282,37 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       {reviewLabel}
     </Button>
   ) : null;
+  const reviewActions = canReview ? (
+    <div hidden={previewing} className="studio-action-row">
+      {reviewControl}
+      {!opening ? (
+        <NativeDisclosure label={m.studio_book_placement_title({}, options)} className="open:w-full">
+          <Field>
+            <FieldLabel htmlFor={id + '-placement'}>{m.studio_book_placement_title({}, options)}</FieldLabel>
+            <Input
+              id={id + '-placement'}
+              value={title}
+              maxLength={512}
+              disabled={busy}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+              }}
+              onChange={(event) => setPlacementTitle(event.target.value)}
+            />
+            <p className="studio-help">{m.studio_root_append_title_help({}, options)}</p>
+          </Field>
+        </NativeDisclosure>
+      ) : null}
+      {!opening && placementDirty ? (
+        <p className="studio-help">{validManuscriptTitle(title) ? title : copy.titleLimit}</p>
+      ) : null}
+    </div>
+  ) : null;
   return (
     <section data-slot="manuscript-editor" className="studio-stack mx-auto w-full max-w-3xl" aria-labelledby={id}>
       <div className="studio-section-heading">
         {bookHref ? <h1 id={id} className="studio-manuscript-heading">{heading}</h1> : <h2 id={id}>{heading}</h2>}
-        {selection.kind === 'create' && state.acknowledged ? (
+        {done && placement && bookHref ? null : selection.kind === 'create' && state.acknowledged ? (
           <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
             {m.studio_books_reopen({}, options)}
           </a>
@@ -303,24 +330,10 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           </Button>
         )}
       </div>
-      {!fromChapterList && selection.kind === 'chapter' && owner?.item.threadId === null ? (
-        <dl className="studio-help flex min-w-0 flex-wrap items-baseline gap-x-2 wrap-anywhere">
-          {owner.item.title?.trim() ? (
-            <>
-              <dt className="sr-only">{copy.title}</dt>
-              <dd>{owner.item.title}</dd>
-            </>
-          ) : null}
-          {placement ? (
-            <>
-              <dt>
-                <span aria-hidden="true"> / </span>
-                <span className="sr-only">{m.studio_book_history_occurrence({}, options)}</span>
-              </dt>
-              <dd>{placement.title}</dd>
-            </>
-          ) : null}
-        </dl>
+      {!done && placement && (placement.title !== saved?.title || review || history) ? (
+        <p className="studio-help">
+          {m.studio_book_outline_heading({}, options)} · <strong>{placement.title}</strong>
+        </p>
       ) : null}
       {loading ? (
         <div role="status">
@@ -333,13 +346,14 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           <p role="status">
             {state.created ? m.studio_workspace_saved({}, options) : m.studio_workspace_organized({}, options)}
           </p>
+          {state.placed ? <h3 className="text-2xl leading-tight">{state.placed.title}</h3> : null}
           {state.created ? <h3>{state.created.item.title}</h3> : null}
-          {state.placementRevision ? (
+          {state.placed ? (
             <NativeDisclosure label={m.studio_book_outline_heading({}, options)}>
-              {m.studio_draft_point_head({ revisionId: state.placementRevision }, options)}
+              {m.studio_draft_point_head({ revisionId: state.placed.revisionId }, options)}
             </NativeDisclosure>
           ) : null}
-          {state.placementRevision ? <p className="studio-help">{copy.reopen}</p> : null}
+          {state.placed ? <p className="studio-help">{copy.reopen}</p> : null}
           {destination ? (
             <BookLinks owner={destination} locale={locale} bookHref={bookHref} created={Boolean(state.created)} />
           ) : null}
@@ -390,7 +404,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           className="studio-stack"
           ref={form}
           hidden={Boolean(review) || history}
-          aria-labelledby={id}
+          aria-label={documentHeading}
           onSubmit={(event) => {
             event.preventDefault();
             setPreview(false);
@@ -401,6 +415,12 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             if (disclosure) disclosure.open = true;
           }}
         >
+          {placement && saved && !previewing && !dirty ? (
+            <div className="studio-action-row">
+              <p className="studio-help" role="status">{alreadyPinned ? copy.pinned : copy.olderPin}</p>
+              {reviewActions}
+            </div>
+          ) : null}
           {state.copiedFrom && saved && dirty ? (
             <div role="status" tabIndex={-1} ref={copyNotice} className="studio-stack">
               <p>{m.studio_workspace_restored({}, options)}</p>
@@ -408,6 +428,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             </div>
           ) : null}
           <div className="studio-document-toolbar studio-manuscript-toolbar">
+            {!previewing ? <ScrolledTitle canvas={writing} title={working.title} /> : null}
             <div className="studio-action-row">
               <Button
                 className="ui-control"
@@ -427,35 +448,6 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
               {saveStatus()}
             </p>
           </div>
-          {placement && saved && !previewing ? (
-            <p className="studio-help" role="status">{alreadyPinned ? copy.pinned : copy.olderPin}</p>
-          ) : null}
-          {canReview ? (
-            <div hidden={previewing} className="studio-action-row">
-              {reviewControl}
-              {!opening ? (
-                <NativeDisclosure label={m.studio_book_placement_title({}, options)} className="open:w-full">
-                  <Field>
-                    <FieldLabel htmlFor={id + '-placement'}>{m.studio_book_placement_title({}, options)}</FieldLabel>
-                    <Input
-                      id={id + '-placement'}
-                      value={title}
-                      maxLength={512}
-                      disabled={busy}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
-                      }}
-                      onChange={(event) => setPlacementTitle(event.target.value)}
-                    />
-                    <p className="studio-help">{m.studio_root_append_title_help({}, options)}</p>
-                  </Field>
-                </NativeDisclosure>
-              ) : null}
-              {!opening && placementDirty ? (
-                <p className="studio-help">{validManuscriptTitle(title) ? title : copy.titleLimit}</p>
-              ) : null}
-            </div>
-          ) : null}
           <div
             id={id + '-body'}
             ref={writing}
@@ -464,22 +456,22 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             onBlurCapture={(event) => caret.remember(event.target)}
           >
             <Field>
-              <FieldLabel htmlFor={id + '-title'}>
-                {opening ? copy.title : m.studio_workspace_title({}, options)}
-              </FieldLabel>
-              <Input
+              <WritingTitle
+                label={opening ? copy.title : m.studio_workspace_title({}, options)}
+                placeholder={opening ? copy.title : m.studio_root_append_title({}, options)}
                 id={id + '-title'}
                 required
                 maxLength={512}
                 value={working.title}
                 disabled={busy}
                 aria-invalid={working.title.length > 0 && !validManuscriptTitle(working.title)}
-                onChange={(event) => visit.edit({ title: event.target.value })}
+                onTitle={(title) => visit.edit({ title })}
               />
               {working.title.length && !validManuscriptTitle(working.title) ? (
                 <p role="alert">{copy.titleLimit}</p>
               ) : null}
             </Field>
+            {opening ? <p className="font-semibold">{copy.opening}</p> : null}
             <PreferredRichTextEditor
               {...atlasEditor}
               className="studio-rich-text"
@@ -527,6 +519,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
               </div>
             </NativeDisclosure>
           </div>
+          {!placement ? reviewActions : null}
           {previewing ? (
             <div
               className="outline-offset-4"

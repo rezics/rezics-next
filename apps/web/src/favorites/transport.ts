@@ -77,7 +77,9 @@ export const readFavorites = createServerFn({ method: 'GET' })
           result.data &&
           result.data.collectionId === data.collectionId &&
           Array.isArray(result.data.entries) &&
-          result.data.entries.every((entry) => isFavoriteNote(entry.note))
+          result.data.entries.every(
+            (entry) => (entry.audience === 'public' || entry.audience === 'private') && isFavoriteNote(entry.note),
+          )
           ? { kind: 'list', readerOrigin, page: result.data }
           : failure(result.status);
       }
@@ -147,7 +149,11 @@ export const writeFavorite = createServerFn({ method: 'POST' })
           : data.kind === 'remove'
             ? await client({ id: data.id }).delete(undefined, request)
             : await client({ id: data.id }).patch(
-                data.kind === 'annotate' ? { note: data.note, expectedNote: data.expectedNote } : { moveToFirst: true },
+                data.kind === 'annotate'
+                  ? { note: data.note, expectedNote: data.expectedNote }
+                  : data.kind === 'visibility'
+                    ? { audience: data.audience }
+                    : { moveToFirst: true },
                 request,
               );
       const receipt = result.data;

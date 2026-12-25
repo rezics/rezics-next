@@ -7563,6 +7563,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                         collectionId?: string;
                         entries: {
                             id: string;
+                            audience: "private" | "public";
                             note: string | null;
                             createdAt: string;
                             updatedAt: string;

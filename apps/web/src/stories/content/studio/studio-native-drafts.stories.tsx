@@ -1,6 +1,7 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useState } from 'react';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { StudioWorkspace } from '../../../studio';
@@ -131,7 +132,7 @@ async function prepare(scenario: Scenario): Promise<Prepared> {
       current = await makeSelection({
         title: command.title,
         body: command.body,
-        native: { threadId, boardId: command.placeId, licence: command.licence, subjectIds: command.subjectIds },
+        native: { threadId, boardId: command.placeId === PAGE_GLOBAL_CONTEXT ? boardId : command.placeId, licence: command.licence, subjectIds: command.subjectIds },
       });
       documents = [
         {
@@ -254,16 +255,24 @@ function NativeDraftIllustration({ scenario }: { scenario: Scenario }) {
     };
   }, [scenario]);
   return prepared ? (
-    <>
-      <p className="mx-auto max-w-screen-2xl px-4 pt-3 text-sm text-muted-foreground" role="note">
-        Illustrative supplied outcomes; these stories do not stand in for native recordings or browser acceptance.
-      </p>
-      <StudioWorkspace {...prepared} />
-    </>
+    <StudioWorkspace
+      {...prepared}
+      articlePresentation={(review) =>
+        review.articleSnapshot?.boardId === boardId ? { destinationLabel: m.ctxw_global() } : {}
+      }
+    />
   ) : (
     <p role="status">Preparing the supplied account draft illustration…</p>
   );
 }
+
+const inShell: Decorator<{ scenario: Scenario }> = (Story) => (
+  <PatternStory path="/studio" visitor="Signed In">
+    <AppShell>
+      <Story />
+    </AppShell>
+  </PatternStory>
+);
 
 const meta = {
   title: 'Content/Studio/Native Drafts',
@@ -297,6 +306,7 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
+  await userEvent.click(form.getByText(m.studio_account_review_destination(), { exact: false }));
   await userEvent.type(form.getByRole('textbox', { name: m.studio_account_board() }), 'community/fiction');
   await userEvent.type(form.getByRole('textbox', { name: m.studio_account_title() }), 'Before the first save');
   const editor = form.getByRole('textbox', { name: m.studio_account_body() });
@@ -315,6 +325,7 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
 
 export const RichWorkingPreview: Story = {
   args: { scenario: 'creation-review' },
+  decorators: [inShell],
   play: async ({ canvasElement }) => {
     const { form } = await previewWorkingDraft(canvasElement);
     await expect(form.getByRole('heading', { name: 'Wide content and sources' })).toBeVisible();
@@ -325,6 +336,7 @@ export const RichWorkingPreview: Story = {
 
 export const WorkingReferences: Story = {
   args: { scenario: 'creation-review' },
+  decorators: [inShell],
   play: async ({ canvasElement }) => {
     const { form } = await previewWorkingDraft(canvasElement);
     await userEvent.click(form.getByRole('button', { name: m.post_references_title() }));
@@ -340,6 +352,7 @@ export const WorkingReferences: Story = {
 
 export const ReturnFromWideInspection: Story = {
   args: { scenario: 'creation-review' },
+  decorators: [inShell],
   play: async ({ canvasElement }) => {
     const { form, editor } = await previewWorkingDraft(canvasElement);
     await userEvent.click(form.getByRole('button', { name: m.wide_document_code_inspect() }));
@@ -355,22 +368,15 @@ export const ReturnFromWideInspection: Story = {
 
 export const CreationAndReview: Story = {
   args: { scenario: 'creation-review' },
+  decorators: [inShell],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const locale = getLocale();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft }));
-    await userEvent.type(
-      await canvas.findByRole('textbox', { name: m.studio_account_board({}, { locale }) }),
-      'community/fiction',
-    );
-    await userEvent.type(
-      await canvas.findByRole('textbox', { name: m.studio_account_title({}, { locale }) }),
-      'The first page',
-    );
-    await userEvent.type(
-      await canvas.findByRole('textbox', { name: m.studio_account_body({}, { locale }) }),
-      'A complete private opening body.',
-    );
+    await userEvent.click(await canvas.findByRole('textbox', { name: m.studio_account_title({}, { locale }) }));
+    await userEvent.paste('Why does the fox ask the prince to come back at the same time?');
+    await userEvent.click(await canvas.findByRole('textbox', { name: m.studio_account_body({}, { locale }) }));
+    await userEvent.paste('In my copy, the fox calls it a rite. What does your translation say?');
     await waitFor(() =>
       expect(canvas.getByRole('button', { name: m.studio_account_create({}, { locale }) })).toBeEnabled(),
     );
@@ -380,7 +386,8 @@ export const CreationAndReview: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.studio_release_review() }));
     await canvas.findByRole('checkbox');
     const review = within(canvas.getByRole('region', { name: m.studio_release_review_label() }));
-    await expect(review.getByRole('heading', { name: 'The first page' })).toBeVisible();
+    await expect(review.getByText(m.ctxw_global())).toBeVisible();
+    await expect(review.getByRole('heading', { name: 'Why does the fox ask the prince to come back at the same time?' })).toBeVisible();
   },
 };
 
@@ -395,7 +402,7 @@ export const AcknowledgedPublication: Story = {
     await userEvent.click(confirmation);
     await userEvent.click(canvas.getByRole('button', { name: m.studio_release_publish_article() }));
     const acknowledged = within(await canvas.findByRole('region', { name: m.studio_article_acknowledged() }));
-    await expect(acknowledged.getByRole('status')).toHaveTextContent(m.studio_workspace_published());
+    await expect(acknowledged.getByRole('status')).toHaveTextContent(m.studio_account_published());
   },
 };
 
@@ -417,10 +424,12 @@ export const UnavailableRetry: Story = {
 
 export const UncertainIntent: Story = {
   args: { scenario: 'uncertain-intent' },
+  decorators: [inShell],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const locale = getLocale();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft }));
+    await userEvent.click(await canvas.findByText(m.studio_account_review_destination(), { exact: false }));
     await userEvent.type(
       await canvas.findByRole('textbox', { name: m.studio_account_board({}, { locale }) }),
       'community/fiction',
@@ -441,14 +450,6 @@ export const UncertainIntent: Story = {
     await canvas.findByRole('textbox', { name: m.studio_workspace_article_document() });
   },
 };
-
-const inShell: Decorator<{ scenario: Scenario }> = (Story) => (
-  <PatternStory path="/studio" visitor="Signed In">
-    <AppShell>
-      <Story />
-    </AppShell>
-  </PatternStory>
-);
 
 export const ChooseDraftFromNavigation: Story = {
   tags: ['interaction'],

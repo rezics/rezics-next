@@ -194,7 +194,12 @@ function GlobalWindow() {
           <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
         </div>
         {state !== 'closed' ? (
-          <DiscussionActions placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} ready={state === 'ready' && !updating}>
+          <DiscussionActions
+            placeId={PAGE_GLOBAL_CONTEXT}
+            placeTitle={m.board_directory_global()}
+            returnTo={returnHref}
+            ready={state === 'ready' && !updating}
+          >
             <SavedDiscussions
               returnFor={(id) =>
                 state === 'ready' &&

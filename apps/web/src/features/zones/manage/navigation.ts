@@ -20,6 +20,5 @@ export const zonesNavigation: readonly NavigationContribution[] = [
     order: 40,
     label: ({ locale }) => m.zones_owner_create({}, { locale }),
     href: '/my/zones/new',
-    signedIn: true,
   },
 ];

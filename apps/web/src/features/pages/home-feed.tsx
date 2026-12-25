@@ -1,3 +1,4 @@
+import { FollowSignIn } from '../../library/follow-sign-in';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@rezics/ui/shadcn/dropdown-menu';
 import { PageSort, compareDates } from '../feed/page-sort';
@@ -31,7 +32,7 @@ import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-em
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
 import { HomeFeedActions, HomeFeedHeader } from '../feed/home-feed-actions';
 import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
-import { HomeOwnerFollows, HomeOwnerFollowsContext } from '../feed/home-public-owner/follows';
+import { homeFollowTargetType, HomeOwnerFollows, HomeOwnerFollowsContext } from '../feed/home-public-owner/follows';
 import type {
   HomeWorkLibraryLease,
   HomeWorkLibraryProjection,
@@ -436,6 +437,8 @@ export function HomeFeed({
                 item.destination.kind === 'realm' || item.destination.kind === 'collection' ? (
                   signedIn && presentation.href ? (
                     renderFollow?.(item)
+                  ) : signedOut && !stale && presentation.href && homeFollowTargetType(item) ? (
+                    <FollowSignIn />
                   ) : null
                 ) : item.destination.kind === 'account' ? null : (
                   <HomeFeedActions

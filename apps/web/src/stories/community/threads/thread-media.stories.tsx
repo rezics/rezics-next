@@ -139,7 +139,6 @@ function ThreadMediaExample({ page }: { page?: ThreadReadingPage }) {
           personal={undefined}
           session="signed-out"
           returnTo={threadHref(page.thread)}
-          signedOut={m.threads_sign_in_to_reply()}
           renderHeader={(title) => <ThreadReadingHeader page={page} title={title} />}
           onMutation={async () => {}}
           onPageRefresh={async () => page}

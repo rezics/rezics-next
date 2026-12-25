@@ -16,6 +16,10 @@ export function firstPage(query: AtlasQuery, search = query.q, subject = query.s
 
 export type ReleaseAction = 'publish' | 'withdraw' | 'retire' | 'restore';
 
+export function publicCopy(atlas: AtlasCard) {
+  return !atlas.retired && !atlas.realmId && atlas.visibility === 'public';
+}
+
 export function atlasActions(atlas: AtlasCard, writable: boolean) {
   const manage = writable && atlas.editable;
   const releases: ReleaseAction[] = [];
@@ -30,7 +34,7 @@ export function atlasActions(atlas: AtlasCard, writable: boolean) {
   return {
     releases,
     edit: manage && !atlas.retired,
-    copy: writable && !atlas.retired && (atlas.editable || (!atlas.realmId && atlas.visibility === 'public')),
+    copy: (manage && !atlas.retired) || (writable && publicCopy(atlas)),
   };
 }
 

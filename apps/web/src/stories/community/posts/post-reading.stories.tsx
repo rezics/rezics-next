@@ -63,7 +63,6 @@ function PreparedJourney({ unavailable = false }: { unavailable?: boolean }) {
           session="signed-out"
           personal={undefined}
           returnTo={returnHref}
-          signedOut={m.threads_sign_in_to_reply()}
           renderHeader={() => <h1 className="mb-6 text-2xl font-semibold">Field notes / 多言語の観測記録</h1>}
           onMutation={async () => {}}
           onPageRefresh={async () => page}

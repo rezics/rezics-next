@@ -653,7 +653,13 @@ export function createKernelClient(origin: string, options: KernelClientOptions 
       }
     },
   };
-  return treaty<ClientApp>(origin, config).v1;
+  // Eden fabricates a callable route for any property, including Promise resolution's
+  // "then". Returning this client from an async reader must settle without a request.
+  return new Proxy(treaty<ClientApp>(origin, config).v1, {
+    get(target, property, receiver) {
+      return property === 'then' ? undefined : Reflect.get(target, property, receiver);
+    },
+  });
 }
 
 export type QuestionLabelInput = Routes['rating-questions'][':questionId']['label']['put']['body'];

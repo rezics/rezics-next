@@ -54,6 +54,7 @@ export function VndbRowReview({
   const [loading, setLoading] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<{ targetId: string; baseline: VndbBaseline } | null>(null);
   const targetId = target?.id ?? (nativeChosen ? row.target?.targetId : null);
+  const displayedTarget = targetId ?? row.decision?.targetId ?? row.target?.targetId ?? null;
   const baseline =
     row.target && targetId === row.target.targetId
       ? row.target.baseline
@@ -145,21 +146,19 @@ export function VndbRowReview({
       data-vndb-row={row.ordinal}
       data-vndb-match={row.match.status}
     >
-      <header className="space-y-1">
-        <h3 className="h-auto break-words text-lg font-medium">{row.title || m.library_vndb_untitled()}</h3>
-        {row.identifier ? (
-          <p className="h-auto break-words text-sm">{m.library_vndb_identifier({ value: row.identifier.value })}</p>
-        ) : null}
-        <p className="h-auto break-words text-sm text-muted-foreground">
-          {m.library_vndb_match({ status: row.match.status })}
-        </p>
-        {row.match.candidates.length ? (
-          <p className="h-auto break-words text-sm">
-            {m.library_vndb_candidates({ ids: row.match.candidates.join(', ') })}
+      <header className="grid min-w-0 items-center gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <p className="text-sm text-muted-foreground">
+            VNDB {row.identifier?.value} · {m.library_vndb_match({ status: row.match.status })}
           </p>
-        ) : null}
-        {row.decision ? <p role="status">{m.library_vndb_review_status({ status: row.decision.status })}</p> : null}
-        <ImportTarget target={targetId ?? row.decision?.targetId} />
+          <h3 className="h-auto break-words text-lg font-semibold">{row.title || m.library_vndb_untitled()}</h3>
+          {row.decision ? (
+            <p className="text-sm" role="status">
+              {m.library_vndb_review_status({ status: row.decision.status })}
+            </p>
+          ) : null}
+        </div>
+        <ImportTarget target={displayedTarget} candidate={!targetId && !row.decision?.targetId} />
       </header>
       <ImportChoice title={m.library_import_state()}>
         {row.kind === 'retained' ? <p>{m.library_vndb_metadata_row()}</p> : null}
@@ -195,7 +194,9 @@ export function VndbRowReview({
           <div className="space-y-3">
             {row.target ? (
               <div className="min-w-0 space-y-2">
-                <p className="h-auto break-words text-sm">{m.library_vndb_target_id({ id: row.target.targetId })}</p>
+                {displayedTarget && displayedTarget !== row.target.targetId ? (
+                  <ImportTarget target={row.target.targetId} candidate />
+                ) : null}
                 <ImportAction
                   type="button"
                   variant="outline"
@@ -266,12 +267,7 @@ export function VndbRowReview({
           </div>
         ) : null}
         {action === 'progress' ? (
-          <VndbProgressReview
-            row={row}
-            targetId={targetId ?? row.target?.targetId ?? null}
-            busy={busy}
-            onReview={onReview}
-          />
+          <VndbProgressReview row={row} targetId={displayedTarget} busy={busy} onReview={onReview} />
         ) : null}
         {notMappable ? <p>{m.library_vndb_unmappable_help()}</p> : null}
         {action !== 'progress' ? (
@@ -289,11 +285,16 @@ export function VndbRowReview({
           row={row}
           busy={busy}
           {...(scoreNotice ? { scoreNotice } : {})}
-          targetId={targetId ?? row.target?.targetId ?? null}
+          targetId={displayedTarget}
           onReview={onReview}
         />
       ) : null}
       <ImportDetails>
+        {row.identifier ? <p>{m.library_vndb_identifier({ value: row.identifier.value })}</p> : null}
+        {row.match.candidates.length ? (
+          <p>{m.library_vndb_candidates({ ids: row.match.candidates.join(', ') })}</p>
+        ) : null}
+        {displayedTarget ? <p>{m.library_vndb_target_id({ id: displayedTarget })}</p> : null}
         <VndbEvidence row={row} />
       </ImportDetails>
     </article>

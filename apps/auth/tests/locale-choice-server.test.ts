@@ -29,7 +29,7 @@ test('actual server negotiation and concurrent shell renders keep request-local 
       });
       const html = await response.text();
       assert.ok(html.includes('lang="' + wanted + '"'));
-      assert.ok(html.includes('role="combobox"'));
+      assert.ok(html.includes('aria-haspopup="dialog"'));
       assert.ok(html.includes(localeNames[wanted]));
       assert.equal(response.headers.get('set-cookie'), null);
     };

@@ -5,8 +5,7 @@ export type FavoritePageKey = {
   resourceKind: 'subject' | 'zone' | 'realm' | 'collection' | 'conversation';
   resourceId: string;
 };
-export type FavoriteEntry = {
-  id: string;
+export type FavoriteEntry = SavedCopy & {
   note: string | null;
   createdAt: string;
   updatedAt: string;

@@ -17,6 +17,7 @@ import { PageStory, PatternStory, pagePaths, pageReady } from '../../page';
 
 import {
   addOccurrenceFixture,
+  addedOccurrenceId,
   longOccurrenceNote,
   longSubjectTitle,
   originalOccurrence,
@@ -906,6 +907,12 @@ async function submitted(ui: Awaited<ReturnType<typeof selectAndNote>>) {
   await expect(addOccurrenceFixture.posts[0]!.authorization).toBe('Bearer recorded-story-token');
   await expect(addOccurrenceFixture.posts[0]!.key).toMatch(/^[0-9a-f-]{36}$/);
 }
+async function findAddedOccurrence(canvasElement: HTMLElement) {
+  const link = canvasElement.querySelector<HTMLAnchorElement>('[data-collection-added] a');
+  await expect(link?.hash).toBe(`#find-member-${addedOccurrenceId}`);
+  await userEvent.click(link!);
+  await expect(canvasElement.querySelector(`#collection-member-${addedOccurrenceId}`)).toHaveFocus();
+}
 async function closed(canvasElement: HTMLElement) {
   await waitFor(() =>
     expect(within(canvasElement).queryByRole('form', { name: m.library_collection_add_items() })).toBeNull(),
@@ -922,6 +929,7 @@ export const OwnerAddsOccurrence: Story = {
     const ui = await selectAndNote(canvasElement);
     await submitted(ui);
     await closed(canvasElement);
+    await findAddedOccurrence(canvasElement);
     // Existing and added occurrences share a subject while retaining their own supplied identity/note.
     await expect(await within(canvasElement).findByRole('link', { name: longSubjectTitle })).toBeVisible();
   },
@@ -1034,5 +1042,6 @@ export const AcceptedReloadRecovery: Story = {
     await waitFor(() => expect(ui.canvas.queryByRole('form', { name: m.library_collection_add_items() })).toBeNull());
     await expect(addOccurrenceFixture.posts).toHaveLength(1);
     await expect(addOccurrenceFixture.reloads).toBe(2);
+    await findAddedOccurrence(canvasElement);
   },
 };

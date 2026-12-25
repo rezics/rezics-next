@@ -65,24 +65,19 @@ export function ZoneEditorRoute({
   }, [admitted, capture, invalidationKey, lifetime, readMatchesRoute, requestedCurrent, router]);
 
   if (!capture || !admitted) {
+    if (sessionState === 'signed-out')
+      return (
+        <a className={buttonVariants({ className: 'ui-control' })} href={websiteSignInHref(location.publicHref)}>
+          {m.zone_editor_heading()}
+        </a>
+      );
     const refusedFailure =
       capture && requestedCurrent && initial.resource.kind === 'failure' && !initial.ownerObservation
         ? initial.resource
         : undefined;
     return (
       <section className="space-y-3" aria-label={m.zone_editor_heading()}>
-        {sessionState === 'signed-out' ? (
-          <>
-            <EditorFailure failure={{ kind: 'failure', status: 401, code: 'unauthorized' }} />
-            <a className={buttonVariants({ variant: 'link', className: 'ui-control' })} href={websiteSignInHref(location.publicHref)}>
-              {m.zones_owner_sign_in({}, { locale: locale as never })}
-            </a>
-          </>
-        ) : refusedFailure ? (
-          <EditorFailure failure={refusedFailure} />
-        ) : (
-          <EditorLoading />
-        )}
+        {refusedFailure ? <EditorFailure failure={refusedFailure} /> : <EditorLoading />}
         <Button
           className="ui-control"
           onClick={() => {

@@ -109,9 +109,9 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
     await act(async () => button('Edit chapter “Rain”').click());
     const field = (await waitFor(() =>
       getByRole(screen.host, 'textbox', { name: 'Document title' }),
-    )) as HTMLInputElement;
+    )) as HTMLTextAreaElement;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, 'Thunder');
+      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'Thunder');
       field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
     await act(async () => button('Preview').click());

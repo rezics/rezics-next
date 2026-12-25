@@ -30,7 +30,7 @@ export type CatalogueAccountInspection = {
   profile: { handle: string; displayName: string | null } | null;
 };
 export type CatalogueReport = TriageCase & {
-  canTriage?: boolean;
+  canDismiss?: boolean;
   id: string;
   target: { kind: CatalogueReportKind; id: string };
   accountInspection?: CatalogueAccountInspection;
@@ -172,7 +172,7 @@ async function readExactCatalogueReport(
     const projected: CatalogueReport = {
       ...projectCatalogueReport(report, kind),
       ...triageCase(report.triage, inspection.notes),
-      canTriage: inspection.viewer.canDismiss,
+      canDismiss: inspection.viewer.canDismiss,
     };
     if (kind === 'manuscript') {
       // Both observations describe the reported public selection. Neither supplies the working head.
@@ -267,7 +267,8 @@ export type CatalogueSubjectResult =
       subject: { id: string; label: string; description: string | null; type: string };
       report?: CatalogueReport | null;
     }
-  | { state: 'unavailable' | 'error' };
+  | { state: 'unavailable'; report?: CatalogueReport | null; canRequestRestore?: boolean }
+  | { state: 'error' };
 export type CatalogueSubjectRead = PrivateReaderRead & {
   subjectId: string;
   readerOrigin: PrivateReaderOrigin | null;
@@ -302,11 +303,12 @@ export async function readCatalogueSubject(
         result: { state: [401, 403, 404].includes(reportsResult.status) ? 'unavailable' : 'error' },
       };
     }
+    const selected = reportsResult.data?.reports.find(
+      (report) => report.id === reportId && report.target.kind === 'subject' && report.target.id === subjectId,
+    );
+    const report = selected ? projectCatalogueReport(selected, 'subject') : null;
     const subject = subjectResult.data?.subject;
     if (subjectResult.status === 200 && !subjectResult.error && subject?.id === subjectId && reportsResult.data) {
-      const selectedReport = reportsResult.data.reports.find(
-        (report) => report.id === reportId && report.target.kind === 'subject' && report.target.id === subjectId,
-      );
       return {
         subjectId,
         readerOrigin,
@@ -318,25 +320,20 @@ export async function readCatalogueSubject(
             description: subject.descriptions.en ?? Object.values(subject.descriptions)[0] ?? null,
             type: subject.type,
           },
-          report: selectedReport
-            ? {
-                id: selectedReport.id,
-                target: { kind: 'subject', id: subjectId },
-                revisionId: selectedReport.revisionId,
-                reason: selectedReport.reason,
-                evidence: selectedReport.evidence,
-                createdAt: selectedReport.createdAt,
-                outcome: selectedReport.outcome,
-                resolvedAt: selectedReport.resolvedAt,
-              }
-            : null,
+          report,
         },
       };
     }
+    // A successful private list still supplies the report outcome when a
+    // visibility reduction has removed the ordinary Subject. A redirect or
+    // failed report read gives no basis for offering restoration.
     return {
       subjectId,
       readerOrigin,
-      result: { state: subjectResult.status >= 500 ? 'error' : 'unavailable' },
+      result:
+        subjectResult.status >= 500
+          ? { state: 'error' }
+          : { state: 'unavailable', report, canRequestRestore: subjectResult.status === 404 && !!reportsResult.data },
     };
   } catch {
     return { subjectId, readerOrigin, result: { state: 'error' } };

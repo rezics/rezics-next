@@ -1,3 +1,4 @@
+import { CollectionVisitLink } from './collection-visit-link';
 export { PageReadError, pageReadError } from './page-read-failure';
 import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
@@ -643,6 +644,7 @@ export function SubjectPage({
       })
     : undefined;
   const visitReturn = subjectVisitReturn(returnTo, locale);
+  const collectionVisit = !framed && visitReturn?.startsWith(`/${locale}/collections/`) ? visitReturn : undefined;
   const bookRead =
     read ??
     ((view === 'contents' || view === 'editions') &&
@@ -1523,12 +1525,16 @@ export function SubjectPage({
         readingAdmission,
       ])
     : '';
-  // Late reader preferences refresh the panels without undoing a tab or Read selection.
-  const panelScope = JSON.stringify([
-    detailScope,
-    reader?.spoilerLevel ?? defaultReader.spoilerLevel,
-    reader?.suitability ?? defaultReader.suitability,
-  ]);
+  // The contents readers bind the first prepared preferences and retire their own disclosures.
+  // Remounting their parent on that first read closes a volume someone has just opened.
+  const panelScope =
+    view === 'contents' && (literarySubject || mangaSubject)
+      ? JSON.stringify([bookRead?.subject.id, locale, page.context?.id, realm, readingAdmission])
+      : JSON.stringify([
+          detailScope,
+          reader?.spoilerLevel ?? defaultReader.spoilerLevel,
+          reader?.suitability ?? defaultReader.suitability,
+        ]);
   const [selection, setSelection] = useState<{ scope: string; value: DetailSelection; request: number }>();
   if (selection && selection.scope !== detailScope) setSelection(undefined);
   const selected =
@@ -2006,6 +2012,11 @@ export function SubjectPage({
         reader={reader ?? defaultReader}
         view={view}
         compactContents={view === 'contents'}
+        directoryNodes={
+          view === 'contents' && (detailIdentity || page.streams?.selected)
+            ? page.streams?.entries.map(({ node }) => node)
+            : undefined
+        }
         pageOwnsTitle={framed && view === 'editions' && pageStreamHeading === undefined}
         {...(realm !== undefined ? { realm } : {})}
         continuation={page.continuation}
@@ -2281,7 +2292,7 @@ export function SubjectPage({
             {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
           />
         ) : null}
-        {visitReturn && !framed && !screenReturn ? (
+        {visitReturn && !framed && !screenReturn && !collectionVisit ? (
           <p>
             <a
               className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
@@ -2487,7 +2498,8 @@ export function SubjectPage({
                           page={page}
                           locale={locale}
                           reader={reader ?? defaultReader}
-                          link={ContextLink}
+                          link={link ?? PlainLink}
+                          returnTo={visitReturn}
                         />
                       )}
                       {bookParts.authorNode && <BookOverviewAuthor node={bookParts.authorNode} />}
@@ -2704,6 +2716,11 @@ export function SubjectPage({
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >
+                      {collectionVisit ? (
+                        <div className="-mb-6 min-w-0">
+                          <CollectionVisitLink href={collectionVisit} locale={locale} />
+                        </div>
+                      ) : null}
                       {gameOverview ? (
                         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
                           <SubjectCommunityContext.Provider

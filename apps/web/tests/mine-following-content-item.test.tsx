@@ -180,7 +180,7 @@ test('Following uses shared item headings and independent native actions while p
 
     let navigations = 0;
     primary.addEventListener('click', () => navigations++);
-    const trigger = rows[0]!.querySelector<HTMLButtonElement>('[data-content-item-slot="actions"] button')!;
+    const trigger = rows[0]!.querySelector<HTMLButtonElement>('[data-slot="follow-control"] button')!;
     expect(trigger.getAttribute('aria-label')).toBe(m.library_follow_more_actions({ title: 'こころ' }));
     expect(trigger.closest('a')).toBeNull();
     expect(trigger.tabIndex).toBe(0);

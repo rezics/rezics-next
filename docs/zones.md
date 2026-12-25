@@ -286,6 +286,9 @@ through the existing departure guards. Staying keeps the draft and returns focus
 When opening the original or copied editor from a later Active page, keep its opaque cursor in `listCursor`. My Zones returns
 to that page under fresh owner admission. Reader and saved preview links omit the private list position.
 
+The starter picker is available before sign-in. Only a known starter ID can be carried through login
+in the creation URL. Names stay out of URLs and can be entered after sign-in. Returning selects the
+starter without submitting anything. The list and existing-site editor require sign-in before loading.
 Before the name fields, the starter picker announces Home and the selected starter’s exact page paths
 in order. Pair each bundled path with a localized label. Books also explains which works and versions
 each page shows. These labels describe the starting outline. Opening saved pages requires a confirmed creation
@@ -316,7 +319,8 @@ Keeping a draft retains the whole configuration and mounts. Saving it can remove
 A successful refresh at the same revision updates choices in place and preserves ongoing edits.
 Uncertain delivery retries the original command rather than issuing a new write.
 
-Preview opens the saved route through the ordinary Zone reader with the viewer's current credentials,
+For Heading and Text pages, the editor also renders the current local text with the saved site appearance.
+This view makes no source requests. The separate saved preview opens the saved route through the ordinary Zone reader with the viewer's current credentials,
 session and languages. It makes no promise to render unsaved input. The editor explains before saving
 that changes to a public or unlisted Zone become visible immediately. Publish changes visibility only;
 returning to private uses that same command. Editing a Zone or changing its visibility never publishes,

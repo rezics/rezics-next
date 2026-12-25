@@ -99,16 +99,18 @@ export function BangumiRowReview({
       data-bangumi-medium={row.evidence.medium}
       data-bangumi-match={match ?? 'pending'}
     >
-      <header className="space-y-1">
-        <h3 className="h-auto text-lg font-medium [overflow-wrap:anywhere]">{title}</h3>
-        <p className="text-sm text-muted-foreground">
-          {bangumiMediumLabel(row.evidence.medium)} · {bangumiMatchLabel(match, draft.skip)}
-        </p>
-        {typeof row.evidence.source.subject_id === 'number' ? (
-          <p className="h-auto text-sm [overflow-wrap:anywhere]">
-            {m.library_bangumi_identifier({ value: String(row.evidence.source.subject_id) })}
+      <header className="grid min-w-0 items-center gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1">
+          <h3 className="h-auto text-lg font-medium [overflow-wrap:anywhere]">{title}</h3>
+          <p className="text-sm text-muted-foreground">
+            {bangumiMediumLabel(row.evidence.medium)} · {bangumiMatchLabel(match, draft.skip)}
           </p>
-        ) : null}
+          {typeof row.evidence.source.subject_id === 'number' ? (
+            <p className="h-auto text-sm [overflow-wrap:anywhere]">
+              {m.library_bangumi_identifier({ value: String(row.evidence.source.subject_id) })}
+            </p>
+          ) : null}
+        </div>
         <ImportTarget target={draft.target} />
       </header>
       {outcome ? (

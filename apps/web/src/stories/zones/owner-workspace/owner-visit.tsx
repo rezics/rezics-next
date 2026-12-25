@@ -54,6 +54,7 @@ function OwnerVisit({ scenario, onNavigate = () => {} }: VisitProps) {
   if (path === '/my/zones/new') {
     return (
       <CreateZone
+        initialStarter={new URLSearchParams(location.searchStr).get('starter')}
         locale={locale}
         session={scenario === 'loading' ? 'unknown' : scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
         onCreate={fixture.create}

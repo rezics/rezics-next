@@ -268,7 +268,20 @@ export const Main: Story = {
     },
   },
 };
-export const Visitor: Story = { name: 'Signed-out overview', args: { entry: 'visitor' } };
+export const Visitor: Story = {
+  name: 'Signed-out overview',
+  args: { entry: 'visitor' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const rate = await page.findByRole('link', { name: m.work_rating_rate(), exact: true });
+    const review = await page.findByRole('link', { name: m.subject_community_review(), exact: true });
+    for (const action of [rate, review]) {
+      const login = new URL(action.getAttribute('href')!, document.baseURI);
+      await expect(login.pathname).toBe('/auth/sign-in');
+      await expect(login.searchParams.get('return_to')).toContain(game.id);
+    }
+  },
+};
 export const Series: Story = {
   name: 'Game series',
   args: { entry: 'series' },
