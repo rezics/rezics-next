@@ -177,6 +177,7 @@ export function GeographyWorkspace({
   const resultsId = useId();
   const locationNoticeId = useId();
   const selectionTarget = useRef<HTMLButtonElement>(null);
+  const arrivalSelection = useRef<string | undefined>(undefined);
   const focusSelection = useRef<string | undefined>(undefined);
   const followTarget = useRef<HTMLAnchorElement>(null);
   const openingArea = useRef<string | undefined>(undefined);
@@ -441,18 +442,43 @@ export function GeographyWorkspace({
     if (link && link.ownerDocument.activeElement === link.ownerDocument.body) link.focus();
   }, [area, replacing, visible]);
 
+  // The shell parks focus on main while an incoming address waits for its admitted page.
+  useLayoutEffect(() => {
+    if (visible && !replacing && !visible.nearby) return;
+    arrivalSelection.current = visible?.nearby ? undefined : search.selected;
+    if (!search.selected) return;
+    const controller = new AbortController();
+    const cancel = () => {
+      arrivalSelection.current = undefined;
+    };
+    for (const event of ['keydown', 'pointerdown', 'wheel']) {
+      document.addEventListener(event, cancel, { capture: true, passive: true, signal: controller.signal });
+    }
+    return () => controller.abort();
+  }, [replacing, search.selected, visible]);
+
   useLayoutEffect(() => {
     const target = selectionTarget.current;
-    if (!target || !selected || replacing) return;
-    if (selected.id === focusSelection.current) {
-      target.focus();
-      focusSelection.current = undefined;
-    } else if (search.selected === selected.id && !visible?.nearby) {
-      // A restored address resolves after the list mounts. Keep focus if the reader has already moved on.
-      const document = target.ownerDocument;
-      if (document.activeElement === document.body) target.focus();
-    }
-  }, [replacing, search.selected, selected, visible?.nearby]);
+    if (!visible || replacing) return;
+    const arrival = arrivalSelection.current;
+    arrivalSelection.current = undefined;
+    if (!target || !selected) return;
+    const document = target.ownerDocument;
+    const active = document.activeElement;
+    const returning =
+      arrival === selected.id &&
+      search.selected === arrival &&
+      !visible.nearby &&
+      (active === document.body || (active?.id === 'main-content' && active.contains(target)));
+    if (selected.id !== focusSelection.current && !returning) return;
+    focusSelection.current = undefined;
+    target.focus({ preventScroll: true });
+    // Give the newly opened actions room above phone navigation, after route scroll restoration.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === target) target.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [replacing, search.selected, selected, visible]);
 
   function selectPlacement(id: string) {
     if (busy || replacing) return;
@@ -799,10 +825,14 @@ export function GeographyWorkspace({
           port={port}
           zone={zone}
           onDenied={onDenied}
-          onDefault={defaultVisit}
+          onDefault={() => {
+            arrivalSelection.current = search.selected;
+            defaultVisit();
+          }}
           onSelect={(id) => {
             const row = page?.items.find((item) => item.id === id);
             if (!row || busy || replacing) return;
+            if (selected?.id !== id) focusSelection.current = id;
             if (visible?.nearby) {
               setTemporaryCamera({ key: queryKey, camera: cameraForGeometry([row.geometry]) });
               selectPlacement(id);

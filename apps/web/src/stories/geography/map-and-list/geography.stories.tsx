@@ -428,6 +428,7 @@ export const RetryNextPage: Story = {
 };
 
 export const FollowAreaFromVenue: Story = {
+  parameters: { shell: true },
   globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -448,7 +449,13 @@ export const FollowAreaFromVenue: Story = {
     await userEvent.click(follow);
     await canvas.findByRole('heading', { name: m.geo_subscription_heading() });
     expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(citySubject);
-    controls.goBack();
+    const release = controls.delay();
+    try {
+      controls.goBack();
+      await canvas.findByRole('heading', { name: m.geography_title() });
+    } finally {
+      release();
+    }
     const restored = await canvas.findByRole('button', { name: venueResult, pressed: true });
     await waitFor(() => expect(restored).toHaveFocus());
     expect(controls.getAddress()).toBe(visit);

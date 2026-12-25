@@ -139,7 +139,7 @@ export function GeoResultList({
                   ref={row.id === selected?.id ? selectionTarget : undefined}
                   aria-pressed={row.id === selected?.id}
                   onClick={() => onSelect(row.id)}
-                  className="grid w-full min-w-0 scroll-mt-24 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg px-2 py-3 text-start focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted"
+                  className="grid w-full min-w-0 scroll-mt-24 scroll-mb-[min(42dvh,21rem)] @4xl:scroll-mb-24 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg px-2 py-3 text-start focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted"
                 >
                   <MapPinIcon
                     className="row-span-3 mt-1 size-4 text-muted-foreground"
