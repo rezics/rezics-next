@@ -20,6 +20,7 @@ type ReturnScope =
   | 'platform-copies'
   | 'global-discussions'
   | 'subject-conversation'
+  | 'work-rating-band'
   | 'public-collections'
   | 'zone-directory'
   | 'my-realms'
@@ -70,6 +71,7 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['library-diary', new WeakMap()],
   ['daily-activity', new WeakMap()],
   ['subject-conversation', new WeakMap()],
+  ['work-rating-band', new WeakMap()],
   ['encyclopedia', new WeakMap()],
   ['benchmark-versions', new WeakMap()],
   ['subject-gallery', new WeakMap()],
@@ -153,6 +155,7 @@ export function rememberHistoryReturnTarget(
         scope === 'atlas-gallery' ||
         scope === 'author-writing' ||
         scope === 'subject-conversation' ||
+        scope === 'work-rating-band' ||
         scope === 'staff-tasks' ||
         scope === 'platform-overview' ||
         scope === 'platform-copies' ||
@@ -190,12 +193,17 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     node === document.body ||
     node === document.documentElement ||
     node === document.getElementById('main-content');
+  // A public chart can be replaced by reader preferences and then by the comparison panel.
+  // Follow the same range only until the next input or navigation.
+  const chart = origin.scope === 'work-rating-band';
+  let restoredBand: HTMLElement | undefined;
   let moved = false;
   const cancel = () => {
     moved = true;
+    if (chart) dispose();
   };
   const focus = (event: FocusEvent) => {
-    if (!resting(event.target)) cancel();
+    if (event.target !== restoredBand && !resting(event.target)) cancel();
   };
   document.addEventListener('focusin', focus, true);
   document.addEventListener('keydown', cancel, true);
@@ -207,6 +215,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   arrivals.set(router, arrival);
 
   function dispose() {
+    restoredBand = undefined;
     if (arrivals.get(router) === arrival) arrivals.delete(router);
     document.removeEventListener('focusin', focus, true);
     document.removeEventListener('keydown', cancel, true);
@@ -215,13 +224,14 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   }
 
   function restore(page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) {
-    dispose();
+    if (!chart) dispose();
     if (originalOwner !== owner) return;
     if (origin.sessionRevision !== undefined && origin.sessionRevision !== browserSessionOwner.getSnapshot().revision)
       return;
     if (resolve) {
       const target = resolve(linkKey);
-      if (!moved && target && resting(document.activeElement)) {
+      if (!moved && target && resting(document.activeElement) && !restoredBand?.isConnected) {
+        if (chart) restoredBand = target;
         target.focus({ preventScroll: true });
         if (viewportTop !== undefined && target === document.activeElement) {
           const delta = target.getBoundingClientRect().top - viewportTop;

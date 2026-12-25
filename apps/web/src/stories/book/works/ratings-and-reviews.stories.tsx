@@ -443,6 +443,15 @@ export const ReviewReturnInteraction: Story = {
     await waitFor(() => expect(canvas.getByRole('link', { name: 'Every borrowed day has a cost' })).toHaveFocus());
     await visit(context, 'overview');
     await bookReady(context);
+    const band = () => context.canvasElement.querySelector<HTMLAnchorElement>('[data-star-band="10"]');
+    await waitFor(() => expect(band()).toBeVisible());
+    band()!.focus();
+    await userEvent.keyboard('{Enter}');
+    await atView(context, 'reviews');
+    await waitFor(() => expect(band()).toHaveAttribute('aria-current', 'true'));
+    await historyTo(context, 'back', 'overview');
+    await bookReady(context);
+    await waitFor(() => expect(band()).toHaveFocus());
   },
 };
 
