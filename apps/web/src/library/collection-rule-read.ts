@@ -76,7 +76,7 @@ async function loadRuleMeaning(
     return {
       state: 'ready',
       digest,
-      metadata: conditionMetadata(release),
+      metadata: conditionMetadata({ ...release, digest }),
       profiles: Object.values(release.libraryProfiles ?? {}),
     };
   } catch {
@@ -110,7 +110,7 @@ export async function loadRuleChoices(
         result.release = {
           state: 'ready',
           digest: active.data.digest,
-          metadata: conditionMetadata(release),
+          metadata: conditionMetadata({ ...release, digest: active.data.digest }),
           profiles: Object.values(release.libraryProfiles ?? {}),
         };
       } catch {

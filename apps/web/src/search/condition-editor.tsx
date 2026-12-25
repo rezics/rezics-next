@@ -10,6 +10,7 @@ import {
 } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
+import { ResourceDetails } from '../resource-details';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { EntityPicker } from '@rezics/ui/entity-picker';
@@ -1173,7 +1174,7 @@ function NodeEditor({
               </Select>
             )}
           </EditorField>
-          <p className="text-sm text-muted-foreground">{definition?.datatype}</p>
+
           {relationDirectionVisible && (
             <EditorField
               context={context}
@@ -1194,13 +1195,20 @@ function NodeEditor({
                     );
                   }}
                 >
-                  <SelectTrigger {...props} className="w-full min-w-0">
-                    <SelectValue />
+                  <SelectTrigger
+                    {...props}
+                    className="min-h-11 w-full min-w-0 rounded-xl text-start whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+                  >
+                    <SelectValue className="min-w-0 wrap-anywhere" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
                       {relationChoices.map(({ value, label }) => (
-                        <SelectItem key={value} value={value}>
+                        <SelectItem
+                          key={value}
+                          value={value}
+                          className="min-w-0 *:min-w-0 *:whitespace-normal *:wrap-anywhere"
+                        >
                           {label}
                         </SelectItem>
                       ))}
@@ -1817,12 +1825,21 @@ function ConditionEntityValues({
               {(props) => (
                 <div className="min-w-0 flex-1 space-y-1">
                   {selected ? (
-                    <p dir="auto" className="wrap-anywhere text-sm font-medium">
-                      {selected.label}
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">{selected.type}</span>
-                    </p>
-                  ) : null}
-                  <Input {...props} readOnly value={value} placeholder={m.condition_choose_value({}, options)} />
+                    <div className="flex min-h-11 items-center gap-1">
+                      <output {...props} dir="auto" className="min-w-0 wrap-anywhere text-sm font-medium">
+                        {selected.label}
+                        <span className="ms-2 text-xs font-normal text-muted-foreground">{selected.type}</span>
+                      </output>
+                      <ResourceDetails
+                        label={`${m.catalogue_technical_details({}, options)} · ${selected.label}`}
+                        locale={context.locale}
+                      >
+                        <code className="select-text wrap-anywhere">{value}</code>
+                      </ResourceDetails>
+                    </div>
+                  ) : (
+                    <Input {...props} readOnly value={value} placeholder={m.condition_choose_value({}, options)} />
+                  )}
                   {feedback ? (
                     <p role={loading ? 'status' : 'alert'} className="text-sm text-destructive">
                       {feedback}
