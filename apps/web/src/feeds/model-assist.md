@@ -1,0 +1,36 @@
+# Curate a feed with your own AI
+
+Describe what you want to read, for example “Show me how games reuse folk melodies, skip release ads,
+but keep interviews with composers.” Open **Use your own AI**. The model can compare the meaning of
+the current items even when their wording differs from yours. It also suggests phrases for future items.
+
+**Review the full prompt** shows exactly what you can copy or run. Clear the ranking checkbox to send
+only your request with the task instructions. When checked, the prompt includes up to 20 items from the
+current batch, each with a title of up to 96 characters and an excerpt of up to 160. Even short excerpts
+can reveal private interests or members-only material. Check the text before sharing it.
+
+- **Run on this device** uses the browser’s [Prompt API](https://developer.chrome.com/docs/ai/prompt-api).
+  If the browser needs a model, choose **Download model and run** to start the download. Cancel to stop
+  the request. Device, language and context limits vary.
+- **Copy prompt** works with any model that can return JSON, including a local Ollama chat. Use a fresh
+  chat without tools or private context. Paste the prompt there and bring the complete reply back to
+  **Preview suggestions**. Keep this panel open. If your browser blocks copying, select the prompt manually.
+  An external provider may retain text or charge you according to its terms.
+
+Check the draft and its preview before applying it. The model can suggest phrases to promote or demote,
+exceptions to demotion and a preference for variety. Editing these settings clears the proposed order.
+The order applies to the reviewed items only. Later batches use the feed settings. Neither path requires
+an API key, a REZICS inference service or an automatic request to another site.
+
+## Request and reply boundaries
+
+[ModelAssist](model-assist.tsx) receives plain text already disclosed for the current reading session.
+The caller retires it when the session ends. The [prompt builder](model-prompt.ts) projects the request,
+numbered titles and excerpts explicitly. IDs stay in the tab. The prompt contains a fresh ticket so a
+reply for an earlier batch cannot reorder a new set of items with the same numbers. A changed prompt
+or candidate mapping retires the current request. Close the panel to discard the transfer.
+
+Both paths accept one JSON object, optionally in a single Markdown code fence, up to 16,384 UTF-16
+code units. It must return the same ticket, the [editable preferences](tuning.ts) and an exact
+permutation of the supplied item numbers. Without items, the order must be empty. Unknown fields
+invalidate the reply. The model cannot change learning permissions, choose sources or write preferences.
