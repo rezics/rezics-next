@@ -11,6 +11,7 @@ import { pageHeadContext } from '../../shell/head-context';
 import { NotFoundPage } from '../../shell/shell';
 import { subjectViewHref } from '../../subject/subject-href';
 import { admittedPublicationReturn, publicationReturnForPlace } from '../../threads/publication-return';
+import { subjectTitle } from '../../threads/subjects';
 import { readSubjectPublicationPage } from '../../threads/reads';
 import { loadAdmittedThreadComposer, NewThreadComposition } from '../../threads/new-thread-composition';
 
@@ -72,8 +73,8 @@ function SubjectPublicationComposer() {
   const { subject, place, publication, destination, idempotencyKey, readerAdmission } = Route.useLoaderData();
   const { returnTo } = Route.useSearch();
   const { credentialMode } = Route.useRouteContext();
-  const label = subject.label ?? m.subject_value_unlabelled();
   const locale = getLocale();
+  const label = subjectTitle(subject, locale) ?? m.subject_value_unlabelled();
   const question = publication.kind === 'discussion' && publication.question;
   const view = publication.kind === 'review' ? 'reviews' : question ? 'questions' : 'discussion';
   const search = new URLSearchParams();

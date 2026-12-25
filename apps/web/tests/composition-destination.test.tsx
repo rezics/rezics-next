@@ -9,8 +9,9 @@ import {
 } from '@rezics/document';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
-import type { NewThreadPageResult } from '../src/threads/new-thread-read';
+import type { ThreadComposerDestination as Board } from '../src/threads/new-thread-read';
 import type { ThreadCreationReaderAdmission } from '../src/threads/thread-creation-lifetime';
+import { deferReviewRatings } from './helpers/review-rating-reader';
 import type { CurrentReviewVote } from '../src/threads/review-vote';
 import {
   createCompositionDestinationReader,
@@ -27,8 +28,7 @@ const realmId = id(1);
 const subjectId = id(40);
 const vote: CurrentReviewVote = { questionId: '00000000-0000-7000-8000-000000000001', units: 14, revision: 8 };
 
-type Rules = NonNullable<NewThreadPageResult['board']['community']>['rules'];
-type Board = NewThreadPageResult['board'];
+type Rules = NonNullable<Board['community']>['rules'];
 
 function rules(body: DocumentSnapshot, revision = 50) {
   return {
@@ -58,24 +58,14 @@ function community(ruleSlot: Rules) {
   };
 }
 
-function boardFor(
-  purpose: 'discussion' | 'reviews',
-  ruleSlot: Rules,
-  boardId = id(10),
-  title = 'Reading board',
-): Board {
+function boardFor(purpose: 'discussion' | 'reviews', ruleSlot: Rules, title = 'Reading board'): Board {
   return {
-    id: boardId,
+    id: realmId,
     realmId,
     community: community(ruleSlot),
-    route: 0,
     title,
     purpose,
-    visibility: 'protected',
-    securityRevision: '1',
-    availability: 'available',
-    createdAt: '2026-01-01T00:00:00.000Z',
-  } as Board;
+  };
 }
 
 function availableRules(projection: CompositionDestinationProjection) {
@@ -127,7 +117,7 @@ test('text rules obey the serialized byte bound and keep one bounded revision ou
   expect(first.outline?.omitted).toBe(3);
   expect(reader.read(firstBoard)).toBe(first);
 
-  const refreshed = boardFor('discussion', rules(outlineBody, 51, 'Revalidation copy'));
+  const refreshed = boardFor('discussion', rules(outlineBody, 51), 'Revalidation copy');
   const sameRevision = reader.read(refreshed);
   expect(sameRevision.outline).toBe(first.outline);
   expect(availableRules(sameRevision).body).toBe(outlineBody);
@@ -159,7 +149,6 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
     lifetime,
     route,
     actions,
-    voteRead,
   ] = await Promise.all([
     import('react-dom/client'),
     import('@tanstack/react-query'),
@@ -169,7 +158,6 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
     import('../src/threads/thread-creation-lifetime'),
     import('../src/threads/new-thread-composition'),
     import('../src/threads/actions'),
-    import('../src/threads/review-vote-read'),
   ]);
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
@@ -185,11 +173,10 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
   const startThread = spyOn(actions, 'startThread').mockImplementation(async () => {
     throw new Error('The rules panel must not submit.');
   });
-  const voteReads: string[] = [];
-  const voteReadSpy = spyOn(voteRead, 'readCurrentReviewVote').mockImplementation(({ data }) => {
-    voteReads.push(data.subjectId);
-    return Promise.resolve(vote);
-  });
+  const { voteReads, restore: restoreRatings } = await deferReviewRatings(
+    queryClient,
+    purpose === 'reviews' ? id(71) : undefined,
+  );
   const Composition = route.NewThreadComposition;
   let props = {
     board: boardFor(purpose, rules(fromPlainText('First revision text.', 'text'))),
@@ -230,7 +217,6 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
     sessionQuery,
     voteReads,
     startThread,
-    voteReadSpy,
     render,
     props: () => props,
     replaceBoard: (board: Board, idempotencyKey: string) => {
@@ -242,7 +228,7 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
       window.close();
       restoreDomGlobals();
       startThread.mockRestore();
-      voteReadSpy.mockRestore();
+      restoreRatings();
     },
   };
 }
@@ -274,11 +260,15 @@ for (const purpose of ['discussion', 'reviews'] as const) {
         await user.type(editor, 'Keep this exact unsent draft.');
       });
       if (purpose === 'reviews') {
-        await flush();
-        const citation = host.querySelector<HTMLElement>('[role="checkbox"]');
-        expect(citation).not.toBeNull();
-        await act(async () => user.click(citation!));
-        expect(citation?.getAttribute('aria-checked')).toBe('true');
+        expect(page.voteReads[0]?.subjectId).toBe(id(71));
+        await act(async () => page.voteReads[0]!.work.resolve(vote));
+        const { within } = await import('@testing-library/dom');
+        const citation = await within(host as unknown as HTMLElement).findByRole('checkbox', {
+          name: m.review_rating_include(),
+        });
+        expect(citation.getAttribute('aria-checked')).toBe('false');
+        await act(async () => user.click(citation));
+        expect(citation.getAttribute('aria-checked')).toBe('true');
       }
       expect(host.textContent).toContain('Preset subject handoff');
       const readsBeforeOpen = page.voteReads.length;
@@ -309,7 +299,6 @@ for (const purpose of ['discussion', 'reviews'] as const) {
       const refreshed = boardFor(
         purpose,
         rules(fromPlainText('Second current revision.', 'text'), 52),
-        id(10),
         'Current title',
       );
       page.replaceBoard(refreshed, id(99));

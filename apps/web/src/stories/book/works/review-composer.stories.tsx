@@ -12,15 +12,26 @@ import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
+import { NewThreadComposition } from '../../../threads/new-thread-composition';
 import { PageStory } from '../../page';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 
 const meta = {
   title: 'Book/Works/Review Composer',
-  parameters: { layout: 'fullscreen' },
-} satisfies Meta;
+  component: NewThreadComposition,
+  parameters: {
+    layout: 'fullscreen',
+    controls: { disable: true },
+    docs: {
+      description: {
+        component:
+          'Write for the work selected in ReviewSection. The publication route checks the destination and mounts NewThreadComposition. Rate the book, then decide whether the saved score belongs in the review.',
+      },
+    },
+  },
+} satisfies Meta<typeof NewThreadComposition>;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj;
 
 const work = classicBook(frontPageClassic);
 
@@ -47,8 +58,9 @@ async function composerReady({ canvasElement }: { canvasElement: HTMLElement }) 
   await expect(await writer.findByRole('textbox', { name: m.thread_title_label() })).toBeEnabled();
   await expect(await writer.findByRole('textbox', { name: m.thread_review_body() })).toBeVisible();
   await expect(await writer.findByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
-  await expect(article).toHaveTextContent(classicSummary(work.id).label.value);
-  const back = article.querySelector<HTMLAnchorElement>('[data-slot="thread-create-return"]')!;
+  const back = writer.getByRole('link', {
+    name: classicSummary(work.id, getLocale()).label.value,
+  }) as HTMLAnchorElement;
   await expect(back).toHaveAttribute('href', reviewVisit().returnTo);
   return back;
 }
@@ -140,12 +152,17 @@ async function ratedDraft(context: { canvasElement: HTMLElement }) {
       name: m.review_rating_include(),
     });
     await expect(cite).not.toBeChecked();
+    await expect(cite).toHaveAccessibleDescription(
+      `${bookRatingText(score, getLocale())} ${m.thread_review_details_citation_help()}`,
+    );
     const pageWidth = context.canvasElement.ownerDocument.documentElement;
     await expect(pageWidth.scrollWidth).toBeLessThanOrEqual(pageWidth.clientWidth + 1);
     return cite;
   };
   const first = await save(8.5);
-  await userEvent.click(first);
+  await userEvent.tab();
+  await expect(first).toHaveFocus();
+  await userEvent.keyboard(' ');
   await expect(first).toBeChecked();
   return { save, writer, title, body };
 }
