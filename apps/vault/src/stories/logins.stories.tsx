@@ -4,7 +4,7 @@ import { expiredSiteRequest, SiteLogins as Panel } from '../autofill';
 import { SiteExceptions } from '../site-exceptions';
 import { VaultSession } from '../session';
 import { ClientContext } from '../ui';
-import { previewClient } from './fixture';
+import { previewClient, type Scenario } from './fixture';
 import type { Meta } from '@storybook/react-vite';
 import { VaultPreview, openItem, type Story } from './preview';
 
@@ -115,24 +115,8 @@ export const SimilarLogins: Story = {
   args: { scenario: 'similar' },
 };
 
-function Website({
-  damaged = false,
-  many = false,
-  twins = false,
-  trash = false,
-  replaceOnSave = false,
-}: {
-  damaged?: boolean;
-  many?: boolean;
-  twins?: boolean;
-  trash?: boolean;
-  replaceOnSave?: boolean;
-}) {
-  const [client] = useState(() =>
-    previewClient(
-      twins ? 'identicalAccounts' : trash ? 'siteTrash' : many ? 'siteAccounts' : damaged ? 'damagedSites' : 'similar',
-    ),
-  );
+function Website({ scenario = 'similar', replaceOnSave = false }: { scenario?: Scenario; replaceOnSave?: boolean }) {
+  const [client] = useState(() => previewClient(scenario));
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [result, finish] = useState('');
   const [ended, end] = useState(false);
@@ -289,7 +273,7 @@ export const ReplacedOnSave: Story = {
 
 export const RejectedPassword: Story = {
   name: 'Retry sign-up with the site’s password rules',
-  render: () => <Website many />,
+  render: () => <Website scenario="siteAccounts" />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
@@ -313,15 +297,24 @@ export const RejectedPassword: Story = {
   },
 };
 
-export const UnreadableSites: Story = { name: 'Unavailable site exceptions', render: () => <Website damaged /> };
+export const UnreadableSites: Story = {
+  name: 'Unavailable site exceptions',
+  render: () => <Website scenario="damagedSites" />,
+};
 
-export const BusySite: Story = { name: 'Multiple vaults on one site', render: () => <Website many /> };
+export const BusySite: Story = {
+  name: 'Multiple vaults on one site',
+  render: () => <Website scenario="siteAccounts" />,
+};
 
-export const DeletedLogins: Story = { name: 'Deleted accounts on this website', render: () => <Website trash /> };
+export const DeletedLogins: Story = {
+  name: 'Deleted accounts on this website',
+  render: () => <Website scenario="siteTrash" />,
+};
 
 export const RecoverLogin: Story = {
   name: 'Restore a duplicate and review before filling',
-  render: () => <Website trash />,
+  render: () => <Website scenario="siteTrash" />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: 'Review trash (26)' }));
@@ -368,9 +361,32 @@ export const RecoverPassword: Story = {
   },
 };
 
+export const SiteRecovery: Story = {
+  name: 'Recover the selected account after a later edit',
+  render: () => <Website scenario="rejectedLogin" />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
+    const picker = within(await body.findByRole('dialog'));
+    await userEvent.click(await picker.findByRole('button', { name: /mina@example.invalid/ }));
+    await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
+    await userEvent.click(await body.findByRole('button', { name: 'Recover password' }));
+    const list = within(await body.findByRole('dialog', { name: 'Recover password' }));
+    const previous = await list.findByRole('button', { name: /2 versions ago/ });
+    await expect(list.getAllByRole('listitem')).toHaveLength(2);
+    await userEvent.click(previous);
+    canvasElement.querySelector('[data-site-fixture]')!.dispatchEvent(new Event('expire'));
+    const review = within(await body.findByRole('dialog', { name: 'Restore saved password' }));
+    await expect(await review.findByText(/The page request ended/)).toBeVisible();
+    await expect(review.getByText('mina@example.invalid')).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Restore password' })).toBeEnabled();
+    await expect(review.queryByRole('button', { name: /Fill/ })).toBeNull();
+  },
+};
+
 export const UpdatedLogin: Story = {
   name: 'Return to the updated login in two identically named vaults',
-  render: () => <Website twins />,
+  render: () => <Website scenario="identicalAccounts" />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
@@ -392,7 +408,7 @@ export const UpdatedLogin: Story = {
 
 export const InterruptedUpdate: Story = {
   name: 'Another window blocked and allowed the site during a password update',
-  render: () => <Website twins />,
+  render: () => <Website scenario="identicalAccounts" />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
@@ -411,7 +427,7 @@ export const InterruptedUpdate: Story = {
 
 export const PreviousPassword: Story = {
   name: 'Undo a password update for one account',
-  render: () => <Website many />,
+  render: () => <Website scenario="siteAccounts" />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     async function openPassword() {
@@ -437,7 +453,7 @@ export const PreviousPassword: Story = {
 
 export const SameSiteUsername: Story = {
   name: 'Adding a username already saved in several vaults',
-  render: () => <Website many />,
+  render: () => <Website scenario="siteAccounts" />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Add login for this site' }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
@@ -450,7 +466,7 @@ export const SameSiteUsername: Story = {
 
 export const SharedSiteLogin: Story = {
   name: 'Same account in a read-only vault',
-  render: () => <Website many />,
+  render: () => <Website scenario="siteAccounts" />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
     const panel = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));

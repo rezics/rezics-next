@@ -84,7 +84,11 @@ export function PasswordChange({
   const { site, prior, audience } = login;
   const ended = fromSite && !afterSave;
   // A reader added without history must not receive a historical secret through a shortcut.
-  const personal = !audience.readers && !audience.standby;
+  const state = client.snapshot();
+  const personal =
+    !audience.readers &&
+    !audience.standby &&
+    state.vaults.some((view) => view.directory.id === login.vaultId && view.directory.owner === state.profileId);
   function candidate() {
     const state = client.snapshot();
     if (state.delegation) return;
@@ -108,10 +112,11 @@ export function PasswordChange({
   function save(password: string) {
     run(async () => {
       if (candidate()?.id !== login.id) throw Error(stale);
-      const source = version?.revision ?? prior;
-      if (history) {
-        if (fromSite || !version || !restore || !personal) throw Error(stale);
+      const source = version?.revision;
+      if (restore) {
+        if (!version || !personal) throw Error(stale);
         const choices = await passwordVersions(client, login);
+        if (fromSite && !(await client.siteAllowed(site))) throw Error(stale);
         if (!mounted.current || document.hidden || document.documentElement.hasAttribute('data-vault-covered')) return;
         if (
           candidate()?.id !== login.id ||
@@ -166,7 +171,7 @@ export function PasswordChange({
       </Prompt>
     );
   }
-  const choosing = history && !version;
+  const choosing = restore && !version;
   const title = choosing ? 'Recover password' : restore ? 'Restore saved password' : 'Update password';
   return (
     <Prompt
@@ -203,15 +208,30 @@ export function PasswordChange({
           {undo && !restore && (
             <Button
               variant="outline"
-              onClick={() => {
-                select(undo);
-                setSaved(undefined);
-                setRestore(true);
-              }}
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  const [previous] = await passwordVersions(client, undo);
+                  if (
+                    !mounted.current ||
+                    document.hidden ||
+                    document.documentElement.hasAttribute('data-vault-covered')
+                  )
+                    return;
+                  if (candidate()?.id !== undo.id) throw Error(stale);
+                  if (!previous || previous.revision !== login.revision)
+                    throw Error('This version cannot be restored here. Review History in the original vault.');
+                  select(undo);
+                  setSaved(undefined);
+                  setRestore(true);
+                  choose(previous);
+                })
+              }
             >
               Review undo
             </Button>
           )}
+          <Failure message={error} />
           <Button onClick={() => (afterSave && result && !restore ? afterSave(result, 'done') : close())}>Done</Button>
         </div>
       ) : (
@@ -231,24 +251,13 @@ export function PasswordChange({
           </div>
           {choosing ? (
             <PasswordHistory login={login} choose={choose} />
-          ) : restore ? (
+          ) : version ? (
             <div className="grid gap-2">
-              {version ? (
-                <div tabIndex={-1} ref={review} className="outline-none" role="status">
-                  <p className="font-semibold">{versionName(version)}</p>
-                  <p>{date(version.recorded)}</p>
-                </div>
-              ) : (
-                <p>
-                  Use only the password from the previous version of this login
-                  {login.recorded && <> before {date(login.recorded)}</>}.
-                </p>
-              )}
-              <p>
-                {version
-                  ? 'Restore only the password from this version. Keep the current notes and all other fields.'
-                  : 'It must match this username and website. Other fields stay as they are. The password may be unchanged.'}
-              </p>
+              <div tabIndex={-1} ref={review} className="outline-none" role="status">
+                <p className="font-semibold">{versionName(version)}</p>
+                <p>{date(version.recorded)}</p>
+              </div>
+              <p>Restore only the password from this version. Keep the current notes and all other fields.</p>
             </div>
           ) : (
             <>
@@ -296,39 +305,30 @@ export function PasswordChange({
                       setRestore(true);
                     }}
                   >
-                    Use previous version
+                    Recover password
                   </Button>
                 )}
               </div>
-              {fromSite && prior && personal && !draft && (
-                <p className="text-sm text-muted-foreground">
-                  Need an older password? Open the account in Logins and choose Recover password.
-                </p>
-              )}
               {!personal && prior && (
                 <p className="text-xs text-muted-foreground">For shared logins, review older versions in History.</p>
               )}
             </>
           )}
-          {!choosing && (
-            <>
-              <p role="status" className="text-sm text-muted-foreground">
-                {ended && <strong className="text-foreground">The page request ended. </strong>}
-                Saving replaces this password in Vault only. The website stays unchanged.
-              </p>
-              {identity.review}
-            </>
-          )}
+          <p role="status" className="text-sm text-muted-foreground">
+            {ended && <strong className="text-foreground">The page request ended. </strong>}
+            Saving replaces this password in Vault only. The website stays unchanged.
+          </p>
+          {!choosing && identity.review}
           <Failure message={error} />
           <div className="flex flex-wrap justify-end gap-2">
-            {restore && !choosing && (
+            {restore && (!choosing || !history) && (
               <Button
                 type="button"
                 variant="ghost"
                 disabled={pending}
                 onClick={() => {
                   clearError();
-                  if (history) choose(undefined);
+                  if (version) choose(undefined);
                   else setRestore(false);
                 }}
               >
