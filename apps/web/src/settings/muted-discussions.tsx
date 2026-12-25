@@ -150,8 +150,7 @@ class MutedDiscussionsInventory {
 
   async clear(muteId: string, page: Inventory) {
     const accountId = this.owner.subject;
-    if (this.pending || !accountId || !this.ownsPage(page) || !this.owner.isCurrent() || page.kind !== 'ready')
-      return;
+    if (this.pending || !accountId || !this.ownsPage(page) || !this.owner.isCurrent() || page.kind !== 'ready') return;
     const present = page.page.items.some((item) => item.id === muteId);
     if (this.original ? this.original !== muteId : !present) return;
     const address = page.window;
@@ -298,9 +297,9 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const heading = useRef<HTMLHeadingElement>(null);
   const refresh = useRef<HTMLButtonElement>(null);
-  const retry = useRef<HTMLButtonElement>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const returnTo = useRef<{ owner: MutedDiscussionsInventory; ids: string[] } | null>(null);
+  const returnTo = useRef<MutedDiscussionsInventory | null>(null);
   useLayoutEffect(controller.mount, [controller]);
   useSettingsDisposal(controller.retire);
   useLayoutEffect(() => {
@@ -308,23 +307,21 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
     if (!request || state.kind === 'clearing' || state.kind === 'loading') return;
     returnTo.current = null;
     const anchor = heading.current;
-    if (request.owner !== controller || !anchor || anchor.ownerDocument.activeElement !== anchor) return;
-    // A failed read may be retried at this same cursor. No title, URL or command survives with the focus request.
-    if (state.kind === 'unavailable') returnTo.current = request;
-    if (state.kind === 'ready') {
-      if (state.retryId && retry.current) {
-        retry.current.focus();
+    if (request !== controller || !anchor || anchor.ownerDocument.activeElement !== anchor) return;
+    if (state.kind === 'unavailable') {
+      returnTo.current = request;
+      refresh.current?.focus();
+      return;
+    }
+    if (state.kind === 'ready' && state.retryId) {
+      const retry = list.current?.querySelector<HTMLButtonElement>(`[data-mute-id="${state.retryId}"] button:enabled`);
+      if (retry) {
+        retry.focus();
         return;
       }
-      for (const id of request.ids) {
-        const button = list.current?.querySelector<HTMLButtonElement>(`[data-mute-id="${id}"] button:enabled`);
-        if (button) {
-          button.focus();
-          return;
-        }
-      }
     }
-    refresh.current?.focus();
+    // A second Enter must never unmute the next discussion.
+    (feedback.current ?? refresh.current)?.focus();
   }, [controller, state]);
   if (state.kind === 'retired') return null;
 
@@ -396,7 +393,12 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
           </p>
         ) : null}
         {state.notice ? (
-          <p role="status">
+          <p
+            ref={feedback}
+            role="status"
+            tabIndex={-1}
+            className="w-fit max-w-prose rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          >
             {state.notice === 'original-cleared'
               ? m.settings_watches_original_cleared()
               : state.notice === 'cleared'
@@ -420,12 +422,12 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
                 <p className="w-full max-w-prose text-sm text-muted-foreground">{m.settings_watches_retry_help()}</p>
                 {!state.page.items.some((item) => item.id === state.retryId) && (
                   <Button
-                    ref={retry}
                     type="button"
                     variant="outline"
                     className={controlClass}
                     onClick={(event) => {
                       if (!state.retryId || !controller.ownsPage(state)) return;
+                      returnTo.current = controller;
                       moveFocus(event);
                       void controller.clear(state.retryId, state);
                     }}
@@ -466,17 +468,21 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
                 onContextMenuCapture={guardPage}
                 onDragStartCapture={guardPage}
               >
-                {state.page.items.map(({ id, target }, index, items) => (
+                {state.page.items.map(({ id, target }, index) => (
                   <li
                     key={id}
                     data-mute-id={id}
                     className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3"
                   >
-                    <span id={`muted-discussion-${id}`} className="min-w-0 flex-1 basis-48 wrap-anywhere">
+                    <span
+                      id={`muted-discussion-${id}`}
+                      className="flex min-w-0 flex-1 basis-40 items-center gap-3 wrap-anywhere"
+                    >
+                      <span className="min-w-6 text-end text-sm text-muted-foreground tabular-nums">{index + 1}</span>
                       {target ? (
                         <Link
                           to={target.href as never}
-                          className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                          className="inline-flex min-w-0 ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
                         >
                           <bdi className="min-w-0 wrap-anywhere">{mutedTitle(target.title)}</bdi>
                         </Link>
@@ -492,10 +498,7 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
                       disabled={!canClear || (!!state.retryId && state.retryId !== id)}
                       onClick={(event) => {
                         if (event.currentTarget.ownerDocument.activeElement === event.currentTarget) {
-                          const ids = [id, items[index + 1]?.id, items[index - 1]?.id].filter(
-                            (candidate): candidate is string => candidate !== undefined,
-                          );
-                          returnTo.current = { owner: controller, ids };
+                          returnTo.current = controller;
                           moveFocus(event);
                         }
                         void controller.clear(id, state);
