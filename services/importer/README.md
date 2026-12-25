@@ -4,6 +4,14 @@ Importer lets a contributor, script or personal agent acquire an external record
 
 ## On-demand contribution
 
+In [Encyclopedia](../../apps/web/src/features/catalogue/encyclopedia.tsx), submit an ISBN or an
+`https://openlibrary.org/isbn/{ISBN}` link. Web uses only the checked ISBN for a public lookup. Open
+**Current facts** on each possible edition to compare its printing and source information. Choose the
+target before proposing a correction. For other public sources, find the entry by title and cite the
+source in the editor. **Upstream updates** lets a contributor inspect reported URLs and add one as an
+editable reference. Verify the source yourself. The reported date is independent of the proposed value.
+**Proposal status** opens the exact revision with the current visitor’s visibility.
+
 Use `@rezics/importer/on-demand` in a workspace script, or run the on-demand CLI from the repository root. Acquisition reads one HTTPS URL or one local regular file and returns the UTF-8 text, citation and SHA-256. A file needs an explicit public evidence URL. Acquisition uses no REZICS credentials. Apply the source's access and reuse terms to the chosen evidence and any copied content.
 
 ```sh

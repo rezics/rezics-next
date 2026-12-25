@@ -18,7 +18,7 @@ import { m } from '../../paraglide/messages.js';
 import type { locales } from '../../paraglide/runtime.js';
 import { SubjectMeta, hitYear, localizedLabel } from '../../search/results';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
-import type { HeaderSearchPreset } from '../../search/header-search/types';
+import type { HeaderSearchPreset, ListSearch } from '../../search/header-search/types';
 import {
   rememberHistoryReturnFocus,
   rememberHistoryReturnTarget,
@@ -31,6 +31,7 @@ import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { CatalogueLists } from '../pages/home-catalogue';
 import type { RoutePageLoad } from '../pages/route';
 import { usePageVisitHost } from '../pages/visit-host-port';
+import { catalogueIsbn, IsbnComparison } from './encyclopedia-isbn';
 import { EncyclopediaCitations } from './encyclopedia-citations';
 import { EncyclopediaLabels } from './encyclopedia-labels';
 import { subjectSearchHref, lookupEntries } from '../../search/header-search/subject-lookup';
@@ -68,6 +69,9 @@ function EntryLookup({
       : undefined;
   });
   const [query, setQuery] = useState(entry?.label ?? '');
+  const [comparison, setComparison] = useState<{ isbn: string; query: string; key: number }>();
+  const submission = useRef(0);
+  const [exact, setExact] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
   const actions = useRef<HTMLElement>(null);
   const read = useRef<HTMLAnchorElement>(null);
@@ -100,33 +104,47 @@ function EntryLookup({
           label: m.wikidesk_find({}, { locale }),
           scopeLabel: m.wikidesk_title({}, { locale }),
           placeholder: m.wikidesk_placeholder({}, { locale }),
-          subjects: {
-            load: lookupEntries,
-            select(hit, types) {
-              if (!current()) return;
-              const next = {
-                id: hit.id,
-                label: localizedLabel(hit.labels, locale).text,
-                type: localizedLabel(types[hit.type] ?? {}, locale).text,
-                year: hitYear(hit.facts) ?? undefined,
-              };
-              if (!signedIn) {
-                const href = subjectHref(next, locale).href;
-                if (rememberHistoryReturnTarget(router, 'encyclopedia', href, owner)) remember(next);
-                void router.navigate({ href });
-                return;
-              }
-              chose.current = true;
-              setQuery(next.label);
-              setEntry(next);
-            },
-          },
+          // Exact lookups only run on submit. Keep pasted source addresses out of prefix search.
+          ...(!exact && {
+            subjects: {
+              load: lookupEntries,
+              select(hit, types) {
+                if (!current()) return;
+                setComparison(undefined);
+                const next = {
+                  id: hit.id,
+                  label: localizedLabel(hit.labels, locale).text,
+                  type: localizedLabel(types[hit.type] ?? {}, locale).text,
+                  year: hitYear(hit.facts) ?? undefined,
+                };
+                if (!signedIn) {
+                  const href = subjectHref(next, locale).href;
+                  if (rememberHistoryReturnTarget(router, 'encyclopedia', href, owner)) remember(next);
+                  void router.navigate({ href });
+                  return;
+                }
+                chose.current = true;
+                setQuery(next.label);
+                setEntry(next);
+              },
+            } satisfies NonNullable<ListSearch['subjects']>,
+          }),
           onDraftChange(draft, field) {
+            setExact(!!field && catalogueIsbn(draft) !== undefined);
             input.current = field;
+            setComparison((prior) => (field && draft === prior?.query ? prior : undefined));
             setEntry((selected) => (field && draft === selected?.label ? selected : undefined));
           },
           onSubmit(text) {
             if (!current()) return;
+            const isbn = catalogueIsbn(text);
+            if (isbn !== undefined) {
+              setEntry(undefined);
+              setQuery(text);
+              setComparison({ isbn: isbn ?? '', query: text, key: ++submission.current });
+              return;
+            }
+            setComparison(undefined);
             if (!text.trim()) {
               setEntry(undefined);
               setQuery('');
@@ -137,7 +155,7 @@ function EntryLookup({
           },
         },
       }),
-      [locale, query, current, disabled, router, signedIn, owner, remember],
+      [locale, query, exact, current, disabled, router, signedIn, owner, remember],
     ),
   );
   const selection = editor && {
@@ -166,6 +184,17 @@ function EntryLookup({
       onAuxClickCapture={guardVisit}
       onContextMenuCapture={guardVisit}
     >
+      {comparison && !disabled && (
+        <IsbnComparison
+          key={comparison.key}
+          isbn={comparison.isbn}
+          locale={locale}
+          guest={!signedIn}
+          reader={owner ?? null}
+          csrf={editor?.csrfToken ?? ''}
+          current={current}
+        />
+      )}
       {entry && (
         <nav ref={actions} aria-label={m.wikidesk_find({}, options)} className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-baseline gap-x-3">

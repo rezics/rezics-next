@@ -176,7 +176,11 @@ export function identifiersProfileFixture(
         rank: null,
         statement: { ...statement(id, proposed), rezics: { release: digest, revision: 2 } },
       });
-      if ((scenario === 'ready' || scenario === 'continued') && candidates.length === 1) {
+      if (
+        proposed.property.id === 'schema:isbn' &&
+        (scenario === 'ready' || scenario === 'continued') &&
+        candidates.length === 1
+      ) {
         const competing = structuredClone(candidates[0]!);
         competing.id = identifiersCompetingCandidate;
         competing.decision = 'accepted';

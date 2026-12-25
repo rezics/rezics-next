@@ -183,10 +183,12 @@ export function BookCataloguePage({
   locale,
   choices,
   readIsbn,
+  initialIsbn,
 }: {
   locale: string;
   choices: readonly BookCatalogueChoice[];
   readIsbn?: ReadBookIsbn;
+  initialIsbn?: string | undefined;
 }) {
   const options = { locale: locale as never };
   const session = useSession();
@@ -197,9 +199,13 @@ export function BookCataloguePage({
   );
   const ready = named.filter((choice) => choice.state === 'ready');
   const isbnLocale = locales.find((candidate) => candidate === locale);
+  const intake = readIsbn && isbnLocale && (
+    <BookIsbnIntake key={initialIsbn} locale={isbnLocale} read={readIsbn} initialIsbn={initialIsbn} />
+  );
   return (
     <section className="mx-auto min-w-0 max-w-3xl space-y-3" data-slot="book-catalogue">
       <PageHeading>{m.books_catalogue_title({}, options)}</PageHeading>
+      {initialIsbn && intake}
       {ready.length > 0 && <BookSearch key={ready.map(({ type }) => type).join('|')} locale={locale} choices={ready} />}
       <ul className="min-w-0 divide-y border-y" data-slot="book-catalogue-types">
         {named.map((choice) => (
@@ -211,7 +217,7 @@ export function BookCataloguePage({
           {m.books_catalogue_retry({}, options)}
         </a>
       )}
-      {readIsbn && isbnLocale && <BookIsbnIntake locale={isbnLocale} read={readIsbn} />}
+      {!initialIsbn && intake}
       <div
         className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3"
         data-slot="book-catalogue-personal"

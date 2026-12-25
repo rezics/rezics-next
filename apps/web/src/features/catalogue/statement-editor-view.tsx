@@ -1,3 +1,4 @@
+import { EditionCorrectionIdentity } from './edition-correction-identity';
 import { CatalogueLanguageInput } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
 import { CorrectionIdentityDetails } from './correction-identity-details';
@@ -13,7 +14,8 @@ import {
 } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
 import { FileSourceFields } from './file-source-fields';
-import { SubjectChangesLink } from './subject-changes-link';
+import { ProposalOutcomeLink } from './proposal-outcome-link';
+import { ReportedSourceCitation } from './reported-source-citation';
 import { firstStatementControl } from './statement-focus';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FormActions } from '@rezics/ui/form-layout';
@@ -836,6 +838,7 @@ function AddPart({
 
 /** Shared native scalar, qualifier and citation controls for single and multi-field proposals. */
 export function StatementFields({
+  readReports,
   draft,
   current,
   locale,
@@ -856,6 +859,7 @@ export function StatementFields({
   referencePartLabel,
   unitLabel,
 }: {
+  readReports?: EditorTransport['readReports'];
   feedback?: StatementFeedback | undefined;
   draft: StatementInput;
   current: StatementFieldsRead;
@@ -1165,6 +1169,13 @@ export function StatementFields({
   const urlProperty = current.release.properties['schema:url'];
   const allowUrl =
     editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
+  function citeUrl(event: MouseEvent<HTMLButtonElement>, content: string) {
+    if (!lifetime.active() || !allowUrl || draft.references.length >= 16) return;
+    const part: SnakInput = { property: { id: 'schema:url' }, value: { type: 'value', content } };
+    identity(part, true);
+    const reference = addition({ parts: [part] }, event, true);
+    change({ ...draft, references: [...draft.references, reference] });
+  }
   const comparison = !!current.source && draft.property.id === 'rezics:galleryImage' && !!artworkSubject;
   const fieldGuide = (
     <>
@@ -1502,13 +1513,7 @@ export function StatementFields({
               type="button"
               variant="outline"
               disabled={draft.references.length >= 16}
-              onClick={(event) => {
-                if (!lifetime.active()) return;
-                const part: SnakInput = { property: { id: 'schema:url' }, value: { type: 'value', content: '' } };
-                identity(part, true);
-                const reference = addition({ parts: [part] }, event, true);
-                change({ ...draft, references: [...draft.references, reference] });
-              }}
+              onClick={(event) => citeUrl(event, '')}
             >
               {m.correction_cite_url({}, o)}
             </Button>
@@ -1523,6 +1528,9 @@ export function StatementFields({
           >
             {m.correction_add_reference({}, o)}
           </Button>
+          {allowUrl && readReports && (
+            <ReportedSourceCitation locale={locale} read={readReports} references={draft.references} cite={citeUrl} />
+          )}
         </div>
       </section>
     </>
@@ -1833,6 +1841,7 @@ function StatementEditorLive({
             : undefined
         }
       >
+        {current && <EditionCorrectionIdentity reading={current.public} locale={locale} />}
         <div className="flex min-w-0 items-center justify-between gap-2">
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.correction_global({}, o)}</p>
           {subject && <CorrectionIdentityDetails subject={subject} locale={locale} />}
@@ -1883,6 +1892,9 @@ function StatementEditorLive({
                     : m.candidate_actions_unavailable({}, o)}
                 </p>
               ))}
+            {!cleared && subject && href && (
+              <ProposalOutcomeLink subject={subject} locale={locale} revision={result.revision} />
+            )}
             {sourceReturn}
             {submitted?.href && (
               <a className={buttonVariants({ variant: 'outline', className: actionClassName })} href={submitted.href}>
@@ -1890,7 +1902,6 @@ function StatementEditorLive({
               </a>
             )}
           </div>
-          {!cleared && subject && href && <SubjectChangesLink id={subject.id} title={label} locale={locale} />}
           {lifecycle && submitted && (
             <ContributionLifecycle
               address={submitted.address}
@@ -1956,6 +1967,7 @@ function StatementEditorLive({
               locale={locale}
               change={change}
               guideReturn={guideReturn}
+              readReports={transport.readReports}
               feedback={feedback}
             />
           </fieldset>

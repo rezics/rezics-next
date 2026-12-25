@@ -1,3 +1,5 @@
+import { EditionCorrectionIdentity } from './edition-correction-identity';
+import { ProposalOutcomeLink } from './proposal-outcome-link';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -194,6 +196,7 @@ export function FactReviewIdentity({ read, locale }: { read: FactsCurrent; local
         </>
       )}
       {read.public.subject.context === candidateContext && <> · {m.context_global({}, o)}</>}
+      <EditionCorrectionIdentity reading={read.public} locale={locale} />
     </p>
   );
 }
@@ -402,22 +405,33 @@ export function FactsResultBoard({
               <ul className="list-disc space-y-1 ps-5 text-sm">
                 {groups[kind].map((draft) => (
                   <li key={`${kind}:${factHolder(draft)}`} className="wrap-anywhere">
-                    {onJump && !(kind === 'editable' && draft.result) ? (
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="ui-control-sm justify-start px-0 text-start underline underline-offset-4"
-                        disabled={busy}
-                        onClick={() => onJump(draft)}
-                      >
-                        {draft.result?.ok
-                          ? m.facts_open_result({ field: draftLabel(draft, read, locale) }, o)
-                          : m.rwfactboard_open({ field: draftLabel(draft, read, locale) }, o)}
-                      </Button>
-                    ) : (
-                      pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property
-                    )}
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-5">
+                      {onJump && !(kind === 'editable' && draft.result) ? (
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          className="ui-control-sm justify-start px-0 text-start underline underline-offset-4"
+                          disabled={busy}
+                          onClick={() => onJump(draft)}
+                        >
+                          {draft.result?.ok
+                            ? m.facts_open_result({ field: draftLabel(draft, read, locale) }, o)
+                            : m.rwfactboard_open({ field: draftLabel(draft, read, locale) }, o)}
+                        </Button>
+                      ) : (
+                        <span>
+                          {pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property}
+                        </span>
+                      )}
+                      {draft.result?.ok && (
+                        <ProposalOutcomeLink
+                          subject={read.public.subject}
+                          locale={locale}
+                          revision={draft.result.revision}
+                        />
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
