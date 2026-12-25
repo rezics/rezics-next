@@ -101,7 +101,7 @@ nativeTest(
     expect(opened?.status()).toBe(200);
     await hydrate(page);
     await chooseContext(page);
-    await page.getByLabel(m.prq_source()).fill(providerReviewSource);
+    await page.getByRole('button', { name: 'Open Library', exact: true }).click();
     await page.getByRole('button', { name: m.prq_load(), exact: true }).click();
     await waitForRows(page);
 
@@ -202,7 +202,7 @@ nativeTest(
     await reviewerPage.goto(`${current.stack.web}/en/imports/review`, { waitUntil: 'domcontentloaded' });
     await hydrate(reviewerPage);
     await chooseGlobal(reviewerPage);
-    await reviewerPage.getByLabel(m.prq_source()).fill(providerReviewSource);
+    await reviewerPage.getByRole('button', { name: 'Open Library', exact: true }).click();
     await reviewerPage.getByRole('button', { name: m.prq_load(), exact: true }).click();
     await waitForRows(reviewerPage);
     await reviewerPage.getByRole('checkbox', { name: new RegExp(book.title) }).click();
@@ -231,7 +231,7 @@ nativeTest(
       await targetPage.goto(`${current.stack.web}/en/imports/review`, { waitUntil: 'domcontentloaded' });
       await hydrate(targetPage);
       await chooseGlobal(targetPage);
-      await targetPage.getByLabel(m.prq_source()).fill(providerReviewSource);
+      await targetPage.getByRole('button', { name: 'Open Library', exact: true }).click();
       await targetPage.getByLabel(m.prq_status()).click();
       await targetPage.getByRole('option', { name: m.prq_accepted(), exact: true }).click();
       await targetPage.getByRole('button', { name: m.prq_load(), exact: true }).click();
@@ -294,7 +294,9 @@ nativeTest(
     await concurrentPage.waitForURL(/\/imports\/review/);
     await concurrentPage.getByText(m.prq_return_moved(), { exact: true }).waitFor();
     await concurrentPage.getByRole('button', { name: m.search_filters() }).click();
-    expect(await concurrentPage.getByLabel(m.prq_source()).inputValue()).toBe(providerReviewSource);
+    expect(
+      await concurrentPage.getByRole('button', { name: 'Open Library', exact: true }).getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(await concurrentPage.getByLabel(m.prq_status()).textContent()).toContain(m.prq_accepted());
     await concurrentPage.getByText(m.provider_scope_selected({ label: m.prq_global() }), { exact: true }).waitFor();
     expect(await concurrentPage.locator(`a[href*="candidate=${book.candidate}"]`).count()).toBe(0);
