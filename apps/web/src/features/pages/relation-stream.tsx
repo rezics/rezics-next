@@ -253,7 +253,7 @@ function EditionList({
   return (
     <>
       {filters.controls}
-      {visible.length > 0 && <CoverList {...props} editionRows={exact} items={visible} />}
+      {visible.length > 0 && <CoverList {...props} compactRows={exact} items={visible} />}
     </>
   );
 }

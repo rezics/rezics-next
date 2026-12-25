@@ -67,7 +67,7 @@ export function LiterarySeriesPreview({
     <CoverRow
       key={membership.key}
       ratio={defaultCoverRatio}
-      label={title}
+      label={[title, address.label].filter(Boolean).join(' · ')}
       layout="container"
       navigation={{ previous: m.book_contents_previous_works({}, o), next: m.book_contents_next_works({}, o) }}
     >

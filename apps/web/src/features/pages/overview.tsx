@@ -1,3 +1,4 @@
+import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/overview';
 import { placedReviewsHref } from './subject-community-navigation';
 import { relationTargetHref } from './edition-work';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -561,7 +562,7 @@ function LinkSection(
   if (
     literary &&
     forward &&
-    props.property === 'schema:exampleOfWork' &&
+    (props.property === 'schema:exampleOfWork' || props.property === 'rezics:sideStoryOf') &&
     found.count?.relation === 'exact' &&
     found.count.value === 1 &&
     found.items.length === 1 &&
@@ -575,7 +576,7 @@ function LinkSection(
       <section
         data-slot={slot}
         aria-labelledby={id + '-title'}
-        className="flex min-w-0 max-w-full items-baseline gap-3"
+        className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-3 gap-y-0.5"
       >
         <h2
           id={id + '-title'}
@@ -741,7 +742,9 @@ type RelationEntry = { property: string; label: string; group: RelationGroup; it
  * order, which follows each property's declared key.
  */
 export function RelationGroups(props: Record<string, unknown>) {
+  const literary = useContext(ReadingDomainContext) === 'book';
   const state = useOverview(props.id);
+  const open = useRelatedBookOpen(state?.value.cacheReader);
   if (!state?.value.subject) return null;
   const { value } = state;
   const nodes = value.relationNodes.length ? value.relationNodes : [{ id: String(props.id), props }];
@@ -826,12 +829,15 @@ export function RelationGroups(props: Record<string, unknown>) {
   });
   const total = sumCounts(totalParts);
   const single = entries.length === 1 && entries[0]!.more && !failed;
+  const specificTitle = literary && entries.length === 1 && !failed && entries[0]!.label;
+  const groupTitle = specificTitle || heading;
   return (
     <OverviewSection
       id={id}
       data-slot="relation-groups"
+      onClickCapture={literary ? open : undefined}
       headingId={`${id}-title`}
-      title={heading}
+      title={groupTitle}
       titleLang={headingLanguage}
       href={single ? viewHref(value, 'relations', entries[0]!.property) : null}
       count={<OverviewSectionCount count={total} locale={value.locale} />}
@@ -841,7 +847,7 @@ export function RelationGroups(props: Record<string, unknown>) {
         const items = members.flatMap((entry) =>
           entry.items.map((item): Item => {
             const year = yearText(item.date, value.locale);
-            return { ...item, notes: [entry.label, ...item.notes, year ?? ''].filter(Boolean) };
+            return { ...item, notes: [specificTitle ? '' : entry.label, ...item.notes, year ?? ''].filter(Boolean) };
           }),
         );
         const count = sumCounts(groupParts.get(group) ?? []);
@@ -884,7 +890,11 @@ export function RelationGroups(props: Record<string, unknown>) {
             <CoverList
               items={items}
               value={value}
-              label={groups.length > 1 ? GROUP_TITLES[group](options) : heading}
+              label={groups.length > 1 ? GROUP_TITLES[group](options) : groupTitle}
+              compactRows={literary && items.length <= 3}
+              {...(literary && value.subjectType === 'schema:Book'
+                ? { itemVisit: (item: Item) => relatedBookVisit(value, item) }
+                : {})}
               preview
             />
           </div>

@@ -48,7 +48,6 @@ import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-ov
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bookFollowRoutes } from './book-follows';
-import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import {
   communityCurrentEntry,
   communityFeedRecording,
@@ -186,7 +185,8 @@ export function bookStoryEntry(id: string) {
 export const bookStorySubject = (state: BookScenario) =>
   state === 'sparse' ? bookSparse : state === 'long' ? bookLong : state === 'short' ? bookShort : book;
 
-const emptyCommunity = (id: string) => id === bookSparse.id || id === bookShort.id || isCatalogueStressSubject(id);
+// The recorded reviews, discussions and collections describe the Atlas and its long-title variant.
+const emptyCommunity = (id: string) => id !== book.id && id !== bookLong.id;
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 type BookCursor = { scope: string; node: string; offset: number };
@@ -1004,7 +1004,11 @@ export const routes: FakeRoute[] = [
         return { status: 503, code: 'overloaded' };
       }
       const sample = atlasSimilarBooks.find(({ ordinal }) => bookId(ordinal) === match?.[1]);
-      if (!sample) return;
+      if (!sample) {
+        const id = match?.[1];
+        if (!id || !isBookShowcase(id) || !emptyCommunity(id)) return;
+        return { status: 200, figure: { ...ratingsFixtures['subject-ratings-empty'].preview.figure, subjectId: id } };
+      }
       const { figure } = ratingsFixtures['book-showcase-ratings'].preview;
       return {
         status: 200,
