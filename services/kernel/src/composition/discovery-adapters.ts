@@ -382,6 +382,7 @@ function createRealmPopulationProducer(adapter: RealmDiscoveryAdapter): Discover
 
 /** Bind the delivered Commerce and Content leaves to the canonical current-reader slots. */
 export type DiscoveryOwnerCompositionInput = Readonly<{
+  readResources?: import('../resource/reader.ts').ResourceReader;
   pool: Pool;
   routeKey: Uint8Array;
   access: Access;
@@ -399,6 +400,7 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
       access: config.access,
       routeKey: config.routeKey,
       source: config.collectionSource,
+      ...(config.readResources ? { readResources: config.readResources } : {}),
       clock: config.clock,
     },
     DISCOVERY_OWNER_METADATA.collection,

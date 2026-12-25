@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { createNativeResourceReader } from '../../src/resource/native.ts';
 import { discoveryHttpPage } from '../../src/search/discovery-http.ts';
 import { readPublicCollectionDiscoverySummaries as hydrate } from '../../src/library/collection-discovery-summaries.ts';
 import { readFollowDiscovery } from '../../src/library/follow-discovery.ts';
@@ -41,7 +42,13 @@ test('public curator and bounded ordered occurrences stay separate from account-
   const collection = await f.collection({ visibility: 'public', title: 'Native selection' });
   const subjects = await Promise.all(['First', 'Second', 'Third', 'Fourth'].map((label) => f.subject(label)));
   for (const subjectId of subjects)
-    expect((await f.send('POST', `/v1/collections/${collection.id}/members`, { subjectId })).status).toBe(201);
+    expect(
+      (
+        await f.send('POST', `/v1/collections/${collection.id}/members`, {
+          target: { family: 'subject', id: subjectId },
+        })
+      ).status,
+    ).toBe(201);
   const current = await card(collection.id);
   expect(current).toMatchObject({
     membershipKind: 'curated',
@@ -52,8 +59,12 @@ test('public curator and bounded ordered occurrences stay separate from account-
     preview: { state: 'available', partial: false, truncated: true },
   });
   if (current.preview.state !== 'available') throw new Error('Expected preview');
-  expect(current.preview.members.map((member) => member.subject.id)).toEqual(subjects.slice(0, 3));
-  expect(current.preview.members.every((member) => member.subject.type === 'schema:Book')).toBe(true);
+  expect(current.preview.members.map((member) => ('subject' in member ? member.subject.id : null))).toEqual(
+    subjects.slice(0, 3),
+  );
+  expect(current.preview.members.every((member) => 'subject' in member && member.subject.type === 'schema:Book')).toBe(
+    true,
+  );
   expect(current).not.toHaveProperty('following');
   const baseAccess = f.runtime.identity.access;
   const hidden = new Set(subjects.slice(1));
@@ -73,13 +84,13 @@ test('public curator and bounded ordered occurrences stay separate from account-
   expect(await preview()).toMatchObject({
     summaries: [
       {
-        memberCount: 4,
-        preview: { state: 'available', members: [{ subject: { id: subjects[0] } }], partial: true, truncated: true },
+        memberCount: 1,
+        preview: { state: 'available', members: [{ subject: { id: subjects[0] } }], partial: true, truncated: false },
       },
     ],
   });
   hidden.add(subjects[0]!);
-  expect(await preview()).toMatchObject({ summaries: [{ memberCount: 4, preview: { state: 'withheld' } }] });
+  expect(await preview()).toMatchObject({ summaries: [{ memberCount: 0, preview: { state: 'withheld' } }] });
   const actor = await f.runtime.identity.access.authenticate(f.owner, {
     pool: f.database.pool,
     deadline: Date.now() + 30000,
@@ -143,6 +154,61 @@ test('public curator and bounded ordered occurrences stay separate from account-
       Date.now() + 30000,
     ),
   ).toMatchObject({ rows: [{ following: false, actions: { follow: false, unfollow: false } }] });
+}, 120000);
+
+test('mixed previews recheck anonymous access and withdraw both occurrences of a newly private Collection', async () => {
+  const parent = await f.collection({ visibility: 'public' });
+  const child = await f.collection({ visibility: 'public', title: 'Referenced' });
+  const resource = { family: 'collection', id: child.id } as const;
+  const subject = { family: 'subject', id: await f.subject('Still visible') };
+  for (const target of [resource, subject, resource])
+    expect((await f.send('POST', `/v1/collections/${parent.id}/members`, { target })).status).toBe(201);
+  const actor = await f.runtime.identity.access.authenticate(f.owner, {
+    pool: f.database.pool,
+    deadline: Date.now() + 30000,
+  });
+  const native = createNativeResourceReader({
+    ...dependencies(),
+    tokens: f.runtime.identity.tokenKeys,
+    clock: () => new Date(),
+  });
+  let readsUntilWithdrawal = 0;
+  const read = () =>
+    hydrate(
+      {
+        ...dependencies(),
+        async readResources(viewer, targets, deadline, mode) {
+          expect(viewer.kind).toBe('anonymous');
+          expect(mode).toBe('public');
+          expect(targets).toEqual([resource]);
+          // Withdraw after the last parent snapshot so only resource revalidation can catch it.
+          if (readsUntilWithdrawal > 0 && --readsUntilWithdrawal === 0) {
+            expect(
+              (
+                await f.send('PATCH', `/v1/collections/${child.id}`, {
+                  revision: child.revision,
+                  visibility: 'private',
+                })
+              ).status,
+            ).toBe(200);
+          }
+          return native(viewer, targets, deadline, mode);
+        },
+      },
+      [parent.id],
+      { actor, partition: partitionOf(routeOf(parent.id)!), deadline: Date.now() + 30000 },
+    );
+  const entry = { resource: { ...resource, title: 'Referenced' } };
+  expect(await read()).toMatchObject({
+    summaries: [{ memberCount: 3, preview: { members: [entry, { subject: { id: subject.id } }, entry] } }],
+  });
+  readsUntilWithdrawal = 2;
+  expect(await read()).toEqual({ state: 'unavailable', reason: 'changed' });
+  const current = await read();
+  expect(current).toMatchObject({
+    summaries: [{ memberCount: 1, preview: { members: [{ subject: { id: subject.id } }] } }],
+  });
+  expect(JSON.stringify(current)).not.toContain(child.id);
 }, 120000);
 
 test('empty, unavailable projection, retained de-identification and changed source have honest outcomes', async () => {
@@ -214,6 +280,8 @@ test('dynamic context uses only the admitted published output and never exposes 
     preview: { state: 'available', partial: false, truncated: false },
   });
   if (current.preview.state !== 'available') throw new Error('Expected published preview');
-  expect(current.preview.members.map((member) => member.subject.id)).toEqual([...subjects].sort());
+  expect(current.preview.members.map((member) => ('subject' in member ? member.subject.id : null))).toEqual(
+    [...subjects].sort(),
+  );
   for (const field of ['rule', 'filter', 'memberCount', 'orderEpoch']) expect(current).not.toHaveProperty(field);
 }, 120000);

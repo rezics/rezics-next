@@ -2839,14 +2839,18 @@ checkouts. It uses current Account disclosure and exact active handles; a retain
 never a cached label. Curated occurrences preserve `(ordinal_key, member_id)`, duplicates and `orderEpoch`;
 dynamic previews read only the already selected published generation in native Subject order. They never evaluate
 saved rules. Empty, no disclosed members, partial, truncated and unavailable have distinct representations. Public
-`memberCount` retains its native occurrence meaning. Each member retains its own Type and Types when presentation is mixed.
+`memberCount` counts anonymously readable occurrences when the entire curated list fits in the four-row probe.
+Larger lists and incomplete authority yield null. Truncation requires a fourth admitted preview member.
+Subject previews retain their Type, Types and localized label. Other targets carry only their public family, ID,
+title and optional Post thread ID. Nested Collections supply a title without recursive expansion.
 The card includes native `sourceGeneration`, independent of presentation and viewer state. Final membership and header
-signatures, repeated curator summaries and Semantic currentness protect publication against source/disclosure changes.
+signatures, repeated curator and resource summaries and Semantic currentness protect publication against source changes.
 
 Cost: for K <= 100 keys in one partition, each of two native rounds adds at most two lateral statements, each using
 full `(route, collection_id)` keys and LIMIT 4 on the existing ordered membership/output indexes. At most 4K raw keys
 are examined per round; no hidden-prefix refill occurs. Foreign fanout is <= K curator IDs in one bounded producer
-call and <= 4K deduplicated Subject IDs in batches of 100, including each producer's native currentness work. Cover
+call and <= 4K distinct member targets across Semantic and the public resource reader, batched separately
+in groups of at most 100 and checked again before disclosure. Query filters add at most one Subject and one curator. Cover
 work retains its existing bound. Each context is <= 4096 serialized UTF-8 bytes; oversized optional previews become
 unavailable. Labels are <=160 code units, Types <=32 with <=256 code units each. Thus added public context is <=409600
 bytes per native batch, before the existing aggregate transport ceiling. No Library connection spans a foreign read.

@@ -1,4 +1,6 @@
 /** Public, bounded context for a native Collection card. No saved query or personal facts. */
+import { memberTarget, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import type { ResourceReader } from '../resource/reader.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { readAccountDiscoverySummaries } from './access-port.ts';
@@ -20,7 +22,7 @@ export type {
 
 export const COLLECTION_PREVIEW_SIZE = 3;
 export const COLLECTION_PREVIEW_EXAMINED = COLLECTION_PREVIEW_SIZE + 1;
-export type DiscoveryMemberKey = Readonly<{ id: string; subjectId: string }>;
+export type DiscoveryMemberKey = Readonly<{ id: string; target: CollectionTarget }>;
 export type ContextSource = Readonly<{
   id: string;
   route: number;
@@ -64,20 +66,20 @@ export async function readDiscoveryMemberKeys(
       (row) => row.membershipKind === kind && (kind === 'curated' || row.outputGeneration),
     );
     if (!selected.length) continue;
-    const rows = await client.query<{ collectionId: string; id: string; subjectId: string }>(
+    const rows = await client.query<{ collectionId: string; id: string; targetFamily: string; targetId: string }>(
       kind === 'curated'
-        ? `SELECT requested.id::text AS "collectionId", member.id, member."subjectId"
+        ? `SELECT requested.id::text AS "collectionId", member.id, member."targetFamily", member."targetId"
            FROM unnest($1::integer[], $2::uuid[]) WITH ORDINALITY requested(route, id, position)
            CROSS JOIN LATERAL (
-             SELECT member_id::text AS id, subject_id::text AS "subjectId", ordinal_key
+             SELECT member_id::text AS id, target_family AS "targetFamily", target_id::text AS "targetId", ordinal_key
              FROM library.collection_member
              WHERE route=requested.route AND collection_id=requested.id AND deletion_id IS NULL
              ORDER BY ordinal_key, member_id LIMIT 4
            ) member ORDER BY requested.position, member.ordinal_key, member.id`
-        : `SELECT requested.id::text AS "collectionId", member.id, member."subjectId"
+        : `SELECT requested.id::text AS "collectionId", member.id, member."targetFamily", member."targetId"
            FROM unnest($1::integer[], $2::uuid[], $3::uuid[]) WITH ORDINALITY requested(route, id, generation, position)
            CROSS JOIN LATERAL (
-             SELECT subject_id::text AS id, subject_id::text AS "subjectId"
+             SELECT subject_id::text AS id, 'subject' AS "targetFamily", subject_id::text AS "targetId"
              FROM library.collection_source_output_member
              WHERE route=requested.route AND collection_id=requested.id AND generation=requested.generation
              ORDER BY subject_id LIMIT 4
@@ -94,7 +96,7 @@ export async function readDiscoveryMemberKeys(
       const members = result.get(row.collectionId);
       if (!members || members.length >= COLLECTION_PREVIEW_EXAMINED)
         throw new Error('Collection preview exceeded its native bound');
-      members.push({ id: row.id, subjectId: row.subjectId });
+      members.push({ id: row.id, target: memberTarget(row) });
     }
   }
   return result;
@@ -140,7 +142,7 @@ export async function readDiscoverySubjectMembership(
 
 /** Withhold optional context if the native foreign projection is not installed. */
 export async function prepareCollectionDiscoveryContext(
-  dependencies: Omit<SummaryReaderDependencies, 'actor'> | null,
+  dependencies: (Omit<SummaryReaderDependencies, 'actor'> & { readResources?: ResourceReader }) | null,
   sources: readonly ContextSource[],
   members: ReadonlyMap<string, readonly DiscoveryMemberKey[]>,
   languages: readonly string[] = [],
@@ -148,12 +150,14 @@ export async function prepareCollectionDiscoveryContext(
 ): Promise<
   Readonly<{
     values: ReadonlyMap<string, CollectionDiscoveryContext>;
+    disclosedCounts: ReadonlyMap<string, number>;
     queryCurator?: CollectionCurator | null;
     querySubject?: SubjectSummary | null;
     observation: string;
     current: () => Promise<boolean>;
   }>
 > {
+  const disclosedCounts = new Map<string, number>();
   const unavailable = new Map(
     sources.map((source) => [
       source.id,
@@ -169,6 +173,7 @@ export async function prepareCollectionDiscoveryContext(
   if (!dependencies)
     return {
       values: unavailable,
+      disclosedCounts,
       ...(filters.curatorAccountId ? { queryCurator: null } : {}),
       ...(filters.subjectId ? { querySubject: null } : {}),
       observation: 'unavailable',
@@ -183,9 +188,40 @@ export async function prepareCollectionDiscoveryContext(
     ]),
   ];
   const curators = await readAccountDiscoverySummaries(deps, curatorIds, { languages });
+  const targets = sources.flatMap(({ id }) => (members.get(id) ?? []).map(({ target }) => target));
+  const resourceKey = ({ family, id }: CollectionTarget) => family + '/' + id;
+  const resources = [
+    ...new Map(
+      targets.filter((target) => target.family !== 'subject').map((target) => [resourceKey(target), target]),
+    ).values(),
+  ];
+  const readPublicResources = async () => {
+    const summaries = new Map<string, ResourceSummary | null>();
+    if (!deps.readResources) return summaries;
+    for (let offset = 0; offset < resources.length; offset += 100) {
+      const batch = resources.slice(offset, offset + 100);
+      const rows = await deps.readResources(deps.actor, batch, deps.deadline, 'public');
+      for (const [i, target] of batch.entries()) {
+        const row = rows[i];
+        // Public cards never carry private Post attribution.
+        summaries.set(
+          resourceKey(target),
+          row
+            ? {
+                ...target,
+                title: row.title?.slice(0, 160) ?? null,
+                ...(row.threadId ? { threadId: row.threadId } : {}),
+              }
+            : null,
+        );
+      }
+    }
+    return summaries;
+  };
+  const publicResources = await readPublicResources();
   const subjectIds = [
     ...new Set([
-      ...[...members.values()].flatMap((rows) => rows.map((row) => row.subjectId)),
+      ...targets.filter((target) => target.family === 'subject').map((target) => target.id),
       ...(filters.subjectId ? [filters.subjectId] : []),
     ]),
   ];
@@ -202,6 +238,7 @@ export async function prepareCollectionDiscoveryContext(
     .update(
       JSON.stringify({
         curators: [...curators.entries()].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
+        resources: [...publicResources],
         subjects: observations.flatMap((value) =>
           value.components.map(({ partition, epoch, position }) => [partition, epoch, position.toString()]),
         ),
@@ -213,14 +250,18 @@ export async function prepareCollectionDiscoveryContext(
     const account = source.curatorAccountId ? curators.get(source.curatorAccountId) : null;
     const curator = disclosedCurator(account ?? null, source.curatorAccountId === null ? 'deidentified' : 'withheld');
     const raw = members.get(source.id) ?? [];
+    let disclosed = 0;
     const admitted = raw.flatMap((member): CollectionPreviewMember[] => {
-      const subject = subjects.get(member.subjectId);
-      if (
-        !subject ||
-        subject.type.length > 256 ||
-        subject.types.length > 32 ||
-        subject.types.some((type) => type.length > 256)
-      )
+      if (member.target.family !== 'subject') {
+        const resource = publicResources.get(resourceKey(member.target));
+        if (!resource) return [];
+        disclosed++;
+        return [{ id: member.id, resource }];
+      }
+      const subject = subjects.get(member.target.id);
+      if (!subject) return [];
+      disclosed++;
+      if (subject.type.length > 256 || subject.types.length > 32 || subject.types.some((type) => type.length > 256))
         return [];
       return [
         {
@@ -234,8 +275,11 @@ export async function prepareCollectionDiscoveryContext(
         },
       ];
     });
-    const preview: CollectionPreview =
-      raw.length === 0
+    const missingReader = !deps.readResources && raw.some(({ target }) => target.family !== 'subject');
+    if (!missingReader) disclosedCounts.set(source.id, disclosed);
+    const preview: CollectionPreview = missingReader
+      ? { state: 'unavailable' }
+      : raw.length === 0
         ? { state: 'empty' }
         : admitted.length === 0
           ? { state: 'withheld' }
@@ -243,7 +287,7 @@ export async function prepareCollectionDiscoveryContext(
               state: 'available',
               members: admitted.slice(0, COLLECTION_PREVIEW_SIZE),
               partial: admitted.length < raw.length,
-              truncated: raw.length > COLLECTION_PREVIEW_SIZE,
+              truncated: admitted.length > COLLECTION_PREVIEW_SIZE,
             };
     const value = { curator, preview };
     values.set(
@@ -253,6 +297,7 @@ export async function prepareCollectionDiscoveryContext(
   }
   return {
     values,
+    disclosedCounts,
     ...(filters.curatorAccountId
       ? { queryCurator: disclosedCurator(curators.get(filters.curatorAccountId) ?? null, 'withheld') }
       : {}),
@@ -262,7 +307,7 @@ export async function prepareCollectionDiscoveryContext(
       if (!isDeepStrictEqual(curators, await readAccountDiscoverySummaries(deps, curatorIds, { languages })))
         return false;
       for (const observation of observations) if (!(await observation.current())) return false;
-      return true;
+      return isDeepStrictEqual(publicResources, await readPublicResources());
     },
   };
 }

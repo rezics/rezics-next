@@ -275,7 +275,7 @@ function summaries(value: PublicCollectionDiscoveryResult, ids: readonly string[
     };
     if (card.membershipKind === 'curated') {
       if (
-        !integer(card.memberCount) ||
+        (card.memberCount !== null && !integer(card.memberCount)) ||
         !integer(card.orderEpoch) ||
         !Number.isFinite(Date.parse(card.createdAt)) ||
         !Number.isFinite(Date.parse(card.updatedAt))

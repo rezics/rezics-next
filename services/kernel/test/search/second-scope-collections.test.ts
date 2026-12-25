@@ -406,7 +406,13 @@ describe('connected native Collection reader journey', () => {
       const subjects = [];
       for (let index = 0; index < 5; index++) subjects.push(await f.subject(`Discovery member ${index}`));
       for (const subjectId of subjects)
-        expect((await f.send('POST', `/v1/collections/${collection.id}/members`, { subjectId })).status).toBe(201);
+        expect(
+          (
+            await f.send('POST', `/v1/collections/${collection.id}/members`, {
+              target: { family: 'subject', id: subjectId },
+            })
+          ).status,
+        ).toBe(201);
 
       const query = {
         presentationKind: { kind: 'mixed' } as const,
@@ -429,9 +435,12 @@ describe('connected native Collection reader journey', () => {
       });
       expect(current?.operands.recency[0]).toMatch(/^-?(0|[1-9][0-9]*)$/);
       expect(current?.operands.recency.slice(1)).toEqual([routeOf(collection.id), collection.id]);
+      expect(current?.card).toMatchObject({ memberCount: null });
       expect(current?.card.preview).toMatchObject({ state: 'available', truncated: true });
       if (current?.card.preview.state === 'available')
-        expect(current.card.preview.members.map((member) => member.subject.id)).not.toContain(subjects[4]);
+        expect(
+          current.card.preview.members.map((member) => ('subject' in member ? member.subject.id : null)),
+        ).not.toContain(subjects[4]);
 
       const micros = (
         await f.database.admin.query<{ micros: string }>(

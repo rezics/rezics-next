@@ -293,5 +293,7 @@ test('selected A supplies exact dynamic Subject membership and null recency whil
   if (result.state !== 'ready') throw new Error('Selected public A must remain current during B');
   expect(result.summaries[0]?.preview).toMatchObject({ state: 'available', truncated: true });
   if (result.summaries[0]?.preview.state === 'available')
-    expect(result.summaries[0].preview.members.map((member) => member.subject.id)).not.toContain(target);
+    expect(
+      result.summaries[0].preview.members.map((member) => ('subject' in member ? member.subject.id : null)),
+    ).not.toContain(target);
 }, 120000);
