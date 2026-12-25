@@ -69,9 +69,11 @@ export function BenefitDetails({
   benefit,
   creatorName,
   creatorHandle,
+  review = false,
 }: {
   benefit: CapturedBenefit;
   creatorName?: string | undefined;
+  review?: boolean;
   creatorHandle?: string | null | undefined;
 }) {
   if (benefit.kind !== 'mapped')
@@ -90,19 +92,23 @@ export function BenefitDetails({
       <h2 className="text-lg font-semibold tracking-tight">{heading}</h2>
       <p className="max-w-prose text-sm leading-relaxed">{post ? m.benefit_post_scope() : m.benefit_fixed_version()}</p>
       <dl className="grid min-w-0 grid-cols-[fit-content(35%)_minmax(0,1fr)] gap-x-5 gap-y-2 text-sm leading-relaxed [&>dt]:text-muted-foreground">
-        <dt>{m.benefit_acquisition_label()}</dt>
-        <dd>{m.benefit_acquisition()}</dd>
-        <dt>{m.benefit_creator()}</dt>
-        <dd>
-          {creatorName ? (
-            <PublicCredit name={creatorName} handle={creatorHandle} locale={getLocale()} />
-          ) : (
-            m.benefit_creator_unavailable()
-          )}
-        </dd>
+        {!review && (
+          <>
+            <dt>{m.benefit_acquisition_label()}</dt>
+            <dd>{m.benefit_acquisition()}</dd>
+            <dt>{m.benefit_creator()}</dt>
+            <dd>
+              {creatorName ? (
+                <PublicCredit name={creatorName} handle={creatorHandle} locale={getLocale()} />
+              ) : (
+                m.benefit_creator_unavailable()
+              )}
+            </dd>
+          </>
+        )}
         {!post && (
           <>
-            <dt>{m.benefit_licence()}</dt>
+            <dt>{review ? m.content_edition_licence() : m.benefit_licence()}</dt>
             <dd>{terms.source.licence}</dd>
           </>
         )}

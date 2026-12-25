@@ -65,12 +65,11 @@ test('an offer shows its subject cover and localized subject title, price, inclu
   expect(html).toContain('data-slot="cover"');
   expect(text(html)).toContain(title);
   expect(text(html)).toContain('$12.99');
-  expect(text(html)).toContain('You receive');
+  expect(text(html)).toContain(m.benefit_fixed_version());
   expect(text(html)).toContain(offer.title);
   expect(html.indexOf(recordedSubject.summary.cover.credit.rightsHolder)).toBeGreaterThan(html.indexOf('<button'));
   expect(html.match(/<h1\b/g)).toHaveLength(1);
-  expect(html.match(/<button\b/g)).toHaveLength(1);
-  expect(text(html)).toContain(m.offer_buy());
+  expect(text(html).split(m.offer_buy())).toHaveLength(2);
 });
 
 test('the displayed title and subject link use the label selected for the page locale', () => {

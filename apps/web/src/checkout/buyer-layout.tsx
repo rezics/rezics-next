@@ -11,7 +11,7 @@ export function BuyerLink({ href, back, children }: { href: string; back?: boole
       href={href}
       className={buttonVariants({
         variant: 'link',
-        className: 'ui-control justify-start gap-2 px-0! text-start',
+        className: 'ui-control max-w-full justify-start gap-2 px-0! text-start whitespace-normal',
       })}
     >
       {back && <ArrowLeft aria-hidden="true" />}

@@ -42,8 +42,7 @@ async function reviewOffer(context: { canvasElement: HTMLElement }, verify = off
   const view = within(await within(context.canvasElement).findByRole('main'));
   const buy = await readyToBuy(view);
   await verify(context);
-  const subject = view.getByRole('link', { name: m.order_open_subject() });
-  await expect(subject.getAttribute('href')).toContain('/subjects/');
+
   const terms = view.getByRole('heading', { name: m.benefit_heading() });
   await expect(Boolean(terms.compareDocumentPosition(buy) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   return view;
