@@ -6,8 +6,8 @@ import {
 } from '@rezics/document/benchmarks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRankingPages } from './ranking-pages';
-import { useId } from 'react';
+import { pageBand, pageBody, useRankingPages } from './ranking-pages';
+import { useId, useRef, useLayoutEffect } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useSubjectLabels } from '../subject/public-labels';
 import { conditions, Identity, originName, Summary } from './evidence';
@@ -44,8 +44,8 @@ export function filterLabel({ source, cost, time, efficient }: Filters) {
 
 export type RankingOrder = 'score' | 'durationMs' | 'costUsd' | 'tokensPerSecond' | 'tasks';
 type Props = {
-  page: number;
-  setPage: (page: number) => void;
+  anchor: string | undefined;
+  locate: (key: string | undefined) => void;
   sort: RankingOrder;
   order: (sort: RankingOrder) => void;
   detail: BenchmarkDetail;
@@ -65,8 +65,8 @@ export function Rankings({
   selected,
   select,
   inspect,
-  page,
-  setPage,
+  anchor,
+  locate,
   sort,
   order,
 }: Props) {
@@ -82,18 +82,35 @@ export function Rankings({
     if (x === null || y === null) return Number(x === null) - Number(y === null);
     return ascending ? x - y : y - x;
   });
-  const { offset, visible: rankings, status, controls } = useRankingPages(sorted, page, setPage);
-  const outside = selected.flatMap((key, i) => {
-    if (rankings.some((item) => cohortKey(item) === key)) return [];
-    const item = filtered.find((item) => cohortKey(item) === key);
-    return item ? [{ item, side: i === 0 ? 'A' : 'B' }] : [];
+  const {
+    start,
+    offset,
+    visible: rankings,
+    status,
+    controls,
+  } = useRankingPages(sorted, anchor, locate, m.benchmark_rankings());
+  const choices = selected.flatMap((key, i) => {
+    const index = sorted.findIndex((item) => cohortKey(item) === key);
+    const item = sorted[index];
+    return item ? [{ item, index, key, side: i === 0 ? 'A' : 'B' }] : [];
   });
   const labels = useSubjectLabels([
-    ...new Set([...rankings, ...outside.map(({ item }) => item)].map((item) => item.releaseId)),
+    ...new Set([...rankings, ...choices.map(({ item }) => item)].map((item) => item.releaseId)),
   ]);
+  const list = useRef<HTMLOListElement>(null);
+  const jump = useRef<number | null>(null);
+  function focusRow(index: number) {
+    const target = list.current?.children[index - offset]?.querySelector('button');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }
+  useLayoutEffect(() => {
+    if (jump.current === null) return;
+    focusRow(jump.current);
+    jump.current = null;
+  }, [offset]);
   const prefix = useId();
   const apply = (update: Partial<Filters>) => {
-    setPage(0);
     change({ ...filters, ...update });
   };
   const active = !!(source || cost || time || efficient);
@@ -109,7 +126,7 @@ export function Rankings({
               value={sort}
               onChange={(e) => {
                 order(e.currentTarget.value as typeof sort);
-                setPage(0);
+                locate(anchor && selected.includes(anchor) ? anchor : selected[0]);
               }}
               options={{
                 score,
@@ -191,112 +208,133 @@ export function Rankings({
           {efficient && <p className={help}>{m.benchmark_value_help()}</p>}
         </>
       )}
-      {selected.length > 0 && (
-        <Button className="justify-self-end" variant="outline" size="sm" onClick={() => select([])}>
-          {m.collection_workbench_clear_selection()}
-        </Button>
-      )}
-      {status(
-        outside.map(({ item, side }) => (
-          <p key={side} className="text-sm">
-            <strong>
-              {side} · {labels.get(item.releaseId) ?? item.releaseId}
-            </strong>{' '}
-            · <bdi>{item.provider}</bdi> · {originName(item.origin)} · {conditions(item)}
-          </p>
-        )),
-      )}
-      {selected.length === 1 && filtered.length > 1 && (
-        <p role="status" className={help}>
-          {m.benchmark_pick_pair()}
-        </p>
-      )}
-      {!rankings.length ? (
-        <p>{m.benchmark_empty()}</p>
-      ) : (
-        <ol start={offset + 1} className="divide-y border-y tabular-nums">
-          {rankings.map((item, i) => {
-            const description = prefix + i;
-            const key = cohortKey(item);
-            const side = selected.indexOf(key);
-            const paired = selected.length === 1 && side === -1;
-            return (
-              <li
-                key={key}
-                className={
-                  'grid min-w-0 gap-x-3 gap-y-2 py-3 grid-cols-[minmax(0,1fr)_minmax(0,0.52fr)] @3xl:items-center ' +
-                  (arena ? '@3xl:grid-cols-[1.4fr_1fr_1fr] ' : '@3xl:grid-cols-[1.4fr_1fr_1fr_auto] ') +
-                  (side >= 0 ? 'bg-muted/55' : '')
+      <div ref={start} className={pageBody + ' gap-2'}>
+        <div className={row + ' justify-between empty:hidden ' + (status ? pageBand : '')}>
+          {status}
+          {selected.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => select([])}>
+              {m.collection_workbench_clear_selection()}
+            </Button>
+          )}
+        </div>
+        {sorted.length > rankings.length &&
+          choices.map(({ item, side, index, key }) => (
+            <button
+              key={key}
+              type="button"
+              className="ui-touch-target min-w-0 text-left text-sm hover:underline underline-offset-4"
+              onClick={() => {
+                if (index >= offset && index < offset + rankings.length) focusRow(index);
+                else {
+                  jump.current = index;
+                  locate(key);
                 }
-              >
-                <div className="min-w-0" id={description}>
-                  <Identity model={item} labels={labels} />
-                </div>
-                <div className="grid content-start gap-1 min-w-0 text-right @3xl:text-left [&>span]:justify-end @3xl:[&>span]:justify-start">
-                  <div className={row + ' gap-x-2 justify-end @3xl:justify-start'}>
-                    <span className={help}>{score}</span>
-                    <strong className="text-xl">{number(item.score, 6)}</strong>
-                    {detail.mode !== 'reported' && item.score !== null && item.tasks === detail.taskCount && (
-                      <meter
-                        min={0}
-                        max={1}
-                        value={item.score}
-                        className="hidden @3xl:block h-2 w-16"
-                        aria-label={score}
-                      />
-                    )}
+              }}
+            >
+              <strong className="underline">
+                {side} · #{index + 1} · {labels.get(item.releaseId) ?? item.releaseId}
+              </strong>
+              {' · '}
+              <bdi>{item.provider}</bdi> · {originName(item.origin)} · {conditions(item)}
+            </button>
+          ))}
+        {selected.length === 1 && filtered.length > 1 && (
+          <p role="status" className={help}>
+            {m.benchmark_pick_pair()}
+          </p>
+        )}
+        {!rankings.length ? (
+          <p>{m.benchmark_empty()}</p>
+        ) : (
+          <ol
+            ref={list}
+            start={offset + 1}
+            className={'divide-y border-b tabular-nums ' + (status && !selected.length ? '-mt-2' : 'border-t')}
+          >
+            {rankings.map((item, i) => {
+              const description = prefix + i;
+              const key = cohortKey(item);
+              const side = selected.indexOf(key);
+              const paired = selected.length === 1 && side === -1;
+              return (
+                <li
+                  key={key}
+                  data-ranking-key={key}
+                  className={
+                    'grid min-w-0 focus-within:bg-muted/55 gap-x-3 gap-y-2 py-3 grid-cols-[minmax(0,1fr)_minmax(0,0.52fr)] @3xl:items-center ' +
+                    (arena ? '@3xl:grid-cols-[1.4fr_1fr_1fr] ' : '@3xl:grid-cols-[1.4fr_1fr_1fr_auto] ') +
+                    (side >= 0 ? 'bg-muted/55' : '')
+                  }
+                >
+                  <div className="min-w-0" id={description}>
+                    <Identity model={item} labels={labels} position={offset + i + 1} />
                   </div>
-                  <Summary item={item} total={detail.taskCount} />
-                </div>
-                <dl className="col-span-full grid grid-cols-3 gap-x-3 gap-y-1 text-sm @3xl:col-auto @3xl:grid-cols-1">
-                  {[
-                    [m.benchmark_cost(), number(item.costUsd, 8), 'costUsd'],
-                    [m.benchmark_duration(), number(item.durationMs, 1), 'durationMs'],
-                    [m.benchmark_speed(), number(item.tokensPerSecond, 1), 'tokensPerSecond'],
-                  ].map(([term, value, metric]) => (
-                    <div key={term} className="flex flex-wrap flex-col @3xl:flex-row @3xl:justify-between gap-x-2">
-                      <dt className="text-muted-foreground">{term}</dt>
-                      <dd className={sort === metric ? 'font-semibold' : undefined}>{value}</dd>
+                  <div className="grid content-start gap-1 min-w-0 text-right @3xl:text-left [&>span]:justify-end @3xl:[&>span]:justify-start">
+                    <div className={row + ' gap-x-2 justify-end @3xl:justify-start'}>
+                      <span className={help}>{score}</span>
+                      <strong className="text-xl">{number(item.score, 6)}</strong>
+                      {detail.mode !== 'reported' && item.score !== null && item.tasks === detail.taskCount && (
+                        <meter
+                          min={0}
+                          max={1}
+                          value={item.score}
+                          className="hidden @3xl:block h-2 w-16"
+                          aria-label={score}
+                        />
+                      )}
                     </div>
-                  ))}
-                </dl>
-                {!arena && (
-                  <div className="col-span-full flex flex-wrap items-center gap-2 @3xl:col-auto @3xl:grid @3xl:gap-1">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="ui-control-sm"
-                      aria-describedby={description}
-                      onClick={(e) => inspect([key], e.currentTarget)}
-                    >
-                      {m.authored_evidence()}
-                    </Button>
-                    {filtered.length > 1 && (
+                    <Summary item={item} total={detail.taskCount} />
+                  </div>
+                  <dl className="col-span-full grid grid-cols-3 gap-x-3 gap-y-1 text-sm @3xl:col-auto @3xl:grid-cols-1">
+                    {[
+                      [m.benchmark_cost(), number(item.costUsd, 8), 'costUsd'],
+                      [m.benchmark_duration(), number(item.durationMs, 1), 'durationMs'],
+                      [m.benchmark_speed(), number(item.tokensPerSecond, 1), 'tokensPerSecond'],
+                    ].map(([term, value, metric]) => (
+                      <div key={term} className="flex flex-wrap flex-col @3xl:flex-row @3xl:justify-between gap-x-2">
+                        <dt className="text-muted-foreground">{term}</dt>
+                        <dd className={sort === metric ? 'font-semibold' : undefined}>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {!arena && (
+                    <div className="col-span-full flex flex-wrap items-center gap-2 @3xl:col-auto @3xl:grid @3xl:gap-1">
                       <Button
                         size="sm"
-                        variant={side >= 0 ? 'default' : 'ghost'}
+                        variant="outline"
                         className="ui-control-sm"
                         aria-describedby={description}
-                        aria-pressed={side >= 0}
-                        onClick={(e) => {
-                          if (paired) inspect([...selected, key], e.currentTarget);
-                          else select(side >= 0 ? selected.filter((k) => k !== key) : [key]);
-                        }}
+                        onClick={(e) => inspect([key], e.currentTarget)}
                       >
-                        {side >= 0
-                          ? (side ? 'B' : 'A') + ' · ' + m.condition_remove()
-                          : paired
-                            ? m.board_compare_with()
-                            : m.board_compare_action()}
+                        {m.authored_evidence()}
                       </Button>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+                      {filtered.length > 1 && (
+                        <Button
+                          size="sm"
+                          variant={side >= 0 ? 'default' : 'ghost'}
+                          className="ui-control-sm"
+                          aria-describedby={description}
+                          aria-pressed={side >= 0}
+                          onClick={(e) => {
+                            if (paired) inspect([...selected, key], e.currentTarget);
+                            else select(side >= 0 ? selected.filter((k) => k !== key) : [key]);
+                          }}
+                        >
+                          {side >= 0
+                            ? (side ? 'B' : 'A') + ' · ' + m.condition_remove()
+                            : paired
+                              ? m.board_compare_with()
+                              : m.board_compare_action()}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
       {controls}
     </section>
   );

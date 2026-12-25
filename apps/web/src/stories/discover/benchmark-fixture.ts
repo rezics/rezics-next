@@ -121,7 +121,7 @@ async function fixture(query: URLSearchParams, extended: boolean, limits: boolea
       const task = i % tasks.length;
       runs.push({
         ...model,
-        id: id(100 * (items.indexOf(item) + 1) - runs.length),
+        id: id(1000 * (items.indexOf(item) + 1) - runs.length),
         createdAt: new Date(Date.UTC(2026, 5, 10, 17, 55 - runs.length)).toISOString(),
         owned: false,
         task,
@@ -137,9 +137,13 @@ async function fixture(query: URLSearchParams, extended: boolean, limits: boolea
   add('Cloud Nine', kestrel, 'platform', 0, 12, version === timetable ? 3 : 0, 0.001);
   add('Harbour', id(11), 'external', 0, 3, 2);
   if (extended) {
-    for (let i = 1; i <= 10; i++) {
-      add('Platform East', kestrel, 'platform', i / 10, 3, 1, 0.003);
-    }
+    const providers = ['Platform East', 'Harbour', 'Northstar', 'Cloud West', 'Relay', 'Station Lab'];
+    providers.forEach((provider, index) => {
+      for (let i = 1; i <= 12; i++) {
+        const missed = (i + index + (version === timetable ? 1 : 0)) % 4;
+        add(provider, index % 2 ? id(11) : kestrel, 'platform', i / 10, 3, missed, (7 - index + (i % 3)) / 1000);
+      }
+    });
   }
   const release = query.get('releaseId');
   const cursor = query.get('cursor');
