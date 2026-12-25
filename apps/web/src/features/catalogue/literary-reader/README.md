@@ -15,10 +15,12 @@ no shelf handoff; no work mapping replaces the selected Edition or Series identi
 Overview keeps the composition-owned cover, title, synopsis, available rating/review entry and essential facts.
 Overview, Contents, Categories and Relations switch in place. The secondary menu offers Reviews, Editions and the
 type-filtered shelf. Direct Contents and Relations visits keep a compact linked identity and omit the tab bar.
-The series overview leads to each disclosed work through a linked title beside its cover and exact supplied
-position. Short lists fit in place. A long list scrolls within the current inverse membership window. Its
-heading opens Contents. In Contents the title toggles chapters and the linked cover opens the book. Preserve
-nonnumeric positions and never infer order from the title or list index.
+The series overview uses the shared cover preview. Each cover, title and supplied position lead to the same
+work. The heading opens Contents. The compact frame owns the list choices it supplies. It omits confirmed
+empty alternatives and retains the selected list. Other choices remain reachable from the reader.
+In Contents, the title and cover open the book. A separate Chapters button expands a volume in place.
+Preserve nonnumeric positions and never infer order from the title or list index. The first reader preference
+response keeps the open branch. A change of session or work resets the contents.
 
 A work opened from the overview carries the series address and a focus key made from the membership node,
 assertion and work identity. The work and its Editions page offer Back to the series. Reacquire the current

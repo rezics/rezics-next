@@ -648,8 +648,8 @@ The linked review post supplies its licence. The review preview and full list us
 
 Contents shows published volumes and hosted Web catalogues for literary series. Manga uses volumes (collected
 books) and chapters (serialized installments, 話 in Japanese). A plain Book can browse its native parts and
-hosted Web publication. Each volume title and chevron form one disclosure. The cover on the right
-links separately to its book. An admitted membership supplies the book identity, cover and position.
+hosted Web publication. The shared cover and linked title open the exact volume. A separate Chapters
+button opens its table of contents in place. An admitted membership supplies the book identity, cover and position.
 Use the shared cover fallback if no image is available. Do not infer membership from a title or number.
 
 Hosted Contents opens a sole publication directly and offers a choice when several are available.

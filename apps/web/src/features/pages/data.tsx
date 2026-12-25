@@ -599,9 +599,10 @@ function subjectHeader(
       <SubjectDetailLead
         family="book"
         compactCover={
-          options.bookLead.edition &&
-          !Object.values(subject.descriptions).some(Boolean) &&
-          !subject.statements['schema:abstract']?.length
+          subject.type === 'schema:BookSeries' ||
+          (options.bookLead.edition &&
+            !Object.values(subject.descriptions).some(Boolean) &&
+            !subject.statements['schema:abstract']?.length)
         }
         menu={options.bookLead.menu}
         identity={

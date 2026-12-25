@@ -495,8 +495,13 @@ export function SubjectViewPage({
     }
   }
   visit(page.page.document.content);
+  const type = page.detailIdentity?.subject.type;
+  const bookContents =
+    page.view === 'contents' &&
+    type !== undefined &&
+    (literaryReaderType(type, page.detailIdentity?.summary?.types) || isMangaReaderType(type));
   const credits = page.view === 'credits';
-  const windows = credits ? profileRelationWindows(page.page, { includeAliases: true }) : [];
+  const windows = credits || bookContents ? profileRelationWindows(page.page, { includeAliases: true }) : [];
   const emptyRoles = new Set(
     windows
       .filter(
@@ -511,19 +516,19 @@ export function SubjectViewPage({
       .map((window) => window.node),
   );
   const directory =
-    credits && page.page.streams
-      ? { ...page.page.streams, entries: page.page.streams.entries.filter((entry) => !emptyRoles.has(entry.node)) }
+    (credits || bookContents) && page.page.streams
+      ? {
+          ...page.page.streams,
+          entries: page.page.streams.entries.filter(
+            (entry) => !emptyRoles.has(entry.node) || (bookContents && entry.node === page.page.streams?.selected),
+          ),
+        }
       : page.page.streams;
   const visibleStreams = page.page.streams?.selected
     ? streams.filter(({ props }) => props.id === page.page.streams?.selected)
     : streams;
-  const type = page.detailIdentity?.subject.type;
   const gameContents =
     page.view === 'contents' && type !== undefined && gameReaderEntry(type, page.detailIdentity?.summary?.types);
-  const bookContents =
-    page.view === 'contents' &&
-    type !== undefined &&
-    (literaryReaderType(type, page.detailIdentity?.summary?.types) || isMangaReaderType(type));
   const catalogue = page.page.catalogue;
   // Without a released vocabulary the ordinary list still owns its rows and heading.
   const generalEditions =
@@ -565,9 +570,10 @@ export function SubjectViewPage({
     directory &&
     directory.entries.length > 1;
   return (
-    <div className={cn('flex w-full min-w-0 flex-col', page.view === 'reviews' ? 'gap-4' : 'gap-8')}>
+    <div className={cn('flex w-full min-w-0 flex-col', page.view === 'reviews' || bookContents ? 'gap-4' : 'gap-8')}>
       {frame}
       {!catalogueDetail &&
+        !bookContents &&
         !credits &&
         (personRoles ? (
           <NativeDisclosure
@@ -589,6 +595,7 @@ export function SubjectViewPage({
         ) : (
           <ViewHeadingActions label={label} actions={actions} />
         ))}
+      {bookContents && streamDirectory}
       {catalogueDetail ? (
         <SubjectCatalogueDetail
           page={page.page}

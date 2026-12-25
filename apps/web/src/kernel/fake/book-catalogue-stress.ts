@@ -14,7 +14,7 @@ import {
   novelCatalogueStress,
   type CatalogueStressSeries,
 } from '../fixtures/book-catalogue-stress';
-import { isBookShowcase } from '../fixtures/book-showcase';
+import { bookSeries, bookSummary, isBookShowcase, seriesVolumes } from '../fixtures/book-showcase';
 import { classicBook, classicFixtureId, classicSummary, isClassicBookSubject } from '../fixtures/classic-books';
 import redChamberContents from '../../../../../fixtures/literature/red-chamber-contents.json';
 import accounts from '../recorded/accounts.json';
@@ -29,10 +29,60 @@ const chamber = {
   volumeCount: 1,
   chaptersPerVolume: redChamberContents.chapters.length,
 } as const;
+// The series and its individual works publish the same chapters at different addresses.
+const tide = {
+  ...bookSeries,
+  kind: 'tide',
+  volumeCount: seriesVolumes.length,
+  chaptersPerVolume: 2,
+} as const;
+const tideChapters = [
+  [
+    'The borrowed morning',
+    'At first light the mapmaker found a day tucked into the crease of her chart. It was a Tuesday. She remembered lending it to her father before his last voyage.',
+  ],
+  [
+    'A street at low tide',
+    'Eda waited until the water slipped off the cobbles. The name on the street sign was hers, in a handwriting she knew from the backs of old photographs.',
+  ],
+  [
+    'The windfall',
+    'Every autumn a pear fell for each ship due home. By noon the ground was gold, but the horizon was still empty.',
+  ],
+  [
+    'A berth among the branches',
+    'A mast broke through the apple blossom. The gardener stood on the ladder and took the line, just as her mother had shown her.',
+  ],
+  [
+    'Postmark in salt',
+    'All the letters came back white. Holding the paper over a kettle, the postman watched an address bloom in blue ink.',
+  ],
+  [
+    'The lantern boat',
+    'The last post went out by lantern boat. Eda handed over a single envelope, still warm from the steam.',
+  ],
+  [
+    'The missing crossing',
+    'March had thirty days in the ferry ledger. On the last page a single passenger had paid for a crossing in both directions.',
+  ],
+  [
+    'A year on the water',
+    'On the first day of the new year the ferryman set down his oars. Along the quay the families had gathered, each carrying a map of a different town.',
+  ],
+] as const;
+let tideVisit: object | undefined;
+export function prepareTideArchive() {
+  const visit = {};
+  tideVisit = visit;
+  return () => {
+    if (visit === tideVisit) tideVisit = undefined;
+  };
+}
+
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 
 type Catalogue = {
-  series: CatalogueStressSeries | typeof chamber;
+  series: CatalogueStressSeries | typeof chamber | typeof tide;
   volume: number | null;
   subject: string;
   revision: HostedRevision;
@@ -49,10 +99,15 @@ function range(start: number, length: number) {
   return Array.from({ length }, (_, index) => start + index);
 }
 
-const catalogues = [...catalogueStressSeries, chamber].flatMap((series, seriesIndex) =>
+const catalogues = [...catalogueStressSeries, chamber, tide].flatMap((series, seriesIndex) =>
   range(0, series.kind === 'classic' ? 1 : series.volumeCount + 1).map((volume): Catalogue => {
     const index = seriesIndex * 30 + volume;
-    const subject = volume && series.kind !== 'classic' ? catalogueStressVolumeSubject(series, volume) : series;
+    const subject =
+      !volume || series.kind === 'classic'
+        ? series
+        : series.kind === 'tide'
+          ? { id: seriesVolumes[volume - 1]!.id, label: seriesVolumes[volume - 1]!.labels.en! }
+          : catalogueStressVolumeSubject(series, volume);
     return {
       subject: subject.id,
       series,
@@ -107,14 +162,15 @@ function placementsFor(catalogue: Catalogue) {
   const chapters: ChapterPlacement[] = [];
 
   for (const volume of volumes) {
-    const volumeId = catalogue.volume === null && series.kind === 'novel' ? placementId(volume) : null;
+    const volumeId =
+      catalogue.volume === null && (series.kind === 'novel' || series.kind === 'tide') ? placementId(volume) : null;
     if (volumeId)
       placements.push({
         kind: 'part',
         id: volumeId,
         parent: null,
         ordinal: volume - 1,
-        title: catalogueStressVolume(volume),
+        title: series.kind === 'tide' ? seriesVolumes[volume - 1]!.labels.en! : catalogueStressVolume(volume),
       });
 
     const sections = series.kind === 'novel' ? [24, series.chaptersPerVolume - 24] : [series.chaptersPerVolume];
@@ -133,7 +189,7 @@ function placementsFor(catalogue: Catalogue) {
         const placement: ChapterPlacement = {
           kind: 'chapter',
           id: placementId(200 + chapter),
-          parent: partId,
+          parent: partId ?? volumeId,
           ordinal: partId || catalogue.volume ? index : chapter - 1,
           chapter,
         };
@@ -188,7 +244,7 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
   const existing = generatedChapters.get(key);
   if (existing) return existing;
   const create = async (): Promise<ChapterBody> => {
-    const offset = { novel: 0, manga: 2_000, classic: 4_000 }[series.kind];
+    const offset = { novel: 0, manga: 2_000, classic: 4_000, tide: 6_000 }[series.kind];
     if (series.kind === 'novel') {
       const paragraphs = registerChapters[(number - 1) % registerChapters.length]!;
       const { exact, exactDocument } = await createIllustrativeBookBody(
@@ -204,7 +260,9 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
     const text =
       series.kind === 'classic'
         ? `Reading sample for chapter ${number}. In the courtyard, a breeze turned the pages of an open book. A petal settled between the leaves and kept the reader’s place.`
-        : tramExcerpts[(number - 1) % tramExcerpts.length]!;
+        : series.kind === 'tide'
+          ? tideChapters[number - 1]![1]
+          : tramExcerpts[(number - 1) % tramExcerpts.length]!;
     const canonical = serializeDocument({
       version: documentVersion,
       profile: 'text',
@@ -255,7 +313,9 @@ async function occurrence(catalogue: Catalogue, placement: Placement, request: R
             ? 'Chapter 2'
             : catalogue.series.kind === 'classic'
               ? classicSummary(classicFixtureId(chamberId, 600 + placement.chapter - 1), language(request)).label.value
-              : catalogueStressChapterTitle(catalogue.series, placement.chapter),
+              : catalogue.series.kind === 'tide'
+                ? tideChapters[placement.chapter - 1]![0]
+                : catalogueStressChapterTitle(catalogue.series, placement.chapter),
         target: (await chapterBody(catalogue.series, placement.chapter)).target,
         availability: 'available',
       };
@@ -276,6 +336,8 @@ function publication(catalogue: Catalogue) {
 }
 
 function revisionFor(catalogue: Catalogue, request: Request) {
+  if (catalogue.series.kind === 'tide')
+    return { ...catalogue.revision, title: bookSummary(catalogue.subject, language(request)).label.value };
   return catalogue.series.kind === 'classic'
     ? { ...catalogue.revision, title: classicSummary(chamberId, language(request)).label.value }
     : catalogue.revision;
@@ -294,9 +356,10 @@ const discovery: NonNullable<FakeRoute['story']> = async ({ match, request }) =>
   }
   if (!subjectId || (!isBookShowcase(subjectId) && !isClassicBookSubject(subjectId))) return;
   const catalogue = catalogueBySubject.get(subjectId);
-  const items: HostedDiscoveryPage['items'] = catalogue
-    ? [{ ...revisionFor(catalogue, request), kind: 'publication', threadId: catalogue.threadId }]
-    : [];
+  const items: HostedDiscoveryPage['items'] =
+    catalogue && (catalogue.series.kind !== 'tide' || tideVisit)
+      ? [{ ...revisionFor(catalogue, request), kind: 'publication', threadId: catalogue.threadId }]
+      : [];
   return { status: 200, subjectId, items, nextCursor: null };
 };
 
