@@ -61,7 +61,13 @@ import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 const showcasePlan = createShowcaseSubjectPlan(animeRelease, animeDigest);
-type AnimeFailure = 'failure' | 'failed-episodes' | 'failed-counts' | 'failed-own-reaction' | 'failed-listings';
+type AnimeFailure =
+  | 'episode-page-recovery'
+  | 'failure'
+  | 'failed-episodes'
+  | 'failed-counts'
+  | 'failed-own-reaction'
+  | 'failed-listings';
 export type AnimeScenario =
   | 'rich'
   | 'realm-fallback'
@@ -699,8 +705,20 @@ export const routes: FakeRoute[] = [
       if (seriesMembership && failOnce('failed-episodes')) {
         return { status: 503, code: 'dependency_unavailable' };
       }
+      const cursor = query.get('cursor') ?? undefined;
+      // A failed continuation can recover to a sparse result with a later visible episode.
+      if (
+        inverse &&
+        property === 'schema:isPartOf' &&
+        id === animeSeasons[0]!.id &&
+        scenario === 'episode-page-recovery' &&
+        cursor === 'anime:schema:isPartOf:20'
+      ) {
+        if (failOnce('episode-page-recovery')) return { status: 503, code: 'dependency_unavailable' };
+        return { status: 200, links: [], next: 'anime:schema:isPartOf:21', freshness };
+      }
       const rows = animeRelationRows(id, property, inverse, query.get('language') ?? language(request));
-      const page = windowOf(rows, Number(query.get('limit') ?? 12), property, query.get('cursor') ?? undefined);
+      const page = windowOf(rows, Number(query.get('limit') ?? 12), property, cursor);
       const withheld = seriesMembership && scenario === 'withheld-episodes';
       return {
         status: 200,

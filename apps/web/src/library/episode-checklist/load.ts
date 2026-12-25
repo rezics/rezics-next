@@ -11,6 +11,7 @@ import {
   preserveInspectOrder,
   projectRow,
   type ChecklistRow,
+  type EpisodePageRequest,
   type ChecklistViewerBinding,
   type ChecklistVisit,
 } from './contract';
@@ -75,6 +76,7 @@ export async function loadEpisodeChecklist(
   env: Partial<SessionEnv>,
   binding: ChecklistViewerBinding | null,
   release: Pick<Release, 'types' | 'properties'> | Promise<Pick<Release, 'types' | 'properties'>>,
+  page: EpisodePageRequest = {},
 ): Promise<EpisodeLoad> {
   const calls: string[] = [];
   const observed = observeChecklistWork(client, (name) => calls.push(name));
@@ -95,10 +97,34 @@ export async function loadEpisodeChecklist(
       binding.subjectId,
       binding.locale,
       'inverse:schema:isPartOf',
+      page.cursor,
+      page.session,
     );
+    if (!parts.ok) {
+      const denied = parts.reason === 'denied' || parts.clearPrivate;
+      const stale = (page.cursor || page.session) && (parts.reason === 'stale' || parts.reason === 'invalid');
+      return {
+        state: denied ? 'denied' : 'unavailable',
+        work: finishChecklistWork(calls, [], null, 0, 0),
+        visit: unavailableVisit(binding, EPISODE_MEMBERSHIP_SEAM, denied ? 'denied' : stale ? 'stale' : 'unavailable'),
+      };
+    }
+    const session = parts.session ?? page.session;
+    if (
+      (parts.next !== null &&
+        (typeof parts.next !== 'string' || !parts.next || parts.next.length > 8192 || parts.next === page.cursor)) ||
+      (session && session.length > 16384)
+    ) {
+      return {
+        state: 'unavailable',
+        work: finishChecklistWork(calls, [], null, 0, 0),
+        visit: unavailableVisit(binding, EPISODE_MEMBERSHIP_SEAM, page.cursor ? 'stale' : 'unavailable'),
+      };
+    }
+    const catalogue = { next: parts.next, ...(session ? { session } : {}) };
     const membership = projectMembership(parts, definitions);
     if (membership.state !== 'admitted') {
-      const work = finishChecklistWork(calls, [], { membership: membership.state }, 0, 0);
+      const work = finishChecklistWork(calls, [], { membership: membership.state, catalogue }, 0, 0);
       return {
         state: 'ready',
         work,
@@ -107,17 +133,18 @@ export async function loadEpisodeChecklist(
           ...readyVisit(binding, [], { membership: 'unavailable' }),
           kind: 'ready',
           membership: 'unavailable',
+          catalogue,
         },
       };
     }
     const ids = membership.candidates.map((candidate) => candidate.id).slice(0, EPISODE_INSPECT_CAP);
     if (!ids.length) {
-      const work = finishChecklistWork(calls, [], { membership: 'empty' }, 0, 0);
+      const work = finishChecklistWork(calls, [], { membership: 'empty', catalogue }, 0, 0);
       return {
         state: 'ready',
         work,
         membership,
-        visit: readyVisit(binding, [], { membership: 'empty' }),
+        visit: { ...readyVisit(binding, [], { membership: 'empty' }), catalogue },
       };
     }
     const inspected = await inspectEpisodes(observed, binding.sessionId, authorization, { ids });
@@ -132,6 +159,7 @@ export async function loadEpisodeChecklist(
     }
     const rows = labelledRows(preserveInspectOrder(ids, inspected.view.episodes), membership.candidates);
     const retained = {
+      catalogue,
       revision: inspected.view.revision,
       ids,
       rows: rows.map((row) => ({
@@ -146,11 +174,13 @@ export async function loadEpisodeChecklist(
       state: 'ready',
       work,
       membership,
-      visit: readyVisit(binding, rows, {
-        membership: 'admitted',
-        inspectRevision: inspected.view.revision,
-        completeness: 'unavailable',
-      }),
+      visit: {
+        ...readyVisit(binding, rows, {
+          membership: 'admitted',
+          inspectRevision: inspected.view.revision,
+        }),
+        catalogue,
+      },
     };
   } catch (error) {
     if (isPlatformClosedError(error)) {

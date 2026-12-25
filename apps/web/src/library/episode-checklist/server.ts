@@ -32,7 +32,17 @@ export const loadCanonicalEpisodeChecklist = createServerFn({ method: 'POST' })
     if (typeof value.locale !== 'string' || value.locale.length < 2 || value.locale.length > 16) {
       throw new Error('Invalid episode checklist request');
     }
+    // Keep the same opaque limits as the work-parts reader.
+    if (
+      (value.cursor !== undefined &&
+        (typeof value.cursor !== 'string' || !value.cursor || value.cursor.length > 8192)) ||
+      (value.session !== undefined &&
+        (typeof value.session !== 'string' || !value.session || value.session.length > 16384))
+    )
+      throw new Error('Invalid episode page');
     return {
+      ...(value.cursor === undefined ? {} : { cursor: value.cursor }),
+      ...(value.session === undefined ? {} : { session: value.session }),
       sessionId: requiredId(value.sessionId),
       subjectId: requiredId(value.subjectId),
       revision: value.revision,
@@ -51,6 +61,7 @@ export const loadCanonicalEpisodeChecklist = createServerFn({ method: 'POST' })
       env as Partial<SessionEnv>,
       binding,
       fetchGuideRelease(client, undefined, token ? { authorization: token } : {}),
+      data,
     );
   });
 

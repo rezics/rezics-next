@@ -116,10 +116,16 @@ Viewer association uses the same `{viewer,requested,locale,page}` envelope as
 replacement, sign-out, unknown viewer or failed association immediately retires rows, cursors, selections, review
 authority and late callbacks. A matching viewer cannot authorize a stale subject, cursor, locale or session revision.
 
-Decision: use the work-parts inverse `schema:isPartOf` stream when present, otherwise the default stream. If that page
-does not admit canonical Episode Subjects, membership is unavailable rather than scanning other streams. Association
-byte cap remains unavailable in [subject pages](subject-pages.md); membership is therefore bounded by the installed
-20-row work-parts page (`MEMBERSHIP_PAGE_CAP`) and encoded current-page bytes, not an invented producer byte cap.
+Read direct inverse `schema:isPartOf` membership for a real session. A parent without that stream or with
+only season children cannot supply direct episode marks. Use the supplied work-parts cursor and session
+token on deliberate page moves. Never scan another stream, skip sparse pages, derive a position from an
+ordinal or mix this cursor with retained completions. Keep the current page and up to eight prior positions
+only in this visit. Previous reads the requested page and its marks again. First starts a fresh list.
+Retry a failed move from the still visible page. A refused read retires its private rows.
+
+Review or undo a page's edits before moving. A confirmed change updates the marks on the same page.
+Catalogue membership is bounded by the installed 20-row work-parts page (`MEMBERSHIP_PAGE_CAP`).
+[Subject pages](subject-pages.md) define no separate association byte cap.
 
 Decision: call the installed progress client methods directly and admit each HTTP 200 body as one closed native
 response before projection: revision is bounded, rows preserve exact supplied order and admitted redactions keep
@@ -129,7 +135,7 @@ continuation and exact uncertain replay are illustrative until recorded.
 Missing generated `progressSessions({sessionId}).episodes.get` or `.$recordEpisodes.post` methods stay unavailable;
 Web does not add a second progress-index writer or use scalar-counter identity for the checklist.
 
-Obtain catalogue membership/order from that one Semantic page, pass at most 20 exact Episode IDs to
+For each requested Semantic page, preserve catalogue order, pass at most 20 exact Episode IDs to
 `progressSessions({sessionId}).episodes.get({query:{ids}})`, and record with
 `.$recordEpisodes.post` using `Idempotency-Key: JSON.stringify(key)`. Preserve unmarked holes and separate special
 IDs. Use current ordinal labels only; show missing authority explicitly. Completeness is shown only when the native
@@ -169,9 +175,10 @@ controller-owned frozen acceptance, 64/512/4096 native growth, full-Kernel or br
 
 ## Cost
 
-- Fixed caller bounds: a visit is one subject read, one work-parts inverse page (`L≤20`) and one exact inspection
-  (`I≤20`), or three native HTTP calls. A deliberate retained continuation adds one page (`R≤20`); its SQL uses
-  `R+1` lookahead, at most 21 rows. A patch has `B≤20` distinct add/remove IDs; clear has no source IDs. A mutation
+- Each requested page uses one subject read, one work-parts inverse page (`L≤20`) and at most one exact
+  inspection (`I≤20`). Pages without candidates skip the inspection. A deliberate retained continuation
+  adds one page (`R≤20`). Its SQL uses `R+1` lookahead, at most 21 rows. A patch has `B≤20` distinct
+  add/remove IDs. Clear has no source IDs. A mutation
   is one command plus one deliberate readback. No other stream is scanned and no catalogue or all-facts cache is built.
 - Pool/source derivation: all reads use the existing Kernel pool and Access path; no pool or cross-partition transaction
   is added. For `K≤20` inspected/retained IDs, the first source pass observes the parent and active release around
