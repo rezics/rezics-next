@@ -1,4 +1,4 @@
-import { bundledSurfaces, type Instance, type WorkbenchContext } from '@rezics/launcher-contract';
+import { bundledSurfaces, gameSurfaceSlots, type Instance, type WorkbenchContext } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -16,6 +16,7 @@ import { bundledGamePanels, collectionCreators } from '../plugins/builtin-plugin
 import type { DesktopApi } from '../shared/desktop';
 import { marketplaceExamples } from '../shared/marketplace';
 import { describeExtension, extensionStatus } from './marketplace-model';
+import { choiceProvider, readChoice, surfaceKey } from './surface-choice';
 import { Failure, Pending, useRemote } from './actions';
 import type { LibraryState } from './library-state';
 import { libraryPageSize, type LibraryGroup } from './library-model';
@@ -33,27 +34,66 @@ type Props = {
 
 const examples = marketplaceExamples.map((manifest) => ({ manifest, targets: describeExtension(manifest).targets }));
 
+type GameTool = {
+  id: string;
+  title: string;
+  extension: string;
+  panel: string | undefined;
+  label: string;
+  layout?: string;
+  unavailable?: boolean;
+};
+
 function gameTools(instance: Instance, context: WorkbenchContext) {
   const targets = new Map(bundledGamePanels(instance).map(({ id, label }) => [id, label]));
   targets.set('saves', 'Saves');
-  const tools = [
+  const tools: GameTool[] = [
     ...context.games,
     ...context.commands,
     ...context.loaders,
     ...context.views.filter((v) => v.location === 'game'),
   ].map(({ id, title, extension }) => ({ id, title, extension, panel: 'workbench', label: 'Game extensions' }));
-  for (const item of context.surfaces ?? []) {
-    if (item.builtin) continue;
-    const localMods = item.slot === 'mods' && instance.kind === 'local' && context.loaders.length;
-    const label = localMods ? 'Game extensions' : targets.get(item.slot);
-    if (label)
+  const localMods = instance.kind === 'local' && context.loaders.length > 0;
+  if (localMods) targets.set('mods', 'Game extensions');
+  for (const slot of gameSurfaceSlots) {
+    const label = targets.get(slot);
+    const panel = slot === 'mods' && localMods ? 'workbench' : slot;
+    const choice = readChoice(surfaceKey(instance.id, slot));
+    const surfaces = context.surfaces?.filter((item) => !item.builtin && item.slot === slot) ?? [];
+    const provider = choiceProvider(choice);
+    if (provider && !surfaces.some((item) => item.mode === 'replace' && item.id === choice)) {
+      const source = context.surfaceSources?.find(
+        (item) => item.slot === slot && item.mode === 'replace' && item.id === choice,
+      );
+      const status = source
+        ? {
+            disabled: 'Disabled',
+            paused: 'Paused in safe mode',
+            blocked: 'Check dependencies',
+            enabled: 'Unavailable',
+          }[source.activation]
+        : 'Unavailable';
+      tools.push({
+        id: choice,
+        extension: provider,
+        title: source?.title ?? (label ?? slot) + ' view',
+        panel: label ? panel : undefined,
+        label: label ?? slot,
+        layout: 'Saved view · ' + status,
+        unavailable: true,
+      });
+    }
+    if (!label) continue;
+    for (const item of surfaces) {
       tools.push({
         id: item.id,
-        title: item.title + (item.mode === 'replace' ? ' · Optional layout' : ''),
+        title: item.title,
         extension: item.extension,
-        panel: localMods ? 'workbench' : item.slot,
+        panel,
         label,
+        ...(item.mode === 'replace' && { layout: item.id === choice ? 'Selected view' : 'Optional layout' }),
       });
+    }
   }
   for (const resource of context.resources ?? []) {
     const label = targets.get('models');
@@ -71,6 +111,7 @@ function InstanceTools({
 }: Pick<Props, 'api' | 'open' | 'extensions'> & { instance: Instance }) {
   const { context, pending, error, reload } = useContributions(api, instance.id);
   const tools = context && gameTools(instance, context);
+  const sources = new Map(context?.surfaceSources?.map((source) => [source.extension, source]));
   const providers = new Map<string, ReturnType<typeof gameTools>>();
   for (const tool of tools ?? []) {
     const group = providers.get(tool.extension);
@@ -89,33 +130,57 @@ function InstanceTools({
       {tools &&
         (tools.length ? (
           <ul className="rows">
-            {Array.from(providers, ([extension, items]) => (
-              <li key={extension} className="row-item grid gap-2 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="muted min-w-0 wrap-anywhere">
-                    <bdi>{extension}</bdi>
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={'Manage ' + extension}
-                    onClick={() => extensions(instance.id, extension)}
-                  >
-                    Manage
-                  </Button>
-                </div>
-                {items.map(({ id, title, panel, label }, index) => (
-                  <div key={id + '/' + index} className="flex flex-wrap items-center justify-between gap-2">
-                    <strong className="min-w-0 flex-[1_1_10rem] text-sm wrap-anywhere">
-                      <bdi>{title}</bdi>
-                    </strong>
-                    <Button size="sm" variant="outline" onClick={() => open(instance, panel)}>
-                      Open {label}
+            {Array.from(providers, ([extension, items]) => {
+              const source = sources.get(extension);
+              const find = !source && items.every((item) => item.unavailable);
+              const action = find ? 'Find extension' : 'Manage';
+              return (
+                <li key={extension} className="row-item grid gap-2 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="muted grid min-w-0 flex-[1_1_10rem] wrap-anywhere">
+                      {source && <bdi className="font-medium text-foreground">{source.name}</bdi>}
+                      <bdi dir="ltr">{extension}</bdi>
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={action + ' ' + extension}
+                      onClick={() => extensions(instance.id, extension)}
+                    >
+                      {action}
                     </Button>
                   </div>
-                ))}
-              </li>
-            ))}
+                  {items.map(({ id, title, panel, label, layout, unavailable }, index) => (
+                    <div key={id + '/' + index} className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0 flex-[1_1_11rem] text-sm wrap-anywhere">
+                        <strong>
+                          <bdi>{title}</bdi>
+                        </strong>
+                        {layout && (
+                          <p className="muted">
+                            {layout}
+                            {(!source || items.some((item) => item.title === title && item.id !== id)) && (
+                              <>
+                                {' '}
+                                · <bdi dir="ltr">{id.slice(extension.length + 1)}</bdi>
+                              </>
+                            )}
+                          </p>
+                        )}
+                        {unavailable && (
+                          <p className="muted">{panel ? 'Using the default view.' : 'Panel unavailable.'}</p>
+                        )}
+                      </div>
+                      {panel && (
+                        <Button size="sm" variant="outline" onClick={() => open(instance, panel)}>
+                          Open {label}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="muted" role="status">

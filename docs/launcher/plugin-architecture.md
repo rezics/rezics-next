@@ -18,13 +18,18 @@ enabled game extension returns to the inventory. It shows the current library's 
 with their visible membership counts, including empty collections. A game provider can also recognize
 a game without registering a collection.
 
-Choose a game under **Tools for a game**, or use the puzzle button on its workspace. Only this
-installation's resolved contributions appear. Each entry identifies the contribution and opens the
-owning panel. Choose optional layouts in that panel. Opening it never changes the saved layout
-or executes a command. A resource provider can still require an installed mod. **Manage** focuses
-the owning package in Extensions. After disabling it, return to **Game support** to check the same
-installation. Disabling hides the package's collections and tools and preserves the game, files
-and collection exclusions. Re-enable the provider to restore eligible contributions.
+Choose a game under **Tools for a game**, or use the puzzle button on its workspace. Pick an
+**Optional layout** in its panel. Opening a panel never changes the saved layout or executes a
+command. A resource provider can still require an installed mod. **Selected view** identifies
+each replacement chosen for this installation. **Manage** focuses the owning package in Extensions.
+
+Disabling hides the package's collections and active tools and preserves the game, files and collection
+exclusions. Return to **Game support** for the same installation. A **Saved view** stays visible even
+when its extension is disabled, paused, blocked or missing. Open the panel to use the default controls
+or **Restore default** to forget the selection. Some panels need a loader before they can open.
+Use **Manage** to inspect an installed package or **Find extension** to look up an unavailable provider
+by ID. Check the source and permissions before reinstalling. The ID alone does not establish trust.
+When the same replacement is available again in that slot, the panel uses it automatically.
 
 ## Where a capability lives
 
