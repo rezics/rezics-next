@@ -9,6 +9,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -49,7 +50,7 @@ import {
   type HomeQuestionsReader,
   type HomeQuestionReader,
 } from './home-feed-questions';
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactNode, Ref } from 'react';
 import {
   createHomeFeedWindow,
   followingEntryForReader,
@@ -74,6 +75,8 @@ const returnReading = new WeakMap<
   object,
   { key: string; owner: string; order: StreamOrder; input: FeedInput; neighbors: FeedPosition }
 >();
+
+type CaptureReading = () => { input: FeedInput; neighbors: FeedPosition } | undefined;
 
 type FollowingOrder = Exclude<StreamOrder, 'new'>;
 
@@ -127,6 +130,7 @@ function selectionIdentity({ stream, kind, realmId, ratingQuestionId }: FeedInpu
 }
 
 export function HomeFeed({
+  captureReading,
   result,
   bindings,
   locale,
@@ -157,6 +161,7 @@ export function HomeFeed({
   onRestart,
 }: {
   result: HomeFeedResult;
+  captureReading?: Ref<CaptureReading>;
   bindings?: BatchBindings;
   locale: string;
   as?: 'main' | 'div' | undefined;
@@ -309,7 +314,8 @@ export function HomeFeed({
     if (!browser || !(event.target instanceof browser.Element) || !matchesEntry(browser)) return;
     const link = event.target.closest<HTMLAnchorElement>(
       'a[data-content-item-link="home-activity"], a[data-slot="feed-library-action"], a[data-slot="community-activity"], ' +
-        '[data-feed-card-author] a, [data-feed-card-reviewed-subject] a',
+        '[data-feed-card-author] a, [data-feed-card-reviewed-subject] a, [data-feed-card-parent] a, ' +
+        '[data-slot="post-image-gallery"] a',
     );
     const href = link?.getAttribute('href');
     if (!link || !href || link.origin !== browser.location.origin || !hrefForItem) return;
@@ -321,6 +327,15 @@ export function HomeFeed({
       event.currentTarget.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]') ?? link;
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link: primary, key: item.id }))
       return;
+    const neighbors = readingNeighbors(batch, browser);
+    if ((batch.input.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
+      returnReading.set(router, { key, owner: returnOwner, order: selection, input: batch.input, neighbors });
+    else returnReading.delete(router);
+    event.preventDefault();
+    void router.navigate({ href });
+  }
+
+  function readingNeighbors(batch: FeedBatch, browser: Window) {
     const index = groups.findIndex((group) => group.batch === batch);
     const previous = groups[index - 1]?.batch.input;
     const positions = new Set(groups[index]?.items.map((item) => item.id));
@@ -341,11 +356,7 @@ export function HomeFeed({
       neighbors.before = previous;
     if (groups[index + 1] && (rows.at(-1)?.getBoundingClientRect().bottom ?? Infinity) <= browser.innerHeight)
       neighbors.after = true;
-    if ((batch.input.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
-      returnReading.set(router, { key, owner: returnOwner, order: selection, input: batch.input, neighbors });
-    else returnReading.delete(router);
-    event.preventDefault();
-    void router.navigate({ href });
+    return neighbors;
   }
 
   const earlier = paged ? undefined : bindings?.snapshot.earlier;
@@ -402,6 +413,44 @@ export function HomeFeed({
       !incomplete &&
       !!groups.at(-1)?.items.length,
   });
+  // A frozen tab may be reading a previous batch. Keep only its coordinates while every row is replaced.
+  const frozen = useRef<{ id: string; owner: string; top: number } | null>(null);
+  useImperativeHandle(captureReading, () => () => {
+    const list = boundary.current;
+    const browser = list?.ownerDocument.defaultView;
+    if (!list || !browser || !returnOwner || !matchesEntry(browser)) return;
+    advancing.current = null;
+    const id = rememberReadingRow();
+    const batch = groups.find(({ items }) => items.some((item) => item.id === id))?.batch;
+    if (!id || !batch || (batch.input.cursor?.length ?? 0) > HOME_FEED_HISTORY_CURSOR_LIMIT) return;
+    const row = Array.from(list.querySelectorAll<HTMLElement>('[data-feed-id]')).find(
+      (row) => row.dataset.feedId === id,
+    );
+    const rect = row?.getBoundingClientRect();
+    if (rect && browser.scrollY > 0 && rect.bottom > 0 && rect.top < browser.innerHeight)
+      frozen.current = { id, owner: returnOwner, top: rect.top };
+    return { input: batch.input, neighbors: readingNeighbors(batch, browser) };
+  });
+  useLayoutEffect(() => {
+    const anchor = frozen.current;
+    if (!anchor) return;
+    if (busy || result.state === 'loading') {
+      const cancel = () => {
+        frozen.current = null;
+      };
+      const events = ['keydown', 'wheel', 'pointerdown', 'touchstart'];
+      for (const event of events) window.addEventListener(event, cancel);
+      return () => {
+        for (const event of events) window.removeEventListener(event, cancel);
+      };
+    }
+    frozen.current = null;
+    if (anchor.owner !== returnOwner) return;
+    const row = Array.from(boundary.current?.querySelectorAll<HTMLElement>('[data-feed-id]') ?? []).find(
+      (row) => row.dataset.feedId === anchor.id,
+    );
+    if (row) window.scrollBy({ top: row.getBoundingClientRect().top - anchor.top, behavior: 'instant' });
+  }, [busy, result, returnOwner]);
   useLayoutEffect(() => {
     if (paged === wantsPages || busy || appending || refreshing || retryBatch || refreshFailure) return;
     const id = rememberReadingRow();
@@ -789,6 +838,7 @@ export function HomeFeedConsumer({
   const seed = useRef(initial);
   const choices = useState(() => createHomeKindChoices(readKinds))[0];
   const restoreGeneration = useRef(0);
+  const captureReading = useRef<CaptureReading>(null);
   const clearingSelections = useRef(false);
   const saveNavigation = (input: FeedInput, mode: 'push' | 'replace') => {
     if (typeof globalThis.window === 'undefined') return;
@@ -1071,10 +1121,21 @@ export function HomeFeedConsumer({
       saveNavigation(input, 'replace');
     }
     const current = window.snapshot();
+    // Both member streams carry private selections and advice which may have changed while frozen.
+    if (restoredDocument && signedIn) {
+      const position =
+        !selection?.frontierUnavailable && !replaced && selectionIdentity(input) === selectionIdentity(current.input)
+          ? captureReading.current?.()
+          : undefined;
+      const request = position?.input ?? input;
+      if (position && descriptor && requestIdentity(request) !== requestIdentity(input))
+        saveNavigation(request, 'replace');
+      window.retire(undefined, request);
+      void restoreSelection(request, selection?.frontierUnavailable, false, position?.neighbors);
+      return;
+    }
     if (
       force &&
-      // A frozen document cannot observe a follow or unfollow made in another tab.
-      !(restoredDocument && (input.stream === 'following' || current.input.stream === 'following')) &&
       (requestIdentity(current.input) === requestIdentity(input) ||
         (selection?.frontierUnavailable === true &&
           typeof current.input.cursor === 'string' &&
@@ -1140,6 +1201,7 @@ export function HomeFeedConsumer({
   }, [signedOut, signedIn, locale]);
   return (
     <HomeFeed
+      captureReading={captureReading}
       result={snapshot.result}
       bindings={{ window, snapshot, reader, credentialEpoch, catalogueObservation, homeWorkLibrary, read }}
       as={as}

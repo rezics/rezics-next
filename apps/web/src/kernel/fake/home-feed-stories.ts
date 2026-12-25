@@ -97,6 +97,12 @@ function readerVotes() {
   return votes;
 }
 
+// A second visit by the same reader changed the selection while the first document was frozen.
+export function changeReviewVoteElsewhere(kind: Vote) {
+  readerVotes().set(communityThread('review').id, kind);
+  revision++;
+}
+
 function readerFollows() {
   const reader = storyAccountId();
   let follows = followsByReader.get(reader);
@@ -227,6 +233,7 @@ function readingPage(
     };
   }
   const review = communityThread('review');
+  const citation = review.firstPost.voteCitation;
   const reviewVotes = readingVotes(review.id, personal, active);
   const reviewTarget = { targetKind: 'thread', targetId: review.id } as const;
   const reviewAdvice = personal
@@ -259,6 +266,28 @@ function readingPage(
         author: { displayName: communityAuthor.displayName, handle: communityAuthor.handle },
         excerpt: documentText(review.firstPost.body),
         subject: { id: continued.key.id, title: continued.destination.title },
+        ...(citation
+          ? {
+              reviewContext: {
+                target: {
+                  state: 'available' as const,
+                  subject: { id: continued.key.id, kind: continued.summary.type, label: continued.summary.label },
+                },
+                citation: {
+                  state: 'available' as const,
+                  question: {
+                    id: citation.questionId,
+                    revision: 1,
+                    label: 'Storytelling',
+                    grain: 'work' as const,
+                    scale: homeRatingScale,
+                  },
+                  units: citation.units,
+                  voteRevision: citation.revision,
+                },
+              },
+            }
+          : {}),
       },
       destination: { kind: 'thread', id: review.id, title: review.title },
     },

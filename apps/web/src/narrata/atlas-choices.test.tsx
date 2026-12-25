@@ -19,7 +19,10 @@ const route = {
   projection_version: 1,
   artifact_id: artifact,
   edges: [{ source, target, option }],
-  nodes: [{ node: source, x: 0, y: 0 }, { node: target, x: 1, y: 0 }],
+  nodes: [
+    { node: source, x: 0, y: 0 },
+    { node: target, x: 1, y: 0 },
+  ],
   sources: [{ cursor, complete: true, frontier: [{ option: frontier, enabled: true }], missing: [] }],
   units: [],
   endings: [],
@@ -28,19 +31,20 @@ const route = {
 test('Atlas blocks share a lazy confirmed route and never infer a choice from the frontier or a different save', async () => {
   let requests = 0;
   const api = {
-    async confirmedMap() {
+    async confirmedMap(_artifact: string, _cursor: string, language: string) {
+      expect(language).toBe('zh-Hans');
       requests++;
       return Response.json(route);
     },
   };
-  const saved = confirmedChoices(api, artifact, cursor);
+  const saved = confirmedChoices(api, artifact, cursor, 'zh-Hans');
   expect(requests).toBe(0);
   const [first, second] = await Promise.all([saved.read(), saved.read()]);
   expect([...first]).toEqual([option]);
   expect(first).toBe(second);
   expect(requests).toBe(1);
-  expect((await confirmedChoices(api, artifact, 'commit:' + '1'.repeat(64)).read()).size).toBe(0);
-  expect((await confirmedChoices(api, 'artifact:' + '2'.repeat(64), cursor).read()).size).toBe(0);
+  expect((await confirmedChoices(api, artifact, 'commit:' + '1'.repeat(64), 'zh-Hans').read()).size).toBe(0);
+  expect((await confirmedChoices(api, 'artifact:' + '2'.repeat(64), cursor, 'zh-Hans').read()).size).toBe(0);
 });
 
 test('checkout and an unconfirmed save retire revealed options before a delayed reply can arrive', async () => {

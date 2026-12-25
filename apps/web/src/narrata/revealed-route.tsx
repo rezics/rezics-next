@@ -32,7 +32,7 @@ export default function RevealedRoute({
     let live = true;
     setFailed(false);
     void (async () => {
-      const map = await readReaderMapResponse(await api.confirmedMap(artifact, cursor), {
+      const map = await readReaderMapResponse(await api.confirmedMap(artifact, cursor, language), {
         artifactId: artifact,
         cursor,
       });

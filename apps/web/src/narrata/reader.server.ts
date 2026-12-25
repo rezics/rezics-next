@@ -7,8 +7,22 @@ import { isLocale } from '../paraglide/runtime';
 import { boundedBytes, rawJson } from '../security/bounded-body';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { narrataArtifact, narrataDigest, narrataEditions, type NarrataBookBinding, type NarrataEdition } from './book';
-import { graphDescription, narrataApiPrefix, narrataContentRequest, narrataMapRequest, narrataOpen } from './contract';
+import {
+  narrataArtifact,
+  narrataDigest,
+  narrataEditions,
+  narrataLanguage,
+  type NarrataBookBinding,
+  type NarrataEdition,
+} from './book';
+import {
+  graphDescription,
+  narrataApiPrefix,
+  narrataContentRequest,
+  narrataGraphGrant,
+  narrataMapRequest,
+  narrataOpen,
+} from './contract';
 import { nativeNarrataContent } from './native-content.server';
 
 const maxBatchBytes = 8 * 1024 * 1024;
@@ -182,9 +196,14 @@ export async function narrataReaderResponse(request: Request, env: NarrataBookBi
       const response = await gateway(new Request(new URL(graphPath, url), { signal: request.signal }));
       return response?.ok ? response : refused(response?.status === 404 ? 404 : 503);
     };
+    if (action === 'graph' || action === 'map') {
+      const language = url.searchParams.get('language');
+      if (!v.is(narrataLanguage, language)) return refused(400);
+      if (action === 'graph' && !edition.fullGraph) return refused(404);
+      const resolver = nativeNarrataContent(api, edition, native.sourceRevisionId, locale, language);
+      if (!(await resolver.allChaptersAvailable())) return refused(404);
+    }
     if (action === 'graph') {
-      const resolver = nativeNarrataContent(api, edition, native.sourceRevisionId, locale, 'en');
-      if (!edition.fullGraph || !(await resolver.allChaptersAvailable())) return refused(404);
       const response = await readGraph(objectId ? ['author', objectId] : ['author']);
       if (!response.ok || objectId) return response;
       const description = v.parse(graphDescription, rawJson(await boundedBytes(response, 2 * 1024 * 1024)));
@@ -193,8 +212,6 @@ export async function narrataReaderResponse(request: Request, env: NarrataBookBi
         : refused(503);
     }
     if (map && map.success) {
-      const resolver = nativeNarrataContent(api, edition, native.sourceRevisionId, locale, 'en');
-      if (!(await resolver.allChaptersAvailable())) return refused(404);
       const response = await readerRequest('map', edition, bytes, 'application/json');
       if (!response.ok) return refused(response.status === 404 ? 404 : 503);
       const record = v.parse(narrataOpen, rawJson(await boundedBytes(response, 4096)));
@@ -205,10 +222,18 @@ export async function narrataReaderResponse(request: Request, env: NarrataBookBi
     if (!response.ok) return refused([400, 404, 409, 413].includes(response.status) ? response.status : 503);
     if (action === 'open') {
       const record = v.parse(narrataOpen, rawJson(await boundedBytes(response, 4096)));
-      return matchingOpen(record, edition) ? json({ ...record, fullGraph: edition.fullGraph }) : refused(503);
+      return matchingOpen(record, edition) ? json(record) : refused(503);
     }
     if (response.headers.get('content-type')?.split(';')[0] !== 'application/cbor') return refused(503);
-    return new Response(response.body, { headers: { ...headers, 'content-type': 'application/cbor' } });
+    // A restored save can load a different edition from the one that opened the library.
+    const manifest = action === 'program' && 'artifact:' + objectId === edition.artifactId;
+    return new Response(response.body, {
+      headers: {
+        ...headers,
+        'content-type': 'application/cbor',
+        ...(manifest && edition.fullGraph ? { [narrataGraphGrant]: '1' } : {}),
+      },
+    });
   } catch {
     return refused(503);
   }
