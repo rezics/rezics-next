@@ -359,7 +359,7 @@ function Credentials({
         >
           {mode === 'import' && (
             <>
-              <Field type="file" label={text.backup} name="file" required />
+              <Field type="file" label={text.backup} name="file" disabled={pending} required />
               <Label className="ui-touch-target">
                 <Checkbox
                   checked={useRecovery}
@@ -409,7 +409,17 @@ function Credentials({
           {(mode === 'create' || mode === 'import') && !isTauri() && import.meta.env.MODE !== 'extension' && (
             <p className="text-xs text-muted-foreground">{text.privateWindow}</p>
           )}
-          <Failure message={error} />
+          <Failure
+            message={
+              mode === 'import' && error
+                ? (useRecovery
+                    ? 'Check the RV1 code for this backup and your new unlock method.'
+                    : 'Check the master password used at export, or try your RV1 recovery code.') +
+                  ' Keep the original file. If the backup is incomplete, try another copy.'
+                : error
+            }
+          />
+          {mode === 'import' && pending && <p role="status">Verifying and restoring the backup. Keep Vault open.</p>}
           <Button type="submit" size="lg" className="ui-touch-target" disabled={pending}>
             <LockKeyhole />
             {useDevice

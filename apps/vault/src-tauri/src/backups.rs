@@ -322,10 +322,14 @@ pub async fn vault_finish_backup(
                 return publish(folder.join(name), file, false);
             }
         }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| WRITE)?
+            .as_nanos();
         let Some(path) = app
             .dialog()
             .file()
-            .set_file_name("rezics-vault.json")
+            .set_file_name(format!("rezics-vault-{stamp}.json"))
             .add_filter("Encrypted backup", &["json"])
             .blocking_save_file()
         else {

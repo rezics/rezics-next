@@ -3,7 +3,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { SiteExceptions } from './site-exceptions';
 import { UpdateCheck } from '@rezics/updater/react';
 import { vaultUpdates } from './updates';
-import { Download, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { KnownDevice, State } from '@rezics/vault';
 import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -16,7 +16,7 @@ import { forgetWorkspaceLinks } from './browser-workspace-links';
 import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
 import { EmergencySection } from './emergency';
-import { downloadBackup } from './download';
+import { PortableBackup } from './portable-backup';
 import { automatic, security, syncLabel, text } from './messages';
 import type { BackupStatus } from './backups';
 
@@ -194,12 +194,23 @@ export function Settings({
   const [connect, setConnect] = useState(syncEntry && !state.signedIn);
   const close = useCallback(() => setConnect(false), []);
   const sync = useTask();
-  const backup = useTask();
   return (
     <article className="mx-auto grid max-w-2xl gap-8 px-5 py-6 sm:p-8">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {import.meta.env.MODE === 'extension' ? text.settings : text.backupAndSync}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight">
+          {import.meta.env.MODE === 'extension' ? text.settings : text.backupAndSync}
+        </h1>
+        <Button
+          variant="outline"
+          onClick={() => {
+            const backup = document.getElementById('portable-backup');
+            backup?.focus({ preventScroll: true });
+            backup?.scrollIntoView({ block: 'start' });
+          }}
+        >
+          Backups
+        </Button>
+      </div>
       {import.meta.env.MODE === 'extension' && !state.delegation && <SiteExceptions state={state} />}
       <FormSection title={browserClient ? text.browserAccount : text.syncSettings} description={text.syncCodes}>
         {hostedSync && (
@@ -295,18 +306,7 @@ export function Settings({
       )}
       {state.signedIn && !state.delegation && <TrustedDevices state={state} />}
       {!state.delegation && <EmergencySection state={state} openVault={openVault} />}
-      <FormSection title={text.backup} description={text.backupDetail}>
-        <Failure message={backup.error} />
-        <Button
-          variant="outline"
-          className="justify-self-start"
-          disabled={backup.pending}
-          onClick={() => backup.run(async () => downloadBackup(client.backup()))}
-        >
-          <Download />
-          {text.export}
-        </Button>
-      </FormSection>
+      <PortableBackup state={state} />
       <AutomaticBackups status={backupStatus} />
       <Security state={state} forgetBackups={backupStatus?.forget} />
       {!browserClient && isTauri() && (

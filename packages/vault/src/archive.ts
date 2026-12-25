@@ -1,5 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { fresh, incomplete, log, type Disk, type Log, type Reader, type Replica } from './storage';
+import type { BackupCheck } from './client';
 import type { Platform } from './ports';
 import { verifyDirectory } from './attestation';
 import { decrypt } from './history';
@@ -85,6 +86,8 @@ async function* lines(file: Blob) {
   }
 }
 
+class ProfileMismatch extends Error {}
+
 async function* archive(file: Blob, host: Platform, password?: string, recovery = false) {
   const hash = sha256.create();
   let lineNo = 0,
@@ -109,13 +112,45 @@ async function* archive(file: Blob, host: Platform, password?: string, recovery 
         if (row[0] !== 'profile' || !row[1]?.profile) throw incomplete();
         const profile: Profile = row[1].profile;
         if (password !== undefined) await host.unlock(profile, password, recovery);
-        if ((await host.signingKey()) !== profile.signingKey) throw Error('Incorrect signing key.');
+        if ((await host.signingKey()) !== profile.signingKey) throw new ProfileMismatch('Incorrect signing key.');
       }
       yield row as [string, unknown];
     }
     hash.update(encode.encode(line));
   }
   if (!ended) throw incomplete();
+}
+
+// Reuse the full authenticated stream with the already unlocked profile. Never unlock
+// from the selected file, stage objects, or expose its metadata until verification ends.
+export async function checkCopy(
+  host: Platform,
+  file: Blob,
+  profileId: string,
+  current: () => boolean,
+): Promise<BackupCheck> {
+  const result = { vaults: 0, passwordProtected: false, isolatedEdits: false };
+  try {
+    if (!current() || (await file.slice(0, first.length).text()) !== first) throw incomplete();
+    for await (const [tag, data] of archive(file, host)) {
+      if (!current()) throw Error();
+      if (tag === 'profile') {
+        const { profile } = data as { profile: Profile };
+        if (profile.id !== profileId) throw new ProfileMismatch();
+        result.passwordProtected = !!profile.wrappedKey;
+      } else if (tag === 'replica') result.vaults++;
+      else if (tag === 'isolated') result.isolatedEdits = true;
+    }
+    if (!current()) throw Error();
+    return result;
+  } catch (error) {
+    if (!current()) throw Error('Check interrupted. Keep Vault unlocked and check again.');
+    if (error instanceof ProfileMismatch)
+      throw Error('This file does not match the open profile. Check the profile and choose its original backup.');
+    throw Error(
+      'Could not verify this file. Keep your other copies. Choose an unmodified Vault backup or export a new one.',
+    );
+  }
 }
 
 // Authenticate before staging anything, then strictly verify every revision and

@@ -873,6 +873,11 @@ export function previewClient(scenario: Scenario): Client {
     async *attachment() {
       return unavailable();
     },
+    async checkBackup(file) {
+      if (!(file instanceof File) || file.size !== 0 || file.name !== 'storybook-sample.json')
+        throw Error('Only the built-in sample can be checked in Storybook.');
+      return { vaults: 2, passwordProtected: false, isolatedEdits: true };
+    },
     importBackup: unavailable,
   };
 }

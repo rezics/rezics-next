@@ -279,6 +279,13 @@ exclude private app data from phone transfers to keep the paired device identity
 queue on one installation. Export any unpublished work before changing phones.
 The browser or the user can clear browser storage. Keep an independent export even when using sync.
 
+An unlocked installation can check a selected file against its current profile without reading
+any passwords, opening a second session, staging records or changing the local store. Read the
+authenticated archive through its final record before reporting scope. Stop on lock, cancellation
+or profile change. A successful check confirms file integrity and profile identity. It cannot
+confirm that a recovery code works, that every edit is present or that restoration will succeed.
+Use a fresh installation for an end-to-end restore. Keep an independent older copy during the check.
+
 ### Scheduled personal copies
 
 [Automatic backups](../apps/vault/README.md#automatic-encrypted-backups) write the same portable

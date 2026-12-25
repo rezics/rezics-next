@@ -135,6 +135,11 @@ export type HistoryQuery = {
 };
 export type HistoryPage = { moments: Moment[]; next?: number; selected?: Moment };
 export type HistoryChoices = { actors: string[]; devices: string[] };
+export type BackupCheck = {
+  vaults: number;
+  passwordProtected: boolean;
+  isolatedEdits: boolean;
+};
 export interface Client {
   snapshot(): State;
   subscribe(listener: () => void): () => void;
@@ -198,6 +203,7 @@ export interface Client {
   otp(value: Content): Promise<string>;
   attachment(file: Attachment): AsyncIterable<Uint8Array<ArrayBuffer>>;
   backup(): AsyncIterable<string>;
+  checkBackup(file: Blob, signal?: AbortSignal): Promise<BackupCheck>;
   // import into empty client only
   // Recovery-code import uses null for device unlock or a string for a separate password.
   importBackup(json: string | Blob, passwordOrCode: string, newPassword?: string | null): Promise<void>;
