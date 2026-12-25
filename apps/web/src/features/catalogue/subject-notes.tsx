@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { isRecord, type Snak, type PageLink, type Related } from '../pages/shared';
-import { CandidateValue } from '../pages/scalar-value';
+import { SourceValue } from './source-value';
 import type { SourceField, SourcePart } from './source-fields';
 
 function noteText(snak: Snak) {
@@ -81,7 +81,7 @@ export function SubjectNotes({
                   {!fact.display && (
                     <>
                       {' '}
-                      · <CandidateValue snak={fact.snak} related={related} link={link} locale={locale} />
+                      · <SourceValue snak={fact.snak} related={related} link={link} locale={locale} />
                     </>
                   )}
                 </span>

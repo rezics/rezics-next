@@ -1,12 +1,11 @@
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ExternalLink } from 'lucide-react';
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import type { Related } from '../../subject/types';
-import { CandidateValue } from '../pages/scalar-value';
+import { CitationAddress, SourceValue } from './source-value';
 import type { PageLink } from '../pages/shared';
 import type { SourceFact, SourceField, SourcePart } from './source-fields';
 
@@ -84,14 +83,14 @@ function Parts({ parts, reading }: { parts: SourcePart[]; reading: Reading }) {
   return (
     <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
       {parts.map(({ label, snak }, index) => (
-        <div key={index} className="min-w-0">
+        <div key={index} dir="auto" className="min-w-0">
           {label.text && (
-            <bdi lang={label.lang} className="me-1 text-muted-foreground">
+            <bdi lang={label.lang} className="text-muted-foreground">
               {label.text}
             </bdi>
-          )}
+          )}{' '}
           <bdi>
-            <CandidateValue {...reading} snak={snak} />
+            <SourceValue {...reading} snak={snak} />
           </bdi>
         </div>
       ))}
@@ -103,8 +102,10 @@ function ReferenceRow({
   reference: { parts, uses, number },
   reading,
   onInspect,
+  initialOpen,
   anchor,
 }: {
+  initialOpen: boolean;
   anchor: string | undefined;
   reference: Reference;
   reading: Reading;
@@ -113,7 +114,7 @@ function ReferenceRow({
   const { locale } = reading;
   const o = { locale: isLocale(locale) ? locale : getLocale() };
   const prefix = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const work = parts.find((part) => part.snak.property.id === 'schema:citation' && part.snak.value.type === 'value');
   const title =
     work ?? parts.find((part) => part.snak.property.id === 'schema:name' && part.snak.value.type === 'value');
@@ -138,36 +139,30 @@ function ReferenceRow({
                 {lead.label.text}
               </bdi>
             )}
-            <CandidateValue {...reading} snak={lead.snak} />
+            <SourceValue {...reading} snak={lead.snak} />
           </bdi>
         )}
         {byline.map((part, index) => (
           <bdi key={index} className="min-w-0 text-muted-foreground">
-            <CandidateValue {...reading} snak={part.snak} />
+            <SourceValue {...reading} snak={part.snak} />
           </bdi>
         ))}
-        {url && (
-          <a
-            className="ui-touch-target min-w-0 text-primary underline underline-offset-4"
-            href={url.href}
-            rel="noopener noreferrer nofollow"
-            dir="ltr"
-          >
-            {lead ? url.host : url.host + (url.pathname === '/' ? '' : url.pathname) + url.search + url.hash}
-            <ExternalLink aria-hidden="true" className="ms-1 inline size-3 align-baseline" />
-          </a>
-        )}
+        {url && <CitationAddress url={url} titled={!!lead} />}
       </div>
-      <details className="min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <details open={open} className="min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
         <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center py-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-          {m.sources_used_for({}, o)}
-          {labels.slice(0, 3).map(({ text, lang }, index) => (
-            <span key={index}>
-              {' · '}
-              <bdi lang={lang}>{text || m.subject_value_unlabelled({}, o)}</bdi>
-            </span>
-          ))}
-          {labels.length > 3 && ' …'}
+          <span className="min-w-0 wrap-anywhere">
+            {m.sources_used_for({}, o)}
+            {labels.slice(0, 2).map(({ text, lang }, index) => (
+              <span key={index}>
+                {' · '}
+                <bdi lang={lang}>{text || m.subject_value_unlabelled({}, o)}</bdi>
+              </span>
+            ))}
+            {labels.length > 2 && (
+              <bdi className="ms-1">+{new Intl.NumberFormat(locale).format(labels.length - 2)}</bdi>
+            )}
+          </span>
         </NativeDisclosureSummary>
         {open && (
           <div className="min-w-0 space-y-2 border-s-2 border-border ps-3">
@@ -175,21 +170,21 @@ function ReferenceRow({
             <ul className="min-w-0 divide-y divide-border">
               {uses.map((use, index) => (
                 <li key={index} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 py-1">
-                  <div id={`${prefix}-use-${index}`} className="min-w-0 grow basis-52">
+                  <div id={`${prefix}-use-${index}`} className="min-w-0 grow basis-40 md:max-w-lg">
                     {use.direct ? (
                       <span className="font-medium">{m.sources_cited_work({}, o)}</span>
                     ) : (
                       <>
-                        <bdi lang={use.field.label.lang} className="me-2 font-medium">
+                        <bdi lang={use.field.label.lang} className="me-1 font-medium">
                           {use.field.label.text || m.subject_value_unlabelled({}, o)}
-                        </bdi>
+                        </bdi>{' '}
                         <bdi>
                           {use.fact.display === 'document' ? (
                             m.sources_authored({}, o)
                           ) : use.fact.display === 'media' ? (
                             m.sources_media({}, o)
                           ) : (
-                            <CandidateValue {...reading} snak={use.fact.snak} />
+                            <SourceValue {...reading} snak={use.fact.snak} />
                           )}
                         </bdi>
                       </>
@@ -238,6 +233,7 @@ export function SubjectBibliography({ anchorPrefix, onInspect, index: { rows }, 
       {rows.map((reference) => (
         <ReferenceRow
           key={reference.number}
+          initialOpen={!!onInspect && rows.length === 1}
           anchor={anchorPrefix && anchorPrefix + reference.number}
           reference={reference}
           reading={reading}

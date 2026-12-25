@@ -17,6 +17,8 @@ import {
   type SourcesScenario,
 } from '../../../kernel/fake/catalogue-sources';
 import { RECORDED_SELECTED_SYNOPSIS_CITATION } from '../../../kernel/recorded/selected-synopsis';
+import { bookSource, editionSpecs } from '../../../kernel/fixtures/book-showcase';
+import { BookStory } from '../../support/book-showcase-story';
 import { PatternStory } from '../../page';
 import { AppShell } from '../../../shell/shell';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -115,29 +117,57 @@ const meta = {
 } satisfies Meta<typeof SourcesStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const EditionEvidence: Story = {
+  render: () => <BookStory subject="edition" member={false} />,
+  play: async ({ canvasElement }) => {
+    const isbn = editionSpecs[2][4];
+    const canvas = within(canvasElement);
+    const entry = await canvas.findByRole('link', { name: m.subject_sources() }, { timeout: 15000 });
+    expect(entry.getAttribute('href')).toContain('#references');
+    await userEvent.click(entry);
+    const references = await canvas.findByRole('region', { name: m.sources_references() }, { timeout: 15000 });
+    const use = within(references).getByText(isbn).closest('li')!;
+    const inspect = within(use).getByRole('button', { name: m.sources_view_fact() });
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const fact = await canvas.findByRole('heading', { name: isbn });
+    expect(fact).toHaveFocus();
+    const statement = fact.closest<HTMLElement>('[data-slot="source-statement"]')!;
+    expect(statement.querySelector('ol a')).toHaveAttribute('href', bookSource);
+    await userEvent.click(within(statement).getByRole('button', { name: m.sources_return_reference({ number: '1' }) }));
+    expect(inspect).toHaveFocus();
+  },
+};
+
 export const SelectedFacts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(await canvas.findByRole('article'));
-    const citations = page.getAllByRole('link', { name: citationUrl });
-    expect(citations[0]?.getAttribute('href')).toBe(citationUrl);
-    expect(page.getAllByRole('link', { name: m.sources_compare() })[0]?.getAttribute('href')).toContain(
-      'candidateField=',
-    );
-    await userEvent.tab();
-    expect(page.getByRole('link', { name: m.sources_back() }).getAttribute('href')).toContain(fixtureId());
+    const [date, isbn] = canvasElement.querySelectorAll<HTMLElement>('[data-slot="source-statement"]');
+    expect(date?.querySelector('time')).toHaveAttribute('datetime', '1943-04-06');
+    expect(isbn).toHaveTextContent('9780156012195');
+    for (const fact of [date, isbn]) {
+      const source = within(fact!).getByRole('link', { name: 'catalogue.example.test/books/prince' });
+      expect(source).toHaveAttribute('href', citationUrl);
+      expect(source).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+    }
+    expect(page.queryByRole('link', { name: m.sources_compare() })).toBeNull();
+    expect(page.queryByText(m.sources_actions_unavailable())).toBeNull();
+    const back = canvasElement.querySelector<HTMLAnchorElement>('#subject-heading a')!;
+    expect(back.getAttribute('href')).toContain(catalogueSourcesFixture().id);
+    expect(page.queryByRole('link', { name: m.sources_back() })).toBeNull();
   },
 };
-function fixtureId() {
-  return catalogueSourcesFixture().id;
-}
 export const NoCitations: Story = { args: { scenario: 'no-citations' } };
 export const ExactSynopsisCitations: Story = {
   args: { exact: 'matched' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(await canvas.findByRole('link', { name: RECORDED_SELECTED_SYNOPSIS_CITATION })).toBeTruthy();
-    expect(canvas.queryByRole('link', { name: citationUrl })).toBeNull();
+    await canvas.findByRole('article');
+    expect(
+      canvasElement.querySelector(`[data-slot="source-statement"] a[href="${RECORDED_SELECTED_SYNOPSIS_CITATION}"]`),
+    ).toBeVisible();
+    expect(canvasElement.querySelector(`[data-slot="source-statement"] a[href="${citationUrl}"]`)).toBeNull();
   },
 };
 export const ExactSynopsisEmptyCitations: Story = {
@@ -145,7 +175,7 @@ export const ExactSynopsisEmptyCitations: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(await canvas.findByText(m.sources_no_citations())).toBeTruthy();
-    expect(canvas.queryByRole('link', { name: citationUrl })).toBeNull();
+    expect(canvasElement.querySelector(`[data-slot="source-statement"] a[href="${citationUrl}"]`)).toBeNull();
   },
 };
 export const ExactSynopsisChanged: Story = { args: { exact: 'changed' } };
@@ -257,7 +287,7 @@ export const RichStatements: Story = {
     docs: {
       description: {
         story:
-          'UNRUN: supplied rich statement, qualifiers and ordered independent citations in a 320px RTL reading. Keyboard, target geometry, browser, visual and native proof are deferred.',
+          'A 320px right-to-left reader with a linked author, edition qualifiers and two independent citations in recorded order.',
       },
     },
   },
