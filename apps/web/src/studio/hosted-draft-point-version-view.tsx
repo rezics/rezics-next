@@ -45,7 +45,12 @@ export function HostedPointPin({ item, locale }: { item: EditableHostedChapter['
   );
 }
 
-type Props = { version: PointVersion; locale: Locale; current: () => boolean };
+type Props = {
+  comparison?: 'current' | 'next' | undefined;
+  version: PointVersion;
+  locale: Locale;
+  current: () => boolean;
+};
 
 function ManuscriptBody({ version, locale, current }: Props & { version: PointManuscript }) {
   const { view, viewer } = version;
@@ -60,9 +65,29 @@ function ManuscriptBody({ version, locale, current }: Props & { version: PointMa
   );
 }
 
-export function HostedPointVersion({ version, locale, current }: Props) {
+export function HostedPointVersion({ version, locale, current, comparison }: Props) {
   const options = { locale };
   const { exact } = version;
+  const metadata =
+    'view' in version ? (
+      <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <dt>{m.studio_account_review_licence({}, options)}</dt>
+        <dd>{version.view.licence}</dd>
+        <dt>{m.own_drafts_subjects({}, options)}</dt>
+        <dd className="min-w-0">
+          {version.view.subjectIds.length ? (
+            <ManuscriptSubjects
+              key={JSON.stringify([version.viewer, version.exact, locale])}
+              subjectIds={version.view.subjectIds}
+              locale={locale}
+              current={current}
+            />
+          ) : (
+            m.studio_book_history_none({}, options)
+          )}
+        </dd>
+      </dl>
+    ) : null;
   return (
     <>
       {'savedAt' in version ? (
@@ -70,7 +95,7 @@ export function HostedPointVersion({ version, locale, current }: Props) {
           {fullDateTime(version.savedAt, locale)}
         </time>
       ) : null}
-      {'view' in version && version.view.headRevisionId !== exact.revisionId ? (
+      {comparison !== 'current' && 'view' in version && version.view.headRevisionId !== exact.revisionId ? (
         <p role="status">{m.studio_point_manuscript_newer({}, options)}</p>
       ) : null}
       {'view' in version ? (
@@ -102,26 +127,9 @@ export function HostedPointVersion({ version, locale, current }: Props) {
           <dt>{m.studio_root_append_digest({}, options)}</dt>
           <dd>{exact.sha256}</dd>
         </dl>
+        {comparison ? metadata : null}
       </NativeDisclosure>
-      {'view' in version ? (
-        <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
-          <dt>{m.studio_account_review_licence({}, options)}</dt>
-          <dd>{version.view.licence}</dd>
-          <dt>{m.own_drafts_subjects({}, options)}</dt>
-          <dd className="min-w-0">
-            {version.view.subjectIds.length ? (
-              <ManuscriptSubjects
-                key={JSON.stringify([version.viewer, version.exact, locale])}
-                subjectIds={version.view.subjectIds}
-                locale={locale}
-                current={current}
-              />
-            ) : (
-              m.studio_book_history_none({}, options)
-            )}
-          </dd>
-        </dl>
-      ) : null}
+      {!comparison ? metadata : null}
     </>
   );
 }

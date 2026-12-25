@@ -6,6 +6,7 @@ export function WorkbenchRegion({
   title,
   children,
   attention = false,
+  initiallyOpen = false,
   revealRef,
 }: {
   revealRef?: RefObject<(() => void) | null>;
@@ -13,8 +14,9 @@ export function WorkbenchRegion({
   children: ReactNode;
   /** An active review or unresolved command must remain visible until its owner settles it. */
   attention?: boolean;
+  initiallyOpen?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyOpen);
   const id = useId();
   const open = attention || expanded;
   const heading = useRef<HTMLHeadingElement>(null);

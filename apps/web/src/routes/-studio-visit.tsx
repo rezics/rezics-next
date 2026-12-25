@@ -803,7 +803,7 @@ function BookStudioVisit({
   if (manuscript && chapter && outlineRevision && result?.ok) {
     const { input, port } = result.value;
     return (
-      <StudioCanvas returnBook={returnBook}>
+      <StudioCanvas returnBook={returnBook} bookSearch={hostedOwnerBookSearch(opened.item, opened.viewer)}>
         <ManuscriptOutlineEditor
           {...manuscript}
           bookHref={bookHref}

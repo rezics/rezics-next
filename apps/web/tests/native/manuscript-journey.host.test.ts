@@ -200,7 +200,7 @@ nativeTest(
       await button(page, `Edit chapter “${title}”`).click();
       await chapterText(page).fill(replacement);
       await button(editor(page), 'Save draft').click();
-      await button(editor(page), 'Review new pin').waitFor();
+      await button(editor(page), 'Review outline change').waitFor();
       await editor(page).locator('summary').filter({ hasText: 'Draft actions' }).click();
       await editor(page).getByText(`Pinned version: ${revisionId}`, { exact: true }).waitFor();
       const newer = await read<ManuscriptView>(path);
@@ -230,7 +230,7 @@ nativeTest(
 
       const region = await review(page, title);
       const frozen = region.getByRole('region', { name: 'Frozen release table of contents', exact: true });
-      expect(await frozen.locator('li > strong').allTextContents()).toEqual([title]);
+      expect(await frozen.getByRole('strong').allTextContents()).toEqual([title]);
       await button(frozen, 'Inspect version').click();
       await frozen.getByText(paragraph, { exact: true }).waitFor();
       expect(await frozen.getByText(replacement, { exact: true }).count()).toBe(0);

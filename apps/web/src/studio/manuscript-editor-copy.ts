@@ -29,9 +29,9 @@ const en = {
     'The title, opening text and Subject references will be public. Existing releases may become readable again. No new chapters will be released.',
   withdrawHelp:
     'Readers will lose access to this book and its releases. You can edit the opening privately and publish it again.',
-  olderPin: 'The outline uses a different version. Review this saved draft to change the pin.',
-  reviewPin: 'Review new pin',
-  pin: 'Pin this version',
+  olderPin: 'The outline uses a different version. Review this draft before replacing it.',
+  reviewPin: 'Review outline change',
+  pin: 'Use this version in the outline',
   pinHelp: 'Only the draft outline changes. Readers keep their current release.',
   confirming: 'Checking the saved version…',
   readback: 'Your change was saved. Retry reading or reopen the book to see the current version.',

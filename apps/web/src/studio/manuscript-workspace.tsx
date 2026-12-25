@@ -1,8 +1,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { ShellPathLink } from '../shell/path-link';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
+import { bookTocRows, chapterNumbers, manuscriptBookLink } from './book-toc';
 import type { BookStructure } from './contract';
 import { hostedOpeningVisibility, sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
@@ -30,7 +33,13 @@ export function ManuscriptBookTools({ owner, ...props }: BookProps & BookEntry) 
 
 /** Resolve the occurrence only against the freshly admitted complete outline. Never substitute another pin. */
 export function ManuscriptOutlineEditor({
-  owner, structure, occurrenceId, revision, current, bookHref, ...binding
+  owner,
+  structure,
+  occurrenceId,
+  revision,
+  current,
+  bookHref,
+  ...binding
 }: BookProps & {
   structure: BookStructure | null;
   occurrenceId: string;
@@ -38,6 +47,7 @@ export function ManuscriptOutlineEditor({
   current: () => boolean;
   bookHref: string;
 }) {
+  const router = useRouter({ warn: false });
   const { catalogueId } = owner.item;
   const selection = useMemo<ManuscriptSelection | null>(() => {
     if (
@@ -45,31 +55,50 @@ export function ManuscriptOutlineEditor({
       owner.item.headRevisionId !== revision ||
       structure?.catalogueId !== catalogueId ||
       structure.revision !== revision
-    ) return null;
+    )
+      return null;
     const row = structure.placements.find((item) => item.occurrenceId === occurrenceId);
     if (row?.target.kind !== 'chapter') return null;
     const target = row.target.document;
     if (!('documentId' in target) || target.catalogueId !== catalogueId || target.documentId === catalogueId)
       return null;
     return {
-      kind: 'chapter', catalogueId, documentId: target.documentId,
-      placement: { occurrenceId, title: row.title, target, revisionId: revision },
+      kind: 'chapter',
+      catalogueId,
+      documentId: target.documentId,
+      placement: {
+        occurrenceId,
+        title: row.title,
+        target,
+        revisionId: revision,
+        chapterNumber: chapterNumbers(bookTocRows(structure)).get(occurrenceId),
+      },
     };
   }, [catalogueId, owner.item, structure, occurrenceId, revision]);
   if (!current()) return <ManuscriptEnded locale={binding.locale} />;
-  if (!selection) return (
-    <div className="studio-stack" role="alert">
-      <p>{manuscriptCopy[binding.locale].stale}</p>
-      <a className="studio-skip" href={bookHref}>{manuscriptCopy[binding.locale].openBook}</a>
-    </div>
-  );
+  if (!selection)
+    return (
+      <div className="studio-stack" role="alert">
+        <p>{manuscriptCopy[binding.locale].stale}</p>
+        <ShellPathLink className="studio-skip" {...manuscriptBookLink(bookHref)}>
+          {manuscriptCopy[binding.locale].openBook}
+        </ShellPathLink>
+      </div>
+    );
   return (
     <ManuscriptWorkspace
       {...binding}
       viewer={owner.viewer}
       owner={owner}
       bookHref={bookHref}
-      point={{ selection, current, back: () => window.location.assign(bookHref) }}
+      point={{
+        selection,
+        current,
+        back: () => {
+          if (!router) window.location.assign(bookHref);
+          else void router.navigate({ to: '/studio', search: manuscriptBookLink(bookHref).search });
+        },
+      }}
     />
   );
 }

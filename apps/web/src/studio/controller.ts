@@ -1152,6 +1152,9 @@ export class StudioController {
           result.ok &&
           (Boolean(result.value.withdrawal) !== withdrawal ||
             (withdrawal && result.value.expectedPublicationRevision !== release?.publicationId) ||
+            (result.value.currentRelease !== undefined &&
+              (target.kind !== 'book' ||
+                (result.value.currentRelease?.revision ?? null) !== result.value.expectedPublicationRevision)) ||
             !reviewMatches(result.value, target, this.state.structure) ||
             (result.value.authority !== 'local' && Date.parse(result.value.expiresAt) <= Date.now()))
         )
@@ -1160,7 +1163,11 @@ export class StudioController {
       },
       (review) => {
         const current = withdrawal ? this.withdrawalTarget() : this.publicationTarget();
-        if (current && sameTarget(current, target) && !this.state.selected?.dirty) this.patch({ review });
+        if (current && sameTarget(current, target) && !this.state.selected?.dirty)
+          this.patch({
+            review,
+            ...(review.currentRelease !== undefined ? { currentBookPublication: review.currentRelease } : {}),
+          });
       },
     );
     return prepared && this.state.review !== null;
@@ -1254,6 +1261,7 @@ export class StudioController {
               : {}),
             published,
             ...(attempt.review.target.kind === 'book' ? { currentBookPublication: published } : {}),
+            ...(attempt.review.withdrawal ? { selectedOccurrences: new Set<string>() } : {}),
             review: null,
             documents: {
               ...this.state.documents,

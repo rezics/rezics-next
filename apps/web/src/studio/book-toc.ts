@@ -1,7 +1,20 @@
 import type { BookPlacement, BookStructure, BookStructureChange, BookDocument, PublicationTarget } from './contract';
 
-export function manuscriptPlacementHref(bookHref: string, chapter: string, outlineRevision: string) {
-  return bookHref + '&' + new URLSearchParams({ chapter, outlineRevision });
+export function manuscriptBookLink(bookHref: string) {
+  return {
+    path: '/studio' as const,
+    href: bookHref,
+    search: Object.fromEntries(new URLSearchParams(bookHref.split('?')[1])),
+  };
+}
+
+export function manuscriptPlacementLink(bookHref: string, chapter: string, outlineRevision: string) {
+  const link = manuscriptBookLink(bookHref);
+  return {
+    ...link,
+    href: bookHref + '&' + new URLSearchParams({ chapter, outlineRevision }),
+    search: { ...link.search, chapter, outlineRevision },
+  };
 }
 
 export type BookTocRow = Readonly<{
@@ -86,6 +99,14 @@ export function bookTocIndex(structure: BookStructure): BookTocIndex {
       );
   }
   return { rows, byId, children, maxDescendantDepth, maxDepth: structure.limits.maxDepth };
+}
+
+export function chapterNumbers(rows: readonly BookTocRow[]) {
+  const numbers = new Map<string, number>();
+  for (const { placement } of rows) {
+    if (placement.target.kind === 'chapter') numbers.set(placement.occurrenceId, numbers.size + 1);
+  }
+  return numbers;
 }
 
 export type BookChapterSelection = Readonly<{ total: number; selected: number }>;

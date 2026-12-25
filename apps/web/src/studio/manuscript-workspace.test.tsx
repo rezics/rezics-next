@@ -198,7 +198,7 @@ test('a chapter link binds the exact occurrence and refuses a newer outline befo
     }
     const exact = await open(structure.revision);
     try {
-      await waitFor(() => getByRole(exact.host, 'button', { name: 'Review new pin' }));
+      await waitFor(() => getByRole(exact.host, 'button', { name: 'Review outline change' }));
       expect(read.mock.calls[0]?.[0]).toMatchObject({ expectedViewer: viewer, catalogueId, documentId: head.documentId });
       expect(exact.host.textContent).toContain('Pinned version: ' + prior.revisionId);
     } finally {
