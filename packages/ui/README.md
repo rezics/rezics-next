@@ -1,8 +1,39 @@
 # Rezics UI
 
-`@rezics/ui` is Rezics's shared React component library. Import the base controls from `@rezics/ui/shadcn/<name>` (see below), the site's own components from `@rezics/ui/<name>` such as `@rezics/ui/cover`, shared hooks from `@rezics/ui/hooks/use-mobile`, and the theme stylesheet from `@rezics/ui/styles.css`.
+Start with the [UI Library](https://storybook.rezics.com/ui/?path=/docs/overview--docs).
+Search for a task, export or import. Choose **All imports** to browse the package. A component name opens an
+example. Its path opens the source. The [Web catalogue](https://storybook.rezics.com/?path=/docs/overview--docs)
+shows where these choices fit into complete pages. Search there for “pager” or “account identity”.
 
-Use `@rezics/ui/responsive-dialog` when one open interaction must remain continuous as the Dialog and phone BottomSheet presentations change.
+## Choose a component
+
+Start with the product behaviour. A Web owner already handling the data, navigation or permissions is the first
+place to look. For shared presentation use `@rezics/ui/<name>`. For a base control use `@rezics/ui/shadcn/<name>`.
+Import the theme from `@rezics/ui/styles.css`. The package root has no component exports.
+
+| Task                     | Shared choice                                                                                                                                                                                                                                                             | Web example and owner                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Switch list and grid     | [LayoutSelect](src/components/layout-select.tsx) chooses among supported views. [MemberReadingItem](src/components/list-presentation.tsx) renders a Collection entry with its own Inspect detail.                                                                         | [Switch views](https://storybook.rezics.com/?path=/story/pages-collections-showcase--books) in the [Collection toolbar](../../apps/web/src/library/collection-reading-toolbar.tsx). The [reader](../../apps/web/src/library/collection-reading.tsx) owns selection.                                                    |
+| Page through results     | [Pagination](src/shadcn/pagination.tsx) supplies markup. Use [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) for known positions and [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) for known cursors. | [Jump in Games](https://storybook.rezics.com/?path=/story/zones-game--catalogue) or [return to a visited account page](https://storybook.rezics.com/?path=/story/pages-account-management-accounts--return-to-second-page). See the [paging decision](../../docs/development/feature-design.md#moving-through-a-list). |
+| Link a result            | [ContentItem](src/components/content-item.tsx) keeps secondary controls independent. [SearchResultRow](src/components/search-result.tsx) carries highlighted matches and credits.                                                                                         | [Compare titles](https://storybook.rezics.com/?path=/story/pages-discovery-search--same-title) in [Search](../../apps/web/src/search/results.tsx).                                                                                                                                                                     |
+| Identify an account      | [AccountAvatar](src/components/account-avatar.tsx) is decorative. Keep a visible name. [ResourcePreview](src/components/resource-preview.tsx) can add context to a link.                                                                                                  | [Identify senders](https://storybook.rezics.com/?path=/story/pages-account-inbox--mixed) in the [Inbox actor](../../apps/web/src/inbox/inbox-notice-actor.tsx).                                                                                                                                                        |
+| Show or collect a rating | [RatingSummary and RatingInput](src/components/rating.tsx) separate a group’s score from a personal vote.                                                                                                                                                                 | [Try Subject rating](https://storybook.rezics.com/?path=/story/patterns-subjects-subject-rating--ready). The [Subject control](../../apps/web/src/features/pages/rating-control.tsx) owns voting.                                                                                                                      |
+| Offer a command          | Use a [Button](src/shadcn/button.tsx) for a visible command, [Menu](src/components/menu.tsx) for a choice of actions and [ContentActions](src/components/content-actions.tsx) for shared content operations.                                                              | Open More on [Home](https://storybook.rezics.com/?path=/story/pages-discovery-home--signed-in). [ResourceMoreActions](../../apps/web/src/report/content-actions.tsx) owns the permitted actions.                                                                                                                       |
+
+For more choices see [fields](#form-fields), [menus](#menu), [dialogs and sheets](#dialogs-and-sheets),
+[identity](#identity-and-disclosure), [covers](#cover), [lists](#lists), [shelves](#shelves) and
+[media](#media-image). Use `@rezics/ui/responsive-dialog` to keep one open interaction across a resize
+between Dialog and phone BottomSheet.
+
+## Inventory and local review
+
+From the repository root, run `bun scripts/storybook/ui-inventory.ts` for the same task choices and import
+inventory as JSON. Each module lists a package entry, named runtime exports, source and matching story file
+when present. A `shownIn` story ID identifies a use inside another component. Module paths start at `packages/ui`. A task’s `webSource` starts at `apps/web/src`. The inventory
+reads the [export map](package.json) for components, patterns, hooks and shadcn. It includes helpers and compound parts. Styles, assets and Editor
+have their own entry points. **Source only** means the UI index has no matching public example by component
+path, companion story file, linked use in another story or task-linked Web example. A larger example may still use the module.
+For [feed browsing](../../apps/web/src/features/feed/home.md#feed-browsing), search for `useContinuousList` and follow the Web example to exercise the behavior inside Home.
 
 Run `bun run storybook` in this directory to review components. Run `bun run check` to type-check the package and run its unit and accessible browser story tests.
 
@@ -21,7 +52,7 @@ The logo red (`--brand`) marks identity and highlights rating graphics. Use Neut
 
 ## shadcn components
 
-Before building any interface piece, look it up in [SHADCN.md](SHADCN.md), which lists every item in the shadcn registry with its purpose and add command, and add it from shadcn when it exists. Build our own only for what shadcn does not offer, and say so in that component's doc comment.
+When the existing package has no suitable component, check [SHADCN.md](SHADCN.md) for the upstream registry, purpose and add command. Add the shadcn component when one exists. Build our own only for what shadcn does not offer, and say so in that component's doc comment.
 
 The package uses the official shadcn Maia style (`base-maia`) with Base UI and the Neutral palette in light and dark mode. `apps/web/components.json` shares that configuration, so running `bunx shadcn@latest add <name>` from either directory writes into `packages/ui`.
 
@@ -537,12 +568,12 @@ full-collection destination.
 | Browse a tab in the [Books Zone preview](../../apps/web/src/zones/previews/books.tsx)                                                                                     | `BookTabCarousel` still composes shadcn directly. First candidate for caller migration when Zones and Realms adopts the shared work shelf. Verify responsive card width, previous and next controls, tab-scoped links and their return target.                                                                                                  |
 | Browse a destination in [Zone discovery](../../apps/web/src/zones/previews/discovery-home.tsx) or open a [post photo](../../apps/web/src/threads/post-photo-carousel.tsx) | The hero rotates a featured destination and the post gallery opens media. Keep these interactions with their feature owners. The renderers need rotation and slide selection or image inspection.                                                                                                                                               |
 | Scan [configured lists and relation previews](../../apps/web/src/features/pages/cover-list.tsx)                                                                           | They already use `CoverCard`, `CoverGrid` and `CoverPreview`. Use the grid and narrow preview geometry for these surfaces. The feature owns the continuation and navigation outside the preview.                                                                                                                                                |
-| Scan linked text results in [Search](../../apps/web/src/search) or [Feeds](../../apps/web/src/features/feed)                                                              | `ContentItem` composes `ListRow` for named result destinations with independent controls. Reuse the existing row and preserve matching evidence or source attribution with the page owner.                                                                                                                                                      |
+| Scan linked text results in [Search](../../apps/web/src/search) or [Feeds](../../apps/web/src/features/feed)                                                              | `SearchResultRow` carries match evidence and credits. Use `ContentItem` for summaries with independent controls. Both compose `ListRow`.                                                                                                                                                                                                        |
 | Read settings and adjacent page regions                                                                                                                                   | `ContentSection` groups headings, descriptions and actions in [Settings](../../apps/web/src/settings/settings-page.tsx). Reuse the section at the caller when it replaces duplicate section structure.                                                                                                                                          |
 
 The shared UI owner maintains these contracts and the common Storybook catalogue. Web feature owners maintain their
 feature adapters, routes and connected stories. The [Storybook Overview](../../apps/web/src/stories/overview.mdx)
-links the shared examples and the two product entry points.
+links shared examples to the pages that use them.
 
 ## Navigation, selection and working context
 
@@ -594,7 +625,9 @@ at the subject's own ratio. Grids of cover cards have their own layout.
 
 ### Content items
 
-Import `ContentItem` and `ContentItemProps` from `@rezics/ui/content-item` for a shared content row. Place each item in an ordinary `ul` or `ol`; it renders exactly one `li`. The required `title` renders as a named `h2`, `h3` or `h4` (default `h2`). With `href`, one native `ListRowLink` is stretched across the row and labelled by that visible heading; without a destination, the heading remains plain text. No slot is nested inside the primary anchor, and there is no duplicate title link or tab stop.
+Import `ContentItem` and `ContentItemProps` from `@rezics/ui/content-item` for a shared content row. By default it renders an `li` inside a `ul` or `ol`. If the caller already
+owns the `li`, use `as="div"` as in [account discovery](../../apps/web/src/search/discovery-account-row.tsx)
+and [public results](../../apps/web/src/search/discovery-public-rows.tsx). The required `title` renders as a named `h2`, `h3` or `h4` (default `h2`). With `href`, one native `ListRowLink` is stretched across the row and labelled by that visible heading; without a destination, the heading remains plain text. No slot is nested inside the primary anchor, and there is no duplicate title link or tab stop.
 
 The optional slots render in this order: `visual`, `context`, `metadata`, `preview`, `state`, `actions`, `trailing`, with the title between context and metadata. A visual supplies its own cover or avatar width; omitting it leaves the content column flush with the row rather than an empty visual column. Use `metadata` for supplied facts and secondary links, `preview` for short content summaries, `state` for progress or status, and `actions`/`trailing` for actual independent controls. Independent controls sit above the stretched link; plain metadata remains part of the primary row hit area. Links, buttons, disclosure summaries and labelled controls use the [shared control sizes](#control-sizes), including on touch.
 
@@ -624,20 +657,16 @@ from `@rezics/ui/list-presentation` and the `ListPresentation` type from `@rezic
 or square 1:1; `keyFacts` selects up to four ordered unique effective property CURIEs. The renderer never invents
 inherited hints or fact values. The caller supplies already available, localized facts as content or card metadata.
 
-`MemberListRow` keeps its existing public props for Search and Collection callers while adapting to `ContentItem`: the
-title is the shared named heading and stretched primary link, the decorative `Cover` remains the leading visual, its
-supplied children stay together as metadata with independently raised controls, and `trailing` remains an independent control slot. Its
-`storyOverlay` prop enables the shared forced overlay for stories. The existing `member-list-row-title` selector stays
-on the actual heading alongside ContentItem's `data-content-item-slot="title"`; the cover keeps its
-`member-list-row-cover` selector. The adapter does not fetch or derive member facts; the caller supplies any already
-available localized facts and links.
+Use `MemberListRow` for the [Library presentation preview](../../apps/web/src/library/collection-presentation-review/loaded-preview.tsx).
+It composes `ContentItem` with a decorative cover, a linked heading, supplied metadata and an independent trailing
+control. The caller supplies localized facts and links. For search matches and credits use `SearchResultRow`
+from `@rezics/ui/search-result`. For other linked summaries see [Content items](#content-items).
 
 `MemberReadingItem` is the compact Collection composition for either `list` or `grid`. It uses the same
 proportional thumbnail, semantic title and supplied summary. Horizontal reading rows have a bounded width and grow with their supplied content. The summary is limited to four lines. Full facts and secondary action evidence belong
 in Inspect detail, leaving the default row compact without an inner scroll area. The caller
 supplies occurrence identity, position, an explicit Inspect action and essential action evidence. A grid keeps
-that evidence and the Inspect action in its card content flow. `MemberListRow` remains the adapter for
-existing Search and other list consumers.
+that evidence and the Inspect action in its card content flow.
 
 Decision: a grid `MemberReadingItem` places its summary, position, action evidence and Inspect control inside the
 same card content flow. The entire item contributes to its grid row, so continuation follows every item and its
@@ -653,24 +682,12 @@ it never rewrites a member's actual Type. Rows use 72/96 px portrait and square 
 configured landscape frames on phone/desktop, with a common radius and wrapping attached title. Artwork keeps
 its own dimensions and fit independently of the frame. Standalone `Cover` accepts list presentation when passed.
 
-Review the [List Presentation docs](https://storybook.rezics.com/ui/?path=/docs/data-display-list-presentation--docs)
-for the component contract and examples. Use the same IDs at phone 390 and desktop 1280 with the locale and theme toolbars.
-
-| State                             | Story ID                                                  |
-| --------------------------------- | --------------------------------------------------------- |
-| Book                              | `data-display-list-presentation--book`                    |
-| Film                              | `data-display-list-presentation--video`                   |
-| Anime                             | `data-display-list-presentation--anime`                   |
-| Music                             | `data-display-list-presentation--music`                   |
-| Recipe                            | `data-display-list-presentation--recipe`                  |
-| Mixed cards                       | `data-display-list-presentation--mixed`                   |
-| Missing image                     | `data-display-list-presentation--missing-image`           |
-| Suitability withheld              | `data-display-list-presentation--withheld`                |
-| Key facts                         | `data-display-list-presentation--key-facts`               |
-| Member row with facts and actions | `data-display-list-presentation--integrated-member`       |
-| Inspect a list member             | `data-display-list-presentation--collection-reading-list` |
-| Inspect a grid member             | `data-display-list-presentation--collection-reading-grid` |
-| Unknown Type                      | `data-display-list-presentation--unknown-type`            |
+Try the same Collection in [list](https://storybook.rezics.com/ui/?path=/story/data-display-list-presentation--collection-reading-list)
+and [grid](https://storybook.rezics.com/ui/?path=/story/data-display-list-presentation--collection-reading-grid).
+Compare the two occurrences of one work and open their different notes. The
+[List Presentation docs](https://storybook.rezics.com/ui/?path=/docs/data-display-list-presentation--docs)
+also show per-Type proportions, missing or withheld images, facts and a member with actions.
+Use the same examples at 390 and 1280 with the locale and theme toolbars.
 
 ## Metadata lines
 
@@ -711,10 +728,13 @@ Library and Collection routes. Their owner document covers membership, route sta
 
 - `ShelfList` supplies list semantics. Each `ShelfListRow` displays one supplied entry with independent links,
   progress, selection and actions. [List row](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-list-row--independent-controls)
-- `ShelfTable` renders supplied cells, sortable headers and selection. `ShelfColumnPicker` changes the caller's
-  column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
+- `ShelfTable` keeps selected columns and sortable headers in one table across widths. Give row actions a
+  localized `actionsLabel` and supply `row.actions` independently of optional cells. Use
+  `selection.trigger = 'checkbox'` where titles still open their destinations during selection. On wide shelves
+  that fit, headers stay above the rows. Supply `--shelf-header-top` for a sticky page header. Narrow shelves
+  move labelled dates beneath the work. `ShelfColumnPicker` changes the caller's column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
 - `ShelfTabs`, `ShelfTypeChips` and `ShelfToolbar` take caller-owned options and report changes. The toolbar groups
-  sort, filter and display in the phone View sheet. `LayoutSelect` can be used on its own for a bounded set of layouts.
+  sort, filter and display in the phone View sheet and keeps all three layout choices available. `LayoutSelect` can be used on its own for a bounded set of layouts.
   [Toolbar](https://storybook.rezics.com/ui/?path=/story/data-display-shelf-page--configurable)
 - `ShelfEmpty` displays supplied copy and recovery actions for a new shelf, an empty status or a filtered result.
   `SelectionBar` keeps secondary actions in the phone More sheet when the caller supplies them.

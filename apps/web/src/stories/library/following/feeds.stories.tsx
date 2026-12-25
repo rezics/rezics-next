@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import type { Fixtures } from '../../../kernel/fake';
 import definitions from '../../../kernel/fixtures.json';
 import recording from '../../../kernel/recorded/subject.json';
@@ -37,6 +38,53 @@ const later = {
   day: '2026-06-20',
 };
 
+// Four followed works per timeline read, each with a dated edition. Later sources can be newer.
+const shelf = [
+  book,
+  earlier,
+  ...[
+    'Three Summers on the Coast',
+    'The Archive of Borrowed Names',
+    'Walking Home in the Rain',
+    'The Finch and the Bell',
+    'Twenty Letters from Kew',
+    'Snow at the Ferry',
+    'The Garden at Low Tide',
+    'River of Glass',
+    'The First Observatory',
+    'Copper Leaves',
+    'Notes from a Hill Town',
+    'Tides of the Eastern Sea',
+    'The Lace Maker',
+    'The Library at Dawn',
+    'Wild Pears in Winter',
+    'A Room in the Lighthouse',
+    'The Roads to Marseille',
+    'The Coastline Atlas',
+    'The Lantern Festival',
+    'Under the Ash Trees',
+    'The Paper Harbour',
+    'The Hours of the Clockmaker',
+    'A Boat Called Tuesday',
+    'The Last Workshop',
+    'The Bird Atlas',
+    'A Place to Return',
+  ].map((label, i) => ({
+    ...book,
+    id: '0193ca00-0000-7000-8000-' + String(200 + i).padStart(12, '0'),
+    day: '2026-0' + (1 + ((i * 5) % 6)) + '-' + String(1 + i).padStart(2, '0'),
+    label,
+  })),
+];
+const editions = shelf.map((work, i) => ({
+  ...work,
+  id: '0193ca00-0000-7000-8000-' + String(400 + i).padStart(12, '0'),
+  type: 'bf:Instance',
+  day: '2026-07-' + String(i + 1).padStart(2, '0'),
+  label: work.label + (i % 2 ? ' · Illustrated edition' : ' · Paperback'),
+}));
+const works = [later, ...shelf, ...editions];
+
 const feedId = '0193ca00-0000-7000-8000-000000000105';
 const authorClaim = {
   id: '0193ca00-0000-7000-8000-000000000106',
@@ -47,7 +95,7 @@ const authorClaim = {
 };
 
 // The same identities must open from the timeline and the source directory.
-const subjects: Fixtures['subjects'] = [author, book, earlier, later].map(({ id, type, label }) => ({
+const subjects: Fixtures['subjects'] = [author, ...works].map(({ id, type, label }) => ({
   id,
   type,
   labels: { en: label },
@@ -62,7 +110,7 @@ const subjects: Fixtures['subjects'] = [author, book, earlier, later].map(({ id,
   sourceRecords: [],
 }));
 
-function prepareFeeds(saved = false) {
+function prepareFeeds(saved = false, busy = false) {
   const requests = prepareStoryServerRequests();
   const settings = prepareRoutedReadingFixture(
     owner,
@@ -106,14 +154,30 @@ function prepareFeeds(saved = false) {
         return Response.json({ subject: subjects[0], account: null, related: {} });
       if (route === '/v1/follows') {
         const more = url.searchParams.has('cursor');
-        if (more && !retry) {
+        const start = Number(url.searchParams.get('cursor')?.split('-')[1] ?? 0);
+        const size = Number(url.searchParams.get('limit'));
+        if ((busy ? start === 8 : more) && !retry) {
           retry = true;
           return new Response(null, { status: 503 });
         }
         const books =
-          url.searchParams.get('targetType') !== 'subject' ? [] : more ? [later] : saved ? [book, earlier] : [book];
+          url.searchParams.get('targetType') !== 'subject'
+            ? []
+            : busy
+              ? shelf.slice(start, start + size)
+              : more
+                ? [later]
+                : saved
+                  ? [book, earlier]
+                  : [book];
         return Response.json({
-          next: books.length > 1 ? 'more-books' : null,
+          next: busy
+            ? start + size < shelf.length
+              ? 'books-' + (start + size)
+              : null
+            : books.length > 1
+              ? 'more-books'
+              : null,
           follows: books.map((target) => ({
             state: 'following',
             targetType: 'subject',
@@ -134,9 +198,31 @@ function prepareFeeds(saved = false) {
         return Response.json({ members: [{ subject: author, subjectId: author.id }], next: null });
       if (route === '/v1/accounts' && url.searchParams.get('agent') === author.id)
         return Response.json({ accounts: [] });
-      const work = [book, earlier, later].find((item) => route.startsWith('/v1/subjects/' + item.id));
+      const work = works.find((item) => route.startsWith('/v1/subjects/' + item.id));
       if (work) {
-        if (route.endsWith('/links')) return Response.json({ links: [], freshness: { caught_up: true } });
+        if (route.endsWith('/links')) {
+          const edition = busy && editions[shelf.indexOf(work)];
+          const assertion = {
+            ...authorClaim,
+            property: { id: 'schema:exampleOfWork' },
+            value: { type: 'value', content: work.id },
+          };
+          return Response.json({
+            links: edition
+              ? [
+                  {
+                    subject: edition.id,
+                    property: assertion.property.id,
+                    statement: assertion.id,
+                    assertion,
+                    date: edition.day,
+                    summary: { id: edition.id, type: edition.type, label: { value: edition.label } },
+                  },
+                ]
+              : [],
+            freshness: { caught_up: true },
+          });
+        }
         if (route === '/v1/subjects/' + work.id)
           return Response.json({
             subject: {
@@ -207,12 +293,64 @@ export const Activity: StoryObj<typeof meta> = {
   ),
 };
 
+export const Reading: StoryObj<typeof meta> = {
+  name: 'Book club · releases across many sources',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path={`/feeds/${feedId}`}
+      prepareFixture={() => prepareFeeds(true, true)}
+    />
+  ),
+};
+
+export const Pagination: StoryObj<typeof meta> = {
+  tags: ['interaction'],
+  name: 'Book club · retry page three',
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="pages">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
+  render: Reading.render!,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const choose = async (page: number) => {
+      const name = m.library_window_number({ page }) + ' · ' + m.feeds_activity();
+      const controls = await main.findAllByRole('button', { name });
+      controls.at(-1)!.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await choose(2);
+    const second = await main.findByRole('link', { name: editions[7]!.label });
+    await waitFor(() => expect(second).toHaveFocus());
+    await choose(3);
+    const retry = await main.findByRole('button', { name: m.library_follow_retry() });
+    await waitFor(() => expect(retry).toHaveFocus());
+    await expect(second).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    const third = await main.findByRole('link', { name: editions[11]!.label });
+    await waitFor(() => expect(third).toHaveFocus());
+    await expect(second).not.toBeInTheDocument();
+  },
+};
+
 export const MoreSources: StoryObj<typeof meta> = {
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="continuous">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
   tags: ['interaction'],
   render: Activity.render!,
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
-    const button = await main.findByRole('button', { name: m.feeds_more_sources() });
+    const button = await main.findByRole('button', { name: m.home_feed_more() });
     button.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await main.findByRole('button', { name: m.library_follow_retry() })).toHaveFocus();
@@ -263,7 +401,7 @@ export const BookClub: StoryObj<typeof meta> = {
     await expect(within(release).getByRole('link', { name: author.label })).toBeVisible();
     await expect(release).toHaveTextContent(m.realm_question_author());
     await userEvent.click(await main.findByRole('tab', { name: m.feeds_sources() }));
-    const tab = within(await main.findByRole('tabpanel', { name: m.feeds_sources() }));
+    const tab = within(await within(canvasElement).findByRole('tabpanel', { name: m.feeds_sources() }));
     for (const { label, id } of [author, book]) {
       const link = await tab.findByRole('link', { name: new RegExp(label) });
       await expect(link).toHaveTextContent(

@@ -70,7 +70,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The real current personal Library composition in PatternStory, through the installed recorded HTTP transport. Entry presentations exercises table, grid and list through production display controls; the table address intentionally renders the production list fallback below 640px. Grid sizes exercises small, medium and large through those same controls, with separate starting states for each size. Profile state destinations covers every state declared by the recorded Book profile with its exact subject and state links. Selection and current-owner retirement remain production behavior. Filter navigation is exercised on Pages/Library/Entries. Review these same states, including long titles, with the global phone390 and desktop1280 viewport controls. All authored outcomes are UNRUN; these illustrative inputs establish no native or visual proof.',
+          'The real current personal Library composition in PatternStory, through the installed recorded HTTP transport. Entry presentations exercises table, grid and list through production display controls. Table rows keep the chosen fields when they reflow on narrow shelves. Grid sizes exercises small, medium and large through those same controls, with separate starting states for each size. Profile state destinations covers every state declared by the recorded Book profile with its exact subject and state links. Selection and current-owner retirement remain production behavior. Filter navigation is exercised on Pages/Library/Entries. Review these same states, including long titles, with the global phone390 and desktop1280 viewport controls. All authored outcomes are UNRUN; these illustrative inputs establish no native or visual proof.',
       },
     },
   },
@@ -150,24 +150,18 @@ async function ready(canvasElement: HTMLElement) {
   return { canvas, select };
 }
 
-/** Read the visible production body: a table address has a list body on narrow screens. */
 async function expectPresentation(canvasElement: HTMLElement, display: ShelfDisplay) {
   const { canvas } = await ready(canvasElement);
   const view = canvasElement.ownerDocument.defaultView!;
   const wide = view.matchMedia('(min-width: 640px)').matches;
   const layout = within(canvas.getByRole('group', { name: m.library_layout() }));
-  if (display.layout === 'table' && !wide) {
-    expect(layout.queryByRole('button', { name: m.library_layout_table() })).toBeNull();
-    expect(canvas.queryByRole('button', { name: m.library_columns() })).toBeNull();
-  } else {
-    const label =
-      display.layout === 'grid'
-        ? m.library_layout_grid()
-        : display.layout === 'list'
-          ? m.library_layout_list()
-          : m.library_layout_table();
-    await expect(layout.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
-  }
+  const label =
+    display.layout === 'grid'
+      ? m.library_layout_grid()
+      : display.layout === 'list'
+        ? m.library_layout_list()
+        : m.library_layout_table();
+  await expect(layout.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
   const body = within(canvasElement.querySelector('fieldset[aria-busy]')!);
   if (display.layout === 'grid') {
     const closed = canvasElement.querySelector<HTMLElement>('[data-shelf-size]:not([open]) summary');
@@ -191,7 +185,7 @@ async function expectPresentation(canvasElement: HTMLElement, display: ShelfDisp
     } else expect(columns).toHaveLength({ s: 4, m: 3, l: 2 }[display.size]);
     expect(body.queryByRole('list')).toBeNull();
     expect(body.queryByRole('table')).toBeNull();
-  } else if (display.layout === 'table' && wide) {
+  } else if (display.layout === 'table') {
     await expect(body.getByRole('table')).toBeVisible();
     expect(body.getAllByRole('row')).toHaveLength(sourceEntries().length + 1);
     expect(body.queryByRole('list')).toBeNull();
@@ -233,7 +227,7 @@ export const EntryPresentations: Story = {
   name: 'Owner, entry presentations',
   render: () => renderPattern({ layout: 'table' }),
   play: async ({ canvasElement, step }) => {
-    await step('Table address: actual table or production narrow-screen list fallback', async () => {
+    await step('Show the selected table layout and its recorded destinations', async () => {
       await expectPresentation(canvasElement, { layout: 'table', size: 'm' });
       await expectRecordedDestinations(canvasElement, { layout: 'table', size: 'm' });
     });

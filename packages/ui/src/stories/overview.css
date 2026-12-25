@@ -1,26 +1,160 @@
-.ui-examples {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 24px;
-  margin-block: 24px;
+.ui-finder {
+  container-type: inline-size;
+  --rule: color-mix(in srgb, currentColor 18%, transparent);
+  --link: color-mix(in srgb, #0074ce 80%, currentColor);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-.ui-examples section {
-  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  padding-top: 12px;
-}
-
-.ui-examples section h3 {
-  margin: 0;
-  font-size: 17px;
-}
-
-.ui-examples section a {
+.ui-lookup,
+.ui-demo {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}
+
+.ui-lookup input {
+  padding-inline: 12px;
+  min-height: 44px;
+  width: min(100%, 440px);
+  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: 6px;
+  font-size: 16px;
+  background: transparent;
+  color: inherit;
+}
+
+.ui-finder a,
+.ui-finder button {
+  display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-size: 16px;
-  color: color-mix(in srgb, #0074ce 80%, currentColor);
-  text-decoration: underline;
+  color: var(--link);
+  text-decoration: none;
   text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.ui-finder :is(a, button):is(:hover, :focus-visible),
+.ui-choice .ui-source {
+  text-decoration-line: underline;
+}
+
+.ui-finder output {
+  display: block;
+  margin-top: 8px;
+}
+
+.ui-finder :is(a, button, input):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.ui-tasks {
+  margin-block: 12px 22px;
+}
+
+.ui-tasks section {
+  display: grid;
+  padding-block: 12px;
+}
+
+.ui-task {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.ui-task a {
+  font-size: 14px;
+}
+
+.ui-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  padding-bottom: 8px;
+}
+
+.ui-choice > span {
+  grid-column: 1 / -1;
+}
+
+.ui-choice .ui-source {
+  grid-area: 1 / 2;
+  font-size: 14px;
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.ui-source span:first-child {
+  display: none;
+}
+
+@container (min-width: 740px) {
+  .ui-tasks section {
+    grid-template-columns: 1.15fr 2fr 2fr;
+    gap: 24px;
+  }
+
+  .ui-task,
+  .ui-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0;
+  }
+
+  .ui-task {
+    padding-top: 8px;
+  }
+
+  .ui-source span:first-child {
+    display: inline;
+  }
+
+  .ui-source span:last-child {
+    display: none;
+  }
+}
+
+.ui-tasks section,
+.ui-module {
+  border-top: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.ui-finder h3 {
+  font-size: 19px;
+  margin: 0;
+}
+
+.ui-choice > a:first-child {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ui-choice > span,
+.ui-module span {
+  display: block;
+}
+
+.ui-module {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 24px;
+  flex-wrap: wrap;
+  padding-block: 6px 16px;
+}
+
+.ui-module > div:first-child {
+  flex: 1 1 320px;
+}
+
+.ui-module span {
+  font-size: 14px;
 }

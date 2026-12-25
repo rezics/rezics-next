@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { cn } from '../utils.ts';
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
 import { Button } from '../shadcn/button.tsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../shadcn/table.tsx';
@@ -57,7 +58,7 @@ export const defaultShelfColumns: ShelfColumn[] = (
 export interface ShelfTableRow extends ShelfSelectionProps {
   id: string;
   href: string;
-  title: string;
+  title: ReactNode;
   titleLang?: string;
   /** Compact identifying context, separate from the title link and personal columns. */
   titleContext?: ReactNode;
@@ -72,137 +73,233 @@ export interface ShelfTableRow extends ShelfSelectionProps {
   started?: ReactNode;
   finished?: ReactNode;
   lastActivity?: ReactNode;
+  actions?: ReactNode;
 }
 type Direction = 'asc' | 'desc';
+
+function isDate(id: ShelfColumnId) {
+  return id === 'added' || id === 'started' || id === 'finished' || id === 'lastActivity';
+}
+
+// Reflow the same cells in narrower shelves. Below 58rem the dates get their own line.
+// Below 34rem keep the first line for identification and actions, followed by the other facts.
+function cellClass(id: ShelfColumnId) {
+  if (id === 'cover') return 'w-px @max-[58rem]/shelf:w-auto';
+  if (id === 'title') return 'min-w-36 wrap-anywhere @max-[58rem]/shelf:min-w-0 @max-[58rem]/shelf:flex-[1.6]';
+  if (isDate(id))
+    return 'text-end tabular-nums [&_time]:whitespace-nowrap @max-[58rem]/shelf:order-4 @max-[58rem]/shelf:flex-1 @max-[34rem]/shelf:basis-[30%] @max-[58rem]/shelf:text-start @max-[58rem]/shelf:text-[13px]';
+  return cn(
+    'wrap-anywhere @max-[58rem]/shelf:order-2 @max-[58rem]/shelf:flex-1 @max-[34rem]/shelf:basis-[30%]',
+    id === 'progress' && '@min-[58rem]/shelf:min-w-28',
+    id === 'status' && '@min-[58rem]/shelf:min-w-24',
+    id === 'type' && '@min-[58rem]/shelf:min-w-18',
+  );
+}
+
 /** An editable shelf table built on shadcn table; shadcn has no shelf-specific table. */
 export function ShelfTable({
   rows,
   columns,
   sort,
+  actionsLabel,
+  selection,
   onSort,
 }: {
   rows: ShelfTableRow[];
   columns: ShelfColumn[];
+  actionsLabel?: string;
+  /** Checkbox-only selection keeps the title and adjacent controls independent. */
+  selection?: { label: string; trigger: 'row' | 'checkbox' };
   sort?: { field: ShelfColumnId; direction: Direction };
   onSort: (field: ShelfColumnId, direction: Direction) => void;
 }) {
   const visible = columns.filter((column) => column.visible);
   const hasSelection = rows.some((row) => row.selectable);
+  const hasActions = rows.some((row) => row.actions != null);
+  const table = useRef<HTMLTableElement>(null);
+  const [fits, setFits] = useState(false);
+  // The shadcn overflow container would otherwise capture sticky positioning even
+  // when there is no horizontal overflow. Keep its scrolling for wider tables.
+  useLayoutEffect(() => {
+    const element = table.current;
+    const viewport = element?.parentElement;
+    if (!element || !viewport || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setFits(element.scrollWidth <= viewport.clientWidth));
+    observer.observe(element);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <Table>
-      <TableHeader className="sticky top-0 z-10 bg-background">
-        <TableRow>
-          {hasSelection && (
-            <TableHead>
-              <span className="sr-only">{rows.find((row) => row.selectable)?.selectLabel}</span>
-            </TableHead>
-          )}
-          {visible.map((column) => (
-            <TableHead
-              key={column.id}
-              aria-sort={
-                sort?.field === column.id ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined
-              }
-            >
-              {column.sortable ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="ui-control-sm"
-                  onClick={() =>
-                    onSort(column.id, sort?.field === column.id && sort.direction === 'asc' ? 'desc' : 'asc')
-                  }
-                >
-                  {column.label}
-                  {sort?.field === column.id && (
-                    <span data-slot="shelf-sort-direction" data-direction={sort.direction} aria-hidden="true">
-                      {sort.direction === 'asc' ? <ArrowUpIcon /> : <ArrowDownIcon />}
-                    </span>
-                  )}
-                </Button>
-              ) : (
-                column.label
-              )}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => {
-          const select = (event: MouseEvent) => {
-            row.onSelectedChange?.(!row.selected);
-            row.onSelect?.(event);
-          };
-          return (
-            <TableRow
-              key={row.id}
-              data-state={row.selected ? 'selected' : undefined}
-              onClick={
-                row.selectable
-                  ? (event) => {
-                      if (!(event.target as Element).closest(independentControlSelector)) select(event);
+    <div className={cn('@container/shelf isolate', fits && '[&>[data-slot=table-container]]:overflow-visible')}>
+      <Table ref={table} role="table" className="@max-[58rem]/shelf:block">
+        <TableHeader
+          role="rowgroup"
+          className="sticky top-[var(--shelf-header-top,0px)] z-30 bg-background shadow-[0_1px_var(--border)] @max-[58rem]/shelf:static @max-[58rem]/shelf:block"
+        >
+          <TableRow role="row" className="@max-[58rem]/shelf:flex @max-[58rem]/shelf:flex-wrap">
+            {hasSelection && (
+              <TableHead role="columnheader" scope="col" className="w-10 px-0 @max-[58rem]/shelf:sr-only">
+                <span className="sr-only">{selection?.label}</span>
+              </TableHead>
+            )}
+            {visible.map((column) => (
+              <TableHead
+                key={column.id}
+                data-shelf-column={column.id}
+                scope="col"
+                role="columnheader"
+                className={cn(
+                  'px-1.5 text-[13px] whitespace-normal',
+                  isDate(column.id) && 'text-end',
+                  column.sortable ? 'px-0 @max-[58rem]/shelf:h-auto' : '@max-[58rem]/shelf:sr-only',
+                )}
+                aria-sort={
+                  sort?.field === column.id ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined
+                }
+              >
+                {column.sortable ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      'ui-touch-target h-auto min-h-8 gap-1 px-1.5 py-1 text-[13px] whitespace-nowrap',
+                      sort?.field === column.id && '@max-[58rem]/shelf:bg-muted',
+                    )}
+                    onClick={() =>
+                      onSort(column.id, sort?.field === column.id && sort.direction === 'asc' ? 'desc' : 'asc')
                     }
-                  : undefined
-              }
-            >
-              {hasSelection && (
-                <TableCell>
-                  {row.selectable && (
-                    <Field orientation="horizontal" className="ui-touch-target w-auto justify-center">
-                      <Checkbox
-                        className="max-md:after:-inset-[15px] pointer-coarse:after:-inset-[15px]"
-                        aria-label={row.selectLabel}
-                        checked={!!row.selected}
-                        onCheckedChange={(checked) => row.onSelectedChange?.(checked === true)}
-                        onClick={(event) => row.onSelect?.(event)}
-                      />
-                    </Field>
-                  )}
-                </TableCell>
-              )}
-              {visible.map(({ id }) => (
-                <TableCell
-                  key={id}
-                  className={`max-w-sm whitespace-normal wrap-anywhere ${id === 'title' ? 'min-w-40' : ''} ${independentControlsClassName}`}
-                >
-                  {id === 'cover' ? (
-                    <div className="w-11">
-                      <Cover {...row.cover} size="fill" decorative />
-                    </div>
-                  ) : id === 'title' ? (
-                    <>
-                      {row.href ? (
-                        <a
-                          className={`ui-touch-target rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${row.selectable ? '' : 'text-destination hover:bg-accent'}`}
-                          href={row.href}
-                          lang={row.titleLang}
-                          onClick={
-                            row.selectable
-                              ? (event) => {
-                                  event.preventDefault();
-                                  select(event);
-                                }
-                              : undefined
-                          }
-                        >
-                          {row.title}
-                        </a>
-                      ) : (
-                        <span>{row.title}</span>
-                      )}
-                      {row.titleContext}
-                    </>
-                  ) : (
-                    row[id]
-                  )}
-                </TableCell>
-              ))}
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+                  >
+                    {column.label}
+                    {sort?.field === column.id && (
+                      <span data-slot="shelf-sort-direction" data-direction={sort.direction} aria-hidden="true">
+                        {sort.direction === 'asc' ? <ArrowUpIcon /> : <ArrowDownIcon />}
+                      </span>
+                    )}
+                  </Button>
+                ) : (
+                  column.label
+                )}
+              </TableHead>
+            ))}
+            {hasActions && (
+              <TableHead
+                role="columnheader"
+                scope="col"
+                className="w-px px-1.5 text-end text-[13px] @max-[58rem]/shelf:sr-only"
+              >
+                {actionsLabel}
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody
+          role="rowgroup"
+          className="@max-[58rem]/shelf:block @min-[58rem]/shelf:[&_:focus]:scroll-mt-[calc(var(--shelf-header-top,0px)+3.5rem)]"
+        >
+          {rows.map((row) => {
+            const selectRow = row.selectable && selection?.trigger !== 'checkbox';
+            const select = (event: MouseEvent) => {
+              row.onSelectedChange?.(!row.selected);
+              row.onSelect?.(event);
+            };
+            return (
+              <TableRow
+                key={row.id}
+                role="row"
+                className="@max-[58rem]/shelf:flex @max-[58rem]/shelf:flex-wrap @max-[58rem]/shelf:items-center @max-[58rem]/shelf:py-1 @max-[34rem]/shelf:before:order-1 @max-[34rem]/shelf:before:basis-full @max-[58rem]/shelf:after:order-3 @max-[58rem]/shelf:after:basis-full"
+                data-state={row.selected ? 'selected' : undefined}
+                onClick={
+                  selectRow
+                    ? (event) => {
+                        if (!(event.target as Element).closest(independentControlSelector)) select(event);
+                      }
+                    : undefined
+                }
+              >
+                {hasSelection && (
+                  <TableCell role="cell" className="w-10 px-0 py-2 @max-[58rem]/shelf:w-auto">
+                    {row.selectable && (
+                      <Field orientation="horizontal" className="ui-touch-target w-10 justify-center">
+                        <Checkbox
+                          className="max-md:after:-inset-[15px] pointer-coarse:after:-inset-[15px]"
+                          aria-label={row.selectLabel}
+                          checked={!!row.selected}
+                          onCheckedChange={(checked) => row.onSelectedChange?.(checked === true)}
+                          onClick={(event) => row.onSelect?.(event)}
+                        />
+                      </Field>
+                    )}
+                  </TableCell>
+                )}
+                {visible.map(({ id, label }) => (
+                  <TableCell
+                    key={id}
+                    role="cell"
+                    data-shelf-column={id}
+                    className={cn(
+                      'min-w-0 max-w-sm px-1.5 py-2 whitespace-normal @max-[58rem]/shelf:max-w-none @max-[58rem]/shelf:py-1',
+                      cellClass(id),
+                      independentControlsClassName,
+                    )}
+                  >
+                    {id === 'cover' ? (
+                      <div className="w-11">
+                        <Cover {...row.cover} size="fill" decorative />
+                      </div>
+                    ) : id === 'title' ? (
+                      <>
+                        {row.href ? (
+                          <a
+                            className={`ui-touch-target inline-flex max-w-full items-center rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selectRow ? '' : 'text-destination hover:bg-accent'}`}
+                            href={row.href}
+                            lang={row.titleLang}
+                            onClick={
+                              selectRow
+                                ? (event) => {
+                                    event.preventDefault();
+                                    select(event);
+                                  }
+                                : undefined
+                            }
+                          >
+                            {row.title}
+                          </a>
+                        ) : (
+                          row.title
+                        )}
+                        {row.titleContext}
+                      </>
+                    ) : (
+                      <>
+                        {isDate(id) && (
+                          <span
+                            aria-hidden="true"
+                            className="me-2 hidden text-xs whitespace-normal text-muted-foreground @max-[58rem]/shelf:inline-block @max-[34rem]/shelf:block"
+                          >
+                            {label}
+                          </span>
+                        )}
+                        {row[id]}
+                      </>
+                    )}
+                  </TableCell>
+                ))}
+                {hasActions && (
+                  <TableCell
+                    role="cell"
+                    data-shelf-actions=""
+                    className="w-px px-1.5 py-1 @max-[58rem]/shelf:order-3 @max-[58rem]/shelf:w-auto @max-[34rem]/shelf:order-none"
+                  >
+                    <div className="ms-auto flex w-max items-center justify-end gap-1">{row.actions}</div>
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 

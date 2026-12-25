@@ -191,6 +191,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     });
   };
   const table = () => host.querySelector('table')!;
+  const allHeaders = [...shelfColumnIds.map(shelfColumnLabel), m.library_column_actions()];
   const headers = () => Array.from(table().querySelectorAll('th')).map((node) => node.textContent);
   const button = (label: string, scope: ParentNode = host) =>
     Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).find(
@@ -231,7 +232,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
   };
   try {
     await render();
-    expect(headers()).toEqual(shelfColumnIds.map(shelfColumnLabel)); // malformed means complete current defaults
+    expect(headers()).toEqual(allHeaders); // malformed means complete current defaults
     expect(table().textContent).toContain('12 / 99');
     expect(reads()).toHaveLength(1);
     expect(preferenceReads()).toHaveLength(1);
@@ -252,7 +253,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     await close();
     expect(search().get('columns')).toBe('title,status');
     expect(search().get('cursor')).toBe('native-current');
-    expect(headers()).toEqual([m.library_column_title(), m.library_column_status()]);
+    expect(headers()).toEqual([m.library_column_title(), m.library_column_status(), m.library_column_actions()]);
     expect(reads()).toHaveLength(1);
     expect(requests).toHaveLength(initialRequests);
     await click(button(m.library_entry_actions({ title: m.library_subject_unavailable() }), table()));
@@ -288,7 +289,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     router = makeRouter(retained);
     root = createRoot(host);
     await render();
-    expect(headers()).toEqual([m.library_column_title(), m.library_column_status()]);
+    expect(headers()).toEqual([m.library_column_title(), m.library_column_status(), m.library_column_actions()]);
     expect(reads()).toHaveLength(2);
     expect(new URL(reads()[1]!.url).search).toBe(initialQuery);
     const reloadedRequests = requests.length;
@@ -301,7 +302,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     await click(button(m.library_layout_table()));
     expect(search().get('columns')).toBe('title,status');
     expect(search().get('cursor')).toBe('native-current');
-    expect(headers()).toEqual([m.library_column_title(), m.library_column_status()]);
+    expect(headers()).toEqual([m.library_column_title(), m.library_column_status(), m.library_column_actions()]);
     expect(reads()).toHaveLength(2);
     expect(requests).toHaveLength(reloadedRequests);
     // Column changes keep selection on these same loaded rows and send no mutation.
@@ -311,6 +312,9 @@ test('a reader chooses personal Library table columns on the actual page and ret
     await toggle('status');
     await close();
     expect(search().get('columns')).toBe('title');
+    const selectedRow = table().querySelector('tbody tr[data-state="selected"]')!;
+    expect(selectedRow.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(selectedRow.querySelector('time, a.underline')).toBeNull();
     expect(host.textContent).toContain(m.library_selection_count({ count: 1 }));
     await click(button(m.library_selection_clear()));
     expect(headers()).toEqual([m.library_column_title(), m.library_column_actions()]);
@@ -345,19 +349,19 @@ test('a reader chooses personal Library table columns on the actual page and ret
       await go({ ...router.state.location.search, columns });
       expect(headers()).toEqual(
         columns.startsWith('finished')
-          ? [m.library_column_title(), m.library_column_status(), m.library_sort_finished()]
-          : shelfColumnIds.map(shelfColumnLabel),
+          ? [m.library_column_title(), m.library_column_status(), m.library_sort_finished(), m.library_column_actions()]
+          : allHeaders,
       );
     }
     await go({ ...router.state.location.search, columns: shelfColumnIds.toReversed().join(',') });
-    expect(headers()).toEqual(shelfColumnIds.map(shelfColumnLabel));
+    expect(headers()).toEqual(allHeaders);
     await go(Object.fromEntries(new URL(titleOnly, 'https://site.test').searchParams));
     expect(headers()).toEqual([m.library_column_title(), m.library_column_actions()]);
     await openPicker();
     await click(button(m.library_columns_reset(), window.document));
     await close();
     expect(search().has('columns')).toBe(false);
-    expect(headers()).toEqual(shelfColumnIds.map(shelfColumnLabel));
+    expect(headers()).toEqual(allHeaders);
     const count = reads().length;
     await act(async () => {
       router.history.back();

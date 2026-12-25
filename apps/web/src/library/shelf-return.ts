@@ -6,9 +6,11 @@ import {
   rememberHistoryReturnTarget,
   restoreHistoryReturnFocus,
 } from '../shell/history-return-focus';
+import type { ShelfColumnId } from '@rezics/ui/shelf-table';
 import type { ShelfSort } from './shelf-params';
 
 const entries = new WeakMap<AnyRouter, { viewer: string; key: string }>();
+const sortFocus = new WeakMap<AnyRouter, { viewer: string; key: string; field: ShelfColumnId }>();
 
 function workLink(region: HTMLElement, subjectId: string) {
   return Array.from(region.querySelectorAll<HTMLAnchorElement>('a[href]')).find((link) =>
@@ -28,7 +30,21 @@ export function useShelfReturn(
   useLayoutEffect(() => {
     const page = region.current;
     if (!router || !viewer || !page || typeof requestAnimationFrame === 'undefined') return;
-    // The compact list and measured phone clearance can replace the initial table during commit.
+    // Sorting replaces the entire window. Only the exact next visit may take focus
+    // back to the activated header, and only if the reader hasn't moved on.
+    const sorted = sortFocus.get(router);
+    if (sorted) {
+      sortFocus.delete(router);
+      if (
+        sorted.viewer === viewer &&
+        sorted.key === router.history.location.state.__TSR_key &&
+        page.ownerDocument.activeElement === page.ownerDocument.body &&
+        (!current || current())
+      ) {
+        page.querySelector<HTMLButtonElement>(`th[data-shelf-column="${sorted.field}"][aria-sort] button`)?.focus();
+      }
+    }
+    // Let the shelf settle after the phone navigation measures its clearance.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         if (region.current !== page || (current && !current())) return;
@@ -39,6 +55,14 @@ export function useShelfReturn(
   });
 
   return {
+    rememberSort(field: ShelfColumnId) {
+      if (!router || !viewer || !region.current?.querySelector(`th[data-shelf-column="${field}"] button:focus`)) return;
+      const stop = router.history.subscribe(({ action, location }) => {
+        stop();
+        const key = location.state.__TSR_key;
+        if (action.type === 'PUSH' && key) sortFocus.set(router, { viewer, key, field });
+      });
+    },
     openWork(event: MouseEvent<HTMLDivElement>) {
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
       const key = link?.pathname.match(/\/subjects\/([^/]+)\//)?.[1];

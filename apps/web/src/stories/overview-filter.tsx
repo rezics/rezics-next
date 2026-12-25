@@ -1,4 +1,27 @@
 import { useState, type ReactNode } from 'react';
+import { decisions } from '../../../../scripts/storybook/component-choices';
+
+// The UI guide and the composed directory lead to the same comparisons.
+export function ComponentChoices() {
+  return decisions.map(({ task, choices, related, example, ui }) => (
+    <div key={task}>
+      <h3>{task}</h3>
+      {choices.map(({ name, label, example, use, webSource, webExample }) => (
+        <a
+          key={name}
+          href={'/?path=/story/' + (webSource || webExample ? '' : 'ui_') + example}
+          target="_parent"
+          title={name + ' · ' + use}
+        >
+          {label ?? name.replace(/([a-z])([A-Z])/g, '$1 $2')}
+        </a>
+      ))}
+      <a href={'/?path=/story/' + (ui ? 'ui_' : '') + example} target="_parent">
+        {related}
+      </a>
+    </div>
+  ));
+}
 
 // Use the guide's own wording and anchors so filtering keeps each destination,
 // return focus and the manager's current toolbar settings.
@@ -14,7 +37,7 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
         const group = row.querySelector('h3')!.textContent;
         const start = count;
         for (const link of row.querySelectorAll('a')) {
-          const label = `${group} ${link.getAttribute('aria-label') || link.textContent}`.toLowerCase();
+          const label = `${group} ${link.getAttribute('aria-label') || link.textContent} ${link.title}`.toLowerCase();
           const matches = terms.every((term) => label.includes(term));
           link.hidden = !matches;
           if (matches) count++;

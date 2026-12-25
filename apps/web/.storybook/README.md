@@ -120,7 +120,7 @@ in the application.
 
 Web starts with its product areas folded. Keep new area IDs in [collapsedRoots](manager.ts).
 Overview pairs each starting point with a task you can try. **Filter examples** matches words in the
-guide’s group and link labels. Press Tab to reach the first match, then Enter to open it. Use
+guide’s group and link labels, including component names and their uses. Press Tab to reach the first match, then Enter to open it. Use
 **Find components** in the sidebar to search the full catalogue. The link carries
 the current toolbar choices into the composed story. Back returns through the visit to Overview.
 Child guides link to standalone examples in a new tab. The shared
@@ -248,6 +248,24 @@ route in the normal sidebar. See the [catalogue research](../../../docs/research
 [Storybook tags and filtering](https://storybook.js.org/blog/storybook-tags).
 
 ### UI Library
+
+Choose **Find a component** on [Web Overview](https://storybook.rezics.com/?path=/docs/overview--docs).
+[UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs) compares alternatives for a task.
+Search by export, example or package path. Open a name for the live example and the adjacent source link
+for its owner. In Web, filter **Shared components** by the same task to see the component in a product.
+For example, search for “pager” and compare Games with the account directory.
+
+Maintain the [task comparisons](../../../scripts/storybook/component-choices.ts) once for both guides.
+Use visible example IDs from each native index and the Web source for app-level components.
+For a UI hook whose example lives in Web, use `webExample` to keep its package source and open the
+real caller. For instance, `useContinuousList` opens the Home feed. If another UI story is the best
+example of a secondary export, record its exact ID in `shownIn` in the same choices file. Check that
+specific example, including any action needed to reveal the component.
+The [package inventory](../../../packages/ui/README.md#inventory-and-local-review) reads export targets
+at UI startup and joins them to the served story index. Restart the UI preview after adding or renaming
+exports. Set the story's `component` when possible, and keep a companion file such as
+`src/components/layout-select.stories.tsx` for a generic implementation that lacks a component path.
+Check the comparison, ordinary caller and links at both widths after a move.
 
 Open **Design Foundations** after Overview in Web for links to the shared examples and the pages that use them.
 The interactive reference lives at **UI Library → Design Foundations → Overview → Foundations**.

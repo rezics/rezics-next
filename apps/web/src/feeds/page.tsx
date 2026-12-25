@@ -1,5 +1,7 @@
+import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { useRouter } from '@tanstack/react-router';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -19,13 +21,16 @@ import {
   RefreshCw,
   Rss,
 } from 'lucide-react';
-import { useRouter } from '@tanstack/react-router';
-import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { PageSort } from '../features/feed/page-sort';
+import { useFeedBrowsing, type FeedBrowsing } from '../features/feed/browsing';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageMove } from '../search/visited-pages';
 import { useOperationAdmission, useReaderCurrentOrigin } from '../session/reader';
 import { websiteSignInHref } from '../session/return-target';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
@@ -42,8 +47,8 @@ import {
   type FeedDefinition,
   type FeedSource,
 } from './model';
-import { PageSort, compareDates } from '../features/feed/page-sort';
-import { useFeed, type ActivityOrder, type FeedReturn } from './use-feed';
+import { activityGroups, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
+import { useFeed, type ReadingOrigin } from './use-feed';
 
 const icons = {
   channels: Radio,
@@ -196,7 +201,7 @@ function SourceContext({ source }: { source: FeedSource }) {
   );
 }
 
-function Entry({ item }: { item: Activity }) {
+function Entry({ item, boundary }: { item: Activity; boundary: boolean }) {
   const dateOnly = item.at.length === 10;
   const date = new Intl.DateTimeFormat(getLocale(), {
     dateStyle: 'medium',
@@ -213,7 +218,10 @@ function Entry({ item }: { item: Activity }) {
     </div>
   ));
   return (
-    <li data-entry={item.id} className="grid min-w-0 gap-1.5 py-4 wrap-anywhere">
+    <li
+      data-entry={item.id}
+      className={`grid min-w-0 gap-1.5 py-4 wrap-anywhere ${boundary ? 'border-t-4 border-muted' : ''}`}
+    >
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         <span>
           {item.event === 'releases'
@@ -253,70 +261,114 @@ function Entry({ item }: { item: Activity }) {
   );
 }
 
-// The shell owns focus and movement cancellation. Retain only one bounded request in this router.
-const feedReturns = new WeakMap<object, FeedReturn>();
+// Scope both tab positions to this router visit and reader. Never put feed cursors or rows in history.
+type FeedVisit = {
+  key: string;
+  scope: string;
+  order: ActivityOrder;
+  activity?: ReadingOrigin;
+  sources?: ReadingOrigin;
+  tab?: boolean;
+};
+const feedReturns = new WeakMap<object, FeedVisit>();
 
 function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean }) {
+  const browsing = useFeedBrowsing();
+  const mode = sources ? 'sources' : browsing;
+  return <FeedView key={mode} feed={feed} mode={mode} />;
+}
+
+function FeedView({ feed, mode }: { feed: FeedDefinition; mode: FeedBrowsing | 'sources' }) {
   const router = useRouter();
   const list = useRef<HTMLDivElement>(null);
-  const [resume, setResume] = useState(() => {
+  const edge = useRef<HTMLButtonElement>(null);
+  const recovery = useRef<HTMLButtonElement>(null);
+  const sources = mode === 'sources';
+  const continuous = mode === 'continuous';
+  const tab = sources ? 'sources' : 'activity';
+  const [resume] = useState(() => {
     const entry = feedReturns.get(router);
     const state = router.history.location.state;
     const visit = (state as { feedVisit?: string }).feedVisit;
     return entry && (entry.key === state.__TSR_key || entry.key === visit) ? entry : undefined;
   });
-  const { data, query, enabled, active, scope, resumed } = useFeed(feed, false, resume);
-  const [selection, setSelection] = useState<{ scope: string; order: ActivityOrder }>(() => ({
-    scope,
-    order: resume?.scope === scope ? resume.order : 'new',
-  }));
-  const order = selection.scope === scope ? selection.order : 'new';
-  const entries = data?.entries.slice() ?? [];
-  if (order === 'title') {
-    const collator = new Intl.Collator(getLocale(), { numeric: true });
-    entries.sort((a, b) => collator.compare(a.title, b.title));
-  } else if (order === 'oldest') entries.sort((a, b) => compareDates(a.at, b.at, order));
+  const { data, query, enabled, unavailable, stale, active, scope, position, next, load } = useFeed(
+    feed,
+    mode,
+    resume?.[tab],
+  );
+  const prior = resume?.scope === scope ? resume : undefined;
+  const [selection, setSelection] = useState<{ scope: string; order: ActivityOrder }>();
+  const order = selection?.scope === scope ? selection.order : (prior?.order ?? 'new');
+  const locale = getLocale();
+  const groups = useMemo(
+    () => (data && !sources ? activityGroups(data, order, locale) : []),
+    [data, sources, order, locale],
+  );
+  const entries = groups.flatMap((group) => group.items);
+  const last = data?.pages.at(-1);
+  const directory = last?.sources ?? [];
+  const partial = data?.pages.some((page) => page.partial);
+  const stalled = stale || (!!last?.next && !next);
+  const failed = data?.failed;
   const owner = JSON.stringify(['feeds', scope, sources]);
-
-  const paging = useRef<{ owner: string; button: HTMLButtonElement; seen: Set<string>; pages: number } | null>(null);
-  function loadMore(event: MouseEvent<HTMLButtonElement>) {
-    if (!active() || query.isFetching || !query.hasNextPage) return;
-    const button = event.currentTarget;
-    // New activity can sort ahead of the existing window, including on retry.
-    paging.current =
-      button.ownerDocument.activeElement === button
-        ? {
-            owner,
-            button,
-            pages: query.data?.pages.length ?? 0,
-            seen: new Set(
-              sources ? data?.sources.map((source) => source.kind + source.id) : entries.map((entry) => entry.id),
-            ),
-          }
-        : null;
-    void query.fetchNextPage();
+  const busy = query.isFetching;
+  const paging = useRef<{ scope: string; trigger: HTMLButtonElement; move: Movement; previous: typeof data } | null>(
+    null,
+  );
+  function navigate(move: Movement, trigger: HTMLButtonElement) {
+    if (busy || paging.current || !load(move)) return;
+    paging.current = { scope, trigger, move, previous: data };
   }
+  function select(target: string | undefined, move: PageMove, trigger: HTMLButtonElement) {
+    navigate({ target: targetPosition(position, target, move), append: continuous && move === 'next' }, trigger);
+  }
+
+  useContinuousList({
+    region: list,
+    edge,
+    next,
+    rowAttribute: 'data-entry',
+    retiringKeys: groups.length === windowSize ? groups[0]?.items.map((item) => item.id) : undefined,
+    enabled: continuous && enabled && !failed && !partial && !!groups.at(-1)?.items.length,
+    onNext: (target, guard) => {
+      if (target === next && !busy && !paging.current)
+        load({ target: targetPosition(position, target, 'next'), append: true }, guard);
+    },
+  });
+
   useLayoutEffect(() => {
     const request = paging.current;
-    if (!request || query.isFetching) return;
+    if (!request || busy) return;
     paging.current = null;
     const panel = list.current?.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])');
-    if (!panel || request.owner !== owner || !active() || (query.data?.pages.length ?? 0) <= request.pages) return;
-    const { button, seen } = request;
-    const focused = button.ownerDocument.activeElement;
-    if (focused !== button && (button.isConnected || focused !== button.ownerDocument.body)) return;
+    if (!panel || !active() || scope !== request.scope || data === request.previous) return;
+    const { trigger, move } = request;
+    const focused = trigger.ownerDocument.activeElement;
+    if (focused !== trigger && (trigger.isConnected || focused !== trigger.ownerDocument.body)) return;
+    const seen = new Set(
+      move.append ? request.previous?.pages.flatMap((page) => page.entries.map((item) => item.id)) : [],
+    );
     const added = Array.from(panel.querySelectorAll<HTMLElement>('[data-entry]')).find(
       (row) => !seen.has(row.dataset.entry!),
     );
-    const target = added?.querySelector<HTMLElement>('a') ?? (button.isConnected ? button : panel);
+    const target =
+      (failed ? edge.current : (added?.querySelector<HTMLElement>('a') ?? recovery.current ?? edge.current)) ?? panel;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center' });
-  }, [owner, query.isFetching, query.data]);
+  }, [busy, data, failed, scope, query.dataUpdatedAt]);
 
   useLayoutEffect(() => {
     const root = list.current;
-    if (!root || !data || !resume || !active()) return;
-    if (feedReturns.get(router) === resume) feedReturns.delete(router);
+    if (!root || !prior || !active() || feedReturns.get(router) !== prior) return;
+    if (prior.tab) {
+      feedReturns.delete(router);
+      if (document.activeElement === document.body || document.activeElement?.id === 'main-content')
+        root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (!data) return;
+    feedReturns.delete(router);
     restoreHistoryReturnFocus(router, 'home-feed', root, owner, (key) => {
       const target = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-entry] a')).find(
         (link) =>
@@ -326,16 +378,20 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       if (details) details.open = true;
       return target;
     });
-  }, [router, data, owner, resume]);
+  }, [router, data, owner, prior]);
+
+  function remember(key: string, reading: ReadingOrigin, changing = false) {
+    feedReturns.set(router, { ...prior, key, scope, order, tab: changing, [tab]: reading });
+  }
 
   function open(event: MouseEvent<HTMLDivElement>) {
-    if (!query.data || !active() || !(event.target instanceof Element)) return;
+    if (!data || !active() || !(event.target instanceof Element)) return;
     const link = event.target.closest<HTMLAnchorElement>('a[href]');
     const id = link?.closest<HTMLElement>('[data-entry]')?.dataset.entry;
     const href = link?.getAttribute('href');
     const key = router.history.location.state.__TSR_key;
     if (!link || !id || !href || !key || link.origin !== location.origin) return;
-    const page = query.data.pages.find((page) =>
+    const index = data.pages.findIndex((page) =>
       sources
         ? page.sources.some((source) => source.kind + source.id === id)
         : page.entries.some(
@@ -344,20 +400,33 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
               (item.href === href || item.source.href === href || item.also?.some((source) => source.href === href)),
           ),
     );
+    const page = data.pages[index];
     if (
       !page ||
       !rememberHistoryReturnFocus(router, 'home-feed', event, owner, { link, key: JSON.stringify([id, href]) })
     )
       return;
-    feedReturns.set(router, { key, scope, order, cursor: page.request });
+    const origin: ReadingOrigin = { scope, position: page.position };
+    if (continuous) {
+      const ids = new Set(groups[index]?.items.map((item) => item.id));
+      const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-entry]')).filter((row) =>
+        ids.has(row.dataset.entry!),
+      );
+      const preceding = data.pages[index - 1];
+      if (preceding && (rows[0]?.getBoundingClientRect().top ?? 0) > 0) origin.before = preceding.position;
+      if (data.pages[index + 1] && (rows.at(-1)?.getBoundingClientRect().bottom ?? Infinity) < window.innerHeight)
+        origin.after = true;
+    }
+    remember(key, origin);
     event.preventDefault();
     void router.navigate({ href });
   }
 
-  const changeTab = (value: unknown) => {
-    // A search replacement can remount the timeline. Keep private scope and cursor in memory.
+  function changeTab(value: unknown) {
+    if (value === tab || !active()) return;
     const feedVisit = crypto.randomUUID();
-    feedReturns.set(router, { key: feedVisit, scope, order, cursor: query.data?.pages[0]?.request ?? {} });
+    // The tab strip precedes the list. Reopen at the first visible group, not a prefetched tail.
+    remember(feedVisit, { scope, position: data?.pages[0]?.position ?? position }, true);
     void router.navigate({
       to: '/feeds/$feedId',
       params: { feedId: feed.id },
@@ -366,160 +435,173 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       replace: true,
       resetScroll: false,
     });
-  };
+  }
+
+  const label = sources ? m.feeds_sources() : m.feeds_activity();
   const empty =
-    query.hasNextPage || query.isError || data?.partial || query.isFetching
+    next || failed || partial || busy || stalled
       ? null
-      : data?.sources.length
+      : directory.length
         ? m.feeds_no_activity()
-        : resumed
+        : position.cursor
           ? m.feeds_sparse()
           : m.feeds_no_sources();
+  const startOver = !stalled && (continuous || !data) && !!(data?.pages[0]?.position ?? position).cursor;
+  const navigation = (footer: boolean) =>
+    !continuous &&
+    data && (
+      <VisitedPageNavigation
+        current={position.cursor}
+        offered={next}
+        trail={position.trail}
+        section={label}
+        onSelect={select}
+        busy={busy}
+        footer={footer}
+      />
+    );
+  const count = sources ? directory.length : entries.length;
   return (
-    <Tabs
-      ref={list}
-      onClick={open}
-      value={sources ? 'sources' : 'activity'}
-      onValueChange={changeTab}
-      className="mt-5 min-w-0"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b">
+    <Tabs ref={list} onClick={open} value={tab} onValueChange={changeTab} className="mt-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-1 border-b">
         <TabsList variant="line" aria-label={feed.title}>
           <TabsTrigger value="activity">{m.feeds_activity()}</TabsTrigger>
           <TabsTrigger value="sources">{m.feeds_sources()}</TabsTrigger>
         </TabsList>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {!sources && entries.length > 1 && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          {!sources && (entries.length > 1 || order !== 'new') && (
             <PageSort<ActivityOrder>
-              scope={m.feeds_loaded()}
+              scope={continuous ? m.home_feed_batch_sort() : m.sort_page()}
               order={order}
               orders={['new', 'oldest', 'title']}
               onChange={(order) => setSelection({ scope, order })}
             />
           )}
           <Button
-            disabled={!enabled || query.isFetching}
+            disabled={!enabled || busy}
             variant="ghost"
             size="icon"
             aria-label={m.library_progress_index_refresh()}
-            onClick={() => void query.refetch()}
+            onClick={() => load()}
           >
-            <RefreshCw aria-hidden className={query.isFetching ? 'motion-safe:animate-spin' : ''} />
+            <RefreshCw aria-hidden className={busy ? 'motion-safe:animate-spin' : ''} />
           </Button>
         </div>
       </div>
-      {resumed && (
+      {startOver && (
         <Button
-          className="self-start"
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
-            feedReturns.delete(router);
-            setResume(undefined);
-          }}
+          variant="ghost"
+          className="self-start ui-control"
+          disabled={!enabled || busy}
+          onClick={(event) => select(undefined, 'first', event.currentTarget)}
         >
+          <ArrowLeft aria-hidden />
           {m.library_collections_first_page()}
         </Button>
       )}
-      {!enabled || (!query.isFetchNextPageError && (query.isError || data?.partial)) ? (
+      {(count > 10 || !!position.cursor) && navigation(false)}
+      {!enabled || unavailable || partial || stalled ? (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
-          <span>{data ? m.feeds_partial() : m.feeds_unavailable()}</span>
+          <span>{stalled ? m.home_feed_cursor() : partial ? m.feeds_partial() : m.feeds_unavailable()}</span>
           {enabled && (
-            <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
-              {m.library_follow_retry()}
+            <Button
+              variant="outline"
+              size="sm"
+              ref={recovery}
+              aria-disabled={busy}
+              onClick={(event) => {
+                if (stalled) select(undefined, 'first', event.currentTarget);
+                else if (unavailable) navigate({ target: position, append: false }, event.currentTarget);
+                else load();
+              }}
+            >
+              {stalled ? m.home_feed_restart() : m.library_follow_retry()}
             </Button>
           )}
         </div>
       ) : null}
-      {enabled && (query.isPending || query.isRefetching) && <p role="status">{m.candidate_loading()}</p>}
-      {data && (
-        <>
-          <TabsContent value="activity">
-            {!!data.entries.length && (
-              <ol className="divide-y">
-                {entries.map((item) => (
-                  <Entry key={item.id} item={item} />
-                ))}
-              </ol>
+      {enabled && !data && query.isPending && <p role="status">{m.candidate_loading()}</p>}
+      <TabsContent value="activity" aria-busy={busy}>
+        {entries.length > 0 && (
+          <ol className="divide-y">
+            {groups.flatMap(({ items }, group) =>
+              items.map((item, index) => <Entry key={item.id} item={item} boundary={group > 0 && index === 0} />),
             )}
-            {query.hasNextPage && !query.isFetchNextPageError && (
-              <p className="py-2 text-sm text-muted-foreground" role="status">
-                {data.entries.length || data.partial || query.isFetching ? m.feeds_window() : m.feeds_more_activity()}
-              </p>
-            )}
-            {!data.entries.length && empty && (
-              <div className="grid justify-items-start gap-3 py-6">
-                <p role="status" className="text-muted-foreground">
-                  {empty}
-                </p>
-                {data.sources.length > 0 ? (
-                  <Button variant="outline" onClick={() => changeTab('sources')}>
-                    {m.feeds_sources()}
-                  </Button>
-                ) : (
-                  <a
-                    className="underline"
-                    href={
-                      feed.collectionId ? `/${getLocale()}/collections/${feed.collectionId}` : `/${getLocale()}/search`
-                    }
-                  >
-                    {feed.collectionId ? m.feeds_selected_collection() : m.search_heading()}
-                  </a>
-                )}
-              </div>
-            )}
-          </TabsContent>
-          <TabsContent value="sources">
-            <ul className="divide-y">
-              {data.sources.map((source) => (
-                <li key={source.kind + source.id} data-entry={source.kind + source.id}>
-                  <a
-                    href={source.href}
-                    className="flex items-center justify-between gap-2 py-3 font-medium wrap-anywhere hover:underline"
-                  >
-                    <span className="grid min-w-0 gap-1">
-                      <bdi>{source.title}</bdi>
-                      <SourceContext source={source} />
-                    </span>
-                    <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-            {!data.sources.length && empty && (
-              <p className="py-8 text-muted-foreground" role="status">
-                {empty}
-              </p>
-            )}
-            {query.hasNextPage && !data.sources.length && !data.partial && !query.isError && !query.isFetching && (
-              <p role="status" className="py-3 text-muted-foreground">
-                {m.feeds_sparse()}
-              </p>
-            )}
-          </TabsContent>
-          {query.isFetchNextPageError && (
-            <p role="alert" className="text-sm">
-              {m.feeds_partial()}
+          </ol>
+        )}
+        {!entries.length && data && empty && (
+          <div className="grid justify-items-start gap-3 py-6">
+            <p role="status" className="text-muted-foreground">
+              {empty}
             </p>
-          )}
-          {query.hasNextPage && (
-            <Button
-              aria-disabled={query.isFetching}
-              aria-busy={query.isFetchingNextPage}
-              variant="outline"
-              className="my-3 justify-self-center"
-              onClick={loadMore}
-            >
-              {query.isFetchingNextPage
-                ? m.candidate_loading()
-                : query.isFetchNextPageError
-                  ? m.library_follow_retry()
-                  : m.feeds_more_sources()}
-            </Button>
-          )}
-        </>
+            {directory.length > 0 ? (
+              <Button variant="outline" onClick={() => changeTab('sources')}>
+                {m.feeds_sources()}
+              </Button>
+            ) : (
+              <a
+                className="underline"
+                href={feed.collectionId ? `/${locale}/collections/${feed.collectionId}` : `/${locale}/search`}
+              >
+                {feed.collectionId ? m.feeds_selected_collection() : m.search_heading()}
+              </a>
+            )}
+          </div>
+        )}
+        {!!next && !failed && !partial && (
+          <p className="py-2 text-sm text-muted-foreground" role="status">
+            {!groups.at(-1)?.items.length ? m.feeds_more_activity() : m.feeds_window()}
+          </p>
+        )}
+      </TabsContent>
+      <TabsContent value="sources" aria-busy={busy}>
+        <ul className="divide-y">
+          {directory.map((source) => (
+            <li key={source.kind + source.id} data-entry={source.kind + source.id}>
+              <a
+                href={source.href}
+                className="flex items-center justify-between gap-2 py-3 font-medium wrap-anywhere hover:underline"
+              >
+                <span className="grid min-w-0 gap-1">
+                  <bdi>{source.title}</bdi>
+                  <SourceContext source={source} />
+                </span>
+                <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              </a>
+            </li>
+          ))}
+        </ul>
+        {!directory.length && data && !partial && !busy && !failed && !stalled && (
+          <p role="status" className="py-3 text-muted-foreground">
+            {next ? m.feeds_sparse() : empty}
+          </p>
+        )}
+      </TabsContent>
+      {failed && (
+        <p role="alert" className="text-sm">
+          {m.feeds_partial()}
+        </p>
       )}
+      {(failed || (continuous && next)) && (
+        <Button
+          ref={edge}
+          aria-disabled={busy}
+          aria-busy={busy}
+          variant="outline"
+          className="ui-control self-center"
+          onClick={(event) =>
+            failed ? navigate(failed, event.currentTarget) : select(next, 'next', event.currentTarget)
+          }
+        >
+          {busy ? m.candidate_loading() : failed ? m.library_follow_retry() : m.home_feed_more()}
+        </Button>
+      )}
+      {continuous && position.cursor && entries.length > 0 && !next && !partial && !stalled && !failed && (
+        <p role="status" className="text-center text-sm text-muted-foreground">
+          {m.home_empty_end_title()}
+        </p>
+      )}
+      {navigation(true)}
     </Tabs>
   );
 }
@@ -536,40 +618,42 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
         <Directory feeds={feeds} edit={setEdit} />
       ) : (
         <>
-          <ShellPathLink
-            path="/feeds"
-            href={'/' + locale + '/feeds'}
-            className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-            {m.feeds_title()}
-          </ShellPathLink>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <ShellPathLink
+              path="/feeds"
+              href={'/' + locale + '/feeds'}
+              className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:underline"
+            >
+              <ArrowLeft className="size-4" aria-hidden />
+              {m.feeds_title()}
+            </ShellPathLink>
+            {feed && save && (
+              <div className="flex flex-wrap items-center gap-1">
+                <PinFeed feed={feed} />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setEdit({ mode: 'copy', feed: { ...feed, id: crypto.randomUUID() } })}
+                >
+                  <Copy aria-hidden />
+                  {m.curation_puck_duplicate()}
+                </Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => setEdit({ mode: 'edit', feed })}>
+                  <Pencil aria-hidden />
+                  {m.library_collection_edit()}
+                </Button>
+              </div>
+            )}
+          </div>
           {!feed ? (
             <p role="status">{m.feeds_missing()}</p>
           ) : (
             <>
-              <header className="flex flex-wrap items-center justify-between gap-3">
+              <header>
                 <PageHeading>
                   <bdi>{feed.title}</bdi>
                 </PageHeading>
-                {save && (
-                  <div className="flex flex-wrap items-center gap-1">
-                    <PinFeed feed={feed} />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => setEdit({ mode: 'copy', feed: { ...feed, id: crypto.randomUUID() } })}
-                    >
-                      <Copy aria-hidden />
-                      {m.curation_puck_duplicate()}
-                    </Button>
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setEdit({ mode: 'edit', feed })}>
-                      <Pencil aria-hidden />
-                      {m.library_collection_edit()}
-                    </Button>
-                  </div>
-                )}
               </header>
               <div className="mt-2">
                 <Description feed={feed} linkCollection />
@@ -604,7 +688,11 @@ export function FeedsPage(props: { id?: string; sources?: boolean }) {
   const href = '/' + getLocale() + path;
   const session = origin.session.state;
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+    <div
+      className={
+        props.id ? 'mx-auto w-full max-w-3xl pb-6 sm:px-6 sm:pt-2' : 'mx-auto w-full max-w-3xl px-4 py-6 sm:px-6'
+      }
+    >
       {!origin.hydrated || session === 'unknown' ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : session !== 'signed-in' ? (
