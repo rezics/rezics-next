@@ -182,7 +182,7 @@ function Reader({ entry, ...navigation }: Navigation & { entry: Entry }) {
   return file ? <FilePreview file={file} /> : <p role="status">Opening file…</p>;
 }
 
-export function LocalTab({ item: initial, spaceId }: { item?: Local; spaceId?: string }) {
+export function LocalTab({ item: initial, spaceId, review }: { item?: Local; spaceId?: string; review?: boolean }) {
   const [linked, setItem] = useState(initial);
   const { library } = useLibrary();
   const latest = library?.spaces.find((space) => space.id === spaceId)?.items.find((link) => link.id === linked?.id);
@@ -196,7 +196,7 @@ export function LocalTab({ item: initial, spaceId }: { item?: Local; spaceId?: s
   const [temporary, setTemporary] = useState<File>();
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [access, setAccess] = useState<'checking' | 'prompt' | 'granted'>('checking');
+  const [access, setAccess] = useState<'review' | 'checking' | 'prompt' | 'granted'>(review ? 'review' : 'checking');
   const heading = useRef<HTMLHeadingElement>(null);
   const current = path.at(-1);
   const parent = path.at(-2);
@@ -239,7 +239,7 @@ export function LocalTab({ item: initial, spaceId }: { item?: Local; spaceId?: s
             Workspace files<small className="block">Read only</small>
           </span>
         </a>
-        {item && access !== 'prompt' && (
+        {item && access !== 'prompt' && access !== 'review' && (
           <Button
             variant="ghost"
             className="ui-control ms-auto"
@@ -273,7 +273,19 @@ export function LocalTab({ item: initial, spaceId }: { item?: Local; spaceId?: s
       <h1 ref={heading} tabIndex={-1} className="text-lg outline-none">
         <bdi>{access === 'prompt' ? path[0].name : current?.name || item?.name || 'Local file'}</bdi>
       </h1>
-      {item && !parent && (
+      {item && access === 'review' && (
+        <>
+          <p>
+            Open this {item.kind === 'directory' ? 'folder' : 'file'} to check read access. Your browser may ask for
+            permission.
+          </p>
+          <Button className="ui-control" onClick={() => setAccess('checking')}>
+            <FolderOpen />
+            {item.kind === 'directory' ? 'Open folder' : 'Open file'}
+          </Button>
+        </>
+      )}
+      {item && !parent && access !== 'review' && (
         <div className="my-3 flex flex-wrap items-center gap-3">
           {current && current.name !== item.name && (
             <small>

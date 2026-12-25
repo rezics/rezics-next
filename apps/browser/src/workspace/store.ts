@@ -8,7 +8,8 @@ export type Local = Saved & { kind: 'file' | 'directory' };
 export type Item = Site | Server | Local;
 export type Workflow = Saved & { questions: string[] };
 export type Shared = Saved & { items: (Site | Server)[]; updated: number };
-export type Workspace = Saved & { items: Item[]; workflows?: Workflow[]; following?: Shared[] };
+export type Layout = Saved & { itemIds: string[]; split: boolean };
+export type Workspace = Saved & { items: Item[]; workflows?: Workflow[]; following?: Shared[]; layouts?: Layout[] };
 export type Library = { current: string; spaces: Workspace[] };
 
 export const key = 'workspaceLibrary';
