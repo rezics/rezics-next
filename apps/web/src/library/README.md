@@ -850,6 +850,10 @@ owner read and open its note beside the position control. Cancel and Back share 
 guard. Restore the original row on discard and the latest edited row on confirmed readback. A missing
 occurrence never redirects focus to a different copy of the same work.
 
+Before applying a page position, preview its predecessor in the resulting draft, including its new page
+number, or show that the item will come first. Closing the position field leaves the draft untouched.
+Only the separate collection start and end menu commands move immediately. Name that timing in each command.
+
 The draft tracks the occurrence IDs the curator moved. The save plan places those rows in final order
 after their new predecessors. Moving one work to the end of a page sends one member move. Rebuilding a
 conflicted draft keeps only its remaining moves. The independent parent revision check still runs first.
