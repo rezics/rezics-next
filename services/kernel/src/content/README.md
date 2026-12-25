@@ -1386,14 +1386,16 @@ owned item; it never advances the bulk marker. The inbox is private to its accou
 for list, count and either seen action. The GET list returns newest first, using an immutable notice ordering to break
 time ties. `limit` is 1–50, default 20. `selection` is `all` or `unread`, default `all`. Unread seeks the recipient home
 index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget. Optional
-`kind=mention` seeks the recipient's ordered Mention index before applying the candidate cap. Both selections still
-apply current disclosure to every result. The opaque list cursor (`src/tokens/list-cursor.ts`) binds the account,
+`kind=mention` or `kind=moderation_decision` seeks the matching ordered recipient index before the candidate cap.
+Moderation includes the recipient's report outcomes, author decisions and appeal outcomes. Access to a receipt
+is independent of access to its original target. Both selections still apply current disclosure to every result.
+The opaque list cursor (`src/tokens/list-cursor.ts`) binds the account,
 selection, requested kind when present, limit, current client and authentication epoch. It contains the last raw
 candidate examined, so retrying an unavailable source repeats the same page. Changing either filter starts without
 a cursor. An account replacement cannot reuse its old cursor.
 
 The page returns the current viewer, applied selection, applied kind when requested and owner-admitted actions.
-Bulk `markSeen.through` is a displayed notice identity. An unread continuation omits this global action. Any Mention
+Bulk `markSeen.through` is a displayed notice identity. An unread continuation omits this global action. Any kind-filtered
 page offers only individual acknowledgement because a global through mark could include other kinds.
 
 `GET` and `PUT /v1/accounts/{accountId}/notification-mutes/{threadId}` read and set the signed-in account's

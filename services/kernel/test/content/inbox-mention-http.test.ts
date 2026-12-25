@@ -81,6 +81,7 @@ test('Mention seeks across pages with current disclosure, filter-bound cursors a
     });
     for (const postId of hidden) expect(JSON.stringify(first.value)).not.toContain(postId);
     const afterHidden = encodeURIComponent(first.value.next);
+    expect((await read(`${base}?limit=1&kind=moderation_decision&cursor=${afterHidden}`)).status).toBe(400);
     expect(await read(`${base}?limit=1&cursor=${afterHidden}`)).toMatchObject({
       status: 400,
       value: { code: 'invalid_cursor' },
