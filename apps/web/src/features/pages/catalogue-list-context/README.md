@@ -69,6 +69,10 @@ without comparison context uses only its admitted native facts. Explicit withhel
 fall back to those facts or invent a destination. These states guide disclosure without producing a repeated
 status line on every row. Read failures and their recovery stay with the list.
 
+Opening a public list heading or continuation from the catalogue directory stays in the current tab.
+On Back, restore the same admitted heading or continuation by its full address, including any cursor. A
+catalogue member opens separately and leaves the list mounted. Preserve modified clicks and target links.
+
 Home's private receiver owns personal state and action lifetimes. Its insertion point remains outside this public
 `TypeList`/`CoverList` metadata: a separately owned private overlay can receive only current disclosed work identities
 from Home's admitted page. This public seam contains no account identity, membership, viewer vote or allowed action.

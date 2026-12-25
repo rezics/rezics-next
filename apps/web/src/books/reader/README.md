@@ -82,8 +82,9 @@ opens that parent's first page. With the same preference it keeps the originatin
 
 A ready online chapter or contents page shows an earlier published version note when its selected release and
 the independently observed current release are both known and differ. The heading refers to the note as its
-accessible description. **Open the current publication** starts at the first page of root contents for the same
-Book, resolving the public release on activation. A moved occurrence can have a different body, translation or
+accessible description. On a chapter, **Current publication** groups the separate Contents, open and compare
+actions. Closing the disclosure discards comparison results. Contents here and **Open the current publication**
+on an earlier contents page start at the first page of root contents for the same Book, resolving the public release on activation. A moved occurrence can have a different body, translation or
 parent in that release. The link keeps the reader's language preference and independent work and chooser returns.
 It carries no release, occurrence, body selection, chapter position, branch or contents cursor. The original
 chapter, language choices and neighbouring chapters stay on the selected release. Browser Back reopens the
@@ -375,6 +376,12 @@ Embedded controls, text selection and input methods keep their arrow keys.
 The bar keeps **Save position** and **Continue reading** within reach. The saved title describes Continue
 and appears in Contents, on wide screens and in **Saved position** with **Open Library** and Clear.
 A confirmed passage save marks that same details button so the bar stays clear of the paragraph.
+One work holds one server checkpoint. Show the admitted version and language with the saved chapter, even
+when a newer publication repeats its title. Capture the passage before asking about replacement. Ask when the
+catalogue or publication changes, the same occurrence resolves to another body, the saved place is withheld,
+or a chapter-only save would lose a passage. Render no withheld metadata. Cancel leaves the saved place intact.
+Confirmation uses the original selection and observed revision. Keep the explicit device choice separate and
+ordinary saves in the same publication immediate.
 Keep a chapter-only confirmation explicit when there was no visible passage to save. A failed checkpoint read has
 one alert-marked Retry action with the explanation as its accessible description. Keep uncertain or conflicting
 writes visible with the original request and last observation. Announce a confirmed save or clear once.

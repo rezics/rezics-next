@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { languageName } from '../../subject/language';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { nativeBodyTarget } from './languages';
@@ -47,6 +48,7 @@ type Reading = {
   device: DeviceCheckpointObservation | null;
   choice: DeviceCheckpointChoice | null;
   keepingServer?: boolean;
+  replacement?: Extract<CheckpointCommand, { kind: 'save' }> | null;
 };
 
 function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page: BookPage): boolean {
@@ -111,6 +113,7 @@ export function HostedBookCheckpoint({
         ? {
             ...previous,
             observation: null,
+            replacement: null,
             device: null,
             choice: null,
             outcome:
@@ -273,22 +276,34 @@ export function HostedBookCheckpoint({
     const documentPosition = comparison
       ? { blockId: comparison.device.blockId, offset: comparison.device.offset }
       : position.capture(controls.current);
-    start(
-      {
-        kind: 'save',
-        subjectId,
-        expectedRevision: value.state === 'saved' ? value.revision : null,
-        address: {
-          catalogueId: publication.id,
-          publicationRevisionId: publication.releaseRevisionId!,
-          occurrenceId: selection.occurrenceId,
-          ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
-          ...nativeBodyTarget(selection.body),
-          documentPosition,
-        },
+    const command: Extract<CheckpointCommand, { kind: 'save' }> = {
+      kind: 'save',
+      subjectId,
+      expectedRevision: value.state === 'saved' ? value.revision : null,
+      address: {
+        catalogueId: publication.id,
+        publicationRevisionId: publication.releaseRevisionId!,
+        occurrenceId: selection.occurrenceId,
+        ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
+        ...nativeBodyTarget(selection.body),
+        documentPosition,
       },
-      { kind: 'save', title: page.title },
-    );
+    };
+    // Capture the visible passage before a review can alter the viewport. A normal turn in
+    // the same publication still saves in one step. Device reconciliation has its own review.
+    if (
+      !comparison &&
+      value.state === 'saved' &&
+      (value.resume.availability === 'unavailable' ||
+        value.address.catalogueId !== publication.id ||
+        value.address.publicationRevisionId !== publication.releaseRevisionId ||
+        (value.address.occurrenceId === selection.occurrenceId && !matchesResolvedCheckpoint(value, page)) ||
+        (value.address.documentPosition && !documentPosition))
+    ) {
+      setReading((previous) => (previous === reading ? { ...previous, replacement: command } : previous));
+      return;
+    }
+    start(command, { kind: 'save', title: page.title });
   };
   const clear = () => {
     if (value?.state !== 'saved') return;
@@ -299,6 +314,32 @@ export function HostedBookCheckpoint({
         title: value.resume.availability === 'available' ? value.resume.title : null,
       },
     );
+  };
+  const describe = (title: string, catalogue: string, release: string, language?: string) => {
+    const other =
+      release !== page.address.publication.releaseRevisionId &&
+      release !== page.currentReleaseRevisionId &&
+      page.address.publication.releaseRevisionId !== page.currentReleaseRevisionId;
+    const version =
+      catalogue !== page.address.publication.id || other
+        ? m.book_reader_other_publication({}, options)
+        : !page.currentReleaseRevisionId
+          ? null
+          : page.currentReleaseRevisionId === release
+            ? m.book_reader_current_publication({}, options)
+            : m.book_reader_earlier_published_version({}, options);
+    const identity = [version, language && (languageName(language, locale) ?? language)].filter(Boolean).join(' · ');
+    return {
+      description: identity ? title + ' · ' + identity : title,
+      details: (
+        <div className="grid min-w-0 gap-1 text-sm wrap-anywhere">
+          <bdi lang={language} className="font-medium">
+            {title}
+          </bdi>
+          {identity && <span className="text-muted-foreground">{identity}</span>}
+        </div>
+      ),
+    };
   };
   const resume =
     value?.state === 'saved' && value.resume.availability === 'available'
@@ -322,6 +363,12 @@ export function HostedBookCheckpoint({
             !!value.address.documentPosition &&
             position.reveal(value.address.documentPosition, controls.current, { focus: keyboard }),
           title: value.resume.title,
+          ...describe(
+            value.resume.title,
+            value.address.catalogueId,
+            value.address.publicationRevisionId,
+            value.address.bodyLanguage ?? value.resume.canonicalLanguage,
+          ),
         }
       : null;
   const keepServer = async (discard: (signal: AbortSignal) => Promise<boolean>) => {
@@ -447,9 +494,28 @@ export function HostedBookCheckpoint({
       </p>
     ) : null;
 
+  const replacement = reading.replacement;
   return (
     <HostedBookCheckpointControls
       key={controlVisit.key}
+      {...(replacement && value?.state === 'saved' && page.kind === 'chapter' && !comparison && !blocked
+        ? {
+            replacement: {
+              next: describe(
+                page.title,
+                replacement.address.catalogueId,
+                replacement.address.publicationRevisionId,
+                replacement.address.bodyLanguage,
+              ).details,
+              chapterOnly: !replacement.address.documentPosition,
+              resolve: (accept: boolean) => {
+                if (!owner.current()) return;
+                setReading((previous) => (previous === reading ? { ...previous, replacement: null } : previous));
+                if (accept) start(replacement, { kind: 'save', title: page.title });
+              },
+            },
+          }
+        : {})}
       controlsRef={controls}
       locale={locale}
       chapter={page.kind === 'chapter'}

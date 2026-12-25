@@ -105,7 +105,9 @@ export function ReaderWorkspace({
             {title}
           </h1>
           {titleNote ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed">
+            <div
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed ${chapter ? 'justify-center' : ''}`}
+            >
               <p id={titleNoteId} className="text-muted-foreground">
                 {titleNote}
               </p>

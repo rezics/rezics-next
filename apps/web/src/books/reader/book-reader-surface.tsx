@@ -1,3 +1,4 @@
+import { languageName } from '../../subject/language';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { QueryClientContext } from '@tanstack/react-query';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -635,10 +636,17 @@ function BookReaderView({
         title={<bdi>{title}</bdi>}
         titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : null}
         titleNoteAction={
-          <>
-            {currentPublicationLink}
-            {earlierRelease && page?.kind === 'chapter' ? renderCurrentChapter?.(page, isPageCurrent) : null}
-          </>
+          earlierRelease && page?.kind === 'chapter' && renderCurrentChapter ? (
+            <PublicationChoices
+              key={JSON.stringify(page.address)}
+              label={m.book_reader_current_publication({}, options)}
+            >
+              {currentPublicationLink}
+              {renderCurrentChapter(page, isPageCurrent)}
+            </PublicationChoices>
+          ) : (
+            currentPublicationLink
+          )
         }
         titleLabel={
           page?.kind === 'contents' && title !== labels.contents ? (
@@ -662,7 +670,10 @@ function BookReaderView({
               <bdi>{page.publicationTitle}</bdi>
               {page.kind === 'chapter' && page.language && (
                 <bdi className="text-muted-foreground">
-                  {m.book_reader_language_served({ language: page.language }, options)}
+                  {m.book_reader_language_served(
+                    { language: languageName(page.language, locale) ?? page.language },
+                    options,
+                  )}
                 </bdi>
               )}
             </p>
@@ -1108,4 +1119,21 @@ class ProgressRegion extends Component<{ children: ReactNode; unavailable: strin
       this.props.children
     );
   }
+}
+
+/** Looking at a saved chapter does not need a read of its current counterpart. */
+function PublicationChoices({ label, children }: { label: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <NativeDisclosure
+      label={label}
+      className="open:basis-full"
+      onKeyDown={dismissReadingDisclosure}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      {expanded ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-start">{children}</div>
+      ) : null}
+    </NativeDisclosure>
+  );
 }

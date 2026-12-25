@@ -1,3 +1,4 @@
+import { languageName } from '../../subject/language';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -34,8 +35,9 @@ export function BookLanguageControls({
   // A pinned body can differ from the next chapter's preference even when both are readable.
   const firstChoice = selectedLanguage ?? preference?.preferredLanguages[0];
   const differentChoice = firstChoice && firstChoice !== page.language ? firstChoice : null;
+  const name = (code: string) => languageName(code, locale) ?? code;
   const reading = m.book_reader_language_served(
-    { language: page.language ?? m.book_reader_language_unknown({}, options) },
+    { language: page.language ? name(page.language) : m.book_reader_language_unknown({}, options) },
     options,
   );
   const preferred = () =>
@@ -59,7 +61,7 @@ export function BookLanguageControls({
         <span>{m.book_reader_language_heading({}, options)}</span>
         {differentChoice ? (
           <span className="min-w-0 font-normal">
-            {reading} · {m.arc_language_preferred({ language: differentChoice }, options)}
+            {reading} · {m.arc_language_preferred({ language: name(differentChoice) }, options)}
           </span>
         ) : (
           <bdi className="min-w-0 font-normal text-muted-foreground">
@@ -71,7 +73,7 @@ export function BookLanguageControls({
       <div className="min-w-0 space-y-3 border-t px-2 pt-3 wrap-anywhere" aria-busy={busy}>
         {differentChoice ? (
           <p className="text-sm text-muted-foreground">
-            {m.arc_language_chapters({ language: differentChoice }, options)}
+            {m.arc_language_chapters({ language: name(differentChoice) }, options)}
           </p>
         ) : null}
         <Button
@@ -122,7 +124,7 @@ export function BookLanguageControls({
                     )
                   }
                 >
-                  <bdi>{choice.language}</bdi>
+                  <bdi>{name(choice.language)}</bdi>
                   <span lang={choice.language}>{choice.title}</span>
                   {selectedLanguage === choice.language && <Check aria-hidden="true" />}
                 </Button>

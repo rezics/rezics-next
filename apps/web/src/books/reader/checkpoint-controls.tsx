@@ -1,3 +1,4 @@
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { ResourceDetailsDialog } from '../../resource-details';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Check, Info, MapPin, BookMarked, CircleAlert } from 'lucide-react';
@@ -13,7 +14,14 @@ export type HostedBookCheckpointControlsProps = {
   passageSaved?: boolean;
   saved: boolean;
   withheld: boolean;
-  resume: { href: string; title: string; reveal?: (keyboard: boolean) => boolean } | null;
+  replacement?: { next: ReactNode; chapterOnly: boolean; resolve: (accept: boolean) => void };
+  resume: {
+    href: string;
+    title: string;
+    description?: string;
+    details?: ReactNode;
+    reveal?: (keyboard: boolean) => boolean;
+  } | null;
   publicContentsHref?: string | undefined;
   busy: boolean;
   blocked: boolean;
@@ -40,6 +48,7 @@ export function HostedBookCheckpointControls({
   passageSaved,
   saved,
   withheld,
+  replacement,
   resume,
   publicContentsHref,
   busy,
@@ -59,6 +68,7 @@ export function HostedBookCheckpointControls({
   const quiet = chapter && (message === m.book_reader_checkpoint_none({}, options) || Boolean(retry));
   const resultId = useId();
   const [inspecting, setInspecting] = useState(false);
+  const saveTrigger = useRef<HTMLButtonElement>(null);
   const details = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLDivElement>(null);
   const focus = useRef<HTMLButtonElement | null>(null);
@@ -77,9 +87,11 @@ export function HostedBookCheckpointControls({
       if (focus.current && event.target !== focus.current) focus.current = null;
     };
     document.addEventListener('focusin', cancel);
+    document.addEventListener('keydown', cancel, true);
     document.addEventListener('pointerdown', cancel, true);
     return () => {
       document.removeEventListener('focusin', cancel);
+      document.removeEventListener('keydown', cancel, true);
       document.removeEventListener('pointerdown', cancel, true);
     };
   }, []);
@@ -88,10 +100,8 @@ export function HostedBookCheckpointControls({
     const origin = focus.current;
     focus.current = null;
     const document = origin.ownerDocument;
-    if (
-      isCurrent() &&
-      (document.activeElement === origin || (!origin.isConnected && document.activeElement === document.body))
-    ) {
+    // A disabled save trigger can leave focus on the body while the write is in flight.
+    if (isCurrent() && (document.activeElement === origin || document.activeElement === document.body)) {
       (confirmed ? details.current : status.current)?.focus({ preventScroll: true });
     }
   }, [busy, message, originalAction, observed, confirmed]);
@@ -108,6 +118,7 @@ export function HostedBookCheckpointControls({
       <div className="flex min-w-0 flex-wrap items-center gap-y-1 sm:gap-x-1" aria-busy={busy}>
         {save ? (
           <Button
+            ref={saveTrigger}
             size="sm"
             variant={chapter ? 'ghost' : 'outline'}
             title={m.book_reader_checkpoint_save({}, options)}
@@ -126,12 +137,58 @@ export function HostedBookCheckpointControls({
             </span>
           </Button>
         ) : null}
+        {save && saved ? (
+          <ResponsiveDialog
+            open={!!replacement}
+            onOpenChange={(open) => {
+              if (!open) replacement?.resolve(false);
+            }}
+            title={m.book_reader_checkpoint_replace_title({}, options)}
+            description={m.book_reader_checkpoint_replace_help({}, options)}
+            closeLabel={m.action_cancel({}, options)}
+            finalFocus={() =>
+              saveTrigger.current && !saveTrigger.current.disabled ? saveTrigger.current : (status.current ?? false)
+            }
+          >
+            {replacement ? (
+              <div className="grid min-w-0 gap-4">
+                <dl className="grid min-w-0 gap-3 text-start">
+                  <div>
+                    <dt className="mb-1 text-sm text-muted-foreground">
+                      {m.book_reader_checkpoint_details({}, options)}
+                    </dt>
+                    <dd>{resume?.details ?? m.book_reader_checkpoint_withheld({}, options)}</dd>
+                  </div>
+                  <div className="border-t pt-3">
+                    <dt className="mb-1 text-sm text-muted-foreground">{m.book_reader_checkpoint_here({}, options)}</dt>
+                    <dd>{replacement.next}</dd>
+                  </div>
+                </dl>
+                {replacement.chapterOnly ? (
+                  <p className="text-sm">{m.book_reader_checkpoint_whole({}, options)}</p>
+                ) : null}
+                <Button
+                  type="button"
+                  className="ui-control justify-self-end"
+                  disabled={blocked}
+                  onClick={() => replacement.resolve(true)}
+                >
+                  {m.book_reader_checkpoint_replace({}, options)}
+                </Button>
+              </div>
+            ) : null}
+          </ResponsiveDialog>
+        ) : null}
         {resume ? (
           <a
             href={resume.href}
             data-slot="checkpoint-resume"
-            aria-description={resume.title}
-            title={chapter ? `${m.book_reader_checkpoint_resume({}, options)} · ${resume.title}` : resume.title}
+            aria-description={resume.description ?? resume.title}
+            title={
+              chapter
+                ? `${m.book_reader_checkpoint_resume({}, options)} · ${resume.description ?? resume.title}`
+                : (resume.description ?? resume.title)
+            }
             className={buttonVariants({
               size: 'sm',
               variant: chapter ? 'ghost' : 'outline',
@@ -206,11 +263,7 @@ export function HostedBookCheckpointControls({
               onOpenChange={setInspecting}
             >
               <div className="grid min-w-0 justify-items-start gap-2">
-                {resume ? (
-                  <p className="max-w-prose leading-relaxed">
-                    <bdi>{resume.title}</bdi>
-                  </p>
-                ) : null}
+                {resume ? (resume.details ?? <bdi>{resume.title}</bdi>) : null}
                 <a
                   href={`/${locale}/library`}
                   className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
