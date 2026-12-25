@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { openPrivateLabels } from '../../support/book-shelf';
 import { likeVisit } from '../../support/like-visit';
 import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
 import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
@@ -47,35 +48,41 @@ function SubjectLabelsStory({ count = 3 }: { count?: number }) {
 
 async function labelsReady(context: { canvasElement: HTMLElement }, count: number) {
   await pageReady(context);
-  const canvas = within(context.canvasElement);
+  const { menu: canvas, controls } = await openPrivateLabels(context);
   await canvas.findByRole('button', { name: m.library_subject_label_add() });
-  await expect(context.canvasElement.querySelectorAll('[data-subject-label-chip]')).toHaveLength(count);
+  await expect(controls.querySelectorAll('[data-subject-label-chip]')).toHaveLength(count);
+  return canvas;
 }
 
 export const NoLabels: Story = {
   name: 'No labels',
   render: () => <SubjectLabelsStory count={0} />,
-  play: (context) => labelsReady(context, 0),
+  play: async (context) => {
+    await labelsReady(context, 0);
+  },
 };
 
 export const ThreeLabels: Story = {
   name: 'Three labels',
   render: () => <SubjectLabelsStory count={3} />,
-  play: (context) => labelsReady(context, 3),
+  play: async (context) => {
+    await labelsReady(context, 3);
+  },
 };
 
 export const ThirtyTwoLabels: Story = {
   name: 'Thirty-two labels',
   render: () => <SubjectLabelsStory count={32} />,
-  play: (context) => labelsReady(context, 32),
+  play: async (context) => {
+    await labelsReady(context, 32);
+  },
 };
 
 export const PickerOpen: Story = {
   name: 'Picker open',
   render: () => <SubjectLabelsStory count={3} />,
   play: async (context) => {
-    await labelsReady(context, 3);
-    const canvas = within(context.canvasElement);
+    const canvas = await labelsReady(context, 3);
     await userEvent.click(canvas.getByRole('button', { name: m.library_subject_label_add() }));
     const input = await canvas.findByRole('textbox', { name: m.library_subject_label_name() });
     await userEvent.type(input, 'New shelf label');
@@ -87,8 +94,7 @@ export const UndoVisible: Story = {
   name: 'Undo visible',
   render: () => <SubjectLabelsStory count={3} />,
   play: async (context) => {
-    await labelsReady(context, 3);
-    const canvas = within(context.canvasElement);
+    const canvas = await labelsReady(context, 3);
     const name = 'Reading list';
     const shelf = canvas.getByRole('link', { name }).getAttribute('href')!;
     await expect(shelf).toContain('/library?label=0192f3a0-6c1e-7b2a-9d4e-000000000801');

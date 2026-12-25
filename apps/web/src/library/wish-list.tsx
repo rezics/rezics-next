@@ -3,6 +3,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session/observation';
@@ -20,13 +21,19 @@ type Choice = {
   remove: (label: SubjectLabel, trigger: HTMLButtonElement) => void;
 };
 
-type WishListProps = { locale: string; compact?: boolean; viewer?: string | undefined; choice?: Choice };
+type WishListProps = {
+  host?: HTMLElement | null | undefined;
+  locale: string;
+  compact?: boolean;
+  viewer?: string | undefined;
+  choice?: Choice;
+};
 
 export function WishList(props: WishListProps) {
   return useContext(QueryClientContext) ? <AdmittedWishList {...props} /> : null;
 }
 
-function AdmittedWishList({ locale, viewer, choice, compact = false }: WishListProps) {
+function AdmittedWishList({ host, locale, viewer, choice, compact = false }: WishListProps) {
   const session = useSession();
   const store = browserObservation(useQueryClient());
   const observed = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
@@ -48,6 +55,7 @@ function AdmittedWishList({ locale, viewer, choice, compact = false }: WishListP
   return (
     <Current
       key={JSON.stringify([identity.id, locale, choice?.subjectId, canCreate, canAssign, canRemove])}
+      host={host}
       locale={locale}
       viewer={session.subject}
       csrf={session.csrfToken}
@@ -64,7 +72,14 @@ function AdmittedWishList({ locale, viewer, choice, compact = false }: WishListP
   );
 }
 
-function Current({
+function Current(props: Parameters<typeof useWishControl>[0]) {
+  const { host } = props;
+  const control = useWishControl(props);
+  return host === undefined ? control : host && createPortal(control, host);
+}
+
+function useWishControl({
+  host,
   viewer,
   csrf,
   locale,
@@ -74,7 +89,7 @@ function Current({
   canAssign,
   canRemove,
   isCurrent,
-}: {
+}: Pick<WishListProps, 'host'> & {
   viewer: string;
   csrf: string;
   locale: string;
@@ -92,6 +107,17 @@ function Current({
   const pending = useRef<AbortController | null>(null);
   const [retry, setRetry] = useState<WishCreation>();
   const [conflict, setConflict] = useState(false);
+  // Replace the dismissed control in place without moving a reader who left during the request.
+  const focusHost = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!focusHost.current || busy || (open && !current)) return;
+    const origin = focusHost.current;
+    focusHost.current = null;
+    if (origin !== host || !origin.isConnected) return;
+    const active = origin.ownerDocument.activeElement;
+    if (active === origin.ownerDocument.body || active === origin.closest('[role="dialog"]'))
+      origin.querySelector<HTMLElement>('input, button:enabled, a')?.focus();
+  }, [host, open, current, busy]);
   useLayoutEffect(
     () => () => {
       pending.current?.abort();
@@ -101,6 +127,7 @@ function Current({
   );
   async function load(create?: WishCreation) {
     if (pending.current || !isCurrent() || (create && !canCreate)) return;
+    focusHost.current = host ?? null;
     const request = new AbortController();
     pending.current = request;
     setBusy(true);
@@ -231,6 +258,7 @@ function Current({
                 variant="ghost"
                 size="sm"
                 onClick={() => {
+                  focusHost.current = host ?? null;
                   setOpen(false);
                   setCurrent(undefined);
                 }}

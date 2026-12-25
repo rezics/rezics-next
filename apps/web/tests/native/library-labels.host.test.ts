@@ -45,6 +45,11 @@ async function openSubject(page: Page): Promise<void> {
   expect(response?.status()).toBe(200);
   expect(response?.headers()['cache-control']).toMatch(/private|no-store/i);
   await page.locator('#account-menu-button').waitFor({ state: 'visible' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await page.locator('[data-subject-label-access]').waitFor();
+  await page.getByRole('button', { name: /^Collections(?: |$)/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Collections', exact: true });
+  await panel.getByRole('button', { name: /^Labels(?: |$)/ }).click();
 }
 
 async function labelRequestOffset(): Promise<number> {
@@ -97,7 +102,7 @@ async function observeLabelActivity(page: Page, since: number): Promise<string> 
       library: document.querySelector('[data-slot="subject-library-actions"]') !== null,
       labels: document.querySelector('[data-subject-labels]') !== null,
       picker: document.querySelector('[data-subject-label-picker-details]') !== null,
-      alerts: document.querySelectorAll('[data-slot="subject-library-actions"] [role="alert"]').length,
+      alerts: document.querySelectorAll('[data-subject-labels] [role="alert"]').length,
     }))
     .catch(() => null);
   return `${new URL(page.url()).pathname}: ${JSON.stringify({ refreshed, pageState, reads })}`;
@@ -280,6 +285,8 @@ nativeTest(
         waitUntil: 'domcontentloaded',
       });
       expect(response?.status()).toBe(200);
+      const disclosure = page.locator('[data-subject-label-disclosure] > summary');
+      await disclosure.click();
       await page.locator('[data-subject-label-picker-details] > summary').click();
       const picker = page.locator('[data-subject-label-picker]');
       await picker.getByRole('textbox').fill('No JavaScript label');
@@ -289,6 +296,7 @@ nativeTest(
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await page.getByText('Label created. It has not yet been assigned to this subject.', { exact: true }).waitFor();
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await disclosure.click();
       const chip = page.locator('[data-subject-label-chip]').filter({ hasText: 'No JavaScript label' });
       await waitForLabelOutcome(page, chip, beforeAdd);
 
@@ -323,6 +331,7 @@ nativeTest(
 
       const beforeRestore = await labelRequestOffset();
       await undo.getByRole('button', { name: /undo/i }).click();
+      await disclosure.click();
       await waitForLabelOutcome(page, chip, beforeRestore);
     } finally {
       await closeBrowser();

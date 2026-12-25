@@ -691,14 +691,17 @@ test('The existing leaf accepts only actual scoped reads, partitions exact addre
   await ready();
   await act(async () => reads.at(-1)!.resolve(baseline()));
   await settle();
-  expect(host.textContent).toContain('A private label');
+  expect(host.textContent).not.toContain('A private label');
+  await openCollections();
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-subject-private-tools]')!.click());
+  expect(document.querySelector('[data-subject-labels]')?.textContent).toContain('A private label');
   const key = scopedKey();
   await act(async () => {
     client.setQueryData(key, { subject: 'A', admitted: admitted.filter((gate) => gate !== 'personal_library') });
     client.setQueryData(key, { subject: 'A', admitted });
   });
   await settle();
-  expect(host.querySelector('[data-library-entry]')).toBeNull();
+  expect(host.textContent).not.toContain('A private state');
   await act(async () => reads.at(-1)!.resolve(baseline()));
   await settle();
   const current = `${canonical}/credits?node=cast&cursor=deep&realm=${id(70)}`;
@@ -720,6 +723,9 @@ test('The existing leaf accepts only actual scoped reads, partitions exact addre
     }),
   );
   await settle();
-  expect(host.textContent).not.toContain('Retired cursor label');
-  expect(host.textContent).toContain('A private label');
+  expect(host.textContent).not.toContain('A private label');
+  await openCollections();
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-subject-private-tools]')!.click());
+  expect(document.querySelector('[data-subject-labels]')?.textContent).toContain('A private label');
+  expect(document.body.textContent).not.toContain('Retired cursor label');
 });

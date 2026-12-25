@@ -454,12 +454,21 @@ export async function createWebPersonalDriver(): Promise<WebPersonalDriver> {
                   if (type === 'schema:Book') await page.keyboard.press('Escape');
                   return result;
                 }
-                case 'label':
-                  await page.getByRole('button', { name: /add.*label/i }).click();
+                case 'label': {
+                  await page.locator('[data-subject-label-access]').waitFor();
+                  await page.getByRole('button', { name: /^Collections(?: |$)/ }).click();
+                  const panel = page.getByRole('dialog', { name: 'Collections', exact: true });
+                  await panel.getByRole('button', { name: /^Labels(?: |$)/ }).click();
+                  await panel.getByRole('button', { name: 'Add a label', exact: true }).click();
                   await page.locator('[data-subject-label-picker]').getByRole('textbox').fill(action.name);
-                  return await submit(page, () =>
-                    page.getByRole('button', { name: `Create “${action.name}”`, exact: true }).click(),
-                  );
+                  await panel.getByRole('button', { name: `Create “${action.name}”`, exact: true }).click();
+                  const result = await submit(page, async () => {
+                    await panel.getByRole('button', { name: 'Apply assignment', exact: true }).click();
+                    await panel.getByRole('link', { name: action.name, exact: true }).waitFor();
+                  });
+                  await page.keyboard.press('Escape');
+                  return result;
+                }
                 case 'copy':
                   await page.getByRole('link', { name: 'Your copies', exact: true }).click();
                   await hydrated(page);

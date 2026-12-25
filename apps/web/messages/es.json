@@ -8500,6 +8500,7 @@
   "library_labels_filter": "Filtrar etiquetas",
   "library_labels_heading": "Etiquetas",
   "library_labels_invalid_cursor": "No se pudo usar esta posición de página guardada. Vuelve a la primera página.",
+  "library_labels_manage": "Gestionar etiquetas",
   "library_labels_member_page_count": "Obras en esta página · {count}",
   "library_labels_member_scope": "Las etiquetas son independientes del estado en la biblioteca y del progreso.",
   "library_labels_name_guidance": "Reglas del nombre",

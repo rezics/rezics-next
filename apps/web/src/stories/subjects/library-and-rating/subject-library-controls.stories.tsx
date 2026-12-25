@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { collectionButtonName } from '../../support/book-shelf';
+import { collectionButtonName, openPrivateLabels } from '../../support/book-shelf';
 import { setFakeAdmitted } from '../../../kernel/fake';
 import { setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
 import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
@@ -48,11 +48,9 @@ function SubjectControlsStory({ labels = false }: { labels?: boolean }) {
 
 async function controlsReady(context: Context) {
   await pageReady(context);
-  const trigger = await within(context.canvasElement).findByRole('button', { name: m.library_subject_label_add() });
-  const slot = trigger.closest('section');
-  if (!slot) throw new Error('The ordinary Subject reader must contain its Library slot');
-  await expect(slot.querySelectorAll('[data-subject-label-chip]')).toHaveLength(3);
-  return slot;
+  const { controls } = await openPrivateLabels(context);
+  await expect(controls.querySelectorAll('[data-subject-label-chip]')).toHaveLength(3);
+  return controls;
 }
 
 // Real browser assertions: Happy DOM geometry is deliberately never used as layout evidence.
@@ -114,8 +112,8 @@ export const LoadedCollectionChoices: Story = {
   name: 'Loaded Collection choices',
   render: () => <SubjectControlsStory />,
   play: async (context) => {
-    const slot = await controlsReady(context);
-    await userEvent.click(within(slot).getByRole('button', { name: collectionButtonName }));
+    await pageReady(context);
+    await userEvent.click(await within(context.canvasElement).findByRole('button', { name: collectionButtonName }));
     const body = within(document.body);
     const chooser = within(await body.findByRole('dialog', { name: m.library_subject_add_collection() }));
     const choices = await Promise.all(
@@ -143,7 +141,6 @@ export const LabelPickerAndAssignment: Story = {
   render: () => <SubjectControlsStory labels />,
   play: async (context) => {
     const slot = await controlsReady(context);
-    within(context.canvasElement).getByRole('main').focus();
     const input = await openPicker(slot);
     await userEvent.type(input, 'Empty');
     const existing = await within(picker(slot)).findByRole('button', { name: 'Empty label' });
@@ -185,7 +182,6 @@ export const LabelRemoveAndUndo: Story = {
   render: () => <SubjectControlsStory labels />,
   play: async (context) => {
     const slot = await controlsReady(context);
-    within(context.canvasElement).getByRole('main').focus();
     const shelf = await within(slot).findByRole('link', { name: 'Reading list' });
     const remove = within(slot).getByRole('button', { name: m.library_subject_label_remove({ name: 'Reading list' }) });
     await expect(shelf.contains(remove)).toBe(false);
@@ -202,6 +198,7 @@ export const LabelRemoveAndUndo: Story = {
     const inlineUndo = await within(slot).findByRole('button', { name: m.library_subject_label_undo() });
     await expect(within(slot).queryByRole('link', { name: 'Reading list' })).toBeNull();
     await targetsFit([inlineUndo, ...shelfTargets(slot)]);
+    await waitFor(() => expect(inlineUndo).toHaveFocus());
     await keyboardReach(inlineUndo);
     await userEvent.keyboard('{Enter}');
     await within(slot).findByRole('link', { name: 'Reading list' });
@@ -211,9 +208,13 @@ export const LabelRemoveAndUndo: Story = {
     await userEvent.click(
       within(slot).getByRole('button', { name: m.library_subject_label_remove({ name: 'Favorites' }) }),
     );
-    await userEvent.click(await within(slot).findByRole('button', { name: m.library_subject_label_review_remove() }));
+    await waitFor(() =>
+      expect(within(slot).getByRole('button', { name: m.library_subject_label_review_remove() })).toHaveFocus(),
+    );
+    await userEvent.keyboard('{Enter}');
     const finalUndo = await within(slot).findByRole('button', { name: m.library_subject_label_undo() });
     await targetsFit([finalUndo, ...shelfTargets(slot)]);
+    await waitFor(() => expect(finalUndo).toHaveFocus());
     await keyboardReach(finalUndo);
   },
 };

@@ -804,12 +804,24 @@ Preserve the public member and curator note when the reader changes.
 
 ## Private label choices on a subject
 
+The Subject hero has one **Collections** control. Its saved state identifies the work’s place on the shelf.
+The locked **Labels · Wish list** row opens a private step inside that same panel. Keep label names and
+removal actions out of the hero and the initial panel. Returning from this step brings the reader back
+to the same row. Dismissing the panel returns focus to **Collections**. A pending change, exact retry
+or Undo stays with this reader across dismissal. The script-free Subject document provides the same
+label forms under a native disclosure.
+
+Assignment access can stand alone. Show existing names as shelf links even without a status profile,
+a collection list, label search or writes. Show **Manage labels** when the catalogue is available.
+Search starts when the reader opens **Add a label**. Only opening **Wish list** resolves its purpose.
+Creating a wish list and assigning this work to it are separate choices.
+
 An existing picker choice opens the same member shelf as its label directory link, using the catalogue ID.
 Proposed names have no shelf. Only a matching received label ID can lead to the existing removal review.
 Keep returns focus to the initiating control. Confirmation still requires the current assignment ID, revision
 and private read. Keep one inline Undo with the private receipt. Its label name identifies the change
 when available and never selects a restore target. If the active control disappears, move focus to the
-resulting label link, Undo or Retry. Keep the review readable within the actual book column.
+resulting label link, Undo or Retry. Keep the review and its consequences together in the private step.
 
 Creation and assignment have separate outcomes. A lost assignment reply can leave a confirmed label
 with an uncertain membership. Keep that distinction visible and offer only the original command for
@@ -819,7 +831,8 @@ so the newly created label is discoverable. Do not offer to recreate it from sta
 Subject label stories use the signed-in request fixture for server function methods and headers. Their
 label chips and member shelves read the same assignments. Verify the ordinary journey with
 DeliberateAssignmentAndRemoval, a lost reply with UncertainAssignment and a refused assignment with
-CapacityRetainsDraft.
+CapacityRetainsDraft. UncertainRelationshipRemoval reopens a pending removal. AssignedLabelsOnly
+and WishList show independent permissions and a separate decision to add a book.
 
 ## Label catalogue cursor windows
 

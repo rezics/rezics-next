@@ -8500,6 +8500,7 @@
   "library_labels_filter": "Filtrer les étiquettes",
   "library_labels_heading": "Étiquettes",
   "library_labels_invalid_cursor": "Cette position de page enregistrée ne peut pas être utilisée. Revenez à la première page.",
+  "library_labels_manage": "Gérer les étiquettes",
   "library_labels_member_page_count": "Œuvres sur cette page · {count}",
   "library_labels_member_scope": "Les étiquettes sont indépendantes du statut dans la bibliothèque et de la progression.",
   "library_labels_name_guidance": "Règles de nommage",

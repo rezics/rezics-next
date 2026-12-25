@@ -2,6 +2,7 @@ import { pickText } from '@rezics/composition';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 import recordedSubject from '../recorded/subject.json';
+import { isLabelStoryBook, labelStoryBookSummary } from './library-label-assignments';
 import { recordedBookState } from './library-entry-states.ts';
 
 const outcomes: Record<string, string> = {
@@ -86,7 +87,12 @@ const read: FakeRoute['story'] = ({ request, match, recordings }) => {
   if (visit) return { status: 200, libraryEntry: subjectEntry(request, visit) };
   return {
     status: 200,
-    libraryEntry: { ...currentEntry(id, recordings), state: recordedBookState(2), revision: 15 },
+    libraryEntry: {
+      ...currentEntry(id, recordings),
+      ...(isLabelStoryBook(id) ? { subject: labelStoryBookSummary(request) } : {}),
+      state: recordedBookState(2),
+      revision: 15,
+    },
   };
 };
 const restore: FakeRoute['story'] = async ({ request, match, recordings }) => {
