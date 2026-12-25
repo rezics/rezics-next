@@ -94,6 +94,7 @@ import {
 } from './subject-ratings-view';
 import { ReadingDomainContext } from './reading-overview';
 import { OverviewContext } from './overview-context';
+import { PublicRatingFigure } from './public-rating-figure';
 import { BookRatingAverage } from './book-rating-stars';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 
@@ -307,7 +308,14 @@ function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, onOv
   };
 
   const headline = sources.figure.kind === 'ready' ? sources.figure.value : undefined;
-  if (!headline || !hasPublicMean(headline)) return status('figure');
+  if (!headline) return status('figure');
+  if (!hasPublicMean(headline)) {
+    const remaining = sources.global.kind === 'ready' ? sources.global.value.remaining : undefined;
+    return status(
+      'figure',
+      <PublicRatingFigure figure={headline} locale={locale} {...(remaining !== undefined ? { remaining } : {})} />,
+    );
+  }
   const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
   const figure = sources.global.kind === 'ready' ? sources.global.value : undefined;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });

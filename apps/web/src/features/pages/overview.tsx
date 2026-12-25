@@ -1715,6 +1715,8 @@ export function RatingSummary(props: Record<string, unknown>) {
   const rating = useContext(SubjectRatingContext);
   const detail = useContext(SubjectDetailContext);
   const page = useContext(OverviewContext);
+  // The Reviews list owns its chart and filters. A Realm list may have no published figure.
+  if (page?.readingView === 'reviews') return null;
   const body = <RatingSummaryBody {...props} />;
   if ((!detail && !rating) || !page) return body;
   return (

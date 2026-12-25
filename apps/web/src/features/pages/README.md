@@ -616,6 +616,12 @@ The full Reviews view places the link beside its heading. Both visits open the d
 including the mounted list query, cursor and region. In the composer, page through joined Realms even
 when a page has no visible choices. Retry the failed page or return to the first page.
 
+Only the matching Subject page supplies the Reviews destination. A standalone rating has no route.
+On a book without featured groups, keep source details available beside the shared review chart.
+Reviews owns the chart for its list. Omit the separate RatingSummary there, including on Realm visits.
+Show a withheld mean with the known vote count and any supplied remaining count. A failed figure
+offers recovery without inferring a publication threshold from the distribution.
+
 On Reviews, keep the selected criterion visible even if no rows match. Text, the standard rating criterion
 and its star band can coexist. Selecting a different criterion replaces incompatible stars. Offer a return
 to the first page with the same filters on continuation. Keep the Global chart independent of matches.
