@@ -116,7 +116,7 @@ export const SelectSearchLink: Story = {
     await waitFor(() => expect(trigger).toBeEnabled());
     await userEvent.click(trigger);
     const panel = within(await canvas.findByRole('region', { name: m.search_share_action() }));
-    const link = (await panel.findByRole('textbox', { name: m.rwsearchshare_url() })) as HTMLTextAreaElement;
+    const link = (await panel.findByRole('textbox', { name: m.rwsearchshare_url() })) as HTMLInputElement;
     const url = new URL(link.value);
     await expect(url.pathname).toBe(`/${getLocale()}/search`);
     await expect(url.searchParams.get('cursor')).toBeNull();

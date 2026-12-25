@@ -885,11 +885,16 @@ export function SearchPage({
     },
     data?.recovery?.status !== 'loading',
   );
+  const { SaveQuery, selectionFromExecuted } = useSearchLibraryActionHost();
+  const saveAccess = standalone && session === null ? 'pending' : signedOut ? 'signed-out' : 'host';
+  const savedQuery = selectionFromExecuted(committedState);
   const share = !embedded && data?.recovery?.status === 'ready' && data.queryState && !data.queryState.geo && (
     <QuerySharePreview
       key={JSON.stringify([stateKey, locale, session])}
       locale={locale}
       changed={editing}
+      toolbar={standalone}
+      linkOnly={standalone && savedQuery.state === 'invalid'}
       prepare={async (signal) => {
         const restriction = queryShareRestriction(committedState);
         if (restriction) return restriction;
@@ -915,9 +920,6 @@ export function SearchPage({
       }}
     />
   );
-  const { SaveQuery, selectionFromExecuted } = useSearchLibraryActionHost();
-  const saveAccess = standalone && session === null ? 'pending' : signedOut ? 'signed-out' : 'host';
-  const savedQuery = selectionFromExecuted(committedState);
   const save =
     saveAccess !== 'pending' &&
     savedQuery.state === 'admitted' &&
@@ -1116,6 +1118,8 @@ export function SearchPage({
     event.preventDefault();
     navigate(anchor.getAttribute('href')!);
   };
+  // Keep the subject family, exact result kind and a distinguishing facet together.
+  const visibleFilterCount = type && committedState.kinds?.length === 1 ? 3 : 2;
   const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
@@ -1221,14 +1225,14 @@ export function SearchPage({
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <div className="flex min-w-0 max-w-full items-start gap-1">
             <ul aria-label={filterCopy.current} data-search-constraints className="flex min-w-0 flex-wrap gap-1.5">
-              {filterChips.slice(0, 2)}
-              {filterChips.length > 2 && (
+              {filterChips.slice(0, visibleFilterCount)}
+              {filterChips.length > visibleFilterCount && (
                 <li className="min-w-0 max-w-full">
                   <NativeDisclosure
                     data-search-more-constraints
-                    label={`+${number.format(filterChips.length - 2)} · ${filterCopy.current}`}
+                    label={`+${number.format(filterChips.length - visibleFilterCount)} · ${filterCopy.current}`}
                   >
-                    <ul className="flex min-w-0 flex-wrap gap-1.5">{filterChips.slice(2)}</ul>
+                    <ul className="flex min-w-0 flex-wrap gap-1.5">{filterChips.slice(visibleFilterCount)}</ul>
                   </NativeDisclosure>
                 </li>
               )}
