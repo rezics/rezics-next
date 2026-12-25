@@ -16334,6 +16334,7 @@
   "thread_reading_position_saved": "已保存阅读位置",
   "thread_reading_position_unavailable": "暂时无法获取阅读位置",
   "thread_reading_preparing": "正在准备回复功能…",
+  "thread_reading_reply_denied": "此账号可以阅读讨论，但不能回复。",
   "thread_reading_share": "分享",
   "thread_recovery_acknowledged": "原始请求已确认。之后写下的内容仍保留在这里，尚未发送。",
   "thread_recovery_complete": "完成并返回",

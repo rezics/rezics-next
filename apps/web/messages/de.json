@@ -16334,6 +16334,7 @@
   "thread_reading_position_saved": "Leseposition gespeichert",
   "thread_reading_position_unavailable": "Leseposition nicht verfügbar",
   "thread_reading_preparing": "Antwortfunktion wird vorbereitet…",
+  "thread_reading_reply_denied": "Dieses Konto kann die Diskussion lesen, aber nicht antworten.",
   "thread_reading_share": "Teilen",
   "thread_recovery_acknowledged": "Die ursprüngliche Anfrage wurde bestätigt. Dein neuerer Text ist weiterhin hier und wurde nicht gesendet.",
   "thread_recovery_complete": "Abschließen und zurückkehren",

@@ -16334,6 +16334,7 @@
   "thread_reading_position_saved": "Reading position saved",
   "thread_reading_position_unavailable": "Reading position unavailable",
   "thread_reading_preparing": "Preparing reply controls…",
+  "thread_reading_reply_denied": "This account can read the discussion but can’t reply.",
   "thread_reading_share": "Share",
   "thread_recovery_acknowledged": "The original request was acknowledged. Your newer writing is still here and has not been sent.",
   "thread_recovery_complete": "Complete and return",

@@ -1,3 +1,5 @@
+import { storyAccountId, storyViewerId } from './identities';
+import owned from '../recorded/thread-owned.json';
 import { conversationActivity } from '../../threads/activity';
 import type { ReadingPage } from '../../threads/thread-page';
 import type { FakeRoute } from '../fake-modules';
@@ -38,7 +40,66 @@ export function authoredReadingPage(
   };
 }
 
+export const discussionReaderId = '0193c100-0000-7000-8000-000000000025';
+
+/** Only explicitly prepared example discussions share this viewer and participation response. */
+export function prepareDiscussionControls(page: ReadingPage, viewerId?: string, locked = false) {
+  page.viewer = viewerId ? { kind: 'account', id: viewerId } : { kind: 'anonymous' };
+  const operationState: 'available' | 'sign_in_required' = viewerId ? 'available' : 'sign_in_required';
+  page.actions = {
+    state: 'current',
+    retryable: false,
+    reply: { state: locked ? 'denied' : operationState },
+    references: [page.thread.firstPost, ...page.replies.items].map((item, index) => ({
+      type: index === 0 ? 'content.thread' : 'content.post',
+      id: index === 0 ? page.thread.id : item.id,
+      ...(item.availability === 'available' ? { sourceRevisionId: item.revisionId } : {}),
+      state: 'current',
+      operations: [
+        {
+          operationId: `${index === 0 ? 'thread' : 'post'}.set_reaction`,
+          action: 'reaction:set',
+          state: operationState,
+        },
+        {
+          operationId: `${index === 0 ? 'thread' : 'post'}.clear_reaction`,
+          action: 'reaction:clear',
+          state: operationState,
+        },
+        ...(index === 0
+          ? [
+              { operationId: 'thread.watch', action: 'thread:watch', state: operationState },
+              { operationId: 'thread.unwatch', action: 'thread:watch', state: operationState },
+            ]
+          : []),
+      ],
+    })),
+  };
+  page.currentness.actions = 'current';
+  page.slowMode = {
+    state: 'current',
+    intervalSeconds: 0,
+    retryAt: null,
+    nextEligibleAt: null,
+    canChange: false,
+    exempt: false,
+    admissionState: 'ready',
+    retryAfterSeconds: 0,
+  };
+  page.currentness.slowMode = 'current';
+}
+
+const discussions = ['thread', 'thread-owned', 'board-realm-thread'];
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
+    story: ({ match, recordings }) => {
+      if (!discussions.some((key) => (recordings[key]?.thread as ReadingPage['thread'] | undefined)?.id === match?.[1]))
+        return;
+      return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
+    },
+  },
   ...recordedPosts.posts
     .filter((post) => post.availability === 'available')
     .map((post): FakeRoute => ({
@@ -88,6 +149,35 @@ export const routes: FakeRoute[] = [
           })),
       );
       page.query.cursor = new URL(request.url).searchParams.get('cursor');
+      const member =
+        request.headers.get('authorization') === 'Bearer recorded-story-token' ? storyAccountId() : undefined;
+      const own = recorded[0] === 'thread-owned' && member === owned.thread.authorId;
+      if (discussions.includes(recorded[0]) && (!member || own || member === discussionReaderId)) {
+        // These complete recorded windows predate the public activity and personal action slots.
+        const prepared: ReadingPage = own
+          ? JSON.parse(JSON.stringify(page).replaceAll(storyViewerId, owned.thread.authorId))
+          : structuredClone(page);
+        prepareDiscussionControls(prepared, member);
+        const latest = items.at(-1);
+        prepared.conversationActivity = {
+          state: 'current',
+          cohort: 'public',
+          count: { kind: 'exact', value: items.length },
+          lastActivityAt: latest?.availability === 'available' ? latest.createdAt : null,
+        };
+        if (!member) return { status: 200, __responseBody: prepared };
+        const observed: ReadingPage = {
+          ...prepared,
+          thread: { ...prepared.thread, viewerReaction: null },
+          replies: {
+            ...prepared.replies,
+            items: prepared.replies.items.map((item) =>
+              item.availability === 'available' ? { ...item, viewerReaction: null } : item,
+            ),
+          },
+        };
+        return { status: 200, __responseBody: observed };
+      }
       return { status: 200, __responseBody: page };
     },
   },
