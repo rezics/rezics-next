@@ -59,6 +59,8 @@ export function profilePage(
     const recorded = planReads(platformRegistry, document, { subject: page.subject, account });
     const current = planReads(platformRegistry, document, { subject: null, account });
     page.subject = null;
+    // Both captured Details templates only contain Subject facts and sources.
+    if (page.views) page.views = page.views.filter((view) => view !== 'details');
     page.reads = Object.fromEntries(
       Object.entries(current.nodes).flatMap(([id, key]) => {
         const source = page.reads[recorded.nodes[id] ?? ''];

@@ -93,9 +93,8 @@ function AgentRoute() {
     return <PublicAccountState page state={data.state} retry={() => void router.invalidate()} />;
   return (
     <>
-      {' '}
       {new URLSearchParams(searchStr).get('viewUnavailable') === '1' && (
-        <p role="status" className="px-4 pt-4 text-sm">
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
           {m.public_account_view_unavailable()}
         </p>
       )}

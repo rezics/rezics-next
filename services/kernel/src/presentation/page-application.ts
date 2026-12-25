@@ -20,8 +20,7 @@ import {
   readCost,
   resolveTemplate,
   resolveCatalogueSubjectView,
-  resolveView,
-  definedViews,
+  resolveAccountView,
   type PageDocumentRead,
   type PageRead as CompositionPageRead,
   type PresentationProfile,
@@ -342,13 +341,12 @@ export function semanticPageView(
   release: Release | undefined,
   type: string,
   view: View = 'overview',
-  independentSubject = true,
+  accountPage?: { account: PageAccount; subject: string | null },
 ) {
-  if (independentSubject) return resolveCatalogueSubjectView(profile, release, type, view);
+  if (!accountPage) return resolveCatalogueSubjectView(profile, release, type, view);
   const definition = release?.types[type];
   const target = { type, ...(definition === undefined ? {} : { bases: definition.bases }) };
-  const resolved = resolveView(profile, target, view);
-  return resolved === null ? null : { resolved, views: definedViews(profile, target) };
+  return resolveAccountView(profile, target, view, accountPage);
 }
 
 /** Map the existing viewer-actions owner result onto the composed page envelope. */
@@ -1432,7 +1430,7 @@ async function readConfiguredPage(
       release?.release,
       type,
       target.view ?? 'overview',
-      'subject' in target,
+      account ? { account, subject: subject?.id ?? null } : undefined,
     );
     if (page === null) throw new ProblemError('not_found');
     resolved = page.resolved;
