@@ -877,6 +877,32 @@ export const SubjectFacts = catalogueEditor(SubjectFactsWorkspace);
 // A same-route address change can replace this workspace with a single-field editor.
 const factWorkspaceAddress = (location: AuthoringLocation) => JSON.stringify([location.pathname, location.search]);
 
+/** Public inspection shares the same evidence and field index without a submit surface. */
+function FactWorkspaceBody({
+  children,
+  form,
+  submit,
+}: {
+  children: ReactNode;
+  form: RefObject<HTMLFormElement | null>;
+  submit: (() => Promise<void>) | undefined;
+}) {
+  const className = 'min-w-0 space-y-6';
+  if (!submit) return <div className={className}>{children}</div>;
+  return (
+    <form
+      ref={form}
+      className={className}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      {children}
+    </form>
+  );
+}
+
 function SubjectFactsWorkspace(props: Parameters<typeof SubjectFactsLive>[0]) {
   if (props.profile && props.profile.path !== 'identifiers' && props.profile.path !== 'release')
     return <SubjectFactsLive {...props} />;
@@ -923,6 +949,7 @@ function SubjectFactsLive({
   const lifetime = useEditorLifetime();
   const workspace = useEditorWorkspaceLifetime();
   const ownsDrafts = !profile || profile.path === 'identifiers' || profile.path === 'release';
+  const indexed = ownsDrafts || profile?.path === 'people';
   const reviewTarget = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const visible = useCurrentReadingVisible();
@@ -1003,7 +1030,9 @@ function SubjectFactsLive({
   discardState.current = { current, busy, admitted, drafts };
   function editable() {
     const now = discardState.current;
-    return lifetime.active() && !!now.current && now.current === current && !now.busy && !running.current;
+    return (
+      !guestTarget && lifetime.active() && !!now.current && now.current === current && !now.busy && !running.current
+    );
   }
   function discard(original: FactDraft) {
     if (!editable()) return;
@@ -1370,6 +1399,11 @@ function SubjectFactsLive({
               tabIndex={-1}
               className="min-w-0 scroll-mt-24 border-b border-border pb-6 focus-visible:outline-2 focus-visible:outline-ring"
             >
+              {embedded && (
+                <div className="mb-2 text-sm">
+                  <FactReviewIdentity read={current} locale={locale} />
+                </div>
+              )}
               {repairFailure && <EditorFailure reason={repairFailure} locale={locale} />}
               <ExactReview
                 key={JSON.stringify([reviewing.property, reviewing.candidate, reviewing.context])}
@@ -1398,7 +1432,7 @@ function SubjectFactsLive({
             </div>
           )}
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 border-y border-border/70">
-            {ownsDrafts && (
+            {indexed && (
               <SubjectFieldIndex
                 locale={locale}
                 label={m.candidate_choose_field({}, o)}
@@ -1462,14 +1496,7 @@ function SubjectFactsLive({
           )}
           {!admitted.size && <p>{profile?.empty ?? m.facts_empty({}, o)}</p>}
           {staleDraft && <EditorFailure reason="stale" locale={locale} />}
-          <form
-            ref={form}
-            className="min-w-0 space-y-6"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
+          <FactWorkspaceBody form={form} submit={guestTarget ? undefined : submit}>
             {excluded.map((draft) => (
               <ExcludedFact
                 key={draft.property}
@@ -1496,7 +1523,7 @@ function SubjectFactsLive({
                 </nav>
               )}
               {sections.map((group) => (
-                <section key={group} className={ownsDrafts ? 'min-w-0' : 'space-y-4'}>
+                <section key={group} className={indexed ? 'min-w-0' : 'space-y-4'}>
                   <ContentItemHeading
                     id={`${sectionId}-${group}`}
                     tabIndex={-1}
@@ -1513,9 +1540,9 @@ function SubjectFactsLive({
                     <FactField
                       guestTarget={guestTarget}
                       key={property}
-                      fieldId={ownsDrafts ? `${sectionId}-${group}-${index}` : undefined}
-                      summaryId={ownsDrafts ? `${sectionId}-summary` : undefined}
-                      reviewPath={ownsDrafts && !staleDraft ? reviewPath : undefined}
+                      fieldId={indexed ? `${sectionId}-${group}-${index}` : undefined}
+                      summaryId={indexed ? `${sectionId}-summary` : undefined}
+                      reviewPath={indexed && !staleDraft ? reviewPath : undefined}
                       property={property}
                       read={current}
                       locale={locale}
@@ -1570,7 +1597,7 @@ function SubjectFactsLive({
                           : undefined
                       }
                       onStage={(source) => {
-                        if (!lifetime.active()) return;
+                        if (!editable()) return;
                         const draft = stageFact(current, property, source);
                         if (!draft) return;
                         draftLabels.current.set(
@@ -1596,7 +1623,7 @@ function SubjectFactsLive({
                     locale={locale}
                     stale={changedReview.status === 'stale'}
                     onJump={jumpTo}
-                    returnTargets={ownsDrafts}
+                    returnTargets={indexed}
                   />
                 )}
                 <div
@@ -1609,7 +1636,7 @@ function SubjectFactsLive({
                     read={current}
                     locale={locale}
                     busy={busy}
-                    onJump={ownsDrafts && !staleDraft ? openResult : undefined}
+                    onJump={indexed && !staleDraft ? openResult : undefined}
                   />
                 </div>
                 {(showSubmission || success > 0 || busy) && (
@@ -1663,7 +1690,7 @@ function SubjectFactsLive({
                 )}
               </div>
             </fieldset>
-          </form>
+          </FactWorkspaceBody>
           {reuse && (
             <ReferenceReusePanel
               source={reuse.source}
