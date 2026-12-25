@@ -15647,6 +15647,7 @@
   "subject_purchase_channels": "Dónde comprar",
   "subject_purchase_cursor_error": "No puedes continuar desde esta página. Empieza de nuevo desde la primera página.",
   "subject_purchase_denied": "No puedes ver estas ofertas con tu acceso actual.",
+  "subject_purchase_empty": "No hay ofertas en REZICS en este momento.",
   "subject_purchase_heading": "Ofertas de esta ficha",
   "subject_purchase_native": "Comprar en REZICS",
   "subject_purchase_next": "Ofertas siguientes",

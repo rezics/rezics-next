@@ -132,6 +132,7 @@ export function SubjectOffersView({
   channels = [],
   canBuy = true,
   compact = false,
+  checked = false,
   busy = false,
   onNext,
   onRestart,
@@ -145,6 +146,7 @@ export function SubjectOffersView({
   channels?: SubjectPurchaseContext['channels'];
   canBuy?: boolean;
   compact?: boolean;
+  checked?: boolean;
   busy?: boolean;
   onNext?: (cursor: string) => void;
   onRestart?: () => void;
@@ -239,26 +241,38 @@ export function SubjectOffersView({
       </div>
     );
   }
-  // The embedded directory is optional. Preserve external channels without inserting a temporary row.
-  if ((compact && page.kind === 'pending') || (!state && !controls)) return buy;
+  // Only an explicit retry needs an empty receipt. A failed read is not a purchase destination.
+  if (compact && page.kind === 'pending') return buy;
+  if (compact && page.kind === 'unavailable') {
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        {buy}
+        <div
+          data-slot="subject-offers-recovery"
+          className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
+        >
+          <span role="alert">{m.subject_purchase_unavailable({}, { locale: language })}</span>
+          {controls}
+        </div>
+      </div>
+    );
+  }
+  if (!state && !controls) {
+    if (!checked || page.kind !== 'ready' || page.next) return buy;
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        {buy}
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.subject_purchase_empty({}, { locale: language })}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {buy}
-      {compact && page.kind === 'unavailable' ? (
-        <div data-slot="subject-offers-recovery" className="text-center text-sm text-muted-foreground">
-          <NativeDisclosure label={m.subject_purchase_channels({}, { locale: language })}>
-            <div className="min-w-0 space-y-2 text-start">
-              {state}
-              {controls}
-            </div>
-          </NativeDisclosure>
-        </div>
-      ) : (
-        <>
-          {state}
-          {controls}
-        </>
-      )}
+      {state}
+      {controls}
     </div>
   );
 }
@@ -273,7 +287,7 @@ function PreparedSubjectOffersRegion({
   credentialMode: SubjectOffersInput['credentialMode'];
 }) {
   const [{ cursor, previous }, setPage] = useState({ cursor: '', previous: '' });
-  const [retrying, setRetrying] = useState(false);
+  const [retryState, setRetryState] = useState<'idle' | 'checking' | 'checked'>('idle');
   const client = useQueryClient();
   const options = useMemo(
     () =>
@@ -292,7 +306,7 @@ function PreparedSubjectOffersRegion({
   const query = useQuery({ ...options, placeholderData: keepPreviousData });
   const displayedCursor = query.isPlaceholderData ? previous : cursor;
   const busy = query.fetchStatus !== 'idle';
-  useLoadingFeedback(busy && (query.isPlaceholderData || retrying));
+  useLoadingFeedback(busy && (query.isPlaceholderData || retryState === 'checking'));
   // Success and removal events retire a received page even when React batches A/B/A.
   // Counting events also covers equal structural sharing and removal/recreation with a reset data count.
   const pageBoundary = useMemo(() => {
@@ -331,8 +345,8 @@ function PreparedSubjectOffersRegion({
   );
   function retry() {
     if (busy || !viewer.current?.()) return;
-    setRetrying(true);
-    void query.refetch({ cancelRefetch: false }).finally(() => setRetrying(false));
+    setRetryState('checking');
+    void query.refetch({ cancelRefetch: false }).finally(() => setRetryState(cursor ? 'idle' : 'checked'));
   }
   return (
     <SubjectOffersView
@@ -347,6 +361,7 @@ function PreparedSubjectOffersRegion({
       channels={context.channels}
       canBuy={credentialMode === 'anonymous' || Boolean(viewer.sessionKey)}
       compact
+      checked={retryState === 'checked' && !busy && !displayedCursor}
       busy={busy}
       pageVersion={pageVersion}
       current={pageCurrent}

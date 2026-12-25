@@ -573,7 +573,10 @@ export const FailedListings: Story = {
   async play({ canvasElement }) {
     const page = within(canvasElement);
     await expect(await page.findByText(m.subject_purchase_unavailable())).toBeVisible();
-    await expect(page.getByRole('button', { name: m.subject_purchase_retry() })).toBeEnabled();
+    await expect(page.queryByText(m.subject_purchase_channels())).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.subject_purchase_retry() }));
+    await expect(await page.findByText(m.subject_purchase_empty())).toBeVisible();
+    await expect(page.queryByText(m.subject_purchase_unavailable())).toBeNull();
   },
 };
 export const EpisodesUnavailable = {

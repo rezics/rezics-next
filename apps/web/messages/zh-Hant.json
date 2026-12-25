@@ -15647,6 +15647,7 @@
   "subject_purchase_channels": "選擇購買管道",
   "subject_purchase_cursor_error": "您無法從這一頁繼續。請從第一頁重新開始。",
   "subject_purchase_denied": "以您目前的存取權限，無法查看這些報價。",
+  "subject_purchase_empty": "REZICS 目前沒有可購買的項目。",
   "subject_purchase_heading": "此主題的報價",
   "subject_purchase_native": "在 REZICS 購買",
   "subject_purchase_next": "下一頁報價",

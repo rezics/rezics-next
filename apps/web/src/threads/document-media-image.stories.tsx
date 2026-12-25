@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyPostPhotos } from '../stories/community/post-photo-fixtures';
 import { PostImageSources } from './document-image-credit';
 import { NativeDocumentImage } from './document-media-image';
@@ -52,18 +52,18 @@ export const AvailableCredit: Story = {
     await expect(gallery).not.toHaveTextContent(image.credit.rightsHolder);
     await userEvent.click(within(gallery).getByRole('link', { name: alt }));
     const post = within(canvas.getByRole('article'));
-    const sources = post.getByRole('region', { name: 'Sources' });
+    const sources = post.getByRole('list', { name: 'Image credit' });
     await expect(within(sources).getAllByRole('link')[0]).toHaveAttribute('href', image.credit.via.url);
     const second = photos[1]!;
     await post.findByRole('button', { name: `Inspect image — ${alt}` });
     const inspect = await post.findByRole('button', { name: `Inspect image — ${second.alt}` });
     await userEvent.click(within(inspect).getByRole('img', { name: second.alt }));
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
-    await expect(within(dialog).getByRole('img', { name: second.alt })).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByRole('img', { name: second.alt })).toBeVisible());
     await expect(dialog).toHaveTextContent(second.image.credit.rightsHolder);
     await expect(dialog).not.toHaveTextContent(image.credit.rightsHolder);
     await userEvent.keyboard('{ArrowLeft}');
-    await expect(await within(dialog).findByRole('img', { name: alt })).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByRole('img', { name: alt })).toBeVisible());
     await expect(dialog).toHaveTextContent(image.credit.rightsHolder);
     await expect(dialog).not.toHaveTextContent(second.image.credit.rightsHolder);
     await userEvent.keyboard('{Escape}');
