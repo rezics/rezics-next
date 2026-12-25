@@ -9,6 +9,7 @@ import recording from '../src/kernel/recorded/definitions-release.json';
 import {
   applicableRefinementProperties,
   compileRefinement,
+  conditionFacets,
   refinementHref,
   refinementProperties,
 } from '../src/search/refinement/model';
@@ -22,6 +23,20 @@ const release = recording.release;
 const book = 'schema:Book';
 const author = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const as_of = '2026-10-31T00:00:00Z';
+
+test('reopened type and author conditions have separate controls only when removing either is independent', () => {
+  const type = { type: { in: [book] } };
+  const field = { property: 'schema:author', in: [author] };
+  const selected = { statement: field };
+  expect(conditionFacets({ and: [type, selected] })).toEqual([
+    { property: 'type', value: book, clause: type },
+    { property: field.property, value: author, clause: selected },
+  ]);
+  expect(conditionFacets({ or: [type, selected] })).toEqual([]);
+  expect(conditionFacets({ and: [type, { not: selected }] })).toEqual([]);
+  expect(conditionFacets({ statement: { ...field, inverse: true } })).toEqual([]);
+  expect(conditionFacets({ statement: { ...field, qualifiers: [field] } })).toEqual([]);
+});
 
 test('the released property picker includes structural bases, code fields and independent range controls', () => {
   const roster = refinementProperties(release, book);
