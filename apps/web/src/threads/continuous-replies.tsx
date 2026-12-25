@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { replaceReadingLocator } from '../shell/reading-history';
+import { isThreadPageCursorError } from './thread-page-errors';
 import { readThreadPage } from './reads';
 import { threadPageViewerMatches } from './thread-page-advice';
 import type { ThreadReadingPage } from './thread-reading';
@@ -14,7 +15,9 @@ type Stream = {
   owner: object;
   pages: ThreadReadingPage[];
   earlier: (string | null)[];
-  state: 'ready' | 'pending' | 'failed' | 'sparse';
+  // A sparse read can advance the cursor without contributing a window.
+  skipped?: string | null;
+  state: 'ready' | 'pending' | 'failed' | 'earlier-failed' | 'expired';
 };
 function start(owner: object): Stream {
   return { owner, pages: [], earlier: [], state: 'ready' };
@@ -39,7 +42,7 @@ function collect(first: ThreadReadingPage, pages: ThreadReadingPage[], dropped: 
   const authors = pages.length
     ? Object.assign({}, first.authors, ...pages.map((page) => page.authors)) as ThreadReadingPage['authors']
     : first.authors;
-  return { sources, posts, authors, boundaries, tail };
+  return { sources, posts, authors, boundaries };
 }
 
 function sameDiscussion(base: ThreadReadingPage, next: ThreadReadingPage, cursor: string | null) {
@@ -74,8 +77,8 @@ export function useContinuousReplies({
   const [saved, setStream] = useState(() => start(owner));
   const stream = saved.owner === owner ? saved : start(owner);
   if (saved.owner !== owner) setStream(stream);
-  const { pages, earlier, state } = stream;
-  const { sources, posts, authors, boundaries, tail } = useMemo(
+  const { pages, earlier, state, skipped } = stream;
+  const { sources, posts, authors, boundaries } = useMemo(
     () => collect(page, pages, !!earlier.length), [page, pages, earlier],
   );
   const edge = useRef<HTMLButtonElement>(null);
@@ -94,13 +97,15 @@ export function useContinuousReplies({
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'nearest' });
     }
-  }, [pages]);
+  }, [pages, list]);
 
   const oldest = earlier.length ? pages[0]! : page;
   const retiringKeys = pages.length + (earlier.length ? 0 : 1) >= retainedWindows
     ? oldest.posts.posts.filter((post) => post.id !== page.thread.firstPost.id).map((post) => post.id)
     : undefined;
-  const next = posts.next && posts.next !== tail.composed?.query.cursor ? posts.next : null;
+  const candidate = skipped === undefined ? posts.next : skipped;
+  const next = candidate && candidate !== page.composed?.query.cursor &&
+    !pages.some((part) => part.composed?.query.cursor === candidate) ? candidate : null;
   const previous = earlier.at(-1);
   const pending = state === 'pending';
   const failed = state === 'failed';
@@ -126,11 +131,16 @@ export function useContinuousReplies({
         await onChanged();
         return;
       }
+      const added = result.posts.posts.filter((post) => post.id !== page.thread.firstPost.id && !sources.has(post.id));
+      if (!added.length && !prepend) {
+        const after = result.posts.next;
+        setStream((value) => ({ ...value, skipped: after === cursor ? null : after ?? null, state: 'ready' }));
+        return;
+      }
       if (guard && !guard()) {
         setStream((value) => ({ ...value, state: 'ready' }));
         return;
       }
-      const added = result.posts.posts.filter((post) => post.id !== page.thread.firstPost.id && !sources.has(post.id));
       if (!guard) focus.current = added.find((post) => post.availability === 'available')?.id;
       setStream((value) => {
         if (value.owner !== owner) return value;
@@ -141,17 +151,19 @@ export function useContinuousReplies({
             pages: restored.length ? [result, ...value.pages.slice(0, -1)] : value.pages.slice(0, -1),
           };
         }
-        const discard = retiringKeys && added.length > 0;
+        const discard = !!retiringKeys;
         const keep = discard && value.earlier.length ? value.pages.slice(1) : value.pages;
         return {
           owner,
           earlier: discard ? [...value.earlier.slice(-7), oldest.composed?.query.cursor ?? null] : value.earlier,
           pages: [...keep, result],
-          state: added.length === 0 ? 'sparse' : 'ready',
+          state: 'ready',
         };
       });
-    } catch {
-      if (owns()) setStream((value) => ({ ...value, state: 'failed' }));
+    } catch (error) {
+      if (owns()) setStream((value) => ({ ...value,
+        state: isThreadPageCursorError(error) ? 'expired' : prepend ? 'earlier-failed' : 'failed',
+      }));
     } finally {
       if (active.current === request) active.current = null;
     }
@@ -159,7 +171,7 @@ export function useContinuousReplies({
 
   useContinuousList({
     region: list, edge, next, rowAttribute: 'data-reply-id', retiringKeys,
-    enabled: enabled && !failed && state !== 'sparse',
+    enabled: enabled && skipped === undefined && (state === 'ready' || pending),
     onNext: (cursor, guard) => void extend(cursor, guard),
   });
 
@@ -190,22 +202,24 @@ export function useContinuousReplies({
     return true;
   }
 
-  const show = failed || stalled || state === 'sparse' || !posts.posts.some((post) => post.id !== page.thread.firstPost.id);
+  const show = failed || stalled || skipped !== undefined || !posts.posts.some((post) => post.id !== page.thread.firstPost.id);
   return {
     posts, authors, sources, boundaries, update, oldest,
-    before: previous !== undefined ? (
+    before: state !== 'expired' && previous !== undefined ? (
       <Button type="button" size="sm" variant="ghost" disabled={pending}
-        onClick={() => void extend(previous, undefined, true)}>{m.thread_replies_earlier()}</Button>
-    ) : page.composed?.query.cursor ? (
+        onClick={() => void extend(previous, undefined, true)}>{state === 'earlier-failed' ? m.thread_write_retry() : m.thread_replies_earlier()}</Button>
+    ) : page.composed?.query.cursor && state !== 'expired' ? (
       <a href={restart} className="ui-touch-target inline-flex items-center text-sm text-muted-foreground hover:underline">
         {m.thread_reading_position_restart()}
       </a>
     ) : null,
-    edge: next && enabled ? (
+    edge: state === 'expired' ? (
+      <a href={restart} className="ui-control text-sm underline">{m.thread_reading_position_restart()}</a>
+    ) : next && enabled ? (
       <div className="relative flex min-h-2 justify-center" aria-busy={pending}>
         <button ref={edge} type="button" aria-disabled={pending}
           className={show || pending ? 'ui-control text-sm text-muted-foreground hover:underline' : 'sr-only focus:not-sr-only focus:ui-control'}
-          onClick={() => void extend(next)}>
+          onClick={() => { if (!pending) void extend(next); }}>
           {pending ? m.thread_replies_loading() : failed ? m.thread_write_retry() : m.thread_replies_more()}
         </button>
       </div>

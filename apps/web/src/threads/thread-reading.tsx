@@ -1295,12 +1295,12 @@ export function ThreadReading({
                   );
                 }}
               />
-            {!posts.posts.length ? (
+            {!posts.posts.length && !posts.next ? (
               <p role="status" className="py-4 text-muted-foreground">
-                {posts.next ? m.thread_reading_empty_page() : m.thread_posts_empty()}
+                {m.thread_posts_empty()}
               </p>
             ) : null}
-            {pageCurrent && openingOnly && !emptyDiscussion ? (
+            {pageCurrent && openingOnly && !posts.next && !emptyDiscussion ? (
               <p role="status" className="py-4 text-sm text-muted-foreground">
                 {m.rw_discussion_no_replies()}
               </p>
