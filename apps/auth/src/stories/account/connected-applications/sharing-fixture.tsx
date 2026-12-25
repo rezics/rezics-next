@@ -1,8 +1,7 @@
-import { useMemo } from 'react';
 import type { SharingGrant, SharingTransport } from '../../../sharing-request';
 import { SecurityPage } from '../../../routes/security';
 import type { InventorySource } from '../../../security-inventory-view';
-import type { InventoryPage } from '../../../security-inventory';
+import type { InventoryPage, GrantedConsent } from '../../../security-inventory';
 import { initial } from '../security/fixtures';
 import { AuthStory, storyAccount } from '../../support/auth-story';
 
@@ -10,7 +9,7 @@ export type SharingScenario = 'readback' | 'grants' | 'empty' | 'stale' | 'sameN
 
 const bookClubs = ['app-322d80a7-e56a-4090-a028-f9376eb1983f', 'app-b927cca5-d169-4d8d-b421-e797e6d44c1c'] as const;
 
-export function exampleTransport(scenario: SharingScenario): SharingTransport {
+export function sharingFixture(scenario: SharingScenario) {
   const expires_at = new Date(Date.now() + 300_000).toISOString();
   const account_id = storyAccount;
   let grants: SharingGrant[] =
@@ -44,7 +43,8 @@ export function exampleTransport(scenario: SharingScenario): SharingTransport {
     }));
   }
   let failRead = false;
-  return async (request) => {
+  const transport: SharingTransport = async (request) => {
+    grants = grants.filter((grant) => Date.parse(grant.expires_at) > Date.now());
     if (failRead && request.action !== 'revoke') {
       failRead = false;
       return { ok: false, status: 503, body: null, retryAfter: null };
@@ -67,39 +67,39 @@ export function exampleTransport(scenario: SharingScenario): SharingTransport {
     });
     return { ok: true, body: { account_id, client_id, revision, claims: retain } };
   };
+  const rows: GrantedConsent[] = bookClubs.map((client_id) => ({
+    client_id,
+    display_name: grants.find((grant) => grant.client_id === client_id)?.name ?? 'Book club',
+    granted: ['openid'],
+    status: 'current',
+    reducible: true,
+    pending_reduction: false,
+  }));
+  const source: InventorySource = async (view) =>
+    ({
+      kind: 'ready',
+      next: null,
+      rows: view === 'clients' ? [] : structuredClone(rows),
+    }) as InventoryPage<typeof view>;
+  return {
+    transport,
+    source,
+    rows,
+    update(client: string, retained: string[]) {
+      const row = rows.find((item) => item.client_id === client);
+      if (row && !retained.length) {
+        grants = grants.filter((grant) => grant.client_id !== client);
+        row.status = 'inactive';
+        row.granted = [];
+        row.reducible = false;
+      }
+    },
+  };
 }
-
-export function ConnectedExample({ sharing }: { sharing: SharingTransport }) {
-  const preview = useMemo(() => {
-    const rows = bookClubs.map((client_id) => ({
-      client_id,
-      display_name: 'Book club',
-      granted: ['openid'],
-      status: 'current',
-      reducible: true,
-      pending_reduction: false,
-    }));
-    const source: InventorySource = async (view) =>
-      ({
-        kind: 'ready',
-        next: null,
-        rows: view === 'clients' ? [] : rows,
-      }) as InventoryPage<typeof view>;
-    return {
-      source,
-      rows,
-      update(client: string, retained: string[]) {
-        const row = rows.find((item) => item.client_id === client);
-        if (row && !retained.length) {
-          row.status = 'inactive';
-          row.granted = [];
-          row.reducible = false;
-        }
-      },
-    };
-  }, []);
+export type SharingFixture = ReturnType<typeof sharingFixture>;
+export function ConnectedExample({ sharing: preview }: { sharing: SharingFixture }) {
   return (
-    <AuthStory grants={preview.rows} onConsent={preview.update} sharing={sharing}>
+    <AuthStory grants={preview.rows} onConsent={preview.update} sharing={preview.transport}>
       <SecurityPage
         initial={initial}
         inventorySource={preview.source}

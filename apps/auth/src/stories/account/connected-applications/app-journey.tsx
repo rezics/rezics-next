@@ -1,18 +1,25 @@
-import { Listings, Publish } from './app-catalogue';
-import type { DirectoryApp } from '@rezics/auth-contract';
+import { Listings, DeveloperSource } from './app-catalogue';
+import { developerOrganizationTarget, isDeveloperOrganizationId } from '@rezics/auth-contract';
 import type { Decorator } from '@storybook/react-vite';
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { developerOrganizationSelection } from '../../../developer-apps';
 import { AuthShell } from '../../../frame';
 import { AccountHome } from '../../../account-home-view';
 import { Sharing } from '../../../sharing-view';
-import type { SharingTransport } from '../../../sharing-request';
 import { SecurityPage } from '../../../security-page';
 import { AuthStory, emptyInventory, storyAccount } from '../../support/auth-story';
 import { initial } from '../security/fixtures';
-import { DeveloperExample } from './developer-console-fixture';
+import {
+  createCatalogue,
+  teamPath,
+  teamScenario,
+  DeveloperExample,
+  PersonalData,
+  type Scenario,
+} from './developer-console-fixture';
 import { DirectoryExample } from './app-directory-fixture';
-import { ConnectedExample, exampleTransport } from './sharing-fixture';
+import { ConnectedExample, sharingFixture, type SharingFixture } from './sharing-fixture';
 
 function transferSecurity(accountId: string) {
   const page = initial.page!;
@@ -27,22 +34,43 @@ function transferSecurity(accountId: string) {
   );
 }
 
-function destination(path: string, accountId: string, sharing: SharingTransport) {
+function destination(path: string, accountId: string, sharing: SharingFixture, signedOut: boolean) {
   if (accountId !== storyAccount) return path === '/security' ? transferSecurity(accountId) : null;
+  if (signedOut && path === '/security')
+    return (
+      <AuthStory>
+        <SecurityPage
+          initial={{ kind: 'signed-out' }}
+          inventorySource={emptyInventory}
+          identitySource={async () => ({ kind: 'signed-out' })}
+        />
+      </AuthStory>
+    );
   if (path === '/')
     return (
       <AuthShell>
         <AccountHome
-          source={async () => ({ kind: 'ready', accountId, email: 'reader@example.test', unreviewed: false })}
+          source={async () =>
+            signedOut
+              ? { kind: 'signed-out' }
+              : { kind: 'ready', accountId, email: 'reader@example.test', unreviewed: false }
+          }
         />
       </AuthShell>
     );
-  if (path === '/developers') return <DeveloperExample scenario="ready" />;
+  if (path === '/data') return <PersonalData connections={sharing.rows} />;
+  if (path === '/developers' || path.startsWith('/developers?'))
+    return (
+      <DeveloperExample
+        scenario="ready"
+        organizationId={developerOrganizationSelection(path.slice('/developers'.length))}
+      />
+    );
   if (path === '/security') return <ConnectedExample sharing={sharing} />;
   if (path === '/sharing')
     return (
       <AuthShell>
-        <Sharing transport={sharing} />
+        <Sharing transport={sharing.transport} />
       </AuthShell>
     );
   if (path === '/apps' || path.startsWith('/apps?app_id='))
@@ -50,7 +78,7 @@ function destination(path: string, accountId: string, sharing: SharingTransport)
   return null;
 }
 
-type Visit = { path: string; node: HTMLDivElement; content: ReactNode; origin?: HTMLAnchorElement };
+type Visit = { path: string; node: HTMLDivElement; content: ReactNode; origin?: HTMLElement };
 
 // Each fixture owns its mock transports. Keep the departed page mounted outside the document
 // so returning restores its cursor and draft without duplicate headings or a second read.
@@ -59,14 +87,18 @@ export function AppJourney({
   children,
   accountId = storyAccount,
   sharing,
+  scenario = 'ready',
 }: {
   start: string;
   children: ReactNode;
   accountId?: string;
-  sharing?: SharingTransport;
+  sharing?: SharingFixture;
+  scenario?: Scenario;
 }) {
-  const [published, publish] = useState<DirectoryApp[]>([]);
-  const transport = useMemo(() => sharing ?? exampleTransport('connected'), [sharing]);
+  const [revision, setRevision] = useState(0);
+  const catalogue = useMemo(() => createCatalogue(scenario, () => setRevision((n) => n + 1)), [scenario]);
+  const published = useMemo(() => catalogue.listings(), [catalogue, revision]);
+  const connections = useMemo(() => sharing ?? sharingFixture('connected'), [sharing]);
   const mount = useRef<HTMLDivElement>(null);
   const [root] = useState(() => document.createElement('div'));
   const [visits, setVisits] = useState<Visit[]>([]);
@@ -74,7 +106,7 @@ export function AppJourney({
   const current = visits.at(-1);
   const entries = useRef<Visit[][]>([[]]);
   const position = useRef(0);
-  const focus = useRef<HTMLAnchorElement | string | null>(null);
+  const focus = useRef<HTMLElement | string | null>(null);
   useLayoutEffect(() => {
     function back(event: PopStateEvent) {
       const next = event.state?.[key] ?? 0;
@@ -96,8 +128,13 @@ export function AppJourney({
     if (target === null) return;
     focus.current = null;
     const frame = requestAnimationFrame(() => {
-      const element = typeof target === 'string' ? document.getElementById(target) || node.querySelector('h1') : target;
-      if (element) {
+      const element =
+        typeof target === 'string'
+          ? document.getElementById(target) || node.querySelector('h1')
+          : target.isConnected
+            ? target
+            : node.querySelector('h1');
+      if (element && element.isConnected) {
         if (element.tabIndex < 0) element.tabIndex = -1;
         element.focus({ preventScroll: true });
         (element.closest('#connections') ?? element).scrollIntoView({
@@ -124,9 +161,12 @@ export function AppJourney({
       event.shiftKey
     )
       return;
+    navigate(href, link, event);
+  }
+  function navigate(href: string, link: HTMLElement, event: { preventDefault: () => void }) {
     const [path, hash = ''] = href.split('#');
     if (!path) return;
-    const content = destination(path, accountId, transport);
+    const content = destination(path, accountId, connections, scenario === 'signedOut');
     if (!content) return;
     event.preventDefault();
     const index = visits.findIndex((v) => v.path === path);
@@ -145,25 +185,42 @@ export function AppJourney({
     window.history.pushState({ ...window.history.state, [key]: position.current }, '');
   }
   return (
-    <Publish value={publish}>
+    <DeveloperSource value={catalogue.request}>
       <Listings value={published}>
-        <div onClick={follow}>
+        <div
+          onClick={follow}
+          onSubmit={(event) => {
+            const form = event.target;
+            if (
+              event.defaultPrevented ||
+              !(form instanceof HTMLFormElement) ||
+              form.getAttribute('action') !== '/developers'
+            )
+              return;
+            const id = new FormData(form).get('organization_id');
+            if (isDeveloperOrganizationId(id))
+              navigate(developerOrganizationTarget(id), form.querySelector('input') ?? form, event);
+          }}
+        >
           <div ref={mount} />
-          {createPortal(children, root)}
-          {visits.map((v) => createPortal(v.content, v.node, v.path))}
+          {/* A disconnect invalidates optional grants. Re-enter sharing through a fresh read. */}
+          {start !== '/sharing' || !current ? createPortal(children, root) : null}
+          {visits.map((v) => (v.path === '/sharing' && v !== current ? null : createPortal(v.content, v.node, v.path)))}
         </div>
       </Listings>
-    </Publish>
+    </DeveloperSource>
   );
 }
 
 export function appDecorator(path: string, accountId = storyAccount): Decorator {
-  return (Story, { args, id }) =>
-    args.scenario === 'signedOut' ? (
+  return (Story, { args, id }) => (
+    <AppJourney
+      key={id}
+      scenario={path === '/developers' ? args.scenario : 'ready'}
+      start={path === '/developers' && teamScenario(args.scenario) ? teamPath : path + (args.query ?? '')}
+      accountId={accountId}
+    >
       <Story />
-    ) : (
-      <AppJourney key={id} start={path + (args.query ?? '')} accountId={accountId}>
-        <Story />
-      </AppJourney>
-    );
+    </AppJourney>
+  );
 }

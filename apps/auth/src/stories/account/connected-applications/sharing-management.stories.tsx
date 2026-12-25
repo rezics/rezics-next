@@ -2,16 +2,16 @@ import { useMemo } from 'react';
 import { Sharing } from '../../../sharing-view';
 import { AuthShell } from '../../../frame';
 import { AppJourney } from './app-journey';
-import { ConnectedExample, exampleTransport, type SharingScenario } from './sharing-fixture';
+import { ConnectedExample, sharingFixture, type SharingScenario } from './sharing-fixture';
 function Example({ scenario }: { scenario: SharingScenario }) {
-  const sharing = useMemo(() => exampleTransport(scenario), [scenario]);
+  const sharing = useMemo(() => sharingFixture(scenario), [scenario]);
   return (
     <AppJourney key={scenario} start={scenario === 'connected' ? '/security' : '/sharing'} sharing={sharing}>
       {scenario === 'connected' ? (
         <ConnectedExample sharing={sharing} />
       ) : (
         <AuthShell>
-          <Sharing transport={sharing} />
+          <Sharing transport={sharing.transport} />
         </AuthShell>
       )}
     </AppJourney>
