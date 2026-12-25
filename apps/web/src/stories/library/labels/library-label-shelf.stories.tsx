@@ -188,7 +188,7 @@ export const SparseContinued: Story = {
 };
 
 export const ReadMeaningfulMembers: Story = {
-  name: 'Member reading keeps status and progress independent',
+  name: 'Check progress and return to the work',
   render: () => <LabelShelfStory count={3} scenario="classic" />,
   play: async (context) => {
     await shelfReady(context, 3, 'Reading list');
@@ -204,7 +204,7 @@ export const ReadMeaningfulMembers: Story = {
     const details = await openResourceDetails(reading, m.library_labels_reading_details());
     await expect(details.getByText(m.library_progress_unit())).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    const link = within(reading).getByRole('link', { name: m.library_received_reading_open_work() });
+    const link = within(reading).getByRole('link', { name: 'Dream of the Red Chamber' });
     const href = link.getAttribute('href')!;
     await expect(href).not.toContain('label=');
     await expect(href).not.toContain('cursor=');

@@ -2,7 +2,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { installProfileAccessFixture } from './profile-access-fixture';
 
-// The default overview recording for @mira belongs to a different account than these credits.
+// Keep this credit scenario on the isolated, activity-free visitor profile.
 export const prepareCredit = () => installProfileAccessFixture('visitor');
 
 export async function visitCredit(canvasElement: HTMLElement) {

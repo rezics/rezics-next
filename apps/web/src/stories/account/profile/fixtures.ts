@@ -16,9 +16,6 @@ export function profilePage(
   } = {},
 ): SubjectPageData {
   const source = structuredClone(options.verified ? recording : readerRecording);
-  // These recordings contain the account's reviews but no Subject discussion response.
-  // Planning an extra ThreadList would mislabel the recorded Lists read and exceed the page budget.
-  source.document.content = source.document.content.filter((node) => node.type !== 'ThreadList');
   const page = { ...source, account: { id: source.account, handle: source.handle } } as unknown as SubjectPageData;
   for (const result of Object.values(page.reads)) {
     if (!isRecord(result.body)) continue;
@@ -62,6 +59,8 @@ export function profilePage(
     const recorded = planReads(platformRegistry, document, { subject: page.subject, account });
     const current = planReads(platformRegistry, document, { subject: null, account });
     page.subject = null;
+    // Both captured Details templates only contain Subject facts and sources.
+    if (page.views) page.views = page.views.filter((view) => view !== 'details');
     page.reads = Object.fromEntries(
       Object.entries(current.nodes).flatMap(([id, key]) => {
         const source = page.reads[recorded.nodes[id] ?? ''];

@@ -676,7 +676,10 @@ export function HeaderSearchView({
                     )}
                   >
                     {!modal && (!list || (listHint && !expanded)) && (
-                      <Search aria-hidden="true" className="size-4 shrink-0" />
+                      <Search
+                        aria-hidden="true"
+                        className={cn('size-4 shrink-0', list?.compactPlaceholder && query && 'max-sm:hidden')}
+                      />
                     )}
                     {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
                     {listName && (
@@ -740,7 +743,7 @@ export function HeaderSearchView({
                   placeholder={
                     list
                       ? listHint
-                        ? m.search_placeholder({}, messageOptions)
+                        ? (list.compactPlaceholder ?? m.search_placeholder({}, messageOptions))
                         : list.subjects && !expanded
                           ? m.search_submit({}, messageOptions)
                           : (list.placeholder ?? m.search_submit({}, messageOptions))

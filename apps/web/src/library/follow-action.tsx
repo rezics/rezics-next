@@ -20,6 +20,7 @@ type Props = {
   locale?: Locale | undefined;
   context?: string | undefined;
   panelTarget?: string | undefined;
+  chooseAudience?: boolean | undefined;
   label: string;
   creating: boolean;
   following: boolean;
@@ -45,6 +46,7 @@ export function FollowAction({
   locale = getLocale(),
   context,
   panelTarget = context,
+  chooseAudience = false,
   label,
   creating,
   following,
@@ -107,7 +109,10 @@ export function FollowAction({
   const directLabel = showAudience ? `${label} · ${labels[audience]}` : label;
   // A named destination can manage its own edge. Delete-only recovery and sealed retries stay direct.
   const manage = editing && !!panelTarget && !renderMenu;
-  const actionName = manage ? m.library_following({}, options) : directLabel;
+  const choose = chooseAudience && creating && canChoose;
+  const opensDialog = manage || manageOnly || choose;
+  const actionName = manage ? m.library_following({}, options) : choose ? label : directLabel;
+  const description = opensDialog ? title : creating ? help[audience] : undefined;
   const direct = (
     <Button
       onPointerDownCapture={hold}
@@ -117,19 +122,19 @@ export function FollowAction({
       type="button"
       variant="outline"
       className="ui-control relative z-10 max-w-full min-w-0 shrink whitespace-normal wrap-anywhere"
-      aria-haspopup={manage || manageOnly ? 'dialog' : undefined}
-      title={creating ? help[audience] : manage ? title : undefined}
-      aria-description={creating ? help[audience] : manage ? title : undefined}
+      aria-haspopup={opensDialog ? 'dialog' : undefined}
+      title={description}
+      aria-description={description}
       aria-keyshortcuts={canChoose ? 'Shift+F10' : undefined}
       aria-busy={pending}
       disabled={disabled}
       focusableWhenDisabled={pending}
-      onClick={(event) => (manage || manageOnly ? open(event.currentTarget) : commit(audience))}
+      onClick={(event) => (opensDialog ? open(event.currentTarget) : commit(audience))}
     >
       {retry && <RotateCwIcon aria-hidden />}
       {manage && <CheckIcon aria-hidden />}
       {actionName}
-      {creating && !showAudience && panelTarget && (
+      {creating && !choose && !showAudience && panelTarget && (
         <span className="font-normal text-muted-foreground">· {labels[audience]}</span>
       )}
       {context && <span className="sr-only">— {context}</span>}

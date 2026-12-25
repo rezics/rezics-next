@@ -424,9 +424,11 @@ export function SubjectFrame({
         >
           {isSeriesReturn(returnTo)
             ? m.literary_series_return({}, { locale: locale as never })
-            : zoneVisitReturn(returnTo, locale)
-              ? m.zone_return({}, { locale: locale as never })
-              : m.recording_reader_return({}, { locale: locale as never })}
+            : frame.type === 'schema:Person' && returnTo.endsWith('#literary-reader')
+              ? m.literary_visit_return({}, { locale: locale as never })
+              : zoneVisitReturn(returnTo, locale)
+                ? m.zone_return({}, { locale: locale as never })
+                : m.recording_reader_return({}, { locale: locale as never })}
         </a>
       ) : null}
     </div>

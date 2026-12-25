@@ -7,6 +7,7 @@ import {
   planReads,
   platformRegistry,
   readCost,
+  resolveAccountView,
   resolveView,
   templateViews,
   type PresentationProfile,
@@ -32,6 +33,32 @@ test('the agent templates define the account views beside the graph views, in th
     .overview!.content.map((node) => node.props.id)
     .filter((id) => id === 'account-posts' || id === 'account-reviews' || id === 'account-collections');
   expect(accountSections).toEqual(['account-posts', 'account-reviews', 'account-collections']);
+});
+
+test('only the resolved Details content determines whether an unlinked account has a destination', () => {
+  const unlinked = { account, subject: null };
+  for (const type of [...agents, 'schema:SoftwareApplication']) {
+    const target = { type };
+    expect(resolveAccountView(profile, target, 'overview', unlinked)!.views).not.toContain('details');
+    expect(resolveAccountView(profile, target, 'details', unlinked)).toBeNull();
+    expect(resolveAccountView(profile, target, 'details', { account, subject })!.views).toContain('details');
+  }
+
+  const target = { type: 'schema:Person' };
+  const custom = structuredClone(profile);
+  const document = resolveView(custom, target, 'details')!.document;
+  const children = document.content;
+  document.content = [{ type: 'Stack', props: { id: 'group', gap: 'sm', children } }];
+  expect(resolveAccountView(custom, target, 'details', unlinked)).toBeNull();
+  for (const node of [
+    { type: 'Text', props: { id: 'about', text: { en: 'Translation notes' } } },
+    { type: 'AccountIdentity', props: { id: 'identity' } },
+  ]) {
+    children.push(node);
+    expect(resolveAccountView(custom, target, 'overview', unlinked)!.views).toContain('details');
+    expect(resolveAccountView(custom, target, 'details', unlinked)?.resolved.document).toEqual(document);
+    children.pop();
+  }
 });
 
 test('each account view is one bounded page of its list, and the overview previews a few of each', () => {

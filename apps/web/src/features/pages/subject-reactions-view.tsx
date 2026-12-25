@@ -11,6 +11,7 @@ import { ResourceMoreActions, type ReportEntry } from '../../report/content-acti
 import type { VerificationConfig } from '../../report/turnstile';
 import { ThreadReactions } from '../../threads/thread-reactions';
 import type { SubjectReactions } from './subject-reactions';
+import type { FollowActionPresentation } from '../../library/follow-control';
 import { FollowTargetControl } from '../../library/follow-target-control';
 
 const actionRowClass =
@@ -55,40 +56,45 @@ export function SubjectMoreActions({
   };
   if (placement === 'row') return <ResourceMoreActions {...resource} />;
 
-  const menu = (openShare?: () => void) => (
-    <FollowTargetControl
-      targetId={id}
-      {...(bookActions?.title ? { panelTarget: bookActions.title } : {})}
-      renderAction={({ entry, following, visibility, openOptions }) => {
-        const entries: MenuEntry[] = [...extraEntries];
-        if (showFollow && (entry?.type === 'item' || entry?.type === 'link')) {
-          const showOptions = () => openOptions?.(opener.current ?? undefined);
-          entries.push({
-            ...entry,
-            icon: following ? <UserMinusIcon /> : <UserPlusIcon />,
-          });
-          if (visibility?.type === 'item') entries.push({ ...visibility, icon: <EyeIcon />, onSelect: showOptions });
-        }
-        if (openShare)
-          entries.push({ type: 'item', label: m.book_share_open(), icon: <Share2Icon />, onSelect: openShare });
-        if (bookActions?.footprintHref)
-          entries.push({
-            type: 'link',
-            label: m.footprint_add(),
-            icon: <FootprintsIcon />,
-            href: bookActions.footprintHref,
-          });
-        return (
-          <ResourceMoreActions
-            {...resource}
-            shareTitle={openShare ? undefined : bookActions?.title}
-            extraEntries={entries}
-            triggerRef={opener}
-          />
-        );
-      }}
-    />
-  );
+  const menu = (openShare?: () => void) => {
+    const renderAction = ({ entry, following, visibility, openOptions }: FollowActionPresentation) => {
+      const entries: MenuEntry[] = [...extraEntries];
+      if (entry?.type === 'item' || entry?.type === 'link') {
+        const showOptions = () => openOptions?.(opener.current ?? undefined);
+        entries.push({
+          ...entry,
+          icon: following ? <UserMinusIcon /> : <UserPlusIcon />,
+        });
+        if (visibility?.type === 'item') entries.push({ ...visibility, icon: <EyeIcon />, onSelect: showOptions });
+      }
+      if (openShare)
+        entries.push({ type: 'item', label: m.book_share_open(), icon: <Share2Icon />, onSelect: openShare });
+      if (bookActions?.footprintHref)
+        entries.push({
+          type: 'link',
+          label: m.footprint_add(),
+          icon: <FootprintsIcon />,
+          href: bookActions.footprintHref,
+        });
+      return (
+        <ResourceMoreActions
+          {...resource}
+          shareTitle={openShare ? undefined : bookActions?.title}
+          extraEntries={entries}
+          triggerRef={opener}
+        />
+      );
+    };
+    return showFollow ? (
+      <FollowTargetControl
+        targetId={id}
+        {...(bookActions?.title ? { panelTarget: bookActions.title } : {})}
+        renderAction={renderAction}
+      />
+    ) : (
+      renderAction({ entry: null, following: false })
+    );
+  };
   return bookActions?.share ? (
     <BookShareDialog key={bookActions.share.href} {...bookActions.share} trigger={menu} />
   ) : (

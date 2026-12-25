@@ -1,16 +1,16 @@
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
-import { locales } from '../../paraglide/runtime.js';
+import { locales, type Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
-import { BookIsbnIntake } from './isbn-intake-view';
-import type { ReadBookIsbn } from './isbn-intake';
+import { useBookLookup, type BookLookup } from './isbn-intake-view';
+import { catalogueIsbn } from './isbn-intake';
 import { bookDiscoveryHref, type BookCatalogueChoice } from './model';
 import { BookShelfLink, bookLinkClass } from './shelf-link';
 
@@ -27,103 +27,149 @@ const bookKinds = {
 type NamedChoice = BookCatalogueChoice & { label: string };
 
 /** Submit the exact released Type to Search's canonical route; Search admits the query. */
-function BookSearch({ locale, choices }: { locale: string; choices: readonly NamedChoice[] }) {
+function BookSearch({
+  locale,
+  choices,
+  guest,
+  ...lookup
+}: { locale: Locale; choices: readonly NamedChoice[]; guest: boolean } & BookLookup) {
   const queryId = useId();
   const typeId = useId();
-  const options = { locale: locale as never };
+  const options = { locale };
   const queryField = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState(choices[0]!.type);
-  const selectedLabel = choices.find((choice) => choice.type === kind)!.label;
-  const scopeLabel = kind === 'schema:BookSeries' ? m.manga_reader_series({}, options) : selectedLabel;
-  const label = m.book_curate_search({}, options);
+  const [kind, setKind] = useState(choices[0]?.type);
+  const selectedLabel = choices.find((choice) => choice.type === kind)?.label;
+  const [exact, setExact] = useState(!!lookup.initialIsbn);
+  const { query, edit, submit, results } = useBookLookup({ ...lookup, locale, guest, titles: !!kind });
+  const isbnOnly = !kind || exact;
+  const scopeLabel = isbnOnly
+    ? 'ISBN'
+    : kind === 'schema:BookSeries'
+      ? m.manga_reader_series({}, options)
+      : selectedLabel!;
+  const label = !kind
+    ? m.books_catalogue_isbn({}, options)
+    : lookup.readIsbn
+      ? m.books_catalogue_query({}, options)
+      : m.book_curate_search({}, options);
   const newTab = m.books_catalogue_new_tab({}, options);
   const inHeader = useRegisterHeaderSearchPreset(
     useMemo(
       () => ({
         list: {
-          label: `${label} · ${selectedLabel} · ${newTab}`,
+          label: isbnOnly ? label : `${m.book_curate_search({}, { locale })} · ${newTab}`,
           scopeLabel,
-          query: '',
-          placeholder: label,
-          conditions: choices
-            .filter((choice) => choice.type !== kind)
-            .map((choice) => ({
-              id: choice.type,
-              label: choice.label,
-              active: false,
-              onSelect: () => setKind(choice.type),
-            })),
-          onSubmit(query: string) {
+          query,
+          compactPlaceholder: label,
+          spellCheck: false,
+          conditions: isbnOnly
+            ? []
+            : choices
+                .filter((choice) => choice.type !== kind)
+                .map((choice) => ({
+                  id: choice.type,
+                  label: choice.label,
+                  active: false,
+                  onSelect: () => setKind(choice.type),
+                })),
+          onDraftChange(draft: string, input: HTMLInputElement | null) {
+            setExact(!!lookup.readIsbn && catalogueIsbn(draft) !== undefined);
+            edit(input ? draft : null);
+          },
+          onSubmit(text: string) {
+            if (submit(text)) return;
             const field = queryField.current;
             if (!field) return;
-            field.value = query;
+            field.value = text;
             field.form?.requestSubmit();
           },
         },
       }),
-      [label, selectedLabel, scopeLabel, newTab, choices, kind],
+      [locale, label, scopeLabel, newTab, choices, kind, isbnOnly, query, submit, edit, lookup.readIsbn],
     ),
   );
+  useLayoutEffect(() => {
+    if (!inHeader && queryField.current) queryField.current.value = query;
+  }, [inHeader, query]);
   return (
-    <form
-      action={`/${locale}/search`}
-      method="get"
-      target="_blank"
-      rel="noopener"
-      data-slot="book-catalogue-search"
-      hidden={inHeader}
-      className={
-        inHeader
-          ? undefined
-          : 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:gap-3'
-      }
-    >
-      {inHeader ? (
-        <>
-          <input type="hidden" name="q" ref={queryField} />
-          <input type="hidden" name="type" value={kind} />
-        </>
-      ) : (
-        <>
-          <Field className="col-span-2 min-w-0 gap-1 sm:col-span-1">
-            <FieldLabel htmlFor={queryId}>{label}</FieldLabel>
-            <Input id={queryId} name="q" type="search" />
-          </Field>
-          <Field className="min-w-0 gap-1">
-            <FieldLabel htmlFor={typeId}>{m.books_catalogue_kind({}, options)}</FieldLabel>
-            <Select
-              name="type"
-              value={kind}
-              onValueChange={(value) => {
-                if (value) setKind(value);
-              }}
-              items={choices.map((choice) => ({
-                value: choice.type,
-                label: <span lang={choice.language ?? undefined}>{choice.label}</span>,
-              }))}
-            >
-              <SelectTrigger id={typeId} className="ui-touch-target w-full min-w-0">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {choices.map((choice) => (
-                    <SelectItem key={choice.type} value={choice.type}>
-                      <span lang={choice.language ?? undefined}>{choice.label}</span>
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
+    <>
+      <form
+        action={`/${locale}/search`}
+        method="get"
+        target="_blank"
+        rel="noopener"
+        data-slot="book-catalogue-search"
+        onSubmit={(event) => {
+          if (!event.currentTarget.hidden && submit(queryField.current?.value.trim() ?? '')) event.preventDefault();
+        }}
+        hidden={inHeader}
+        className={
+          inHeader
+            ? undefined
+            : 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:gap-3'
+        }
+      >
+        {inHeader ? (
+          <>
+            <input type="hidden" name="q" ref={queryField} />
+            <input type="hidden" name="type" value={kind} />
+          </>
+        ) : (
+          <>
+            <Field className="col-span-2 min-w-0 gap-1 sm:col-span-1">
+              <FieldLabel htmlFor={queryId}>{label}</FieldLabel>
+              <Input
+                id={queryId}
+                name="q"
+                type="search"
+                ref={queryField}
+                defaultValue={query}
+                onChange={(event) => {
+                  const draft = event.currentTarget.value;
+                  setExact(!!lookup.readIsbn && catalogueIsbn(draft) !== undefined);
+                  edit(draft);
+                }}
+              />
+            </Field>
+            {kind && (
+              <Field className="min-w-0 gap-1">
+                <FieldLabel htmlFor={typeId}>{m.books_catalogue_kind({}, options)}</FieldLabel>
+                <Select
+                  name="type"
+                  value={kind}
+                  onValueChange={(value) => {
+                    if (value) setKind(value);
+                  }}
+                  items={choices.map((choice) => ({
+                    value: choice.type,
+                    label: <span lang={choice.language ?? undefined}>{choice.label}</span>,
+                  }))}
+                >
+                  <SelectTrigger id={typeId} className="ui-touch-target w-full min-w-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {choices.map((choice) => (
+                        <SelectItem key={choice.type} value={choice.type}>
+                          <span lang={choice.language ?? undefined}>{choice.label}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
 
-          <Button className="ui-control min-w-0" type="submit">
-            {m.nav_search({}, options)}
-            <span className="sr-only"> — {newTab}</span>
-          </Button>
-        </>
-      )}
-    </form>
+            <Button className="ui-control min-w-0" type="submit">
+              {m.nav_search({}, options)}
+              {!isbnOnly && <span className="sr-only"> — {newTab}</span>}
+            </Button>
+          </>
+        )}
+      </form>
+      {results}
+    </>
   );
 }
 
@@ -182,14 +228,11 @@ function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
 export function BookCataloguePage({
   locale,
   choices,
-  readIsbn,
-  initialIsbn,
+  ...lookup
 }: {
   locale: string;
   choices: readonly BookCatalogueChoice[];
-  readIsbn?: ReadBookIsbn;
-  initialIsbn?: string | undefined;
-}) {
+} & BookLookup) {
   const options = { locale: locale as never };
   const session = useSession();
   const named = choices.map((choice): NamedChoice =>
@@ -198,15 +241,19 @@ export function BookCataloguePage({
       : { ...choice, label: bookKinds[choice.type].label({}, options), language: locale },
   );
   const ready = named.filter((choice) => choice.state === 'ready');
-  const isbnLocale = locales.find((candidate) => candidate === locale);
-  const intake = readIsbn && isbnLocale && (
-    <BookIsbnIntake key={initialIsbn} locale={isbnLocale} read={readIsbn} initialIsbn={initialIsbn} />
-  );
+  const searchLocale = locales.find((candidate) => candidate === locale);
   return (
     <section className="mx-auto min-w-0 max-w-3xl space-y-3" data-slot="book-catalogue">
       <PageHeading>{m.books_catalogue_title({}, options)}</PageHeading>
-      {initialIsbn && intake}
-      {ready.length > 0 && <BookSearch key={ready.map(({ type }) => type).join('|')} locale={locale} choices={ready} />}
+      {searchLocale && (ready.length > 0 || lookup.readIsbn) && (
+        <BookSearch
+          key={ready.map(({ type }) => type).join('|')}
+          locale={searchLocale}
+          choices={ready}
+          guest={session.state === 'signed-out'}
+          {...lookup}
+        />
+      )}
       <ul className="min-w-0 divide-y border-y" data-slot="book-catalogue-types">
         {named.map((choice) => (
           <TypeRow key={choice.type} locale={locale} choice={choice} />
@@ -217,7 +264,6 @@ export function BookCataloguePage({
           {m.books_catalogue_retry({}, options)}
         </a>
       )}
-      {!initialIsbn && intake}
       <div
         className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3"
         data-slot="book-catalogue-personal"

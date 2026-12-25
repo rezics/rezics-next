@@ -15,8 +15,11 @@ links with a current page. A complete preview can still lead to contribution sea
 defines that view, the account publishes posts and the reader has search access. Search adds no total.
 
 Keep Reviews, Collections, Realms and other offered reading destinations in a wrapping list after the
-public content. Use one column on phones. Preserve each view's own exact or lower-bound count. Realms
-requires explicit publication and Collections navigation requires the current operation grant. A named
+public content. Use one column on phones. Omit the list when its only destination is the current page.
+Preserve each view's own exact or lower-bound count. Realms requires explicit publication and
+Collections navigation requires the current operation grant. Use the
+[resolved account views](../../../../../packages/composition/README.md#presentation-profile) for Details.
+A direct visit to a missing view returns to the same profile with a localized notice. A named
 page outside the strip keeps its profile return link and shows the other destinations together. The
 full native overview and publication decisions still govern direct visits. Switching views starts a new
 list. Back to an existing contribution retains its exact address, selection and focus recovery.

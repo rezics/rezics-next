@@ -149,9 +149,12 @@ Unsupported calendars, uncertain times and long signed years retain that native 
 Character, Person and Organization overviews retain their distinct native readers. Read identity and supplied
 portrait first, then the supplied short description, admitted biography and populated domain facts, bounded works
 and relationships, and discussion. The family reader alone presents its biography; the ordinary Summary projection
-does not repeat that document. Sparse profiles omit empty optional fact groups from primary reading. Names,
-identifiers, measurements and editorial/provenance tools stay reachable in Details. Directed relationships,
-qualifiers, partial dates, citations, withheld targets and native continuation/currentness rules remain unchanged.
+does not repeat that document. Sparse profiles omit empty optional fact groups from primary reading. Follow
+sits beside the name. Where an audience choice is available, the reader confirms it before following.
+Person and Character place Names and aliases beside Details. One Details disclosure owns identifiers,
+measurements, editorial tools and the link to a populated full record. A visit from a literary byline or
+qualified Person credit keeps its validated return above the name. Directed relationships, qualifiers,
+partial dates, citations, withheld targets and native continuation/currentness rules remain unchanged.
 
 Overview previews, summaries, scores, sources, connections and People profile readers use the shared
 [`OverviewSection`](../apps/web/src/features/pages/overview-section.tsx). Each region takes its accessible name

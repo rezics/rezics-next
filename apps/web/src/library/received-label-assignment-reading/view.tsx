@@ -10,6 +10,7 @@ export function ReceivedAssignmentReader({
   membershipId,
   headingRef,
   label,
+  itemCount,
   locale,
   reading,
   isCurrent,
@@ -21,6 +22,7 @@ export function ReceivedAssignmentReader({
   id: string;
   membershipId: string;
   headingRef: RefObject<HTMLHeadingElement | null>;
+  itemCount: number;
   label: { id: string; name: string };
   locale: string;
   reading: ReceivedReading;
@@ -31,15 +33,19 @@ export function ReceivedAssignmentReader({
   cancelReplacement: () => void;
 }) {
   const titleId = `${id}-title`;
-  const countId = `${id}-count`;
   const comparison = reading.selected.length === 2;
+  const hint = reading.replacement
+    ? m.library_received_reading_replacing({ position: reading.replacement.position })
+    : comparison
+      ? itemCount > 2 && m.library_received_reading_limit()
+      : itemCount > 1 && m.library_received_reading_choose_second();
   if (!isCurrent()) return null;
   return (
     <section
       id={id}
       aria-labelledby={titleId}
-      aria-describedby={`${countId} ${membershipId}`}
-      className="min-w-0 space-y-4"
+      aria-describedby={hint ? membershipId : undefined}
+      className="min-w-0 space-y-3 border-y py-3"
       data-received-assignment-reader=""
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || !isCurrent()) return;
@@ -49,24 +55,24 @@ export function ReceivedAssignmentReader({
         close();
       }}
     >
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
-          <h2
-            id={titleId}
-            ref={headingRef}
-            tabIndex={-1}
-            className="h-auto rounded-sm text-xl font-semibold break-words focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {comparison ? m.library_received_reading_comparison() : m.library_received_reading_heading()}
-          </h2>
-          <p id={countId} role="status" className="text-sm font-medium">
-            {m.library_received_reading_count({ count: reading.selected.length })}
-          </p>
-        </div>
+      <header className="flex min-w-0 items-center justify-between gap-3">
+        <h2
+          id={titleId}
+          ref={headingRef}
+          tabIndex={-1}
+          className="min-w-0 rounded-sm text-lg font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {comparison ? m.library_received_reading_comparison() : m.library_received_reading_open()}
+          <span className="text-sm font-normal text-muted-foreground">
+            {' '}
+            · <bdi>{label.name}</bdi>
+          </span>
+        </h2>
         <Button
           type="button"
-          variant="outline"
-          className="ui-control"
+          variant="ghost"
+          size="sm"
+          className="ui-control-sm"
           onClick={() => {
             if (isCurrent()) close();
           }}
@@ -75,35 +81,19 @@ export function ReceivedAssignmentReader({
           {m.library_received_reading_close()}
         </Button>
       </header>
-      <p id={membershipId} className="text-sm text-muted-foreground">
-        {m.library_received_reading_scope()}
-      </p>
-      {reading.replacement ? (
-        <div role="status" className="min-w-0 space-y-3">
-          <p className="h-auto break-words">
-            {m.library_received_reading_replacing({ position: reading.replacement.position })}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            onClick={() => {
-              if (isCurrent()) cancelReplacement();
-            }}
-            data-received-cancel-replacement=""
-          >
-            {m.library_received_reading_cancel_replacement()}
-          </Button>
-        </div>
-      ) : comparison ? (
-        <p className="text-sm text-muted-foreground">{m.library_received_reading_limit()}</p>
-      ) : null}
-      <div className={comparison ? 'grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2' : 'min-w-0'}>
+      <div
+        className={
+          comparison
+            ? 'grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0'
+            : 'min-w-0'
+        }
+      >
         {reading.selected.map((observation) => (
           <ReceivedAssignmentObservation
             key={observation.row.id}
             observation={observation}
-            label={label}
+            comparison={comparison}
+            canSwap={itemCount > 2}
             locale={locale}
             isCurrent={isCurrent}
             remove={() => remove(observation)}
@@ -112,9 +102,27 @@ export function ReceivedAssignmentReader({
           />
         ))}
       </div>
-      <p className="text-sm text-muted-foreground">
-        {comparison ? m.library_received_reading_comparison_meaning() : m.library_received_reading_choose_second()}
-      </p>
+      {hint && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p id={membershipId} role="status" className="text-sm text-muted-foreground">
+            {hint}
+          </p>
+          {reading.replacement && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ui-control-sm"
+              onClick={() => {
+                if (isCurrent()) cancelReplacement();
+              }}
+              data-received-cancel-replacement=""
+            >
+              {m.library_received_reading_cancel_replacement()}
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

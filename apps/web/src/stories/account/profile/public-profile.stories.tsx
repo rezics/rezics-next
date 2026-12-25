@@ -346,6 +346,7 @@ export const PrivateActivity: Story = {
   play: async ({ canvasElement }) => {
     const profile = await profileShellReady(canvasElement, 'Mira Okabe');
     await expect(profile.queryByRole('link', { name: m.public_account_realms() })).toBeNull();
+    await expect(profile.queryByRole('navigation', { name: m.public_account_more() })).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="view-tabs"]')).toBeNull();
     await expect(
       canvasElement.querySelector(

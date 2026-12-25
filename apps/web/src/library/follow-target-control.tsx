@@ -69,6 +69,7 @@ export function FollowTargetControl({
   targetId,
   labelContext,
   panelTarget,
+  chooseAudience,
   dismissPanel,
   allowPublic = true,
   following,
@@ -86,6 +87,7 @@ export function FollowTargetControl({
   targetId: string;
   labelContext?: string;
   panelTarget?: string;
+  chooseAudience?: boolean;
   dismissPanel?: (() => void) | undefined;
   allowPublic?: boolean;
   following?: boolean | null;
@@ -184,6 +186,7 @@ export function FollowTargetControl({
         key={identity}
         targetId={targetId}
         dismissPanel={dismissPanel}
+        chooseAudience={chooseAudience}
         refollow={!!onRefollowed}
         allowPublic={allowPublic && !onRefollowed}
         {...(labelContext ? { labelContext } : {})}

@@ -18,8 +18,20 @@ export function normalizeBookIsbn(input: string): string | undefined {
     const prefix = `978${digits.slice(0, 9)}`;
     return `${prefix}${isbn13CheckDigit(prefix)}`;
   }
-  if (/^97[89]\d{10}$/u.test(digits) && isbn13CheckDigit(digits.slice(0, 12)) === Number(digits.at(-1)))
-    return digits;
+  if (/^97[89]\d{10}$/u.test(digits) && isbn13CheckDigit(digits.slice(0, 12)) === Number(digits.at(-1))) return digits;
+}
+
+/** Only an explicit ISBN address can identify a book. Never extract arbitrary digits from a source URL. */
+export function catalogueIsbn(text: string): string | null | undefined {
+  const value = text.trim();
+  if (/^https?:/iu.test(value)) {
+    const isbn = /^https:\/\/openlibrary\.org\/isbn\/([0-9X-]+)(?:\.json|\/)?$/iu.exec(value)?.[1];
+    return (isbn && normalizeBookIsbn(isbn)) || null;
+  }
+  const digits = value.replace(/^(?:urn:)?ISBN(?:-1[03])?[\s:]+/iu, '');
+  const isbn = normalizeBookIsbn(digits);
+  if (isbn) return isbn;
+  if (digits !== value || /^97[89][0-9]{10}$/u.test(value.replace(/[\s-]/gu, ''))) return null;
 }
 
 export type IsbnEdition = Readonly<{
@@ -36,15 +48,12 @@ export type ReadBookIsbn = (
   isbn13: string,
   locale: string,
   signal: AbortSignal,
-) => Promise<
-  | { state: 'ready'; complete: boolean; editions: readonly IsbnEdition[] }
-  | { state: 'unavailable' }
->;
+) => Promise<{ state: 'ready'; complete: boolean; editions: readonly IsbnEdition[] } | { state: 'unavailable' }>;
 
 export type BookIsbnLookup =
   | { state: 'invalid' | 'unknown' | 'unavailable' }
   | { state: 'unique'; edition: IsbnEdition }
-  | { state: 'ambiguous'; editions: readonly IsbnEdition[] };
+  | { state: 'ambiguous'; editions: readonly IsbnEdition[]; complete: boolean };
 
 export async function lookUpBookIsbn(
   input: string,
@@ -62,7 +71,7 @@ export async function lookUpBookIsbn(
     if (result.state === 'unavailable') return { state: 'unavailable' };
 
     const editions = [...new Map(result.editions.map((edition) => [edition.id, edition])).values()];
-    if (editions.length > 1) return { state: 'ambiguous', editions };
+    if (editions.length > 1) return { state: 'ambiguous', editions, complete: result.complete };
     if (!result.complete) return { state: 'unavailable' };
     const edition = editions[0];
     return edition ? { state: 'unique', edition } : { state: 'unknown' };
