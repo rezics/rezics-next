@@ -57,7 +57,13 @@ export function RecordDefaults({
     ['state', m.library_nav_tracked_entries()],
     ['like', m.library_dynamic_liked(), m.library_record_like_default_help()],
     ['rating', m.library_record_ratings()],
-    ['follow', m.library_nav_following()],
+    [
+      'follow',
+      m.library_follow_visibility(),
+      (edits.follow ?? baseline.shelf?.recordAudiences?.follow) === 'public'
+        ? m.library_follow_public_help()
+        : m.library_follow_private_help(),
+    ],
     ['favorite', m.favorites_save(), m.library_record_link_default_help()],
     ['collection', m.library_collection_new(), m.library_record_collection_default_help()],
   ];
@@ -123,6 +129,9 @@ export function RecordDefaults({
             <span className="wrap-anywhere">{label}</span>
             <RecordAudienceField
               label={label}
+              {...(kind === 'follow'
+                ? { descriptions: { private: m.library_follow_private_help(), public: m.library_follow_public_help() } }
+                : {})}
               value={edits[kind] ?? baseline.shelf?.recordAudiences?.[kind] ?? 'private'}
               disabled={locked}
               onChange={(next) => {
@@ -135,19 +144,23 @@ export function RecordDefaults({
             {help && (
               <p className="col-span-2 text-muted-foreground">
                 {help}{' '}
-                {(kind === 'favorite' || kind === 'like') && (
+                {(kind === 'favorite' || kind === 'like' || kind === 'follow') && (
                   <a
                     className="inline-block font-medium text-foreground underline underline-offset-4"
                     data-history-return-key={kind}
                     href={recordHref(getLocale(), {
-                      kind: kind === 'favorite' ? 'favorites' : 'likes',
-                      audience: 'public',
+                      kind: kind === 'favorite' ? 'favorites' : kind === 'follow' ? 'following' : 'likes',
+                      audience: kind === 'follow' ? 'all' : 'public',
                     })}
                     onClick={(event) => {
                       if (owner?.subject && owner.readCurrent()) navigation?.open(event, owner.subject);
                     }}
                   >
-                    {kind === 'favorite' ? m.library_review_public_links() : m.library_review_public_likes()}
+                    {kind === 'favorite'
+                      ? m.library_review_public_links()
+                      : kind === 'follow'
+                        ? m.saved_manage_audience()
+                        : m.library_review_public_likes()}
                   </a>
                 )}
               </p>

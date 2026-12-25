@@ -22,11 +22,13 @@ On return, read the current viewer and edge before accepting a new action. Keep 
 private lists, owner controls and withheld identities behind their existing checks.
 
 One click on Follow, including in More, submits the displayed starting audience. Keep the button
-whole. A lock means private. A public default adds Public to the action and a globe on the button.
+whole. At named destinations show the audience in words inside that action. Always name Public
+before a public write. A visitor has no known preference and sees only Follow.
 A missing or unresolved preference starts private.
 Focus or pointer down holds that choice so a late preference cannot change the action under the reader.
 
-Open Visibility to choose a different audience for this target without changing the default.
+In Settings, Follow visibility explains the selected default and links to existing follows.
+To choose a different audience for one follow before creating it, use the existing resource menu or a shortcut.
 Right-click, hold or press Shift+F10 on the button for [options](../../../../../packages/ui/secondary-actions.md).
 Work and Realm menus offer Follow visibility separately from the command. Both paths open the same panel.
 It identifies the target when supplied, explains both audiences and
@@ -34,7 +36,8 @@ names the chosen one on the confirmation button. Selection alone makes no change
 discards the draft and returns to the opener. An uncertain retry shows the captured audience and
 resends the original command. Menu actions expose that retry beside the trigger.
 
-For an existing follow, keep Unfollow explicit. The same shortcuts and Follow visibility in a resource or
+At a named destination Following opens management with an explicit Unfollow action even if
+the audience read fails. Retain direct removal for unavailable identities and sealed retries. The same shortcuts and Follow visibility in a resource or
 row menu open the exact target in place, including on later pages. Read its [owner point](../../../../../services/kernel/src/library/README.md#following-visibility)
 on opening. A missing or unavailable observation offers no editable choice. Save uses that follow's
 transaction ID and verifies the audience against the same episode, including after a lost response.

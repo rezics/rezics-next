@@ -200,8 +200,7 @@ describe('native private Following destination', () => {
     expect(collection.response?.status()).toBe(200);
     const control = collection.page.locator('[data-slot="follow-control"]');
     await control.getByRole('button', { name: m.library_follow({}, en), exact: true }).click();
-    const unfollow = control.getByRole('button', { name: m.library_follow_unfollow({}, en), exact: true });
-    await unfollow.waitFor({ state: 'visible' });
+    await control.getByRole('button', { name: m.library_following({}, en), exact: true }).waitFor({ state: 'visible' });
     expect(await waitForNativeFollow(fixture.collection.id, 'following')).toMatchObject({
       targetType: 'collection',
       reason: 'explicit',

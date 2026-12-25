@@ -66,7 +66,10 @@ export const FollowAndBrowse: Story = {
     await waitFor(() => expect(follow).toBeEnabled());
     await expect(Math.abs(centerY(follow) - centerY(avatar))).toBeLessThan(1);
     await userEvent.click(follow);
-    const unfollow = await within(author).findByRole('button', { name: m.library_follow_unfollow() });
+    await userEvent.click(await within(author).findByRole('button', { name: m.library_following() }));
+    const unfollow = await within(author.ownerDocument.body).findByRole('button', {
+      name: m.library_follow_unfollow(),
+    });
     await userEvent.click(unfollow);
     await expect(await within(author).findByRole('button', { name: m.library_follow() })).toBeEnabled();
 

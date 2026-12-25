@@ -94,10 +94,13 @@ export const FollowFromHero: Story = {
     await canvas.findByRole('heading', { level: 1, name: seriesTitle });
     const toolbar = () => within(canvasElement.querySelector<HTMLElement>('[data-zone-masthead] [data-zone-toolbar]')!);
     await userEvent.click(await toolbar().findByRole('button', { name: m.library_follow() }));
-    await expect(await toolbar().findByRole('button', { name: m.library_follow_unfollow() })).toBeVisible();
+    await expect(await toolbar().findByRole('button', { name: m.library_following() })).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: 'Open the wiki directory' }));
     await canvas.findByRole('heading', { level: 1, name: directoryTitle });
-    await userEvent.click(await toolbar().findByRole('button', { name: m.library_follow_unfollow() }));
+    await userEvent.click(await toolbar().findByRole('button', { name: m.library_following() }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.library_follow_unfollow() }),
+    );
     await expect(await toolbar().findByRole('button', { name: m.library_follow() })).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: archiveName }));
     await canvas.findByRole('heading', { level: 1, name: seriesTitle });

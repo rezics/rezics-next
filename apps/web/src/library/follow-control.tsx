@@ -409,7 +409,10 @@ function FollowControlState({
       className="flex min-w-0 flex-wrap items-center gap-2"
       aria-busy={pending || reviewing || current.state === 'pending'}
     >
-      {active && !menuTitle && !renderAction ? (
+      {active &&
+      !menuTitle &&
+      !renderAction &&
+      (dismissPanel || !(panelTarget || labelContext) || !!intent.current || (!action && !manageOnly)) ? (
         <span
           role="status"
           className={action && !dismissPanel && !intent.current ? 'sr-only' : 'text-sm text-muted-foreground'}
