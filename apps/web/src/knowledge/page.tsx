@@ -1,3 +1,4 @@
+import { PassagePreview } from './passage-preview';
 import { scrollToPassage } from './scroll-to-passage';
 import { PublicComparison } from './public-comparison';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -160,7 +161,8 @@ function BlockCitation({
   const selectId = useId();
   const [options, setOptions] = useState<ReturnType<typeof blockCitationOptions> | null>(null);
   const [selected, setSelected] = useState('');
-  const blockId = options?.find((option) => option.id === selected)?.id;
+  const passage = options?.find((option) => option.id === selected);
+  const blockId = passage?.id;
   return (
     <NativeDisclosure
       label={m.knowledge_block_citation_heading()}
@@ -187,6 +189,7 @@ function BlockCitation({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {passage && <PassagePreview text={passage.text} />}
           {blockId ? (
             <KnowledgeCitation
               key={blockId}

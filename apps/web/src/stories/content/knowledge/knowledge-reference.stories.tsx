@@ -11,6 +11,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppShell } from '../../../shell/app-shell';
 import { fromPlainText } from '@rezics/document';
+import { KnowledgeDocumentPage } from '../../../knowledge/page';
 import { knowledgeExactHref } from '../../../knowledge/public-read';
 import { KnowledgeReferenceAuthoring } from '../../../knowledge/reference-authoring';
 import { ReferenceRepairVisit } from '../../../knowledge/reference-repair';
@@ -22,6 +23,8 @@ import { m } from '../../../paraglide/messages.js';
 import { referenceCopy } from '../../../knowledge/reference-copy';
 import {
   knowledgeAuthorId,
+  knowledgeAdmitted,
+  knowledgeExactRequest,
   knowledgeDocumentId,
   knowledgeOtherRevisionId,
   knowledgePublicationId,
@@ -207,6 +210,34 @@ export const LongInspectionInShell: Story = {
   parameters: { layout: 'fullscreen' },
   render: () => <LongInspection />,
 };
+
+function Reattach() {
+  const [draft, setDraft] = useState(() => readingExample().draft);
+  return (
+    <KnowledgeReferenceAuthoring
+      draft={draft}
+      locale={getLocale()}
+      disabled={false}
+      onChange={setDraft}
+      onEditingChange={() => undefined}
+    />
+  );
+}
+
+export const ReattachToPassage: Story = { render: () => <Reattach /> };
+
+function CiteRepeatedPassage() {
+  const [{ draft }] = useState(readingExample);
+  return (
+    <KnowledgeDocumentPage
+      request={{ ...knowledgeExactRequest, locale: getLocale() }}
+      page={{ state: 'ready', document: knowledgeAdmitted(draft) }}
+      clipboard={null}
+    />
+  );
+}
+
+export const CiteRepeated: Story = { render: () => <CiteRepeatedPassage /> };
 
 function CitingAPassage() {
   const [draft, setDraft] = useState<ReferenceDraft>(() => ({
