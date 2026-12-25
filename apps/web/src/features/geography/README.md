@@ -92,3 +92,8 @@ identifies the exact Subject, candidate, observed version when present, geometry
 source transfer. Cancel preserves the form. An uncertain result only retries the frozen selection and key.
 Focus the recorded version or failure before the next action. A previous observation cannot represent the
 current version after a decision. Denial removes the proposal, operands and commands together.
+
+A venue's administrative areas offer two separate routes. Open the area to browse it, or follow the named
+area directly while retaining the venue's exact map address in browser history. The subscription link carries
+only the administrative Subject ID. In an area visit keep the single follow action beside the current area.
+Transient nearby selections and fixed Zone visits do not offer this shortcut.

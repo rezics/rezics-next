@@ -17,7 +17,6 @@ import {
 import { GeoChoice } from '../../geo/controls';
 import { PageHeading } from '../../shell/page-heading';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
-import { Link } from '@tanstack/react-router';
 import {
   lazy,
   Suspense,
@@ -34,7 +33,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
 import type { GeoMapCamera, GeoMapViewport } from './map-canvas';
-import { GeoResultList, layerLabel } from './results';
+import { AreaSubscriptionLink, GeoResultList, layerLabel } from './results';
 import { readGeoSearchVisit } from './search-handoff';
 import {
   cameraForGeometry,
@@ -149,17 +148,7 @@ function AreaFollow({
           {label ?? resolved ?? area}
         </bdi>
       </div>
-      <Link
-        ref={linkRef}
-        to="/geography/subscriptions"
-        search={{ area }}
-        preload={false}
-        aria-describedby={kindId + ' ' + nameId}
-        className="inline-flex ui-control max-w-full items-center gap-2 font-medium underline underline-offset-4"
-      >
-        <BellIcon className="size-4 shrink-0" aria-hidden="true" />
-        {m.rw_geography_follow({}, { locale })}
-      </Link>
+      <AreaSubscriptionLink area={area} locale={locale} linkRef={linkRef} describedBy={kindId + ' ' + nameId} />
     </div>
   );
 }

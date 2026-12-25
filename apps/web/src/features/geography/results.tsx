@@ -1,10 +1,10 @@
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ListRow } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { MapPinIcon, NavigationIcon } from 'lucide-react';
+import { BellIcon, MapPinIcon, NavigationIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
-import { Fragment, useEffect, type RefObject, useRef, useState } from 'react';
+import { Fragment, useEffect, type RefObject, useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
 import {
@@ -19,6 +19,32 @@ import {
 } from './model';
 
 type Locale = ReturnType<typeof getLocale>;
+
+export function AreaSubscriptionLink({
+  area,
+  locale,
+  describedBy,
+  linkRef,
+}: {
+  area: string;
+  locale: Locale;
+  describedBy: string;
+  linkRef?: RefObject<HTMLAnchorElement | null>;
+}) {
+  return (
+    <Link
+      ref={linkRef}
+      to="/geography/subscriptions"
+      search={{ area }}
+      preload={false}
+      aria-describedby={describedBy}
+      className="inline-flex ui-control max-w-full items-center gap-2 font-medium underline underline-offset-4"
+    >
+      <BellIcon className="size-4 shrink-0" aria-hidden="true" />
+      {m.rw_geography_follow({}, { locale })}
+    </Link>
+  );
+}
 
 export function layerLabel(layer: GeoLayer, locale: Locale) {
   const labels = {
@@ -80,6 +106,7 @@ export function GeoResultList({
   const localized = { locale };
 
   const heading = useRef<HTMLHeadingElement>(null);
+  const rowPrefix = useId();
   const scrollRegion = useRef<HTMLDivElement>(null);
   function changePage(trail: readonly string[]) {
     heading.current?.focus();
@@ -146,7 +173,9 @@ export function GeoResultList({
                     aria-hidden="true"
                     fill={row.id === selected?.id ? 'currentColor' : 'none'}
                   />
-                  <span className="font-semibold leading-snug wrap-anywhere">{row.label}</span>
+                  <span id={rowPrefix + row.id} className="font-semibold leading-snug wrap-anywhere">
+                    {row.label}
+                  </span>
                   <span className="text-sm text-muted-foreground">
                     {layerLabel(row.kind, locale)}
                     {row.distanceMeters !== undefined && (
@@ -170,6 +199,8 @@ export function GeoResultList({
                   <GeographyDetails
                     key={row.id}
                     currentScope={unfiltered ? applied : undefined}
+                    rowLabel={rowPrefix + row.id}
+                    offerSubscriptions={!zone && !nearby && !applied?.area}
                     {...{ row, port, locale, zone, onArea, onDenied }}
                   />
                 )}
@@ -229,6 +260,8 @@ export function GeoResultList({
 
 function GeographyDetails({
   currentScope,
+  rowLabel,
+  offerSubscriptions,
   row,
   port,
   locale,
@@ -238,8 +271,11 @@ function GeographyDetails({
 }: Pick<ResultListProps, 'port' | 'locale' | 'zone' | 'onArea' | 'onDenied'> & {
   row: GeoRow;
   currentScope: ResultListProps['applied'];
+  rowLabel: string;
+  offerSubscriptions: boolean;
 }) {
   const localized = { locale };
+  const areaPrefix = useId();
   const [retry, setRetry] = useState(0);
   const [details, setDetails] = useState<GeoDetails | null>();
   useEffect(() => {
@@ -257,6 +293,7 @@ function GeographyDetails({
     return () => controller.abort();
   }, [onDenied, port, row, zone, retry]);
 
+  const isArea = row.kind === 'cities' || row.kind === 'areas';
   const point = pointForDirections(row.geometry);
   const directions = point ? new URL('https://www.openstreetmap.org/directions') : undefined;
   if (directions && point) directions.searchParams.set('to', `${point[1]},${point[0]}`);
@@ -294,7 +331,7 @@ function GeographyDetails({
             {m.geography_directions({}, localized)}
           </a>
         )}
-        {onArea && currentScope?.area !== row.subjectId && (row.kind === 'cities' || row.kind === 'areas') && (
+        {onArea && currentScope?.area !== row.subjectId && isArea && (
           <Button
             type="button"
             variant="link"
@@ -304,6 +341,9 @@ function GeographyDetails({
           >
             {m.geography_view_area({}, localized)}
           </Button>
+        )}
+        {offerSubscriptions && isArea && (
+          <AreaSubscriptionLink area={row.subjectId} locale={locale} describedBy={rowLabel} />
         )}
         {currentScope?.subject !== row.subjectId && (
           <Link
@@ -349,21 +389,30 @@ function GeographyDetails({
       {details?.areas.length ? (
         <div className="space-y-1">
           <p className="font-medium">{m.geography_areas({}, localized)}</p>
-          <ul className="flex flex-wrap gap-2">
+          <ul className="space-y-1">
             {details.areas.map((area) => (
-              <li className="min-w-0 max-w-full" key={area.subjectId}>
-                {onArea && currentScope?.area !== area.subjectId ? (
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    className="ui-control-sm"
-                    onClick={() => onArea(area.subjectId)}
-                  >
-                    {area.label}
-                  </Button>
-                ) : (
-                  area.label
+              <li className="flex min-w-0 flex-wrap items-center gap-x-3" key={area.subjectId}>
+                <span className="min-w-0" id={areaPrefix + area.subjectId}>
+                  {onArea && currentScope?.area !== area.subjectId ? (
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      className="ui-control-sm"
+                      onClick={() => onArea(area.subjectId)}
+                    >
+                      {area.label}
+                    </Button>
+                  ) : (
+                    area.label
+                  )}
+                </span>
+                {offerSubscriptions && !isArea && (
+                  <AreaSubscriptionLink
+                    area={area.subjectId}
+                    locale={locale}
+                    describedBy={areaPrefix + area.subjectId}
+                  />
                 )}
               </li>
             ))}
