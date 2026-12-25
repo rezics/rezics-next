@@ -30,6 +30,11 @@ default and qualifiers on that same statement. A translated label, source weight
 [Realm thread tag](../apps/web/src/community/realm-community/tag-transport.ts) and a
 [trending query](../services/kernel/src/search/README.md#trending-searches) have different populations.
 
+[Book interests](feeds.md#book-interests-and-topic-feeds) use these identities for private,
+reader-selected sections. The browser matches choices to the current list's admitted terms
+and requests the same native refinements available to a visitor. The Zone configuration,
+shared presentation and authored order stay unchanged.
+
 **Selection and order are separate decisions.** A curator can choose which tag links appear.
 A facet can discover available values. An approved ranking can order tags by a specific measure.
 Each link opens the same scoped predicate for that tag. The order of works after the click belongs

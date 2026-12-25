@@ -41,7 +41,12 @@ export function useHomeTab(locale: string, member: boolean) {
     if (id === 'home' || id === 'following') return { id, stream: id as FeedStream };
     const mix = settings.feedMixes?.find((tab) => tab.id === id);
     if (mix) return mix;
-    if (!requested && (isPreset(id) || settings.feeds?.some((feed) => feed.id === id))) {
+    if (
+      !requested &&
+      (isPreset(id) ||
+        settings.feeds?.some((feed) => feed.id === id) ||
+        settings.topicFeeds?.some((feed) => feed.id === id))
+    ) {
       const href = `/${locale}${feedPath(id)}`;
       // The personal timeline owns its own reads. Replace the empty Home entry so Back cannot loop.
       if (router) void router.navigate({ href, replace: true });

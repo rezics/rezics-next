@@ -389,7 +389,12 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
               setError(false);
               setExpanded(undefined);
               setDraft(
-                settings.feeds || settings.feedTabs || settings.feedMixes || settings.feedTuning
+                settings.feeds ||
+                  settings.feedTabs ||
+                  settings.feedMixes ||
+                  settings.feedTuning ||
+                  settings.topicFeeds ||
+                  settings.interests
                   ? { ...settings, ...defaultSidebar }
                   : defaultSidebar,
               );

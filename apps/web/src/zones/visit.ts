@@ -2,6 +2,7 @@ import {
   isView,
   UI_LOCALES,
   parseBookSelection,
+  type PageFilter,
   type BookFilter,
   type BookSelection,
   type View,
@@ -51,6 +52,26 @@ export function validZoneFocus(value: unknown): value is string {
     (row === undefined || validBookRow(row)) &&
     !extra.length
   );
+}
+
+/** selectBookPage appends the canonical choices after the list's mandatory restrictions. */
+export function appliesBookFilters(filter: PageFilter, selected: BookFilter[]) {
+  if (!selected.length || !('and' in filter) || filter.and.length < selected.length) return false;
+  return filter.and.slice(-selected.length).every((clause, index) => {
+    if (!('statement' in clause)) return false;
+    const value = clause.statement;
+    const { property, concept, scheme } = selected[index]!;
+    return (
+      value.property === property &&
+      'in' in value &&
+      value.in.length === 1 &&
+      value.in[0] === concept &&
+      value.concept?.scheme === scheme &&
+      !value.concept.includeChildren &&
+      !value.inverse &&
+      !value.qualifiers?.length
+    );
+  });
 }
 
 export function readBookSelection(value: unknown): BookSelection | undefined {

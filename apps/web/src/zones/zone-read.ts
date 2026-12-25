@@ -35,7 +35,11 @@ type ZoneRouteClient = {
     $readPage: {
       post(
         body: ZonePageRequest,
-        options?: { query?: ZonePageQuery; headers?: { authorization?: string; [header: string]: string | undefined } },
+        options?: {
+          fetch?: { signal: AbortSignal };
+          query?: ZonePageQuery;
+          headers?: { authorization?: string; [header: string]: string | undefined };
+        },
       ): Promise<{
         status: number;
         data: ZonePageResponse | ZonePageReadProgress | null;
@@ -193,6 +197,7 @@ export async function readZonePage(
     authorization?: string;
     kernelSession?: string;
     session?: boolean;
+    signal?: AbortSignal;
   } = {},
 ): Promise<ZonePageOutcome> {
   const zone = (client as unknown as ZoneRouteClient).zones({ id });
@@ -210,9 +215,11 @@ export async function readZonePage(
       };
       const headers = zoneKernelHeaders(binding);
       const call: {
+        fetch?: { signal: AbortSignal };
         query?: ZonePageQuery;
         headers?: NonNullable<ReturnType<typeof zoneKernelHeaders>>;
       } = {};
+      if (options.signal) call.fetch = { signal: options.signal };
       if (cursor !== undefined) call.query = { cursor };
       if (headers !== undefined) call.headers = headers;
       result = await zone.$readPage.post(request, call);

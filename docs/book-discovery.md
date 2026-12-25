@@ -28,6 +28,11 @@ retain their authority over facts, privacy, activation and budgets.
 | [Candidate Zone](../apps/web/src/zones/candidates/book.ts) | Synthetic results through the configured reader, including denial and readiness. | Rendering those states. |
 | [Editorial home](../apps/web/src/zones/previews/books.tsx) | [Storybook](https://storybook.rezics.com/?path=/story/zones-books--home) uses local arrays, sample routes and an in-memory editor. | Page composition and interactions. The lists, metrics, chapter text, reviews and settings come from fixtures. |
 
+Signed-in readers can [choose Book interests and save topic feeds](feeds.md#book-interests-and-topic-feeds)
+from the Books entry and qualifying configured lists. Each topic is an exact selection of one or two
+tags or genres. A saved Zone selection keeps the list and its active tab. The original Books entry
+and authored lists work independently of the reader’s private preferences.
+
 The [preview catalogue](../apps/web/src/zones/previews/books.tsx) combines four classics with
 [23 fictional works](../apps/web/src/zones/previews/books-fixtures.ts). Only the latter supply ranking data,
 including six ongoing and sixteen completed serials. A bonus chapter updates a completed work without
