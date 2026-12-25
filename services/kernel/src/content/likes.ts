@@ -100,7 +100,7 @@ export async function listLikes(deps: FavoriteDependencies, actor: Actor, input:
       if (post) targets.push({ threadId: post.thread_id, postId: row.id });
     }
   }
-  const discussions = await discloseFavoriteTargets(deps, viewer, deadline, targets, true);
+  const discussions = await discloseFavoriteTargets(deps, viewer, deadline, targets, 'like');
   // Disclosure may cross partitions. Recheck the owner, audience and exact membership before returning any labels.
   if (!profile) await requireWatchOwner(deps, actor, deadline);
   const current = await refresh();
