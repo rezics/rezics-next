@@ -189,12 +189,11 @@ describe('Companion Subject views retain the complete supplied title, original t
     expect(html).not.toContain('data-slot="continue-group"');
     expect(html).toContain(escaped(m.subject_view_continue({ label: heading }, { locale: 'en' })));
     expect(html.match(/data-slot="subject-library"/g)).toHaveLength(1);
-    expect(html).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
-    const signIn = visitor?.match(/<a\b[^>]*\sdata-library-sign-in\b[^>]*>/g);
+    expect(html).not.toMatch(/<button\b[^>]*\sdata-library-sign-in\b/);
+    const signIn = visitor?.match(/<button\b[^>]*\sdata-library-sign-in\b[^>]*>/g);
     expect(signIn).toHaveLength(1);
-    expect(hrefs(signIn![0]!)).toContain(
-      `/auth/sign-in?return_to=${encodeURIComponent(contextHref(`${base}/credits`, qualifiedRealm))}`,
-    );
+    expect(signIn![0]).toContain('aria-haspopup="dialog"');
+    expect(signIn![0]).not.toContain('href=');
     expect(hrefs(region(html, 'nav', 'page-context'))).toEqual([
       `/en/realms/${qualifiedRealm}`,
       new URL(`${base}/credits`, 'https://rezics.invalid').pathname,

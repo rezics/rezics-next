@@ -1,3 +1,4 @@
+import { visitGuestShelf } from '../../support/book-shelf';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -243,13 +244,9 @@ const meta = {
       await expect(tools.querySelector('[lang="ja"], [lang="ar"]')).toBeNull();
     }
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
-    const libraryLink = await within(library).findByRole('link', { name: m.account_sign_in() });
-    await expect(libraryLink).toHaveAttribute(
-      'href',
-      `/auth/sign-in?return_to=${encodeURIComponent(contextHref(`${base}/credits`, selectedRealm))}`,
-    );
     await focusTarget(active);
-    await focusTarget(libraryLink);
+    const trigger = await visitGuestShelf(library, contextHref(`${base}/credits`, selectedRealm));
+    await focusTarget(trigger);
     await userEvent.keyboard('{Escape}');
     await expect(toggle).toHaveFocus();
     await expect(tools).not.toHaveAttribute('open');
