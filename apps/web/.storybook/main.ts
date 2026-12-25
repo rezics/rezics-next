@@ -116,7 +116,7 @@ const config: StorybookConfig = {
         'Lists',
         ['Type Lists', 'Member Lists'],
         'Discover',
-        ['Browse by Type', 'Collections', 'Search', ['Header Results'], 'Components'],
+        ['Browse by Type', 'Collections', 'Search', ['Header Results'], 'Benchmarks', 'Components'],
         'Realms',
         ['Realm - Readers Across Languages', 'Realm - Little Prince Readers'],
         'Library',

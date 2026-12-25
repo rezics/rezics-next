@@ -7,26 +7,31 @@ import { prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-f
 const prepare = () => prepareBenchmarks();
 const recover = () => prepareBenchmarks(true);
 const meta = {
-  title: 'Pages/Discover/Benchmarks',
+  title: 'Discover/Benchmarks',
+  id: 'pages-discover-benchmarks',
   parameters: { layout: 'fullscreen' },
   render: () => <PageStory visitor="Signed Out" path="/benchmarks" prepareFixture={prepare} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Versions: Story = {};
+export const Versions: Story = { name: 'Browse benchmark versions' };
 export const Rankings: Story = {
+  name: 'Compare model rankings',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={prepare} />,
 };
 export const Release: Story = {
+  name: 'Inspect a model release',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?releaseId=' + kestrel} prepareFixture={prepare} />,
 };
 export const WeightedVersions: Story = {
+  name: 'Weight two benchmark versions',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={prepare} />,
 };
 
 // The same release has three distinct conditions. The first run on the page is an unrelated declaration.
 export const MeasuredAnswers: Story = {
+  name: 'Compare answers to the same question',
   render: () => <PageStory visitor="Signed Out" path="/discover" prepareFixture={prepare} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -48,6 +53,7 @@ export const MeasuredAnswers: Story = {
 };
 
 export const RetryEvidence: Story = {
+  name: 'Read external evidence after a retry',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={recover} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
