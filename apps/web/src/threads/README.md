@@ -201,7 +201,7 @@ defines admission and moderation.
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Following the [2026-12-12 forum observations](../../../../ref/web/reference-structure.md#outside-references),
 both feeds show the current order in a single shared sort selector. Each menu item keeps its route and filters.
-Keep Start beside the heading and group the question finder and personal controls below it. Show opening
+Keep Start and the notification bell beside the heading. Group secondary actions in More. Show opening
 search and question filters on demand. A filtered address always exposes its form and reset. Reply search
 has a separate scope and remains independently reachable. Show a single question state and a compact byline.
 Global keeps the place visible above title, author and excerpt rows. On a phone the excerpt can wrap to
@@ -213,9 +213,16 @@ first-page pins and twenty ordinary results with one batched identity read. Rank
 Hot. A supplied answer status identifies a question in the row. A repeated title adds no excerpt.
 Thread activity gives the public reply count once, including zero and lower bounds. The count links to the
 first readable reply in the current order and restores focus on return. When activity is withheld, keep
-the jump without a count. Opening Reply addresses the opening post. Join the conversation starts or resumes
+the jump without a count. Opening Reply addresses the opening post. Write a reply starts or resumes
 the page draft. A confirmed vote stays in its target's queue until a new page takes ownership. It leaves
 the conversation activity observation and unrelated reader actions current.
+
+Use the same create, reply and watch controls for guests. Name the action and its target when asking for
+an account on activation. Keep the listing on a notification return and the listing origin on a new
+discussion. Return a direct reply
+to the canonical conversation with the selected post and `#reply`. Only the newly admitted composer
+can select a readable target. A missing target cannot fall back to an untargeted reply. A Watch return
+keeps reading context without a composer fragment. No sign-in return submits a command.
 
 A signed-in reader can receive a public discussion even after the private read settles. Keep the public text
 readable. Distinguish a confirmed refusal from missing reply advice and from a moderator lock. Offer one
@@ -283,7 +290,7 @@ the writer keeps that parent and the existing text. Inserting the quotation neve
 
 After a confirmed submission, the current writer can open or copy a direct link to their reply even if it
 landed beyond this page. The writer stays in place. Previous follows real visits through up to eight known
-reply windows, including an exact post that led to the next page. End of discussion asks for the last
+reply windows, including an exact post that led to the next page. Jump to last page asks for the last
 window only on activation. Its cursor stays with the reader. The destination checks every reply again,
 so the final window can have gaps. This action has no effect on the saved reading position.
 
@@ -591,16 +598,20 @@ jump the server checks the current destination again. No action creates a public
 ## Thread watch
 
 A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published
-replies in that thread. Open Discussion controls from the opening post’s More menu to change a thread watch. Each has its own in-app notification preference and still requires readable activity.
+replies in that thread. The listing bell opens Discussion notifications and the conversation bell opens
+Reply notifications. Each has its own in-app notification preference and still requires readable activity.
 Both controls link to the localized Settings sections for managing watches and choosing notification preferences.
 Stopping one watch leaves the other intact. Publication changes use the original revision and command key for
-exact retries. The acknowledgement describes that operation. Only a current read supplies the displayed state and
-advice for a new action. A failed status read alone says nothing about whether a change was requested.
+exact retries. Show the acknowledgement separately when a read fails or differs from its revision or state.
+Only a current read supplies the displayed state and advice for a new action.
+A failed status read alone says nothing about whether a change was requested.
 
 A signed-in reader can watch one currently readable thread for replies. Watching grants no
-read access and sends no email. The default thread route shows the confirmed state beside its title and offers one
-explicit Watch or Stop action. The mounted control reads private state only for the current thread and viewer/session;
-it uses a no-store read outside SSR/shared caches and retires the result when its target, access or credentials change.
+read access and sends no email. Open the bell beside the title to see the current state and the
+admitted action. Closing the panel preserves an unresolved command within that visit. Checking watch
+options keeps the panel open but replaces the private admission before offering a different action.
+The mounted control reads private state only for the current thread and viewer session.
+It uses a no-store read outside SSR/shared caches and retires the result when its target, access or credentials change.
 The generated native GET returns exactly `{watching}`; PUT and DELETE return 204. Each command freezes the thread,
 viewer/session stamp, original credential owner and requested state. There is no revision, command-key receipt or
 version lock. A 204 confirms the requested operation at its response. An unknown response offers explicit retry of the
@@ -671,11 +682,11 @@ The opening post leads the page. Align its title, author, prose and actions to t
 link the book title to the admitted originating section and show the score recorded on the opening revision.
 Use the canonical book link when there is no matching return destination. The post’s More menu opens Post
 details for licence, ancestry, citations, revision history and reading position. Its separate Discussion controls
-entry groups watches, notifications, thread saves, unread markers and saved discussions.
+entry groups mute, thread saves, unread markers and saved discussions.
 
 Place the reply count and reply action together between the opening and replies, above order, search and
 navigation. On phones the reply action takes the full width. A selected parent changes the action to Continue
-reply. Guests see the admitted sign-in link here. An opening-only window reports no replies on this page.
+reply. Guests see the same button here when replies are open. An opening-only window reports no replies on this page.
 View after sending preserves the list return for ordinary and new-tab navigation. Copy uses the public locator. Name each tool for assistive technology and focus the search field when opened. Keep native reply
 order across cursors. Only replies reserve a gutter for the author avatar and a collapsible branch rail.
 Align each reply’s parent excerpt, text and compact actions to its byline. Keep one composer and retain its

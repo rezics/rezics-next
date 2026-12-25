@@ -123,7 +123,6 @@ function PreparedReading({ boundaryStates = false }: { boundaryStates?: boolean 
           session === 'signed-in' ? { viewerId, idempotencyKey: id(800), reactions: {}, reviewVotes: {} } : undefined
         }
         returnTo="/"
-        signedOut={null}
         renderHeader={() => <h1 className="text-2xl font-semibold">{supplied.thread.title}</h1>}
         onMutation={async () => {}}
         onPageRefresh={async () => supplied}

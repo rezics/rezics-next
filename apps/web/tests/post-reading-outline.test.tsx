@@ -169,7 +169,6 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
         session="signed-out"
         personal={undefined}
         returnTo="/en/"
-        signedOut=""
         renderHeader={() => <h1>Published visit</h1>}
         onMutation={async () => {}}
         onPageRefresh={async () => page}

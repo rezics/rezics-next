@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState, type SyntheticEvent } from 'react';
@@ -31,6 +32,7 @@ export function RealmMemberGuide({
   current: () => boolean;
   checkMembership: (() => Promise<unknown>) | undefined;
 }) {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(initiallyOpen);
   const [check, setCheck] = useState<'idle' | 'checking' | 'failed'>('idle');
   const pending = useRef(false);
@@ -73,6 +75,7 @@ export function RealmMemberGuide({
     realm.discussions?.state === 'current'
       ? realm.discussions.threads.find((item) => item.sourceRevisionId && item.title?.trim())
       : undefined;
+  const discussionHref = discussion && threadLocation(locale, discussion, undefined, undefined, undefined, home);
   function guard(event: SyntheticEvent) {
     if (current()) return;
     event.preventDefault();
@@ -83,7 +86,7 @@ export function RealmMemberGuide({
       label={m.gapwelcome_title()}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open && current())}
-      className="max-w-md"
+      className="max-w-md grow"
       onClickCapture={guard}
       onAuxClickCapture={guard}
       onContextMenuCapture={guard}
@@ -91,8 +94,17 @@ export function RealmMemberGuide({
     >
       {open ? (
         <div className="min-w-0 space-y-1">
-          {discussion ? (
-            <a href={threadLocation(locale, discussion, undefined, undefined, undefined, home)} className={linkClass}>
+          {discussion && discussionHref ? (
+            <a
+              href={discussionHref}
+              className={linkClass}
+              onClick={(event) => {
+                if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+                  return;
+                event.preventDefault();
+                if (current()) void navigate({ href: discussionHref });
+              }}
+            >
               <span>
                 <span className="block text-xs text-muted-foreground">{m.gapwelcome_discussion()}</span>
                 <bdi className="line-clamp-2">{discussion.title}</bdi>

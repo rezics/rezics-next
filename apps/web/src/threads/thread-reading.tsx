@@ -18,6 +18,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
+import { AccountActionDialog } from '../session/account-action-dialog';
 import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { ChevronDownIcon, MessageSquarePlusIcon } from 'lucide-react';
@@ -242,7 +243,6 @@ export function ThreadReading({
   onPostIdsChange,
   onNextPage,
   Post,
-  signedOut,
   authorErasure,
 }: {
   page: ThreadReadingPage;
@@ -254,7 +254,6 @@ export function ThreadReading({
   preserveHistoryOnConnect?: boolean;
   activityQueryKey?: QueryKey;
   Post: typeof ThreadReadingPost;
-  signedOut: ReactNode;
   personal: ThreadReadingPersonal | undefined;
   replyReadPending?: boolean;
   session: SessionState | 'unknown';
@@ -800,13 +799,47 @@ export function ThreadReading({
     }
     if (!canFocusReply || !isPageCallbackCurrent() || focusedReplyLocation.current === location) return;
     focusedReplyLocation.current = location;
-    selectReplyParent(replyTargetRef.current.parentId);
-  }, [location, canFocusReply, pageCallbackRevision]);
+    // A sign-in return can ask to reply to the exact public post. The fresh page must
+    // contain that post. Never redirect a missing target to an untargeted reply.
+    if (linkedPost && (page.linkedPostUnavailable || replyParents.get(linkedPost)?.availability !== 'available'))
+      return;
+    selectReplyParent(replyTargetRef.current.parentId ?? linkedPost ?? null);
+  }, [location, canFocusReply, pageCallbackRevision, linkedPost, page.linkedPostUnavailable, replyParents]);
 
   const publicationSlowMode = usePublicationSlowMode(currentPersonal?.viewerId ?? '', thread.kind);
   const directoryReturn = pageCurrent
     ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
     : undefined;
+
+  const guestReply = pageCurrent && session === 'signed-out' && !guestReplyBlocked;
+  function replyDestination(post?: string) {
+    const href = threadLocation(
+      getLocale(),
+      { id: thread.id, title: displayTitle },
+      post ? undefined : (continuation ?? undefined),
+      post,
+      undefined,
+      placeReturn,
+      pollReturn,
+      subjectReturn,
+    );
+    return `${href.split('#', 1)[0]}#reply`;
+  }
+  const write = (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      aria-controls={canFocusReply ? 'reply' : undefined}
+      className="ui-control ms-auto w-full rounded-full px-4 shadow-none sm:w-auto"
+      onClick={() => {
+        if (canFocusReply && currentReplyAccess()) selectReplyParent(replyTargetRef.current.parentId);
+      }}
+    >
+      <MessageSquarePlusIcon aria-hidden="true" />
+      {replyTarget.parentId ? m.conversation_resume_reply() : m.thread_reply_placeholder()}
+    </Button>
+  );
 
   const commentHeader = (firstAnchor?: string) => (
     <div
@@ -837,21 +870,13 @@ export function ThreadReading({
         }}
       />
       {canFocusReply ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-controls="reply"
-          className="ui-control ms-auto w-full rounded-full px-4 shadow-none sm:w-auto"
-          onClick={() => {
-            if (currentReplyAccess()) selectReplyParent(replyTargetRef.current.parentId);
-          }}
-        >
-          <MessageSquarePlusIcon aria-hidden="true" />
-          {replyTarget.parentId ? m.conversation_resume_reply() : m.thread_reply_placeholder()}
-        </Button>
-      ) : pageCurrent && !guestReplyBlocked && session === 'signed-out' ? (
-        <div className="ms-auto min-w-0">{signedOut}</div>
+        write
+      ) : guestReply ? (
+        <AccountActionDialog
+          action={{ label: m.thread_reply_placeholder(), target: displayTitle ?? m.threads_untitled() }}
+          returnTo={replyDestination()}
+          trigger={write}
+        />
       ) : null}
     </div>
   );
@@ -1018,7 +1043,8 @@ export function ThreadReading({
                       replyParents={replyParents}
                       replyParentReader={parentReader}
                       replyPending={replyPending || !replyAvailable}
-                      replyUnavailable={guestReplyBlocked}
+                      replyUnavailable={guestReplyBlocked || !pageCurrent || (session !== 'signed-in' && !guestReply)}
+                      guestReplyHref={guestReply && row.readable ? replyDestination(post.id) : undefined}
                       onReply={() => {
                         if (replyAvailable) selectReplyParent(post.id);
                       }}

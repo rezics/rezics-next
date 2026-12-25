@@ -90,11 +90,15 @@ export const SignedOut: Story = {
   args: { visitor: 'Signed Out' },
   play: async (context) => {
     const canvas = await populatedReading(context);
-    const invite = await canvas.findByRole('link', { name: m.threads_sign_in_to_reply() });
-    await expect(invite).toBeVisible();
+    const reply = await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
+    await userEvent.click(reply);
+    const dialog = await screen.findByRole('dialog', { name: m.thread_reply_placeholder() });
+    const invite = within(dialog).getByRole('link', { name: m.account_sign_in() });
     const destination = new URL(invite.getAttribute('href')!, window.location.href).searchParams.get('return_to');
     await expect(destination).toContain('/' + thread.thread.id + '/');
     await expect(destination).toMatch(/#reply$/);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(reply).toHaveFocus());
     await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
   },
 };

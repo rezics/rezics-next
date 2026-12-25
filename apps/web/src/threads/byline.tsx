@@ -124,7 +124,11 @@ export function Byline({
               className={cn('inline text-xs', compact && showAuthor && 'ms-2')}
               items={[
                 showTime && (
-                  <time dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
+                  <time
+                    className="inline-block max-w-full"
+                    dateTime={createdAt}
+                    title={fullDateTime(createdAt, locale)}
+                  >
                     {timeText(createdAt, now, locale)}
                   </time>
                 ),

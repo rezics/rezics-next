@@ -82,7 +82,6 @@ async function render(page: ThreadReadingPage) {
     personal: undefined,
     session: 'signed-out',
     returnTo: '/',
-    signedOut: 'Sign in',
     renderHeader: (title) => createElement(ThreadReadingHeader, { page, title }),
     onMutation: async () => {},
     onPageRefresh: async () => page,

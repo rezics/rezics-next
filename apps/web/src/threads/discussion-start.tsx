@@ -10,10 +10,12 @@ import { useSession } from '../session/query';
 /** Opens the destination check. Only the signed-in route can admit the editor. */
 export function StartDiscussion({
   placeId,
+  placeTitle,
   returnTo,
   current,
 }: {
   placeId: string;
+  placeTitle?: string;
   returnTo: string;
   current?: () => boolean;
 }) {
@@ -33,8 +35,13 @@ export function StartDiscussion({
   const className = 'ui-control';
   return session.state === 'signed-out' ? (
     <AccountActionDialog
+      action={{ label: m.board_start_thread(), target: placeTitle ?? m.board_directory_discussion() }}
       returnTo={`/${getLocale()}/discussions/new/${placeId}?returnTo=${encodeURIComponent(returnTo)}`}
-      trigger={<Button type="button" className={className} onClickCapture={guard}>{label}</Button>}
+      trigger={
+        <Button type="button" className={className} onClickCapture={guard}>
+          {label}
+        </Button>
+      }
     />
   ) : (
     <Link

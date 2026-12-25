@@ -34,7 +34,6 @@ async function render(
     Post: ThreadReadingPost,
     session: personal ? 'signed-in' : 'signed-out',
     returnTo: '/',
-    signedOut: 'Sign in to reply',
     renderHeader: (title, visiblePage) =>
       createElement(ThreadReadingHeader, {
         page: visiblePage,
@@ -64,7 +63,7 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
   expect(html).not.toContain(m.thread_history_show());
   expect(html).toContain(m.report_more());
   const guest = renderedDocument(html).querySelector('[data-slot="conversation-comments"]');
-  expect(guest?.textContent).toContain('Sign in to reply');
+  expect(guest?.textContent).toContain(m.thread_reply_placeholder());
   expect(html).not.toContain('name="idempotency_key"');
   expect(html).not.toContain('thread-community-heading');
   for (const post of page.posts.posts) expect(html).toContain(`id="post-${post.id}"`);

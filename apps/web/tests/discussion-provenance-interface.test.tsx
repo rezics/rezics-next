@@ -134,7 +134,6 @@ test('discussion readers keep human context primary and exact source data reacha
     personal: undefined,
     session: 'signed-out',
     returnTo: '/',
-    signedOut: 'Sign in to reply',
     renderHeader: (title) => createElement('header', null, createElement('h1', null, title)),
     onMutation: async () => {},
     onPageRefresh: async () => tombstonePage,

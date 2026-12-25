@@ -64,7 +64,6 @@ async function render(loaded: LoadedThreadPage) {
         personal={undefined}
         session="signed-out"
         returnTo="/"
-        signedOut="Sign in"
         renderHeader={(title) => <ThreadReadingHeader page={page} title={title} />}
         onMutation={async () => {}}
         onPageRefresh={async () => page}

@@ -484,7 +484,11 @@ function NativeMembership({
       tabIndex={-1}
       aria-label={m.realm_membership_label()}
       aria-busy={busyNow || joinAdvice.isFetching || check === 'checking'}
-      className="min-w-0 space-y-3 [overflow-wrap:anywhere]"
+      className={
+        joined && !attempt && !refused && source.actions.participate === 'admitted'
+          ? 'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 [overflow-wrap:anywhere]'
+          : 'min-w-0 space-y-3 [overflow-wrap:anywhere]'
+      }
       data-slot="realm-membership"
       data-member-state={source.viewer.state === 'member' ? source.viewer.membership : source.viewer.state}
       data-membership-feedback={refused || attempt ? true : undefined}

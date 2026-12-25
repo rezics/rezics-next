@@ -52,6 +52,27 @@ type Story = StoryObj<typeof meta>;
 
 const participant = { accountId: discussionReaderId, prepareSessionOnEntry: true };
 export const PopulatedDiscussion: Story = { args: participant };
+export const CheckWatchOptions: Story = {
+  tags: ['interaction'],
+  args: participant,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const portal = within(canvasElement.ownerDocument.body);
+    const bell = await canvas.findByRole('button', { name: m.thread_reply_notifications() });
+    bell.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await portal.findByRole('button', { name: m.thread_watch_watch() }));
+    await portal.findByText(m.thread_watch_confirm_started());
+    const check = await portal.findByRole('button', { name: m.thread_watch_refresh_advice() });
+    check.focus();
+    await userEvent.keyboard('{Enter}');
+    const stop = await portal.findByRole('button', { name: m.thread_watch_stop() });
+    await waitFor(() => expect(stop).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(bell).toHaveFocus());
+  },
+};
+
 export const ReplyDenied: Story = {
   args: participant,
   beforeEach: () => prepareReplyAccess('denied'),
@@ -227,6 +248,44 @@ export const SparseContinuation: Story = {
 };
 export const IndependentFailure: Story = { args: { ...participant, path: threadHref(conversationFailure) } };
 export const SignedOutDiscussion: Story = { args: { visitor: 'Signed Out', credentialMode: 'anonymous' } };
+
+const publicParent = conversationDiscussionReplies[1]!;
+const replyAddress = `${threadHref(conversationDiscussion)}?post=${publicParent.id}#reply`;
+
+export const ReplyFromGuest: Story = {
+  tags: ['interaction'],
+  args: { visitor: 'Signed Out', credentialMode: 'anonymous' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const document = canvasElement.ownerDocument;
+    await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
+    const parent = document.getElementById(`post-${publicParent.id}`)!;
+    const reply = within(parent).getByRole('button', { name: m.thread_reply_to_post() });
+    reply.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await within(document.body).findByRole('dialog', { name: m.thread_reply_to_post() });
+    await expect(dialog).toHaveTextContent(m.thread_branch_position({ position: 3 }));
+    const login = within(dialog).getByRole('link', { name: m.account_sign_in() });
+    const href = new URL(login.getAttribute('href')!, window.location.href);
+    await expect(href.searchParams.get('return_to')).toBe(`/${getLocale()}${replyAddress}`);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(reply).toHaveFocus());
+    await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
+  },
+};
+
+export const ReplyAfterSignIn: Story = {
+  args: { ...participant, path: replyAddress },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const composer = await canvas.findByRole('region', { name: m.thread_reply_label() });
+    const parent = await within(composer).findByRole('link', { name: m.thread_reply_parent() });
+    await expect(parent).toHaveAttribute('href', `#post-${publicParent.id}`);
+    const editor = await mountedReplyEditor(canvas);
+    await waitFor(() => expect(editor).toHaveFocus());
+    await expect(within(composer).getByRole('button', { name: m.thread_write_send() })).toBeDisabled();
+  },
+};
 
 export const LargeConversation: Story = {
   name: '237 replies',

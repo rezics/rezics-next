@@ -10,6 +10,7 @@ import { DiscussionWatchEntry } from './discussion-watch-entry';
 
 type Props = {
   placeId: string;
+  placeTitle: string;
   returnTo: string;
   current?: () => boolean;
   ready: boolean;
@@ -21,6 +22,7 @@ export function DiscussionActions({ ready, children, ...place }: Props) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <StartDiscussion {...place} />
+      {ready ? <DiscussionWatchEntry {...place} /> : null}
       {ready ? (
         <Popover key={place.returnTo}>
           <PopoverTrigger
@@ -37,7 +39,6 @@ export function DiscussionActions({ ready, children, ...place }: Props) {
           >
             <EllipsisIcon aria-hidden="true" />
           </PopoverTrigger>
-          {/* Keep the notification visit alive through dismissal of either popover. */}
           <Primitive.Portal keepMounted>
             <Primitive.Positioner align="end" sideOffset={4} className="isolate z-50">
               <Primitive.Popup
@@ -46,7 +47,6 @@ export function DiscussionActions({ ready, children, ...place }: Props) {
               >
                 <DiscussionQuestionEntry {...place} />
                 {children}
-                <DiscussionWatchEntry {...place} />
               </Primitive.Popup>
             </Primitive.Positioner>
           </Primitive.Portal>

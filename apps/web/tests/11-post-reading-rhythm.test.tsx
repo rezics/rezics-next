@@ -78,7 +78,6 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
         session="signed-out"
         personal={undefined}
         returnTo="/en/"
-        signedOut=""
         renderHeader={() => <h1>Prepared multilingual reading</h1>}
         onMutation={async () => {}}
         onPageRefresh={async () => view.page}

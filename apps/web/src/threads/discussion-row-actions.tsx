@@ -62,7 +62,7 @@ export function DiscussionRowActions({
     } else if (questionReply === 'sign_in_required' && reader === null) {
       extraEntries.push({
         type: 'link',
-        label: m.threads_sign_in_to_reply(),
+        label: m.thread_reply_label(),
         icon: <ReplyIcon />,
         href: websiteSignInHref(replyHref),
       });
