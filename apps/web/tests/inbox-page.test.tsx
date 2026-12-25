@@ -570,6 +570,18 @@ test('individual Retry-After survives a shorter page wait and one deliberate ret
   }
 });
 
+test('an Inbox window for another recipient exposes neither the notice nor its commands', async () => {
+  const view = await mount(async () => readyInboxPage([notice('private-notice')], 'older', 'bob'));
+  try {
+    expect(view.host.textContent).toContain(m.inbox_read_denied());
+    expect(view.host.textContent).not.toContain('private-notice');
+    expect(view.host.querySelector('[data-notice-id], [data-inbox-notice-action]')).toBeNull();
+    expect(queryByRole(view.host, 'button', { name: m.inbox_next_page() })).toBeNull();
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('losing the session observation retires the private list while the viewer is unknown', async () => {
   const loadPage = mock(async () => readyInboxPage([notice('private-notice')], null, 'alice'));
   const view = await mount(loadPage);
@@ -838,7 +850,7 @@ test('Previous and browser return re-admit the exact unread address and restore 
   }
 });
 
-test('Mention follows a sparse page and returns to the exact filtered cursor', async () => {
+test('Mention re-admits a now read notice and keeps the preceding sparse page', async () => {
   const queries: InboxPageQuery[] = [];
   let nextReads = 0;
   const view = await mountRouted(
@@ -847,7 +859,7 @@ test('Mention follows a sparse page and returns to the exact filtered cursor', a
       if (query.kind === undefined) return readyInboxPage([notice('unfiltered')], null, 'alice', query.selection);
       if (!query.cursor) return readyInboxPage([], 'mention-older', 'alice', query.selection, query.kind);
       const text = ++nextReads === 1 ? 'Selected mention' : 'Current mention';
-      const item = { ...notice('older-mention', true, { text }), kind: 'mention' };
+      const item = { ...notice('older-mention', nextReads === 1, { text }), kind: 'mention' };
       return readyInboxPage([item], null, 'alice', query.selection, query.kind);
     },
     undefined,
@@ -872,8 +884,10 @@ test('Mention follows a sparse page and returns to the exact filtered cursor', a
     await view.settle(() => view.host.textContent?.includes('Current mention') === true);
     expect(view.host.textContent).toContain(m.inbox_return_notice_restored());
     expect(document.activeElement).toBe(
-      view.host.querySelector('[data-notice-id="older-mention"] [data-inbox-notice-action]'),
+      view.host.querySelector('[data-notice-id="older-mention"] a[data-slot="list-row-link"]'),
     );
+    await view.click(m.inbox_previous_page());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
     await view.click(m.inbox_triage_filter_unread());
     await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
     await view.click(m.inbox_kind_mention());
@@ -884,6 +898,7 @@ test('Mention follows a sparse page and returns to the exact filtered cursor', a
       { selection: 'all', kind: 'mention' },
       { selection: 'all', kind: 'mention', cursor: 'mention-older' },
       { selection: 'all', kind: 'mention', cursor: 'mention-older' },
+      { selection: 'all', kind: 'mention' },
       { selection: 'unread', kind: 'mention' },
       { selection: 'unread' },
     ]);

@@ -4,9 +4,9 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 
 const title = 'Reading together';
-const summary = 'A new post on a thread you watch';
 
 export async function openWatchGroup(list: HTMLElement) {
+  const summary = m.inbox_kind_thread_activity();
   const group = within(list).getByText(title, { selector: 'summary bdi' }).closest('summary');
   if (!group) throw new Error('Missing watched conversation disclosure');
   const preview = within(group).getByText(summary);
@@ -21,7 +21,7 @@ export async function openWatchGroup(list: HTMLElement) {
   await expect(members.map((row) => row.dataset.kind)).toEqual(['thread_watch', 'mention']);
   const watch = within(members[0]!);
   await expect(watch.getByText(m.inbox_kind_thread_activity())).toBeVisible();
-  await expect(watch.getByRole('link', { name: /^A new post on a thread you watch\./ })).toHaveAttribute(
+  await expect(watch.getByRole('link', { name: (name) => name.startsWith(summary) })).toHaveAttribute(
     'href',
     inboxContent.threadHref(getLocale(), {
       id: '01a17a3b-0884-721b-91ef-d7ffd7bb58f1',

@@ -23,6 +23,10 @@ function status(choice: MuteChoice) {
   }
 }
 
+export function mutedDiscussionsHref() {
+  return `/${getLocale()}/settings#watches`;
+}
+
 export function DiscussionMuteActions({ choice, request }: { choice: MuteChoice; request: (muted?: boolean) => void }) {
   const statusId = useId();
   const checkButton = useRef<HTMLButtonElement>(null);
@@ -63,7 +67,11 @@ export function DiscussionMuteActions({ choice, request }: { choice: MuteChoice;
         >
           {m.thread_mute_check()}
         </Button>
-        <a href={`/${getLocale()}/settings#watches`} className="underline underline-offset-4">
+        <a
+          data-inbox-muted-discussions=""
+          href={mutedDiscussionsHref()}
+          className="inline-flex min-h-11 items-center underline underline-offset-4"
+        >
           {m.settings_muted_discussions_heading()}
         </a>
       </div>

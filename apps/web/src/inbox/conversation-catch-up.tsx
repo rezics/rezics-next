@@ -1,3 +1,5 @@
+import { RelativeTime } from '@rezics/ui/relative-time';
+import { getLocale } from '../paraglide/runtime.js';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { AtSign, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -86,12 +88,14 @@ export function renderInboxCatchUp(
       <li key={`conversation:${entry.threadId}`} className="min-w-0">
         <details data-inbox-conversation="" className="group/conversation">
           <NativeDisclosureSummary className="flex min-h-11 cursor-pointer scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] items-center gap-2.5 sm:gap-3 rounded-md px-1 py-3 text-sm wrap-anywhere sm:px-3 no-underline hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-            <span className="flex w-8 shrink-0 justify-center group-open/conversation:hidden">
+            <span className="flex w-8 shrink-0 justify-center self-start mt-0.5 group-open/conversation:hidden">
               <InboxNoticeActorVisual presentation={actor} notice={preview} fallbackClassName="text-muted-foreground" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-x-2">
-                <bdi className="min-w-0 text-base font-semibold leading-snug">{title}</bdi>
+                <bdi className={`min-w-0 text-base leading-snug ${unread.length ? 'font-semibold' : 'font-medium'}`}>
+                  {title}
+                </bdi>
                 {unread.some((notice) => notice.kind === 'mention') ? (
                   <AtSign
                     role="img"
@@ -110,14 +114,17 @@ export function renderInboxCatchUp(
                 <span className="sr-only">{unreadLabel}</span>
               </span>
               {summary ? (
-                <span className="mt-1 line-clamp-2 max-w-prose text-muted-foreground group-open/conversation:hidden">
+                <span className="line-clamp-2 max-w-prose text-muted-foreground group-open/conversation:hidden">
                   <bdi className="font-medium text-foreground">{actor.label}</bdi> · <bdi>{summary}</bdi>
+                  <span className="ms-2 text-xs">
+                    <RelativeTime value={preview.createdAt} locale={getLocale()} timeZone="UTC" />
+                  </span>
                 </span>
               ) : null}
             </span>
             <ChevronDown
               aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground group-open/conversation:rotate-180"
+              className="size-11 shrink-0 p-3.5 text-muted-foreground group-open/conversation:rotate-180"
             />
           </NativeDisclosureSummary>
           <ol aria-label={title} className="ms-2 space-y-1 border-s ps-2 sm:ms-4 sm:ps-3">
