@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -24,6 +24,7 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
   const locale = getLocale();
   const visit = useId();
   const root = useRef<HTMLDivElement>(null);
+  const moveFocus = useRef(false);
   const scope = useRef<Scope | null>(null);
   const [choice, setChoice] = useState<EntityPickerSubject>();
 
@@ -85,21 +86,22 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
       ),
   });
 
-  function pick(next?: EntityPickerSubject) {
-    if (disabled) return;
-    setChoice(next);
-    requestAnimationFrame(() => {
-      const group = root.current;
-      const active = document.activeElement;
-      // Removing the old control can return focus to the surrounding dialog.
-      if (
-        !group ||
-        (active !== document.body && active !== group.closest('[role="dialog"]') && !group.contains(active))
-      )
-        return;
-      group.querySelector<HTMLElement>('[role="combobox"]:not(:disabled), button:not(:disabled)')?.focus();
-    });
+  function focusPicker() {
+    root.current?.querySelector<HTMLElement>('[role="combobox"]:not(:disabled), button:not(:disabled)')?.focus();
   }
+
+  function pick(next?: EntityPickerSubject) {
+    if (disabled || choice === next) return;
+    moveFocus.current = true;
+    setChoice(next);
+  }
+
+  // Focus the replacement before the dialog restores focus after the old control disappears.
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    focusPicker();
+  }, [choice]);
 
   const data = reference.isSuccess && !reference.isFetching ? reference.data : undefined;
   const resolved = data?.result.status === 'ready' ? data.result : undefined;
@@ -158,7 +160,10 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
                   size="sm"
                   className="ui-touch-target"
                   disabled={disabled}
-                  onClick={() => void reference.refetch()}
+                  onClick={() => {
+                    focusPicker();
+                    void reference.refetch();
+                  }}
                 >
                   {m.condition_concept_retry_reference()}
                 </Button>
