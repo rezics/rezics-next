@@ -1,4 +1,8 @@
-import { ArrowUpRight } from 'lucide-react';
+import { websiteSignInHref } from '../session/return-target';
+import { EditionCandidateList, type CandidatePosition } from './edition-candidate-list';
+import type { ReadCandidates } from './edition-candidates';
+import { readEditionCandidates } from './edition-candidates-read';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -57,8 +61,11 @@ import {
   type EditionPublicationState,
 } from './edition-create';
 
+const loadCandidates: ReadCandidates = (data) => readEditionCandidates({ data });
+
 /** Route composition keeps token refresh independent of the mounted publication intent. */
 export function EditionPublicationPanel({
+  candidates,
   initialSource,
   initialEditionId,
   initialResume,
@@ -66,6 +73,7 @@ export function EditionPublicationPanel({
   api: override,
   controller: suppliedController,
 }: {
+  candidates?: ReadCandidates | undefined;
   initialSource?: EditionSourceIdentity | undefined;
   initialEditionId?: string | undefined;
   initialResume?: EditionResumeRead | undefined;
@@ -110,23 +118,31 @@ export function EditionPublicationPanel({
   );
   // Loader metadata belongs to the initial session; a replacement session must read it again.
   const initialController = useRef(controller);
-  if (!override && session.state !== 'signed-in')
+  if (!override && session.state !== 'signed-in') {
+    const search = new URLSearchParams(
+      initialEditionId !== undefined ? { editionId: initialEditionId } : initialSource,
+    );
+    if (initialOriginToken) search.set('editionOrigin', initialOriginToken);
     return (
       <article className="mx-auto w-full max-w-3xl space-y-4">
-        <PageHeading>{m.edition_publication_heading()}</PageHeading>
-        <p role="status">{m.edition_publication_sign_in()}</p>
+        <PageHeading>{m.creator_editions_heading()}</PageHeading>
         {session.state === 'signed-out' ? (
           <a
-            className="inline-flex items-center underline"
-            href={`/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/editions/new${initialEditionId !== undefined ? `?${new URLSearchParams({ editionId: initialEditionId })}` : initialSource ? `?${new URLSearchParams(initialSource)}` : ''}`)}`}
+            className={buttonVariants({ className: 'ui-control' })}
+            href={websiteSignInHref(localizeHref('/editions/new' + (search.size ? '?' + search : '')))}
           >
-            {m.content_edition_sign_in()}
+            {initialEditionId === undefined ? m.creator_editions_create() : m.creator_editions_open()}
           </a>
-        ) : null}
+        ) : (
+          <p role="status">{m.edition_publication_loading()}</p>
+        )}
       </article>
     );
+  }
   return (
     <EditionPublication
+      key={session.subject}
+      candidates={candidates ?? (override ? undefined : loadCandidates)}
       controller={controller}
       initialSource={initialSource}
       initialEditionId={initialEditionId}
@@ -140,6 +156,7 @@ export function EditionPublicationPanel({
 /** A fixed-edition creator has no shadcn equivalent. Shared document rendering owns canonical bytes. */
 export function EditionPublication({
   controller,
+  candidates,
   initialSource,
   initialEditionId,
   initialResume,
@@ -147,6 +164,7 @@ export function EditionPublication({
   originAccountId,
 }: {
   controller: EditionPublicationController;
+  candidates?: ReadCandidates | undefined;
   initialSource?: EditionSourceIdentity | undefined;
   initialEditionId?: string | undefined;
   initialResume?: EditionResumeRead | undefined;
@@ -156,6 +174,7 @@ export function EditionPublication({
   const session = useSession();
   const router = useRouter({ warn: false });
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
+  const [position, setPosition] = useState<CandidatePosition>({ kind: 'review', pages: [] });
   const [sourceLink, setSourceLink] = useState('');
   const [invalidLink, setInvalidLink] = useState(false);
   const [linkEdited, setLinkEdited] = useState(false);
@@ -167,6 +186,7 @@ export function EditionPublication({
   const locale = getLocale();
   const initialPostId = initialSource?.postId;
   const initialRevisionId = initialSource?.revisionId;
+  const problem = useRef<HTMLParagraphElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const handoff = useRef<{
     caller: HTMLButtonElement;
@@ -217,7 +237,6 @@ export function EditionPublication({
       pending.result !== state ||
       controller.snapshot() !== state ||
       state.busy ||
-      state.failure ||
       state.uncertain ||
       state.intent ||
       state.review ||
@@ -225,7 +244,8 @@ export function EditionPublication({
       (document.activeElement !== pending.caller && document.activeElement !== document.body)
     )
       return;
-    resultHeading.current?.focus();
+    if (state.failure) problem.current?.focus();
+    else resultHeading.current?.focus();
   }, [controller, state]);
   const activate = (event: MouseEvent<HTMLButtonElement>, run: () => void) => {
     handoff.current = null;
@@ -268,7 +288,9 @@ export function EditionPublication({
       originSource.current = null;
       return;
     }
-    if (!sourceIdentity) return;
+    // A blank creation address belongs to the inventory visit. Choosing a different
+    // candidate before the first draft does not replace that address.
+    if (!sourceIdentity || (!initialSource && !originEditionId)) return;
     if (!originSource.current || originSource.current.token !== originToken) {
       originSource.current = { token: originToken, identity: sourceIdentity };
       return;
@@ -278,7 +300,7 @@ export function EditionPublication({
       originSource.current = { token: originToken, identity: sourceIdentity };
       setOrigin({ kind: 'lost', reason: 'replaced' });
     }
-  }, [originToken, sourceIdentity]);
+  }, [originToken, sourceIdentity, initialSource, originEditionId]);
   useEffect(() => {
     if (originCredential.current === session.csrfToken) return;
     originCredential.current = session.csrfToken;
@@ -414,66 +436,89 @@ export function EditionPublication({
       ? editionMatchesSource(edition, source, state.targetSubjectId)
       : edition.editionId === state.resumeEditionId);
   const controls = useRef<HTMLDivElement>(null);
+  const browse =
+    !state.busy && (!previewSource || choosingRevision) && (!initialSource || !!state.identity || !!failure);
   const sourceForm = (
     <section className="space-y-4" aria-label={m.edition_publication_source_heading()}>
-      <p className="text-sm text-muted-foreground">{m.edition_publication_selection_help()}</p>
-      <form
-        className="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const identity = editionSourceFromLink(sourceLink, window.location.origin);
-          setInvalidLink(!identity);
-          if (identity) {
+      {browse && candidates && originAccountId && (
+        <EditionCandidateList
+          position={position}
+          onMove={setPosition}
+          accountId={originAccountId}
+          read={candidates}
+          onChoose={(event, identity) => {
+            setSourceLink('');
             setLinkEdited(false);
             setChoosingRevision(false);
-            void controller.select(identity);
-          }
-        }}
-      >
-        <Field data-invalid={invalidLink}>
-          <FieldLabel htmlFor={sourceId}>{m.edition_publication_source_link()}</FieldLabel>
-          <Input
-            id={sourceId}
-            value={sourceLink}
-            onChange={(event) => {
-              setSourceLink(event.target.value);
-              setLinkEdited(!!event.target.value.trim());
-              setInvalidLink(false);
-            }}
-            aria-describedby={invalidLink ? `${sourceId}-error` : undefined}
-            disabled={state.busy}
-            aria-invalid={invalidLink}
-            placeholder={`/${locale}/posts/…/revisions/…`}
-          />
-          {invalidLink ? (
-            <p id={`${sourceId}-error`} role="alert" className="text-sm">
-              {m.edition_publication_invalid_link()}
-            </p>
-          ) : null}
-        </Field>
-        <Button className="ui-control" type="submit" disabled={state.busy || !sourceLink.trim()}>
-          {m.edition_publication_load()}
-        </Button>
-      </form>
+            setInvalidLink(false);
+            activate(event, () => void controller.select(identity));
+          }}
+        />
+      )}
+      <details open={!candidates || !!sourceLink || invalidLink} className="space-y-3">
+        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm font-medium text-primary">
+          {m.edition_publication_source_link()}
+        </NativeDisclosureSummary>
+        <p className="text-sm text-muted-foreground">{m.edition_publication_selection_help()}</p>
+        <form
+          className="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const identity = editionSourceFromLink(sourceLink, window.location.origin);
+            setInvalidLink(!identity);
+            if (identity) {
+              setLinkEdited(false);
+              setChoosingRevision(false);
+              void controller.select(identity);
+            }
+          }}
+        >
+          <Field data-invalid={invalidLink}>
+            <FieldLabel htmlFor={sourceId}>{m.edition_publication_source_link()}</FieldLabel>
+            <Input
+              id={sourceId}
+              value={sourceLink}
+              onChange={(event) => {
+                setSourceLink(event.target.value);
+                setLinkEdited(!!event.target.value.trim());
+                setInvalidLink(false);
+              }}
+              aria-describedby={invalidLink ? `${sourceId}-error` : undefined}
+              disabled={state.busy}
+              aria-invalid={invalidLink}
+              placeholder={`/${locale}/posts/…/revisions/…`}
+            />
+            {invalidLink ? (
+              <p id={`${sourceId}-error`} role="alert" className="text-sm">
+                {m.edition_publication_invalid_link()}
+              </p>
+            ) : null}
+          </Field>
+          <Button className="ui-control" type="submit" disabled={state.busy || !sourceLink.trim()}>
+            {m.edition_publication_load()}
+          </Button>
+        </form>
+      </details>
     </section>
   );
   return (
     <article
-      className="@container/publication mx-auto w-full max-w-6xl space-y-5 text-foreground wrap-anywhere"
+      className={`@container/publication mx-auto w-full ${previewSource ? 'max-w-6xl' : 'max-w-3xl'} space-y-5 text-foreground wrap-anywhere`}
       aria-busy={state.busy}
     >
-      {origin ? (
-        <CreatorEditionOriginPanel
-          resolution={origin}
-          onRestart={restartInventory}
-          {...(origin.kind === 'current'
-            ? {
-                onReturn: returnToInventory,
-                editionId: origin.receipt.editionId,
-                sourceRevisionId: state.identity?.revisionId ?? initialSource?.revisionId ?? null,
-              }
-            : {})}
-        />
+      {origin?.kind === 'current' ? (
+        <Button
+          data-creator-edition-origin="current"
+          type="button"
+          variant="ghost"
+          className="ui-control px-0 text-muted-foreground"
+          onClick={returnToInventory}
+        >
+          <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+          {m.creator_edition_origin_return()}
+        </Button>
+      ) : origin ? (
+        <CreatorEditionOriginPanel resolution={origin} onRestart={restartInventory} />
       ) : null}
       <header className="space-y-1">
         {!originToken && (
@@ -498,34 +543,21 @@ export function EditionPublication({
             {m.creator_editions_heading()}
           </a>
         )}
-        <PageHeading>{m.edition_publication_heading()}</PageHeading>
+        <PageHeading lang={edition?.state === 'draft' ? edition.identity?.subject.label?.language : undefined}>
+          {edition?.state === 'draft'
+            ? editionSubjectName(edition.identity?.subject)
+            : !edition && initialEditionId === undefined
+              ? m.creator_editions_create()
+              : m.edition_publication_heading()}
+        </PageHeading>
       </header>
-      {!edition && !state.intent && state.resumeEditionId === null && initialEditionId === undefined ? (
-        previewSource ? (
-          <details
-            className="max-w-3xl space-y-3"
-            open={choosingRevision}
-            onToggle={(event) => setChoosingRevision(event.currentTarget.open)}
-          >
-            <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm font-medium text-primary">
-              {m.rw_editions_change_revision()}
-            </NativeDisclosureSummary>
-            {sourceForm}
-          </details>
-        ) : (
-          <div className="max-w-3xl space-y-2">
-            <h2 className="scroll-mt-24 text-lg font-semibold">{m.edition_publication_source_heading()}</h2>
-            {sourceForm}
-          </div>
-        )
-      ) : null}
       {state.busy ? <p role="status">{m.edition_publication_loading()}</p> : null}
       {failure ? (
         <section
           className="max-w-3xl space-y-4 border-s-2 border-destructive ps-4"
           aria-label={m.edition_publication_status_heading()}
         >
-          <p role="alert">
+          <p role="alert" ref={problem} tabIndex={-1} className="scroll-mt-24">
             {failure.receipt
               ? m.edition_identity_recorded()
               : failure.kind === 'uncertain'
@@ -533,7 +565,9 @@ export function EditionPublication({
                 : failure.kind === 'conflict'
                   ? m.edition_publication_conflict()
                   : failure.kind === 'refused'
-                    ? m.edition_publication_refused()
+                    ? state.identity && !state.edition && !state.intent && !source
+                      ? m.edition_candidates_refused()
+                      : m.edition_publication_refused()
                     : failure.kind === 'missing'
                       ? m.edition_publication_missing()
                       : m.edition_publication_unavailable()}
@@ -561,6 +595,25 @@ export function EditionPublication({
             ) : null}
           </div>
         </section>
+      ) : null}
+      {!state.busy && !edition && !state.intent && state.resumeEditionId === null && initialEditionId === undefined ? (
+        previewSource ? (
+          <details
+            className="max-w-3xl space-y-3"
+            open={choosingRevision}
+            onToggle={(event) => setChoosingRevision(event.currentTarget.open)}
+          >
+            <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm font-medium text-primary">
+              {m.rw_editions_change_revision()}
+            </NativeDisclosureSummary>
+            {sourceForm}
+          </details>
+        ) : (
+          <div className="max-w-3xl space-y-2">
+            <h2 className="sr-only">{m.edition_publication_source_heading()}</h2>
+            {sourceForm}
+          </div>
+        )
       ) : null}
       <div
         className={

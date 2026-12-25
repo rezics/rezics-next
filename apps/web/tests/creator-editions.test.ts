@@ -200,7 +200,10 @@ test('unavailable continuations offer retry and first-page recovery while denial
     const html = renderToStaticMarkup(createElement(CreatorEditionsView, { page }));
     expect(html).not.toContain('id="creator-editions-inventory"');
     expect(html).not.toContain(published.editionId);
-    expect(html).not.toContain(m.creator_editions_empty());
+    if (kind === 'sign-in') {
+      expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(localizeHref('/editions/new'))}"`);
+      expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(creatorEditionsHref())}"`);
+    } else expect(html).not.toContain(m.creator_editions_empty());
     expect(html).not.toContain('/creator/offers/new');
     const recovery = renderToStaticMarkup(createElement(CreatorEditionsView, { page, cursor: 'opaque/+=' }));
     if (kind === 'unavailable')

@@ -43,7 +43,7 @@ export type PublicationExampleState =
   | 'uncertain-publish';
 
 /** Constructed producer DTOs exercise the real typed wire adapter, never native proof or product defaults. */
-export async function publicationFixture(state: PublicationExampleState) {
+export async function publicationFixture(state: PublicationExampleState | 'browse') {
   const text = fromPlainText(fixedText);
   const imageId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
   const body =
@@ -109,6 +109,8 @@ export async function publicationFixture(state: PublicationExampleState) {
       if (request.headers.get('authorization') !== 'Bearer story-creator')
         return Response.json({ code: 'forbidden' }, { status: 403 });
       if (path === '/v1/media/presentations') return Response.json({ images: [] });
+      if (state === 'browse' && path.startsWith('/v1/posts/') && path !== `/v1/posts/${postId}/revisions/${revisionId}`)
+        return Response.json({ code: 'not_found' }, { status: 404 });
       if (path === `/v1/posts/${postId}/revisions/${revisionId}`)
         return Response.json({
           post: revision,
@@ -205,8 +207,8 @@ export async function publicationFixture(state: PublicationExampleState) {
   );
   const api = createNativeEditionCreateApi('https://kernel.example', 'Bearer story-creator', creatorId, fetcher);
   let controller = new EditionPublicationController(api);
-  await controller.select(identity);
-  if (state !== 'selection' && state !== 'image-preview-unavailable') {
+  if (state !== 'browse') await controller.select(identity);
+  if (state !== 'browse' && state !== 'selection' && state !== 'image-preview-unavailable') {
     controller.chooseSubject(subjectId);
     await controller.create();
     if (state === 'published' || state === 'refused' || state === 'conflict' || state === 'reloaded-published')
@@ -225,6 +227,7 @@ export async function publicationFixture(state: PublicationExampleState) {
     calls,
     resumed,
     fetcher,
+    currentEdition: () => (edition ? { ...edition, identity: editionIdentity() } : null),
     withholdIdentity() {
       subjectIdentity = { id: subjectId, kind: 'withheld', label: null };
     },
