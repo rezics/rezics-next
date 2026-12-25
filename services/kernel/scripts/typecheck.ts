@@ -180,6 +180,8 @@ export async function runKernelTypecheck(
   if (generationOnly && !emitClient) throw new Error('Generation-only mode requires --emit-client');
   const emitSchema = args.find((arg) => arg.startsWith('--emit-schema='))?.slice('--emit-schema='.length);
   schemaModules(emitSchema);
+  // Reject bad migration headers before host placement. The selected host rechecks its own snapshot.
+  validateKernelMigrationVersions(directory, new Date());
   const runCommands = dependencies.typecheck ?? typecheck;
   const withDatabase = dependencies.withThrowawayDatabase ?? withThrowawayDatabase;
   const checkDatabaseReady = dependencies.assertCompilerDatabaseReady ?? assertCompilerDatabaseReady;
@@ -253,8 +255,6 @@ export async function runKernelTypecheck(
       );
   if (placed !== null) return compilerPlacementResult(label, placed);
   writeCommandObservation(label, commandObservation(remoteCommand, repository, env), env);
-  // The compiler database applies the same migrations as derived generation, in admitted custody only.
-  validateKernelMigrationVersions(directory, new Date());
   // The analysis cache is prepared by typecheck itself, with its own phases, so the seam must not prepare it again.
   const run = async () => {
     if (env.DATABASE_URL) return compile(env);
