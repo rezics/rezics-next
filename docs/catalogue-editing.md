@@ -82,7 +82,14 @@ statement. Cite each claim and review the terms and initial facts together. See 
 [model and relationship directions](../packages/definitions/README.md#creative-assets-and-packages)
 and the [lighting kit example](../examples/assets/README.md#inspect-the-lighting-kit-offline).
 
-A gallery video accepts an HTTPS watch URL, with optional caption, credit, position and spoiler level.
+For an independently titled trailer, music video or clip, add the **Video work** Subject to the gallery.
+Choose its purpose, caption, credit, position and spoiler level on that appearance. Link an independently
+catalogued illustration through **Gallery artwork**. A work can appear more than once. Keep each
+appearance and its position distinct. On the video itself, add any supported HTTPS viewing links and
+cite their sources. A video can have a catalogue page, discussion and collection entries before it has
+a watch link. See [gallery delivery](../apps/web/src/features/catalogue/subject-gallery/README.md).
+
+For an ordinary attachment, use the gallery image field.
 A new image needs an existing Subject and a [sourced image import](../services/importer/README.md#propose-a-sourced-cover-or-gallery-image).
 Once selected, disclosed images can be picked again in the same Subject's facts editor as cover or gallery
 artwork. The bounded Subject preview reserves a slot for the gallery statement being corrected. A proposal
@@ -103,7 +110,7 @@ reload and authority changes in the mounted application. Each row below is an ac
 | `new` → `people`, `concept`, `recipe` | Keep people and organizations distinct, retain classification and credit handoffs, and require current recipe review. |
 | `new` → `album`, `music-context`, `file` | Check album review, configured music Types, files and release groups. Empty or withdrawn definitions grant no write. |
 | `publication?work=…` or `publication?isbn=…` | Resolve the work before review. Return to that work and retain exact-ID recovery. No unbound shortcut. |
-| `new` → Assets and packages | Choose Asset version, set the parent and kind, add a licence and video, and inspect the review. Change Type and return to the private draft. Verify a withdrawn Type keeps the draft and blocks creation. |
+| `new` → Assets and packages | Choose Asset version, set the parent and kind, add a licence and format, and inspect the review. Change Type and return to the private draft. Verify a withdrawn Type keeps the draft and blocks creation. |
 | `new` → AI models and benchmarks | Choose Model release, add the Model link, version label and evidence. Confirm the link requires an AI model even when an application has the same name. |
 | `new` → Benchmark | Create a suite with a cited component edition. Confirm readers can follow the edition to its original benchmark and the suite. Check that the workspace opens on the chosen Subject. |
 | `new` with a generic Type | Compare sparse, delayed, failed, stale, empty and long multilingual results. Change Type and cancel. Edit a language from review. Retain the draft through rejection and retry the exact command after uncertain delivery. |

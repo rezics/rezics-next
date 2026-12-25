@@ -94,6 +94,9 @@ function GameShowcase({
   state?: GameShowcaseState;
   entry?:
     | 'work'
+    | 'trailer'
+    | 'opening'
+    | 'artwork'
     | 'series'
     | 'expansion'
     | 'release'
@@ -119,6 +122,9 @@ function GameShowcase({
   const id = {
     work,
     visitor: work,
+    trailer: gameId(930),
+    opening: gameId(934),
+    artwork: gameId(933),
     series: gameSeries.id,
     expansion: gameAddon.id,
     release: gameReleases[1]!.id,
@@ -503,6 +509,12 @@ export const Releases: Story = {
   name: 'All releases',
   args: { view: 'editions' },
 };
+export const VideoWork: Story = { args: { entry: 'trailer' } };
+export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
+export const IndependentArtwork: Story = { args: { entry: 'artwork' } };
+export const GalleryArtwork: Story = {
+  args: { view: 'gallery', media: gameSubjectMap.get(game.id)!.statements['rezics:galleryArtwork']![0]!.id },
+};
 export const Gallery: Story = { args: { view: 'gallery' } };
 export const SharedScreenshot: Story = {
   args: {
@@ -542,12 +554,17 @@ export const GalleryNavigation: Story = {
     const first = strip.getByRole('button', { name: gameGallery[0]!.title });
     first.focus();
     await userEvent.keyboard('{ArrowRight}');
-    const expectTrailer = (container: HTMLElement) =>
-      waitFor(async () => {
+    const expectTrailer = async (container: HTMLElement) => {
+      const player = within(container);
+      await expect(await player.findByRole('link', { name: 'Harbour Lights · Launch trailer' })).toBeVisible();
+      await expect(container.querySelector('iframe')).toBeNull();
+      await userEvent.click(await player.findByRole('button', { name: /YouTube/ }));
+      await waitFor(async () => {
         const src = container.querySelector('iframe')?.src;
         await expect(src).toContain('https://www.youtube-nocookie.com/embed/');
         await expect(src).not.toContain('autoplay=1');
       });
+    };
     await expectTrailer(region);
     const expand = gallery.getByRole('button', { name: m.subject_gallery_expand() });
     await userEvent.click(expand);

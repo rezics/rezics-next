@@ -3,6 +3,8 @@ import { createContext, useCallback, useSyncExternalStore, type ReactNode } from
 import { useSession } from '../../../session/query';
 import { browserObservation } from '../../../session';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
+import { loadGalleryMember } from '../subject-gallery/actions';
+import type { MemberRead } from '../subject-gallery/delivery';
 import { loadSubjectArtwork } from './actions';
 import { GallerySourceProvider } from './preview-source';
 import type { ArtworkTransport } from './read';
@@ -10,6 +12,7 @@ import type { ArtworkTransport } from './read';
 export const ArtworkReaderContext = createContext<{
   incarnation: unknown;
   read?: ArtworkTransport | undefined;
+  readMember?: MemberRead | undefined;
   current?: (() => boolean) | undefined;
 }>({ incarnation: null });
 
@@ -34,6 +37,14 @@ export function SubjectArtworkSession({ locale, children }: { locale: string; ch
     },
     [expectedReader, lifetime, locale, observation, store],
   );
+  const readMember = useCallback<MemberRead>(
+    async (member, signal) => {
+      if (!lifetime.active() || store.getSnapshot() !== observation) return null;
+      const result = await loadGalleryMember({ data: { ...member, locale, expectedReader }, signal });
+      return lifetime.active() && store.getSnapshot() === observation ? result : null;
+    },
+    [expectedReader, lifetime, locale, observation, store],
+  );
   const admitted =
     session.state === 'signed-out' ||
     (session.state === 'signed-in' &&
@@ -44,6 +55,7 @@ export function SubjectArtworkSession({ locale, children }: { locale: string; ch
       value={{
         incarnation: admitted ? lifetime.generation : null,
         read: admitted ? read : undefined,
+        readMember: admitted ? readMember : undefined,
         current: () => lifetime.active() && store.getSnapshot() === observation,
       }}
     >

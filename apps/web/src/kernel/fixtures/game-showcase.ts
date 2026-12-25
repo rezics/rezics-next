@@ -77,7 +77,7 @@ function subject(n: number, type: string, label: string, rows: Statement[] = [],
   };
 }
 const primary = subject(1, 'schema:VideoGame', game.label, [
-  gameStatement('rezics:galleryVideo', 'https://www.youtube.com/watch?v=M7lc1UVf-VE', [
+  gameStatement('rezics:galleryVideo', gameId(930), [
     gameSnak('schema:position', '2'),
     gameSnak('rezics:galleryVideoPurpose', 'trailer'),
     gameSnak('rezics:galleryCaption', { language: 'en', text: 'Sample video' }),
@@ -90,6 +90,14 @@ const primary = subject(1, 'schema:VideoGame', game.label, [
       gameSnak('rezics:galleryCaption', { language: 'en', text: title }),
     ]),
   ),
+  gameStatement('rezics:galleryArtwork', gameId(933), [
+    gameSnak('schema:position', '13'),
+    gameSnak('rezics:galleryCaption', { language: 'en', text: 'Original panorama' }),
+  ]),
+  gameStatement('rezics:galleryVideo', gameId(934), [
+    gameSnak('schema:position', '14'),
+    gameSnak('rezics:galleryVideoPurpose', 'opening'),
+  ]),
   gameStatement('schema:abstract', { language: 'en', document: gameSynopsisId, digest: synopsis.digest }),
   gameStatement('wdt:P178', gameStudio.id),
   gameStatement('wdt:P178', gameCoDeveloper.id),
@@ -545,12 +553,12 @@ export const lanternVersion = subject(
       gameSnak('schema:position', '1'),
       gameSnak('rezics:galleryCaption', { language: 'en', text: 'Lanterns along the quay in Harbour Lights' }),
     ]),
-    gameStatement('rezics:galleryVideo', 'https://north-quay.example/previews/lantern', [
+    gameStatement('rezics:galleryVideo', gameId(931), [
       gameSnak('schema:position', '2'),
       gameSnak('rezics:galleryCaption', { language: 'en', text: 'Lantern turntable' }),
       gameSnak('rezics:galleryCredit', 'North Quay Studio'),
     ]),
-    gameStatement('rezics:galleryVideo', 'https://north-quay.example/previews/ending', [
+    gameStatement('rezics:galleryVideo', gameId(932), [
       gameSnak('rezics:spoilerLevel', { amount: '+2', unit: '1' }),
       gameSnak('rezics:galleryCaption', { language: 'en', text: 'Final lantern sequence' }),
     ]),
@@ -580,6 +588,11 @@ export const quayPackRelease = subject(
   'Models, effects and status icons for the harbour lights.',
 );
 const gameAssets = [
+  subject(933, 'rezics:CreativeAsset', 'Harbour Lights · North Quay at dawn', [
+    gameStatement('rezics:assetKind', 'art'),
+    gameStatement('schema:image', gameGallery[0]!.id),
+    gameStatement('schema:author', gameId(8)),
+  ]),
   lantern,
   lanternVersion,
   quayPack,
@@ -833,6 +846,20 @@ export const letterReleases = [
 });
 
 export const gameSubjects = [
+  subject(930, 'rezics:VideoWork', 'Harbour Lights · Launch trailer', [
+    gameStatement('rezics:watchUrl', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
+    gameStatement('rezics:watchUrl', 'https://north-quay.example/harbour-lights/trailer'),
+  ]),
+  subject(931, 'rezics:VideoWork', 'Lantern turntable', [
+    gameStatement('rezics:watchUrl', 'https://north-quay.example/previews/lantern'),
+  ]),
+  subject(932, 'rezics:VideoWork', 'Final lantern sequence', [
+    gameStatement('rezics:watchUrl', 'https://north-quay.example/previews/ending'),
+  ]),
+  subject(934, 'rezics:VideoWork', 'Harbour Lights · The keeper’s first shift', [
+    gameStatement('schema:author', gameStudio.id),
+    gameStatement('schema:url', 'https://north-quay.example/harbour-lights'),
+  ]),
   ...letterReleases,
   ...appearanceRoles,
   letterWriter,
@@ -867,6 +894,7 @@ for (const item of gameSubjects)
   );
 // The model and its GLB use the lamp close-up. The add-ons show their setting on the quay.
 const settingArt = new Map([
+  [gameId(933), gameGallery[0]!],
   [visualNovel.id, gameGallery[5]!],
   ...letterReleases.map((release) => [release.id, gameGallery[5]!] as const),
   [gameReleases[1]!.id, gameGallery[0]!],
@@ -886,11 +914,12 @@ const settingArt = new Map([
 export function gameSummary(id: string, locale = 'en'): Summary {
   const item = gameSubjectMap.get(id)!;
   const label = pickText(item.labels, locale);
-  const creativeWork = gameAssets.includes(item)
-    ? gameDefinitions.types[item.type]!.bases.includes('schema:CreativeWork')
-    : ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(
-        item.type,
-      );
+  const creativeWork =
+    gameAssets.includes(item) || item.type === 'rezics:VideoWork'
+      ? gameDefinitions.types[item.type]!.bases.includes('schema:CreativeWork')
+      : ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(
+          item.type,
+        );
   const promo = id === game.id;
   const assetCover = settingArt.get(id);
   const media =
@@ -902,7 +931,10 @@ export function gameSummary(id: string, locale = 'en'): Summary {
     label: { value: label.text, language: label.lang ?? 'en' },
     creativeWork,
     cover:
-      creativeWork && id !== gameSparse.id && ((!gameAssets.includes(item) && item.type !== 'wd:Q209163') || assetCover)
+      creativeWork &&
+      item.type !== 'rezics:VideoWork' &&
+      id !== gameSparse.id &&
+      ((!gameAssets.includes(item) && item.type !== 'wd:Q209163') || assetCover)
         ? {
             media,
             width: promo || assetCover ? 960 : 640,
@@ -958,7 +990,7 @@ export function gameSubjectRead(id: string, locale = 'en', context = PAGE_GLOBAL
     ),
   );
   const labels =
-    gameAssets.includes(item) || item.type === 'wd:Q95074'
+    gameAssets.includes(item) || item.type === 'rezics:VideoWork' || item.type === 'wd:Q95074'
       ? Object.fromEntries(
           targets.map(({ property }) => [property.id, { labels: gameDefinitions.properties[property.id]!.labels }]),
         )

@@ -3,6 +3,7 @@ export { PageReadError, pageReadError } from './page-read-failure';
 import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
+import { VideoOverview } from '../catalogue/subject-gallery/video';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { AssetDiscovery, AssetOverview } from './asset-overview';
 import { isAssetProfile } from './asset-publication';
@@ -1391,7 +1392,8 @@ export function SubjectPage({
     detailTop && !readingOverview && !peopleFamily
       ? projectReadingDocument(composition.remaining, (node) => {
           if (node.type === 'Summary' || node.type === 'Sources') return true;
-          if ((recipeReading || releaseReading) && node.type === 'Statements') return true;
+          if ((recipeReading || releaseReading || read.subject.type === 'rezics:VideoWork') && node.type === 'Statements')
+            return true;
           if (viewNavigation && ['ThreadList', 'CollectionList'].includes(node.type)) return true;
           if (software || softwareFacts || music || mangaSubject || isAssetProfile(read.subject.type)) {
             return [
@@ -2015,6 +2017,8 @@ export function SubjectPage({
           gameGalleryHref
             ? gameOverviewMedia({
                 subject: read.subject,
+                related: read.related,
+                realm,
                 definitions: releasedDefinitions,
                 reader: reader ?? defaultReader,
                 locale,
@@ -2578,6 +2582,16 @@ export function SubjectPage({
             locale={locale}
             link={ContextLink}
           />
+        ) : null}
+        {overview &&
+        !framed &&
+        read &&
+        !page.account &&
+        !read.account &&
+        read.subject.type === 'rezics:VideoWork' &&
+        read.subject.context === factsContext &&
+        vocabulary?.types[read.subject.type]?.properties.includes('rezics:watchUrl') ? (
+          <VideoOverview subject={read.subject} locale={locale} reader={publicationReader} realm={realm ?? factsRealm} />
         ) : null}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>

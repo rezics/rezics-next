@@ -592,6 +592,7 @@ export function GenericCreateFactsWorkspace({
             'schema:acquireLicensePage',
             ...assetPriority(kind?.type === 'value' ? kind.content : undefined),
             'rezics:galleryVideo',
+            'rezics:galleryArtwork',
             ...descriptor.definition.facets,
             ...usable,
           ]),

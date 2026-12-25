@@ -14,7 +14,6 @@ import { gameRequirementsExample } from '../src/features/catalogue/game-requirem
 import { softwareReleaseExample } from '../src/features/catalogue/software-releases/example';
 import { readSoftwareCurrentRelease } from '../src/features/catalogue/software-releases/model';
 import type { SubjectPageData } from '../src/features/pages/page-model';
-import { m } from '../src/paraglide/messages.js';
 import { subjectPageMessages } from '../src/features/pages/route-support';
 import { SubjectViewPage as SubjectViewPageContent } from '../src/features/pages/subject-frame';
 import { SubjectPage as SubjectPageContent } from '../src/features/pages/subject';
@@ -64,15 +63,16 @@ function markup(page: SubjectPageData, href: string, view: View) {
   );
 }
 
-test('the server-rendered Gallery provides the watch link while the selected player loads', () => {
+test('the server-rendered Gallery opens the exact video before any delivery is available', () => {
   const { work } = gameRequirementsExample();
   const video = 'rezics:galleryVideo';
-  const link = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
+  const id = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
+  work.related[id] = { type: 'rezics:VideoWork', labels: { en: 'Launch trailer' } };
   work.subject.statements[video] = [
     {
       id: '7d4360c6-45a1-4811-959a-7b634386a0e5',
-      property: { id: video, data_type: 'url' },
-      value: { type: 'value', content: link },
+      property: { id: video, data_type: 'wikibase-item' },
+      value: { type: 'value', content: id },
       rank: 'normal',
       qualifiers: [],
       references: [],
@@ -83,8 +83,8 @@ test('the server-rendered Gallery provides the watch link while the selected pla
   const current = subjectViewHref({ id: work.subject.id, label: work.subject.labels.en! }, 'en', 'gallery');
   const html = markup(page(work, 'gallery'), current, 'gallery');
   expect(html).toContain('data-slot="gallery"');
-  expect(html).toContain(`href="${link}"`);
-  expect(html).toContain(m.subject_gallery_loading({}, { locale: 'en' }));
+  expect(html).toContain('/en/subjects/' + id + '/launch-trailer?via=');
+  expect(html).toContain(encodeURIComponent(current + '#media-7d4360c6-45a1-4811-959a-7b634386a0e5'));
   expect(html).not.toContain('<iframe');
 });
 

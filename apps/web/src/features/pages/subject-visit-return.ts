@@ -1051,6 +1051,11 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject && !subject[2] && organizationHistoryVisitReturn(fragment)) &&
       fragment !== '#connections' &&
       fragment !== '#subject-heading' &&
+      !(
+        subject &&
+        (!subject[2] || subject[2] === 'gallery') &&
+        new RegExp('^#media-' + uuid + '$', 'i').test(fragment)
+      ) &&
       !(fullView && node !== null && fragment === `#${node}`) &&
       !(subject && !subject[2] && fragment === '#supplied-names') &&
       !(

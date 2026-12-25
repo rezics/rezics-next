@@ -1,6 +1,5 @@
 import { catalogueDestinationUrl } from '@rezics/definitions/contract';
 import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
-import { galleryVideoAddresses } from '@rezics/ui/gallery';
 import { assetTechnicalFields } from './asset-technical';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
@@ -214,19 +213,18 @@ export function addAssetMetadata(
     }
     if (values.length) node[key] = values.length === 1 ? values[0]! : values;
   }
-  const videos = projectSubjectGallery({ subject, definitions, locale, reader: defaultReader }).flatMap((entry) => {
-    if (entry.kind !== 'video') return [];
-    const url = entry.source.provider === 'external' ? entry.source.href : galleryVideoAddresses(entry.source)?.watch;
-    return url
-      ? [
-          {
-            '@type': 'VideoObject',
-            url,
-            ...(entry.title ? { name: entry.title } : {}),
-            ...(entry.credit ? { creditText: entry.credit } : {}),
-          },
-        ]
-      : [];
+  const media = projectSubjectGallery({ subject, related, definitions, locale, reader: defaultReader });
+  const videos = media.flatMap((entry) => {
+    if (entry.kind !== 'work' || entry.medium !== 'video') return [];
+    const { id, label, type } = entry.target;
+    return [
+      {
+        ...publicSubjectReference(id, label, type, locale, origin),
+        '@type': 'VideoObject',
+        ...(entry.title ? { caption: entry.title } : {}),
+        ...(entry.credit ? { creditText: entry.credit } : {}),
+      },
+    ];
   });
   if (videos.length) node.video = videos;
 }
