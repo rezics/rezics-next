@@ -15,6 +15,7 @@ export type ScreenSpoilerBlurProps = {
   label: string;
   hideLabel?: string;
   defer?: boolean;
+  allowRehide?: boolean;
   resetKey?: number;
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;

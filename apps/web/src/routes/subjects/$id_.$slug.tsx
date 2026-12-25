@@ -111,7 +111,7 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
   });
 
 export const Route = createFileRoute('/subjects/$id_/$slug')({
-  staticData: { publicCache: false },
+  staticData: { publicCache: false, readingWindowSearch: /^(screenCursor|screenSelection)$/ },
   pendingMinMs: 0,
   staleTime: 0,
   gcTime: 0,

@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../../../../shell/history-return-focus';
 import { addressLease, type AddressLease } from '../../../../session';
 import { useScreenReadingApplication } from '../../screen-reading-application';
 import type { ScreenVisitReturn } from '../../screen-reading-port';
@@ -10,6 +12,7 @@ import {
   screenEpisodeEntryElementId,
   screenEpisodeReadingAddress,
   screenEpisodeRestartHref,
+  screenEpisodeReturnTarget,
   screenEpisodeWindowAddress,
   type ScreenEpisodeOrigin,
 } from '../navigation';
@@ -49,6 +52,7 @@ type ReturnReceipt = {
 
 export type ScreenEpisodeVisit = {
   previousHref?: string;
+  restoredMembership?: string;
   startHref?: string;
   canContinue: boolean;
   stopped?: 'limit' | 'cycle';
@@ -57,7 +61,7 @@ export type ScreenEpisodeVisit = {
   returnMembershipId?: string;
   onNavigate: (kind: NavigationKind, href: string, event: MouseEvent<HTMLAnchorElement>) => void;
   onRetry: (event: MouseEvent<HTMLButtonElement>) => void;
-  onEntryNavigate: (href: string, event: MouseEvent<HTMLAnchorElement>) => void;
+  onEntryNavigate: (href: string, membershipId: string, event: MouseEvent<HTMLAnchorElement>) => void;
   onReturnNavigate: (href: string, membershipId: string, event: MouseEvent<HTMLAnchorElement>) => void;
   current: () => boolean;
 };
@@ -200,6 +204,7 @@ function resolveReturnReceipt(
 
 export function useScreenEpisodeVisit({
   sourceKey,
+  historyScope,
   pageKey,
   origin,
   locale,
@@ -212,6 +217,7 @@ export function useScreenEpisodeVisit({
   readerSpoilerLevel,
 }: {
   sourceKey: string;
+  historyScope?: 'screen-series' | 'screen-season';
   pageKey: string;
   origin: ScreenEpisodeOrigin;
   locale: string;
@@ -224,6 +230,8 @@ export function useScreenEpisodeVisit({
   readerSpoilerLevel?: number;
 }): ScreenEpisodeVisit {
   const { visitReturn } = useScreenReadingApplication();
+  const router = useRouter({ warn: false });
+  const [historyReturn, setHistoryReturn] = useState<{ page: string; membership: string }>();
   const currentHref = routeAddress(origin);
   const currentAddress = screenEpisodeWindowAddress(origin);
   const currentCursor = screenEpisodeCursorIntent(origin.searchStr);
@@ -258,7 +266,12 @@ export function useScreenEpisodeVisit({
   useLayoutEffect(() => {
     const restored = resolveReturnReceipt(currentHref, origin.searchStr, locale, observation, visitReturn);
     if (!restored) {
-      setResolvedReturn(undefined);
+      const intent = pending.current;
+      setResolvedReturn((previous) =>
+        previous?.href && intent?.source === sourceKey && intent.target === currentAddress
+          ? { page: pageKey, href: previous.href }
+          : undefined,
+      );
       return;
     }
     setResolvedReturn({ page: pageKey, ...(restored.parentReturn ? { href: restored.parentReturn } : {}) });
@@ -279,18 +292,15 @@ export function useScreenEpisodeVisit({
     (resolvedReturn?.page === pageKey && resolvedReturn.href
       ? (() => {
           const value = visitReturn(resolvedReturn.href, locale);
-          if (!value) return undefined;
-          const url = new URL(value, 'https://rezics.invalid');
-          const membershipId = new URLSearchParams(url.search).get('screenSelection');
-          return membershipId ? { href: value, membershipId } : undefined;
+          return value ? screenEpisodeReturnTarget(value) : undefined;
         })()
       : undefined);
 
   useEffect(() => {
     if (!owner.lease.current() || loading || !read?.ok) return;
+    const intent = pending.current;
     setNavigation((previous) => {
       const previousAddresses = previous.source === sourceKey ? previous.addresses : [];
-      const intent = pending.current;
       const matches = intent?.source === sourceKey && intent.target === currentAddress;
       let addressesForReading = previousAddresses;
       if (matches && intent.kind === 'start')
@@ -357,7 +367,28 @@ export function useScreenEpisodeVisit({
         : (document.querySelector('[data-screen-episode-recovery]') ??
           document.querySelector('[data-screen-episode-list]')));
     (element as HTMLElement | null)?.focus();
-  }, [loading, read, settledKey, sourceKey, currentAddress, readerSpoilerLevel]);
+    admittedEntry?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+  }, [loading, read, settledKey, sourceKey, currentAddress, readerSpoilerLevel, historyReturn]);
+
+  // Browser Back returns to the original URL, without a screenSelection parameter.
+  // Choose its range first, then apply the same disclosure and focus checks as the explicit link.
+  useLayoutEffect(() => {
+    if (!router || !historyScope || loading || !owner.lease.current()) return;
+    const list = document.getElementById('screen-episode-list');
+    if (!list) return;
+    restoreHistoryReturnFocus(router, historyScope, list, sourceKey, (membership) => {
+      focus.current = {
+        source: sourceKey,
+        target: currentAddress,
+        membership,
+        element: document.activeElement,
+        allowBody: true,
+        lease: owner.lease,
+      };
+      setHistoryReturn({ page: pageKey, membership });
+      return undefined;
+    });
+  }, [router, historyScope, owner, sourceKey, pageKey, loading, currentAddress]);
 
   const currentDescriptor = addresses.find((address) => address.key === currentAddress);
   const pendingPrevious =
@@ -369,18 +400,17 @@ export function useScreenEpisodeVisit({
   const previous = currentDescriptor?.previous
     ? addresses.find((address) => address.key === currentDescriptor.previous)
     : pendingPrevious;
-  const startHref =
-    currentCursor.kind === 'cursor' || !!new URLSearchParams(origin.searchStr).get('screenSelection')
-      ? screenEpisodeRestartHref(origin)
-      : undefined;
+  const startHref = currentCursor.kind !== 'first' ? screenEpisodeRestartHref(origin) : undefined;
 
   const sameReading = addresses.filter((address) => address.reading === reading);
+  const next = read?.ok && read.next ? sameReading.find((address) => address.cursor === read.next) : undefined;
+  // Previous may reopen a known page. Following its own successor again is not a cycle.
   const repeatedCursor =
     read?.ok &&
     read.next !== null &&
     (read.next === (currentCursor.kind === 'cursor' ? currentCursor.cursor : undefined) ||
-      sameReading.some((address) => address.cursor === read.next));
-  const atLimit = read?.ok && read.next !== null && sameReading.length >= SCREEN_EPISODE_VISIT_LIMIT;
+      (!!next && next.previous !== currentAddress));
+  const atLimit = read?.ok && read.next !== null && !next && sameReading.length >= SCREEN_EPISODE_VISIT_LIMIT;
   const canContinue = read?.ok && read.next !== null && !repeatedCursor && !atLimit;
 
   function onNavigate(kind: NavigationKind, href: string, event: MouseEvent<HTMLAnchorElement>) {
@@ -389,7 +419,8 @@ export function useScreenEpisodeVisit({
     if (!targetOrigin) return;
     const target = screenEpisodeWindowAddress(targetOrigin);
     pending.current = { source: sourceKey, target, from: currentAddress, kind };
-    focus.current = { source: sourceKey, target, element: event.currentTarget, allowBody: true, lease: owner.lease };
+    const link = event.currentTarget.querySelector('a[href]') ?? event.currentTarget;
+    focus.current = { source: sourceKey, target, element: link, allowBody: true, lease: owner.lease };
   }
 
   function onRetry(event: MouseEvent<HTMLButtonElement>) {
@@ -403,8 +434,9 @@ export function useScreenEpisodeVisit({
     };
   }
 
-  function onEntryNavigate(href: string, event: MouseEvent<HTMLAnchorElement>) {
+  function onEntryNavigate(href: string, membershipId: string, event: MouseEvent<HTMLAnchorElement>) {
     if (!localActivation(event) || !owner.lease.current()) return;
+    if (router && historyScope) rememberHistoryReturnTarget(router, historyScope, membershipId, sourceKey);
     setEntryReceipt({
       from: currentHref,
       childHref: href,
@@ -437,6 +469,7 @@ export function useScreenEpisodeVisit({
     onEntryNavigate,
     onReturnNavigate,
     current: () => owner.lease.current(),
+    ...(historyReturn?.page === pageKey ? { restoredMembership: historyReturn.membership } : {}),
     ...(previous?.href ? { previousHref: previous.href } : {}),
     ...(startHref ? { startHref } : {}),
     ...(atLimit ? { stopped: 'limit' as const } : repeatedCursor ? { stopped: 'cycle' as const } : {}),

@@ -13379,6 +13379,7 @@
   "screen_episode_reader_hide_evidence": "출처 숨기기",
   "screen_episode_reader_inspect": "출처 보기",
   "screen_episode_reader_limit": "이 보기는 8페이지 한도에 도달했습니다. 새 순서를 열려면 다시 시작하세요.",
+  "screen_episode_reader_numbered": "{kind} {position}",
   "screen_episode_reader_previous": "이전 페이지",
   "screen_episode_reader_return": "시즌 및 에피소드로 돌아가기",
   "screen_episode_reader_season": "시즌",

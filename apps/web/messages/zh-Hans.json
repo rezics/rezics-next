@@ -13379,6 +13379,7 @@
   "screen_episode_reader_hide_evidence": "收起来源",
   "screen_episode_reader_inspect": "查看来源",
   "screen_episode_reader_limit": "此视图已达到八页上限。重新开始可打开新的序列。",
+  "screen_episode_reader_numbered": "第 {position} {kind}",
   "screen_episode_reader_previous": "上一页",
   "screen_episode_reader_return": "返回季和剧集列表",
   "screen_episode_reader_season": "季",

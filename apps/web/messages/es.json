@@ -13379,6 +13379,7 @@
   "screen_episode_reader_hide_evidence": "Ocultar fuentes",
   "screen_episode_reader_inspect": "Ver fuentes",
   "screen_episode_reader_limit": "Esta vista ha alcanzado su límite de ocho páginas. Empieza de nuevo para abrir una secuencia nueva.",
+  "screen_episode_reader_numbered": "{kind} {position}",
   "screen_episode_reader_previous": "Página anterior",
   "screen_episode_reader_return": "Volver a temporadas y episodios",
   "screen_episode_reader_season": "Temporada",

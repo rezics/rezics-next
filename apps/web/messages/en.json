@@ -13379,6 +13379,7 @@
   "screen_episode_reader_hide_evidence": "Hide sources",
   "screen_episode_reader_inspect": "Show sources",
   "screen_episode_reader_limit": "This view has reached its limit of eight pages. Start again to open a new sequence.",
+  "screen_episode_reader_numbered": "{kind} {position}",
   "screen_episode_reader_previous": "Previous page",
   "screen_episode_reader_return": "Back to seasons and episodes",
   "screen_episode_reader_season": "Season",

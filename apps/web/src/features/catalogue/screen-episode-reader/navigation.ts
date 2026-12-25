@@ -62,6 +62,7 @@ function queryAddress(pathname: string, search: URLSearchParams, hash = '#screen
 export function screenEpisodeWindowAddress(origin: ScreenEpisodeOrigin): string {
   const search = new URLSearchParams(origin.searchStr);
   search.delete(SCREEN_EPISODE_SELECTION);
+  search.sort();
   return queryAddress(origin.pathname, search);
 }
 
@@ -69,6 +70,7 @@ export function screenEpisodeReadingAddress(origin: ScreenEpisodeOrigin): string
   const search = new URLSearchParams(origin.searchStr);
   search.delete(SCREEN_EPISODE_CURSOR);
   search.delete(SCREEN_EPISODE_SELECTION);
+  search.sort();
   return queryAddress(origin.pathname, search);
 }
 
@@ -76,6 +78,7 @@ export function screenEpisodeContinuationHref(origin: ScreenEpisodeOrigin, curso
   const search = new URLSearchParams(origin.searchStr);
   search.set(SCREEN_EPISODE_CURSOR, cursor);
   search.delete(SCREEN_EPISODE_SELECTION);
+  search.sort();
   return queryAddress(origin.pathname, search);
 }
 
@@ -83,6 +86,7 @@ export function screenEpisodeRestartHref(origin: ScreenEpisodeOrigin): string {
   const search = new URLSearchParams(origin.searchStr);
   search.delete(SCREEN_EPISODE_CURSOR);
   search.delete(SCREEN_EPISODE_SELECTION);
+  search.sort();
   return queryAddress(origin.pathname, search);
 }
 
@@ -94,7 +98,11 @@ export function screenEpisodeReturn(
   const via = new URLSearchParams(searchStr).getAll('via');
   if (via.length !== 1) return;
   const href = visitReturn(via[0], locale);
-  if (!href) return;
+  return href ? screenEpisodeReturnTarget(href) : undefined;
+}
+
+/** Identify a membership return only after the Subject owner has admitted the public address. */
+export function screenEpisodeReturnTarget(href: string): { href: string; membershipId: string } | undefined {
   const address = new URL(href, 'https://rezics.invalid');
   const membershipId = screenEpisodeSelection(address.search);
   if (!membershipId || screenEpisodeFocusMembership(address.hash) !== membershipId) return;

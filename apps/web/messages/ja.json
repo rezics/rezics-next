@@ -13379,6 +13379,7 @@
   "screen_episode_reader_hide_evidence": "出典を隠す",
   "screen_episode_reader_inspect": "出典を表示",
   "screen_episode_reader_limit": "この表示は、8 ページの上限に達しました。新しい一連を開くには、最初からやり直してください。",
+  "screen_episode_reader_numbered": "{kind} {position}",
   "screen_episode_reader_previous": "前のページ",
   "screen_episode_reader_return": "シーズンとエピソードに戻る",
   "screen_episode_reader_season": "シーズン",
