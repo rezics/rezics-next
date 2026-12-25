@@ -1,3 +1,4 @@
+import { purchaseSubjectId } from './purchase-subject';
 import type { EditionRevision } from '../../content-editions/contract';
 import { fixedEditionTerms } from './entitlements';
 import { storyAccountId, storyViewerId } from './identities';
@@ -52,7 +53,7 @@ export const routes: FakeRoute[] = [
               editionRevision: '1',
               state: 'published',
               creatorAccountId: fixedEditionTerms.creatorAccountId,
-              targetSubjectId: fixedEditionTerms.targetSubjectId,
+              targetSubjectId: purchaseSubjectId,
             },
       };
     },

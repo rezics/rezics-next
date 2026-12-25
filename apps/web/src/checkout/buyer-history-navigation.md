@@ -12,7 +12,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   Clearing returns focus to its first row. The list and selection share a short price and tax line. Inspection
   and comparison keep the recorded units and identifiers under their own disclosures. Full review shows the captured
   edition, licence, acquisition terms, price, currency, tax treatment and revision before Buy. Group the
-  amount with its currency and tax treatment, wrapping the facts below long amounts. Keep the exact recorded
+  amount with its currency and tax treatment, wrapping the facts below long amounts. The offer title leads
+  the purchase review with the captured creator. Use the localized Subject name for navigation and its
+  disclosed cover for recognition. Keep the account and quantity terms with the price before Buy. Keep the exact recorded
   units available after the action. The button waits for current visitor and operation admission.
   A keyboard purchase that needs recovery announces the outcome before the next control.
   A changed revision requires a fresh review. When Commerce confirms an existing purchase or an unresolved

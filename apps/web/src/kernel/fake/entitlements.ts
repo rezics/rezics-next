@@ -1,3 +1,4 @@
+import { purchaseSubject } from './purchase-subject';
 import type { BuyerEntitlement } from '../../checkout/entitlements';
 import type { FakeRoute } from '../fake-modules';
 import paid from '../recorded/order-paid.json';
@@ -79,9 +80,10 @@ export const routes: FakeRoute[] = [
       if (purchases) {
         if (!request.headers.has('authorization')) return { status: 401 };
         const path = new URL(request.url).pathname;
-        if (path === '/v1/entitlements') return { status: 200, entitlements: purchases, next: null };
+        if (path === '/v1/entitlements')
+          return { status: 200, entitlements: purchases.map(purchaseSubject), next: null };
         const entitlement = purchases.find((row) => path === '/v1/entitlements/' + row.id);
-        return entitlement ? { status: 200, entitlement } : { status: 404 };
+        return entitlement ? { status: 200, entitlement: purchaseSubject(entitlement) } : { status: 404 };
       }
       reads++;
       if (mode === 'denied') return { status: 404, code: 'not_found' };
@@ -116,10 +118,10 @@ export const routes: FakeRoute[] = [
                     }
                   : activeEntitlement;
       const url = new URL(request.url);
-      if (url.pathname !== '/v1/entitlements') return { status: 200, entitlement: record };
+      if (url.pathname !== '/v1/entitlements') return { status: 200, entitlement: purchaseSubject(record) };
       return {
         status: 200,
-        entitlements: mode === 'empty' ? [] : [record],
+        entitlements: mode === 'empty' ? [] : [purchaseSubject(record)],
         next: mode === 'active' && !url.searchParams.has('cursor') ? 'story-signed-cursor' : null,
       };
     },
