@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { reactionKinds } from '@rezics/ui/reactions';
+import { cn } from '@rezics/ui/utils';
 import { fromPlainText } from '@rezics/document';
 import { QueryClientContext, type QueryKey } from '@tanstack/react-query';
 import {
@@ -825,6 +826,16 @@ export function ThreadReading({
     );
     return `${href.split('#', 1)[0]}#reply`;
   }
+  // The jump skips intervening posts. A guest still needs the top-level action in place of an editor.
+  const hasReplyRows = posts.posts.some((post) => post.id !== thread.firstPost.id);
+  const openingOnly = posts.posts.length === 1 && !hasReplyRows;
+  const emptyDiscussion =
+    openingOnly &&
+    !continuation &&
+    !posts.next &&
+    page.conversationActivity?.state === 'current' &&
+    page.conversationActivity.count.kind === 'exact' &&
+    page.conversationActivity.count.value === 0;
   const write = (
     <Button
       type="button"
@@ -869,9 +880,8 @@ export function ThreadReading({
           return refreshPage();
         }}
       />
-      {canFocusReply ? (
-        write
-      ) : guestReply ? (
+      {canFocusReply && hasReplyRows ? write : null}
+      {guestReply ? (
         <AccountActionDialog
           action={{ label: m.thread_reply_placeholder(), target: displayTitle ?? m.threads_untitled() }}
           returnTo={replyDestination()}
@@ -1120,7 +1130,7 @@ export function ThreadReading({
                 </p>
               </>
             )}
-            {pageCurrent && posts.posts.length === 1 && posts.posts[0]?.id === thread.firstPost.id ? (
+            {pageCurrent && openingOnly && !emptyDiscussion ? (
               <p role="status" className="py-4 text-sm text-muted-foreground">
                 {m.rw_discussion_no_replies()}
               </p>
@@ -1188,7 +1198,12 @@ export function ThreadReading({
               id="reply"
               aria-busy={replyRefresh !== undefined}
               aria-label={m.thread_reply_label()}
-              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
+              className={cn(
+                'min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]',
+                emptyDiscussion &&
+                  !sentReply &&
+                  '[&_[data-slot=conversation-composer]]:border-t-0 [&_[data-slot=conversation-composer]]:pt-0',
+              )}
               hidden={!currentPersonal || !pageCurrent}
               inert={!currentPersonal || !pageCurrent}
             >
