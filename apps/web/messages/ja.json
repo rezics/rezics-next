@@ -8132,6 +8132,7 @@
   "library_follow_counts_heading": "フォロー数",
   "library_follow_counts_invalid_context": "このリソースの選択は無効です。リソースの管理メニューから、フォロワー数を開き直してください。",
   "library_follow_counts_loading": "非公開の集計を読み込み中…",
+  "library_follow_counts_own": "あなたのフォロワー",
   "library_follow_counts_outgoing": "フォローしている数",
   "library_follow_counts_reload": "集計を再読み込み",
   "library_follow_counts_retry_after": "{value} 秒後に再試行してください。",

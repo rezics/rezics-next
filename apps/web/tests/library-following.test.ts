@@ -674,16 +674,20 @@ test('live contribution attribution names the Subject without substituting an ac
     fetch: async () =>
       Response.json({
         follows: [
-          { ...edge, targetId: agent, target },
-          { ...edge, targetId: 'removed', target: { displayName: 'Deleted account' } },
+          { ...edge, targetId: agent, target, accountHandle: 'minac' },
+          { ...edge, targetId: 'removed', accountHandle: 'hidden', target: { displayName: 'Deleted account' } },
         ],
         next: null,
       }),
   });
   const page = await loadMineFollowingPage(client, pageRequest('/en/library/following'), sessionEnv(), {});
-  const { prepareFollowing } = await import('../src/library/following-reading/presentation');
+  const { prepareFollowing, displayedFollows } = await import('../src/library/following-reading/presentation');
   const { rows } = prepareFollowing(page, 'en');
   expect(rows[0]?.title.text).toBe('Mina Chen');
+  const lookup = (query: string) => displayedFollows(rows, { query, order: 'original' }, 'en');
+  expect(lookup('@MINAC').map((row) => row.follow.targetId)).toEqual([agent]);
+  expect(lookup('hidden')).toHaveLength(0);
+  expect(JSON.stringify(rows)).not.toContain('hidden');
   expect(rows[0]?.follow.target?.accountKind).toBe('actor');
   expect(rows[0]?.destination?.href).toContain(`/en/subjects/${agent}/`);
   expect(JSON.stringify(rows)).not.toContain(account);

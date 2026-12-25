@@ -4,6 +4,7 @@ import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { SessionEnv } from '../../session/client';
+import { accountFollowTarget } from '../../library/account-follow-target';
 import { readTargetFollowCount, type FollowCountTarget } from '../../library/private-follow-counts';
 
 export type AccountViewerActions =
@@ -73,10 +74,9 @@ export async function loadAccountPageContext(
   if (context.state !== 'ready' || !includeFollowCounts || !profile.handle || profile.movedTo) return context;
 
   try {
-    const result = await client.accounts.get({ ...options, query: { handle: profile.handle } });
-    const current = result.status === 200 && !result.error ? accountOf(result.data) : undefined;
-    if (current?.id !== id || current.handle !== profile.handle || current.movedTo || !current.subject) return context;
-    const target = { targetType: 'subject', targetId: current.subject.id } as const;
+    const current = await accountFollowTarget(client, profile.handle);
+    if (current?.authorId !== id) return context;
+    const target = { targetType: 'subject', targetId: current.targetId } as const;
     const count = await readTargetFollowCount(client, authorization, target);
     return count.state === 'ready' ? { ...context, followCountsTarget: target } : context;
   } catch {

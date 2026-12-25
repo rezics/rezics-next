@@ -6,6 +6,8 @@ import { interfaceRealmId } from './realm-home-interface';
 /** Story composition only. Native follow_count.target still owns management authority. */
 export type PrivateFollowCountsStoryMode =
   | 'absent'
+  | 'own'
+  | 'renamed'
   | 'zero'
   | 'nonzero'
   | 'context'
@@ -21,6 +23,8 @@ export const privateFollowCountsStoryTarget = {
 export const realmCountTarget = { targetType: 'realm', targetId: interfaceRealmId } as const;
 export type RealmCountStory = 'ready' | 'denied' | 'mismatched';
 
+export const countsReader = '0192f3a0-6c1e-7b2a-9d4e-000000000052';
+const agentSubject = '0192f3a0-6c1e-7b2a-9d4e-000000000053';
 const privateHeaders = { 'cache-control': 'private, no-store' };
 const targetPath = /^\/v1\/followCounts\/(subject|collection|realm)\/([^/]+)$/;
 let mode: PrivateFollowCountsStoryMode = 'absent';
@@ -73,12 +77,43 @@ function answer(request: Request): KernelRecording | Promise<KernelRecording> {
     if (mode === 'absent') return recording(404, { code: 'not_found' });
     return recording(200, { followingCount: mode === 'zero' ? 0 : 24 });
   }
+  if (mode === 'own' || mode === 'renamed') {
+    if (
+      mode === 'own' &&
+      storyAccountId() === countsReader &&
+      match?.[1] === 'subject' &&
+      match[2] === agentSubject &&
+      request.headers.get('authorization') === 'Bearer recorded-story-token'
+    )
+      return recording(200, { targetType: 'subject', targetId: agentSubject, followerCount: 13 });
+    return recording(404, { code: 'not_found' });
+  }
   if (!match) return recording(404, { code: 'not_found' });
   if (mode === 'denied' || mode === 'absent') return recording(404, { code: 'not_found' });
   return recording(200, { targetType: match[1], targetId: decodeURIComponent(match[2]!), followerCount: 0 });
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      if ((mode !== 'own' && mode !== 'renamed') || storyAccountId() !== countsReader) return;
+      const query = new URL(request.url).searchParams;
+      const account = { id: countsReader, state: 'active', kind: 'actor', handle: 'mira' };
+      if (query.get('ids') === countsReader) return recording(200, { accounts: [account] });
+      if (query.get('handle') === account.handle)
+        return recording(200, {
+          accounts: [
+            {
+              ...account,
+              ...(mode === 'renamed' ? { movedTo: 'mira_new' } : {}),
+              subject: { id: agentSubject, label: 'Mira Okabe', type: 'schema:Person' },
+            },
+          ],
+        });
+    },
+  },
   { method: 'GET', path: '/v1/followCounts/outgoing', story: ({ request }) => answer(request) },
   { method: 'GET', path: targetPath, story: ({ request }) => answer(request) },
 ];

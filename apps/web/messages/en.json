@@ -8132,6 +8132,7 @@
   "library_follow_counts_heading": "Follow counts",
   "library_follow_counts_invalid_context": "This resource selection is invalid. Open follower counts again from the resource's management menu.",
   "library_follow_counts_loading": "Loading private counts…",
+  "library_follow_counts_own": "Your followers",
   "library_follow_counts_outgoing": "You follow",
   "library_follow_counts_reload": "Reload counts",
   "library_follow_counts_retry_after": "Try again in {value} seconds.",

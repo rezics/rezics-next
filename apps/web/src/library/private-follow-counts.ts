@@ -1,3 +1,4 @@
+import { ownFollowTarget } from './account-follow-target';
 import type { KernelClient } from '@rezics/client';
 import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
@@ -19,6 +20,7 @@ export type FollowCountsRead = {
   context: FollowCountsSearch;
   outgoing: FollowCountState;
   target: FollowCountState | null;
+  own?: { result: FollowCountState; handle?: string };
 };
 export type FollowCountsViewer = { subject: string; csrfToken: string | null };
 export type FollowCountsPage = FollowCountsRead & { viewer: FollowCountsViewer | null; locale?: string };
@@ -129,6 +131,22 @@ export async function readFollowCounts(
   return { context, outgoing, target: targetCount };
 }
 
+async function accountFollowers(client: KernelClient, authorization: string, subject: string) {
+  try {
+    const current = await ownFollowTarget(client, subject);
+    if (current) {
+      const result = await readTargetFollowCount(client, authorization, {
+        targetType: 'subject',
+        targetId: current.targetId,
+      });
+      return result.state === 'ready' ? { result, handle: current.handle } : { result };
+    }
+  } catch {
+    // An unavailable profile must not erase the independent outgoing observation.
+  }
+  return { result: { state: 'unavailable' as const } };
+}
+
 export async function loadPrivateFollowCounts(
   client: KernelClient | null,
   request: Request,
@@ -147,7 +165,15 @@ export async function loadPrivateFollowCounts(
     const csrfToken = requestCsrfToken(request);
     if (!authorization || !subject) return { locale, viewer, context, outgoing: { state: 'signed-out' }, target: null };
     viewer = { subject, csrfToken };
-    if (client) return { locale, viewer, ...(await readFollowCounts(client, authorization, context)) };
+    if (client) {
+      const [counts, own] = await Promise.all([
+        readFollowCounts(client, authorization, context),
+        !context.targetType && !context.invalidContext && uuid.test(subject)
+          ? accountFollowers(client, authorization, subject)
+          : null,
+      ]);
+      return { locale, viewer, ...counts, ...(own ? { own } : {}) };
+    }
   } catch (error) {
     if (error instanceof MediaProblem)
       return {
@@ -170,7 +196,9 @@ export const readPrivateFollowCountsPage = createServerFn({ method: 'GET' })
     // An unconfigured runtime must never use development recordings as private count truth.
     const client = (env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN ? kernelClient() : null;
     const page = await loadPrivateFollowCounts(client, getRequest(), env as Partial<SessionEnv>, data);
-    const retryAfter = [page.outgoing, page.target].find((state) => state && 'retryAfter' in state && state.retryAfter);
+    const retryAfter = [page.outgoing, page.target, page.own?.result].find(
+      (state) => state && 'retryAfter' in state && state.retryAfter,
+    );
     if (retryAfter && 'retryAfter' in retryAfter && retryAfter.retryAfter)
       setResponseHeader('retry-after', retryAfter.retryAfter);
     return page;

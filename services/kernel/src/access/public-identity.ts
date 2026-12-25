@@ -218,20 +218,22 @@ export async function readContributionAttributions(
   return result;
 }
 
+type FollowAccount = LiveContributionAttribution & { handle: string | null };
+
 /** Current account identities for already admitted terminal Subject keys. An ordinary
  * catalogue Person or Organization alone establishes no account binding. */
 export function readFollowAgentAttributions(
   client: Queryable,
   subjectIds: readonly string[],
   work?: AccessWorkAccounting,
-): Promise<Map<string, LiveContributionAttribution>> {
+): Promise<Map<string, FollowAccount>> {
   const n = subjectIds.length;
   if (n > 100) throw new RangeError('Following accepts at most 100 Subject keys');
   const read = () => currentFollowAgents(client, subjectIds);
   if (!work) return read();
   // Per key, reserve the graph link, optional verification page and exact account,
-  // including each input, lateral seek, limit and output. The two variable fields
-  // are the 4096-character public name and 255-character verification receipt.
+  // including each input, lateral seek, limit and output. Reserve the public name,
+  // verification receipt and the account handle bounded by account_handle_check.
   return work.run(
     'access.follow-agent-attributions',
     {
@@ -240,14 +242,14 @@ export function readFollowAgentAttributions(
       rows: 12 * n,
       witnesses: 0,
       emptySeeks: 3 * n,
-      bytes: n * (6 * (4096 + 255) + 2048),
+      bytes: n * (6 * (4096 + 255 + 64) + 2048),
     },
     read,
   );
 }
 
 async function currentFollowAgents(client: Queryable, subjectIds: readonly string[]) {
-  const result = new Map<string, LiveContributionAttribution>();
+  const result = new Map<string, FollowAccount>();
   const semantic = identitySemantic();
   if (!semantic || !subjectIds.length) return result;
   const links = await semantic.accountAgentsForSubjects(client as AccessQueryClient, subjectIds);
@@ -276,7 +278,12 @@ async function currentFollowAgents(client: Queryable, subjectIds: readonly strin
         (account.verified && (account.subjectId !== subject || account.receiptId !== link.receipt_id))
       )
         continue;
-      result.set(subject, { id: account.id, kind: account.kind, displayName: account.displayName });
+      result.set(subject, {
+        id: account.id,
+        kind: account.kind,
+        displayName: account.displayName,
+        handle: account.handle,
+      });
     }
   }
   return result;

@@ -8132,6 +8132,7 @@
   "library_follow_counts_heading": "Recuentos de seguimiento",
   "library_follow_counts_invalid_context": "Esta selección de recurso no es válida. Vuelve a abrir los recuentos de seguidores desde el menú de gestión del recurso.",
   "library_follow_counts_loading": "Cargando recuentos privados…",
+  "library_follow_counts_own": "Tus seguidores",
   "library_follow_counts_outgoing": "Tus seguimientos",
   "library_follow_counts_reload": "Recargar recuentos",
   "library_follow_counts_retry_after": "Vuelve a intentarlo en {value} segundos.",

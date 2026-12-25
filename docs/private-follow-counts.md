@@ -15,6 +15,13 @@ The Web report pairs outgoing and target outcomes on wide screens and stacks the
 Only a ready count can show zero. Only a ready target exposes the exact reference in a disclosure. Invalid
 context allows correction or clearing through the localized GET route while the outgoing read stays independent.
 
+With no target in the address, show the signed-in account’s own follower total. Resolve the prepared account ID
+to its active public handle, reopen that handle and require the same account and a current Subject. Neither
+public lookup receives credentials. Only the admitted Subject count supplies a number or an account link.
+A forwarded handle, changed binding or missing Subject cannot authorize a fallback to the account UUID.
+The two bounded identity lookups and target read run alongside the outgoing read. Explicit resource reports
+and invalid addresses skip this resolution. Reload observes both sides again. No follower identities are returned.
+
 ## Current truth and inspected boundaries
 
 | Existing surface                                                                                     | Actual behavior and limitation                                                                                                                                                                                                                                                                                                                                                                                       |

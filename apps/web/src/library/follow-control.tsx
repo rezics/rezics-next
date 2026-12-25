@@ -423,6 +423,7 @@ function FollowControlState({
           targetId={targetId}
           isCurrent={() => isCurrent?.(action === 'follow' || manageOnly) ?? true}
           manageOnly={manageOnly}
+          showDirectory={!menuTitle && allowPublic}
           allowPublic={allowPublic}
           locale={locale}
           context={labelContext}

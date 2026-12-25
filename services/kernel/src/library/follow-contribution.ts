@@ -32,7 +32,9 @@ export async function withFollowAccountTargets<T extends { target?: { id: string
   const accounts = ids.length ? await readFollowAccounts(pool, ids, deadline) : null;
   return follows.map(({ target, ...edge }) => {
     const account = target && accounts?.get(target.id);
-    return { ...edge, target: account?.kind === kind ? account : null };
+    if (!account || account.kind !== kind) return { ...edge, target: null };
+    const { handle, ...attribution } = account;
+    return { ...edge, target: attribution, ...(handle ? { accountHandle: handle } : {}) };
   });
 }
 
