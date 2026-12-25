@@ -172689,6 +172689,13 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "audience": {
+                            "enum": [
+                              "public",
+                              "private"
+                            ],
+                            "type": "string"
+                          },
                           "createdAt": {
                             "format": "date-time",
                             "type": "string"
@@ -172778,6 +172785,7 @@
                         },
                         "required": [
                           "id",
+                          "audience",
                           "note",
                           "createdAt",
                           "updatedAt",
