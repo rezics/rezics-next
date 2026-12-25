@@ -103,11 +103,15 @@ Back/Forward and owner-destination return use the bounded same-origin descriptor
 the opaque request frontier, never selected metadata, private rows or credentials. The router history allocates
 each entry's navigation index and key. Saving a reading entry leaves the current route mounted. An untouched
 entry already represents default Home, and filters stay out of the URL. The 32,768-character frontier cap, explicit restart on an oversized or expired frontier, and current Realm and
-question point revalidation remain unchanged. Returning to a frozen Following document revalidates the exact selection
-before displaying private rows again. The ordinary same-page navigation shortcut still applies to an unchanged public
-Home selection.
+question point revalidation remain unchanged.
 
-On Home and Following a primary card, reply count, Library, author or reviewed Subject link keeps its exact destination.
+A frozen signed-in Home or Following document can miss changes to votes, follows and permissions.
+On a persisted page return, retire its private rows and read the visible batch again. Keep the reading
+position only if the same reader, selection and card survive. An unchanged public Home selection can
+reuse its page.
+
+On Home and Following, links from the card, photos, reply count, Library, author, reviewed Subject,
+parent post and recorded revision keep their exact destinations.
 Within the same browser visit the Shell remembers the current history key, reader, selection, row ID and
 viewport offset in memory. Each accepted continuation replaces the current descriptor without adding a
 Back step. Home remembers the order and exact activated request for this one entry. Back reads that request
