@@ -77,7 +77,7 @@ export function PeopleNamesView({
     <section
       id="supplied-names"
       data-slot="supplied-names"
-      className="@container min-w-0 max-w-3xl scroll-mt-20 space-y-3 [overflow-wrap:anywhere]"
+      className="min-w-0 max-w-3xl scroll-mt-20 space-y-3 [overflow-wrap:anywhere]"
       data-names-page={offset / PEOPLE_NAME_GROUP_WINDOW}
     >
       {!retired && returnStatus === 'changed' && <p role="status">{m.work_names_return_changed({}, o)}</p>}
@@ -108,13 +108,18 @@ export function PeopleNamesView({
             {names.state === 'oversized' ? m.people_names_oversized({}, o) : m.people_names_malformed({}, o)}
           </p>
         ) : (
-          <div className="min-w-0 space-y-2 py-2">
+          <div className="@container min-w-0 space-y-2 py-2">
             {metadata}
             {names.groups.length === 0 ? (
               <p>{m.people_names_empty({}, o)}</p>
             ) : (
               <>
-                <div className="flex min-w-0 items-center gap-2">
+                <div
+                  className="flex min-w-0 items-center gap-2"
+                  hidden={
+                    kind === 'people' && !query && names.groups.length === 1 && names.groups[0]?.names.length === 1
+                  }
+                >
                   <Input
                     id={id}
                     ref={filter}

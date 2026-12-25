@@ -16,6 +16,7 @@ import { browserObservation } from '../../../session';
 import { m } from '../../../paraglide/messages.js';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { ReadingOverviewContext, SubjectDetailContext } from '../../pages/reading-overview';
+import { PeopleNamesEntry } from '../people-names/entry';
 import { ProfileDetails } from '../../pages/shared';
 import type { PersonStatement } from '../person-reader/model';
 import type { ProfileReading } from '../person-reader/reader';
@@ -45,12 +46,17 @@ const Context = createContext<Facts | null>(null);
 const unavailable: ValueRead = { kind: 'unavailable' };
 export const useFactVisit = () => useContext(Context);
 
-export function ProfileFactDetails({ children, locale }: { children: ReactNode; locale: string }) {
+export function ProfileFactDetails({ children, reading }: { children: ReactNode; reading: ProfileReading }) {
   const visit = useFactVisit();
   return (
-    <ProfileDetails locale={locale} onOpenChange={visit?.setSources}>
-      {children}
-    </ProfileDetails>
+    <div className="flex min-w-0 flex-wrap items-start gap-x-6 border-t border-border">
+      <div className="min-w-0 has-[#supplied-names>details[open]]:basis-full" data-slot="profile-names">
+        <PeopleNamesEntry reading={reading} />
+      </div>
+      <ProfileDetails locale={reading.locale} onOpenChange={visit?.setSources}>
+        {children}
+      </ProfileDetails>
+    </div>
   );
 }
 

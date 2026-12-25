@@ -5,7 +5,7 @@ import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
 import { catalogueStressId } from '../../../kernel/fixtures/book-catalogue-stress';
-import { classicBook } from '../../../kernel/fixtures/classic-books';
+import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
@@ -59,6 +59,34 @@ export const SignedOut: Story = {
     const origin = new URL(composer.searchParams.get('returnTo')!, composer);
     await expect(origin.hash).toBe(`#${reviews.id}`);
     await expect(reviews.querySelector('[data-slot=community-entry]')).toBeNull();
+  },
+};
+
+export const AuthorVisit: Story = {
+  name: 'Visit the author and return to the book',
+  tags: ['!dev', 'interaction'],
+  parameters: { admitted: ['personal_library', 'collections', ...reviewActions] },
+  render: () => <ClassicBookStory />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const work = classicBook(frontPageClassic);
+    const author = classicSummary(work.author.id, getLocale()).label.value;
+    const credit = (await canvas.findAllByRole('link', { name: author }))[0]!;
+    const origin = new URL(credit.getAttribute('href')!, document.baseURI).searchParams.get('via')!;
+    await userEvent.click(credit);
+    await canvas.findByRole('heading', { name: author, level: 1 });
+    const follow = await canvas.findByRole('button', { name: m.library_follow() });
+    await expect(canvas.queryByRole('link', { name: m.subject_details() })).toBeNull();
+    await userEvent.click(follow);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await expect(dialog).toHaveTextContent(author);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(follow).toHaveFocus());
+    const back = canvas.getByRole('link', { name: m.literary_visit_return() });
+    await expect(back).toHaveAttribute('href', origin);
+    await userEvent.click(back);
+    await canvas.findByRole('heading', { name: classicSummary(work.id, getLocale()).label.value, level: 1 });
+    await expect(await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeVisible();
   },
 };
 

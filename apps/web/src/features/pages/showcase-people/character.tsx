@@ -14,7 +14,6 @@ import { profileFields, type PersonDefinitions } from '../../catalogue/person-re
 import { useSubjectCommunityReading } from '../subject-community-lifetime';
 import { PlainLink } from '../shared';
 import { PeopleFacts, ProfileFactDetails } from '../../catalogue/people-facts/visit';
-import { SuppliedNames } from './names';
 import { CharacterPublicReading, type CharacterAssociations } from '../../catalogue/character-public-reading/view';
 import { CharacterReadingBinding } from '../character-reading-binding';
 import { OverviewContext } from '../overview-context';
@@ -55,8 +54,7 @@ export function CharacterReader(input: ProfileReading & { associations?: Charact
             />
           )}
           {!lead && input.associations && <CharacterPublicReading {...input.associations} />}
-          <SuppliedNames reading={reading} />
-          <ProfileFactDetails locale={reading.locale}>
+          <ProfileFactDetails reading={reading}>
             <nav
               className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium"
               data-slot="character-reader-destinations"

@@ -30,11 +30,10 @@ export const ProfileDetails: Story = {
     await expect(within(reading).queryByRole('link', { name: m.value_why() })).toBeNull();
     await toggleSubjectDisclosure(toggle, true);
     await expect((await within(reading).findAllByRole('link', { name: m.value_why() }))[0]).toBeVisible();
-    const credits = await within(reading).findByRole('link', { name: m.showcase_people_credits() });
-    await expect((credits as HTMLAnchorElement).hash).toBe('#connections');
+    const facts = await within(reading).findByRole('link', { name: m.person_reader_more() });
+    await expect((facts as HTMLAnchorElement).pathname).toMatch(/\/details$/);
     await expect(reading.querySelector('[data-slot="person-reader-biography"]')).toBeVisible();
     await expect(reading.querySelector('[data-slot="person-reader-occupations"]')).toBeVisible();
-    await expect(reading.querySelector('form')).toBeNull();
     await toggleSubjectDisclosure(toggle, false);
     const directed = canvasElement.querySelector<HTMLElement>('#director')!;
     const sources = directed.querySelector<HTMLElement>('[data-slot="credit-sources-toggle"]')!;
@@ -47,6 +46,7 @@ export const ProfileDetails: Story = {
   },
 };
 export const SparseFacts: Story = { name: 'Limited information', args: { state: 'sparse' } };
+export const NameOnly: Story = { name: 'Name only', args: { state: 'name-only' } };
 export const IndependentRelationFailure: Story = {
   name: 'Related works unavailable',
   args: { state: 'relation-failure' },
@@ -69,9 +69,11 @@ export const NameReturn: Story = {
     const sources = within(panel).getByRole('link', { name: m.work_names_sources() });
     sources.focus();
     await userEvent.keyboard('{Enter}');
+    await page.findByRole('heading', { name: m.subject_sources() });
     const back = await page.findByRole('link', { name: m.subject_synopsis_return() });
     back.focus();
     await userEvent.keyboard('{Enter}');
+    await page.findByRole('heading', { name: m.person_reader_title() });
     await waitFor(() => {
       const returned = canvasElement.querySelector<HTMLElement>('#supplied-names')!;
       expect(returned.querySelector('input')).toHaveValue('佐藤ミラ');

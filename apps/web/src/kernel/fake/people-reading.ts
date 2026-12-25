@@ -21,7 +21,7 @@ import { authoredReadingPage } from './thread-reading-page';
 
 /** Invented public profiles, served through the real application routes and installed read plan. */
 export type PeopleReadingFamily = 'character' | 'person' | 'organization';
-export type PeopleReadingState = 'complete' | 'performance' | 'sparse' | 'relation-failure';
+export type PeopleReadingState = 'complete' | 'performance' | 'sparse' | 'name-only' | 'relation-failure';
 export const peopleReadingId = (n: number) => `0193e000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 export const peopleReadingIds = {
   character: peopleReadingId(1),
@@ -174,6 +174,11 @@ export function peopleReadingFixture(scenario: PeopleReadingState = state) {
   );
   const documents: NonNullable<SubjectRead['documents']> = {};
   const profiles = { character, person, organization };
+  if (scenario === 'name-only') {
+    person.subject.labels = { en: 'Aya Mori' };
+    person.subject.descriptions = {};
+    return { profiles, subjects, documents, release };
+  }
   const biographies: Record<PeopleReadingFamily, string> = {
     character:
       'Sora makes maps of a harbour whose streets change with the tide. In The Harbour Letters, a commission to chart the old ferry route brings her to the Tide Archive. She returns to the harbour in later Tide Archive short films.',
@@ -451,7 +456,7 @@ function peopleThreadPage(kind: ThreadKind, current: SubjectRead, scenario: Peop
   return communityThreadPage(
     kind,
     { id: current.subject.id, label: current.subject.labels.en! },
-    scenario === 'sparse' ? [] : [peopleThread(kind, current)],
+    scenario === 'sparse' || scenario === 'name-only' ? [] : [peopleThread(kind, current)],
     null,
     place,
   );
@@ -616,7 +621,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
     story: ({ match }) => {
-      if (state === 'sparse') return;
+      if (state === 'sparse' || state === 'name-only') return;
       const thread = [...peopleReadingFixture().subjects.values()]
         .flatMap((current) => threadKinds.map((kind) => peopleThread(kind, current)))
         .find((row) => row.id === match![1]);

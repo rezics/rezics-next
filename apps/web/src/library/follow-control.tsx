@@ -29,6 +29,8 @@ export type FollowControlProps = {
   locale?: (typeof locales)[number];
   labelContext?: string;
   panelTarget?: string;
+  /** Ask for the audience on activation instead of using the default immediately. */
+  chooseAudience?: boolean | undefined;
   /** When the caller already owns a dialog, render the shared choices there. */
   dismissPanel?: (() => void) | undefined;
   allowPublic?: boolean;
@@ -131,6 +133,7 @@ function FollowControlState({
   locale,
   labelContext,
   panelTarget,
+  chooseAudience,
   dismissPanel,
   allowPublic = true,
   refollow = false,
@@ -431,6 +434,7 @@ function FollowControlState({
           locale={locale}
           context={labelContext}
           panelTarget={panelTarget}
+          chooseAudience={chooseAudience}
           dismissPanel={dismissPanel}
           label={label}
           creating={action === 'follow'}

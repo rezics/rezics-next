@@ -697,16 +697,16 @@ function subjectHeader(
     const rating = detail.showScore && (
       <WorkRatingHeadline locale={options.locale} reviewCount={detail.reviewCount} showRatings={detail.showRatings} />
     );
-    const actions = (
-      <>
-        {subject.type === gameReleaseType && <GameReleaseAction />}
-        {software && <SoftwareProjectAction reading={software} locale={options.locale} />}
-        {detail.follow && <FollowTargetControl targetId={subject.id} panelTarget={title} />}
-        {detail.showLibrary && headerActions}
-        {detail.showLibrary && purchase}
-        <BookPersonalRating />
-      </>
-    );
+    const actions =
+      detail.follow && !detail.showLibrary ? null : (
+        <>
+          {subject.type === gameReleaseType && <GameReleaseAction />}
+          {software && <SoftwareProjectAction reading={software} locale={options.locale} />}
+          {detail.showLibrary && headerActions}
+          {detail.showLibrary && purchase}
+          <BookPersonalRating />
+        </>
+      );
     const credit = creators.length > 0 && (
       <CreatorByline creators={creators} locale={options.locale} creditsHref={detail.creditsHref} />
     );
@@ -738,7 +738,14 @@ function subjectHeader(
         menu={detail.menu}
         identity={
           <>
-            {heading}
+            {detail.follow ? (
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-2">
+                {heading}
+                <FollowTargetControl targetId={subject.id} panelTarget={title} chooseAudience />
+              </div>
+            ) : (
+              heading
+            )}
             {software ? <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine> : credit}
             {!detail.workPublication && (facts.length > 0 || detail.eventPlaces) && (
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">

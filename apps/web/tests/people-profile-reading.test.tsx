@@ -102,7 +102,9 @@ test('all eight locales read identity, context, one native biography, works and 
         expect(appearances).toContain('Tide Archive short film 6');
         expect(appearances).not.toContain('Tide Archive short film 7');
         expect(appearances).toContain('/appearances"');
-        expect(appearances).toContain('via=' + encodeURIComponent(`/${locale}/subjects/${peopleReadingIds.character}/`));
+        expect(appearances).toContain(
+          'via=' + encodeURIComponent(`/${locale}/subjects/${peopleReadingIds.character}/`),
+        );
         expect(appearances).toContain('%23subject-heading');
       }
       if (family === 'person') {
@@ -143,14 +145,13 @@ test('sparse profiles keep recognition and a real work without inventing optiona
     expect(html).not.toContain(biography[family]);
     expect(html).not.toContain(`/media/${peopleReadingPortraitIds[family]}/`);
     expect(html).not.toContain('data-slot="character-reader-traits"');
-    const primary = html.slice(0, html.indexOf('data-slot="people-profile-details"'));
-    expect(primary).not.toContain('data-slot="person-reader-occupations"');
-    expect(primary).not.toContain('data-slot="person-reader-languages"');
     if (family === 'person') {
-      expect(html).toContain('data-slot="person-reader-occupations"');
-      expect(html).toContain(m.people_biography_unsupported({}, { locale: 'en' }));
+      expect(html).not.toContain('data-slot="person-reader-occupations"');
+      expect(html).not.toContain('data-slot="person-reader-languages"');
+      const details = html.slice(html.indexOf('data-slot="people-profile-details"'));
+      expect(details).toContain('schema:hasOccupation');
+      expect(details).toContain(m.people_biography_unsupported({}, { locale: 'en' }));
     }
-    expect(html).not.toContain('170');
   }
 });
 

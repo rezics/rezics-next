@@ -135,9 +135,9 @@ export function ProfileDetails({
         onOpenChange?.(event.currentTarget.open);
       }}
       data-slot="people-profile-details"
-      className="group/profile min-w-0 border-t border-border pt-2"
+      className="min-w-0 open:basis-full"
     >
-      <DisclosureSummary className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium no-underline after:size-1.5 after:-rotate-45 after:border-e after:border-b group-open/profile:after:rotate-45 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <DisclosureSummary className="inline-flex items-center gap-2 text-sm font-medium">
         {m.subject_details({}, { locale: locale as never })}
       </DisclosureSummary>
       <div className="min-w-0 space-y-6 pt-4 [overflow-wrap:anywhere]">{children}</div>
