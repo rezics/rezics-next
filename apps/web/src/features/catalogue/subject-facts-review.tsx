@@ -2,6 +2,8 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { catalogueReturnFocus } from './catalogue-return-focus';
+import { candidateContext } from './candidate-context';
 import { pageText } from '../pages/data';
 import { StatementSummary } from './statement-summary';
 import { statementInput } from './statement-editor';
@@ -56,6 +58,26 @@ export function useFactBatchReview(drafts: FactDraft[], read: FactsCurrent | und
   } as const;
 }
 
+export function useFactResultsFocus(busy: boolean, drafts: FactDraft[]) {
+  const board = useRef<HTMLDivElement>(null);
+  const pending = useRef<ReturnType<typeof catalogueReturnFocus> | null>(null);
+  useLayoutEffect(() => () => pending.current?.cancel(), []);
+  useLayoutEffect(() => {
+    if (busy || !pending.current || !board.current) return;
+    const focus = pending.current;
+    const outcome = board.current.querySelector<HTMLElement>('[data-fact-results]');
+    if (outcome) focus.settle(outcome);
+    else focus.cancel();
+  }, [busy, drafts]);
+  return {
+    board,
+    expectOutcome(target: HTMLElement) {
+      pending.current?.cancel();
+      pending.current = catalogueReturnFocus(target.ownerDocument, () => !!board.current?.isConnected);
+    },
+  };
+}
+
 export function FactBatchReviewControls({
   drafts,
   read,
@@ -80,6 +102,9 @@ export function FactBatchReviewControls({
   actions?: ReactNode;
 }) {
   const o = { locale: locale as never };
+  const { board, expectOutcome } = useFactResultsFocus(busy, drafts);
+  if (!drafts.length && !actions) return null;
+  const hasPending = drafts.some((draft) => !draft.result?.ok);
   function openField(holder: string) {
     const target = [...(surface.current?.querySelectorAll<HTMLElement>('[data-fact-holder]') ?? [])].find(
       (element) => element.dataset.factHolder === holder,
@@ -101,42 +126,75 @@ export function FactBatchReviewControls({
           onJump={openField}
         />
       )}
-      <FactsResultBoard
-        drafts={drafts}
-        read={read}
-        locale={locale}
-        busy={busy}
-        onJump={disabled ? undefined : (draft) => openField(factHolder(draft))}
-      />
+      <div ref={board} className="empty:hidden">
+        <FactsResultBoard
+          drafts={drafts}
+          read={read}
+          locale={locale}
+          busy={busy}
+          onJump={disabled ? undefined : (draft) => openField(factHolder(draft))}
+        />
+      </div>
       {!disabled &&
         drafts.some((draft) => draft.included && draft.result?.ok === false && draft.result.reason === 'uncertain') && (
           <p className="text-sm">{m.facts_uncertain({}, o)}</p>
         )}
-      <ContentItemHeading level={2} className="text-lg font-semibold">
-        {m.facts_selection({ count: review.changed, limit: factLimit }, o)}
-      </ContentItemHeading>
+      {hasPending && (
+        <ContentItemHeading level={2} className="text-lg font-semibold">
+          {m.facts_selection({ count: review.changed, limit: factLimit }, o)}
+        </ContentItemHeading>
+      )}
       {children}
       <div className="flex min-w-0 flex-col flex-wrap gap-2 sm:flex-row">
-        <Button
-          type="button"
-          variant="outline"
-          className={batchAction}
-          disabled={disabled || busy || !review.changed}
-          onClick={review.open}
-        >
-          {m.facts_review({}, o)}
-        </Button>
-        <Button
-          type="button"
-          className={batchAction}
-          disabled={disabled || busy || !review.canSubmit}
-          onClick={onSubmit}
-        >
-          {busy ? m.correction_saving({}, o) : m.facts_submit({}, o)}
-        </Button>
+        {hasPending && (
+          <>
+            {review.status !== 'current' && (
+              <Button
+                type="button"
+                variant="outline"
+                className={batchAction}
+                disabled={disabled || busy || !review.changed}
+                onClick={review.open}
+              >
+                {m.facts_review({}, o)}
+              </Button>
+            )}
+            <Button
+              type="button"
+              className={batchAction}
+              disabled={disabled || busy || !review.canSubmit}
+              onClick={(event) => {
+                expectOutcome(event.currentTarget);
+                onSubmit();
+              }}
+            >
+              {busy ? m.correction_saving({}, o) : m.facts_submit({}, o)}
+            </Button>
+          </>
+        )}
         {actions}
       </div>
     </ContentItemFrame>
+  );
+}
+
+export function FactReviewIdentity({ read, locale }: { read: FactsCurrent; locale: string }) {
+  const o = { locale: locale as never };
+  const title = pageText(read.public.subject.labels, locale);
+  const kind = pageText(read.release.types[read.public.subject.type]?.labels, locale);
+  return (
+    <p className="min-w-0 wrap-anywhere">
+      <bdi className="font-medium" lang={title.lang}>
+        {title.text || m.subject_value_unlabelled({}, o)}
+      </bdi>
+      {kind.text && (
+        <>
+          {' '}
+          · <bdi lang={kind.lang}>{kind.text}</bdi>
+        </>
+      )}
+      {read.public.subject.context === candidateContext && <> · {m.context_global({}, o)}</>}
+    </p>
   );
 }
 
@@ -163,12 +221,13 @@ export function FactsChangedReview({
       ref={comparison}
       data-fact-review
       tabIndex={-1}
-      className="min-w-0 scroll-mt-24 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
+      className="min-w-0 scroll-mt-20 space-y-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:scroll-mt-24 sm:space-y-4"
       aria-label={m.facts_review_title({}, o)}
     >
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.facts_review_title({}, o)}
       </ContentItemHeading>
+      <FactReviewIdentity read={read} locale={locale} />
       <p className="text-sm text-muted-foreground">{m.facts_review_independent({}, o)}</p>
       {stale && (
         <p role="status" className="text-sm">
@@ -186,7 +245,7 @@ export function FactsChangedReview({
           const proposed = !item.source && existing.length ? m.facts_addition({}, o) : m.facts_review_proposed({}, o);
           return (
             <li key={item.holder}>
-              <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border py-4">
+              <ContentItemFrame as="div" className="min-w-0 space-y-2 border-t border-border py-2 sm:space-y-3 sm:py-4">
                 <ContentItemHeading
                   level={3}
                   data-fact-comparison={returnTargets ? item.holder : undefined}
@@ -326,7 +385,12 @@ export function FactsResultBoard({
   }
   if (!drafts.some((draft) => draft.result)) return null;
   return (
-    <section data-fact-results className="min-w-0 space-y-3" aria-label={m.facts_result_board({}, o)}>
+    <section
+      data-fact-results
+      tabIndex={-1}
+      className="min-w-0 scroll-my-24 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
+      aria-label={m.facts_result_board({}, o)}
+    >
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.facts_result_board({}, o)}
       </ContentItemHeading>

@@ -1,3 +1,7 @@
+import { isView } from '@rezics/composition';
+import { mangaReadingPage } from './zone-candidate-manga';
+import { relationActions, catalogueContributor } from './catalogue-actions';
+import { storyAccountId } from './identities';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import {
@@ -15,9 +19,9 @@ import type { FakeRoute } from '../fake-modules';
 import definitions from '../recorded/definitions-release.json';
 import recording from '../recorded/subject.json';
 
-export const mangaSeriesId = '00000000-0000-4000-8000-00000000d101';
-export const mangaVolumeId = '00000000-0000-4000-8000-00000000d102';
-export const mangaCreatorId = '00000000-0000-4000-8000-00000000d103';
+export const mangaSeriesId = '0192f3a0-6c1e-7b2a-9d4e-00000000d101';
+export const mangaVolumeId = '0192f3a0-6c1e-7b2a-9d4e-00000000d102';
+export const mangaCreatorId = '0192f3a0-6c1e-7b2a-9d4e-00000000d103';
 export const mangaVolumeCitation = 'https://example.org/paper-observatory/volume-2';
 export type MangaScenario =
   | 'ready'
@@ -265,19 +269,53 @@ const storyAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 export const routes: FakeRoute[] = [
   {
+    method: 'POST',
+    path: '/v1/pages:read',
+    story: async ({ request }) => {
+      if (!story) return;
+      const { target } = (await request.json()) as { target?: { subject: string; view?: string } };
+      const read = target && story.reads.get(target.subject);
+      if (
+        !target ||
+        !read ||
+        Object.keys(target).some((key) => key !== 'subject' && key !== 'view') ||
+        (target.view !== undefined && !isView(target.view))
+      )
+        return;
+      const page = mangaReadingPage(
+        read,
+        target.view,
+        storyAccountId() === catalogueContributor && request.headers.has('authorization'),
+      );
+      return page ? { status: 200, ...page } : undefined;
+    },
+  },
+  {
     method: 'GET',
-    path: /^\/v1\/subjects\/00000000-0000-4000-8000-00000000d10[12](?:\/candidates)?$/,
+    path: /^\/v1\/subjects\/0192f3a0-6c1e-7b2a-9d4e-00000000d10[12](?:\/candidates)?$/,
     story: storyAnswer,
   },
   {
     method: 'POST',
-    path: /^\/v1\/subjects(?:\/00000000-0000-4000-8000-00000000d10[12]\/candidates)?$/,
+    path: /^\/v1\/subjects(?:\/0192f3a0-6c1e-7b2a-9d4e-00000000d10[12]\/candidates)?$/,
     story: async (context) => {
       if (context.request.url.endsWith('/v1/subjects')) {
         const item = (await context.request.clone().json()) as MangaItem;
         if (!['schema:ComicSeries', 'schema:PublicationVolume'].includes(item.type)) return;
       }
       return storyAnswer(context);
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      if (!story || storyAccountId() !== catalogueContributor || !request.headers.has('authorization')) return;
+      const body = (await request.json()) as { resources?: { type: string; id: string }[] };
+      const ids = [mangaSeriesId, mangaVolumeId];
+      if (!body.resources?.some((item) => item.type === 'semantic.subject' && ids.includes(item.id))) return;
+      const response = relationActions(request, body, ids, true);
+      return { status: response.status, ...(await response.json()) };
     },
   },
   { method: 'GET', path: /^\/v1\/definitions\/(?:active|releases\/.*)$/, story: storyAnswer },

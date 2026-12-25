@@ -20,6 +20,7 @@ function RelationEditorSessionLive({
   id,
   locale,
   initialSlot,
+  embedded,
   addArtist,
   creditHandoffToken,
   relatedWorkHandoffToken,
@@ -27,6 +28,7 @@ function RelationEditorSessionLive({
   id: string;
   locale: string;
   addArtist?: boolean;
+  embedded?: boolean;
   initialSlot?: RelationSlot | undefined;
   creditHandoffToken?: string;
   relatedWorkHandoffToken?: string;
@@ -98,6 +100,7 @@ function RelationEditorSessionLive({
   return (
     <RelationEditor
       id={id}
+      embedded={!!embedded}
       locale={locale}
       initialProperty={addArtist ? 'schema:contributor' : initialSlot?.property}
       autoOpen={!!(addArtist || creditHandoff || relatedWorkHandoff)}

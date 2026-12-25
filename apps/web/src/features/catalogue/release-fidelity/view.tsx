@@ -1,9 +1,10 @@
-import { ChevronRight } from 'lucide-react';
+import { CorrectionContext } from '../correction-context';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
-import { useId, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, useId, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -16,7 +17,7 @@ import { ViewHeading } from '../../pages/view-heading';
 import { OverviewSection } from '../../pages/overview-section';
 import { SourceRecordList } from '../source-record-list';
 import { RelatedCatalogueStreamPicker } from '../related-catalogue-stream-picker';
-import { releaseVisitFromHash, releaseReturnHref, type ReleaseVisit } from './navigation';
+import { releaseEntryHref, releaseVisitFromHash, releaseReturnHref, type ReleaseVisit } from './navigation';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { SpoilerBlur } from '../../pages/values';
 import { spoilerLevel } from '../../pages/shared';
@@ -609,6 +610,61 @@ function ReleaseFidelityLive({
       )
     : undefined;
   const href = subjectHref({ id, label: title.text }, locale).href;
+  const changesHref = read ? destination(`${href}/changes`, 'changes', 'related') : undefined;
+  const originHref = returnTo ? subjectVisitReturn(returnTo, locale) : undefined;
+  const [factsAttempt, setFactsAttempt] = useState(0);
+  const [factsRequested, requestFacts] = useState(!!initialReview);
+  const source = read?.public.subject;
+  const canReadFacts =
+    !!source && source.id === id && !read?.public.account && context === candidateContext && source.context === context;
+  // A historical release descriptor does not establish current field permissions.
+  // Open the ordinary editor read on demand and bind it to this exact public revision.
+  const facts = useMemo<FactsTransport>(
+    () => ({
+      read: async () => {
+        if (!source || !canReadFacts || !lifetime.active()) return { ok: false, reason: 'denied' };
+        const result = await transport.facts.read();
+        if (!lifetime.active()) return { ok: false, reason: 'denied' };
+        if (!result.ok) return result;
+        const subject = result.public.subject;
+        if (
+          result.public.account ||
+          subject.id !== id ||
+          subject.context !== context ||
+          subject.type !== source.type ||
+          subject.revision !== source.revision ||
+          subject.release !== source.release
+        )
+          return { ok: false, reason: 'stale' };
+        return result;
+      },
+      propose: (command) =>
+        canReadFacts && lifetime.active() && command.id === id
+          ? transport.facts.propose(command)
+          : Promise.resolve({ ok: false, reason: 'denied' } as const),
+    }),
+    [transport.facts, lifetime, canReadFacts, id, context, source],
+  );
+  const correction = useQuery({
+    queryKey: [
+      'release-correction',
+      lifetime.generation,
+      id,
+      context,
+      source?.type,
+      source?.revision,
+      source?.release,
+      factsAttempt,
+    ],
+    enabled: readable && !busy && canReadFacts && factsRequested,
+    queryFn: facts.read,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const changedBeforeEdit = correction.data?.ok === false && correction.data.reason === 'stale';
   const subjectDestination = read ? destination(href, 'subject', 'related') : undefined;
   const workHref =
     read?.work.id && read.work.readability === 'readable'
@@ -651,11 +707,11 @@ function ReleaseFidelityLive({
         }}
       >
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 text-sm">
-          <p className="min-w-0 text-muted-foreground" data-slot="release-context">
-            {m.context_title({}, o)}: {context === candidateContext ? m.subject_context_global({}, o) : context}
-          </p>
-          {returnTo && (
-            <a className={linkClass} href={subjectVisitReturn(returnTo, locale)}>
+          <div className="min-w-0" data-slot="release-context">
+            <CorrectionContext context={context} locale={locale} />
+          </div>
+          {originHref && (
+            <a className={linkClass} href={originHref}>
               {m.release_fidelity_origin({}, o)}
             </a>
           )}
@@ -724,9 +780,11 @@ function ReleaseFidelityLive({
                 }}
               />
             )}
-            <a href={destination(href, 'subject', 'related')} className={linkClass}>
-              {m.release_fidelity_origin({}, o)}
-            </a>
+            {subjectDestination && !originHref && (
+              <a href={subjectDestination} className={linkClass}>
+                {m.release_fidelity_origin({}, o)}
+              </a>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -819,7 +877,9 @@ function ReleaseFidelityLive({
                       </a>
                     )}
                     {read.work.readability === 'readable' && !workHref && (
-                      <p lang={read.work.label?.lang ?? undefined}>{read.work.label?.text}</p>
+                      <p lang={read.work.label?.lang ?? undefined}>
+                        {read.work.label?.text || m.subject_value_unlabelled({}, o)}
+                      </p>
                     )}
                     {read.work.historical && (
                       <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
@@ -829,7 +889,7 @@ function ReleaseFidelityLive({
                         {read.work.completeness.label?.text || m.release_fidelity_related_unreadable({}, o)}
                       </p>
                     )}
-                    {read.work.readability === 'readable' && !workHref && (
+                    {read.work.readability === 'readable' && context === candidateContext && !workHref && (
                       <p role="status">{m.release_fidelity_visit_unsupported({}, o)}</p>
                     )}
                     {read.work.readability === 'readable' &&
@@ -932,6 +992,74 @@ function ReleaseFidelityLive({
                     ))}
                   </section>
                 ) : null,
+              )}
+              {canReadFacts ? (
+                <details
+                  className="space-y-3"
+                  open={initialReview ? true : undefined}
+                  onToggle={(event) => {
+                    if (event.currentTarget.open) requestFacts(true);
+                  }}
+                >
+                  <NativeDisclosureSummary className={summaryClass}>
+                    {m.release_fidelity_current_edit({}, o)}
+                  </NativeDisclosureSummary>
+                  <p>{m.release_fidelity_correction_review({}, o)}</p>
+                  {factsRequested && correction.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
+                  {factsRequested && changedBeforeEdit && (
+                    <div className="space-y-3">
+                      <p role="status">{m.release_fidelity_fact_stale({}, o)}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy || !!draft}
+                        onClick={(event) => {
+                          setFactsAttempt((attempt) => attempt + 1);
+                          retryCurrent(event);
+                        }}
+                      >
+                        {m.release_fidelity_reload({}, o)}
+                      </Button>
+                    </div>
+                  )}
+                  {factsRequested && !changedBeforeEdit && !correction.isPending && (
+                    <SubjectFacts
+                      initial={correction.data ?? { ok: false, reason: 'unavailable' }}
+                      locale={locale}
+                      transport={facts}
+                      review={transport.review}
+                      initialReview={initialReview}
+                      embedded
+                      profile={{
+                        properties: (current) => scalarFields(current.release, current.public.subject.type),
+                        title: m.release_fidelity_current_edit({}, o),
+                        intro: m.release_fidelity_correction_review({}, o),
+                        empty: m.release_fidelity_empty({}, o),
+                        path: 'release',
+                      }}
+                    />
+                  )}
+                </details>
+              ) : (
+                context !== candidateContext && (
+                  <div className="flex min-w-0 flex-wrap items-center gap-3 border-y border-border py-3 text-sm">
+                    <p className="max-w-prose flex-[1_1_20rem] text-muted-foreground">
+                      {m.release_fidelity_global_facts({}, o)}
+                    </p>
+                    <a
+                      href={releaseEntryHref({ id, label: '', locale, context: candidateContext })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={m.books_catalogue_new_tab({}, o)}
+                      className={buttonVariants({
+                        variant: 'outline',
+                        className: 'ui-control max-w-full whitespace-normal',
+                      })}
+                    >
+                      {m.music_context_fresh_global({}, o)} <ArrowUpRight aria-hidden />
+                    </a>
+                  </div>
+                )
               )}
               <section className="min-w-0 space-y-3 [&_[data-slot=select-value]]:min-w-0" data-slot="release-related">
                 <h2 ref={listHeading} tabIndex={-1} className="text-xl font-semibold">
@@ -1042,7 +1170,9 @@ function ReleaseFidelityLive({
                                   <ReleaseRowContext row={row} rows={read.rows} locale={locale} />
                                 )}
                               </div>
-                              {row.statement && row.readability === 'readable' ? (
+                              {row.statement &&
+                              row.readability === 'readable' &&
+                              !(read.stream?.direction === 'forward' && companion && context !== candidateContext) ? (
                                 <ListRowControl className="w-fit max-w-full text-sm text-muted-foreground">
                                   <CandidateValue
                                     snak={row.statement}
@@ -1197,44 +1327,17 @@ function ReleaseFidelityLive({
                 onLeave={() => blocker.proceed?.()}
                 fallbackFocus={() => heading.current}
               />
-              {read.public.subject.context === candidateContext ? (
-                <details className="space-y-3">
-                  <NativeDisclosureSummary className={summaryClass}>
-                    {m.release_fidelity_current_edit({}, o)}
-                  </NativeDisclosureSummary>
-                  <p>{m.release_fidelity_correction_review({}, o)}</p>
-                  <SubjectFacts
-                    initial={{ ok: true, public: read.public, release: read.release, source: null }}
-                    locale={locale}
-                    transport={transport.facts}
-                    review={transport.review}
-                    initialReview={initialReview}
-                    embedded
-                    profile={{
-                      properties: (current) => scalarFields(current.release, current.public.subject.type),
-                      title: m.release_fidelity_current_edit({}, o),
-                      intro: m.release_fidelity_correction_review({}, o),
-                      empty: m.release_fidelity_empty({}, o),
-                      path: 'release',
-                    }}
-                  />
-                </details>
-              ) : (
-                <p role="status">{m.relation_context({}, o)}</p>
-              )}
               <nav className="flex flex-wrap gap-2" data-slot="release-return">
                 {workHref && (
                   <a href={workHref} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), actionSm)}>
                     {m.release_fidelity_return({}, o)}
                   </a>
                 )}
-                <a
-                  href={destination(`${href}/changes`, 'changes', 'related')}
-                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), actionSm)}
-                >
-                  {catalogueEntries.changes({ id, title: title.text, locale }).label}
-                  {context !== candidateContext ? `: ${m.release_fidelity_visit_unsupported({}, o)}` : ''}
-                </a>
+                {changesHref && (
+                  <a href={changesHref} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), actionSm)}>
+                    {catalogueEntries.changes({ id, title: title.text, locale }).label}
+                  </a>
+                )}
 
                 <Button
                   type="button"

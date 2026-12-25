@@ -15,7 +15,7 @@ import {
   type ReuseSource,
 } from './reference-reuse';
 import { ReferenceReusePanel } from './reference-reuse-view';
-import { FactsResultBoard } from './subject-facts-review';
+import { FactReviewIdentity, FactsResultBoard, useFactResultsFocus } from './subject-facts-review';
 import { StatementSummary } from './statement-summary';
 import { classificationStatementInput, classificationTargetUnchosen } from './classification-create-return';
 import {
@@ -29,6 +29,7 @@ import {
 } from './subject-facts';
 import {
   classificationAdmitted,
+  classificationCandidateSlot,
   classificationBaselineKind,
   classificationChanges,
   classificationConfirmable,
@@ -193,6 +194,7 @@ export function ClassificationChangedSet({
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.facts_review_title({}, o)}
       </ContentItemHeading>
+      {!readFailed && <FactReviewIdentity read={read} locale={locale} />}
       <p className="text-sm text-muted-foreground">{m.facts_review_independent({}, o)}</p>
       {stale && <p role="status">{m.facts_review_stale({}, o)}</p>}
       {readFailed && <p role="status">{m.classification_read_failed({}, o)}</p>}
@@ -210,6 +212,10 @@ export function ClassificationChangedSet({
           const selected = readFailed ? [] : (read.public.subject.statements[item.property] ?? []);
           const source = selected.find((statement) => statement.id === item.source);
           const current = source && classificationStatementInput(source);
+          const isNewTarget =
+            !!current &&
+            !!classificationCandidateSlot(item.statement, read.release) &&
+            targetKey(current) !== targetKey(item.statement);
           const revised = !!current && !!draft && factChanged({ ...draft, statement: current });
           const siblings = !readFailed && draft ? retainedClassificationSiblings(read, draft) : [];
           return (
@@ -258,6 +264,9 @@ export function ClassificationChangedSet({
                       />
                     </NativeDisclosure>
                   </div>
+                )}
+                {!readFailed && isNewTarget && (
+                  <p className="text-sm text-muted-foreground">{m.classification_review_native({}, o)}</p>
                 )}
                 <div className={readFailed ? 'min-w-0' : 'grid min-w-0 gap-4 @min-[22rem]:grid-cols-2 @md:gap-6'}>
                   {!readFailed && (
@@ -409,6 +418,7 @@ export function ClassificationReviewWorkspace({
   const o = { locale: locale as never };
   const changed = classificationChanges(drafts);
   const workspace = useRef<HTMLDivElement>(null);
+  const { board, expectOutcome } = useFactResultsFocus(busy, drafts);
   const items = projectChangedSet(classificationReviewableDrafts(drafts));
   const retained = classificationRetainedOutcomes(drafts, read);
   const admitted = new Set(
@@ -461,7 +471,15 @@ export function ClassificationReviewWorkspace({
           reuseChoice={reuseChoice}
         />
       )}
-      <FactsResultBoard drafts={drafts} read={read} locale={locale} />
+      <div ref={board} className="empty:hidden">
+        <FactsResultBoard
+          drafts={drafts}
+          read={read}
+          locale={locale}
+          busy={busy}
+          onJump={(draft) => onJump(factHolder(draft))}
+        />
+      </div>
       <RemovedClassificationDiagnostics items={orphans} drafts={drafts} locale={locale} onFocus={onJump} />
       <section className="min-w-0 space-y-3 border-t pt-4">
         {!!changed.length && (
@@ -495,9 +513,12 @@ export function ClassificationReviewWorkspace({
           <Button
             type="button"
             className={wrap}
-            hidden={!changed.length && !drafts.some((draft) => draft.command)}
+            hidden={!changed.length && !drafts.some((draft) => draft.command && !draft.result?.ok)}
             disabled={busy || !!proposalBlocked || !confirmable}
-            onClick={onConfirm}
+            onClick={(event) => {
+              expectOutcome(event.currentTarget);
+              onConfirm();
+            }}
           >
             {m.facts_submit({}, o)}
           </Button>

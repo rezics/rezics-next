@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from '../pages/visit-host-port';
-import { ViewHeading } from '../pages/view-heading';
+import { CorrectionChoice } from './correction-context';
 import type { LiteraryVisitInput } from './literary-current-visit';
 
 /** Refusal happens before the editor, its advice and candidate work mount. */
@@ -18,28 +18,23 @@ export function LiteraryCurrentVisitAdmission({
 }) {
   if (input.kind === 'direct' || (input.kind === 'visit' && input.visit.context === candidateContext)) return children;
   const o = { locale: locale as never };
+  const visit = input.kind === 'visit' ? input.visit : undefined;
   return (
-    <article className="mx-auto min-w-0 max-w-4xl space-y-5 p-6 [overflow-wrap:anywhere]">
-      <ViewHeading label={m.literary_title({}, o)} headingClassName="font-sans" />
-      <p role="alert">
-        {input.kind === 'invalid' ? m.literary_visit_invalid({}, o) : m.literary_visit_global_only({}, o)}
-      </p>
-      <nav className="flex flex-wrap gap-3">
-        {input.kind === 'visit' && (
-          <a
-            className="inline-flex items-center underline focus-visible:outline-2 focus-visible:outline-ring"
-            href={input.visit.source}
-          >
-            {m.literary_visit_return({}, o)}
-          </a>
-        )}
-        <a
-          className="inline-flex items-center underline focus-visible:outline-2 focus-visible:outline-ring"
-          href={globalHref}
-        >
-          {m.literary_visit_global({}, o)}
-        </a>
-      </nav>
-    </article>
+    <CorrectionChoice
+      locale={locale}
+      context={visit?.context}
+      realm={visit?.realm}
+      kind={
+        visit
+          ? visit.type === 'schema:Book'
+            ? m.literary_reader_title({}, o)
+            : m.work_franchise_kind_book_series({}, o)
+          : undefined
+      }
+      title={m.correction_title({}, o)}
+      message={visit ? m.literary_visit_global_only({}, o) : m.literary_visit_invalid({}, o)}
+      back={visit ? { href: visit.source, label: m.literary_visit_return({}, o) } : undefined}
+      global={{ href: globalHref, label: m.literary_visit_global({}, o) }}
+    />
   );
 }

@@ -16,24 +16,19 @@ import { CharacterProfileEntry } from './character-profile-entry';
 import { ScreenProfileEntry } from './screen-profile-entry';
 import { AddonProfileEntry } from './addon-profile-entry';
 import { StoryArcProfileEntry, storyArcEntry } from './story-arc-profile-entry';
-import { LiteraryProfileEntry } from './literary-profile-entry';
+import { LiteraryProfileEntry, literaryProfileEntry } from './literary-profile-entry';
 import { AlbumProfileEntry } from './album-profile-entry';
 import { SubjectFactsEntry } from './subject-facts-entry';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { SubjectChangesLink, SubjectHistoryLink } from './subject-changes-link';
 import { ReleaseFidelityEntry } from './release-fidelity/entry';
 import { CatalogueFileProfileEntry } from './catalogue-file-profile/entry';
-import {
-  catalogueEntries,
-  contributionHref,
-  subjectContributionEntries,
-  type CatalogueEntry,
-} from './catalogue-entry';
+import { catalogueEntries, contributionHref, subjectContributionEntries, type CatalogueEntry } from './catalogue-entry';
 
 function match<Props>(
   node: ReactNode,
   component: (props: Props) => ReactNode,
-  describe: (props: Props) => CatalogueEntry,
+  describe: (props: Props) => CatalogueEntry | undefined,
 ): CatalogueEntry | undefined {
   return isValidElement<Props>(node) && node.type === component ? describe(node.props) : undefined;
 }
@@ -80,7 +75,7 @@ export function collectEditorialEntries(children: ReactNode): { entries: Catalog
       match(node, ScreenProfileEntry, catalogueEntries.screen) ??
       match(node, AddonProfileEntry, catalogueEntries.addon) ??
       match(node, StoryArcProfileEntry, storyArcEntry) ??
-      match(node, LiteraryProfileEntry, catalogueEntries.literary) ??
+      match(node, LiteraryProfileEntry, literaryProfileEntry) ??
       match(node, AlbumProfileEntry, catalogueEntries.album) ??
       match(node, PublicationEditorEntry, catalogueEntries.publication) ??
       match(node, SubjectChangesLink, catalogueEntries.changes);
@@ -147,14 +142,11 @@ export function EditorialEntry({
       {collected.retained}
       <span data-slot="subject-contribute" className="inline-flex max-w-full flex-wrap items-center gap-1">
         <Menu
+          closeOnNavigation
           title={m.contribute_title({}, o)}
           backLabel={m.contribute_back({}, o)}
           trigger={
-            <Button
-              variant="outline"
-              size="sm"
-              className="ui-control-sm"
-            >
+            <Button variant="outline" size="sm" className="ui-control-sm">
               {m.contribute_title({}, o)}
             </Button>
           }

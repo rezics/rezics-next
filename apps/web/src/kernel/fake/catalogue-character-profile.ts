@@ -1,3 +1,4 @@
+import { readCorrectionActions } from '../../features/catalogue/statement-editor';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import emitted from '../../../../../packages/definitions/release/rezics.json';
@@ -191,7 +192,11 @@ export function characterProfileFixture(scenario: CharacterScenario = 'ready', l
       if (path === `/v1/subjects/${characterProfileId}/candidates` && request.method === 'GET')
         return json({
           candidates: candidates.filter(
-            (candidate) => candidate.statement.property.id === url.searchParams.get('property'),
+            (candidate) =>
+              candidate.statement.property.id === url.searchParams.get('property') &&
+              (!url.searchParams.has('target') ||
+                (candidate.statement.value.type === 'value' &&
+                  candidate.statement.value.content === url.searchParams.get('target'))),
           ),
           adoption: { mode: 'replace', head: null },
           next: null,
@@ -278,21 +283,22 @@ export function characterProfileFixture(scenario: CharacterScenario = 'ready', l
       },
       propose: (command) => proposeFact(client, 'Bearer fixture', command),
     }),
-    review: (_id, property) => ({
+    review: (_id, property, initial) => ({
       reader: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10',
-      read: async (_field, cursor, session) => {
+      read: async (_field, cursor, session = initial, _work, slot) => {
         const read = await readCandidates(
           client,
           'Bearer fixture',
           characterProfileId,
           property,
           cursor,
-          undefined,
+          slot,
           session,
         );
         return read.ok
           ? {
               ...read,
+              actions: await readCorrectionActions(client, 'Bearer fixture', characterProfileId),
               fields: [
                 {
                   id: property,

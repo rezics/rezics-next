@@ -47,6 +47,8 @@ export function WorkSections({
             if (!target || (owner && !owner.contains(target)) || target.closest('[hidden], [inert]')) return;
             const list = compact && currentTarget.closest('details');
             if (list) list.open = false;
+            const family = target.closest<HTMLDetailsElement>('details[data-field-family]');
+            if (family) family.open = true;
             target.focus();
             target.scrollIntoView?.({ block: 'start' });
           }}

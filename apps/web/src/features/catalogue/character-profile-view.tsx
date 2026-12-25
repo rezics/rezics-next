@@ -580,6 +580,28 @@ function CharacterProfileLive({
                               lang={pageText(current.release.properties[property]!.labels, locale).lang}
                             >
                               {pageText(current.release.properties[property]!.labels, locale).text}
+                              {canCorrect && advice === 'allowed' && classifications.includes(property) && (
+                                <Button
+                                  className="ui-control-sm ms-2 max-w-full whitespace-normal md:ms-0"
+                                  variant="link"
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => {
+                                    const traits = reloadResult.current?.ownerDocument.getElementById(
+                                      sectionId + '-traits',
+                                    );
+                                    const field = [
+                                      ...(traits?.querySelectorAll<HTMLElement>('[data-classification-property]') ??
+                                        []),
+                                    ].find((item) => item.dataset.classificationProperty === property);
+                                    if (!field || field.closest('[hidden],[inert]')) return;
+                                    field.focus({ preventScroll: true });
+                                    field.scrollIntoView({ block: 'start' });
+                                  }}
+                                >
+                                  {m.facts_review_open_field({}, o)}
+                                </Button>
+                              )}
                             </dt>
                             <dd className="space-y-3">
                               {character.subject.statements[property]?.map((statement) => {

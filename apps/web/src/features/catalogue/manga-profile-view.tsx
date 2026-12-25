@@ -1,3 +1,6 @@
+import { catalogueReturnFocus } from './catalogue-return-focus';
+import { ArrowLeft } from 'lucide-react';
+import { CorrectionChoice } from './correction-context';
 import { ResourceDetails } from '../../resource-details';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { PartValue } from './statement-reading';
@@ -147,6 +150,8 @@ function MangaProfileEditorLive({
   const read = !query.isError && (!id || !query.isFetching) && matches ? candidate : undefined;
   const failed = !!(query.isError || (query.data && !query.data.ok) || (candidate && !matches));
   const boundary = useRef<HTMLDivElement>(null);
+  const reloadFocus = useRef<ReturnType<typeof catalogueReturnFocus> | null>(null);
+  useLayoutEffect(() => () => reloadFocus.current?.cancel(), []);
   const running = useRef(false);
   const [retrying, setRetrying] = useState(false);
   const [completion, setCompletion] = useState<Awaited<ReturnType<typeof query.refetch>>>();
@@ -154,9 +159,19 @@ function MangaProfileEditorLive({
   const origin = useMemo(() => ({}), [query.dataUpdatedAt, query.errorUpdatedAt, query.fetchStatus]);
   const currentOrigin = useRef(origin);
   currentOrigin.current = origin;
+  function expectReload() {
+    reloadFocus.current?.cancel();
+    reloadFocus.current = catalogueReturnFocus(document, () => lifetime.active());
+  }
+  async function reloadFields() {
+    expectReload();
+    const result = await query.refetch({ cancelRefetch: false });
+    if (lifetime.active()) setCompletion(result);
+  }
   async function retryRead() {
     if (!lifetime.active() || currentOrigin.current !== origin || !failed || query.isFetching || running.current)
       return;
+    expectReload();
     running.current = true;
     setRetrying(true);
     setCompletion(undefined);
@@ -177,8 +192,11 @@ function MangaProfileEditorLive({
     )
       return;
     setCompletion(undefined);
-    if (lifetime.active() && (failed || (read && (!id || (session === 'signed-in' && read.public)))))
-      boundary.current?.focus();
+    const intent = reloadFocus.current;
+    reloadFocus.current = null;
+    if (!intent || !boundary.current) return;
+    const trigger = boundary.current.querySelector<HTMLButtonElement>('[data-slot="reload-manga-fields"]');
+    intent.settle((!failed && trigger) || boundary.current);
   }, [completion, query, lifetime, failed, read, id, session]);
   const pending = retrying || (failed && query.isFetching);
   return (
@@ -214,7 +232,7 @@ function MangaProfileEditorLive({
         className="space-y-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {(query.isPending || pending) && <p role="status">{m.candidate_loading({}, o)}</p>}
-        {read && !mangaTypes.some((type) => read.release.types[type]) && (
+        {!id && read && !mangaTypes.some((type) => read.release.types[type]) && (
           <p role="status">{m.catalogue_create_empty({}, o)}</p>
         )}
         {(failed || retrying) && (
@@ -240,7 +258,7 @@ function MangaProfileEditorLive({
             disabled={session !== 'signed-in'}
             ports={correction}
             search={search}
-            reload={() => query.refetch()}
+            reload={reloadFields}
           />
         ) : (
           <AuthoringDepartureBoundary>
@@ -1357,39 +1375,47 @@ export function MangaPublicVisitNotice({
   const origin = visit?.kind === 'origin' ? visit.origin : undefined;
   const returnHref = origin?.returnHref ?? (visit?.kind === 'global' ? visit.returnHref : undefined);
   const unsupported = !!origin && (origin.context !== candidateContext || !!origin.realm);
-  const link =
-    'inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-  return (
-    <section className="space-y-3 p-4" aria-label={m.manga_edit({}, o)}>
-      {(visit?.kind === 'invalid' || unsupported || changed) && (
-        <p role="alert">
-          {visit?.kind === 'invalid'
+  const back = returnHref
+    ? { href: returnHref, label: m.manga_origin_return({}, o) }
+    : origin
+      ? {
+          href: subjectHref({ id, label: '' }, locale).href,
+          label: m.manga_origin_general({}, o),
+          note: m.manga_origin_no_exact_return({}, o),
+        }
+      : undefined;
+  if (visit?.kind === 'invalid' || unsupported || changed)
+    return (
+      <CorrectionChoice
+        locale={locale}
+        context={origin?.context}
+        realm={origin?.realm}
+        kind={
+          origin
+            ? origin.type === 'schema:ComicSeries'
+              ? m.manga_reader_series({}, o)
+              : m.manga_reader_volume({}, o)
+            : undefined
+        }
+        title={m.manga_edit({}, o)}
+        message={
+          visit?.kind === 'invalid'
             ? m.manga_origin_invalid({}, o)
             : changed
               ? m.manga_origin_changed({}, o)
-              : m.manga_origin_unsupported({}, o)}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-4">
-        {returnHref && (
-          <a className={link} href={returnHref}>
-            {m.manga_origin_return({}, o)}
-          </a>
-        )}
-        {origin && !returnHref && (
-          <>
-            <p>{m.manga_origin_no_exact_return({}, o)}</p>
-            <a className={link} href={subjectHref({ id, label: '' }, locale).href}>
-              {m.manga_origin_general({}, o)}
-            </a>
-          </>
-        )}
-        {(unsupported || changed || visit?.kind === 'invalid') && (
-          <a className={link} href={mangaGlobalVisitHref(id, locale, returnHref)}>
-            {m.manga_origin_global({}, o)}
-          </a>
-        )}
-      </div>
-    </section>
-  );
+              : m.manga_origin_unsupported({}, o)
+        }
+        back={back}
+        global={{ href: mangaGlobalVisitHref(id, locale, returnHref), label: m.manga_origin_global({}, o) }}
+      />
+    );
+  return back ? (
+    <div className="min-w-0 text-sm">
+      {back.note && <p>{back.note}</p>}
+      <a className="ui-touch-target inline-flex items-center gap-1 hover:underline" href={back.href}>
+        <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
+        {back.label}
+      </a>
+    </div>
+  ) : null;
 }

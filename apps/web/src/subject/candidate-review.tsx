@@ -1228,6 +1228,7 @@ function CandidateReviewLive({
                           ) : (
                             <p>
                               {isContextReview ? m.context_no_values({}, options) : m.candidate_no_current({}, options)}
+                              {!isContextReview && !!slot?.target && ` ${m.relation_slot_hint({}, options)}`}
                             </p>
                           )}
                         </ContentItemFrame>
