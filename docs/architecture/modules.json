@@ -1112,12 +1112,14 @@
         "services/kernel/src/imports/**",
         "services/kernel/src/application-data/**",
         "services/kernel/src/private-files/**",
+        "services/kernel/src/paths/**",
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts",
         "services/kernel/src/memoized.ts",
         "services/kernel/db/migrations/**",
         "services/kernel/db/application_data/**",
+        "services/kernel/db/paths/**",
         "services/kernel/db/launcher/**",
         "services/kernel/db/schema.sql"
       ],
@@ -1248,6 +1250,7 @@
         "services/kernel/src/imports/**",
         "services/kernel/src/application-data/**",
         "services/kernel/src/private-files/**",
+        "services/kernel/src/paths/**",
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts"
@@ -2221,8 +2224,8 @@
       "id": "operations-resource",
       "kind": "contract",
       "owner": "platform",
-      "paths": ["packages/operations/src/resource.ts"],
-      "publicEntries": ["@rezics/operations/resource"],
+      "paths": ["packages/operations/src/resource.ts", "packages/operations/src/paths.ts"],
+      "publicEntries": ["@rezics/operations/resource", "@rezics/operations/paths"],
       "allowedDependencies": [],
       "capabilities": []
     },
@@ -2231,7 +2234,7 @@
       "kind": "core",
       "owner": "performance",
       "paths": ["packages/operations/src/**"],
-      "excludes": ["packages/operations/src/resource.ts"],
+      "excludes": ["packages/operations/src/resource.ts", "packages/operations/src/paths.ts"],
       "publicEntries": ["@rezics/operations", "@rezics/operations/protocol"],
       "allowedDependencies": [],
       "capabilities": ["operation-descriptors"]
