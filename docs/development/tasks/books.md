@@ -11,8 +11,10 @@ On `e8357fac0881a`, an independently admitted visitor [returned to Works after w
 The shared keyword stayed selected, both surviving Books remained and focus moved to the section.
 The old continuation disclosed neither the removed work nor its genre shortcut. The original link
 returned 404. Public source admission stays unchanged. The [native starter case](../../../services/kernel/test/zones/book-page.test.ts)
-also opens Editions through a complete NAME page of the pinned saved union. Browser acceptance of
-that separate route remains open.
+also opens Editions through a complete NAME page of the pinned saved union. In the [configured Books preview](../../../apps/web/src/stories/zones/source-previews/zones-candidate-book.stories.tsx),
+a signed-out browser opened distinct illustrated and paperback Editions on the second page and
+returned to the exact focused row on desktop and phone. An undated hardback retained its own
+destination. These synthetic reads leave the independent live Editions visit open.
 
 | Owner and write boundary | Prerequisite and smallest decisive observation |
 | --- | --- |

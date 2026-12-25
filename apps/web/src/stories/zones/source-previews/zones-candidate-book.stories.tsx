@@ -136,8 +136,8 @@ async function laterTitle(canvasElement: HTMLElement, route: 'Works' | 'Editions
   expect(canvasElement.querySelectorAll('[data-slot="type-list"] a[href*="/subjects/"]')).toHaveLength(12);
   next.focus();
   await userEvent.keyboard('{Enter}');
-  const title = route === 'Works' ? 'The Mapmaker’s Winter' : 'The Mapmaker’s Winter · Illustrated edition';
-  const find = () => main.findByRole('link', { name: new RegExp('^' + title) });
+  const title = route === 'Works' ? 'The Mapmaker’s Winter' : 'The Mapmaker’s Winter · Illustrated edition (2023)';
+  const find = () => main.findByRole('link', { name: route === 'Works' ? /^The Mapmaker’s Winter/ : title });
   const item = await find();
   const href = new URL(item.getAttribute('href')!, window.location.href);
   const source = href.searchParams.get('via')!;

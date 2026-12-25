@@ -186,8 +186,14 @@ export function ItemCard({
         }
       />
     ) : editionRow ? (
-      <ContentItemFrame className="flex min-w-0 items-center gap-3 py-1">
-        <Cover {...cover} decorative size="xs" />
+      <ContentItemFrame
+        className={
+          catalogue
+            ? 'flex min-h-14 min-w-0 items-center gap-3 border-b border-border/70 py-2'
+            : 'flex min-w-0 items-center gap-3 py-1'
+        }
+      >
+        {(!catalogue || cover.cover) && <Cover {...cover} decorative size="xs" />}
         <div
           className={
             software
@@ -196,7 +202,7 @@ export function ItemCard({
           }
         >
           <ContentItemHeading level={3} className="text-sm font-semibold leading-snug wrap-anywhere">
-            {preview ? (
+            {preview || (catalogue && !catalogue.context.target) ? (
               <bdi lang={item.label.lang}>{title}</bdi>
             ) : (
               <ContentItemTitleLink
@@ -235,7 +241,11 @@ export function ItemCard({
               />
             </div>
           )}
-          {notes.length > 0 && <MetaLine items={notes} className="block text-sm text-muted-foreground wrap-anywhere" />}
+          {!preview && catalogue?.context.state === 'ready' ? (
+            <CatalogueSecondary context={catalogue.context} title={title} value={value} />
+          ) : notes.length ? (
+            <MetaLine items={notes} className="block text-sm text-muted-foreground wrap-anywhere" />
+          ) : null}
         </div>
       </ContentItemFrame>
     ) : (
