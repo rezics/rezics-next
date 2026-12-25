@@ -262,7 +262,8 @@ test('native private favorites preserve the owner’s notes and order through cu
     const threadPath = `/v1/threads/${thread.id}`;
     const postPath = `/v1/posts/${reply.id}`;
     expect((await get(owner, threadPath)).status).toBe(200);
-    expect((await get(owner, postPath)).status).toBe(200);
+    const source = await get(owner, postPath);
+    expect(source.status).toBe(200);
     expect((await save(owner, { threadId: unrelated.id, postId: reply.id })).status).toBe(404);
 
     const replySaved = await save(owner, replyTarget);
@@ -331,6 +332,18 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect(JSON.stringify(stale.value)).not.toContain(note);
     expect(await page(owner)).toEqual(beforeConflict);
     expect((await change(owner, replyId, { moveToFirst: true })).status).toBe(200);
+    const publishReply = (audience: 'public' | 'private') =>
+      call(owner, 'PATCH', favorites + '/' + replyId, { audience });
+    expect((await publishReply('public')).status).toBe(200);
+    expect((await get(owner, favorites + '/records?audience=public')).value.entries).toMatchObject([
+      {
+        id: replyId,
+        target: { ...replyTarget, post: { authorId: author, createdAt: source.value.post.createdAt, isReply: true } },
+      },
+    ]);
+    // Visiting one's own public links must still omit the private note and owner-only Post metadata.
+    expect((await get(owner, shared)).value.entries).toEqual([{ target: { ...replyTarget, title: 'Reply notices' } }]);
+    expect((await publishReply('private')).status).toBe(200);
     // Both saves display in one millisecond. The date cursor must retain their distinct microseconds,
     // while the later move still controls the independent manual rank.
     const savedTimes = await fixture.db.admin.query(
@@ -348,7 +361,11 @@ test('native private favorites preserve the owner’s notes and order through cu
         note,
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
-        target: { ...replyTarget, title: 'Reply notices' },
+        target: {
+          ...replyTarget,
+          title: 'Reply notices',
+          post: { authorId: author, createdAt: source.value.post.createdAt, isReply: true },
+        },
       },
     ]);
     expect(first.nextCursor).toBeString();

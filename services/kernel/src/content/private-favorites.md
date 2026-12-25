@@ -126,8 +126,11 @@ independently to different destinations. A Collection link references its identi
 rejected. No members, nested links or permissions are copied, traversed or inherited.
 
 Creating a favorite requires current disclosure of the exact source. The private record stores
-the target keys, note and ordering data in the account's home. Source titles and bodies are read in place. On
-each list the same Content policy decides whether to project the source identity and current title. A withheld,
+the target keys, note and ordering data in the account's home. Each list rechecks current Content disclosure.
+For an exact post the owner list and owner records also return the author ID, creation time and whether
+it replies to another post. Take these only from the final retained observation of that exact post after
+ancestry and Access checks, alongside the current opening title. Never load a body or a parent excerpt
+for a saved link. Public records retain only the disclosed link and title. A withheld,
 deleted or newly inaccessible source yields an unavailable entry with the owner's entry ID, audience, note and dates.
 Its source keys, title and destination are omitted. The owner can still edit, reorder or remove it. Temporary
 unavailability of the authority service keeps the read retryable. Direct navigation follows ordinary Content

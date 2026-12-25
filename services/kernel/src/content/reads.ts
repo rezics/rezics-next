@@ -248,6 +248,8 @@ export type NativePostMetadata = Readonly<{
   threadId: string;
   revisionId: string;
   authorId: string;
+  createdAt: string;
+  isReply: boolean;
   licence: string;
   sha256: string;
   visibility: Visibility;
@@ -2252,6 +2254,8 @@ async function disclose(
         threadId,
         revisionId: revision.id,
         authorId: post.author_id!,
+        createdAt: post.created_at.toISOString(),
+        isReply: post.parent_id !== null,
         licence: revision.licence,
         sha256: revision.sha256.toString('hex'),
         visibility: post.visibility,
