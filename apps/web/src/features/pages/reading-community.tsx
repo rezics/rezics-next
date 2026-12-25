@@ -1,20 +1,12 @@
-import {
-  ArrowUpRight,
-  ChevronRight,
-  CircleHelp,
-  LibraryBig,
-  MessageCircleQuestionIcon,
-  MessagesSquare,
-  Quote,
-  Star,
-} from 'lucide-react';
-import { useContext, useId } from 'react';
-import { ReadingDomainContext } from './reading-overview';
-import { formatCount } from '../count';
 import { cn } from '@rezics/ui/utils';
+import { useRouter } from '@tanstack/react-router';
+import { ChevronRight, LibraryBig, MessageCircleQuestionIcon, MessagesSquare, Quote } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { subjectUrlForView } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
+import { formatCount } from '../count';
 import { communityWindowCount, type CommunityRegion, type SubjectCommunity } from './subject-community';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { viewNavigationHref, type ViewNavigation } from './view-tabs';
@@ -43,17 +35,15 @@ export function ReadingCommunity({
   community,
   queryKey,
   hasReviewSection = false,
-  book = false,
   ...navigation
 }: ViewNavigation & {
   community?: SubjectCommunity | undefined;
   queryKey?: readonly unknown[] | undefined;
   hasReviewSection?: boolean;
-  book?: boolean;
 }) {
   const { tabs, labels, locale } = navigation;
-  const heading = useId();
-  const literary = useContext(ReadingDomainContext) === 'book';
+  const router = useRouter({ warn: false });
+  const regionRef = useRef<HTMLElement>(null);
   const descriptor = JSON.stringify([navigation.base, navigation.realm, locale, community?.contextId, community?.now]);
   const reading = useSubjectCommunityReading({
     source: community?.sourceKey ?? descriptor,
@@ -70,13 +60,21 @@ export function ReadingCommunity({
         : community?.regions[destination.view === 'reviews' ? 'review' : 'discussion'];
     const threads = previewThreads(region);
     const count =
-      book && destination.view !== 'lists'
+      community && destination.view !== 'lists'
         ? region?.state === 'ready' && !region.request?.cursor
           ? communityWindowCount(threads.length, region.next, region.reviewTotal)
           : undefined
-        : (tab.count ?? (threads.length ? { value: threads.length, relation: 'lower_bound' as const } : undefined));
+        : tab.count;
     const preview = threads.find((thread) => thread.title?.trim());
-    return [{ ...destination, count, preview }];
+    return [
+      {
+        ...destination,
+        href: viewNavigationHref(navigation, destination.view),
+        label: labels.names[destination.view],
+        count,
+        preview,
+      },
+    ];
   });
   // A Realm on Questions chooses a publication place. Never infer that choice from a scoped reading.
   const discussion = community?.regions.discussion;
@@ -88,119 +86,79 @@ export function ReadingCommunity({
     navigation.base.startsWith(`/${locale}/subjects/${discussion.context.subjectId}/`)
       ? subjectUrlForView({ href: navigation.base }, 'questions')
       : undefined;
-  if (!links.length && !(book && questionsHref)) return null;
-  const questionsLabel = m.subject_questions({}, { locale: locale as never });
-  const questions =
-    !book && questionsHref ? (
-      <a
-        href={questionsHref}
-        className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <CircleHelp aria-hidden="true" className="size-4 shrink-0" />
-        {questionsLabel}
-      </a>
-    ) : null;
-  const bookLinks = [
-    ...links.map(({ view, Icon, tone, count }) => ({
-      view,
-      href: viewNavigationHref(navigation, view),
-      label: labels.names[view],
-      Mark: view === 'reviews' ? Star : Icon,
-      tone,
-      count,
-    })),
+  const entries = [
+    ...links,
     ...(questionsHref
       ? [
           {
             view: 'questions',
+            label: m.subject_questions({}, { locale: locale as never }),
             href: questionsHref,
-            label: questionsLabel,
-            Mark: MessageCircleQuestionIcon,
+            Icon: MessageCircleQuestionIcon,
             tone: 'fill-violet-500/15 text-violet-600 dark:text-violet-400',
             count: undefined,
+            preview: undefined,
           },
         ]
       : []),
   ];
+
+  const owner = community?.reader ?? undefined;
+  useLayoutEffect(() => {
+    const region = regionRef.current;
+    if (router && region) {
+      restoreHistoryReturnFocus(router, 'subject-community', region, owner, (key) =>
+        Array.from(region.querySelectorAll<HTMLAnchorElement>('a[href]')).find((a) => a.getAttribute('href') === key),
+      );
+    }
+  }, [router, owner, descriptor, reading.available]);
+
+  if (!entries.length) return null;
   return (
     <nav
+      ref={regionRef}
       data-slot="reading-community"
-      aria-labelledby={heading}
-      className="@container min-w-0 border-y border-border py-6 sm:py-8"
+      aria-label={m.subject_community_join({}, { locale: locale as never })}
+      className="@container min-w-0 border-y border-border py-2"
+      onClickCapture={(event) => {
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+        if (router && link)
+          rememberHistoryReturnFocus(router, 'subject-community', event, owner, {
+            link,
+            key: link.getAttribute('href')!,
+          });
+      }}
     >
-      <h2
-        id={heading}
-        className={cn('text-2xl font-semibold tracking-tight sm:text-3xl', literary && 'font-work-title')}
-      >
-        {book
-          ? m.subject_book_community_join({}, { locale: locale as never })
-          : m.subject_community_join({}, { locale: locale as never })}
-      </h2>
-      {book ? (
-        <ul className="mt-4 grid gap-y-1 @lg:grid-cols-[repeat(auto-fit,minmax(0,1fr))] @lg:gap-5 sm:mt-7">
-          {bookLinks.map(({ view, href, label, Mark, tone, count }) => (
-            <li key={view} className="min-w-0">
+      <ul className="flex min-w-0 flex-wrap items-start gap-x-6 @lg:gap-x-10">
+        {entries.map(({ view, href, label, count, Icon, tone, preview }) => (
+          <li key={view} className={cn('min-w-0 max-w-full', preview && 'basis-full @lg:basis-60 @lg:grow')}>
+            <a
+              href={href}
+              data-view={view}
+              className="flex min-h-11 w-fit max-w-full items-center gap-2 rounded-sm font-semibold text-foreground hover:text-destination focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Icon aria-hidden="true" className={cn('size-5 shrink-0', tone)} strokeWidth={1.75} />
+              <span className="min-w-0 wrap-anywhere">{label}</span>
+              {count && (
+                <span data-slot="count" className="text-sm font-normal text-muted-foreground tabular-nums">
+                  {formatCount(count, locale)}
+                </span>
+              )}
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+            </a>
+            {preview && (
               <a
-                href={href}
-                data-view={view}
-                className="group flex h-full min-h-18 min-w-0 items-center gap-4 rounded-md py-2 text-foreground hover:no-underline focus-visible:outline-2 focus-visible:outline-ring sm:gap-5"
+                href={threadLocation(locale, preview)}
+                className="flex min-h-11 w-fit max-w-full items-center rounded-sm ps-7 pb-2 text-sm leading-relaxed wrap-anywhere text-destination focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <Mark aria-hidden="true" className={cn('size-12 shrink-0 sm:size-[4.5rem]', tone)} strokeWidth={1.4} />
-                <span className="min-w-0">
-                  {count && (
-                    <span
-                      data-slot="book-community-count"
-                      className="block font-work-title text-4xl leading-none tabular-nums wrap-anywhere sm:text-6xl"
-                    >
-                      {formatCount(count, locale)}
-                    </span>
-                  )}
-                  <span
-                    className={cn(
-                      'flex items-center gap-1.5 font-medium wrap-anywhere group-hover:underline group-hover:underline-offset-4',
-                      count ? 'text-sm' : 'text-lg sm:text-xl',
-                    )}
-                  >
-                    {label}
-                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-                  </span>
+                <span dir="auto" className="line-clamp-2 min-w-0">
+                  {preview.title}
                 </span>
               </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="mt-4 grid divide-y divide-border @lg:grid-cols-[repeat(auto-fit,minmax(0,1fr))] @lg:gap-6 @lg:divide-y-0">
-          {links.map(({ view, Icon, count, preview }) => (
-            <li key={view} className="min-w-0 py-2">
-              <a
-                href={viewNavigationHref(navigation, view)}
-                data-view={view}
-                className="group flex min-h-10 items-center gap-2.5 rounded-sm font-semibold text-foreground hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <Icon aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 wrap-anywhere">{labels.names[view]}</span>
-                {count && (
-                  <span className="text-sm font-normal text-muted-foreground tabular-nums">
-                    {formatCount(count, locale)}
-                  </span>
-                )}
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-              </a>
-              {view === 'discussion' && questions}
-              {preview && (
-                <a
-                  href={threadLocation(locale, preview)}
-                  className="group flex items-baseline gap-1.5 rounded-sm py-1.5 ps-7.5 text-sm leading-relaxed text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <span className="line-clamp-2 wrap-anywhere">{preview.title}</span>
-                  <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 self-center rtl:-rotate-90" />
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+            )}
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

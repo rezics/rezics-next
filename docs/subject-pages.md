@@ -119,6 +119,12 @@ reviewer identity beside the content on desktop and above it on phone. Score and
 excerpt. Long excerpts expand in place. The native review menu follows the reaction controls when the row admits
 it. Discussion and Lists keep their own navigation on either overview.
 
+Keep community links compact even when a Subject has no activity. Give Discussion, Lists and available
+Questions distinct small icons. Link the first named thread from the initial window below its destination.
+Keep later pages in the full view. Show only supplied counts or counts from a current initial window.
+A terminal discussion window gives an exact count, a continuation gives a lower bound and a failed read
+gives neither. Back restores the same link in place while the reader and destination still match.
+
 An editor can select critics in the optional inline review summary. Name the selector in the prose and link each
 reviewer's name to the exact cited review revision. Admission applies to each source. Keep publication details on
 the ordinary Post and its history. Editorial selection, account identity and Realm roles establish no professional
@@ -665,10 +671,6 @@ Omit missing facts from this short line. Keep detailed unknown states with their
 Place links to [Details and Editions](#details-and-editions) beside these facts when available.
 The Details action in the book’s More menu still opens the short bibliography and edition preview.
 Closing that dialog returns focus to More.
-Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
-window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
-Discussion view for the same place. When available, Questions is a peer of Discussion and Lists, with its own
-icon and link. Use distinct icon colors for the three destinations. Show a count only when supplied for that destination.
 
 Show the public average beside a single star with the rating count and any exact review total for the
 same unfiltered Global read. Link this row to Reviews and its distribution. Label the reader’s own rating

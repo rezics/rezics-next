@@ -278,7 +278,8 @@ test('community destinations retain population and return, distinguish supplied 
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  expect(text).toBe('Join the conversation Discussion 0 Reviews Lists 1,234+');
+  expect(html).toContain('aria-label="Join the conversation"');
+  expect(text).toBe('Discussion 0 Reviews Lists 1,234+');
   expect(html).not.toContain('/questions');
   expect(renderToStaticMarkup(<ReadingCommunity {...navigation} tabs={[{ view: 'details' }]} />)).toBe('');
 });
@@ -287,7 +288,12 @@ test('Questions is available only on the matching Subject with a ready Global di
   const base = '/en/subjects/0193d000-0000-7000-8000-000000007803/the-last-observatory';
   const realm = '00000000-0000-4000-8000-000000000001';
   const community = readingOverviewExample('anime').page.community!;
-  const navigation = { base, locale: 'en', labels: viewTabLabels(), tabs: [{ view: 'discussion' } as const] };
+  const navigation = {
+    base,
+    locale: 'en',
+    labels: viewTabLabels(),
+    tabs: [{ view: 'discussion', count: { value: 2, relation: 'exact' } } as const],
+  };
   const render = (address: string, data = community) =>
     renderToStaticMarkup(<ReadingCommunity {...navigation} base={address} community={data} />);
   const discussion = community.regions.discussion;
@@ -297,7 +303,10 @@ test('Questions is available only on the matching Subject with a ready Global di
   expect(render('/en/subjects/0193d000-0000-7000-8000-000000007802/harbour-lights')).not.toContain('/questions');
   expect(render(base, { ...community, regions: {} })).not.toContain('/questions');
   for (const state of ['loading', 'closed', 'unavailable', 'expired'] as const) {
-    expect(render(base, { ...community, regions: { discussion: { state } } })).not.toContain('/questions');
+    const html = render(base, { ...community, regions: { discussion: { state } } });
+    expect(html).not.toContain('/questions');
+    expect(html).not.toContain('data-slot="count"');
+    expect(html).not.toContain('/threads/');
   }
   const scoped = { ...discussion.context, place: { kind: 'realm' as const, id: realm, title: 'Library' } };
   expect(render(base, { ...community, regions: { discussion: { ...discussion, context: scoped } } })).not.toContain(

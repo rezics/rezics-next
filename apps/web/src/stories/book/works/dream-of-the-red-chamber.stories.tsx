@@ -121,8 +121,8 @@ export const Home: Story = {
       'data-details-label',
       m.subject_details(),
     );
-    const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
-    await expect(discussion.querySelector('[data-slot="book-community-count"]')).toHaveTextContent('1');
+    const discussion = canvas.getByRole('navigation', { name: m.subject_community_join() });
+    await expect(discussion.querySelector('[data-slot="count"]')).toHaveTextContent('1');
     await expect(discussion.querySelector('[data-view="discussion"]')).toHaveAttribute(
       'href',
       expect.stringMatching(/\/discussion$/),
@@ -393,19 +393,26 @@ export const OverviewDetailsAndDiscussion: Story = {
   play: async (context) => {
     await Home.play!(context);
     const canvas = within(context.canvasElement);
-    const toggle = context.canvasElement.querySelector('[data-slot="book-more-actions"] button')!;
     const details = await openBookDetails(context);
     await expect(within(details).queryByRole('link', { name: m.subject_details() })).toBeNull();
     const facts = details.querySelector('[data-slot="subject-facts"]')!;
     await expect(facts).toBeVisible();
     await expect(facts).toHaveTextContent('1791');
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(toggle).toHaveFocus());
-    const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
+    await waitFor(() => {
+      const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
+      expect(within(menu).getByRole('button', { name: m.report_more() })).toHaveFocus();
+    });
+    const discussion = canvas.getByRole('navigation', { name: m.subject_community_join() });
     await userEvent.click(discussion.querySelector('[data-view="discussion"]')!);
     await atView(context, 'discussion');
     const feed = await canvas.findByRole('region', { name: m.subject_discussion_feed() });
     await expect(within(feed).getByRole('link', { name: 'Reading Dream of the Red Chamber together' })).toBeVisible();
+    window.history.back();
+    await waitFor(() => {
+      const navigation = canvas.getByRole('navigation', { name: m.subject_community_join() });
+      expect(navigation.querySelector('[data-view="discussion"]')).toHaveFocus();
+    });
   },
 };
 
@@ -416,7 +423,7 @@ export const ReaderQuestions: Story = {
   play: async (context) => {
     await classicBookReady(false)(context);
     const canvas = within(context.canvasElement);
-    const community = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
+    const community = canvas.getByRole('navigation', { name: m.subject_community_join() });
     const entry = within(community).getByRole('link', { name: m.subject_questions() });
     const overviewHref = new URL(entry.getAttribute('href')!, document.baseURI);
     overviewHref.pathname = overviewHref.pathname.replace(/\/questions$/, '');

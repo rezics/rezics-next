@@ -104,7 +104,8 @@ test('Subject lists expose readable native cards and keep writes unavailable wit
   expect(community).toContain(`href="${base}/discussion"`);
   expect(community).toContain('1+');
   expect(community).toContain(`href="${base}/questions"`);
-  expect(html).not.toContain('What does the fox teach the prince?');
+  expect(community).toContain('What does the fox teach the prince?');
+  expect(community).toContain(`href="${threadLocation('en', communityThread('discussion'))}"`);
   const bar = /<nav[^>]*data-slot="view-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0];
   expect(bar).toContain('data-view="discussion"');
   expect(bar).not.toContain('/questions');
