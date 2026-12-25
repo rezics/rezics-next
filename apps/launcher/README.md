@@ -383,7 +383,11 @@ instance. Identified Fabric v1 files can include `fabric.provides`, `fabric.requ
 an optional top-level ID match) and `fabric.requiredBy`. See [scan limits](../../docs/launcher/minecraft-mods.md#trace-a-local-fabric-requirement).
 For manual files with a `revision`, pass a JSON file to `set-minecraft-mod-file` with
 `instanceId`, the exact current `name`, boolean `enabled` and that `revision`. The reply contains the
-resulting file name and state. Rescan after an external change.
+resulting file name and state. Rescan after an external change. If `minecraft-mod-folder` returns
+`lastChange`, match its revision to a manual file and review its current dependencies. To reverse that
+change, use the same command with the file's current name and revision, the opposite enabled state and
+`"undo": true`. The host rechecks the last revision and consumes the action. A successful file change with
+`undoUnavailable: true` means the host could not save its history. Do not retry the rename.
 
 ### Minecraft packs without a window
 

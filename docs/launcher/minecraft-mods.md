@@ -68,10 +68,16 @@ against the file version. A manual toggle shows a review when active mods reques
 provides, or when enabling a file with its own requirements. Confirm the instance and filename.
 Only enable JARs you trust. If you cannot find an ID, check the publisher's instructions.
 
-**Undo** reverses the latest manual toggle while the folder panel stays open, even when filters
-hide the changed file. The host checks the resulting file revision in that instance and refuses a
-changed file or occupied destination. Use **Rescan files** after outside edits. After switching
-instances or restarting, find the file in **Mods** and review its current state to toggle it again.
+**Undo** in **Mods folder** reviews the latest manual toggle in this instance, even after switching
+instances, filtering out the file or restarting. Check the filename, timestamp and instance, then
+review the current requirements before confirming **Enable file** or **Disable file**. Cancel keeps
+Undo available. Use **Rescan files** after outside edits. A replaced file or changed ownership can
+remove the action. An occupied destination blocks the rename.
+
+The instance stores one revision and timestamp outside the game folder. A new manual toggle clears the
+previous action before renaming. An interruption can leave no Undo. Rescan and review the current
+file names before retrying. Undo changes one file once. It does not roll back other mods, versions
+or worlds.
 
 The folder and local import review use [Fabric manifest](https://docs.fabricmc.net/develop/loader/fabric-mod-json)
 schema 1 client and universal declarations. The scan compares required `depends` IDs with top-level

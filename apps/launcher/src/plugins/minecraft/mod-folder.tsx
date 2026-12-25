@@ -33,7 +33,7 @@ export function MinecraftModFolderPanel({
   running: boolean;
   rescan: () => void;
   open: () => Promise<void>;
-  setEnabled: (name: string, enabled: boolean, revision: string) => Promise<ManualChange>;
+  setEnabled: (name: string, enabled: boolean, revision: string, undo?: true) => Promise<ManualChange>;
   visibleFiles?: MinecraftModFolderFile[] | undefined;
 }) {
   const action = useAction();
@@ -46,7 +46,9 @@ export function MinecraftModFolderPanel({
   function change(name: string, enabled: boolean, revision: string, undone = false) {
     return action.run(async () => {
       try {
-        const result = await setEnabled(name, enabled, revision);
+        const result = undone
+          ? await setEnabled(name, enabled, revision, true)
+          : await setEnabled(name, enabled, revision);
         setLast({ change: result, undone });
       } finally {
         rescanButton.current?.focus();
@@ -55,7 +57,7 @@ export function MinecraftModFolderPanel({
     });
   }
 
-  function toggle(file: MinecraftModFolderFile | undefined) {
+  function toggle(file: MinecraftModFolderFile | undefined, undo = false) {
     if (file?.owner !== 'manual' || file.status === 'linked' || file.state === 'ignored' || !file.revision) return null;
     const { name, revision } = file;
     const enabled = file.state === 'disabled';
@@ -66,12 +68,15 @@ export function MinecraftModFolderPanel({
         byName={byName}
         target={target}
         disabled={busy}
-        apply={() => void change(name, enabled, revision)}
+        undo={undo}
+        apply={() => void change(name, enabled, revision, undo)}
       />
     );
   }
-  const undo = last && !last.undone ? last.change : undefined;
-  const stale = undo && !pending && !error && byName.get(undo.name)?.revision !== undo.revision;
+  const receipt = folder?.lastChange;
+  const undo = receipt && folder?.files.find((file) => file.revision === receipt.revision);
+  const changed = undo ? { name: undo.name, enabled: undo.state === 'active' } : last?.change;
+  const stale = !undo && !pending && !error && last && !last.undone;
 
   return (
     <section className="stack" aria-labelledby="mod-folder-heading">
@@ -96,23 +101,23 @@ export function MinecraftModFolderPanel({
       {pending && <Pending>Checking mod files…</Pending>}
       <Failure error={error} retry={rescan} />
       <Failure error={action.error} />
-      {last && (
+      {changed && (
         <div className="actions">
           <p role="status" className="min-w-0 wrap-anywhere">
-            {last.undone ? 'Undone · ' : ''}
-            {last.change.enabled ? 'Enabled' : 'Disabled'} <bdi>{last.change.name}</bdi> in <bdi>{target}</bdi>.
-            {stale && ' File changed or missing. Undo unavailable.'}
+            {!undo && last?.undone && 'Undone · '}
+            {changed.enabled ? 'Enabled' : 'Disabled'} <bdi>{changed.name}</bdi> in <bdi>{target}</bdi>.
+            {undo && receipt && (
+              <span className="muted block">
+                Last manual change ·{' '}
+                {new Date(receipt.changedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+              </span>
+            )}
+            {stale &&
+              (last.change.undoUnavailable
+                ? ' Could not save Undo. Check instance write access.'
+                : ' Undo unavailable. Check the current files.')}
           </p>
-          {undo && !stale && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => void change(undo.name, !undo.enabled, undo.revision, true)}
-            >
-              Undo
-            </Button>
-          )}
+          {toggle(undo, true)}
         </div>
       )}
       {running && files.some(({ revision }) => revision) && (

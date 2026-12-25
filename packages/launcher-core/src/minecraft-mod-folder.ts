@@ -4,9 +4,10 @@ import type { BigIntStats } from 'node:fs';
 import { link, lstat, readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { maxArtifactSize, readMinecraftMod } from './artifact.ts';
+import { readBounded } from './extensions/registry.ts';
 import { fabricIndex } from './fabric-mods.ts';
 import { isPortableSaveName } from './saved-worlds.ts';
-import { checkLocalDirectory, fileInfo, isMissing } from './storage.ts';
+import { checkLocalDirectory, fileInfo, isMissing, writeJson } from './storage.ts';
 
 type Target = { instanceId: string; loader: Exclude<MinecraftLoader, 'vanilla'> };
 type OwnedMods = { launcher: string[]; pack: string[] };
@@ -58,7 +59,12 @@ export async function existingModFolder(game: string): Promise<string | null> {
   return path;
 }
 
-export async function inspectModFolder(folder: string, target: Target, owned: OwnedMods): Promise<MinecraftModFolder> {
+export async function inspectModFolder(
+  folder: string,
+  target: Target,
+  owned: OwnedMods,
+  history?: string,
+): Promise<MinecraftModFolder> {
   const ownerOf = ownerFor(owned);
   await checkLocalDirectory(folder, 'instance mods');
   const entries = await readdir(folder, { withFileTypes: true });
@@ -93,7 +99,31 @@ export async function inspectModFolder(folder: string, target: Target, owned: Ow
     }
   }
   const duplicates = [...declarations].flatMap(([id, copies]) => (copies.length > 1 ? [{ id, files: copies }] : []));
-  return { exists: true, files, duplicates };
+  const lastChange = history && (await readLastChange(history));
+  return {
+    exists: true,
+    files,
+    duplicates,
+    ...(lastChange && files.some(({ revision }) => revision === lastChange.revision) && { lastChange }),
+  };
+}
+
+async function readLastChange(file: string): Promise<MinecraftModFolder['lastChange']> {
+  try {
+    const record = JSON.parse((await readBounded(file, 1024)).toString());
+    if (
+      record &&
+      typeof record.revision === 'string' &&
+      /^[a-f0-9]{64}$/u.test(record.revision) &&
+      Number.isSafeInteger(record.changedAt) &&
+      record.changedAt > 0 &&
+      Number.isFinite(new Date(record.changedAt).getTime())
+    ) {
+      return { revision: record.revision, changedAt: record.changedAt };
+    }
+  } catch {
+    // Missing or damaged history must never prevent a fresh inventory.
+  }
 }
 
 export async function setManualModEnabled(
@@ -103,6 +133,8 @@ export async function setManualModEnabled(
   name: string,
   enabled: boolean,
   revision: string,
+  history: string,
+  undo?: true,
 ) {
   const state = archiveState(name, target.loader);
   const nextName = state === (enabled ? 'disabled' : 'active') && toggleName(name, state, target.loader);
@@ -118,10 +150,16 @@ export async function setManualModEnabled(
   const identity = fileIdentity(original);
   const matches = (info: BigIntStats | undefined) => info?.isFile() && fileIdentity(info) === identity;
   const other = await modInfo(destination);
-  if (other) {
-    // A previous link may have been published before the source name could be removed.
-    if (!matches(other)) throw new Error(occupiedName);
-  } else {
+  // A previous link may have been published before the source name could be removed.
+  if (other && !matches(other)) throw new Error(occupiedName);
+  if (undo && (await readLastChange(history))?.revision !== revision) {
+    throw new Error('This is no longer the last manual change. Rescan Mods before undoing.');
+  }
+  // Invalidate any earlier change before publication, even if interrupted between file names.
+  await writeJson(history, null).catch(() => {
+    throw new Error('Could not save manual mod history. Check write access to this instance.');
+  });
+  if (!other) {
     try {
       await link(source, destination);
     } catch (error) {
@@ -140,7 +178,16 @@ export async function setManualModEnabled(
   // Removing the old link changes ctime. Only issue Undo for the same file after publication.
   const published = await modInfo(destination);
   if (!published || !matches(published)) throw new Error(staleFile);
-  return { name: nextName, enabled, revision: fileRevision(target, nextName, published) };
+  const result = { name: nextName, enabled, revision: fileRevision(target, nextName, published) };
+  if (!undo) {
+    try {
+      await writeJson(history, { revision: result.revision, changedAt: Date.now() });
+    } catch {
+      // The file already changed. Retrying would report a stale file.
+      return { ...result, undoUnavailable: true as const };
+    }
+  }
+  return result;
 }
 
 function toggleName(

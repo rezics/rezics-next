@@ -379,6 +379,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
         : undefined,
       instance.kind === 'minecraft' ? undefined : { instances, instanceId: instance.id },
     );
+  const manualHistory = (id: string) => join(instances.directory(id), 'manual-mod-change.json');
   const modStore = (id: string) =>
     new InstalledStore(join(instances.directory(id), 'installed-mods'), join(instances.gamePath(id), 'mods'));
 
@@ -2139,9 +2140,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
         const game = instances.gamePath(id);
         const folder = await existingModFolder(game);
         if (!folder) return { exists: false, files: [], duplicates: [] };
-        return inspectModFolder(folder, { instanceId: id, loader }, await committedModNames(id, modStore(id)));
+        return inspectModFolder(
+          folder,
+          { instanceId: id, loader },
+          await committedModNames(id, modStore(id)),
+          manualHistory(id),
+        );
       }),
-    setMinecraftManualModEnabled: (id, name, enabled, revision) =>
+    setMinecraftManualModEnabled: (id, name, enabled, revision, undo) =>
       withInstanceMods(id, async (store, { loader }) => {
         await store.recover();
         const folder = await existingModFolder(instances.gamePath(id));
@@ -2153,6 +2159,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
           name,
           enabled,
           revision,
+          manualHistory(id),
+          undo,
         );
       }),
     minecraftModFolder: (id) =>

@@ -513,9 +513,9 @@ export function minecraftDesktop(
     applyModState: (id, pkg, enabled, revision) =>
       core.applyModState(text(id), text(pkg), managedModEnabled(enabled), modReviewRevision(revision, 'change')),
     readMinecraftModFolder: (id) => core.readMinecraftModFolder(text(id)),
-    setMinecraftManualModEnabled(id, file, state, expected) {
-      const { name, enabled, revision } = manualModChange({ name: file, enabled: state, revision: expected });
-      return core.setMinecraftManualModEnabled(text(id), name, enabled, revision);
+    setMinecraftManualModEnabled(id, file, state, expected, undo) {
+      const { name, enabled, revision } = manualModChange({ name: file, enabled: state, revision: expected, undo });
+      return core.setMinecraftManualModEnabled(text(id), name, enabled, revision, undo);
     },
     async openMinecraftModFolder(id) {
       const folder = await core.minecraftModFolder(text(id));

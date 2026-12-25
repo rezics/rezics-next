@@ -525,6 +525,7 @@ export type MinecraftModFolderFile = {
 );
 
 export type MinecraftModFolder = {
+  lastChange?: { revision: string; changedAt: number };
   exists: boolean;
   files: MinecraftModFolderFile[];
   duplicates: { id: string; files: string[] }[];
@@ -789,7 +790,8 @@ export interface LauncherApi
     name: string,
     enabled: boolean,
     revision: string,
-  ): Promise<{ name: string; enabled: boolean; revision: string }>;
+    undo?: true,
+  ): Promise<{ name: string; enabled: boolean; revision: string; undoUnavailable?: true }>;
   minecraftModFolder(instanceId: string): Promise<string | null>;
   repairMod(instanceId: string, packageId: string, file?: string): Promise<void>;
   importMod(instanceId: string, file: string): Promise<void>;

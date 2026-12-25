@@ -20,38 +20,38 @@ export function ManualModReview({
   target,
   disabled,
   apply,
+  undo = false,
 }: {
   file: MinecraftModFolderFile;
   byName: Map<string, MinecraftModFolderFile>;
   target: string;
   disabled: boolean;
   apply: () => void;
+  undo?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const enabling = file.state === 'disabled';
   const label = enabling ? 'Enable' : 'Disable';
-  const buttonProps = { 'aria-label': label + ' ' + file.name, disabled };
+  const buttonProps = { 'aria-label': undo ? 'Undo' : label + ' ' + file.name, disabled };
   const trigger = <Button variant="outline" size="sm" {...buttonProps} />;
-  if (
-    file.status !== 'identified' ||
-    !file.fabric ||
-    (!file.fabric.requiredBy?.length && !(enabling && file.fabric.requires.length))
-  ) {
+  const mod = file.status === 'identified' ? file : undefined;
+  const fabric = mod?.fabric;
+  if (!undo && !fabric?.requiredBy?.length && !(enabling && fabric?.requires.length)) {
     return (
       <Button variant="outline" size="sm" {...buttonProps} onClick={apply}>
         {label}
       </Button>
     );
   }
-  const ids = new Set([...file.ids, ...file.fabric.provides]);
-  const users = file.fabric.requiredBy ?? [];
+  const ids = new Set([...(mod?.ids ?? []), ...(fabric?.provides ?? [])]);
+  const users = fabric?.requiredBy ?? [];
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={trigger}>{label}</AlertDialogTrigger>
+      <AlertDialogTrigger render={trigger}>{undo ? 'Undo' : label}</AlertDialogTrigger>
       <AlertDialogContent className="max-h-[90dvh] overflow-y-auto wrap-anywhere">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {label} <bdi>{file.title}</bdi>?
+            {label} <bdi>{mod?.title ?? file.name}</bdi>?
           </AlertDialogTitle>
           <AlertDialogDescription>
             <bdi>{target}</bdi>
@@ -62,7 +62,11 @@ export function ManualModReview({
             <code>
               <bdi>{file.name}</bdi>
             </code>{' '}
-            · Version <bdi>{file.version}</bdi>
+            {mod && (
+              <>
+                · Version <bdi>{mod.version}</bdi>
+              </>
+            )}
           </p>
           {users.length > 0 && (
             <div className="grid gap-2">
@@ -90,13 +94,13 @@ export function ManualModReview({
                   </div>
                 );
               })}
-              {!(enabling && file.fabric.requires.length) && (
+              {!(enabling && fabric?.requires.length) && (
                 <p className="muted">Top-level Fabric IDs only. Versions and nested mods aren’t checked.</p>
               )}
             </div>
           )}
-          {enabling && file.fabric.requires.length > 0 && (
-            <FabricRequirements info={{ provides: [], requires: file.fabric.requires }} />
+          {enabling && fabric && fabric.requires.length > 0 && (
+            <FabricRequirements info={{ provides: [], requires: fabric.requires }} />
           )}
           <p>
             {enabling

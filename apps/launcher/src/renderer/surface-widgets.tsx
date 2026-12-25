@@ -70,7 +70,7 @@ function ModFiles({ api, instance, sessionActive }: WidgetHost) {
       running={sessionActive}
       rescan={reload}
       open={() => api.openMinecraftModFolder(id)}
-      setEnabled={(name, enabled, revision) => api.setMinecraftManualModEnabled(id, name, enabled, revision)}
+      setEnabled={(...args) => api.setMinecraftManualModEnabled(id, ...args)}
     />
   );
 }
