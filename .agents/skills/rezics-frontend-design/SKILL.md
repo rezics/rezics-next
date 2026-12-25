@@ -9,6 +9,7 @@ Start with the [placement rule](../../../docs/development/feature-design.md#info
 the surface owner's contract and the current product. Use the [review workspace](../../../docs/development/interface-review.md)
 to keep the journey, evidence and next observation available to the next session.
 
+- Use the [product owner brief](../../../docs/development/interface-review.md#product-owner-brief) even when a ticket names one small defect.
 - Enter through the user's starting point. Identify what they must recognize, the decision, its effect and
   where they return. Compare the destination and other instances of the same interaction. A list of API fields
   tells you what is available. Choose what belongs here and what needs to change upstream.
