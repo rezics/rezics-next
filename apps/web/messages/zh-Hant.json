@@ -15174,6 +15174,8 @@
   "studio_release_chapters_one": "{count} 章",
   "studio_release_chapters_other": "{count} 章",
   "studio_release_confirm": "我已審閱這些確切版本，並要發布此版本。",
+  "studio_release_edit_draft": "編輯最新草稿",
+  "studio_release_edit_help": "離開後將清除所選項目。儲存後，請固定修訂版並重新核對發佈內容。",
   "studio_release_expired": "審閱已過期。請重新準備審閱。",
   "studio_release_expires": "審閱將於 {expiresAt} 過期。",
   "studio_release_first": "這將建立第一個已發布快照。",

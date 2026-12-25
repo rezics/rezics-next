@@ -15174,6 +15174,8 @@
   "studio_release_chapters_one": "{count} capítulo",
   "studio_release_chapters_other": "{count} capítulos",
   "studio_release_confirm": "He revisado estas versiones exactas y quiero publicar esta versión.",
+  "studio_release_edit_draft": "Editar el último borrador",
+  "studio_release_edit_help": "Al salir se borra la selección. Después de guardar, fija la versión corregida y vuelve a revisar la publicación.",
   "studio_release_expired": "La revisión ha caducado. Prepara una nueva revisión.",
   "studio_release_expires": "La revisión caduca el {expiresAt}.",
   "studio_release_first": "Esto crea la primera versión publicada.",

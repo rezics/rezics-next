@@ -15174,6 +15174,8 @@
   "studio_release_chapters_one": "{count} chapitre",
   "studio_release_chapters_other": "{count} chapitres",
   "studio_release_confirm": "J’ai vérifié ces versions exactes et je souhaite publier cette version.",
+  "studio_release_edit_draft": "Modifier le dernier brouillon",
+  "studio_release_edit_help": "La sélection sera effacée en quittant cette page. Après l’enregistrement, épinglez la version corrigée et vérifiez à nouveau la publication.",
   "studio_release_expired": "La vérification a expiré. Préparez une nouvelle vérification.",
   "studio_release_expires": "La vérification expire le {expiresAt}.",
   "studio_release_first": "Cela crée la première version publiée.",

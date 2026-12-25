@@ -1,5 +1,9 @@
 import type { BookPlacement, BookStructure, BookStructureChange, BookDocument, PublicationTarget } from './contract';
 
+export function manuscriptPlacementHref(bookHref: string, chapter: string, outlineRevision: string) {
+  return bookHref + '&' + new URLSearchParams({ chapter, outlineRevision });
+}
+
 export type BookTocRow = Readonly<{
   placement: BookPlacement;
   depth: number;

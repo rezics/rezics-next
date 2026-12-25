@@ -1,4 +1,7 @@
-import { useId, useMemo } from 'react';
+import { type ReactNode, useId, useMemo, useState, useRef, useLayoutEffect } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import type { HostedOwnedBook } from './hosted-contract';
+import { PublicationChapter } from './publication-chapter';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
@@ -9,7 +12,23 @@ import type { StudioController, StudioState } from './controller';
 import './book-publication-selection.css';
 
 /** Publication inclusion stays separate from opening or organizing a draft. */
-export function BookPublicationSelection({ controller, state }: { controller: StudioController; state: StudioState }) {
+export function BookPublicationSelection({
+  controller,
+  state,
+  owner,
+  manuscriptHref,
+}: {
+  controller: StudioController;
+  state: StudioState;
+  owner: HostedOwnedBook | undefined;
+  manuscriptHref: string | undefined;
+}) {
+  const [inspection, setInspection] = useState<{ outline: StudioState['structure']; id: string } | null>(null);
+  const inspectedRow = useRef<HTMLLIElement>(null);
+  const rowId = useId();
+  useLayoutEffect(() => {
+    if (inspection) inspectedRow.current?.scrollIntoView?.({ block: 'start' });
+  }, [inspection]);
   const structure = state.structure;
   const adapter = useMemo(() => {
     if (!structure) return { outline: null, error: false };
@@ -40,26 +59,69 @@ export function BookPublicationSelection({ controller, state }: { controller: St
       />
       <p className="studio-help">{m.studio_book_release_count(selections.get(null)!, options)}</p>
       <ol className="studio-book-release-entries">
-        {outline.rows.map(({ placement, depth }) => {
+        {outline.rows.map(({ placement, depth }, index) => {
+          const expanded = inspection?.outline === structure && inspection.id === placement.occurrenceId;
           const target = placement.target;
           const selection = selections.get(placement.occurrenceId)!;
           return (
-            <li key={placement.occurrenceId} style={{ marginInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}>
-              <ReleaseChoice
-                label={
-                  target.kind === 'chapter'
-                    ? m.studio_book_release_chapter({ title: placement.title }, options)
-                    : m.studio_book_release_part({ title: placement.title }, options)
-                }
-                selection={selection}
-                disabled={disabled}
-                onChange={(checked) =>
-                  target.kind === 'chapter'
-                    ? controller.toggleOccurrence(placement.occurrenceId, checked)
-                    : controller.selectBookChapters(placement.occurrenceId, checked)
-                }
-              />
-              {target.kind === 'chapter' ? (
+            <li
+              ref={expanded ? inspectedRow : undefined}
+              className="scroll-mt-20 min-w-0"
+              key={placement.occurrenceId}
+              style={{ marginInlineStart: `min(22%, ${Math.min(depth, 8) * 0.75}rem)` }}
+            >
+              <div id={rowId + index}>
+                <ReleaseChoice
+                  label={
+                    target.kind === 'chapter' ? (
+                      <>
+                        <span className="sr-only">
+                          {m.studio_book_release_chapter({ title: placement.title }, options)}
+                        </span>
+                        <span aria-hidden="true">{placement.title}</span>
+                      </>
+                    ) : (
+                      m.studio_book_release_part({ title: placement.title }, options)
+                    )
+                  }
+                  selection={selection}
+                  disabled={disabled}
+                  onChange={(checked) =>
+                    target.kind === 'chapter'
+                      ? controller.toggleOccurrence(placement.occurrenceId, checked)
+                      : controller.selectBookChapters(placement.occurrenceId, checked)
+                  }
+                />
+              </div>
+              {target.kind === 'chapter' && owner ? (
+                <>
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    variant="outline"
+                    aria-describedby={rowId + index}
+                    aria-expanded={expanded}
+                    disabled={disabled}
+                    onClick={() => setInspection(expanded ? null : { outline: structure, id: placement.occurrenceId })}
+                  >
+                    {expanded
+                      ? m.studio_workspace_preview_close({}, options)
+                      : m.studio_book_history_inspect({}, options)}
+                  </Button>
+                  {expanded ? (
+                    <div className="col-span-full">
+                      <PublicationChapter
+                        owner={owner}
+                        controller={controller}
+                        scope={structure}
+                        manuscriptHref={disabled ? undefined : manuscriptHref}
+                        occurrenceId={placement.occurrenceId}
+                        document={target.document}
+                      />
+                    </div>
+                  ) : null}
+                </>
+              ) : target.kind === 'chapter' ? (
                 <ExactVersionDetails exact={target.document} />
               ) : (
                 <p className="studio-help">{m.studio_book_release_count(selection, options)}</p>
@@ -78,7 +140,7 @@ function ReleaseChoice({
   disabled,
   onChange,
 }: {
-  label: string;
+  label: ReactNode;
   selection: BookChapterSelection;
   disabled: boolean;
   onChange: (checked: boolean) => void;

@@ -1505,6 +1505,7 @@ function StudioWorkbenchVisit({
                       controller={controller}
                       state={state}
                       bookOwner={chapterLanguageOwner}
+                      manuscriptHref={manuscriptHref}
                       releaseLinks={releaseLinks}
                     />
                   ) : (

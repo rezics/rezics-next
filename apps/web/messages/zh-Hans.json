@@ -15174,6 +15174,8 @@
   "studio_release_chapters_one": "{count} 章",
   "studio_release_chapters_other": "{count} 章",
   "studio_release_confirm": "我已审阅这些确切版本，并要发布此版本。",
+  "studio_release_edit_draft": "编辑最新草稿",
+  "studio_release_edit_help": "离开后将清除所选内容。保存后，请固定修订版并重新核对发布内容。",
   "studio_release_expired": "审阅已过期。请重新准备审阅。",
   "studio_release_expires": "审阅将于 {expiresAt} 过期。",
   "studio_release_first": "这将创建第一个已发布快照。",

@@ -15174,6 +15174,8 @@
   "studio_release_chapters_one": "{count} chapter",
   "studio_release_chapters_other": "{count} chapters",
   "studio_release_confirm": "I have reviewed these exact versions and want to publish this release.",
+  "studio_release_edit_draft": "Edit latest draft",
+  "studio_release_edit_help": "Leaving clears this selection. After saving, pin the corrected version and review the release again.",
   "studio_release_expired": "The review expired. Prepare a fresh review.",
   "studio_release_expires": "Review expires {expiresAt}.",
   "studio_release_first": "This creates the first published snapshot.",
