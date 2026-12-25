@@ -127,8 +127,8 @@ import {
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
 import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, fieldLabel, pageText, PlainLink, spoilerLevel, type PageLink } from './shared';
-import { OverviewFactLinks, ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
-import { ReadingCommunity } from './reading-community';
+import { OverviewFactLinks, ViewTabs, hasOnlyOverviewPanel, viewNavigationHref, type ViewTabLabels } from './view-tabs';
+import { ReadingCommunity, readingCommunityDestinations } from './reading-community';
 import { SubjectBenchmarkEntry, SubjectConceptTags, SubjectPurchaseSlot } from './subject-slots';
 import { Exposure } from '../../kernel/exposure';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
@@ -1425,17 +1425,28 @@ export function SubjectPage({
     viewNavigation?.tabs.some(({ view: offered }) => offered === destination)
       ? viewNavigationHref(viewNavigation, destination)
       : undefined;
+  const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
+  const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
+  const hasClassification = detailTop && (readingOverview || !!showcaseWork || creativeWork || !!mangaSubject);
+  const bookNavigation = catalogueBook || read?.subject.type === 'schema:Book';
+  const overviewNavigation = overview && !framed && !page.account && read && !read.account ? viewNavigation : undefined;
+  // A single overview has no panel to switch to. Put the other destinations beside its facts.
+  const inlineViews =
+    !!overviewNavigation && !bookNavigation && hasOnlyOverviewPanel(overviewNavigation.tabs, hasClassification);
+  const reviewNode = Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
+    (node) => node.type === 'ReviewList',
+  )?.props.id;
+  const detailCommunity = detailTop && !readingOverview;
+  const communityLinks =
+    inlineViews && detailCommunity ? readingCommunityDestinations(typeof reviewNode === 'string') : [];
   // Game and Recording readers own their destinations and their visit-specific recovery.
   const factLinks =
-    overview &&
-    !framed &&
-    !page.account &&
-    read &&
-    !read.account &&
-    viewNavigation &&
-    readingDomain !== 'game' &&
-    read.subject.type !== recordingType ? (
-      <OverviewFactLinks {...viewNavigation} />
+    overviewNavigation && (inlineViews || (readingDomain !== 'game' && read?.subject.type !== recordingType)) ? (
+      <OverviewFactLinks
+        {...overviewNavigation}
+        includeOtherViews={inlineViews}
+        tabs={overviewNavigation.tabs.filter((tab) => !communityLinks.some(({ view }) => view === tab.view))}
+      />
     ) : null;
   const summaryFacts =
     !readingLayout && !software && (softwareOverviewFacts || factLinks) ? (
@@ -1449,9 +1460,6 @@ export function SubjectPage({
         (node) => node.type === 'Summary',
       )?.props.id
     : undefined;
-  const reviewNode = Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
-    (node) => node.type === 'ReviewList',
-  )?.props.id;
   // Multiple ReviewList nodes can share one Subject. Only its first slot hosts the selected article.
   const reviewSummary = useMemo(() => {
     if (
@@ -1476,8 +1484,6 @@ export function SubjectPage({
       locale={locale}
     />
   );
-  const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
-  const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
   const workVisit =
     (readingOverview || (overview && !framed && !page.account && typeof reviewNode === 'string')) && read
       ? {
@@ -1513,7 +1519,6 @@ export function SubjectPage({
     </>
   );
   const bookTop = detailTop && bookOverview;
-  const hasClassification = detailTop && (readingOverview || !!showcaseWork || creativeWork || !!mangaSubject);
   const detailScope = detailTop
     ? JSON.stringify([
         page.subject,
@@ -1551,16 +1556,17 @@ export function SubjectPage({
       request: (previous?.request ?? 0) + (value === 'chapters' ? 1 : 0),
     }));
   const contentsTab = useRef<HTMLButtonElement>(null);
-  const bar = viewNavigation ? (
+  const tabNavigation = inlineViews ? undefined : viewNavigation;
+  const bar = tabNavigation ? (
     <ViewTabs
-      {...viewNavigation}
+      {...tabNavigation}
       local={detailTop}
       classification={hasClassification}
       contentsTab={contentsTab}
       shelfType={bookOverview && literaryDefinitions ? literarySubject?.type : undefined}
       active={detailTop ? (selected === 'chapters' ? 'contents' : selected) : view}
       account={!!page.account}
-      book={catalogueBook || read?.subject.type === 'schema:Book'}
+      book={bookNavigation}
       {...(workLanguages.length > 1 && defaultWorkLanguage
         ? {
             workLanguage: {
@@ -1842,7 +1848,9 @@ export function SubjectPage({
             />
           ),
           tags: tagDestination ? overviewTags : null,
-          destinations: peopleFamily ? null : (
+          destinations: peopleFamily ? (
+            inlineViews && factLinks
+          ) : (
             <>
               {platformOverview}
               {vocabulary && (
@@ -2116,7 +2124,7 @@ export function SubjectPage({
           page.account ? JSON.stringify([page.account.id, page.account.handle, locale, view, page.subject]) : panelScope
         }
         overview={page}
-        navigation={detailTop ? viewNavigation : undefined}
+        navigation={detailTop ? tabNavigation : undefined}
         bar={bar}
         classification={classification}
         selection={selected}
@@ -2554,7 +2562,7 @@ export function SubjectPage({
             </SubjectCommunityVerificationContext.Provider>
           </SubjectCommunityContext.Provider>
         </SubjectCommunityRefreshContext.Provider>
-        {detailTop && !readingOverview && viewNavigation && (
+        {detailCommunity && viewNavigation && (
           <ReadingCommunity
             {...viewNavigation}
             book
