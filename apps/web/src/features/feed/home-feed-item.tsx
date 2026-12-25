@@ -1,9 +1,6 @@
-import { bundledCompletedUnit } from '@rezics/definitions/bundled-display';
 import { cn } from '@rezics/ui/utils';
 import { continueProgress } from '../../library/continue-source';
-import { progressView } from '../../library/progress-label';
-import { localizedUnitPresentation } from '../../library/profiles';
-import { progressUnitFields } from '../../library/progress-profile';
+import { shelfProgress } from '../../library/progress-label';
 import { coverOf } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -30,15 +27,11 @@ import { HomeCollectionPreview, HomePublicOwnerContext } from './home-public-own
 function readingProgress(item: Extract<FeedItem, { source: 'continue' }>, locale: string) {
   const session = continueProgress(item.continue.activeProgressSession);
   if (!session) return null;
-  const profile =
-    session.mode === 'completed_units' && !session.unitLabel
-      ? progressUnitFields(localizedUnitPresentation(bundledCompletedUnit(item.summary.type, session.unit), locale))
-      : undefined;
-  const progress = progressView({ ...profile, ...session }, locale);
-  // Present completed chapters as a count. Never infer the current chapter or total.
-  if (progress && session.mode === 'completed_units' && session.unit === 'chapter')
-    return m.home_card_read({ amount: progress.text }, { locale: locale as Locale });
-  return progress?.text;
+  const progress = shelfProgress(session, locale);
+  // Present completed chapters as a count only when the saved unit is known.
+  if (progress && session.mode === 'completed_units' && session.unit === 'chapter' && session.unitLabel)
+    return m.home_card_read({ amount: progress.label }, { locale: locale as Locale });
+  return progress?.label;
 }
 
 /** A current-page projection: no hydration, retained identity, source inference or reordering. */

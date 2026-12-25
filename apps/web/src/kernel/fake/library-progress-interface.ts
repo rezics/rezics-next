@@ -1,3 +1,4 @@
+import { recordedProgressPresentation } from './library-progress-labels';
 import { emptyProgressJournal } from './empty-progress-journal';
 import type { NativeProgressPresentation, NativeProgressSession } from '../../library/progress-reads';
 import type { FakeRoute } from '../fake-modules';
@@ -18,14 +19,11 @@ const versionId = '0192f3a0-6c1e-7b2a-9d4e-000000001903';
 const earlierSessionId = '0192f3a0-6c1e-7b2a-9d4e-000000001904';
 export const progressInterfaceCursor = 'progress-review/earlier+window==';
 
-function presentation(unitLabel: string, max: string): NativeProgressPresentation {
-  return {
-    meaning: 'known',
-    unitLabel,
-    unitLabelLanguage: 'en',
-    structure: 'unverified',
-    recording: { state: 'supported', inputRules: { min: '0', max, step: '1', total: 'optional' } },
-  };
+function presentation(unit: string, max: string): NativeProgressPresentation {
+  return recordedProgressPresentation('scalar_amount', unit, 'en', {
+    state: 'supported',
+    inputRules: { min: '0', max, step: '1', total: 'optional' },
+  });
 }
 
 type NativeMeasure = NonNullable<NativeProgressSession['measures']>[number] & {
@@ -34,8 +32,8 @@ type NativeMeasure = NonNullable<NativeProgressSession['measures']>[number] & {
 type Session = Omit<NativeProgressSession, 'measures'> & { measures: NativeMeasure[] };
 type ChangeIntent = { amount: string; measureId?: string } | { clear: true; measureId?: string };
 type Change = { id: string; revision: number; createdAt: string; intent: ChangeIntent };
-const chapter = presentation('chapters', '24');
-const volume = presentation('volumes', '6');
+const chapter = presentation('chapter', '24');
+const volume = presentation('volume', '6');
 
 function initialSession(scenario: ProgressInterfaceScenario): Session {
   const measures: NativeMeasure[] = [
@@ -108,8 +106,14 @@ export function prepareMeasuredProgressPreview() {
   setProgressInterfaceScenario('units');
   const visit = state!;
   return {
-    read() {
-      const { subject, versionSubject: _version, presentation: _presentation, ...active } = visit.session;
+    read(request: Request) {
+      const {
+        subject,
+        versionSubject: _version,
+        presentation: _presentation,
+        measures: _measures,
+        ...active
+      } = visit.session;
       if (!subject || typeof subject.label !== 'string') throw new Error('Expected the Progress fixture title');
       return {
         subject: {
@@ -120,7 +124,10 @@ export function prepareMeasuredProgressPreview() {
           label: { value: subject.label, language: 'en' },
           cover: null,
         },
-        activeProgressSession: active,
+        activeProgressSession: {
+          ...active,
+          presentation: recordedProgressPresentation(active.mode, active.unit, request),
+        },
       };
     },
     release() {
@@ -144,8 +151,23 @@ function earlierSession(current: Session): Session {
   };
 }
 
-function savedResponse(session: Session): KernelRecording {
-  return { status: 200, progressSession: structuredClone(session) };
+function localized(session: Session, request: Request): Session {
+  const result = structuredClone(session);
+  for (const measure of result.measures) {
+    if (measure.presentation.meaning !== 'known') continue;
+    measure.presentation = recordedProgressPresentation(
+      result.mode,
+      measure.unit,
+      request,
+      measure.presentation.recording,
+    );
+    if (measure.unit === result.unit) result.presentation = measure.presentation;
+  }
+  return result;
+}
+
+function savedResponse(session: Session, request: Request): KernelRecording {
+  return { status: 200, progressSession: localized(session, request) };
 }
 
 export const routes: FakeRoute[] = [
@@ -157,8 +179,9 @@ export const routes: FakeRoute[] = [
       const cursor = new URL(request.url).searchParams.get('cursor');
       return {
         status: 200,
-        progressSessions:
-          cursor === progressInterfaceCursor ? [earlierSession(state.session)] : [structuredClone(state.session)],
+        progressSessions: [
+          localized(cursor === progressInterfaceCursor ? earlierSession(state.session) : state.session, request),
+        ],
         next: cursor === progressInterfaceCursor ? null : progressInterfaceCursor,
       };
     },
@@ -166,9 +189,9 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/progressSessions\/([^/]+)$/,
-    story: ({ match }) => {
+    story: ({ match, request }) => {
       if (!state) return;
-      if (match?.[1] === earlierSessionId) return savedResponse(earlierSession(state.session));
+      if (match?.[1] === earlierSessionId) return savedResponse(earlierSession(state.session), request);
       if (match?.[1] !== progressInterfaceSessionId) return;
       state.reads += 1;
       if (state.scenario === 'readInterrupted' && state.reads === 2) return { status: 503, code: 'unavailable' };
@@ -184,7 +207,7 @@ export const routes: FakeRoute[] = [
           })),
         };
       }
-      return savedResponse(state.session);
+      return savedResponse(state.session, request);
     },
   },
   {
@@ -261,7 +284,7 @@ export const routes: FakeRoute[] = [
         createdAt: '2026-11-14T09:30:00.000Z',
         intent: data.clear ? { measureId: unit, clear: true } : { measureId: unit, amount: amount! },
       });
-      const response = savedResponse(current.session);
+      const response = savedResponse(current.session, request);
       current.replays.set(replayKey, { body, response });
       if (current.scenario === 'failure' && !current.responseLost) {
         current.responseLost = true;

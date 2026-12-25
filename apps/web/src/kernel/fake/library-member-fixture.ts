@@ -1,3 +1,4 @@
+import { recordedProgressPresentation } from './library-progress-labels';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
 import { LIBRARY_PAGE_LIMIT } from '../../library/reads';
@@ -47,13 +48,7 @@ function memberEntries() {
               unit: session.unit,
               presentation:
                 session.id === '01a17a3b-70a2-712a-bae6-f4cc72cd9182'
-                  ? {
-                      ...historical,
-                      meaning: 'known',
-                      unitLabel: 'chapter',
-                      unitLabelLanguage: 'en',
-                      unitCountForms: { one: 'chapter', other: 'chapters' },
-                    }
+                  ? recordedProgressPresentation(session.mode, session.unit, 'en')
                   : { ...historical, meaning: 'unavailable' },
               amount: session.amount,
               total: session.total,
@@ -91,13 +86,7 @@ function memberEntries() {
         versionSubjectId: null,
         mode: 'scalar_amount',
         unit: 'episode',
-        presentation: {
-          ...historical,
-          meaning: 'known',
-          unitLabel: 'episode',
-          unitLabelLanguage: 'en',
-          unitCountForms: { one: 'episode', other: 'episodes' },
-        },
+        presentation: recordedProgressPresentation('scalar_amount', 'episode', 'en'),
         amount: '4',
         total: '12',
         locator: null,
@@ -230,7 +219,17 @@ export function createMemberShelfFixture() {
     const end = offset + limit;
     return {
       status: 200,
-      libraryEntries: ordered.slice(offset, end),
+      libraryEntries: ordered.slice(offset, end).map((row) => {
+        const session = row.activeProgressSession;
+        if (session?.presentation.meaning !== 'known') return row;
+        return {
+          ...row,
+          activeProgressSession: {
+            ...session,
+            presentation: recordedProgressPresentation(session.mode, session.unit, request),
+          },
+        };
+      }),
       next: end < ordered.length ? `member-shelf:${end}` : null,
     };
   };

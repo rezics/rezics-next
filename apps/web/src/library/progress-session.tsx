@@ -617,12 +617,27 @@ function mergeIndependentSnapshot(current: ProgressSessionView, snapshot: Progre
   return applyProgressSnapshot(current, snapshot);
 }
 
-function ProgressHistoryFacts({ change, preview = false }: { change: ProgressChange; preview?: boolean }) {
+/** Resolve only the measure that owns this history event. The command always retains its exact ID. */
+function historyMeasureLabel(session: ProgressSessionView, id: string | undefined) {
+  if (id === undefined) return;
+  const measure = session.measures?.find((item) => item.unit === id) ?? (session.unit === id ? session : undefined);
+  return measure?.meaning === 'known' && measure.unitLabel ? measure.unitLabel : id;
+}
+
+function ProgressHistoryFacts({
+  change,
+  unit,
+  preview = false,
+}: {
+  change: ProgressChange;
+  unit: string | undefined;
+  preview?: boolean;
+}) {
   return (
     <dl className="flex min-w-0 flex-wrap gap-x-8 gap-y-3">
       {(
         [
-          [m.library_progress_unit(), change.measureId],
+          [m.library_progress_unit(), unit],
           [m.library_progress_amount(), change.amount],
           [m.library_progress_locator(), change.locator],
           [m.library_progress_position(), change.position],
@@ -668,23 +683,25 @@ function ProgressHistoryFacts({ change, preview = false }: { change: ProgressCha
   );
 }
 
-function progressHistoryPreview(change: ProgressChange, occurrence: number) {
+function progressHistoryPreview(session: ProgressSessionView, change: ProgressChange, occurrence: number) {
   const values = [change.amount, change.locator, change.position];
-  if (!values.some((value) => value !== null) && !change.add.length && !change.remove.length) return null;
+  if (!change.cleared && !values.some((value) => value !== null) && !change.add.length && !change.remove.length)
+    return null;
+  const unit = historyMeasureLabel(session, change.measureId);
   const expandable =
     values.some((value) => value !== null && longHistoryText(value)) ||
     [change.add, change.remove].some((units) => units.length > historyUnitLimit || units.some(longHistoryText));
-  if (!expandable) return <ProgressHistoryFacts change={change} />;
+  if (!expandable) return <ProgressHistoryFacts change={change} unit={unit} />;
   return (
     <div className={historyPreviewClass}>
       <div data-history-preview>
-        <ProgressHistoryFacts change={change} preview />
+        <ProgressHistoryFacts change={change} unit={unit} preview />
       </div>
       <details className="min-w-0 space-y-3">
         <LibraryDisclosureSummary className={historyDisclosureClass}>
           {m.library_progress_history_reader_change_details({ number: occurrence })}
         </LibraryDisclosureSummary>
-        <ProgressHistoryFacts change={change} />
+        <ProgressHistoryFacts change={change} unit={unit} />
       </details>
     </div>
   );
@@ -1806,6 +1823,7 @@ function SessionEditor({
         <section className="mt-5 space-y-4">
           <ProgressCorrectionReview
             data={review.data}
+            measureLabel={historyMeasureLabel(session, review.data.measureId)}
             busy={busy}
             conflict={conflict}
             onConfirm={() => {
@@ -2132,7 +2150,7 @@ function SessionEditor({
                 metadata={<RelativeTime value={change.createdAt} />}
                 preview={
                   <>
-                    {progressHistoryPreview(change, occurrence + 1)}
+                    {progressHistoryPreview(session, change, occurrence + 1)}
                     {record ? (
                       <Exposure operation="progress_session.record">
                         <Button

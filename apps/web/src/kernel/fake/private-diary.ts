@@ -1,3 +1,4 @@
+import { recordedProgressPresentation } from './library-progress-labels';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
 import type { ProgressSessionJournal, ProgressSessionJournalPatch } from '@rezics/progress';
 import type { NativeProgressSession } from '../../library/progress-reads';
@@ -51,13 +52,6 @@ const baseSession = {
   completedAt: '2026-11-14T01:12:00.000Z',
   subject: { id: subjectId, type: 'schema:Book', label: '夜の図書館 — Notes from a quiet city' },
   versionSubject: { id: versionId, type: 'schema:Book', label: '文庫版 · 2024' },
-  presentation: {
-    meaning: 'known',
-    unitLabel: 'chapters',
-    unitLabelLanguage: 'en',
-    structure: 'unverified',
-    recording: { state: 'supported', inputRules: { min: '0', step: '1', total: 'optional' } },
-  },
 } satisfies NativeProgressSession;
 
 function initialJournal(id: string, scenario: PrivateDiaryScenario): ProgressSessionJournal {
@@ -171,11 +165,15 @@ function journal(current: State, id: string) {
 function rowFor(id: string) {
   return occurrences().find((row) => row.id === id);
 }
-function sessionFor(id: string, scenario: PrivateDiaryScenario): NativeProgressSession {
+function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request): NativeProgressSession {
   const row = rowFor(id)!;
   const unavailable = scenario === 'subject-unavailable' || row.subject === null;
   return {
     ...baseSession,
+    presentation: recordedProgressPresentation(baseSession.mode, baseSession.unit, request, {
+      state: 'supported',
+      inputRules: { min: '0', step: '1', total: 'optional' },
+    }),
     id,
     state: row.state,
     revision: row.revision,
@@ -318,9 +316,9 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/progressSessions\/([^/]+)$/,
-    story: ({ match }) =>
+    story: ({ match, request }) =>
       state && rowFor(match![1]!)
-        ? { status: 200, progressSession: sessionFor(match![1]!, state.scenario), headers }
+        ? { status: 200, progressSession: sessionFor(match![1]!, state.scenario, request), headers }
         : undefined,
   },
   {

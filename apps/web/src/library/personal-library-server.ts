@@ -179,7 +179,13 @@ export const readPersonalLibraryCurrent = createServerFn({ method: 'GET' })
   .validator(validateInput)
   .handler(async ({ data }): Promise<PersonalLibraryCurrentRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const result = await loadPersonalLibraryCurrent(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+    const request = getRequest();
+    const result = await loadPersonalLibraryCurrent(
+      kernelClient(requestLocale(request)),
+      request,
+      env as Partial<SessionEnv>,
+      data,
+    );
     return result.sessionSubject
       ? { ...result, page: await nameLibraryPage(result.page, result.requested.locale) }
       : result;
@@ -281,8 +287,9 @@ export const readPersonalLibraryContinue = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<PersonalContinueRead> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest().clone() as Request;
-    const requested = personalLibraryAddress(data, requestLocale(request) ?? 'en');
-    const result = await loadContinueState(kernelClient(), request, env as Partial<SessionEnv>);
+    const locale = requestLocale(request) ?? 'en';
+    const requested = personalLibraryAddress(data, locale);
+    const result = await loadContinueState(kernelClient(locale), request, env as Partial<SessionEnv>);
     const origin = prepared(request);
     return {
       sessionSubject: origin?.subject ?? null,

@@ -36,7 +36,7 @@ export const readConfiguredLibraryVisit = createServerFn({ method: 'GET' })
     const locale = requestLocale(request) ?? data.locale;
     const release = await readRelease().catch(() => undefined);
     return loadConfiguredLibraryVisit(
-      kernelClient(),
+      kernelClient(locale),
       request,
       env as Partial<SessionEnv>,
       { ...data, locale },
@@ -56,7 +56,8 @@ export const readConfiguredProgressHistory = createServerFn({ method: 'GET' })
   .validator(historyInput)
   .handler(async ({ data }): Promise<ProgressSessionPage> => {
     setResponseHeader('cache-control', 'private, no-store');
-    return loadProgressSession(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+    const request = getRequest();
+    return loadProgressSession(kernelClient(requestLocale(request)), request, env as Partial<SessionEnv>, data);
   });
 
 export function configuredVisitAddress(input: ConfiguredVisitInput) {

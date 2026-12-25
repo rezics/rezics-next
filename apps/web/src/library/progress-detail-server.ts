@@ -8,7 +8,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { kernelClient } from '../kernel/client';
+import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { sessionSubject, viewerCredential } from '../session/request';
 import { assertPublicCacheReadAllowed } from '../security/page-cache';
@@ -40,7 +40,8 @@ export const readProgressDetail = createServerFn({ method: 'GET' })
     assertPublicCacheReadAllowed(request, 'session');
     const progressRequest = new Request(request);
     const logsRequest = new Request(request);
-    const client = kernelClient();
+    const locale = requestLocale(request) ?? 'en';
+    const client = kernelClient(locale);
     const sessionEnv = env as Partial<SessionEnv>;
     let results;
     try {
@@ -67,11 +68,10 @@ export const readProgressDetail = createServerFn({ method: 'GET' })
     )
       return { state: 'refused', viewer: null, address: data };
     if (progress.session.id !== data.id) throw notFound();
-    await nameSubjectTypes([
-      progress.session.subject,
-      progress.session.versionSubject,
-      ...logs.logs.map((log) => log.subject),
-    ]);
+    await nameSubjectTypes(
+      [progress.session.subject, progress.session.versionSubject, ...logs.logs.map((log) => log.subject)],
+      locale,
+    );
     const summaries = progressSubjects(progress, logs);
     if (!summaries.progress.signedIn) throw notFound();
     return { state: 'ready', viewer, address: data, progress: summaries.progress, logs: summaries.logs };

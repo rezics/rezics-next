@@ -1,3 +1,4 @@
+import { recordedProgressPresentation } from './library-progress-labels';
 import { storyFollowPoint } from './follow-point';
 import * as v from 'valibot';
 import { isEnabledContentVote } from '@rezics/client';
@@ -447,7 +448,13 @@ export function homeFeedStoryPage(
       state: null,
       lastActivityAt: session.startedAt,
       subject: continuedSummary,
-      activeProgressSession: { ...session, subjectId, mode: 'completed_units', state: 'active' },
+      activeProgressSession: {
+        ...session,
+        subjectId,
+        mode: 'completed_units',
+        state: 'active',
+        presentation: recordedProgressPresentation('completed_units', session.unit, locale),
+      },
     },
   };
   if (reading && !cursor && !kind && !ratingQuestionId && !realmId) {

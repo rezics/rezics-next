@@ -61,6 +61,7 @@ export function ProgressChoice({
 /** Show the captured request, including exact sparse keys, before sending or retrying it. */
 export function ProgressCorrectionReview({
   data,
+  measureLabel,
   busy,
   conflict,
   onConfirm,
@@ -68,6 +69,7 @@ export function ProgressCorrectionReview({
   onReload,
 }: {
   data: ProgressRecordInput;
+  measureLabel: string | undefined;
   busy: boolean;
   conflict: boolean;
   onConfirm: () => void;
@@ -92,7 +94,12 @@ export function ProgressCorrectionReview({
       </h2>
       {data.measureId !== undefined ? (
         <p className="break-all">
-          {m.library_progress_unit()}: {data.measureId}
+          {m.library_progress_unit()}: {measureLabel ?? data.measureId}
+          {measureLabel && measureLabel !== data.measureId ? (
+            <span className="block text-sm text-muted-foreground">
+              {m.library_progress_unit_identity({ unit: data.measureId })}
+            </span>
+          ) : null}
         </p>
       ) : null}
       {data.clear ? (

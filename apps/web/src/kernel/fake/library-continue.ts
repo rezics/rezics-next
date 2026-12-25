@@ -1,3 +1,4 @@
+import { recordedProgressPresentation } from './library-progress-labels';
 import entriesRecording from '../recorded/library-continue-entries.json';
 import sessionsRecording from '../recorded/library-continue-progress-sessions.json';
 import homePageRecording from '../recorded/home-page.json';
@@ -88,7 +89,7 @@ export function setContinueStorySize(size: number): void {
   storySize = Math.max(0, Math.min(6, Math.floor(size)));
 }
 
-function subjects(): Record<string, unknown>[] {
+function subjects(full?: Request): Record<string, unknown>[] {
   const activeState = recordedBookState(1);
   const entries = entriesRecording.libraryEntries.filter((entry) => entry.state === activeState);
   const available: Record<string, unknown>[] = [
@@ -96,15 +97,16 @@ function subjects(): Record<string, unknown>[] {
       subjectId: entry.subjectId,
       state: index === 0 ? activeState : index === 1 ? 'not-a-state-id' : null,
       lastActivityAt: `2026-10-28T00:38:4${index}.000Z`,
-      activeProgressSession: basicSession(
+      activeProgressSession: previewSession(
         sessionsRecording.progressSessions.find((item) => item.subjectId === entry.subjectId),
+        full,
       ),
     })),
     {
       subjectId: entrylessId,
       state: null,
       lastActivityAt: '2026-10-28T00:38:49.000Z',
-      activeProgressSession: basicSession(entrylessSession),
+      activeProgressSession: previewSession(entrylessSession, full),
     },
   ];
   while (available.length < 6) {
@@ -115,7 +117,7 @@ function subjects(): Record<string, unknown>[] {
       state: index % 2 === 0 ? activeState : null,
       lastActivityAt: `2026-10-28T00:39:${String(index).padStart(2, '0')}.000Z`,
       activeProgressSession: {
-        ...basicSession(entrylessSession),
+        ...previewSession(entrylessSession, full),
         id: subjectId,
         subjectId,
         versionSubjectId: subjectId,
@@ -125,10 +127,13 @@ function subjects(): Record<string, unknown>[] {
   return available.slice(0, storySize);
 }
 
-function basicSession<Session extends { subject: unknown }>(session: Session | undefined) {
+function previewSession<Session extends { subject: unknown; unit: string; mode: string }>(
+  session: Session | undefined,
+  full?: Request,
+) {
   if (!session) return null;
   const { subject: _subject, ...basic } = session;
-  return basic;
+  return full ? { ...basic, presentation: recordedProgressPresentation(session.mode, session.unit, full) } : basic;
 }
 
 type NativeSummary = NonNullable<NativeContinuePage['subjects'][number]['subject']>;
@@ -141,7 +146,7 @@ const summaries = new Map<string, NativeSummary>(
 );
 
 function continueResponse(request: Request): KernelRecording {
-  const headers = { 'cache-control': 'private, no-store' };
+  const headers = { 'cache-control': 'private, no-store', vary: 'Authorization, Accept-Language' };
   const problem = (status: number, code: string): KernelRecording => ({ status, code, headers });
   const query = new URL(request.url).searchParams;
   for (const key of query.keys())
@@ -164,7 +169,7 @@ function continueResponse(request: Request): KernelRecording {
   // No native Realm population or signed continuation recording is supplied by this fixture.
   if (query.has('cursor')) return problem(400, 'invalid_cursor');
   if (unavailable(request)) return problem(503, 'service_unavailable');
-  const rows = subjects();
+  const rows = subjects(view === 'FULL' ? request : undefined);
   if (realmId !== null || rows.length > limit) return problem(503, 'dependency_unavailable');
   return {
     status: 200,
@@ -210,10 +215,10 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!sessionOnly) return continueResponse(request);
       if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
-      const { subject: recordedSubject, ...recordedSession } = sessionsRecording.progressSessions[0]!;
-      const { subject, activeProgressSession } = sessionOnly.measured?.read() ?? {
-        subject: recordedSubject,
-        activeProgressSession: recordedSession,
+      const recorded = sessionsRecording.progressSessions[0]!;
+      const { subject, activeProgressSession } = sessionOnly.measured?.read(request) ?? {
+        subject: recorded.subject,
+        activeProgressSession: previewSession(recorded, request)!,
       };
       return {
         status: 200,

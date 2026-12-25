@@ -1428,9 +1428,10 @@ at 160 Unicode code points on a grapheme boundary. No row ratings are shown. Unt
 When Discovery is ready, skip fallback rendering. Otherwise the Worker renders native lists and links
 and the browser loads interactions on demand. Language tags, spoilers and votes work without the editor.
 Request at most eight admitted kinds per window. Send only their descriptions so locale changes keep
-language selection without a definitions release. For unlabeled completed counts use the stored unit in
-`@rezics/definitions/bundled-display` and its plurals in the label language. Unknown units stay numeric.
-Editing still requires a full current profile.
+language selection without a definitions release. Home and Library share the primary amount and unit
+presentation supplied by FULL Continue. Keep historical labels and their own plural forms together.
+A missing unit meaning leaves the amount marked as unknown. Never fill it from current definitions.
+Editing still requires current admission.
 
 Signed readers can switch to Following during the initial unfiltered Home load. Cancel Home and ignore
 late results. Keep stream controls disabled during filtered or paginated loads. Discard cursors on switches.

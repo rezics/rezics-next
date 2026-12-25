@@ -105,7 +105,7 @@ function isRecording(value: unknown): value is NativeProgressPresentation['recor
   return value.state === 'supported' && onlyKeys(value, ['state', 'inputRules']) && isInputRules(value.inputRules);
 }
 
-function isPresentation(value: unknown): value is NativeProgressPresentation {
+export function isPresentation(value: unknown): value is NativeProgressPresentation {
   return (
     isRecord(value) &&
     onlyKeys(value, [
