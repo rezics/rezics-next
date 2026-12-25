@@ -134,7 +134,10 @@ enabled mods that depend on it. When several mods need to change, the Mods panel
 for confirmation. The Launcher host binds the review to the instance, requested state and installed records.
 If these change, review the new plan. Enabling checks the required installed releases and files, and applying
 the plan puts the related state changes in one package transaction.
-Repair downloads the installed release again or asks the player for the original local JAR. The operation
+
+Provider repair downloads the installed release again by default. With a player-selected JAR it stays
+offline and requires the installed size and SHA-256 or SHA-512 digest. The host checks the staged copy
+before reading its mod metadata. Local imports require the original JAR for repair. The operation
 checks the expected bytes and mod IDs, keeps the selected release, and preserves dependency rules and
 enabled state. Older records without digests get an existence check until repair or reinstall records one.
 An interrupted mod change rolls back only files that match its staged copies and protects unrelated files.
