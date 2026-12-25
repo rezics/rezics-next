@@ -337,16 +337,6 @@ function catalogueRoutes(
   return [
     {
       method: 'GET',
-      path: '/v1/accounts',
-      story: ({ request }) => {
-        if (active && !active()) return;
-        const agent = new URL(request.url).searchParams.get('agent');
-        // The default account recording does not verify any of these catalogue identities.
-        if (agent && byId.has(agent)) return { status: 200, accounts: [], next: null };
-      },
-    },
-    {
-      method: 'GET',
       path: /^\/v1\/subjects\/([^/]+)\/(community|community-realms)$/,
       story: ({ request, match }) => {
         if (active && !active()) return;

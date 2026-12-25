@@ -607,16 +607,6 @@ function galleryPresentation(title: string) {
 
 export const routes: FakeRoute[] = [
   {
-    method: 'GET',
-    path: '/v1/accounts',
-    story: ({ request }) => {
-      // A game credit names a catalogue contributor, never the generic verified account recording.
-      const id = new URL(request.url).searchParams.get('agent');
-      const type = id && gameSubjectMap.get(id)?.type;
-      if (type === 'schema:Person' || type === 'schema:Organization') return { status: 200, accounts: [], next: null };
-    },
-  },
-  {
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {
