@@ -200,7 +200,8 @@ test('a later page inspects one exact repeated occurrence and returns from its e
     expect(pageRead[3]).toBe('release-session');
 
     const duplicateRows = visit.rows();
-    expect(visit.host.textContent).toContain(m.release_fidelity_selection_local({}, options));
+    expect(duplicateRows[0]?.textContent).toContain(m.release_fidelity_earlier_rules({}, options));
+    expect(duplicateRows[1]?.textContent).toContain(m.release_fidelity_current_rules({}, options));
     expect(duplicateRows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('Repeated hardcover'),
       expect.stringContaining('Repeated hardcover'),
@@ -222,8 +223,8 @@ test('a later page inspects one exact repeated occurrence and returns from its e
       '00000000-0000-4000-8000-00000000a117',
     ]);
     expect(visit.rows()[1]?.getAttribute('aria-current')).toBeNull();
-    expect(visit.host.textContent).toContain('fr');
-    expect(visit.host.textContent).toContain('2019-11');
+    expect(selected?.textContent).toContain('French');
+    expect(selected?.querySelector('time[datetime="2019-11"]')).not.toBeNull();
     expect(visit.host.textContent).toContain('978-1-11-000020-0');
     expect(visit.host.textContent).toContain('anidb:rel:0020');
     expect(visit.host.textContent).toContain(m.release_fidelity_historical({}, options));
