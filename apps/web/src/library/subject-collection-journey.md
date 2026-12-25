@@ -97,8 +97,9 @@ order without promotion. Send the search to Web in the request body. Omit it fro
 destinations and shared search.
 
 Lead the four quick choices with up to two known placements, leaving room for a new matching
-destination and a mixed list when present. Expand to reach every choice. Use only the curator’s
-explicit presentation for Type preferences. A preview does not classify a list.
+destination and a mixed list when present. Reveal the rest of the first page before offering Next.
+Keep the list expanded while paging in either direction so a reader cannot skip hidden rows.
+Use only the curator’s explicit presentation for Type preferences. A preview does not classify a list.
 
 Carry the Subject's displayed date or original title into the choice and review when available.
 Where titles coincide, distinguish the Collections by their descriptions or by distinct identifiers.
