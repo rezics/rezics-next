@@ -373,6 +373,27 @@
   container: conversation / inline-size;
 }
 
+/* A lone branch menu fits beside the resting input. Give open tools and the editor the full column. */
+.conversation-tree:has(> [data-reply-entry] + [data-inline-tools]:not(:has(details[open])) > .comment-tools:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.25rem;
+
+  > li {
+    grid-column: 1 / -1;
+  }
+
+  > [data-reply-entry] {
+    grid-column: 1;
+  }
+
+  > [data-inline-tools] {
+    grid-column: 2;
+    align-self: center;
+    row-gap: 0;
+  }
+}
+
 .comment-tools {
   display: flex;
   align-items: center;

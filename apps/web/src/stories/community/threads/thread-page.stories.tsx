@@ -508,6 +508,7 @@ export const AnswerReturnInteraction: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const jump = await canvas.findByRole('link', { name: m.rw_discussion_answer_jump() });
+    await userEvent.click(canvas.getByLabelText(m.conversation_scope(), { selector: 'summary' }));
     await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_collapse({ count: 2 }) }));
     const target = canvasElement.querySelector<HTMLElement>(`#post-${chosen.id}`)!;
     await expect(target).not.toBeVisible();

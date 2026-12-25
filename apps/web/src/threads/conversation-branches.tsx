@@ -407,6 +407,7 @@ export function ConversationBranches({
     <li
       key="comments"
       data-slot="conversation-comments"
+      data-inline-tools={first && !beforeReplies && !complete && openingRow?.readable ? '' : undefined}
       onClick={(event) => follow(event, openingRow)}
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 pt-1 pb-1"
     >
@@ -596,6 +597,7 @@ export function ConversationBranches({
     const slot = (
       <li
         key="reply-composer"
+        data-reply-entry={!branch && trigger && !expanded && !receipt ? '' : undefined}
         role="presentation"
         className={cn('min-w-0', branch && 'reply-composer-target')}
         style={branch ? ({ '--reply-depth': branch.depth } as CSSProperties) : undefined}
@@ -612,7 +614,7 @@ export function ConversationBranches({
       items.splice(index + 1, 0, slot);
       if (receipt || trigger)
         header.unshift(
-          <li key="reply-entry" role="presentation" className="min-w-0">
+          <li key="reply-entry" data-reply-entry={trigger && !receipt ? '' : undefined} role="presentation" className="min-w-0">
             {receipt}
             {trigger}
           </li>,
