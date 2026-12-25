@@ -1,6 +1,7 @@
 import type { Client } from '@rezics/vault';
 import { backupFolders, type BackupFolders, type Plan } from './backup-folders';
 import { observeLifecycle } from './ui';
+import { backupName } from './download';
 import { automatic } from './messages';
 
 type Action = 'check' | 'now' | 'stop' | { choose: number } | { hours: number };
@@ -77,8 +78,7 @@ export const startBackups: StartBackups = (client, update) => {
       }
     }
     try {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      await folders!.write(chosen, archive(), 'rezics-vault-' + stamp + '-' + crypto.randomUUID() + '.json');
+      await folders!.write(chosen, archive(), backupName());
     } catch (error) {
       if (!current() || suspended) return;
       if (error === 'backup-permission' || (error instanceof DOMException && error.name === 'NotAllowedError'))

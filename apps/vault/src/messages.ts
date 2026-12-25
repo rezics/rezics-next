@@ -98,7 +98,7 @@ export const text = {
   kept: 'I saved the code',
   backup: 'Encrypted backup',
   backupDetail:
-    'Encrypted backups include history and setup keys saved with their items. Device-only setup keys are excluded. To restore, choose Import backup on an empty device.',
+    'Includes all vaults on this installation, history, files and unsent edits. Device-only setup keys, site exceptions and the profile nickname stay on this device.',
   export: 'Export backup',
   import: 'Import backup',
   importHelp:

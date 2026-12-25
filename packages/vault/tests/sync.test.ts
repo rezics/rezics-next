@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Platform } from '../src/ports';
 import { syncPassword } from '../src/password';
-import { backup } from '../src/archive';
+import { backup, checkCopy } from '../src/archive';
 import { log, Store, type Disk } from '../src/storage';
 import { Refused, Remote, synchronize } from '../src/sync';
 import type { Directory } from '../src/protocol';
@@ -144,4 +144,22 @@ test('device-only backups retain recovery and pending edits without installation
     disk.ticket.ciphertext,
   ])
     expect(json).not.toContain(local);
+});
+
+test('checking a backup requires the final verification, even with a matching profile header', async () => {
+  const { disk, reader } = await fixture();
+  let checked = false;
+  const host = testPlatform({
+    ...storage().host,
+    authenticateArchive: async () => 'sample',
+    signingKey: async () => disk.profile!.signingKey,
+    verifyArchive: async () => {
+      checked = true;
+      throw Error('Rejected archive');
+    },
+  });
+  let file = '';
+  for await (const part of backup(host, reader, () => {})) file += part;
+  await expect(checkCopy(host, new Blob([file]), disk.profile!.id, () => true)).rejects.toThrow('Could not verify');
+  expect(checked).toBe(true);
 });

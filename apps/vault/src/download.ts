@@ -3,7 +3,10 @@ import { streamDigest } from '@rezics/vault/archive';
 
 type Archive = AsyncIterable<string>;
 type Target = [device: string, expectedPlan: string, name: string];
-const archiveName = 'rezics-vault.json';
+export function backupName() {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return 'rezics-vault-' + stamp + '-' + crypto.randomUUID() + '.json';
+}
 
 // Group small JSON lines so each one does not incur an IPC or filesystem
 // round trip. Pass large attachment records through without copying them.
@@ -71,7 +74,11 @@ export async function writeBrowserBackup(file: FileSystemFileHandle, archive: Ar
 }
 
 export async function downloadBackup(archive: Archive) {
-  if (isTauri()) return writeNativeBackup(archive);
+  if (isTauri()) {
+    await writeNativeBackup(archive);
+    return 'Check the destination you chose for the saved file. If you canceled, export again.';
+  }
+  const archiveName = backupName();
   const host = window as Window & {
     showSaveFilePicker?(options: { suggestedName: string }): Promise<FileSystemFileHandle>;
   };
@@ -83,9 +90,11 @@ export async function downloadBackup(archive: Archive) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       throw error;
     }
-    return writeBrowserBackup(file, archive);
+    await writeBrowserBackup(file, archive);
+    return 'Vault wrote the file and checked the saved bytes. Keep a copy outside this device.';
   }
-  return downloadStream(archiveName, encoded(archive));
+  await downloadStream(archiveName, encoded(archive));
+  return 'Check Downloads for the saved file. Keep a copy outside this device.';
 }
 
 export async function downloadStream(name: string, chunks: AsyncIterable<Uint8Array<ArrayBuffer>>) {

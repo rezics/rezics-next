@@ -1,3 +1,4 @@
+import { expect, within } from 'storybook/test';
 import type { Meta } from '@storybook/react-vite';
 import { automatic } from '../messages';
 import { VaultPreview, type Story } from './preview';
@@ -25,4 +26,22 @@ export const ManualBackupOnly: Story = {
   name: 'Manual backup only',
   args: { page: 'settings', backups: 'unavailable' },
   play: showBackup(automatic.unsupported),
+};
+
+export const CheckBackup: Story = {
+  name: 'Verify an offline copy before device loss',
+  args: { page: 'settings', scenario: 'localProfile', backups: 'unavailable' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Backups' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Check backup' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const chooser = dialog.getByLabelText('Encrypted backup');
+    if (!(chooser instanceof HTMLInputElement)) throw Error('Expected a backup file input.');
+    const sample = new DataTransfer();
+    sample.items.add(new File([], 'storybook-sample.json'));
+    chooser.files = sample.files;
+    chooser.dispatchEvent(new Event('change', { bubbles: true }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Check file' }));
+    await expect(await dialog.findByText('Backup verified for this profile')).toBeVisible();
+  },
 };
