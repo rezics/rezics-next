@@ -450,6 +450,7 @@ export function CommunityFeed({
                         }
                         thread={thread}
                         author={authors?.[thread.authorId]}
+                        peers={authors}
                         href={threadHref}
                         locale={locale}
                         now={now}
@@ -469,6 +470,7 @@ export function CommunityFeed({
                         <FeedCardHeader menu={menu}>
                           <CommunityByline
                             author={authors?.[thread.authorId]}
+                            peers={authors}
                             licence={thread.licence}
                             createdAt={thread.publishedAt ?? thread.createdAt}
                             now={now}

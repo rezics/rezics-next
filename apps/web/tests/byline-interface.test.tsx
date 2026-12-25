@@ -67,16 +67,27 @@ describe('Complete readable author bylines', () => {
     for (const locale of ['en', 'ja', 'fr'] as const) {
       for (const name of [displayName, null]) {
         const { body } = render({ locale, author: { ...carol, displayName: name, handle } });
-        expect(body.textContent).toContain(name ? `${name} @${handle}` : `@${handle}`);
         const links = [...body.querySelectorAll('a')];
         expect(links).toHaveLength(1);
         expect(links[0]!.getAttribute('href')).toBe(`/${locale}/@${encodeURIComponent(handle)}`);
-        expect(links[0]!.textContent).toContain(name ? `${name} @${handle}` : `@${handle}`);
+        expect(links[0]!.textContent).toContain(name ?? `@${handle}`);
+        if (name) expect(links[0]!.textContent).not.toContain(`@${handle}`);
         expect(links[0]!.querySelector('[data-slot="avatar"][aria-hidden="true"]')).not.toBeNull();
         expect(body.querySelector('ordinary, a a, button, [tabindex]')).toBeNull();
       }
-      expect(render({ locale }).body.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/@carol`);
     }
+  });
+
+  test('only another public author with the same name brings the handle into the byline', () => {
+    const other = { ...carol, id: '01a17a3a-20f5-72aa-9f14-f4cc56678189', handle: 'carol_west' };
+    const peers = { [carol.id]: carol, [other.id]: other };
+    for (const author of [carol, other]) {
+      const link = render({ author, peers }).body.querySelector('a')!;
+      expect(link.textContent).toContain(`@${author.handle}`);
+      expect(link.getAttribute('href')).toBe(`/${getLocale()}/@${author.handle}`);
+    }
+    const deleted = { ...other, state: 'deleted' } as unknown as PageAuthor;
+    expect(render({ peers: { ...peers, [other.id]: deleted } }).body.textContent).not.toContain('@carol');
   });
 
   test('a missing or malformed handle cannot manufacture a profile link', () => {

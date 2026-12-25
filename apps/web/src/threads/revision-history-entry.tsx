@@ -79,8 +79,7 @@ export function RevisionEntry({
           author={authors?.[revision.authorId]}
           createdAt={revision.revisedAt ?? revision.createdAt}
           now={now}
-          showAuthor
-          className="[&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
+          peers={authors}
         />
         <HistoryDocument revision={revision} mentions={mentions} documentMedia={documentMedia} />
         <RevisionProvenance

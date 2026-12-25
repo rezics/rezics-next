@@ -290,6 +290,7 @@ function DiscussionRow({
           key={actionScope}
           thread={thread}
           author={author}
+          peers={authors}
           href={href}
           locale={locale}
           now={now}
@@ -317,6 +318,7 @@ function DiscussionRow({
           {source}
           <CommunityByline
             author={author}
+            peers={authors}
             licence={thread.licence}
             createdAt={thread.createdAt}
             now={now}
