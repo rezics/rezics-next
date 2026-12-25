@@ -17,6 +17,9 @@ use the unfiltered version.
 - **Tasks** shows the selected input, applicable revision and digest. Submit or run one case. The
   workspace refreshes the version while jobs are pending. A signed-in reader can rate a public
   Judgment revision once. Private Judgment versions collect predictions only.
+  Guests can choose public actions before signing in. A task link such as `#task-3-submit` identifies
+  the immutable task and requested form. The account determines available providers. No answer, rating
+  or ballot choice travels in the link or submits automatically.
 - In **Rankings**, open **Evidence** for one result or select **Compare** and choose a second result.
   Match the release, provider, origin, temperature and token limit of each selected result. The picker
   offers tasks with answers from both selections. When only one side appears, the workspace rereads
@@ -51,6 +54,8 @@ set a cost or latency ceiling to exclude unmeasured rows. Score sorting puts com
 Filters apply to rankings and their identified evidence. Changing filters in Rankings clears the prior selection.
 **Best value by budget** filters to the price frontier within each evidence source.
 The weighted index always uses the underlying version data.
+The second selection brings the comparison into view. Use **Edit versions and weights** to change
+weights. Each column shows the applied multiplier. Follow a version score to inspect its evidence.
 Each answer identifies its condition and score. Overall score, task coverage and sample count come
 from that condition’s ranking across the version. HTTPS claims show their destination before opening.
 

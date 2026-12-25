@@ -130,7 +130,7 @@ export function Rankings({
                 declared: m.benchmark_declared(),
               }}
             />
-            <div className="col-span-full flex flex-wrap items-center gap-x-3 empty:hidden @2xl:col-auto">
+            <div className={row + ' empty:hidden col-span-full @2xl:col-auto'}>
               {active && (
                 <Button variant="ghost" size="sm" onClick={() => apply(defaults)}>
                   {m.refinement_clear()}
@@ -138,34 +138,9 @@ export function Rankings({
               )}
             </div>
           </div>
-          <NativeDisclosure
-            label={
-              <>
-                {[m.search_filters(), filterLabel({ ...filters, source: '' })].filter(Boolean).join(' · ')}{' '}
-                <span className={help + ' ms-1 tabular-nums'} role="status">
-                  · {m.search_results()} {filtered.length}
-                </span>
-              </>
-            }
-          >
-            <div className="grid gap-3 @xl:grid-cols-2">
-              <Text
-                type="number"
-                min={0}
-                step="any"
-                label={m.guide_maximum() + ' · ' + m.benchmark_cost()}
-                value={cost}
-                onChange={(e) => apply({ cost: e.currentTarget.value })}
-              />
-              <Text
-                type="number"
-                min={0}
-                step="any"
-                label={m.guide_maximum() + ' · ' + m.benchmark_duration()}
-                value={time}
-                onChange={(e) => apply({ time: e.currentTarget.value })}
-              />
-              <div className={row + ' col-span-full'}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <div className={row + ' grow gap-x-3'}>
+              {detail.rankings.some((item) => item.costUsd !== null) && (
                 <Button
                   size="sm"
                   variant={efficient ? 'default' : 'outline'}
@@ -174,23 +149,53 @@ export function Rankings({
                 >
                   {m.benchmark_value()}
                 </Button>
-                <p className={help}>{m.benchmark_value_help()}</p>
-              </div>
+              )}
+              <NativeDisclosure
+                className="open:w-full"
+                label={
+                  <>
+                    {[m.search_filters(), filterLabel({ ...filters, source: '', efficient: false })]
+                      .filter(Boolean)
+                      .join(' · ')}{' '}
+                    <span className={help + ' ms-1 tabular-nums'} role="status">
+                      · {m.search_results()} {filtered.length}
+                    </span>
+                  </>
+                }
+              >
+                <div className="grid gap-3 @xl:grid-cols-2">
+                  <Text
+                    type="number"
+                    min={0}
+                    step="any"
+                    label={m.guide_maximum() + ' · ' + m.benchmark_cost()}
+                    value={cost}
+                    onChange={(e) => apply({ cost: e.currentTarget.value })}
+                  />
+                  <Text
+                    type="number"
+                    min={0}
+                    step="any"
+                    label={m.guide_maximum() + ' · ' + m.benchmark_duration()}
+                    value={time}
+                    onChange={(e) => apply({ time: e.currentTarget.value })}
+                  />
+                </div>
+              </NativeDisclosure>
             </div>
-          </NativeDisclosure>
+            <p className={help}>
+              {ascending ? m.benchmark_lower() : m.benchmark_higher()}
+              {sort === 'score' && ' · ' + m.benchmark_complete_first()}
+            </p>
+          </div>
+          {efficient && <p className={help}>{m.benchmark_value_help()}</p>}
         </>
       )}
-      <div className={row + ' justify-between'}>
-        <p className={help}>
-          {detail.lowerIsBetter ? m.benchmark_lower() : m.benchmark_higher()}
-          {sort === 'score' && ' · ' + m.benchmark_complete_first()}
-        </p>
-        {selected.length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => select([])}>
-            {m.collection_workbench_clear_selection()}
-          </Button>
-        )}
-      </div>
+      {selected.length > 0 && (
+        <Button className="justify-self-end" variant="outline" size="sm" onClick={() => select([])}>
+          {m.collection_workbench_clear_selection()}
+        </Button>
+      )}
       {status(
         outside.map(({ item, side }) => (
           <p key={side} className="text-sm">
@@ -219,37 +224,44 @@ export function Rankings({
               <li
                 key={key}
                 className={
-                  'grid min-w-0 gap-x-5 gap-y-2 py-3 @2xl:gap-y-3 @2xl:py-4 @2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] @2xl:items-center ' +
+                  'grid min-w-0 gap-x-3 gap-y-2 py-3 grid-cols-[minmax(0,1fr)_minmax(0,0.52fr)] @3xl:items-center ' +
+                  (arena ? '@3xl:grid-cols-[1.4fr_1fr_1fr] ' : '@3xl:grid-cols-[1.4fr_1fr_1fr_auto] ') +
                   (side >= 0 ? 'bg-muted/55' : '')
                 }
               >
                 <div className="min-w-0" id={description}>
                   <Identity model={item} labels={labels} />
                 </div>
-                <div className="grid gap-1">
-                  <div className={row + ' gap-x-2'}>
+                <div className="grid content-start gap-1 min-w-0 text-right @3xl:text-left [&>span]:justify-end @3xl:[&>span]:justify-start">
+                  <div className={row + ' gap-x-2 justify-end @3xl:justify-start'}>
                     <span className={help}>{score}</span>
                     <strong className="text-xl">{number(item.score, 6)}</strong>
                     {detail.mode !== 'reported' && item.score !== null && item.tasks === detail.taskCount && (
-                      <meter min={0} max={1} value={item.score} className="h-2 w-16" aria-label={score} />
+                      <meter
+                        min={0}
+                        max={1}
+                        value={item.score}
+                        className="hidden @3xl:block h-2 w-16"
+                        aria-label={score}
+                      />
                     )}
                   </div>
                   <Summary item={item} total={detail.taskCount} />
                 </div>
-                <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm @2xl:grid">
+                <dl className="col-span-full grid grid-cols-3 gap-x-3 gap-y-1 text-sm @3xl:col-auto @3xl:grid-cols-1">
                   {[
-                    [m.benchmark_cost(), number(item.costUsd, 8)],
-                    [m.benchmark_duration(), number(item.durationMs, 1)],
-                    [m.benchmark_speed(), number(item.tokensPerSecond, 1)],
-                  ].map(([term, value]) => (
-                    <div key={term} className="flex flex-wrap justify-between gap-x-2">
+                    [m.benchmark_cost(), number(item.costUsd, 8), 'costUsd'],
+                    [m.benchmark_duration(), number(item.durationMs, 1), 'durationMs'],
+                    [m.benchmark_speed(), number(item.tokensPerSecond, 1), 'tokensPerSecond'],
+                  ].map(([term, value, metric]) => (
+                    <div key={term} className="flex flex-wrap flex-col @3xl:flex-row @3xl:justify-between gap-x-2">
                       <dt className="text-muted-foreground">{term}</dt>
-                      <dd>{value}</dd>
+                      <dd className={sort === metric ? 'font-semibold' : undefined}>{value}</dd>
                     </div>
                   ))}
                 </dl>
                 {!arena && (
-                  <div className="col-span-full flex flex-wrap items-center gap-2">
+                  <div className="col-span-full flex flex-wrap items-center gap-2 @3xl:col-auto @3xl:grid @3xl:gap-1">
                     <Button
                       size="sm"
                       variant="outline"

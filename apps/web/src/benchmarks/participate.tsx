@@ -141,6 +141,7 @@ function Model({
 }
 
 export function Participate({
+  intent,
   detail,
   task,
   providers,
@@ -150,6 +151,7 @@ export function Participate({
 }: {
   detail: BenchmarkDetail;
   task: number;
+  intent: 'run' | 'submit' | undefined;
   providers: Providers;
   labels: Labels;
   send: Send;
@@ -157,11 +159,15 @@ export function Participate({
 }) {
   const available = providers.filter((provider) => provider.outputType === detail.outputType);
   const [action, setAction] = useState(
-    detail.mode === 'arena' && available.length >= 2
-      ? 'match'
-      : detail.mode === 'reported' || (!available.length && detail.mode !== 'rubric')
-        ? 'submit'
-        : 'run',
+    intent === 'submit' && detail.mode !== 'rubric'
+      ? 'submit'
+      : intent === 'run' && detail.mode !== 'reported'
+        ? 'run'
+        : detail.mode === 'arena' && available.length >= 2
+          ? 'match'
+          : detail.mode === 'reported' || (!available.length && detail.mode !== 'rubric')
+            ? 'submit'
+            : 'run',
   );
   const [revision, setRevision] = useState(0);
   const run = action === 'run';
