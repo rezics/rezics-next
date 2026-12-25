@@ -1,53 +1,15 @@
 import { expect, test } from 'bun:test';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { fromPlainText } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
 import { BOOK_ANCESTOR_LIMIT, BOOK_CONTENTS_LIMIT, createBookReader, type BookReadRequest } from '@rezics/reader';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createOfflineHostedBookSource, type OfflineHostedBookManifest } from '../src/books/reader/offline-source';
-
-const id = (index: number) => `01800000-0000-7000-8000-${String(index).padStart(12, '0')}`;
-const originalFixtureText = 'A paper lantern waits for the first boat beyond the headland.';
-
-/** Original test text deliberately marked CC0. This record exercises the receiver, not native rights issuance. */
-async function fixture(
-  snapshot = fromPlainText(originalFixtureText),
-  bytes = new TextEncoder().encode(serializeDocument(snapshot)),
-): Promise<OfflineHostedBookManifest> {
-  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-  return {
-    version: 1,
-    permission: 'retain-offline',
-    locale: 'en',
-    publicationTitle: 'Headland',
-    resolution: {
-      kind: 'publication',
-      catalogueId: id(1),
-      revisionId: id(2),
-      sourceRevisionId: id(3),
-      selectedLanguage: 'en',
-      occurrence: {
-        kind: 'chapter',
-        availability: 'available',
-        occurrenceId: id(4),
-        parentId: id(5),
-        position: 0,
-        title: 'The first boat',
-        selectedLanguage: 'en',
-        target: { threadId: id(6), postId: id(7), revisionId: id(8), sha256 },
-      },
-      document: {
-        encoding: 'base64',
-        canonicalBytes: btoa(String.fromCharCode(...bytes)),
-        authorId: id(9),
-        sha256,
-        licence: 'CC0-1.0',
-      },
-    },
-  };
-}
+import { createOfflineHostedBookSource } from '../src/books/reader/offline-source';
+import {
+  chapterDownload as fixture,
+  downloadId as id,
+  originalFixtureText,
+} from '../src/stories/book/reader/book-download-fixture';
 
 test('a downloaded chapter opens through the same reader with only its exact address and retires on deletion', async () => {
   const download = await createOfflineHostedBookSource(await fixture());

@@ -97,7 +97,7 @@ nativeTest(
       expect(await localChapter.getAttribute('href')).toBe(fixture.href);
 
       const reader = page.locator('[data-slot="hosted-book-reader"]');
-      await reader.getByRole('button', { name: 'Contents', exact: true }).first().click();
+      await reader.getByRole('link', { name: 'Contents', exact: true }).click();
       const chapter = page
         .locator(`li[data-occurrence="${fixture.manifest.resolution.occurrence.occurrenceId}"]`)
         .locator('a[href*="view=chapter"]')
@@ -125,7 +125,7 @@ nativeTest(
       expect(url.pathname).toBe(expected.pathname);
       for (const [key, value] of expected.searchParams) expect(url.searchParams.get(key)).toBe(value);
 
-      expect(await downloaded.getByRole('button', { name: 'Contents', exact: true }).count()).toBe(0);
+      expect(await downloaded.locator('[data-slot="chapter-footer"] :is(a,button), [data-slot="chapter-steps"]').count()).toBe(0);
       await openLibrary();
       await localChapter.waitFor();
       await library.getByRole('button', { name: 'More actions' }).click();

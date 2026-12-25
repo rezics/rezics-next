@@ -299,7 +299,7 @@ nativeTest(
     const page = pageFrom(await hostedSignIn('bob'));
     const locale = 'zh-Hant';
     const exactBody = page.getByText(documentText(control.chapter.body), { exact: true });
-    const action = page.getByRole('button', { name: '討論', exact: true });
+    const action = page.getByRole('button', { name: '本書討論', exact: true });
     const unavailable = page.getByRole('status').filter({ hasText: '來源目前無法提供此導覽資訊。' });
     const trace = async () => {
       await stack.syncKernelRequests();

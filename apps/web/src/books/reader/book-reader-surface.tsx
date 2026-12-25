@@ -12,8 +12,6 @@ import {
   CircleAlert,
   Ellipsis,
   List,
-  Pin,
-  PinOff,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -294,7 +292,6 @@ function BookReaderView({
     [reader],
   );
   const display = useBookDisplay();
-  const pinNavigation = display.display.navigation === 'pinned';
   const page = state.page;
   const selectedRelease = page?.address.publication.releaseRevisionId;
   const earlierRelease =
@@ -426,9 +423,12 @@ function BookReaderView({
         : appearance === 'row'
           ? 'w-full min-w-0 justify-between gap-3 rounded-md px-2 py-2 font-normal aria-current:font-medium'
           : appearance === 'step'
-            ? 'book-step w-full min-w-0 flex-col justify-center gap-1 rounded-md px-2 py-2 font-normal'
-            : appearance === 'tool'
-              ? 'gap-2 px-2'
+            ? cn(
+                'min-h-11 w-full min-w-0 flex-col items-start justify-start gap-1 rounded-md px-2 py-2 font-normal',
+                extra?.forward && 'items-end text-end only:w-fit only:min-w-32 only:justify-self-end',
+              )
+            : appearance === 'contents'
+              ? 'min-h-11 min-w-0 shrink-0 gap-2 px-2 focus-visible:ring-inset'
               : '';
     const size = appearance === 'control' ? 'default' : 'sm';
     const className = cn(size === 'sm' ? readingControl : control, layout);
@@ -468,7 +468,8 @@ function BookReaderView({
         className={className}
         aria-current={extra?.selected ? 'location' : undefined}
         onClick={(event) => {
-          if (appearance === 'tool') act((focus) => reader.openContents(undefined, 'exact', focus), event.detail === 0);
+          if (appearance === 'contents')
+            act((focus) => reader.openContents(undefined, 'exact', focus), event.detail === 0);
           else navigate(address, extra?.movement, event.detail === 0);
         }}
       >
@@ -518,44 +519,38 @@ function BookReaderView({
   }, [reader, page, offline]);
 
   const step = (value: BookNavigation, forward: boolean) => {
+    // A known beginning needs no empty Back control. Keep the publication ending explicit.
+    if (value.state === 'end')
+      return forward ? (
+        <p className="self-center px-2 py-2 text-end text-sm text-muted-foreground only:text-center">
+          {m.book_reader_last({}, options)}
+        </p>
+      ) : null;
     const label = forward ? m.book_reader_next({}, options) : m.book_reader_previous({}, options);
-    const Icon = forward ? ArrowRight : ArrowLeft;
-    if (value.state === 'available')
-      return destination(
-        value.address,
-        <>
-          <span className={cn('flex min-w-0 items-center gap-2 text-sm font-medium', forward && 'flex-row-reverse')}>
-            <Icon aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-            <span className="book-step-label">{label}</span>
-          </span>
-          <span className={pinNavigation ? 'sr-only' : 'block min-w-0 max-w-full text-sm text-muted-foreground'}>
-            <bdi>{value.title}</bdi>
-          </span>
-        </>,
-        { appearance: 'step' },
-      );
-    const reason =
-      value.state === 'unavailable'
-        ? m.book_reader_navigation_unavailable({}, options)
-        : forward
-          ? m.book_reader_last({}, options)
-          : m.book_reader_first({}, options);
-    return (
-      <div
-        className="book-step flex min-w-0 flex-col items-center justify-center gap-1 px-2 py-2 text-sm text-muted-foreground"
-        title={reason}
-        aria-disabled="true"
-      >
-        <span className={cn('flex items-center gap-2 font-medium', forward && 'flex-row-reverse')}>
-          {value.state === 'unavailable' ? (
+    if (value.state === 'unavailable')
+      return (
+        <div
+          className={cn('min-w-0 px-2 py-2 text-sm text-muted-foreground', forward && 'text-end')}
+          aria-disabled="true"
+        >
+          <span className="block font-medium">{label}</span>
+          <span className={cn('flex items-center gap-1', forward && 'justify-end')}>
             <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-          ) : (
-            <Icon aria-hidden="true" className="size-4 shrink-0 opacity-50 rtl:rotate-180" />
-          )}
-          <span className="book-step-label">{label}</span>
+            {m.book_reader_step_unavailable({}, options)}
+          </span>
+        </div>
+      );
+    const Icon = forward ? ArrowRight : ArrowLeft;
+    return destination(
+      value.address,
+      <>
+        <span className={cn('flex min-w-0 items-center gap-2 text-sm font-medium', forward && 'flex-row-reverse')}>
+          <Icon aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          <span>{label}</span>
         </span>
-        <span className={pinNavigation ? 'sr-only' : 'block text-xs'}>{reason}</span>
-      </div>
+        <bdi className="min-w-0 max-w-full text-sm text-muted-foreground">{value.title}</bdi>
+      </>,
+      { appearance: 'step', forward },
     );
   };
   const title =
@@ -582,7 +577,6 @@ function BookReaderView({
         key={JSON.stringify(page.address)}
         article={article}
         label={m.book_reader_chapter_position({}, options)}
-        pinned={pinNavigation}
       />
     ) : null;
   const contentsLink =
@@ -596,7 +590,7 @@ function BookReaderView({
         <List aria-hidden="true" className="size-4 shrink-0" />
         {labels.contents}
       </>,
-      { appearance: 'tool', movement: 'exact' },
+      { appearance: 'contents', movement: 'exact' },
     );
   const offers =
     !offline && (page || state.state === 'idle' || state.state === 'loading')
@@ -615,6 +609,7 @@ function BookReaderView({
       <ChapterTrail
         page={page}
         label={m.book_reader_context({}, options)}
+        fullPath={m.book_reader_full_path({}, options)}
         rootLink={destination(rootContents, m.book_reader_root({}, options), { appearance: 'breadcrumb' })}
         destination={destination}
       />
@@ -694,7 +689,7 @@ function BookReaderView({
                 >
                   <ChapterOutlineSummary
                     heading={heading}
-                    label={m.book_reader_outline({}, options)}
+                    label={m.book_reader_context({}, options)}
                     work={page.publicationTitle}
                     chapter={title}
                   />
@@ -743,7 +738,6 @@ function BookReaderView({
                   </span>
                 </NativeDisclosureSummary>
                 <div className="mx-auto flex min-w-0 max-w-3xl flex-wrap items-center gap-1 border-t py-1 text-foreground">
-                  {contentsLink}
                   <BookDisplaySettings {...display} locale={locale} />
                   {!offline && languageSource && (
                     <BookLanguageControls
@@ -772,23 +766,6 @@ function BookReaderView({
                       />
                     </ProgressRegion>
                   )}
-                  <Button
-                    size="sm"
-                    className={cn(readingControl, 'ms-auto min-w-8 gap-2 px-2 text-muted-foreground')}
-                    variant="ghost"
-                    onClick={() => display.change({ navigation: pinNavigation ? 'flow' : 'pinned' })}
-                  >
-                    {pinNavigation ? (
-                      <PinOff aria-hidden="true" className="size-4 shrink-0" />
-                    ) : (
-                      <Pin aria-hidden="true" className="size-4 shrink-0" />
-                    )}
-                    <span>
-                      {pinNavigation
-                        ? m.book_reader_hide_controls({}, options)
-                        : m.book_reader_show_controls({}, options)}
-                    </span>
-                  </Button>
                   {offers}
                 </div>
               </details>
@@ -799,7 +776,6 @@ function BookReaderView({
         }
         busy={state.state === 'loading'}
         locale={locale}
-        readingMode={pinNavigation ? 'pinned' : 'flow'}
         mobileToolsHidden={mobileToolsHidden}
       >
         {page?.kind === 'chapter' ? (
@@ -835,6 +811,16 @@ function BookReaderView({
                 />
               </AtlasDisclosureProvider>
             </article>
+            {!offline && (
+              <nav
+                data-slot="chapter-steps"
+                aria-label={m.book_reader_navigation({}, options)}
+                className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-2 gap-2 border-t pt-2 wrap-anywhere [&>:only-child]:col-span-full"
+              >
+                {step(page.previous, false)}
+                {step(page.next, true)}
+              </nav>
+            )}
             {!offline && (renderDiscussion || renderChapterActions) ? (
               <div
                 data-book-reader-tools
@@ -868,45 +854,16 @@ function BookReaderView({
                 </ProgressRegion>
               </NativeDisclosure>
             ) : null}
-            {!offline ? (
-              <nav
-                data-book-reader-tools={pinNavigation || undefined}
-                data-slot="chapter-footer"
-                aria-label={m.book_reader_navigation({}, options)}
-                className={`${pinNavigation ? 'sticky bottom-0 z-10' : ''} mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)] items-stretch gap-1 bg-background pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
-              >
-                {progress}
-                {pinNavigation && (page.previous.state === 'unavailable' || page.next.state === 'unavailable') ? (
-                  <p className="col-span-full text-center text-xs leading-relaxed text-muted-foreground">
-                    {m.book_reader_navigation_unavailable({}, options)}
-                  </p>
-                ) : null}
-                {step(page.previous, false)}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(readingControl, 'min-w-0 self-center px-2')}
-                  onClick={(event) =>
-                    act((focus) => reader.openContents(undefined, 'exact', focus), event.detail === 0)
-                  }
-                >
-                  <List aria-hidden="true" className="size-4 shrink-0" />
-                  {labels.contents}
-                </Button>
-                {step(page.next, true)}
-              </nav>
-            ) : (
-              <div
-                data-book-reader-tools={pinNavigation || undefined}
-                data-slot="chapter-footer"
-                className={cn(
-                  'mx-auto w-full max-w-3xl bg-background pb-[env(safe-area-inset-bottom)]',
-                  pinNavigation && 'sticky bottom-0 z-10',
-                )}
-              >
+            <div
+              data-book-reader-tools
+              data-slot="chapter-footer"
+              className="sticky bottom-0 z-10 mt-auto w-full min-w-0 bg-background pb-[env(safe-area-inset-bottom)]"
+            >
+              <div className="mx-auto flex min-h-11 w-full min-w-0 max-w-3xl items-center gap-3 border-t border-border/60">
+                {contentsLink}
                 {progress}
               </div>
-            )}
+            </div>
           </>
         ) : page?.kind === 'contents' ? (
           <>
@@ -1004,7 +961,8 @@ export type BookDestination = (
   extra?: {
     selected?: boolean;
     row?: string;
-    appearance?: 'control' | 'breadcrumb' | 'row' | 'step' | 'tool';
+    appearance?: 'control' | 'breadcrumb' | 'row' | 'step' | 'contents';
+    forward?: boolean;
     movement?: BookContentsMovement;
   },
 ) => ReactNode;
@@ -1062,9 +1020,11 @@ function ChapterTrail({
   label,
   rootLink,
   destination,
+  fullPath,
 }: {
   page: BookPage;
   label: string;
+  fullPath: string;
   rootLink: ReactNode;
   destination: BookDestination;
 }) {
@@ -1087,10 +1047,10 @@ function ChapterTrail({
             <details>
               <NativeDisclosureSummary
                 className="ui-control-sm flex min-w-8 w-fit items-center justify-center text-muted-foreground hover:bg-muted"
-                title={label}
+                title={fullPath}
               >
                 <Ellipsis aria-hidden="true" className="size-4" />
-                <span className="sr-only">{label}</span>
+                <span className="sr-only">{fullPath}</span>
               </NativeDisclosureSummary>
               <ol className="ms-2 grid min-w-0 grid-cols-1 border-s ps-2">{trail(ancestors.slice(0, -1))}</ol>
             </details>
