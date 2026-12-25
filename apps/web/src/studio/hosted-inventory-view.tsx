@@ -91,6 +91,18 @@ function BookRow({
         : null,
     [book, page, visit, section, historyNative],
   );
+  const titleLink = {
+    'aria-describedby': anchor + '-status',
+    id: anchor,
+    className: 'flex min-w-0 scroll-mt-24 items-center gap-1 outline-none after:absolute after:inset-0',
+    href: editorHref,
+    children: (
+      <>
+        <bdi className="font-semibold group-hover:underline">{label}</bdi>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </>
+    ),
+  };
   const opening = hostedOpeningVisibility(book);
   const visibility =
     opening === 'draft'
@@ -104,17 +116,11 @@ function BookRow({
         <div className="group relative flex min-w-0 flex-1 basis-48 items-center gap-3 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
           <BookOpen className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="grid min-w-0 flex-1 gap-1">
-            <a
-              aria-describedby={anchor + '-status'}
-              ref={title}
-              id={anchor}
-              onClick={preserveReturn}
-              className="flex min-w-0 scroll-mt-24 items-center gap-1 outline-none after:absolute after:inset-0"
-              href={editorHref}
-            >
-              <bdi className="font-semibold group-hover:underline">{label}</bdi>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </a>
+            {section === 'overview' && book.threadId === null ? (
+              <ShellPathLink {...titleLink} path="/studio" search={hostedOwnerBookSearch(book, page.viewer)} />
+            ) : (
+              <a {...titleLink} ref={title} onClick={preserveReturn} />
+            )}
             <span id={anchor + '-status'} className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               {section === 'history' ? (
                 <>
@@ -130,7 +136,10 @@ function BookRow({
                   </span>
                 </>
               ) : (
-                <span>{visibility}</span>
+                <span>
+                  {book.threadId === null && opening === 'published' ? manuscriptCopy[locale].opening + ' · ' : ''}
+                  {visibility}
+                </span>
               )}
             </span>
           </span>

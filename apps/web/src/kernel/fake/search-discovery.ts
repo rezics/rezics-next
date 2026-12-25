@@ -1,10 +1,13 @@
+import profile from '../recorded/agent-page-reader.json';
+import { exampleSearchLink } from './search-link';
 import { reviewBooks, reviewCover } from '../fixtures/collection-showcase';
 import { parseLegacySearchPage, type DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
 import { chosenLabels, isRecord } from './languages';
 
-const sameId = '00000000-0000-4000-8000-000000000811';
+const mira = profile.reads.r1.body.accounts[0]!;
+const sameId = mira.id;
 const handlelessId = '00000000-0000-4000-8000-000000000812';
 const bookId = '00000000-0000-4000-8000-000000000813';
 
@@ -34,15 +37,15 @@ export const discoveryExample: DiscoveryPage = {
         value: {
           id: sameId,
           accountKind: 'actor',
-          handle: 'mira',
-          displayName: 'Mira',
+          handle: mira.handle,
+          displayName: mira.displayName,
           automated: false,
           operatorId: null,
-          avatar: reviewCover(reviewBooks[1]!),
+          avatar: mira.avatar,
           context: {
             biography: {
               state: 'available',
-              text: 'I draw maps of vanished neighbourhoods and collect novels about the sea.',
+              text: mira.bio,
               truncated: false,
             },
             followTarget: { state: 'unavailable' },
@@ -277,6 +280,7 @@ export const routes: FakeRoute[] = [
         .json()
         .catch(() => undefined);
       if (!isRecord(body) || body.representation !== 'discovery-v1') return;
+      if (body.prepareShare) return exampleSearchLink(body);
       if (isRecord(body.kindPage) && body.kindPage.cursor === 'opaque-kind-page+/=')
         return {
           status: 200,

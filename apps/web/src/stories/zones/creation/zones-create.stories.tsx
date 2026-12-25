@@ -1,8 +1,4 @@
 import { useState } from 'react';
-import { CreateZone } from '../../../features/zones/manage/create';
-import { zonesNavigation } from '../../../features/zones/manage/navigation';
-import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
 import { BOOK_CANDIDATE_ZONE_IDS } from '../../../zones/candidates/book';
 import { RoutedSettings } from '../settings/routed-settings';
 import type { RoutedZoneFixture } from '../settings/routed-fixture';
@@ -46,8 +42,7 @@ const meta = {
     },
     docs: {
       description: {
-        component:
-          'Explicit inert starter creation through a synthetic native API. Review at 390 and 1280 in every locale and theme; no visual or native completion claim.',
+        component: 'Choose a starter and open the new private site in its editor. This visit uses local example data.',
       },
     },
   },
@@ -55,14 +50,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const ChooseStarter: Story = {
+  render: () => <StartSite id={fixtureZoneId} />,
+};
+
+export const CreationNavigation: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const main = within(await canvas.findByRole('main'));
     const directoryHref = `/${getLocale()}/my/zones`;
     const createHref = `${directoryHref}/new`;
     await expect(await main.findByRole('heading', { level: 1, name: m.zones_owner_create() })).toBeVisible();
-    const starter = main.getByRole('combobox', { name: m.zones_create_starter() });
-    await expect(starter).toHaveAccessibleDescription(m.zones_create_starter_help());
+    const starter = main.getByRole('button', { name: bookStarterLabel() });
     const back = main.getByRole('link', { name: m.zones_owner_title() });
     await expect(back).toHaveAttribute('href', directoryHref);
     await expect(back).not.toHaveAttribute('aria-current');
@@ -99,8 +98,7 @@ export const ChooseStarter: Story = {
     await expect(directory).not.toHaveAttribute('aria-current');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(account).toHaveFocus());
-    await expect(starter).toHaveTextContent(m.zones_create_choose());
-    await expect(main.getByText(m.rwzonestart_guide())).toBeVisible();
+    await expect(starter).toBeVisible();
     await expect(main.queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
     await expect(main.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
   },
@@ -111,10 +109,7 @@ export const SignedOut: Story = {
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
     const choice = starterChoices.find(({ id }) => id === 'simple')!;
-    await selectSharedOption(
-      await main.findByRole('combobox', { name: m.zones_create_starter() }),
-      pickText(choice.labels, getLocale()).text,
-    );
+    await userEvent.click(await main.findByRole('button', { name: pickText(choice.labels, getLocale()).text }));
     await expect(await main.findByRole('link', { name: m.zones_create_submit() })).toHaveAttribute(
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/my/zones/new?starter=simple`)}`,
@@ -129,7 +124,7 @@ const createdName = 'Night Train · Reader editions';
 
 async function submit(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await selectSharedOption(await canvas.findByRole('combobox', { name: m.zones_create_starter() }), bookStarterLabel());
+  await userEvent.click(await canvas.findByRole('button', { name: bookStarterLabel() }));
   await userEvent.type(canvas.getByRole('textbox', { name: m.zone_name_primary() }), createdName);
   await userEvent.click(canvas.getByRole('button', { name: m.zones_create_submit() }));
   return canvas;
@@ -165,9 +160,9 @@ export const CreatedReturn: Story = {
 export const Validation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const starter = await canvas.findByRole('combobox', { name: m.zones_create_starter() });
+    const starter = await canvas.findByRole('button', { name: bookStarterLabel() });
     await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
-    await selectSharedOption(starter, bookStarterLabel());
+    await userEvent.click(starter);
     const name = canvas.getByRole('textbox', { name: m.zone_name_primary() });
     const create = canvas.getByRole('button', { name: m.zones_create_submit() });
     await expect(create).toBeDisabled();
@@ -186,10 +181,7 @@ export const Validation: Story = {
 export const Names: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await selectSharedOption(
-      await canvas.findByRole('combobox', { name: m.zones_create_starter() }),
-      bookStarterLabel(),
-    );
+    await userEvent.click(await canvas.findByRole('button', { name: bookStarterLabel() }));
     const name = canvas.getByRole('textbox', { name: m.zone_name_primary() });
     await expect(name).toHaveValue('');
     await expect(canvas.getByRole('heading', { name: m.rw_curation_starter_pages() })).toBeVisible();
@@ -201,7 +193,7 @@ export const Names: Story = {
     await expect(canvas.queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
     const game = starterChoices.find((choice) => choice.id === 'game')!;
-    await selectSharedOption(starter, pickText(game.labels, getLocale()).text);
+    await userEvent.click(canvas.getByRole('button', { name: pickText(game.labels, getLocale()).text }));
     await expect(canvas.getByText('/add-ons').closest('li')).toHaveTextContent(m.zones_create_addons());
     await expect(canvas.queryByText('/editions')).toBeNull();
     await expect(name).toBeVisible();
@@ -280,31 +272,27 @@ function StartSite({ id }: { id: string }) {
   const [fixture, setFixture] = useState<RoutedZoneFixture>();
   if (fixture) return <RoutedSettings fixture={fixture} />;
   return (
-    <PatternStory path="/my/zones/new" visitor="Signed In">
-      <AppShell navigation={zonesNavigation}>
-        <CreateZone
-          locale={locale}
-          session="signed-in"
-          onCreate={native.create}
-          onNavigate={(href) => {
-            const site = native.initial().page.zones[0]!;
-            const { labels, primaryLanguage, navigation, revision, visibility } = site;
-            if (href !== `/${locale}/my/zones/${site.id}/edit`) throw new Error('Expected the created site’s settings');
-            const { configuration, mounts } = native.calls.at(-1)!.body as ZoneConfigureInput;
-            const zone = {
-              id: site.id,
-              labels,
-              primaryLanguage: primaryLanguage ?? null,
-              navigation,
-              revision,
-              visibility,
-              appearance: {},
-            };
-            setFixture({ id, scope: configuration.scope, created: { configuration, mounts, zone } });
-          }}
-        />
-      </AppShell>
-    </PatternStory>
+    <ZoneOwnerStory
+      path="/my/zones/new"
+      scenario="empty"
+      native={native}
+      onNavigate={(href) => {
+        const site = native.initial().page.zones[0]!;
+        const { labels, primaryLanguage, navigation, revision, visibility } = site;
+        if (href !== `/${locale}/my/zones/${site.id}/edit`) throw new Error('Expected the created site’s settings');
+        const { configuration, mounts } = native.calls.at(-1)!.body as ZoneConfigureInput;
+        const zone = {
+          id: site.id,
+          labels,
+          primaryLanguage: primaryLanguage ?? null,
+          navigation,
+          revision,
+          visibility,
+          appearance: {},
+        };
+        setFixture({ id, scope: configuration.scope, created: { configuration, mounts, zone } });
+      }}
+    />
   );
 }
 
@@ -313,9 +301,8 @@ export const FirstSite: Story = {
   render: () => <StartSite id={fixtureZoneId} />,
   play: async ({ canvasElement }) => {
     const choice = starterChoices.find(({ id }) => id === 'simple')!;
-    await selectSharedOption(
-      await within(canvasElement).findByRole('combobox', { name: m.zones_create_starter() }),
-      pickText(choice.labels, getLocale()).text,
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', { name: pickText(choice.labels, getLocale()).text }),
     );
   },
 };
@@ -333,9 +320,6 @@ export const ReadingRoom: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await selectSharedOption(
-      await canvas.findByRole('combobox', { name: m.zones_create_starter() }),
-      bookStarterLabel(),
-    );
+    await userEvent.click(await canvas.findByRole('button', { name: bookStarterLabel() }));
   },
 };

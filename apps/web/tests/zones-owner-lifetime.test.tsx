@@ -257,8 +257,6 @@ const { readOwnedZones, changeOwnedZone, createOwnedZone } = await import('../sr
 const { fixtureZone, fixtureZoneId, zonesFixture } = await import('../src/features/zones/manage/fixtures');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const { chooseSelect } = await import('./support/select');
-const { pickText } = await import('@rezics/composition');
-const { starterChoices } = await import('../src/features/zones/manage/starters');
 const { m } = await import('../src/paraglide/messages.js');
 
 const csrfA = 'AAAAAAAAAAAAAAAAAAAAAA';
@@ -473,14 +471,10 @@ function confirmTrash() {
   confirm.click();
 }
 function starterControl(host: HTMLElement) {
-  const label = [...host.querySelectorAll('label')].find(
-    (node) => node.textContent?.trim() === m.zones_create_starter({}, { locale: 'en' }),
-  );
-  return label?.control ?? null;
+  return host.querySelector<HTMLButtonElement>('button[value="book"]');
 }
 async function chooseBooks(host: HTMLElement) {
-  const book = starterChoices.find((choice) => choice.id === 'book')!;
-  await chooseSelect(starterControl(host), pickText(book.labels, 'en').text);
+  await settle(() => starterControl(host)!.click());
 }
 function setName(host: HTMLElement, value: string) {
   const field = host.querySelector<HTMLInputElement>('#zone-label-en');

@@ -1,3 +1,4 @@
+import { exampleSearchLink } from './search-link';
 import {
   PAGE_GLOBAL_CONTEXT,
   definedViews,
@@ -351,6 +352,7 @@ function rating(entry: ReviewItem) {
 type SearchInput = {
   collectionDirectory?: { presentationKind?: string; curator?: string; subject?: string; order: 'recent' | 'popular' };
   representation?: string;
+  prepareShare?: boolean;
   text?: string;
   filter?: DiscoveryFilterDocument;
   sort?: string;
@@ -571,6 +573,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       return directoryAnswer(input);
   }
   if (!activeBookList) return;
+  if (input.prepareShare) return exampleSearchLink(input);
   const exactType = input.filter && 'type' in input.filter ? input.filter.type.in[0] : undefined;
   if (
     !discovery &&
@@ -607,6 +610,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   });
   if (!discovery) return { status: 200, subjects: selected.map(subject), next, as_of: reviewDate };
   const page: DiscoveryPage = {
+    applicability: { type: 'all', statement: 'all' },
     hits: selected.map((entry) => ({
       key: { owner: 'semantic', kind: entry.type, route: 0, id: entry.id },
       matchEvidence: { state: 'unavailable' },

@@ -7,15 +7,24 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
-  max-inline-size: 42rem;
+  max-inline-size: 64rem;
 }
 
 .studio-book-release-entries > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  border-block-start: 1px solid var(--border);
+  padding-block: 0.375rem 0.75rem;
   align-items: center;
   gap: 0.5rem;
+}
+
+.studio-book-release-entries > li > button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  block-size: auto;
+  min-block-size: 2.75rem;
 }
 
 .studio-book-release-choice > label {
@@ -24,6 +33,10 @@
   align-items: center;
   gap: 0.75rem;
   overflow-wrap: anywhere;
+}
+
+.studio-book-release-selection > div > .studio-book-release-choice {
+  inline-size: auto;
 }
 
 .studio-book-release-choice > label > [data-slot='checkbox'] {

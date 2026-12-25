@@ -315,7 +315,7 @@ export async function openHostedStudio(
       if (!current() || requestSignal.aborted) return ended();
       const review = reviewFor(structure, request.target, publicationId);
       return review
-        ? { ok: true, value: review }
+        ? { ok: true, value: { ...review, currentRelease: currentPublication } }
         : hostedFailure('invalid', 'Select saved chapter versions from the current book structure.');
     },
     async reviewWithdrawal(request, requestSignal) {

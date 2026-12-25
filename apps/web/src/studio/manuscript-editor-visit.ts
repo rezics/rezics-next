@@ -36,6 +36,7 @@ export function manuscriptReaderCurrent({ viewer, source, csrfToken }: Manuscrip
 }
 
 export type ManuscriptPlacement = {
+  chapterNumber?: number | undefined;
   occurrenceId: string;
   title: string;
   target: HostedDocumentTarget;

@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PostImageGallery } from '../../../threads/post-image-gallery';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { conversationDiscussion, discussionReaderId } from '../../../kernel/fake/board-conversation';
+import { prepareFavoriteChoices } from '../../../kernel/fake/favorite-defaults';
 import { PageStory, pagePaths, pageReady } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
 
@@ -51,7 +53,43 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(await canvas.findByRole('heading', { name: review, level: 1 })).toBeVisible();
 };
 
-export const MixedCards: Story = {};
+function prepareDiscussionSaves() {
+  const release = prepareStoryServerRequests();
+  const reset = prepareFavoriteChoices(conversationDiscussion.id);
+  return () => {
+    reset();
+    release();
+  };
+}
+
+export const MixedCards: Story = {
+  parameters: {
+    admitted: [
+      'selling',
+      'purchases',
+      'agent_verification',
+      'library_entry.restore',
+      'reading_progress',
+      'content_favorite.list',
+      'content_favorite.states',
+      'content_favorite.save',
+      'content_favorite.update',
+      'content_favorite.remove',
+      'collections',
+      'personal_library',
+    ],
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths.home}
+      accountId={discussionReaderId}
+      credentialMode="session"
+      homeFeedFixture="cards"
+      prepareFixture={prepareDiscussionSaves}
+    />
+  ),
+};
 
 export const ReadingJourney: Story = { tags: ['interaction'], play: journey };
 

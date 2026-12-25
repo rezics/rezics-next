@@ -90,12 +90,15 @@ let mode: CollectionStoryMode = 'many';
 let finishPendingCreate: (() => void) | undefined;
 const clone = <T>(value: T): T => structuredClone(value);
 const members = clone(collectionStoryMembers);
-const importedCover: NonNullable<CollectionPresentationData['cover']> = {
-  ...subject.summary.cover,
-  variants: subject.summary.cover.variants.flatMap((variant) =>
-    variant.format === 'avif' || variant.format === 'webp' ? [{ format: variant.format, width: variant.width }] : [],
-  ),
-};
+function memberCover(cover: typeof subject.summary.cover): NonNullable<CollectionPresentationData['cover']> {
+  return {
+    ...cover,
+    variants: cover.variants.flatMap((variant) =>
+      variant.format === 'avif' || variant.format === 'webp' ? [{ format: variant.format, width: variant.width }] : [],
+    ),
+  };
+}
+const importedCover = memberCover(subject.summary.cover);
 const baseCollection: Omit<typeof collection.collection, keyof CollectionPresentationData> &
   CollectionPresentationData & { membershipKind: 'curated' } = {
   ...clone(collection.collection),
@@ -182,8 +185,6 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
     editedCollection.title = readingTitle;
     editedCollection.description = readingDescription;
     editedCollection.presentationKind = 'schema:Book';
-    editedCollection.cover = clone(importedCover);
-    editedCollection.coverSource = 'member';
   }
   if (next === 'presentation') {
     editedCollection.description = 'Books I reread every few years, in the order I would hand them to a friend.';
@@ -217,6 +218,13 @@ function curatorId() {
 function collectionResponse(request?: Request) {
   const value = clone(editedCollection);
   value.curatorAccountId = curatorId();
+  if (mode === 'distance' && !value.coverMediaId) {
+    const first = editedMembers.find((member) => member.subject.cover)?.subject.cover;
+    if (first) {
+      value.cover = memberCover(first);
+      value.coverSource = 'member';
+    }
+  }
   if (mode === 'public-reader' || mode === 'existing-follow') {
     value.visibility = 'public';
     value.curatorAccountId = '01a17a3a-20f5-72aa-9f14-f4cc56678199';
@@ -618,6 +626,10 @@ async function writeStory(request: Request) {
     response = { status: 201, member: clone(row) };
   } else if (!match) {
     if (body.revision !== editedCollection.revision) return { status: 409, code: 'conflict' };
+    const selectedCover = editedMembers.find((member) => member.subject.cover?.media === body.coverMediaId)?.subject
+      .cover;
+    if (body.coverMediaId != null && !selectedCover && body.coverMediaId !== editedCollection.coverMediaId)
+      return { status: 400, code: 'invalid_request' };
     if (mode === 'settings' && new URL(request.url).searchParams.get('ownerManagement') === 'true') {
       if (!settingsCollection()?.allowedVisibilityActions.includes(String(body.visibility)))
         return { status: 400, code: 'invalid_request' };
@@ -630,10 +642,13 @@ async function writeStory(request: Request) {
       editedCollection.visibility = body.visibility;
     if (body.presentationKind === null || typeof body.presentationKind === 'string')
       editedCollection.presentationKind = body.presentationKind;
-    if (body.coverMediaId === null || body.coverMediaId === subject.summary.cover.media) {
-      editedCollection.coverMediaId = body.coverMediaId;
-      if (body.coverMediaId) editedCollection.cover = clone(importedCover);
-      else delete editedCollection.cover;
+    if (body.coverMediaId === null) {
+      editedCollection.coverMediaId = null;
+      delete editedCollection.cover;
+    } else if (selectedCover) {
+      editedCollection.coverMediaId = selectedCover.media;
+      editedCollection.cover = memberCover(selectedCover);
+      editedCollection.coverSource = 'owner';
     }
     editedCollection.revision += 1;
     response = collectionResponse(request);

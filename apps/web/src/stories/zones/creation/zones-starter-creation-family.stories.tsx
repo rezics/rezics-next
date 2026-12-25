@@ -138,7 +138,7 @@ type Story = StoryObj<typeof meta>;
 async function prepare(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const locale = getLocale();
-  await selectSharedOption(await canvas.findByLabelText(m.zones_create_starter()), starterLabel('book', locale));
+  await userEvent.click(await canvas.findByRole('button', { name: starterLabel('book', locale) }));
   await expect(canvas.getByLabelText(m.zone_name_primary())).toHaveValue('');
   await selectSharedOption(canvas.getByLabelText(m.zone_name_language()), languageLabel('ja', locale));
   await userEvent.type(
@@ -157,14 +157,10 @@ async function save(canvasElement: HTMLElement) {
 export const Starter: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const books = await canvas.findByRole('button', { name: starterLabel('book', getLocale()) });
+    books.focus();
+    await userEvent.keyboard('{Enter}');
     const select = await canvas.findByLabelText(m.zones_create_starter());
-    await expect(select).toHaveAttribute('role', 'combobox');
-    await expect(select).toHaveAccessibleDescription(m.zones_create_starter_help());
-    await expect(canvas.getByText(m.zones_create_visibility())).toBeVisible();
-    select.focus();
-    await expect(select).toHaveFocus();
-    await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
-    await selectSharedOption(select, starterLabel('book', getLocale()));
     await waitFor(() => expect(select).toHaveFocus());
     await userEvent.tab();
     await expect(canvas.getByLabelText(m.zone_name_language())).toHaveFocus();
@@ -177,35 +173,17 @@ export const Starter: Story = {
 export const IndependentVisits: Story = {
   args: { independent: true },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findAllByRole('combobox', { name: m.zones_create_starter() });
+    await within(canvasElement).findAllByRole('heading', { name: m.zones_create_choose() });
     const firstHost = canvasElement.querySelector<HTMLElement>('[data-visit="first"]')!;
     const secondHost = canvasElement.querySelector<HTMLElement>('[data-visit="second"]')!;
     const first = within(firstHost);
     const second = within(secondHost);
-    const a = await first.findByLabelText(m.zones_create_starter());
-    const b = await second.findByLabelText(m.zones_create_starter());
-    await expect(a.id).not.toBe(b.id);
-    await expect(a.getAttribute('aria-describedby')).not.toBe(b.getAttribute('aria-describedby'));
-    for (const [host, select] of [
-      [firstHost, a],
-      [secondHost, b],
-    ] as const) {
-      const label = [...host.querySelectorAll('label')].find((node) => node.htmlFor === select.id)!;
-      await expect(label.control).toBe(select);
-      await expect(host.contains(document.getElementById(select.getAttribute('aria-describedby')!))).toBe(true);
-      await expect(select).toHaveAccessibleDescription(m.zones_create_starter_help());
-    }
-    await expect(second.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
-    b.focus();
-    await userEvent.keyboard('{ArrowDown}');
-    await within(canvasElement.ownerDocument.body).findByRole('listbox');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(b).toHaveFocus());
-    await expect(a).toHaveAttribute('aria-invalid', 'false');
-    await selectSharedOption(a, starterLabel('book', getLocale()));
+    await userEvent.click(first.getByRole('button', { name: starterLabel('book', getLocale()) }));
     await userEvent.type(first.getByRole('textbox'), '私の本棚');
-    await selectSharedOption(b, starterLabel('game', getLocale()));
+    await expect(second.queryByRole('textbox')).toBeNull();
+    await userEvent.click(second.getByRole('button', { name: starterLabel('game', getLocale()) }));
     await userEvent.type(second.getByRole('textbox'), '独立したゲームの記録');
+    const a = first.getByLabelText(m.zones_create_starter());
     await selectSharedOption(a, starterLabel('manga', getLocale()));
     await expect(first.getByRole('textbox')).toHaveValue('私の本棚');
     await expect(second.getByRole('textbox')).toHaveValue('独立したゲームの記録');
@@ -239,7 +217,7 @@ export const LongLocalizedHelp: Story = {
     const longest = [...starterChoices].sort(
       (a, b) => pickText(b.labels, 'de').text.length - pickText(a.labels, 'de').text.length,
     )[0]!;
-    await selectSharedOption(canvas.getByLabelText(m.zones_create_starter()), pickText(longest.labels, 'de').text);
+    await userEvent.click(canvas.getByRole('button', { name: pickText(longest.labels, 'de').text }));
     await expect(canvas.getByLabelText(m.zones_create_starter())).toHaveAccessibleDescription(
       m.zones_create_starter_help(),
     );
@@ -250,13 +228,11 @@ export const RtlAuthoredNames: Story = { ...AuthoredNaming, args: { rtl: true } 
 export const RequiredSelection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const starter = await canvas.findByLabelText(m.zones_create_starter());
-    await expect(starter).toHaveAttribute('aria-required', 'true');
-    await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
-    await selectSharedOption(starter, starterLabel('book', getLocale()));
+    const label = starterLabel('book', getLocale());
+    await userEvent.click(await canvas.findByRole('button', { name: label }));
     await expect(canvas.getByRole('button', { name: m.zones_create_submit() })).toBeDisabled();
-    await selectSharedOption(starter, m.zones_create_choose());
-    await expect(canvas.getByText(m.rwzonestart_guide())).toBeVisible();
+    await selectSharedOption(canvas.getByLabelText(m.zones_create_starter()), m.zones_create_choose());
+    await expect(canvas.getByRole('button', { name: label })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
   },
 };

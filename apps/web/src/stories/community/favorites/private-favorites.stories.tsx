@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SaveDialog, SavedPagesContext } from '../../../favorites/save-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState } from 'react';
-import type { FavoriteEntry, FavoriteSort } from '@rezics/client';
+import type { FavoriteEntry, FavoriteSort } from '../../../favorites/contract';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
 import { PageStory, PatternStory, type PageStoryContext } from '../../page';
@@ -26,7 +26,27 @@ const entries: FavoriteEntry[] = [
     note: 'Return to the translation discussion.',
     createdAt: '2026-11-18T01:00:00.000Z',
     updatedAt: '2026-11-18T01:00:00.000Z',
-    target: { threadId: 'discussion-1', postId: 'post-2', title: 'Reading Field Notes' },
+    target: {
+      threadId: 'discussion-1',
+      postId: 'post-2',
+      title: 'Reading Field Notes',
+      post: { authorId: 'mira', createdAt: '2026-11-11T13:11:00Z', isReply: true },
+      author: { id: 'mira', displayName: 'Mira Okabe', handle: 'mira', avatar: null },
+    },
+  },
+  {
+    id: 'favorite-reply',
+    audience: 'public',
+    note: null,
+    createdAt: '2026-11-18T01:00:00.000Z',
+    updatedAt: '2026-11-18T01:00:00.000Z',
+    target: {
+      threadId: 'discussion-1',
+      postId: 'post-3',
+      title: 'Reading Field Notes',
+      post: { authorId: 'jonas', createdAt: '2026-11-11T14:24:00Z', isReply: true },
+      author: { id: 'jonas', displayName: 'Jonas Lind', handle: 'jonas', avatar: null },
+    },
   },
   {
     id: 'favorite-hidden',
@@ -253,7 +273,7 @@ export const ManagePrivateNote: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const discussion = await canvas.findByRole('link', { name: 'Reading Field Notes' });
-    const post = canvas.getByRole('link', { name: m.favorites_post_in({ title: 'Reading Field Notes' }) });
+    const post = canvas.getByRole('link', { name: /^Mira Okabe/ });
     await expect(discussion).toHaveAttribute('href', `/${getLocale()}/threads/discussion-1/reading-field-notes`);
     await expect(post).toHaveAttribute(
       'href',
@@ -262,7 +282,10 @@ export const ManagePrivateNote: Story = {
     const list = within(canvas.getByRole('list'));
     const search = canvas.getByRole('searchbox', { name: m.favorites_filter_note() });
     await userEvent.type(search, 'field');
-    await expect(list.getAllByRole('link')).toHaveLength(2);
+    await expect(list.getAllByRole('link')).toHaveLength(3);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'jonas');
+    await expect(list.getByRole('link')).toHaveAttribute('href', expect.stringContaining('?post=post-3#post-post-3'));
     await userEvent.clear(search);
     await userEvent.type(search, 'review');
     await expect(canvas.getByText('Review my notes next week.')).toBeVisible();
@@ -273,7 +296,7 @@ export const ManagePrivateNote: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.favorites_filter_clear() }));
     await expect(search).toHaveFocus();
     const rows = canvas.getAllByRole('listitem');
-    const unavailable = rows[2]!;
+    const unavailable = rows[3]!;
     const ownEntry = within(unavailable);
     await expect(ownEntry.getByText(m.favorites_content_unavailable())).toBeVisible();
     await expect(ownEntry.queryByRole('link')).toBeNull();
@@ -303,7 +326,10 @@ export const ManagePrivateNote: Story = {
     await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_move_first() }));
     await expect(canvas.getAllByRole('listitem')[0]).toBe(unavailable);
     await userEvent.selectOptions(canvas.getByLabelText(m.favorites_sort()), 'newest');
-    await expect(canvas.getAllByRole('listitem')[0]).toContainElement(post);
+    await expect(within(canvas.getAllByRole('listitem')[0]!).getByRole('link')).toHaveAttribute(
+      'href',
+      post.getAttribute('href'),
+    );
     await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_remove() }));
     await userEvent.click(ownEntry.getByRole('button', { name: m.rw_personal_undo() }));
     await expect(ownEntry.getByRole('button', { name: m.favorites_remove() })).toHaveFocus();

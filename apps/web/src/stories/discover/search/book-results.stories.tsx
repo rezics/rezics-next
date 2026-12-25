@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
+import { fantasyBookCondition } from '../../../kernel/fake/search-link';
+import { reviewGenres } from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { BookListVisit } from '../../book/book-list-visit';
@@ -31,8 +33,26 @@ export const CompleteBookList: Story = {
 };
 export const MemberCriteria: Story = {
   name: 'Save a book search',
-  render: () => <BookListVisit member key={getLocale()} path={bookSearchPath} />,
+  render: () => (
+    <BookListVisit
+      member
+      key={getLocale()}
+      scenario="large"
+      path={`${bookSearchPath}&f.schema%3Agenre=${reviewGenres[0].id}`}
+    />
+  ),
 };
+export const SharedBookSearch: Story = {
+  name: 'Reopen a book search link',
+  render: () => (
+    <BookListVisit
+      key={getLocale()}
+      scenario="large"
+      path={`/search?${new URLSearchParams({ condition: JSON.stringify(fantasyBookCondition), language: getLocale() })}`}
+    />
+  ),
+};
+
 export const Empty: Story = {
   render: () => <BookListVisit key={getLocale()} path="/search?q=unwritten&type=schema%3ABook" scenario="empty" />,
   play: async ({ canvasElement }) => {

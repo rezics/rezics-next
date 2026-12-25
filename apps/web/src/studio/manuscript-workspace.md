@@ -56,7 +56,7 @@ the current outline. The bounded outline editor also offers direct editing from 
 
 The editor shows the destination Book and the original placement title while you edit and review the latest working version. It identifies the version
 pinned to that occurrence. **Version history** reads an exact saved version without
-replacing the working copy. Saving an edit leaves every pin in place. **Review new pin** and **Pin this version**
+replacing the working copy. Saving an edit leaves every pin in place. **Review outline change** and **Use this version in the outline**
 update just the selected occurrence after a fresh document check against the reviewed version and a conditional
 write against the observed outline revision. The confirmation shows the reviewed table of contents title,
 which can differ from the document title and the previous placement title. The return to the outline reads the current owner and outline page.
@@ -125,16 +125,28 @@ while retaining the draft and releases. Each confirmed visibility decision advan
 Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
 
-In **Prepare and publish**, use **Inspect version** beside a chapter to read its pinned words before
-selecting it. Inspection leaves the checkboxes unchanged. Choose **Review publication** and check
-the included versions again, especially when two chapters share a title. **Pinned version** shows
-the exact revision and digest. Cancel to change the selection.
+Open the Book by title. For a Book with a release, **Prepare and publish** opens with the working
+table of contents. Its numbered chapters refer to placements, even when two titles match. Choose
+**Inspect version** to read the saved version used here. When an original chapter differs from the
+current release, **Compare versions** shows both texts at that placement. The latest private draft
+may differ from both. **Pinned version** shows the exact revision and digest. Inspection leaves
+the checkboxes unchanged.
+
+Select every chapter to include and choose **Review publication**. Studio checks the current release
+again. Review numbers follow the proposed reading order. When they differ, the table of contents
+number identifies the source placement. Removing a currently released placement from the next release
+requires confirmation. Cancel to change the selection.
 
 For an original chapter, **Edit latest draft** opens the working document for the inspected placement.
-The working text can be newer. Leaving clears the selection. Save the correction, review the new pin
-for this placement and return to the Book to prepare a new review.
+The working text can be newer. Leaving clears the selection. Save the correction, choose **Review outline change**,
+then **Use this version in the outline**. Open the Book to review the corrected placement before publishing.
 **Publish reviewed chapters** releases the reviewed versions. A release containing Posts requires
 a separate acknowledgement and leaves their visibility unchanged.
+
+If publication or withdrawal is interrupted, keep the review open and retry the same operation to
+recover its receipt. The original request remains bound to the reviewed selection. Once confirmed,
+the result offers reader links for the admitted release and exact chapters when available.
+**Next release** returns to selection. A confirmed withdrawal clears any previous selection.
 
 If you leave after preparing a release, reopen the same Book on this device. **Resume preparation**
 checks the saved stage again under your current account. You can also reopen the private preparation

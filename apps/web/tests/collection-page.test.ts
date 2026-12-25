@@ -81,7 +81,11 @@ test('the editor offers mixed separately from automatic cover selection and reta
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
       for (const [kind, label, help] of [
-        [null, m.library_collection_mixed_label(), m.collection_choice_automatic_type_help()],
+        [
+          null,
+          `${m.library_collection_auto()} · ${m.library_collection_mixed_label()}`,
+          m.collection_choice_automatic_type_help(),
+        ],
         ['example:Retired', m.collection_choice_type_unavailable(), m.collection_choice_retained_type_help()],
         ['schema:Book', 'Book', m.collection_choice_explicit_type_help()],
       ] as const) {

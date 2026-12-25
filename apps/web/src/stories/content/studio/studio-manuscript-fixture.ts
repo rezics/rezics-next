@@ -54,6 +54,8 @@ const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptR
   sha256,
 });
 
+// The proposed release uses the outline version even with a newer private save.
+export const correctionAddress = { bodyDocument: id(73), bodyRevision: id(105), occurrence: id(74) };
 export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
 type Scenario =
   | 'returning-author'
@@ -64,12 +66,14 @@ type Scenario =
   | 'saved'
   | 'endings'
   | 'release'
+  | 'correction'
   | 'published'
   | 'changed-outline';
 
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
+  const correction = scenario === 'correction';
   let headRevisionId = id(72);
   let concurrentEdit = scenario === 'conflict';
   let interruptedPreview = scenario === 'conflict';
@@ -108,14 +112,14 @@ async function manuscriptResponses(scenario: Scenario) {
       await save(
         documentId,
         { title, body: fromPlainText(text, 'blocks'), licence: 'LicenseRef-rezics-terms', subjectIds: [] },
-        (scenario === 'published' || scenario === 'release' || scenario === 'endings') && documentId === catalogueId
+        (scenario === 'published' || scenario === 'release' || correction || scenario === 'endings') && documentId === catalogueId
           ? 'published'
           : 'draft',
       );
     }
   }
 
-  if (scenario === 'placed' || scenario === 'release' || scenario === 'endings') {
+  if (scenario === 'placed' || scenario === 'release' || correction || scenario === 'endings') {
     items.push({
       kind: 'chapter',
       availability: 'available',
@@ -201,6 +205,40 @@ async function manuscriptResponses(scenario: Scenario) {
     return Response.json({ catalogueId, revisionId: publicationId });
   }
   if (scenario === 'release') release([id(74)]);
+  if (correction) {
+    const write = (document: number, title: string, text: string) =>
+      save(id(document), {
+        title,
+        body: fromPlainText(text, 'blocks'),
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+      });
+    const title = 'The other bank';
+    await write(76, title, 'From the far bank, the lamps looked like a string of tiny moons.');
+    items.push({
+      kind: 'chapter',
+      availability: 'available',
+      occurrenceId: id(77),
+      parentId: null,
+      position: 1,
+      title,
+      target: target(versions.get(id(76))![0]!),
+    });
+    release([id(74), id(77)]);
+    await write(73, chapter.title, chapter.text + ' Both tickets were for the midnight boat.');
+    items[0] = {
+      kind: 'chapter',
+      availability: 'available',
+      occurrenceId: id(74),
+      parentId: null,
+      position: 0,
+      title: chapter.title,
+      target: target(versions.get(id(73))![0]!),
+    };
+    headRevisionId = id(++sequence);
+    await write(73, chapter.title, chapter.text + ' One ticket bore my name. The other was blank.');
+  }
+  let lostReceipt: { key: string; revisionId: string } | undefined;
 
   function page(views: ManuscriptView[], nextCursor: string | null = null) {
     return Response.json({
@@ -253,11 +291,14 @@ async function manuscriptResponses(scenario: Scenario) {
       return Response.json(pathname === catalogue ? revision : { ...revision, items, nextCursor: null });
     }
     if (
-      (scenario === 'release' || scenario === 'endings') &&
+      (scenario === 'release' || correction || scenario === 'endings') &&
       method === 'POST' &&
       pathname === `${catalogue}:publish`
     ) {
       const body = v.parse(hostedPublish, await request.json());
+      const key = headers.get('idempotency-key');
+      if (lostReceipt && key === lostReceipt.key)
+        return Response.json({ catalogueId, revisionId: lostReceipt.revisionId });
       if (
         first.visibility !== 'published' ||
         body.expectedRevisionId !== headRevisionId ||
@@ -265,7 +306,12 @@ async function manuscriptResponses(scenario: Scenario) {
         body.occurrenceIds.some((key) => !items.some((item) => item.occurrenceId === key))
       )
         return stale();
-      return release(body.occurrenceIds);
+      const result = release(body.occurrenceIds);
+      if (correction && key && !lostReceipt && publicationId) {
+        lostReceipt = { key, revisionId: publicationId };
+        return Response.json({}, { status: 503 });
+      }
+      return result;
     }
     if (method === 'POST' && pathname === `${catalogue}:updateDraftPoint`) {
       const { expectedRevisionId, occurrenceId, title, target } = v.parse(hostedDraftPointUpdate, await request.json());

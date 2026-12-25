@@ -76,7 +76,7 @@ export const CreateReadRenameRead: Story = {
     const withheld = { primaryLanguage: 'ja' as const, labels: { de: 'Mein Regal' } };
     await expect(pickZoneName(withheld, 'fr')).toEqual({ text: '' });
     await expect(pickZoneName(withheld, 'de')).toEqual({ text: 'Mein Regal', lang: 'de' });
-    await selectSharedOption(view.getByLabelText(m.zones_create_starter()), starterLabel('book'));
+    await userEvent.click(view.getByRole('button', { name: starterLabel('book') }));
     await expect(view.getByLabelText(m.zone_name_primary())).toHaveValue('');
     await selectSharedOption(
       view.getByLabelText(m.zone_name_language()),

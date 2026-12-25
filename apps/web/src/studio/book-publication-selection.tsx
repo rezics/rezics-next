@@ -1,13 +1,14 @@
 import { type ReactNode, useId, useMemo, useState, useRef, useLayoutEffect } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { HostedOwnedBook } from './hosted-contract';
-import { PublicationChapter } from './publication-chapter';
+import { bookReleaseCopy } from './book-release-copy';
+import { PublicationChapter, releaseChapters, canCompare, versionLabel } from './publication-chapter';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ExactVersionDetails } from './revisions';
-import { bookChapterSelection, bookTocIndex, type BookChapterSelection } from './book-toc';
+import { bookChapterSelection, chapterNumbers, bookTocIndex, type BookChapterSelection } from './book-toc';
 import type { StudioController, StudioState } from './controller';
 import './book-publication-selection.css';
 
@@ -43,6 +44,9 @@ export function BookPublicationSelection({
   if (!structure) return null;
   if (adapter.error) return <p role="alert">{m.studio_book_outline_unavailable({}, options)}</p>;
   const outline = adapter.outline!;
+  const positions = chapterNumbers(outline.rows);
+  const release = state.currentBookPublication;
+  const published = releaseChapters(release);
   const selections = bookChapterSelection(outline, state.selectedOccurrences);
   const disabled = Boolean(state.busy) || controller.hasUnresolvedCommand() || !controller.input.canPublish;
   return (
@@ -51,15 +55,18 @@ export function BookPublicationSelection({
       role="group"
       aria-label={m.studio_book_release_all({}, options)}
     >
-      <ReleaseChoice
-        label={m.studio_book_release_all({}, options)}
-        selection={selections.get(null)!}
-        disabled={disabled}
-        onChange={(checked) => controller.selectBookChapters(null, checked)}
-      />
-      <p className="studio-help">{m.studio_book_release_count(selections.get(null)!, options)}</p>
+      <div className="flex max-w-5xl flex-wrap items-center justify-between gap-x-3">
+        <ReleaseChoice
+          label={m.studio_book_release_all({}, options)}
+          selection={selections.get(null)!}
+          disabled={disabled}
+          onChange={(checked) => controller.selectBookChapters(null, checked)}
+        />
+        <p className="studio-help">{m.studio_book_release_count(selections.get(null)!, options)}</p>
+      </div>
       <ol className="studio-book-release-entries">
         {outline.rows.map(({ placement, depth }, index) => {
+          const previous = published.get(placement.occurrenceId);
           const expanded = inspection?.outline === structure && inspection.id === placement.occurrenceId;
           const target = placement.target;
           const selection = selections.get(placement.occurrenceId)!;
@@ -78,12 +85,15 @@ export function BookPublicationSelection({
                         <span className="sr-only">
                           {m.studio_book_release_chapter({ title: placement.title }, options)}
                         </span>
-                        <span aria-hidden="true">{placement.title}</span>
+                        <span className="font-semibold" aria-hidden="true">
+                          {positions.get(placement.occurrenceId)?.toLocaleString(locale)}. {placement.title}
+                        </span>
                       </>
                     ) : (
                       m.studio_book_release_part({ title: placement.title }, options)
                     )
                   }
+                  description={target.kind === 'chapter' ? rowId + '-position-' + index : undefined}
                   selection={selection}
                   disabled={disabled}
                   onChange={(checked) =>
@@ -92,6 +102,15 @@ export function BookPublicationSelection({
                       : controller.selectBookChapters(placement.occurrenceId, checked)
                   }
                 />
+                {target.kind === 'chapter' ? (
+                  <p id={rowId + '-position-' + index} className="studio-help ps-7">
+                    <span className="sr-only">
+                      {m.studio_book_outline_heading({}, options)} ·{' '}
+                      {positions.get(placement.occurrenceId)?.toLocaleString(locale)}.{' '}
+                    </span>
+                    {release?.state === 'published' ? versionLabel(previous, target.document) : null}
+                  </p>
+                ) : null}
               </div>
               {target.kind === 'chapter' && owner ? (
                 <>
@@ -106,7 +125,9 @@ export function BookPublicationSelection({
                   >
                     {expanded
                       ? m.studio_workspace_preview_close({}, options)
-                      : m.studio_book_history_inspect({}, options)}
+                      : canCompare(previous, target.document)
+                        ? bookReleaseCopy[locale].compare
+                        : m.studio_book_history_inspect({}, options)}
                   </Button>
                   {expanded ? (
                     <div className="col-span-full">
@@ -114,6 +135,7 @@ export function BookPublicationSelection({
                         owner={owner}
                         controller={controller}
                         scope={structure}
+                        previous={previous}
                         manuscriptHref={disabled ? undefined : manuscriptHref}
                         occurrenceId={placement.occurrenceId}
                         document={target.document}
@@ -135,11 +157,13 @@ export function BookPublicationSelection({
 }
 
 function ReleaseChoice({
+  description,
   label,
   selection,
   disabled,
   onChange,
 }: {
+  description?: string | undefined;
   label: ReactNode;
   selection: BookChapterSelection;
   disabled: boolean;
@@ -151,6 +175,7 @@ function ReleaseChoice({
       <FieldLabel htmlFor={id}>
         <Checkbox
           id={id}
+          aria-describedby={description}
           checked={selection.total > 0 && selection.selected === selection.total}
           indeterminate={selection.selected > 0 && selection.selected < selection.total}
           disabled={disabled || selection.total === 0}

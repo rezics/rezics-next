@@ -91,10 +91,8 @@ export function SaveDialog({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <DialogTitle>{editing ? m.library_manage_likes() : m.favorites_save_to()}</DialogTitle>
-          {!('resource' in save) && (
-            <span className="text-sm text-muted-foreground">
-              {save.postId ? m.exact_revision_post() : m.conversation_discussion()}
-            </span>
+          {!('resource' in save) && !save.postId && (
+            <span className="text-sm text-muted-foreground">{m.conversation_discussion()}</span>
           )}
         </div>
         {source && (

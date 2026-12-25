@@ -66,7 +66,7 @@ type Story = StoryObj<typeof meta>;
 export const CorrectOrRemoveTranslation: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await selectSharedOption(view.getByLabelText(m.zones_create_starter()), starterLabel('book'));
+    await userEvent.click(view.getByRole('button', { name: starterLabel('book') }));
     await selectSharedOption(
       view.getByLabelText(m.zone_name_language()),
       new Intl.DisplayNames([getLocale()], { type: 'language' }).of('ja')!,

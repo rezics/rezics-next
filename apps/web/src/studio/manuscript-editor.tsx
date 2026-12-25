@@ -27,6 +27,7 @@ import {
   type HostedDraftPointNative,
   type HostedRootAppendNative,
 } from './hosted-contract';
+import { manuscriptBookLink } from './book-toc';
 import { ShellPathLink } from '../shell/path-link';
 import { hostedOwnerBookHref, hostedOwnerBookSearch } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
@@ -109,9 +110,12 @@ function BookLinks({ owner, locale, bookHref, created }: {
           {manuscriptCopy[locale].newChapter}
         </ShellPathLink>
       ) : null}
-      <a className="studio-skip" href={href}>
+      <ShellPathLink
+        className="studio-skip min-h-11 font-semibold"
+        {...manuscriptBookLink(href)}
+      >
         {manuscriptCopy[locale].openBook}
-      </a>
+      </ShellPathLink>
       <a className="studio-skip" href={href + '&points=1'}>
         {m.studio_draft_point_entry({}, { locale })}
       </a>
@@ -345,9 +349,11 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           </Button>
         )}
       </div>
-      {!done && placement && (placement.title !== saved?.title || review || history) ? (
+      {!done && placement && (placement.chapterNumber || placement.title !== saved?.title || review || history) ? (
         <p className="studio-help">
-          {m.studio_book_outline_heading({}, options)} · <strong>{placement.title}</strong>
+          {m.studio_book_outline_heading({}, options)} ·{' '}
+          {placement.chapterNumber ? new Intl.NumberFormat(locale).format(placement.chapterNumber) + '. ' : null}
+          <strong>{placement.title}</strong>
         </p>
       ) : null}
       {loading ? (

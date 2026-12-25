@@ -4,7 +4,12 @@ import { orderAssetFilters } from '../features/catalogue/asset-specifications';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
 import { bookCatalogueSearchRequest, isFilteredBookSearch, realmSearchRequest } from './search-request';
-import { applicableRefinementProperties, refinementProperties, type RefinementApplicability } from './refinement/model';
+import {
+  applicableRefinementProperties,
+  conditionFacets,
+  refinementProperties,
+  type RefinementApplicability,
+} from './refinement/model';
 import {
   readEmbeddedFacetResponse,
   readFacetPage,
@@ -110,6 +115,9 @@ export function applySearchFacetState(
   result: FacetState | undefined,
   locale: string,
 ): SearchPageData {
+  const selected: Record<string, string[]> = Object.assign(Object.create(null), page.selectedFacets);
+  for (const { property, value } of conditionFacets(page.condition))
+    selected[property] = [...(selected[property] ?? []), value];
   return {
     ...page,
     ...(page.refinement && result ? { refinement: { ...page.refinement, initial: result } } : {}),
@@ -120,7 +128,7 @@ export function applySearchFacetState(
       page.facetsAvailable,
       page.refinementApplicability?.statement,
     ),
-    selectedFacetLabels: selectedFacetValueLabels(page.selectedFacets, result, locale),
+    selectedFacetLabels: selectedFacetValueLabels(selected, result, locale),
     facetIndexNotReady: result?.status === 'preparing',
   };
 }
@@ -308,10 +316,11 @@ async function assemblePage(
       ? orderAssetFilters(refinementProperties(release, refinementTypes), data.facetValues['rezics:assetKind'])
       : [];
   // Keep the protocol's language and type slots, then give active filters first claim on the bounded label preview.
+  const conditionProperties = new Set(conditionFacets(data.condition).map(({ property }) => property));
   const priority = (property: string) => {
     if (property === RESOURCE_LANGUAGE_PROPERTY) return 0;
     if (property === 'type') return 1;
-    return data.facetValues[property]?.length ? 2 : 3;
+    return data.facetValues[property]?.length || conditionProperties.has(property) ? 2 : 3;
   };
   const orderedFacets = roster
     .filter((entry) => entry.mode === 'values' || entry.mode === 'types')
