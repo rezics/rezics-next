@@ -46,6 +46,7 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
 
 /** The timer enables a manual action. It never fetches, polls or advances a preparation. */
 export function SearchRecovery({
+  headingLevel = 3,
   state,
   retryHref,
   restartHref,
@@ -54,6 +55,7 @@ export function SearchRecovery({
   retryRef,
   onRetryFocus,
 }: {
+  headingLevel?: 2 | 3;
   state: SearchRecoveryState;
   retryHref: string;
   restartHref: string;
@@ -124,7 +126,7 @@ export function SearchRecovery({
         title={searchRecoveryMessage(state, locale)}
         description={description}
         actions={action}
-        headingLevel={3}
+        headingLevel={headingLevel}
         density="compact"
         role={state.status === 'loading' || retry ? 'status' : 'alert'}
         busy={state.status === 'loading'}
