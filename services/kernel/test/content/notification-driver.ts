@@ -14,6 +14,7 @@ import type {
   Report,
   Thread,
 } from '../../../../specs/content-notification-driver.ts';
+import type { InboxKindFilter } from '../../src/content/notice-inbox.ts';
 import { createNotificationEffectHost } from './support/notification-effect-host.ts';
 import { createNotificationFixture } from './support/notification-fixtures.ts';
 import { afterInboxActorProfile } from './support/notice-inbox-interleaving.ts';
@@ -132,7 +133,10 @@ function documentOf(value: unknown): unknown {
 export type ContentNotificationGrowthDriver = ContentNotificationDriver & { growthDatabase: GrowthDatabase };
 type CreateThread = ContentNotificationDriver['createThread'];
 
-export type ContentNotificationInterleavingDriver = Omit<ContentNotificationDriver, 'createThread'> & {
+type InboxQuery = { limit?: number; cursor?: string; kind?: InboxKindFilter };
+
+export type ContentNotificationInterleavingDriver = Omit<ContentNotificationDriver, 'createThread' | 'inbox'> & {
+  inbox(accountId: string, actor: Persona, query?: InboxQuery): Promise<ApiResult<Inbox>>;
   createThread(
     input: Parameters<CreateThread>[0] & { title?: string },
     options: Parameters<CreateThread>[1],
@@ -245,14 +249,11 @@ async function buildContentNotificationDriver(growth: boolean): Promise<{
     };
   }
 
-  async function readInbox(
-    accountId: string,
-    actor: Persona,
-    query?: { limit?: number; cursor?: string },
-  ): Promise<ApiResult<Inbox>> {
+  async function readInbox(accountId: string, actor: Persona, query?: InboxQuery): Promise<ApiResult<Inbox>> {
     const params = new URLSearchParams();
     if (query?.limit !== undefined) params.set('limit', String(query.limit));
     if (query?.cursor !== undefined) params.set('cursor', query.cursor);
+    if (query?.kind !== undefined) params.set('kind', query.kind);
     const suffix = params.size > 0 ? `?${params.toString()}` : '';
     const result = await request('GET', `/v1/accounts/${accountId}/notifications${suffix}`, actor);
     return resultMap(result, (body) => {

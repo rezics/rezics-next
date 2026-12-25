@@ -554,6 +554,13 @@ test('the final Inbox pass omits a revoked ordinary target but retains the repor
     expect(dismissed.response.ok).toBe(true);
     await driver.effects('drain');
 
+    const outcomes = await driver.inbox(people.reporter.id, people.reporter, { kind: 'moderation_decision' });
+    expect(await outcomes.response.json()).toMatchObject({
+      kind: 'moderation_decision',
+      actions: { markSeen: null },
+      items: [expect.objectContaining({ reportId: report.value!.reportId, unread: true })],
+    });
+
     const inbox = await driver.inboxDuringActorHydration(people.reporter.id, people.reporter, { limit: 20 }, () =>
       driver.fixtures.realmMember(people.reporter, false),
     );
