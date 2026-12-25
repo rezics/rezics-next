@@ -148,23 +148,23 @@ test('the reader credits only the supplied Collection cover, including automatic
     if (coverSource === 'owner' || coverSource === 'member') data.cover = ownCover;
     if (coverSource === 'pending') delete data.cover;
     const document = renderedDocument(await render(data));
-    const artwork = document.querySelector('[data-collection-cover-source]')!;
+    const artwork = document.querySelector('[data-collection-cover-source]');
     expect(document.body.innerHTML).toContain(member.subject.cover!.media);
-    expect(artwork.innerHTML).not.toContain(member.subject.cover!.media);
     expect(document.body.textContent).not.toContain('Member illustrator');
-    const image = artwork.querySelector('img');
     const credits = document.querySelectorAll('[data-cover-credit]');
     if (data.cover) {
+      expect(artwork!.innerHTML).not.toContain(member.subject.cover!.media);
+      const image = artwork!.querySelector('img');
       expect(credits).toHaveLength(1);
-      const sources = artwork.closest('article')!.lastElementChild!;
+      const sources = artwork!.closest('article')!.lastElementChild!;
       expect(sources.contains(credits[0]!)).toBe(true);
       expect(sources.textContent).toContain(ownCover.credit.rightsHolder);
       expect(image?.getAttribute('src')).toContain(ownCover.media);
       expect(image?.alt).toBe('');
     } else {
       expect(credits).toHaveLength(0);
-      expect(image).toBeNull();
-      expect(artwork.textContent).toContain(page.title);
+      expect(artwork).toBeNull();
+      expect(document.querySelector('h1')?.textContent).toBe(page.title);
     }
   }
 });

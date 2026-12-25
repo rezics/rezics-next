@@ -17,6 +17,7 @@ import {
 } from '@rezics/filter';
 import profileJson from '@rezics/composition/profiles/platform.json';
 import type { KernelRecording } from '../fake';
+import { collectionBookDestination } from './collection-stories';
 import { storyFollowPoint } from './follow-point';
 import type { FakeRoute } from '../fake-modules';
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
@@ -690,7 +691,7 @@ const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) =
   const id = input.target.subject;
   if (!id) return;
   const locale = input.languages?.[0] ?? localeOf(request);
-  const subject = reviewSubjectRead(id, locale, reviewEntry(id));
+  const subject = reviewSubjectRead(id, locale, reviewEntry(id) ?? collectionBookDestination(id));
   if (!subject) return;
   const definition = definitions.release.types[subject.subject.type as keyof typeof definitions.release.types];
   const target = { type: subject.subject.type, bases: definition.bases };
@@ -824,7 +825,7 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/subjects\/([^/]+)$/,
     story: ({ match, request }) => {
       const id = match![1]!;
-      const read = reviewSubjectRead(id, localeOf(request), reviewEntry(id));
+      const read = reviewSubjectRead(id, localeOf(request), reviewEntry(id) ?? collectionBookDestination(id));
       return read ? { status: 200, ...read } : undefined;
     },
   },
