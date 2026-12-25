@@ -198,7 +198,6 @@ export const Unavailable: Story = {
 export const PlatformClosed: Story = {
   name: 'Platform Closed',
   parameters: {
-    __id: 'zones-candidates-books--platform-closed',
     docs: {
       description: {
         story: 'The source requires platform access. The reader sees the platform_closed response (403).',
@@ -217,7 +216,6 @@ export const PlatformClosed: Story = {
 export const SemanticNotReady: Story = {
   name: 'Source Unavailable',
   parameters: {
-    __id: 'zones-candidates-books--semantic-not-ready',
     docs: {
       description: {
         story: 'The source returns semantic_not_ready (503) with a one-second retry delay.',

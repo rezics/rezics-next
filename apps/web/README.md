@@ -810,8 +810,8 @@ Canonical entries for the existing publisher:
   **Book → Works → Series and Reading Order** at `pages-library-books--series-return`.
 - Named edition and rating states include `pages-library-books--section-retry`,
   `--permission-limited` and `--member-readback` (the same prefix applies).
-- The Books Zone index is `pages-books-catalogue--anonymous-browse`. Global Book results are under
-  **Discover → Search → Book Results** at `pages-books-catalogue--complete-book-list`. The Book Library visit
+- The Books Zone index is `zones-books--index`. Global Book results are under
+  **Discover → Search → Book Results** at `discover-search-book-results--complete-book-list`. The Book Library visit
   opens under **Library → Reading**. [Book catalogue owner](src/books/catalogue/README.md)
 - Start an editable reading room at `pages-zones-create--reading-room`. Enter a name and create the
   private Zone, save a change and open the saved page. The visit carries the submitted pages into the

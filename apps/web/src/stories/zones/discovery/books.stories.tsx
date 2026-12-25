@@ -52,7 +52,6 @@ export const Guest: Story = { args: { visitor: 'Signed Out' } };
 export const Index: Story = {
   name: 'Catalogue',
   ...zonePreviewState('works', 'All Books'),
-  parameters: { __id: 'pages-books-catalogue--anonymous-browse' },
 };
 export const HomeReadingDiscovery: Story = {
   tags: ['!dev', 'interaction'],
