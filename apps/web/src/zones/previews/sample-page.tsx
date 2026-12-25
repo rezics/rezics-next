@@ -76,7 +76,8 @@ export function SampleFrame({
               zoneId={zone.slug}
               followTargetId={followTargetId}
               name={zone.name}
-              home={visit.href('')}
+              shareHref={visit.href(visit.path)}
+              shareTitle={visit.path ? page.title : zone.name}
             />
           </>
         }

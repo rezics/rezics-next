@@ -41,7 +41,7 @@ import { loadReader } from '../subject/load-reader';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { StatusPage } from '../shell/shell';
 import { RouteState } from '../shell/route-state';
-import { selectionRecovery, ZoneSubjectMissing } from './selection-recovery';
+import { selectionRecovery, ZoneSubjectMissing, ZoneRouteNotFound } from './selection-recovery';
 import {
   SecondaryNavigation,
   secondarySearchLinks,
@@ -209,7 +209,14 @@ export function ZoneShell({
                 <MapIcon aria-hidden className="size-4" />
                 <span className="hidden lg:inline">{m.atlas_entry_public()}</span>
               </a>
-              <ZoneHeaderActions zoneId={zone.id} followTargetId={zone.id} name={name} home={home} />
+              <ZoneHeaderActions
+                zoneId={zone.id}
+                followTargetId={zone.id}
+                name={name}
+                visibility={zone.visibility}
+                shareHref={routes.find((entry) => entry.route === route)?.href}
+                shareTitle={zonePageTitle(zone, route, locale)}
+              />
             </>
           ) : null
         }
@@ -598,6 +605,8 @@ export function ZoneReadBoundary({
       m.not_found_heading(),
       'subject' in request.target && outcome.listOrigin ? (
         <ZoneSubjectMissing id={request.id} data={outcome.listOrigin} />
+      ) : 'route' in request.target ? (
+        <ZoneRouteNotFound />
       ) : (
         <RouteState kind="missing" recovery={resetSelection} />
       ),

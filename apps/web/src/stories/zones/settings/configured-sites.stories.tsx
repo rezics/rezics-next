@@ -10,7 +10,7 @@ import {
 } from '../../../zones/static-fakes';
 import { SiltglassEncyclopedia } from '../encyclopedia/the-siltglass-meridian/siltglass-encyclopedia';
 import { archiveZone, readSiltglassPage } from '../encyclopedia/the-siltglass-meridian/siltglass-fixture';
-import { installRoutedZoneFixture } from './routed-fixture';
+import { SavedReader, useZoneReaderTabs } from './reader-tab';
 import { enableFixtureWriting, savedReaderJourney, settingsStory } from './routed-settings';
 
 const meta = {
@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Zone settings route with fake native responses and the authored pages from the static and wiki readers. Preview uses the saved composition. Open reader link visits the same configured route in Storybook. Changes last for this story visit.',
+          'Preview the saved composition, then open its title in a separate reader tab. Keep this editor open while visiting saved pages. Changes stay in this example. Copy uses the ordinary web address, which requires the website.',
       },
     },
   },
@@ -33,11 +33,30 @@ const tideglass = { id: configuredStaticZoneHomeFake.zone.id };
 const siltglass = { id: archiveZone.id, recordedPage: readSiltglassPage };
 
 export const TideglassAtlas = settingsStory(tideglass);
+export const SavedReaderTab = {
+  name: 'Open a private guide while signed out',
+  render: () => <SavedReader fallbackId={tideglass.id} />,
+};
+export const PrivateAtlas = {
+  ...settingsStory({ ...tideglass, privateSite: true }),
+  name: 'Check a private guide before sharing',
+};
+export const RestrictedPage = {
+  ...settingsStory({ ...tideglass, guestUnavailable: 'guide' }),
+  name: 'A public guide unavailable to visitors',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('combobox', { name: m.zone_editor_page() }));
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
+    await userEvent.click(canvas.getByRole('button', { name: m.zone_editor_preview() }));
+    await canvas.findByText(m.zone_editor_guest_missing(), { exact: false });
+  },
+};
 export const ChangedBeforePreview = {
   ...settingsStory({ ...tideglass, advanceBeforePreview: true }),
   name: 'Review a page changed elsewhere before preview',
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    const area = within(await within(canvasElement).findByRole('region', { name: m.zone_editor_preview() }));
+    const area = within(await within(canvasElement).findByRole('region', { name: m.rwzonehandoff_review() }));
     await userEvent.click(area.getByRole('button', { name: m.zone_editor_preview() }));
     await area.findByText(m.rwzonehandoff_changed());
   },
@@ -84,7 +103,7 @@ export const SavedListSource = {
   name: 'Inspect a saved filter and return to its list block',
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const canvas = within(canvasElement);
-    const area = within(await canvas.findByRole('region', { name: m.zone_editor_preview() }));
+    const area = within(await canvas.findByRole('region', { name: m.rwzonehandoff_review() }));
     await userEvent.click(area.getByRole('button', { name: m.zone_editor_preview() }));
     await userEvent.click(await area.findByText(m.rwzonehandoff_sources()));
     expect(area.getByText(m.rwzonehandoff_read({ key: 'r0' }), { exact: false })).toBeVisible();
@@ -99,7 +118,10 @@ export const SavedListSource = {
       if (!field) throw new Error('The selected list filter did not receive focus.');
       return field;
     });
-    expect(canvas.getByRole('button', { name: m.zone_editor_finish_blocks() })).toHaveAttribute('aria-expanded', 'true');
+    expect(canvas.getByRole('button', { name: m.zone_editor_finish_blocks() })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     const pages = within(canvas.getByRole('region', { name: m.zone_editor_pages() }));
     await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));
     await userEvent.click(area.getByRole('button', { name: m.rwzonehandoff_return() }));
@@ -193,8 +215,8 @@ export const UnsavedPathReturn = {
     const path = pages.getByRole('textbox', { name: m.zone_editor_route() });
     await userEvent.type(path, '-draft');
     await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));
-    const area = within(canvas.getByRole('region', { name: m.zone_editor_preview() }));
-    expect(area.getByRole('heading', { name: m.zone_editor_preview() })).toHaveFocus();
+    const area = within(canvas.getByRole('region', { name: m.rwzonehandoff_review() }));
+    expect(area.getByRole('heading', { name: m.rwzonehandoff_review() })).toHaveFocus();
     expect(area.getByText(m.rwzonehandoff_unsaved())).toBeVisible();
     expect(area.queryByRole('link')).toBeNull();
     expect(area.queryByRole('button', { name: m.zone_editor_copy() })).toBeNull();
@@ -206,15 +228,17 @@ export const UnsavedPathReturn = {
   },
 };
 export const SiltglassArchive = {
-  render: () => (
-    <SiltglassEncyclopedia
-      visitor="Signed In"
-      initialPath={`/my/zones/${siltglass.id}/edit`}
-      previewNewTabs
-      onReady={enableFixtureWriting}
-      prepareFixture={() => installRoutedZoneFixture(siltglass)}
-    />
-  ),
+  render: function ArchiveSettings() {
+    const tabs = useZoneReaderTabs(siltglass);
+    return (
+      <SiltglassEncyclopedia
+        visitor="Signed In"
+        initialPath={`/my/zones/${siltglass.id}/edit`}
+        {...tabs}
+        onReady={enableFixtureWriting}
+      />
+    );
+  },
 };
 
 function historicalSettings(id: string) {
