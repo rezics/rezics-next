@@ -10,6 +10,8 @@ const original: View = { order: 'original', type: '' };
 // Keep just the last in-tab departure. Neither a public link nor the member query carries
 // the reader's local sorting or narrowing. The new read always owns which rows are available.
 const departures = new WeakMap<object, Departure>();
+// Browser Back to the same history entry may resume its local choices. A new page link never copies them.
+const pageDepartures = new WeakMap<object, View & { entry: string; key: string; viewer: string | null }>();
 
 export function useCollectionReadingView(
   viewer: string | null,
@@ -20,6 +22,17 @@ export function useCollectionReadingView(
 ) {
   const router = useRouter();
   const [choice, setChoice] = useState(() => {
+    const back = pageDepartures.get(router);
+    if (
+      admit &&
+      back &&
+      back.entry === router.state.location.state.__TSR_key &&
+      back.viewer === viewer &&
+      back.key === key &&
+      (!back.type || members.some(({ subject }) => subject?.type === back.type && subject.typeLabel))
+    ) {
+      return { key, viewer, view: { order: back.order, type: back.type } };
+    }
     const prior = departures.get(router);
     const match = admit && prior?.key === key && prior.viewer === viewer && prior.hash === hash;
     const view: View =
@@ -49,6 +62,12 @@ export function useCollectionReadingView(
     typeSelection: {
       type: view.type,
       change: (type: string) => setChoice({ key, viewer, view: { ...view, type } }),
+    },
+    departPage() {
+      const entry = router.state.location.state.__TSR_key;
+      pageDepartures.delete(router);
+      if (entry && (view.type || view.order !== 'original'))
+        pageDepartures.set(router, { entry, key, viewer, ...view });
     },
     depart(anchor: HTMLAnchorElement) {
       departures.delete(router);

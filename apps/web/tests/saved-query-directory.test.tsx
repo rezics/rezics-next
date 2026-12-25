@@ -35,7 +35,7 @@ test.each(['rows', 'previews'] as const)(
     expect(html).toContain('data-collection-row="saved/query"');
     expect(html).not.toContain('data-collection-visibility=');
     expect(html).not.toContain('data-collection-member-count=');
-    expect(html).not.toContain(m.library_collection_more());
+    expect(html).not.toContain(m.library_next_page());
     const resultLink = `href="/en/collections/saved%2Fquery?returnTo=${encodeURIComponent(currentHref)}"`;
     expect(html.split(resultLink)).toHaveLength(2);
     const editHref = [...html.matchAll(/href="([^"]+)"/g)]
@@ -78,5 +78,5 @@ test('an empty admitted inventory is empty; unknown, denied and unavailable admi
   expect(html).toContain(m.library_saved_queries_unavailable());
   expect(html).not.toContain(m.library_saved_queries_empty_page());
   expect(html).toContain('href="/en/library/collections?layout=rows"');
-  expect(html).not.toContain(m.library_collection_more());
+  expect(html).not.toContain(m.library_next_page());
 });

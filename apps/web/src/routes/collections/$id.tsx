@@ -502,6 +502,14 @@ function CollectionResultLifetime({
         if (active.current) void router.navigate({ href });
       }}
       isCurrent={() => active.current && mode === 'session' && canRead}
+      {...(mode === 'anonymous'
+        ? {
+            retryPublicMembers: async () => {
+              assertCurrent();
+              await router.invalidate();
+            },
+          }
+        : {})}
       refreshPage={() => refreshPage()}
       readEditorPage={() => refreshPage(true)}
     />

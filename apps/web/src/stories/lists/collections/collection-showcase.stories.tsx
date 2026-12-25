@@ -53,7 +53,7 @@ export const GameReturn: Story = {
     await waitFor(() => expect(root.querySelector(`#collection-member-${reviewId(505)}`)).toHaveFocus());
     await expect(games()).toHaveAttribute('aria-pressed', 'true');
     await expect(rows()).toHaveLength(2);
-    await userEvent.click(canvas.getByRole('link', { name: m.library_collection_more() }));
+    await userEvent.click(canvas.getByRole('link', { name: m.library_next_page() }));
     await waitFor(() => expect(root.querySelector(`#collection-member-${reviewId(513)}`)).toBeVisible());
     await expect(games()).toHaveAttribute('aria-pressed', 'false');
     await expect(rows()).toHaveLength(8);
@@ -83,7 +83,7 @@ export const BrowseSparseWindow: Story = {
     const empty = () => canvas.findByRole('heading', { name: m.library_dynamic_page_reader_empty() });
     await expect(await empty()).toBeVisible();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
-    const more = canvas.getByRole('link', { name: m.library_collection_more() });
+    const more = canvas.getByRole('link', { name: m.library_next_page() });
     const address = new URL(more.getAttribute('href')!, window.location.origin);
     await expect(address.searchParams.get('cursor')).toBe(collectionReviewCursor);
     await expect(address.searchParams.get('layout')).toBe('grid');
@@ -99,6 +99,24 @@ export const BrowseSparseWindow: Story = {
 };
 export const UnavailableRetry: Story = {
   render: () => <CollectionVisit key={getLocale()} kind="unavailable" />,
+};
+export const RetryLaterPage: Story = {
+  tags: ['!dev', 'interaction'],
+  ...UnavailableRetry,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const retry = () => canvas.findByRole('button', { name: m.library_collection_reload() });
+    await userEvent.click(await retry());
+    await userEvent.click(await canvas.findByRole('link', { name: m.subject_connections_page_status({ page: 2 }) }));
+    await userEvent.click(await retry());
+    await waitFor(() =>
+      expect(context.canvasElement.querySelector('[data-collection-pager] [aria-current="page"]')).toHaveTextContent(
+        m.subject_connections_page_status({ page: 2 }),
+      ),
+    );
+    await expect(context.canvasElement.querySelector(`#collection-member-${reviewId(513)}`)).toBeVisible();
+  },
 };
 export const FilteredBooks: Story = {
   render: () => (

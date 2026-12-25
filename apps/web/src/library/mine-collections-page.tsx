@@ -1,3 +1,4 @@
+import { CollectionPageTrail, useCollectionPages, type PageLink } from './collection-page-trail';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { ResultEmptyState } from '../search/result-empty-state';
@@ -12,7 +13,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { rememberCollection, restoreCollection } from './mine-collections-return';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { PlusIcon } from 'lucide-react';
+import { ChevronsLeftIcon, PlusIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../session/reading-policy';
@@ -105,7 +106,9 @@ export function MineCollectionsCurrentViewer({
     if (origin.mounted()) setMountedOrigin(origin.lifetime);
   }, [origin.lifetime]);
   const originMounted = mountedOrigin === origin.lifetime && origin.mounted();
-  const authorityKey = admittedAddress.addressError ? null : mineCollectionsWindowAuthority(origin, locale);
+  const authorityKey = admittedAddress.addressError
+    ? null
+    : mineCollectionsWindowAuthority(origin, locale, address.title);
   useLayoutEffect(() => {
     windows?.observe(authorityKey, address.cursor, address.layout, locationKey);
   }, [windows, authorityKey, address.cursor, address.layout, locationKey]);
@@ -148,6 +151,7 @@ export function MineCollectionsCurrentViewer({
 function mineCollectionsWindowAuthority(
   origin: ReturnType<typeof useLibraryReadOrigin>,
   locale: string,
+  title?: string,
 ): string | null {
   const current = origin.workspaceAdmission.read();
   const observation = current.observation;
@@ -167,6 +171,7 @@ function mineCollectionsWindowAuthority(
     current.dispatch[1],
     current.allowed[1],
     locale,
+    title,
   ]);
 }
 
@@ -434,17 +439,54 @@ export function MineCollectionsPageView({
   const currentCoordinate = currentCursor ?? null;
   const hasCurrentCoordinate =
     windowSnapshot.current === currentCoordinate && windowSnapshot.coordinates.at(-1) === currentCoordinate;
-  const canPrevious =
-    loaded && !!windows && !!windowAuthorityKey && hasCurrentCoordinate && windowSnapshot.coordinates.length > 1;
-  const canFirst = loaded && currentCursor !== undefined;
+  const trail = useCollectionPages({
+    scope: JSON.stringify([windowAuthorityKey, layout]),
+    current: currentCoordinate,
+    next: page.next,
+    mine: true,
+    ready: loaded && !!windowAuthorityKey && !!windowCurrent?.(),
+    reset: !!page.cursorReset,
+  });
+  const pageLink: PageLink = (target, label, content) => (
+    <Link
+      to="/library/collections"
+      activeOptions={{ exact: true }}
+      aria-label={label}
+      search={{ ...criteria, layout, ...(target ? { cursor: target } : {}) }}
+      onClick={(event) => {
+        if (
+          event.defaultPrevented ||
+          (event.button !== 0 && event.detail !== 0) ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        const action =
+          target === null
+            ? 'first'
+            : target === page.next
+              ? 'next'
+              : hasCurrentCoordinate && windowSnapshot.coordinates.at(-2) === target
+                ? 'previous'
+                : 'jump';
+        if (onMove && !onMove(action, target, event.currentTarget)) event.preventDefault();
+      }}
+      className={buttonVariants({ variant: 'ghost', className: 'ui-control min-w-11 px-3' })}
+    >
+      {content}
+    </Link>
+  );
+  const paged = loaded && !!(currentCursor || trail.next);
   useEffect(() => {
     if (!loaded || !windows || !windowAuthorityKey || !windowSnapshot.focusReady) return;
     if (!windowCurrent?.()) {
       windows.cancelMovementFocus(windowAuthorityKey);
       return;
     }
-    if (windows.consumeFocus(windowAuthorityKey)) collectionRegion.current?.focus();
-  }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent]);
+    if (windows.consumeFocus(windowAuthorityKey)) (trail.positionRef.current ?? collectionRegion.current)?.focus();
+  }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent, trail.positionRef]);
   const matches = page.collections;
   const collections = loaded ? distinguishCollections(browseRecords(matches, currentHref, viewerId)) : [];
   const navigationCollections = page.navigationCollections ?? page.collections;
@@ -577,9 +619,14 @@ export function MineCollectionsPageView({
           role="region"
           aria-label={m.library_collections_heading()}
           tabIndex={-1}
-          className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-6 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+          className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
           data-collections-list-region
         >
+          {paged ? (
+            <Exposure operation="collection.list">
+              <CollectionPageTrail trail={trail} link={pageLink} />
+            </Exposure>
+          ) : null}
           {title && matches.length ? (
             <p role="status" className="text-sm wrap-anywhere text-muted-foreground">
               {m.library_collections_matches({ title, count: matches.length })}
@@ -631,77 +678,30 @@ export function MineCollectionsPageView({
           ) : null}
         </div>
       )}
-      {loaded && (canPrevious || canFirst || page.next) ? (
+      {paged ? (
         <Exposure operation="collection.list">
-          <nav aria-label={m.library_collections_heading()} className="flex flex-wrap gap-2">
-            {canPrevious ? (
-              <Link
-                to="/library/collections"
-                search={{
-                  ...criteria,
-                  ...(windowSnapshot.coordinates.at(-2) ? { cursor: windowSnapshot.coordinates.at(-2)! } : {}),
-                  layout,
-                }}
-                onClick={(event) => {
-                  if (
-                    event.defaultPrevented ||
-                    (event.button !== 0 && event.detail !== 0) ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  if (onMove && !onMove('previous', windowSnapshot.coordinates.at(-2) ?? null, event.currentTarget))
-                    event.preventDefault();
-                }}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {m.library_collections_previous()}
-              </Link>
+          <nav
+            aria-label={m.library_collections_heading()}
+            className="flex flex-wrap items-center gap-2 border-t border-border pt-3"
+          >
+            {currentCursor &&
+              trail.previous !== null &&
+              pageLink(
+                null,
+                m.library_collections_first_page(),
+                <>
+                  <ChevronsLeftIcon aria-hidden />
+                  <span className="max-sm:sr-only">{m.library_collections_first_page()}</span>
+                </>,
+              )}
+            {trail.previous !== undefined &&
+              pageLink(trail.previous, m.library_collections_previous(), m.library_collections_previous())}
+            {trail.start !== null ? (
+              <span className="text-sm text-muted-foreground">
+                {m.subject_connections_page_status({ page: trail.start + trail.index })}
+              </span>
             ) : null}
-            {canFirst ? (
-              <Link
-                to="/library/collections"
-                search={{ layout, ...criteria }}
-                onClick={(event) => {
-                  if (
-                    event.defaultPrevented ||
-                    (event.button !== 0 && event.detail !== 0) ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  if (onMove && !onMove('first', null, event.currentTarget)) event.preventDefault();
-                }}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {m.library_collections_first_page()}
-              </Link>
-            ) : null}
-            {page.next ? (
-              <Link
-                to="/library/collections"
-                search={{ cursor: page.next, layout, ...criteria }}
-                onClick={(event) => {
-                  if (
-                    event.defaultPrevented ||
-                    (event.button !== 0 && event.detail !== 0) ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  if (onMove && !onMove('next', page.next, event.currentTarget)) event.preventDefault();
-                }}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {title ? m.library_next_page() : m.library_collection_more()}
-              </Link>
-            ) : null}
+            {trail.next && pageLink(trail.next, m.library_next_page(), m.library_next_page())}
           </nav>
         </Exposure>
       ) : null}
