@@ -14,8 +14,18 @@ import { PageHeading } from '../shell/page-heading';
 import { PickSubject } from '../threads/subject-boards/picker';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { atlasHref, atlasListHref, atlasNewHref, useAtlasList, useAtlasSession } from './api';
+import { useGalleryNavigation } from './gallery-navigation';
 import { firstPage } from './gallery-model';
-import { AtlasFailure, AtlasPending, AtlasStatus, AtlasSubject, control, link, usePageWindow } from './gallery-parts';
+import {
+  AtlasFailure,
+  AtlasPending,
+  AtlasStatus,
+  AtlasSubject,
+  control,
+  link,
+  usePageWindow,
+  versionLabel,
+} from './gallery-parts';
 
 type GalleryProps = { query: AtlasQuery };
 type Change = (next: AtlasQuery, resetScroll?: boolean) => void;
@@ -105,15 +115,31 @@ function Filters({ query, change }: GalleryProps & { change: Change }) {
   );
 }
 
-function Entry({ query, atlas }: GalleryProps & { atlas: AtlasCard }) {
+function Entry({
+  query,
+  atlas,
+  open,
+}: GalleryProps & { atlas: AtlasCard; open: ReturnType<typeof useGalleryNavigation>['open'] }) {
+  const release = (query.scope ?? 'public') === 'public' && !atlas.retired && atlas.published === atlas.revision;
   return (
-    <li className="min-w-0 space-y-2 py-5">
-      <h2 className="text-lg leading-snug font-semibold wrap-anywhere">
-        <a className="hover:underline" href={atlasHref({ id: atlas.id, revision: atlas.revision })}>
-          {atlas.title}
-        </a>
-      </h2>
-      <AtlasStatus atlas={atlas} />
+    <li className="min-w-0 space-y-1.5 py-4">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="min-w-0 flex-1 basis-44 text-base leading-snug font-semibold wrap-anywhere">
+          <a
+            data-history-return-key={atlas.id + '/' + atlas.revision}
+            onClick={open}
+            className="ui-touch-target hover:underline"
+            href={atlasHref({ id: atlas.id, revision: atlas.revision })}
+          >
+            {atlas.title}
+          </a>
+        </h2>
+        {release ? (
+          <span className="text-sm text-muted-foreground">{versionLabel(atlas.revision)}</span>
+        ) : (
+          <AtlasStatus atlas={atlas} />
+        )}
+      </div>
       {atlas.description ? <p className="line-clamp-3 text-sm leading-6 wrap-anywhere">{atlas.description}</p> : null}
       {atlas.subjectIds.length ? (
         <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -154,6 +180,7 @@ export function GalleryContent({
   const result = useMemo(() => remote.data && { query, list: remote.data }, [query, remote.data]);
   const { page } = usePageWindow(remote.status, result);
   const pending = remote.status === 'loading';
+  const navigation = useGalleryNavigation(query, remote.status === 'ready');
   const failed = remote.status === 'error' || remote.status === 'unavailable';
   const canCreate = session.writable && (scope !== 'realm' || (remote.status === 'ready' && page?.list.canManageRealm));
   const change = useCallback<Change>(
@@ -189,7 +216,7 @@ export function GalleryContent({
             <Plus aria-hidden />
             {query.realmId ? m.atlas_gallery_new_realm() : m.atlas_gallery_new()}
           </a>
-        ) : signedOut ? (
+        ) : needsLogin ? (
           <a
             className={buttonVariants({ variant: 'outline', className: control })}
             href={websiteSignInHref(atlasListHref(query))}
@@ -206,11 +233,11 @@ export function GalleryContent({
           {failed ? <AtlasFailure retry={remote.retry} unavailable={remote.status === 'unavailable'} /> : null}
           {!page && !failed ? <AtlasPending /> : null}
           {page ? (
-            <div aria-busy={pending} className="min-w-0">
+            <div ref={navigation.root} tabIndex={-1} aria-busy={pending} className="min-w-0">
               {page.list.items.length ? (
                 <ul className="divide-y border-y">
                   {page.list.items.map((atlas) => (
-                    <Entry key={atlas.id} atlas={atlas} query={page.query} />
+                    <Entry open={navigation.open} key={atlas.id} atlas={atlas} query={page.query} />
                   ))}
                 </ul>
               ) : (

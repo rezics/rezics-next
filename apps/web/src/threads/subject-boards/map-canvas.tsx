@@ -1,6 +1,6 @@
 import { mapExtent, type MapLayer, type MapMarker, type MapPoint, type SubjectMap } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Box, Flag, House, MapPin, Minus, NotebookPen, Plus, Scan, Star, UserRound } from 'lucide-react';
+import { Box, Flag, House, LocateFixed, MapPin, Minus, NotebookPen, Plus, Scan, Star, UserRound } from 'lucide-react';
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { PreviewImages } from '../../editor/preview-images';
 import { m } from '../../paraglide/messages.js';
@@ -8,6 +8,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { DocumentImageCaption } from '../document-image-credit';
 import type { DocumentImagePresentation } from '../document-media';
 import { selectDocumentImageInspectionVariant } from '../document-image-inspection';
+import { markerGroups } from './map-reading';
 import { useRetainedImage } from './preview-scope';
 
 export function MapSymbol({ icon }: { icon: MapLayer['icon'] }) {
@@ -29,6 +30,7 @@ type Props = {
   expanded?: boolean;
   visited?: ReadonlySet<string>;
   noted?: ReadonlySet<string>;
+  onGroup?: (markers: MapMarker[]) => void;
 };
 
 export function MapCanvas(props: Props) {
@@ -61,6 +63,7 @@ function Drawing({
   expanded,
   visited,
   noted,
+  onGroup,
   position: savedPosition,
 }: Props & { src: string; image: DocumentImagePresentation | null }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -75,6 +78,8 @@ function Drawing({
   const current = map.markers.find((marker) => marker.key === selected)?.points[0];
   const width = Math.max(0, Math.min(size.width - 44, (size.height - 44) * (ratio ?? 1))) * zoom;
   const height = ratio ? width / ratio : 0;
+  const indexed = !!onGroup;
+  const pins = indexed ? markerGroups(map.markers, selected, width, height) : map.markers.map((marker) => [marker]);
   useLayoutEffect(() => {
     const root = viewport.current;
     if (!root) return;
@@ -122,6 +127,21 @@ function Drawing({
     else rememberPan();
     setZoom(scale);
   }
+  function locate() {
+    const root = viewport.current;
+    const drawing = plane.current;
+    if (!root || !drawing || !current) return;
+    const point = { x: current.x / mapExtent, y: current.y / mapExtent };
+    center.current = point;
+    if (zoom < 2) setZoom(2);
+    else {
+      root.scrollLeft = drawing.offsetLeft + width * point.x - root.clientWidth / 2;
+      root.scrollTop = drawing.offsetTop + height * point.y - root.clientHeight / 2;
+      rememberPan();
+    }
+    root.focus({ preventScroll: true });
+    root.scrollIntoView({ block: 'nearest' });
+  }
   const cached = useCallback((img: HTMLImageElement | null) => {
     if (img?.complete) loaded(img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0);
   }, []);
@@ -143,7 +163,7 @@ function Drawing({
         aria-label={map.title || m.subject_map_title()}
         tabIndex={0}
         dir="ltr"
-        className={`relative isolate overflow-auto rounded-xl bg-muted outline-offset-2 select-none focus-visible:outline-2 focus-visible:outline-ring ${expanded ? 'h-[65dvh]' : 'h-[clamp(14rem,42dvh,28rem)]'} ${onPlace ? 'cursor-crosshair' : zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        className={`relative isolate scroll-mt-24 overflow-auto rounded-xl bg-muted outline-offset-2 select-none focus-visible:outline-2 focus-visible:outline-ring ${expanded ? 'h-[65dvh]' : indexed ? 'h-[clamp(14rem,63cqw,26rem)]' : 'h-[clamp(14rem,42dvh,28rem)]'} ${onPlace ? 'cursor-crosshair' : zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
         onPointerDown={(event) => {
           drag.current = null;
           if (event.pointerType !== 'mouse' || event.button !== 0 || zoom === 1) return;
@@ -225,29 +245,40 @@ function Drawing({
                     );
                   })}
                 </svg>
-                {map.markers.map((marker) => {
+                {pins.map((group) => {
+                  const marker = group[0]!;
                   const point = marker.points[0];
                   const layer = layers.get(marker.layer);
                   if (!point || !layer) return null;
                   const active = marker.key === selected;
+                  const cluster = group.length > 1;
+                  const title = cluster ? m.subject_map_nearby({ count: group.length }) : label(marker);
+                  const color =
+                    cluster && group.some((item) => item.layer !== marker.layer) ? 'var(--foreground)' : layer.color;
                   return (
                     <Button
                       key={marker.key}
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] bg-background text-foreground shadow-md hover:z-10 hover:bg-background focus-visible:z-20 ${active ? 'z-10 ring-[3px] ring-foreground ring-offset-2' : visited?.has(marker.key) ? 'opacity-60' : ''}`}
-                      style={{ ...position(point), borderColor: layer.color }}
-                      title={label(marker)}
-                      aria-label={label(marker)}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] pointer-coarse:size-11 bg-background text-foreground shadow-md hover:z-10 hover:bg-background focus-visible:z-20 ${active ? 'z-10 ring-[3px] ring-foreground ring-offset-2' : group.every((item) => visited?.has(item.key)) ? 'opacity-60' : ''}`}
+                      style={{ ...position(point), borderColor: color }}
+                      tabIndex={indexed ? -1 : undefined}
+                      title={title}
+                      aria-label={title}
                       aria-pressed={active}
                       onClick={(event) => {
                         event.stopPropagation();
-                        if (onPlace && selected && !active) onPlace(point);
+                        if (cluster && onGroup) onGroup(group);
+                        else if (onPlace && selected && !active) onPlace(point);
                         else onSelect(marker.key);
                       }}
                     >
-                      <MapSymbol icon={layer.icon} />
+                      {cluster && !active ? (
+                        <span className="font-semibold text-base tabular-nums">{group.length}</span>
+                      ) : (
+                        <MapSymbol icon={layer.icon} />
+                      )}
                       {noted?.has(marker.key) ? (
                         <span
                           aria-hidden
@@ -310,6 +341,12 @@ function Drawing({
         >
           <Scan aria-hidden />
         </Button>
+        {indexed && current && ratio ? (
+          <Button className="ui-control-sm ms-auto" type="button" variant="outline" size="sm" onClick={locate}>
+            <LocateFixed aria-hidden />
+            {m.subject_map_locate()}
+          </Button>
+        ) : null}
         {!ratio && (
           <span role="status" className="text-xs">
             {m.candidate_loading()}

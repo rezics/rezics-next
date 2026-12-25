@@ -11,7 +11,12 @@ history. Each page requests up to 20 summaries and previews at most two Subjects
 ## Read a version
 
 Each result opens the version shown. The title, description and related Subjects belong to that
-version. Follow a Subject to filter the gallery. The publication label links to the current release
+version. Return through the gallery link or browser Back to resume the original filters and page.
+The list restores focus to the same atlas and version if the reader still has access and the row
+remains on that page. This return belongs only to the original visit. A copied version link carries
+no gallery query or cursor.
+
+Follow a Subject to filter the gallery. The publication label links to the current release
 when it differs from the selected version. **Version history** pages through up to 20 entries at
 a time. Editors can inspect saved drafts. Other readers can inspect released versions while the atlas
 is shared with them. An inaccessible version offers a retry and a separate link to the current version.

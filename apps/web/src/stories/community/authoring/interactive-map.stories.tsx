@@ -1,7 +1,7 @@
 import { mapDefinition } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
 import { PreviewImages } from '../../../editor/preview-images';
 import { m } from '../../../paraglide/messages.js';
@@ -109,14 +109,19 @@ type Story = StoryObj<typeof meta>;
 export const LanternBay: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const drawing = within(await canvas.findByRole('region', { name: town.title }));
+    const pin = await waitFor(
+      () => within(canvas.getByRole('region', { name: town.title })).getByRole('button', { name: 'Old Town' }),
+      { timeout: 6500 },
+    );
+    const drawing = within(canvas.getByRole('region', { name: town.title }));
     const index = within(canvas.getByRole('group', { name: m.subject_map_markers() }));
     await expect(index.queryByText('Mira’s reunion')).toBeNull();
-    await userEvent.click(await drawing.findByRole('button', { name: 'Old Town' }));
+    await userEvent.click(pin);
     await expect(index.getByRole('button', { name: /Old Town/ })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(canvas.getByRole('checkbox', { name: m.subject_map_visited() }));
     await userEvent.click(canvas.getByRole('checkbox', { name: m.subject_map_hide_visited() }));
     await expect(drawing.queryByRole('button', { name: 'Old Town' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: (name) => name.startsWith(m.subject_map_layers()) }));
     await userEvent.click(canvas.getByRole('button', { name: /Final chapter/ }));
     await userEvent.click(index.getByRole('button', { name: /Mira’s reunion/ }));
     await expect(drawing.getByRole('button', { name: 'Mira’s reunion' })).toHaveAttribute('aria-pressed', 'true');
@@ -129,6 +134,7 @@ export const MissingImage: Story = {
   args: { mode: 'missing' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await canvas.findByRole('checkbox', { name: m.subject_map_hide_visited() });
     await userEvent.click(await canvas.findByRole('button', { name: /West Hill/ }));
     await expect(canvas.getByText('Mira boards the last eastbound train at 23:40.')).toBeVisible();
     await expect(canvas.queryByRole('img', { name: town.title })).toBeNull();

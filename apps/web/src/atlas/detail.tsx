@@ -21,17 +21,28 @@ import {
   usePageWindow,
   versionLabel,
 } from './gallery-parts';
+import { useGalleryReturn } from './gallery-navigation';
 import { AtlasReader } from './reader';
 
-function Metadata({ atlas, writable }: { atlas: AtlasDetail; writable: boolean }) {
+export function AtlasMetadata({ atlas, writable }: { atlas: AtlasDetail; writable: boolean }) {
   const home = atlasHome(atlas);
+  const origin = useGalleryReturn(atlas);
+  const from = origin ? origin.scope : home.scope;
   const selected = { id: atlas.id, revision: atlas.revision };
   const { edit, copy } = atlasActions(atlas, writable);
   return (
     <header className="grid min-w-0 gap-3">
-      <a className="inline-flex w-fit items-center gap-1 text-sm hover:underline" href={atlasListHref(home)}>
+      <a
+        className="inline-flex w-fit items-center gap-1 text-sm hover:underline"
+        href={origin?.href ?? atlasListHref(home)}
+        onClick={origin?.back}
+      >
         <ChevronLeft aria-hidden className="size-4" />
-        {atlas.realmId ? m.atlas_gallery_realm() : atlas.editable ? m.atlas_gallery_mine() : m.atlas_gallery_title()}
+        {from === 'realm'
+          ? m.atlas_gallery_realm()
+          : from === 'mine'
+            ? m.atlas_gallery_mine()
+            : m.atlas_gallery_title()}
       </a>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
         <PageHeading className="flex-1 basis-52">{atlas.title}</PageHeading>
@@ -254,7 +265,7 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
   if (!atlas || stale) return <AtlasPending />;
   return (
     <PreviewScope identity={atlas.version}>
-      <Metadata atlas={atlas} writable={session.writable} />
+      <AtlasMetadata atlas={atlas} writable={session.writable} />
       {saved === atlas.version ? (
         <p role="status" className="text-sm">
           {m.atlas_gallery_updated()}
@@ -268,6 +279,7 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
           </a>
         </p>
       ) : null}
+      {!atlas.editable ? <AtlasReader key={atlas.revision} atlas={atlas} view={view} /> : null}
       <Versions
         key={atlas.version}
         atlas={atlas}
@@ -283,7 +295,7 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
           remote.retry();
         }}
       />
-      <AtlasReader key={atlas.revision} atlas={atlas} view={view} />
+      {atlas.editable ? <AtlasReader key={atlas.revision} atlas={atlas} view={view} /> : null}
     </PreviewScope>
   );
 }
