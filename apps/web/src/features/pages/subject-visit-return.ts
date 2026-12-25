@@ -1,3 +1,4 @@
+import { characterReturn, gameItemReturn } from '../catalogue/game-content-visit';
 import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { questionListReturn } from '../../threads/publication-return';
 import { realmReadingReturn } from '../../community/realm-reading-return';
@@ -1057,6 +1058,8 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject && workCastVisitReturn(fragment)) &&
       !(subject && summaryReadingReturn(fragment)) &&
       !(subject && !subject[2] && gameReturn) &&
+      !(subject?.[2] === 'characters' && characterReturn(fragment)) &&
+      !(subject && (!subject[2] || subject[2] === 'contents') && gameItemReturn(fragment)) &&
       fragment !== '#manga-reader' &&
       !(
         subject &&

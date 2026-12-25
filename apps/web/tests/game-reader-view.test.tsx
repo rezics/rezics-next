@@ -72,7 +72,7 @@ test('the mounted lead lists independently linked companies and leaves hidden or
     const companies = Array.from(facts.querySelectorAll<HTMLAnchorElement>('[data-property="wdt:P178"] a'));
     expect(companies.map((link) => link.textContent)).toEqual(['Harbour Studio Ltd', 'Second studio']);
     expect(companies[1]!.getAttribute('href')).toContain(second);
-    expect(companies.every((link) => link.target === '_blank')).toBe(true);
+    expect(companies.every((link) => link.target === '')).toBe(true);
     expect(mounted.host.textContent).not.toContain('Undisclosed studio');
     expect(mounted.host.querySelector<HTMLTimeElement>('[data-slot="work-publication"] time')?.dateTime).toBe(
       '2024-05',
@@ -112,7 +112,7 @@ test('initial preparation keeps facts and deliberate inspection; later account o
       expect(mounted.host.querySelector('details[data-slot="game-release-destination"]')?.hasAttribute('open')).toBe(
         false,
       );
-      const editions = await mounted.disclose(m.subject_editions());
+      const editions = await mounted.disclose(m.subject_releases());
       await mounted.click(m.game_reader_inspect());
       const inspection = mounted.host.querySelector('[data-slot="game-edition-inspection"]');
       const calls = fixture.calls.length;
@@ -168,7 +168,7 @@ test('default Game reading exposes useful labelled facts and historical meaning 
     expect(readingText(fact)).toContain(platform.rank);
     await mounted.disclose(m.game_profile_credits());
     expect(readingText(mounted.host)).toContain('Harbour Studio Ltd');
-    await mounted.disclose(m.subject_editions(), mounted.host, 1);
+    await mounted.disclose(m.subject_releases(), mounted.host, 1);
     const comparison = mounted.host.querySelector('[data-slot="work-release-comparison"]')!;
     expect(readingText(comparison)).not.toContain('Harbour Digital');
     await mounted.disclose(m.game_reader_compare_title(), comparison);
@@ -206,7 +206,7 @@ test('initial edition failure stays behind Editions while current work facts rem
     expect(readingText(mounted.host)).toContain('Windows');
     expect(readingText(mounted.host)).not.toContain(m.game_reader_unavailable());
     expect(addresses).toEqual([]);
-    const editions = await mounted.disclose(m.subject_editions());
+    const editions = await mounted.disclose(m.subject_releases());
     expect(readingText(editions)).toContain(m.game_reader_unavailable());
     await mounted.click(m.album_tracks_retry());
     expect(addresses).toEqual([fixture.address]);
@@ -255,7 +255,7 @@ test('exact classification keyboard return selects its admitted fact without ope
   }
 });
 
-test('ordinary facts and exact release destinations retain source meaning and keyboard return across bounded retry', async () => {
+test('ordinary facts and exact release destinations retain source meaning across bounded retry', async () => {
   const mounted = await ui();
   try {
     const fixture = gameExample('continuation-unavailable');
@@ -281,22 +281,13 @@ test('ordinary facts and exact release destinations retain source meaning and ke
     expect(mounted.host.textContent).toContain(fixture.publicRead.subject.labels.en);
     expect(mounted.host.textContent).toContain(fixture.publicRead.subject.sourceRecords[0]!.name);
     expect(fixture.calls).toHaveLength(2);
-    await mounted.disclose(m.subject_editions());
+    await mounted.disclose(m.subject_releases());
     const destination = mounted.host.querySelector<HTMLAnchorElement>(`a[href*="${editionId}"]`)!;
     expect(destination.getAttribute('href')).toBe(
       `/en/subjects/${editionId}/harbour-trial-japanese-windows?realm=games`,
     );
-    expect(destination.target).toBe('_blank');
+    expect(destination.target).toBe('');
     expect(mounted.host.querySelector(`a[href*="${editionId}"][href*="/release?"]`)).not.toBeNull();
-    destination.focus();
-    await act(async () => {
-      destination.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
-    });
-    destination.blur();
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-    });
-    expect(document.activeElement).toBe(destination);
     await mounted.click(m.work_parts_more());
     expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).toBeNull();
     expect(mounted.host.textContent).toContain(m.game_reader_unavailable());
@@ -317,25 +308,19 @@ test('ordinary facts and exact release destinations retain source meaning and ke
   }
 });
 
-test('unqualified selected membership supports public release navigation and return to its opener', async () => {
+test('an unqualified release returns to the same work and release membership', async () => {
   const mounted = await ui();
   try {
     const fixture = gameExample('visual-novel');
     fixture.first.links[0]!.assertion!.qualifiers = [];
     await mounted.render({ ...fixture.address, locale: 'en', source: fixture, reader: null, transport: fixture.read });
-    await mounted.disclose(m.subject_editions());
-    const destination = mounted.host.querySelector<HTMLAnchorElement>(`a[href*="${editionId}"][href$="/release"]`)!;
+    await mounted.disclose(m.subject_releases());
+    const destination = mounted.host.querySelector<HTMLAnchorElement>(`a[href*="${editionId}"][href*="/release?"]`)!;
     expect(destination).not.toBeNull();
-    expect(destination.target).toBe('_blank');
-    destination.focus();
-    await act(async () => {
-      destination.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
-    });
-    destination.blur();
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-    });
-    expect(document.activeElement).toBe(destination);
+    expect(new URL(destination.href).searchParams.get('via')).toContain(
+      '#game-item-release-' + editionId + '-' + fixture.first.links[0]!.statement,
+    );
+    expect(destination.target).toBe('');
     expect(mounted.host.textContent).toContain(fixture.publicRead.subject.labels.en);
     expect(fixture.calls).toHaveLength(2);
   } finally {
@@ -634,7 +619,7 @@ test.each([false, true])(
       expect(mounted.host.textContent).toContain(m.game_reader_compare_unavailable());
       expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).not.toBeNull();
       expect(mounted.host.querySelector('[data-slot="work-release-comparison"]')).toBeNull();
-      if (!cursor) await mounted.disclose(m.subject_editions());
+      if (!cursor) await mounted.disclose(m.subject_releases());
       expect(readingText(mounted.host)).toContain(m.game_reader_compare_unavailable());
       fixture.respond(body);
       await mounted.click(m.album_tracks_retry());
@@ -679,7 +664,7 @@ test('reader replacement fences a pending comparison retry and its former releas
       });
     };
     await mounted.render({ ...fixture.address, locale: 'en', source: fixture, reader: null, transport });
-    await mounted.disclose(m.subject_editions());
+    await mounted.disclose(m.subject_releases());
     const retry = Array.from(mounted.host.querySelectorAll('button')).find(
       (button) => button.textContent === m.album_tracks_retry(),
     )!;
@@ -733,7 +718,7 @@ test('edition and requirement links preserve the Realm on the exact public relea
     await mounted.renderContent(reader);
     // An inverse release alone does not establish an edition or its included content.
     expect(mounted.host.querySelector('[data-slot="game-edition-preview"]')).toBeNull();
-    expect(mounted.host.querySelector(`a[href="${path}/release?realm=${realm}"]`)).not.toBeNull();
+    expect(mounted.host.querySelector(`a[href^="${path}/release?realm=${realm}"]`)).not.toBeNull();
     const requirements = mounted.host.querySelector('[data-slot="game-release-destination"] a[href*="/requirements"]');
     expect(requirements?.getAttribute('href')).toContain(`${path}/requirements?realm=${realm}`);
   } finally {

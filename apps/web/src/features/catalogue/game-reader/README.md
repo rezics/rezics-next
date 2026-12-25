@@ -30,8 +30,10 @@ finite Relations and Credits views, generic facts and Game correction retain the
 Decision: VN tag reading uses the Subject's exact pinned catalogue metadata, including its released Concept facets;
 it shares tag admission with VideoGame and TVSeries rather than inferring metadata from the game’s active Release.
 
-Decision: exact destinations open in a new tab, preserving the source window; keyboard return restores its surviving
-opener, or the work heading if the opener disappeared, without overriding moved focus.
+Follow Subjects and release companions in the current tab. Return to the admitted work or Contents page
+with its Realm, holder, statement and optional native cursor. Reread that window before focusing the visible
+membership. Keep spoiler consent out of the address. External play, download, store and evidence links keep
+their hosts and open separately.
 
 The mounted work page observes the existing session and exposure caches without starting another session read.
 Decision: initial unknown session to signed-out or the source's matching reader, and undefined to the first prepared
@@ -56,11 +58,9 @@ Editors choose **Browser play URL** (`rezics:gamePlayUrl`), **Download URL** (`s
 A work holds links for the work. Put edition-specific links and the published `schema:softwareVersion` on the
 exact game release (`wd:Q20631656`). Cite the relevant source on the statement and use ordinary candidate review.
 
-When the overview links to Contents, name Play and Download only for admitted work destinations.
 In Contents, show the default external host beside the action before activation, including a single
 download with no chooser. Keep same-host paths and ordinals visible when needed. The exact release
-also shows its own default host. Harbour Lights packages and their prices come from a Storybook
-provider. A software release or an add-on by itself supplies neither a package nor a price.
+also shows its own default host. The catalogue supplies no price or purchase entitlement.
 
 The [Subject Buy control](../../pages/README.md#subject-purchase-entry-slot) lists admitted Store URLs with
 the neutral Store label and their actual hosts. A matching structured channel keeps its Platform name and
@@ -70,9 +70,8 @@ Play and Download stay separate from Buy.
 On the work, Contents presents Buy alongside Play and Download. The first admitted Play destination
 is the default. Its menu shows all play channels including that default, their hosts and sources. Download
 has a separate list. A work without a Contents destination keeps these actions in its overview body.
-An exact release keeps its own version and download choices together. A content option may link to the
-public release overview in the same locale and Realm. Correction retains the signed-in release companion
-and its curated installation review. Each release reads only its own statements.
+An exact release keeps its own version and download choices together. Correction retains the signed-in
+release companion and its curated installation review. Each release reads only its own statements.
 Show the destination host and any distinct HTTPS source hosts in the chooser. When an action has multiple choices on one host,
 show their paths. Number identical paths in reading order, keeping queries and fragments out of the label.
 No edition hydration, network probe, in-page execution, account grant or copy change occurs.
@@ -223,17 +222,29 @@ Game identities and media use a UUID namespace distinct from the other routed fi
 Original CC0 cover illustrations and their WebP variants live in `.storybook/media/`; no provider recording is claimed.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
-The overview previews up to three content options and ten disclosed
-[add-ons](../../../../../../docs/subject-pages.md#read-a-game-work-and-its-editions) when it links to Contents.
-The count covers the current reading’s unique disclosed add-ons. The full Contents list uses the same admission
-rules and filters locally above ten entries. Both directions focus the additional content heading on fragment
-navigation. Omit an empty preview when there are no admitted actions, options or add-ons. Direct visits and local
-tabs share the matching overview's release window. Each option has its own identity and explicit membership. Require the
-current work and Context, all included items and any linked release to be disclosed. An expansion relationship
-alone cannot imply inclusion. Keep the item count with the description. Use the shared resource preview on included items.
-Show the title with or without artwork. The separate add-on list links directly to each Subject. The routed fixture
-supplies example packages and prices. The catalogue read supplies neither
-bundle prices nor checkout authority.
+## Browse and contribute game contents
+
+Start with ordered `rezics:gamePart` Subjects. A route, ending, level, quest or chapter can be read,
+discussed and linked before there is playable material. Apply spoiler preferences to each relationship.
+The overview previews three rows from each available list. Open Contents to read the individual pages,
+including add-ons after the first twenty. Counts come from the same native response.
+
+| List | Statement on the item | What opens |
+| --- | --- | --- |
+| Editions | `rezics:editionOfGame` | The edition Subject |
+| Bundles | `rezics:bundleOfGame` | The bundle Subject |
+| Additional content | `wdt:P8646` | The add-on Subject |
+| Releases | `schema:exampleOfWork` | A software release and its distribution details |
+
+Read the first three lists through inverse links. Each **Included works** disclosure requests only the
+selected edition or bundle’s own forward `rezics:includedWork` page. Every included work needs its own
+statement, including the base game. A related expansion never implies inclusion. Work links, disclosure
+state and loading failures are independent of the play, purchase and download controls below.
+
+On a Global game or visual novel, **Create edition** and **Create bundle** open the standard Subject form.
+The editor checks the proposed parent and the released relation before prefilling the editable draft.
+**Create add-on** opens the existing add-on form for this work. Existing Subjects use their own forward
+relation editor. Membership follows the reviewed catalogue selection.
 
 The [long introduction](../../../../../../docs/subject-pages.md#long-introductions) follows the preview.
 A narrow sidebar to the right of the preview repeats selected facts from Details and links to the full directories.
@@ -250,15 +261,15 @@ rank, qualifier and reference parts. A missing released evidence label retains i
 the disclosure.
 Comparison groups with an available value omit redundant missing/unsupported alternative properties;
 withheld and unavailable alternatives remain explicit. Comparison failure and its exact native retry belong inside
-Editions, as does release-window failure when work facts survive. Neither opens that disclosure automatically.
-Deliberate Editions disclosure survives native continuation/retry while its replaced rows, inspection and spoiler
+Releases, as does release-window failure when work facts survive. Neither opens that disclosure automatically.
+Deliberate Releases disclosure survives native continuation/retry while its replaced rows, inspection and spoiler
 consent retire; source/reader replacement retires the whole visit.
 
 Named entries are `pages-library-games--exact-release-return`, `--sparse`, `--release-section-failure` and
 `--reviews-section-failure` (each uses the same prefix). They stay at their named state, without automatic tab or
 history traversal. Theme, viewport and locale remain Storybook globals. Interaction examples remain separately linked
-from the canonical story documentation. Preview navigation uses the existing application router for new-tab links,
-so an exact Switch release, its work and the same release can be followed manually with Back/Forward.
+from the canonical story documentation. Preview navigation uses the application router. Open a release, follow its work and return
+using the same controls as a direct visit.
 
 Design sources: [reading-first Overview](../../../../../../docs/subject-pages.md#reading-first-overview),
 [page composition](../../pages/README.md#reading-first-overview), this reader's admission/recovery contract and

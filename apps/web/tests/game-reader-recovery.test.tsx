@@ -161,7 +161,7 @@ test('eight previous addresses evict oldest first and explicit revisits still co
   }
 });
 
-test('equal-success replacement drops selection and reveal consent; tab return and completion respect later focus', async () => {
+test('reloading drops selection and reveal consent while closing a release inspection restores focus', async () => {
   const mounted = await ui();
   try {
     const fixture = gameExample();
@@ -181,20 +181,8 @@ test('equal-success replacement drops selection and reveal consent; tab return a
       true,
     );
     const link = mounted.host.querySelector<HTMLAnchorElement>('[data-slot="game-edition-inspection"] a')!;
-    expect(link.target).toBe('_blank');
+    expect(link.target).toBe('');
     expect(link.href).toContain('realm=games');
-    await act(async () => {
-      link.focus();
-      link.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    });
-    const other = Array.from(mounted.host.querySelectorAll('button')).find(
-      (node) => node.textContent === m.game_reader_refresh(),
-    )!;
-    await act(async () => {
-      other.focus();
-      window.dispatchEvent(new Event('focus'));
-    });
-    expect(document.activeElement === other).toBe(true);
     await mounted.click(m.game_reader_close_inspection());
     expect(document.activeElement?.textContent).toBe(m.game_reader_inspect());
     await mounted.click(m.game_reader_inspect());

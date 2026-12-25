@@ -1,6 +1,6 @@
 import { CorrectionSubject } from '../correction-subject';
 import { CorrectionContext } from '../correction-context';
-import { ArrowUpRight, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
@@ -612,6 +612,7 @@ function ReleaseFidelityLive({
     : undefined;
   const href = subjectHref({ id, label: title.text }, locale).href;
   const changesHref = read ? destination(`${href}/changes`, 'changes', 'related') : undefined;
+  const returnToRelease = visitDescriptor('related');
   const originHref = returnTo ? subjectVisitReturn(returnTo, locale) : undefined;
   const [factsAttempt, setFactsAttempt] = useState(0);
   const [factsRequested, requestFacts] = useState(!!initialReview);
@@ -1053,16 +1054,19 @@ function ReleaseFidelityLive({
                       {m.release_fidelity_global_facts({}, o)}
                     </p>
                     <a
-                      href={releaseEntryHref({ id, label: '', locale, context: candidateContext })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={m.books_catalogue_new_tab({}, o)}
+                      href={releaseEntryHref({
+                        id,
+                        label: title.text,
+                        locale,
+                        context: candidateContext,
+                        via: returnToRelease ? releaseReturnHref(title.text, locale, returnToRelease) : originHref,
+                      })}
                       className={buttonVariants({
                         variant: 'outline',
                         className: 'ui-control max-w-full whitespace-normal',
                       })}
                     >
-                      {m.music_context_fresh_global({}, o)} <ArrowUpRight aria-hidden />
+                      {m.music_context_fresh_global({}, o)}
                     </a>
                   </div>
                 )

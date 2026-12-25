@@ -5,8 +5,8 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../../subject/load-subject';
-import { withSubjectVisitReturn } from '../../../pages/subject-visit-navigation';
-import { contextHref } from '../../../pages/context-navigation';
+import { gameOrigin, gameVisit, gameReturnAt, useGameReturnFocus } from './navigation';
+import { pickText } from '@rezics/composition';
 import { spoilerLevel } from '../../../pages/shared';
 import { SpoilerBlur } from '../../../pages/values';
 import type { WorkReadingLink } from '../../work-reading-port';
@@ -24,6 +24,7 @@ type EditionProps = {
   page: GameReaderReady;
   destinations?: GameDestinations | undefined;
   visitHref?: string | undefined;
+  cursor?: string | undefined;
   locale: string;
   realm?: string | undefined;
   spoiler: number;
@@ -74,17 +75,39 @@ function ReleaseRows({
   realm,
   spoiler,
   current,
-  link: Link,
+  link: ReaderLink,
   navigate,
+  cursor,
   destinations,
   visitHref,
 }: EditionProps & { rows: GameReaderReady['editions'] }) {
   const o = { locale: locale as never };
+  const { subject } = page.public;
+  const origin = gameOrigin(
+    { id: subject.id, context: subject.context, label: pickText(subject.labels, locale).text },
+    locale,
+    realm,
+    visitHref,
+  );
+  const returning = gameReturnAt(visitHref);
+  const slot =
+    returning?.group === 'release' && returning.cursor === cursor
+      ? rows.find((row) => row.subject === returning.holder && row.statement === returning.statement)
+      : undefined;
+  const ref = useGameReturnFocus(!!slot?.assertion && spoilerLevel(slot.assertion) <= spoiler);
   const inspectionId = useId();
   const [selected, setSelected] = useState<EditionSelection>();
   return (
     <ul className="min-w-0 divide-y divide-border border-y border-border empty:hidden">
       {rows.map((row) => {
+        const address = {
+          group: 'release' as const,
+          holder: row.subject,
+          statement: row.statement,
+          ...(cursor ? { cursor } : {}),
+        };
+        const destinationHref = (href: string) => gameVisit(href, origin, locale, realm, address);
+        const Link: WorkReadingLink = (props) => <ReaderLink {...props} href={destinationHref(props.href)} />;
         const summary = row.summary;
         const title = summary?.label;
         const statement = row.assertion;
@@ -114,10 +137,9 @@ function ReleaseRows({
               <h3 className="min-w-0">
                 <GameDestination
                   className="w-full text-lg leading-snug text-foreground wrap-anywhere"
-                  href={contextHref(destination.href, realm)}
+                  href={destinationHref(destination.href)}
+                  ref={row === slot ? ref : undefined}
                   lang={title.language}
-                  target="_blank"
-                  rel="noopener"
                   onClick={navigate}
                 >
                   <span className="min-w-0">{title.value}</span>
@@ -147,11 +169,8 @@ function ReleaseRows({
               )}
               {destination && destinations?.requirements && (
                 <GameDestination
-                  href={withSubjectVisitReturn(
-                    contextHref(subjectUrlForView(destination, 'requirements'), realm),
-                    visitHref ?? destinations.requirements,
-                    locale,
-                  )}
+                  href={destinationHref(subjectUrlForView(destination, 'requirements'))}
+                  onClick={navigate}
                 >
                   {m.subject_requirements({}, o)}
                 </GameDestination>
@@ -245,12 +264,12 @@ export function GameReleases({
     <section className="min-w-0">
       <details data-slot="game-release-destination" className="group/editions min-w-0 border-y border-border">
         <NativeDisclosureSummary className="flex min-h-11 items-center justify-between gap-3 py-3 text-sm font-medium wrap-anywhere">
-          {m.subject_editions({}, o)}
+          {m.subject_releases({}, o)}
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/editions:rotate-180" />
         </NativeDisclosureSummary>
         <section
           key={window.revision}
-          aria-label={m.subject_editions({}, o)}
+          aria-label={m.subject_releases({}, o)}
           className="min-w-0 space-y-4 border-t border-border py-4"
           data-slot="game-editions"
         >
@@ -276,7 +295,7 @@ export function GameReleases({
                 </div>
               ) : null}
               {page.caughtUp && !page.editions.length ? <p>{m.game_reader_editions_empty({}, o)}</p> : null}
-              {page.editions.length > 0 && <ReleaseWindow {...props} />}
+              {page.editions.length > 0 && <ReleaseWindow {...props} cursor={window.requested.cursor} />}
               {!page.caughtUp ? (
                 <p role="status">{m.work_parts_pending({}, o)}</p>
               ) : !page.next && page.editions.length > 0 ? (
@@ -294,7 +313,7 @@ export function GameReleases({
               ) : null}
             </>
           )}
-          <nav className="flex flex-wrap gap-3" aria-label={m.subject_editions({}, o)}>
+          <nav className="flex flex-wrap gap-3" aria-label={m.subject_releases({}, o)}>
             <button
               type="button"
               className={cn(buttonVariants({ variant: 'outline' }), action)}
@@ -320,7 +339,6 @@ export function GameReleases({
               {m.subject_details({}, o)}
             </NativeDisclosureSummary>
             <p className="text-sm text-muted-foreground">{m.game_reader_scope({}, o)}</p>
-            <p className="text-sm text-muted-foreground">{m.game_reader_return({}, o)}</p>
             <div className="min-w-0 space-y-2 pt-3" data-slot="game-window-address">
               <p>
                 {busy

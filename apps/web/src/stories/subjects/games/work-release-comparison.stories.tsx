@@ -65,12 +65,12 @@ async function openDisclosure(summary: HTMLElement) {
 }
 
 async function editions(canvasElement: HTMLElement) {
-  const summary = await within(canvasElement).findByText(m.subject_editions(), {
+  const summary = await within(canvasElement).findByText(m.subject_releases(), {
     selector: '[data-slot="game-release-destination"] > summary',
   });
   const details = await openDisclosure(summary);
   const canvas = within(details);
-  await expect(canvas.getByRole('region', { name: m.subject_editions() })).toBeVisible();
+  await expect(canvas.getByRole('region', { name: m.subject_releases() })).toBeVisible();
   return canvas;
 }
 
@@ -210,10 +210,10 @@ export const ReleaseDetailReturn: Story = {
   play: async ({ canvasElement }) => {
     const { row, details } = await compare(canvasElement);
     const detail = within(row).getByRole('link', { name: m.game_reader_release_detail() });
-    await expect(detail).toHaveAttribute('target', '_blank');
-    await expect(detail).toHaveAttribute('rel', 'noopener');
-    await expect(detail).toHaveAttribute('href', /\/release$/);
-    await userEvent.click(detail);
+    await expect(detail).not.toHaveAttribute('target');
+    const url = new URL(detail.getAttribute('href')!, document.baseURI);
+    await expect(url.pathname).toMatch(/\/release$/);
+    await expect(url.searchParams.get('via')).toContain('#game-item-release-');
     await expect(details).toHaveAttribute('open');
     await expect(within(row).getByText(m.game_reader_compare_title())).toBeVisible();
   },
