@@ -9006,6 +9006,13 @@ CREATE INDEX favorite_record_page ON content.favorite USING btree (route, accoun
 
 
 --
+-- Name: favorite_target_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX favorite_target_page ON content.favorite USING btree (route, account_id, target_kind, target_id, post_id, created_at, favorite_id);
+
+
+--
 -- Name: feed_activity_expiry; Type: INDEX; Schema: content; Owner: -
 --
 
