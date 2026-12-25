@@ -3,6 +3,7 @@ import { ImportReviewJump } from '../personal-list-import/review-jump';
 import { ReviewedChoices } from '../personal-list-import/presentation';
 import {
   ImportPageNavigation,
+  importReviewPages,
   ImportReviewHeader,
   useImportPageFocus,
   type ImportPagePosition,
@@ -32,6 +33,7 @@ export function MalReviewPage({
   onNext,
   onPrevious,
   onFirst,
+  onOffset,
   onConfirm,
 }: {
   page: MalPage;
@@ -51,6 +53,7 @@ export function MalReviewPage({
   onNext: () => void;
   onPrevious: () => void;
   onFirst: () => void;
+  onOffset: (offset: number) => void;
   onConfirm: () => void;
 }) {
   const reviewListId = useId();
@@ -68,17 +71,19 @@ export function MalReviewPage({
     const draft = drafts[row.index];
     return draft ? !draftMatchesReview(row, draft) : false;
   });
+  const pages = importReviewPages({
+    offset: after,
+    size: page.limits.page,
+    shown: page.rows.length,
+    total: page.total,
+    nextOffset: page.next,
+    busy: busy || page.canceled,
+    onOffset,
+  });
   return (
     <section className="space-y-6" data-mal-stage="review">
-      <ImportReviewHeader
-        statusRef={pageStatus}
-        help={m.library_import_review_help()}
-        status={m.library_mal_page_status({
-          shown: page.rows.length,
-          total: page.total,
-          after: after + 1,
-        })}
-      />
+      <ImportReviewHeader statusRef={pageStatus} help={m.library_import_review_help()} status={pages.range} />
+      {pages.top}
       <ImportDetails title={m.library_mal_native_score_question()}>
         <div className="space-y-2">
           {question ? (
@@ -93,7 +98,13 @@ export function MalReviewPage({
       </ImportDetails>
       {page.rows.length === 0 ? <ImportEmpty /> : null}
       {page.canceled ? <p role="status">{m.library_mal_canceled()}</p> : null}
-      <ImportReviewJump key={windowKey} listId={reviewListId} busy={busy || page.canceled} rows={reviewRows} />
+      <ImportReviewJump
+        key={windowKey}
+        listId={reviewListId}
+        offset={after}
+        busy={busy || page.canceled}
+        rows={reviewRows}
+      />
       <ul id={reviewListId} className="space-y-6">
         {page.rows.map((row) => (
           <li key={`${row.kind}:${row.identifier.value}:${row.index}`}>
@@ -116,15 +127,19 @@ export function MalReviewPage({
           </li>
         ))}
       </ul>
-      <ImportPageNavigation
-        position={position}
-        hasNext={page.next !== null}
-        nextLabel={m.library_mal_next_page()}
-        busy={busy || page.canceled}
-        onFirst={onFirst}
-        onPrevious={onPrevious}
-        onNext={onNext}
-      />
+      {pages.numbered ? (
+        pages.bottom
+      ) : (
+        <ImportPageNavigation
+          position={position}
+          hasNext={page.next !== null}
+          nextLabel={m.library_mal_next_page()}
+          busy={busy || page.canceled}
+          onFirst={onFirst}
+          onPrevious={onPrevious}
+          onNext={onNext}
+        />
+      )}
       <p className="text-sm text-muted-foreground">{m.library_import_page_confirm_local()}</p>
       <div className="flex flex-wrap items-center gap-3 border-t pt-4">
         <ReviewedChoices count={reviewed} />

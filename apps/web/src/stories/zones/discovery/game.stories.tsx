@@ -52,15 +52,13 @@ export const CataloguePageTwo: Story = {
   args: { path: 'games', search: 'sort=title&page=2' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('navigation', { name: 'Result pages' });
-    const pages = () => within(canvas.getByRole('navigation', { name: 'Result pages' }));
-    await expect(pages().getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
-    const previous = pages().getByRole('button', { name: 'Previous page' });
+    await canvas.findAllByRole('navigation', { name: 'Result pages' });
+    const pages = () => within(canvas.getAllByRole('navigation', { name: 'Result pages' })[0]!);
+    await expect(pages().getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+    const previous = pages().getByRole('link', { name: 'Previous page' });
     expect(previous).toHaveAttribute('href', `/${getLocale()}/zones/preview/games/games?sort=title`);
     await userEvent.click(previous);
-    await waitFor(() =>
-      expect(pages().getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'),
-    );
+    await waitFor(() => expect(pages().getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'));
     await expect(canvas.getByRole('combobox', { name: 'Sort' })).toHaveValue('title');
     await openPreviewCatalogue(canvasElement, gamesPreview, 'games', m.discover_games());
   },

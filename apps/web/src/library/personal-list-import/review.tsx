@@ -1,13 +1,13 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
-import { ImportReviewHeader } from './page-navigation';
+import { ImportReviewHeader, importReviewPages } from './page-navigation';
 import { ImportReviewJump } from './review-jump';
 import { ImportEmpty } from './presentation';
 import { m } from '../../paraglide/messages.js';
 import type { VndbJourneySnapshot } from './controller';
 import { ImportAction } from '../../features/import-review/controls';
 import { VndbRowReview } from './row';
-import type { VndbReviewInput } from './contract';
+import { VNDB_PAGE, type VndbReviewInput } from './contract';
 import { VndbPendingReview } from './pending';
 import { VndbStage } from './vndb-workspace';
 
@@ -15,6 +15,7 @@ export function VndbReviewPage({
   snap,
   busy,
   onReview,
+  onOffset,
   onNext,
   onPrevious,
   onRefresh,
@@ -25,6 +26,7 @@ export function VndbReviewPage({
   snap: VndbJourneySnapshot;
   busy: boolean;
   onReview: (body: VndbReviewInput) => void;
+  onOffset: (offset: number) => void;
   onNext: () => void;
   onPrevious: () => void;
   onRefresh: () => void;
@@ -35,6 +37,15 @@ export function VndbReviewPage({
   const sourcePanelId = useId();
   const reviewListId = useId();
   const current = snap.page?.rows ?? [];
+  const pages = importReviewPages({
+    offset: snap.offset,
+    size: VNDB_PAGE,
+    shown: current.length,
+    total: snap.total,
+    nextOffset: snap.page?.next ?? null,
+    busy,
+    onOffset,
+  });
   const scoreNotices = new Map(snap.scoreNotices.map((item) => [item.ordinal, item]));
   // A title can carry both a status and a vote. Only confirmation counts independent changes.
   const recorded = new Set<number>();
@@ -49,7 +60,9 @@ export function VndbReviewPage({
       stage="review"
       actions={
         <div className="min-w-0 space-y-3">
-          {snap.offset > 0 ? (
+          <p className="text-sm font-medium tabular-nums">{m.rw_portability_reviewed({ count: recorded.size })}</p>
+          <VndbPendingReview snap={snap} />
+          {!pages.numbered && snap.offset > 0 ? (
             <ImportAction type="button" variant="outline" disabled={busy} onClick={onPrevious}>
               {m.library_vndb_previous_page()}
             </ImportAction>
@@ -57,7 +70,7 @@ export function VndbReviewPage({
           <ImportAction type="button" variant="outline" disabled={busy} onClick={onRefresh}>
             {m.library_vndb_refresh_page()}
           </ImportAction>
-          {snap.page?.next !== null && snap.page ? (
+          {!pages.numbered && snap.page?.next !== null && snap.page ? (
             <ImportAction type="button" variant="outline" disabled={busy} onClick={onNext}>
               {m.library_vndb_next_page()}
             </ImportAction>
@@ -72,20 +85,14 @@ export function VndbReviewPage({
         </div>
       }
     >
-      <ImportReviewHeader
-        status={m.library_vndb_page_progress({
-          shown: current.length,
-          loaded: snap.rows.length,
-          total: snap.total,
-          reviewed: recorded.size,
-        })}
-      />
-      <VndbPendingReview snap={snap} />
+      <ImportReviewHeader status={pages.range} />
+      {pages.top}
       {snap.page?.state === 'cancelled' ? <p role="status">{m.library_vndb_stopped_cancelled()}</p> : null}
       {current.length === 0 ? <ImportEmpty /> : null}
       <ImportReviewJump
         key={JSON.stringify([snap.uploadId, snap.offset, current.map((row) => row.ordinal)])}
         listId={reviewListId}
+        offset={snap.offset}
         busy={busy || !snap.reviewCurrent || snap.cancelled}
         rows={current.map((row) => ({
           title: row.title || m.library_vndb_untitled(),
@@ -112,6 +119,7 @@ export function VndbReviewPage({
           );
         })}
       </ul>
+      {pages.bottom}
       <div className="flex min-w-0 flex-wrap gap-3">
         <ImportAction
           type="button"

@@ -10,13 +10,15 @@ function searchable(title: string) {
   return title.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-/** Positions belong only to the adjacent list. Never resolve a choice by title or provider ID. */
+/** Display the original row number. Focus by index within the adjacent list, even for identical titles. */
 export function ImportReviewJump({
   listId,
+  offset,
   rows,
   busy,
 }: {
   listId: string;
+  offset: number;
   rows: readonly ReviewRow[];
   busy: boolean;
 }) {
@@ -26,9 +28,7 @@ export function ImportReviewJump({
   if (rows.length < 2) return null;
   const needle = searchable(query);
   const first = rows.findIndex((row) => !row.reviewed);
-  const matches = needle
-    ? rows.flatMap((row, index) => (searchable(row.title).includes(needle) ? [index] : []))
-    : [];
+  const matches = needle ? rows.flatMap((row, index) => (searchable(row.title).includes(needle) ? [index] : [])) : [];
 
   function jump(index: number) {
     if (busy || !rows[index]) return;
@@ -103,7 +103,7 @@ export function ImportReviewJump({
                 disabled={busy}
               >
                 <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {m.rwimportjump_position({ position: index + 1 })}
+                  {m.rwimportjump_position({ position: offset + index + 1 })}
                 </span>
                 <bdi className="min-w-0 font-medium wrap-anywhere">{rows[index]!.title}</bdi>
               </Button>

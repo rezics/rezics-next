@@ -149,7 +149,10 @@ navigation separately so its controls stay outside the polite status. Existing r
 refused and retry states and their exact addresses. Result counts come from the producer.
 
 `CataloguePageNavigation` takes an admitted finite page number, a known page count and a function returning the
-complete address for each page. For opaque cursors, use the owning visit controller and its supplied controls.
+complete address for each page. A private in-memory selection supplies `onPageChange` and optional `disabled`
+instead. Use native links for addresses and buttons for private selections. Place the numbers with the result
+count and repeat them after long lists. Skipped numbers have a visible gap. Use the gap to jump on narrow
+layouts and the inline field on wide layouts. For opaque cursors, use the owning visit controller and its supplied controls.
 For example, a preview passes the same committed filter and sort values to every page URL and includes the current
 page and source anchor when building a work visit. The shared view never constructs detail or return URLs.
 Editorial fixtures retain their local filtering, ordered rows, known totals and scope. Search and Library retain

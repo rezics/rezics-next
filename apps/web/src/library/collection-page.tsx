@@ -1,3 +1,4 @@
+import { CollectionPageTrail, useCollectionPages } from './collection-page-trail';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collection-applications';
 import { cn } from '@rezics/ui/utils';
@@ -186,6 +187,7 @@ type CollectionPageProps = {
   publicExportPage?: CollectionPageResult;
   queryKey: readonly unknown[];
   refreshPage: () => Promise<EditableCollectionPage>;
+  retryPublicMembers?: () => Promise<void>;
   readEditorPage?: () => Promise<EditableCollectionPage>;
   cursor: string | undefined;
   layout?: 'grid' | 'list';
@@ -300,6 +302,7 @@ function CollectionPageLifetime({
   publicExportPage,
   queryKey,
   refreshPage,
+  retryPublicMembers,
   readEditorPage,
   cursor,
   layout = 'list',
@@ -711,6 +714,23 @@ function CollectionPageLifetime({
     if (!isCurrent()) return;
     await router.invalidate();
     return isCurrent() ? refreshed : undefined;
+  }
+
+  async function retryMembers() {
+    if (!retryPublicMembers) return reloadFromControl();
+    // A visitor can re-run the public loader at the exact URL. Editor reads stay session-only.
+    if (!mounted.current || membersReadActive.current) return;
+    membersReadActive.current = true;
+    setReadingMembers(true);
+    setFailure('');
+    try {
+      await retryPublicMembers();
+    } catch {
+      if (mounted.current) setFailure(m.error_message());
+    } finally {
+      membersReadActive.current = false;
+      if (mounted.current) setReadingMembers(false);
+    }
   }
 
   async function reloadFromControl() {
@@ -1688,12 +1708,26 @@ function CollectionPageLifetime({
     )
       ? { id: recentId, viewPublic: hasPublicOrder ? () => viewPublicOrder(recentId) : undefined }
       : undefined;
-  const laterMembersPage = cursor !== undefined || page.cursor !== undefined || !page.firstPage;
+  const restarted = page.firstPage && (cursor !== undefined || page.cursor !== undefined);
+  const readingCursor = page.firstPage ? undefined : (cursor ?? page.cursor);
+  const laterMembersPage = !page.firstPage;
   const emptyMembersWindow = !editing && (laterMembersPage || page.next !== null);
   const mayContinueMembers = !editing && readPageReady && !page.filterStatus && !page.filterIgnored?.length;
+  const trail = useCollectionPages({
+    scope: JSON.stringify([
+      page.provenance?.viewerId ?? viewerId,
+      page.publicMemberWindow,
+      page.revision,
+      collectionViewAddress(page.id, 'list', undefined, search),
+    ]),
+    ready: mayContinueMembers && !readingMembers && hydrated,
+    current: readingCursor ?? null,
+    reset: restarted,
+    next: page.next,
+  });
   const showPageJump = mayContinueMembers && readMembers.length > 1 && (laterMembersPage || Boolean(page.next));
   const readPositionScope = collectionPositionScope(
-    { firstPage: page.firstPage, cursor: cursor ?? page.cursor },
+    { firstPage: page.firstPage, cursor: readingCursor },
     collectionPageIsFiltered(page, search),
   );
   const filteredOccurrenceActions = (
@@ -1765,6 +1799,10 @@ function CollectionPageLifetime({
   function openPage(event: MouseEvent<HTMLAnchorElement>) {
     if (!navigateReading || !plainClick(event)) return;
     event.preventDefault();
+    if (!find && event.currentTarget.closest('[data-collection-pager]')) {
+      reading.departPage();
+      trail.move(new URL(event.currentTarget.href).searchParams.get('cursor'));
+    }
     navigateReading(event.currentTarget.getAttribute('href')!);
   }
   if (editing && !ownerCurrent) return <p role="status">{m.library_collection_actions_unavailable()}</p>;
@@ -1958,7 +1996,7 @@ function CollectionPageLifetime({
                       id={page.id}
                       title={page.title}
                       following={page.following}
-                      returnTo={readingAddress(layout, cursor)}
+                      returnTo={readingAddress(layout, readingCursor)}
                     />
                   ) : null}
                   <ResourceAccessLink resourceId={page.id} />
@@ -1968,7 +2006,12 @@ function CollectionPageLifetime({
             />
             <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
             {linksOwner ? (
-              <CollectionSavedLinks collectionTitle={page.title} collectionId={page.id} owner={linksOwner} isCurrent={isCurrent} />
+              <CollectionSavedLinks
+                collectionTitle={page.title}
+                collectionId={page.id}
+                owner={linksOwner}
+                isCurrent={isCurrent}
+              />
             ) : null}
           </>
         ) : null}
@@ -2165,7 +2208,7 @@ function CollectionPageLifetime({
           <CollectionReadingToolbar
             value={layout}
             toolbarRef={toolbar}
-            href={(next) => readingAddress(next, cursor)}
+            href={(next) => readingAddress(next, readingCursor)}
             onValueChange={onLayoutChange}
             order={
               readPageReady && readMembers.length > 1
@@ -2225,6 +2268,26 @@ function CollectionPageLifetime({
               </Button>
             ) : null}
           </CollectionReadingToolbar>
+        ) : null}
+        {restarted && mayContinueMembers ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.library_collections_cursor_reset()}
+          </p>
+        ) : null}
+        {mayContinueMembers && (laterMembersPage || trail.next) ? (
+          <CollectionPageTrail
+            trail={trail}
+            link={(target, label, content) => (
+              <a
+                aria-label={label}
+                onClick={openPage}
+                href={readingAddress(layout, target ?? undefined)}
+                className={buttonVariants({ variant: 'ghost', className: 'ui-control min-w-11 px-3' })}
+              >
+                {content}
+              </a>
+            )}
+          />
         ) : null}
         <CollectionFilterFeedback
           id={page.id}
@@ -2540,7 +2603,7 @@ function CollectionPageLifetime({
                 recovery={{
                   retrying: readingMembers,
                   disabled: pending || draftFrozen || editing,
-                  onRetry: () => void reloadFromControl(),
+                  onRetry: () => void retryMembers(),
                 }}
               />
               {showingPublicOrder ? null : !editing ? (
@@ -2909,6 +2972,7 @@ function CollectionPageLifetime({
         ) : null}
         {mayContinueMembers && (laterMembersPage || page.next || readMembers.length > 1) ? (
           <nav
+            data-collection-pager
             ref={pageLinks}
             id={pageLinksId}
             tabIndex={showPageJump ? -1 : undefined}
@@ -2923,12 +2987,23 @@ function CollectionPageLifetime({
             {laterMembersPage ? (
               <a onClick={openPage} href={readingAddress(layout, undefined)} className={buttonClass}>
                 <ChevronsLeftIcon aria-hidden="true" />
-                {m.library_dynamic_page_reader_first_page()}
+                <span className="max-sm:sr-only">{m.library_dynamic_page_reader_first_page()}</span>
               </a>
             ) : null}
-            {page.next ? (
-              <a onClick={openPage} href={readingAddress(layout, page.next)} className={buttonClass}>
-                {m.library_collection_more()}
+            {trail.previous != null ? (
+              <a onClick={openPage} href={readingAddress(layout, trail.previous)} className={buttonClass}>
+                <ArrowLeftIcon aria-hidden="true" />
+                {m.library_collections_previous()}
+              </a>
+            ) : null}
+            {trail.start !== null && (laterMembersPage || trail.next) ? (
+              <span className="text-sm text-muted-foreground">
+                {m.subject_connections_page_status({ page: trail.start + trail.index })}
+              </span>
+            ) : null}
+            {trail.next ? (
+              <a onClick={openPage} href={readingAddress(layout, trail.next)} className={buttonClass}>
+                {m.library_next_page()}
                 <ArrowRightIcon aria-hidden="true" />
               </a>
             ) : null}

@@ -329,7 +329,7 @@ export const FindExactOccurrenceInCollection: Story = {
   ),
   play: async ({ canvas, canvasElement, globals, userEvent }) => {
     await expectReadingOrder(canvasElement, [original.id]);
-    const more = await canvas.findByRole('link', { name: m.library_collection_more() });
+    const more = await canvas.findByRole('link', { name: m.library_next_page() });
     await userEvent.click(more);
     const [source] = await expectReadingOrder(canvasElement, [duplicate.id]);
     await expect(locator.listCursors).toContain(null);

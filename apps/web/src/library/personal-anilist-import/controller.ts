@@ -1203,6 +1203,7 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
     retryFailed,
     cancelAdmission,
     discard,
+    movePage,
     nextPage: () => movePage(next),
     previousPage: () => movePage(coordinates.position().previous),
     firstPage: () => movePage(coordinates.position().canFirst ? coordinates.first : null),

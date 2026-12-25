@@ -1,3 +1,4 @@
+import { reviewStatus } from './review-status';
 import { ImportDetails, ImportTarget } from './presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -190,7 +191,7 @@ export function VndbScoreReview({
       {scoreDecision ? (
         <div className="space-y-1 rounded-sm bg-muted/40 p-2 text-sm" data-vndb-score-decision={scoreDecision.reviewId}>
           {scoreDecision.targetId !== targetId ? <ImportTarget target={scoreDecision.targetId} /> : null}
-          <p role="status">{m.library_vndb_score_reviewed({ status: scoreDecision.status })}</p>
+          <p role="status">{m.library_vndb_score_reviewed({ status: reviewStatus(scoreDecision.status) })}</p>
           <p>
             {scoreDecision.action === 'vote'
               ? m.library_vndb_score_selected_vote({ units: scoreDecision.units ?? 0 })
