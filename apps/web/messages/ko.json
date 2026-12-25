@@ -4737,7 +4737,7 @@
   "following_mix_no_match": "이 페이지에 필터와 일치하는 토론이 없습니다.",
   "following_mix_rule": "{realm} 필터",
   "following_navigation_previous": "이전 페이지",
-  "following_navigation_recover_removal": "팔로잉 페이지를 바꾸기 전에 현재 팔로우 취소를 마치거나 다시 시도하세요.",
+  "following_navigation_recover_removal": "페이지를 바꾸기 전에 현재 변경을 완료하거나 다시 시도하세요.",
   "following_navigation_unavailable": "이 페이지 링크가 더 이상 유효하지 않아 다음 팔로잉 페이지를 이용할 수 없습니다.",
   "following_reading_close": "살펴보기 닫기",
   "following_reading_collection_id": "팔로우한 Collection ID",

@@ -593,19 +593,42 @@ function MineFollowingPageState({
 }) {
   const canUnfollow = useOperation('follow.delete');
   const canReadCollection = useOperation('collection.get');
-  const [follows, setFollows] = useState(page.follows);
-  const [removed, setRemoved] = useState(false);
+  const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [refollowed, setRefollowed] = useState<ReadonlySet<string>>(() => new Set());
+  const removed = removedIds.size > 0;
+  const focusAfterRefollow = useRef<string | null>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const article = useRef<HTMLElement>(null);
 
   const locale = getLocale();
-  const prepared = useMemo(() => prepareFollowing(page, locale), [page, locale]);
-  const active = useMemo(() => {
-    const activeIds = new Set(follows.map((follow) => follow.targetId));
-    return prepared.rows.filter((row) => activeIds.has(row.follow.targetId));
-  }, [prepared, follows]);
+  // Preserve the window and unrelated row commands. Following again creates an explicit edge.
+  const prepared = useMemo(
+    () =>
+      prepareFollowing(
+        refollowed.size
+          ? {
+              ...page,
+              follows: page.follows.map((row) =>
+                refollowed.has(row.targetId) ? { ...row, reason: 'explicit' as const } : row,
+              ),
+            }
+          : page,
+        locale,
+      ),
+    [page, locale, refollowed],
+  );
+  const active = useMemo(
+    () => prepared.rows.filter((row) => !removedIds.has(row.follow.targetId)),
+    [prepared, removedIds],
+  );
+  useLayoutEffect(() => {
+    const id = focusAfterRefollow.current;
+    focusAfterRefollow.current = null;
+    if (id && document.activeElement === document.body) followingReturnTrigger(article.current, id)?.focus();
+  }, [removedIds]);
   const [pageView, setPageView] = useState(originalPageView);
-  const displayed = useMemo(() => displayedFollows(active, pageView, locale), [active, pageView, locale]);
+  const visible = useMemo(() => displayedFollows(prepared.rows, pageView, locale), [prepared, pageView, locale]);
+  const displayed = visible.filter((row) => !removedIds.has(row.follow.targetId));
   const readingOrigin = useHistoryCurrentOrigin(
     JSON.stringify([locale, cursor, canReadCollection]),
     followingReadingOperations,
@@ -758,9 +781,6 @@ function MineFollowingPageState({
       {!addressRejected && !page.forbidden && page.signedIn && page.cursorReset ? (
         <p role="status">{m.library_collections_cursor_reset()}</p>
       ) : null}
-      {!addressRejected && !page.forbidden && page.signedIn && removed ? (
-        <p role="status">{m.library_follow_removed()}</p>
-      ) : null}
       {reading.suspended ? <p role="status">{m.following_reading_return_preparing()}</p> : null}
       {nextUnavailable && !addressRejected && !page.forbidden ? (
         <p role="status">{m.following_navigation_unavailable()}</p>
@@ -819,9 +839,9 @@ function MineFollowingPageState({
     </>
   );
   const directory =
-    !addressRejected && !page.forbidden && active.length ? (
+    !addressRejected && !page.forbidden && (active.length || removed) ? (
       <>
-        {!status && !reading.suspended ? (
+        {active.length > 0 && !status && !reading.suspended ? (
           <FollowingPageTools
             current={reading.current}
             view={pageView}
@@ -839,8 +859,48 @@ function MineFollowingPageState({
           className="min-w-0 list-none divide-y divide-border empty:hidden"
           aria-label={m.library_following_heading()}
         >
-          {displayed.map((row) => {
+          {visible.map((row) => {
             const { follow, actionTitle } = row;
+            if (removedIds.has(follow.targetId)) {
+              const available = row.destination && (row.destination.kind !== 'collection' || canReadCollection);
+              return (
+                <li
+                  key={follow.targetId}
+                  className="flex flex-wrap items-center justify-between gap-2 px-1 py-3 sm:px-3"
+                >
+                  <div className="min-w-0 flex-1 basis-40 text-sm text-muted-foreground wrap-anywhere">
+                    <p role="status">{m.library_follow_removed()}</p>
+                    <bdi className="font-medium text-foreground">{actionTitle}</bdi>
+                  </div>
+                  {available && (
+                    <FollowTargetControl
+                      origin={origin}
+                      intentOwner={intentOwnerFor(follow.targetId)}
+                      targetId={follow.targetId}
+                      labelContext={actionTitle}
+                      following={false}
+                      disabled={!!status || reading.suspended}
+                      {...(navigation ? { onRemovalUnsettledChange: navigation.removalChanged } : {})}
+                      onRefollowed={() => {
+                        if (!origin.isCurrent()) return;
+                        if (
+                          document.activeElement === document.body ||
+                          document.activeElement?.closest('[data-slot="follow-control"]')
+                        )
+                          focusAfterRefollow.current = follow.targetId;
+                        reading.close(false);
+                        setRefollowed((current) => new Set(current).add(follow.targetId));
+                        setRemovedIds((current) => {
+                          const next = new Set(current);
+                          next.delete(follow.targetId);
+                          return next;
+                        });
+                      }}
+                    />
+                  )}
+                </li>
+              );
+            }
             return (
               <FollowingReadingRow
                 key={follow.targetId || follow.idempotencyKey}
@@ -879,21 +939,24 @@ function MineFollowingPageState({
                           if (!origin.isCurrent()) return;
                           const selected = reading.selection?.row.follow.targetId === follow.targetId;
                           if (selected) reading.close(false);
+                          const index = displayed.indexOf(row);
+                          const neighbor = displayed[index + 1] ?? displayed[index - 1];
+                          const trigger = neighbor && followingReturnTrigger(article.current, neighbor.follow.targetId);
+                          const fallback = trigger || listHeading.current;
                           const focused = document.activeElement;
                           if (
                             focused === document.body ||
                             focused?.closest<HTMLElement>('[data-follow-target]')?.dataset.followTarget ===
                               follow.targetId ||
                             (selected && focused?.closest('#following-inspection'))
-                          ) {
-                            const index = displayed.indexOf(row);
-                            const neighbor = displayed[index + 1] ?? displayed[index - 1];
-                            const trigger =
-                              neighbor && followingReturnTrigger(article.current, neighbor.follow.targetId);
-                            (trigger || listHeading.current)?.focus();
-                          }
-                          setFollows((items) => items.filter((item) => item.targetId !== follow.targetId));
-                          setRemoved(true);
+                          )
+                            fallback?.focus();
+                          // A menu portal can own focus until its trigger has already disappeared.
+                          window.requestAnimationFrame?.(() => {
+                            if (origin.isCurrent() && fallback?.isConnected && document.activeElement === document.body)
+                              fallback.focus();
+                          });
+                          setRemovedIds((current) => new Set(current).add(follow.targetId));
                         }}
                       />
                     </span>
@@ -904,7 +967,9 @@ function MineFollowingPageState({
           })}
         </ul>
       </>
-    ) : !addressRejected && !page.forbidden && page.signedIn && !status ? (
+    ) : null;
+  const empty =
+    !active.length && !addressRejected && !page.forbidden && page.signedIn && !status ? (
       <ResultEmptyState
         locale={locale}
         headingLevel={2}
@@ -1021,7 +1086,12 @@ function MineFollowingPageState({
       onRefresh={refreshAction}
       refreshDisabled={!!status || navigationDisabled}
       windowStatus={windowStatus}
-      directory={directory}
+      directory={
+        <>
+          {directory}
+          {empty}
+        </>
+      }
       windowNavigation={windowNavigation}
       inspection={inspection}
       locale={locale}
