@@ -1845,6 +1845,7 @@
         "apps/web/src/community/index.ts",
         "apps/web/src/community/realm-catalogue-entry.ts",
         "apps/web/src/community/realm-reading-return.ts",
+        "apps/web/src/media/share-link-field.tsx",
         "apps/web/src/media/cover-src.ts",
         "apps/web/src/media/summary.ts",
         "apps/web/src/media/content-failure.ts",
@@ -2073,6 +2074,13 @@
         "apps/web/src/reader/lifetime/**"
       ],
       "publicEntries": [
+        "apps/web/src/paths/address.ts",
+        "apps/web/src/paths/destination.ts",
+        "apps/web/src/paths/editor.tsx",
+        "apps/web/src/paths/landing.tsx",
+        "apps/web/src/paths/menu.tsx",
+        "apps/web/src/paths/server.ts",
+        "apps/web/src/paths/workspace.tsx",
         "apps/web/src/shell/resource-href.ts",
         "apps/web/src/document-body.tsx",
         "apps/web/src/identity/read.ts",

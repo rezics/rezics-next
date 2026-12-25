@@ -11,7 +11,6 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
-import { loadInventory } from '../accounts/management/data';
 import { kernelClient, type SessionEnv } from '../kernel/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { prepareExpectedReader } from '../session/expected-reader';
@@ -62,14 +61,13 @@ export const readPaths = createServerFn({ method: 'GET' })
       if (!viewer || !authorization || !csrfToken) return { kind: 'failed' as const, status: 401 };
       const { ownerId, namespaceId, prefix, after, rootsAfter } = data;
       if (data.owners) {
-        const result = await loadInventory(client, authorization, after ? { organizationsCursor: after } : {}, signal);
-        if (
-          result.state !== 'ready' ||
-          result.value.viewer.account.id !== viewer ||
-          result.value.organizations.state !== 'ready'
-        )
+        const { data: inventory } = await client.me.managedAccounts.get({
+          query: after ? { organizationsCursor: after } : {},
+          fetch: { signal, cache: 'no-store', redirect: 'error' },
+        });
+        if (!inventory || inventory.viewer.account.id !== viewer || inventory.organizations.state !== 'ready')
           return { kind: 'failed' as const, status: 503 };
-        const { items, next } = result.value.organizations;
+        const { items, next } = inventory.organizations;
         const organizations = items
           .filter((item) => item.role === 'owner' && item.navigation?.state === 'admitted')
           .map((item) => item.account);

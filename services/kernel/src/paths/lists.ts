@@ -1,6 +1,7 @@
 import {
   PATH_PAGE_SIZE,
   PATH_MAX_BYTES,
+  normalizePathPrefix,
   ROOT_NAMESPACE_ID,
   type PathBinding,
   type PathPage,
@@ -19,7 +20,6 @@ import {
   describe,
   getRow,
   invalid,
-  keyFor,
   location,
   reference,
   requireController,
@@ -149,8 +149,8 @@ export async function listBindings(
     withBoundedReadOnlyTransaction(config.pool, deadline, async (db) => {
       const ns = await getRow(db, namespaceId);
       if (namespaceId !== ROOT_NAMESPACE_ID) await visibleNamespace(db, actor, ns, config.clock());
-      const raw = query.prefix ?? '';
-      const prefix = !raw ? '' : raw.endsWith('/') ? keyFor(ns.policy, raw.slice(0, -1)) + '/' : keyFor(ns.policy, raw);
+      const prefix = normalizePathPrefix(query.prefix ?? '', ns.policy);
+      if (prefix === null) throw invalid();
       const range = {
         ...location(namespaceId),
         lower_bound: prefix,

@@ -1,7 +1,7 @@
 import {
   PATH_MAX_BYTES,
   ROOT_NAMESPACE_ID,
-  normalizePath,
+  normalizePathPrefix,
   type PathBinding,
   type PathNamespace,
   type PathPage,
@@ -382,7 +382,7 @@ function NamespaceDetail({
     const input = event.currentTarget.elements.namedItem('prefix');
     if (!(input instanceof HTMLInputElement)) return;
     const prefix = input.value.trim();
-    if (prefix && !normalizePath(prefix.endsWith('/') ? prefix.slice(0, -1) : prefix, namespace.policy)) {
+    if (normalizePathPrefix(prefix, namespace.policy) === null) {
       input.setCustomValidity(m.paths_invalid());
       input.reportValidity();
       return;

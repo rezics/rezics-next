@@ -156,3 +156,13 @@ test('competing claims, retries and stale edits cannot replace an identity', asy
   const aliases = await get<PathPage<PathBinding>>('bindings', { namespaceId, ...plugin });
   expect(aliases.items).toEqual([moved]);
 });
+
+test('two different first names for the same resource leave exactly one primary', async () => {
+  const { id: namespaceId } = await command<PathNamespace>(owner, publicSource);
+  const names = await Promise.all(
+    ['alpha', 'beta'].map((path) => command(owner, { action: 'claim', namespaceId, path, target: plugin })),
+  );
+  expect(names.filter((row) => row.primary)).toHaveLength(1);
+  const rows = await get<PathPage<PathBinding>>('bindings', { namespaceId, ...plugin });
+  expect(rows.items.map((item) => item.primary)).toEqual([true, false]);
+});

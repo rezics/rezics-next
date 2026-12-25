@@ -87,6 +87,17 @@ export function normalizePath(raw: string, policy: PathPolicy = 'exact'): string
   return key;
 }
 
+/** A trailing separator restricts browsing to longer names. It never creates an address. */
+export function normalizePathPrefix(raw: string, policy: PathPolicy): string | null {
+  if (!raw) return '';
+  if (raw.length > PATH_MAX_BYTES || bytes.encode(raw).length > PATH_MAX_BYTES) return null;
+  if (!raw.endsWith('/')) return normalizePath(raw, policy);
+  const scope = policy === 'npm' && raw.startsWith('@') ? raw.slice(1, -1) : raw.slice(0, -1);
+  const key = normalizePath(scope, policy);
+  if (!key || (policy === 'npm' && key.includes('/'))) return null;
+  return key + '/';
+}
+
 export function rootPathFamily(path: string): 'zone' | 'namespace' | null {
   if (namedZone.test(path)) return 'zone';
   return entry.test(path) && !reserved.has(path) ? 'namespace' : null;

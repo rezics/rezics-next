@@ -13,7 +13,7 @@ import { partitionReadClient, partitionReadClients } from '../database/pool.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { PACKAGE_ID_PATTERN } from '../launcher/contract.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { AuthenticationError, type AccessClient, type Actor } from '../request/access.ts';
+import { AuthenticationError, type AccessClient, type AccountActor, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { ZONE_PAGE_ID_PATTERN } from '../zones/index.ts';
 import namespaceSql from './namespace.sql';
@@ -100,19 +100,24 @@ export async function findName(db: AccessClient, namespaceId: string, path: stri
     .rows[0];
 }
 
-async function activeAccounts(db: AccessClient, requested: string[]) {
-  const ids = [...new Set(requested)];
+async function activeAccounts(db: AccessClient, requested: string[], viewer?: AccountActor) {
+  const ids = [...new Set(viewer ? [...requested, viewer.accountId] : requested)];
   await partitionReadClients(db, [...new Set(ids.map((id) => partitionOf(route(id))))]);
-  return new Map(
+  const active = new Map(
     (await readNativeAccountStates(db, ids))
       .filter((row) => row.state === 'active' && !row.fenced)
-      .map((row) => [row.id, row]),
+      .map((row) => [row.id, row] as const),
   );
+  if (viewer) {
+    const current = active.get(viewer.accountId);
+    if (!current || BigInt(current.minimumAuthnEpoch) > BigInt(viewer.authnEpoch)) throw forbidden();
+  }
+  return active;
 }
 
 export async function requireController(db: AccessClient, actor: Actor, ownerId: string, at: Date) {
   const viewer = account(actor);
-  const owner = (await activeAccounts(db, [ownerId])).get(ownerId);
+  const owner = (await activeAccounts(db, [ownerId], viewer)).get(ownerId);
   if (
     !owner ||
     (viewer.accountId !== ownerId &&
@@ -150,11 +155,13 @@ export function describe(row: NamespaceRow, role: PathNamespace['role']): PathNa
 /** Membership is evaluated against Access on each visit and write, never copied into a name. */
 export async function visibleNamespace(db: AccessClient, actor: Actor, row: NamespaceRow, at: Date) {
   if (!row.owner_id) throw missing();
-  const viewer = actor.kind === 'account' && actor.scopes.includes('path:read') ? actor.accountId : null;
-  const principals = await activeAccounts(db, [
-    row.owner_id,
-    ...(viewer ? row.grants.map((grant) => grant.accountId) : []),
-  ]);
+  const authenticated = actor.kind === 'account' && actor.scopes.includes('path:read') ? actor : undefined;
+  const viewer = authenticated?.accountId;
+  const principals = await activeAccounts(
+    db,
+    [row.owner_id, ...(viewer ? row.grants.map((grant) => grant.accountId) : [])],
+    authenticated,
+  );
   const owner = principals.get(row.owner_id);
   if (!owner) throw missing();
   if (viewer) {

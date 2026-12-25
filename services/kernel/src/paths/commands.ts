@@ -208,7 +208,7 @@ export async function writePath(
         revision = 1;
       } else {
         // Serialize allocations and primary switches only within this namespace.
-        const ns = await getRow(db, id, true);
+        const ns = await getRow(db, id, input.action !== 'update');
         if (input.action === 'update') {
           if (!ns.owner_id) throw forbidden();
           await requireController(db, actor, ns.owner_id, at);

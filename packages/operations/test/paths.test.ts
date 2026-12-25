@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { normalizePath, rootPathFamily, splitPublicPath } from '../src/paths.ts';
+import { normalizePath, normalizePathPrefix, rootPathFamily, splitPublicPath } from '../src/paths.ts';
 
 test('only public syntax chooses a namespace boundary', () => {
   expect(splitPublicPath('npm/@aurora/ui')).toEqual({ root: 'npm', local: '@aurora/ui' });
@@ -14,6 +14,8 @@ test('normalization keeps exact keys distinct and never decodes URL syntax', () 
   expect(normalizePath('a/É', 'folded')).toBe('a/é');
   expect(normalizePath('a/É')).toBe('a/É');
   expect(normalizePath('@aurora/ui', 'npm')).toBe('aurora/ui');
+  expect(normalizePathPrefix('@aurora/', 'npm')).toBe('aurora/');
+  expect(normalizePath('@aurora/', 'npm')).toBeNull();
   expect(normalizePath('aurora/ui/v2', 'npm')).toBeNull();
   expect(normalizePath('@aurora/ui')).toBeNull();
   for (const key of [
