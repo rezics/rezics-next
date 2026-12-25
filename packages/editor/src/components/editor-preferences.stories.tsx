@@ -51,8 +51,9 @@ export const Settings: Story = {
 export const NumericEntry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const size = canvas.getByRole('spinbutton', { name: 'Text size (px)' });
+    const size = await canvas.findByRole('spinbutton', { name: 'Text size (px)' });
     await userEvent.clear(size);
+    await expect(size).toHaveValue(null);
     await userEvent.type(size, '20');
     await userEvent.tab();
     await expect(size).toHaveValue(20);

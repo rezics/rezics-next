@@ -1143,6 +1143,7 @@ export function StatementFields({
         <>
           <section
             {...section('fact')}
+            role={Heading === 'parent' ? 'group' : undefined}
             aria-label={Heading === 'parent' ? pageText(definition?.labels, locale).text : undefined}
             className={sectionClassName}
           >

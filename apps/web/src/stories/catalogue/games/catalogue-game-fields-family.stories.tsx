@@ -2,7 +2,7 @@ import { chooseAddonBase } from '../add-ons/addon-creation';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import { catalogueEditor } from '../../../features/catalogue/editor-lifetime';
 import { GameInitialFacts } from '../../../features/catalogue/game-profile-fields';
@@ -30,8 +30,8 @@ const citation = 'https://archive.example/game/' + 'complete-original-record-'.r
 type Row = { key: string; statement: StatementInput };
 type Scenario = GameScenario | 'pending';
 function rows(count: number): Row[] {
-  return Array.from({ length: count }, (_, index) => ({
-    key: `supplied-${index}`,
+  return Array.from({ length: count }, () => ({
+    key: crypto.randomUUID(),
     statement: {
       property: { id: 'schema:inLanguage' },
       value: { type: 'value', content: 'ja' },
@@ -205,7 +205,9 @@ async function inspectFrames(canvasElement: HTMLElement) {
     await contained(heading);
     await expect(heading.className).not.toMatch(/truncate|line-clamp/);
     await expect(frame.closest('section')).toBe(frame.parentElement);
-    for (const element of frame.querySelectorAll<HTMLElement>('p, label:not(.sr-only), input, select, a, button')) {
+    for (const element of frame.querySelectorAll<HTMLElement>(
+      'p:not(.sr-only), label:not(.sr-only), input:not([aria-hidden="true"], [type="hidden"]), select, a, button',
+    )) {
       await contained(element);
     }
   }
@@ -215,7 +217,7 @@ export const InitialFacts: Story = {
   name: 'Edit initial game facts',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('group', { name: m.game_profile_initial() })).toBeVisible();
+    await expect(await canvas.findByRole('group', { name: m.game_profile_initial() })).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.correction_value() })).toHaveValue('ja');
     await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(sourceUrl);
   },
@@ -223,9 +225,15 @@ export const InitialFacts: Story = {
 export const IndependentSelectors: Story = {
   args: { independent: true, long: true },
   play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByRole('group', { name: m.game_profile_initial() });
     const mounts = canvasElement.querySelectorAll<HTMLElement>('[data-family-initial]');
     const first = within(mounts[0]!);
     const second = within(mounts[1]!);
+    for (const mount of mounts) {
+      for (const label of mount.querySelectorAll<HTMLLabelElement>('label[for]')) {
+        await expect(mount.contains(label.control)).toBe(true);
+      }
+    }
     const selectors = [first, second].map((scope) => scope.getByRole('combobox', { name: m.character_add_fact() }));
     await expect(selectors[0]!.id).not.toBe(selectors[1]!.id);
     for (let index = 0; index < 2; index++) {
@@ -234,7 +242,8 @@ export const IndependentSelectors: Story = {
       }) as HTMLLabelElement;
       await expect(label.htmlFor).toBe(selectors[index]!.id);
       await userEvent.click(label);
-      await expect(selectors[index]!).toHaveFocus();
+      if (selectors[index]!.getAttribute('aria-expanded') === 'true') await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(selectors[index]!).toHaveFocus());
       await chooseSelectValue(selectors[index]!, 'schema:url');
       await target(selectors[index]!);
       await userEvent.tab();
@@ -263,8 +272,8 @@ export const MultiplicityAndLimit: Story = {
   args: { count: 31 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const select = canvas.getByRole('combobox', { name: m.character_add_fact() });
-    const add = canvas.getByRole('button', { name: m.correction_add() });
+    const select = await canvas.findByRole('combobox', { name: m.character_add_fact() });
+    const add = canvas.getAllByRole('button', { name: m.correction_add() })[0]!;
     await chooseSelectValue(select, 'schema:inLanguage');
     await target(add);
     await userEvent.click(add);
@@ -272,6 +281,11 @@ export const MultiplicityAndLimit: Story = {
     await chooseSelectValue(select, 'schema:inLanguage');
     await expect(add).toBeDisabled();
     await userEvent.click(canvas.getAllByRole('button', { name: m.recipe_remove_field() })[0]!);
+    const confirmation = canvas.getByRole('group', {
+      name: m.candidate_confirm_title({ action: m.recipe_remove_field() }),
+    });
+    await expect(add).toBeDisabled();
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.recipe_remove_field() }));
     await expect(add).toBeEnabled();
   },
 };
@@ -279,6 +293,7 @@ export const RemovedDefinition: Story = {
   args: { removed: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: m.catalogue_file_language() })).toBeVisible();
     await expect(canvas.getByText(m.candidate_value_unavailable())).toBeVisible();
     await expect(canvas.getByText(m.correction_preserved())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.recipe_remove_field() })).toBeEnabled();
@@ -287,6 +302,7 @@ export const RemovedDefinition: Story = {
 export const EmptyInitial: Story = {
   args: { count: 0 },
   play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('group', { name: m.game_profile_initial() });
     await expect(canvasElement.querySelector('[data-slot="game-initial-fact"]')).toBeNull();
     await expect(within(canvasElement).getByRole('button', { name: m.correction_add() })).toBeDisabled();
   },

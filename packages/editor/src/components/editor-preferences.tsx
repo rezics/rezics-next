@@ -2,7 +2,7 @@
 
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 
-import { useEffect, useId, useState } from 'react';
+import { useLayoutEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Toggle } from '@rezics/ui/shadcn/toggle';
@@ -143,7 +143,8 @@ function ShortcutField({
 }) {
   const inputId = useId();
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  // Synchronize external values before input can begin. A deferred reset can overwrite the first edit.
+  useLayoutEffect(() => setDraft(value), [value]);
   const issue = editorShortcutIssue(id, draft, bindings);
   const message =
     issue?.reason === 'conflict'
@@ -220,7 +221,7 @@ function NumericPreferenceField({
   const id = useId();
   const [draft, setDraft] = useState(String(value));
   const [invalid, setInvalid] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setDraft(String(value));
     setInvalid(false);
   }, [value, resetVersion]);
