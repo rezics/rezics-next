@@ -6,7 +6,7 @@ import { Account } from './site-login-picker';
 import { origin } from './site-origin';
 import { logins, savedLogins, matchesLogin, type Login } from './site-logins';
 import { useProfileDestination } from './vault-profile';
-import { useEditorActivity } from './editor-activity';
+import { IdleWarning, useEditorActivity } from './editor-activity';
 import { CancelPrompt, date, Failure, Field, Prompt, useClient, useReveal, useTask } from './ui';
 
 export function ManagePassword({ view, row }: { view: View; row: Entry }) {
@@ -42,7 +42,6 @@ export function PasswordChange({
   retry?: (login: Login) => void;
   close: () => void;
 }) {
-  useEditorActivity();
   const [login, select] = useState(initial);
   const client = useClient();
   const identity = useProfileDestination(login.id);
@@ -50,6 +49,7 @@ export function PasswordChange({
   const [shown, reveal] = useReveal();
   const [restore, setRestore] = useState(false);
   const [saved, setSaved] = useState(false);
+  useEditorActivity(saved ? undefined : fromSite ? 'site' : 'login');
   const [draft, change] = useState('');
   const [generated, markGenerated] = useState(false);
   const [replacement, setReplacement] = useState<string>();
@@ -177,6 +177,7 @@ export function PasswordChange({
             save(restore ? '' : draft);
           }}
         >
+          <IdleWarning />
           {identity.destination}
           <div className="rounded-lg bg-muted p-3">
             <Account login={login} review />

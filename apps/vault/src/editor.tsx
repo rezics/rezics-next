@@ -1,5 +1,5 @@
 import { CertificateEditor, certificatePem } from './certificates';
-import { useEditorActivity } from './editor-activity';
+import { IdleWarning, useEditorActivity } from './editor-activity';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultOtp } from './authenticator';
 import { AuthenticatorFields } from './authenticator-setup';
@@ -190,7 +190,7 @@ function SaveOptions({
 
 export function Editor({ editExisting, view, groups, draft, done, close, destinations }: EditorProps) {
   const client = useClient();
-  useEditorActivity();
+
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useReveal();
   const [generated, setGenerated] = useState(false);
@@ -215,6 +215,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const attached = !standalone && value.otp !== undefined;
   const supportsOtp = attached || ['login', 'password', 'server', 'website', 'database'].includes(kind);
   const { site } = draft;
+  useEditorActivity(site ? 'site' : ['login', 'password', 'website'].includes(kind) ? 'login' : 'item');
   const duplicates = useSiteDuplicates(
     client.snapshot(),
     draft.parents.length ? undefined : site?.origin,
@@ -353,6 +354,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
           });
         }}
       >
+        <IdleWarning />
         {identity.destination}
         {site && (
           <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm">
