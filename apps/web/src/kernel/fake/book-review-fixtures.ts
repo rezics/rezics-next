@@ -392,6 +392,13 @@ export function bookReviewReaderAuthor(id: string) {
   return person ? [{ id, handle: person.handle, displayName: person.displayName, avatar: null }] : [];
 }
 
+// A revision returns to its opening post by location, even on a single-page thread.
+export const workThreadReadPath = /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts|\/posts\/([^/]+)\/location)?$/;
+
+export function openingPostLocation(thread: Thread, postId: string) {
+  return postId === thread.firstPost.id ? { status: 200, cursor: null } : { status: 404, code: 'not_found' };
+}
+
 export function workThreadReadingPage(
   thread: Thread,
   work: { id: string; type: string; label: { value: string; language: string } },

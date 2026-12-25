@@ -1,7 +1,9 @@
 import { serializeDocument } from '@rezics/document';
+import { Cover } from '@rezics/ui/cover';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { coverSrc } from '../media/cover-src';
 import { usePublicationSlowMode } from '../community/realm-community/publication-controls';
 import { SlowModePortProvider } from './slow-mode';
 import { admittedPublicationReturn } from './publication-return';
@@ -27,7 +29,7 @@ import { STANDARD_QUESTION_ID } from './review-vote';
 import { citationScore } from './review-rating-display';
 import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
-import type { ThreadPublication, ThreadComposerDestination } from './new-thread-read';
+import type { ThreadPublication, ThreadComposerDestination, SubjectPublicationPageResult } from './new-thread-read';
 import { RelatedDiscussions } from './new-thread-related';
 import type { PublicationScope } from './publication-scope';
 import { PageHeading } from '../shell/page-heading';
@@ -73,6 +75,7 @@ type NewThreadCompositionProps = {
   meeting?: DiscussionMeeting & { readId: string };
   presetSubject?: string;
   presetSubjectTitle?: string;
+  reviewArtwork?: SubjectPublicationPageResult['subject']['artwork'];
   publication: ThreadPublication;
   publicationLabel?: string;
   credentialMode?: 'anonymous' | 'session' | undefined;
@@ -103,6 +106,7 @@ function NewThreadEditor({
   meeting,
   presetSubject,
   presetSubjectTitle,
+  reviewArtwork,
   subjectRoot,
   publication,
   publicationLabel,
@@ -118,6 +122,7 @@ function NewThreadEditor({
     idempotencyKey,
     presetSubject: presetSubject ?? null,
     presetSubjectTitle: presetSubjectTitle ?? null,
+    reviewArtwork,
     subjectRoot,
     returnTo,
   }));
@@ -355,27 +360,47 @@ function NewThreadEditor({
           className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
         >
           <header className="min-w-0 space-y-2">
-            {bound && (
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 empty:hidden">
-                {origin.returnTo ? (
-                  <CompositionReturn
-                    href={origin.returnTo}
-                    meeting={!!meeting}
-                    label={subjectReturn ? subjectTitle : realmReturn?.name}
-                  />
-                ) : null}
-                {!review && admitted ? (
-                  <ShellPathLink
-                    path="/drafts"
-                    href={`/${getLocale()}/drafts`}
-                    className="ui-control ms-auto inline-flex items-center text-sm font-medium underline-offset-4 hover:underline"
-                  >
-                    {m.nav_drafts()}
-                  </ShellPathLink>
-                ) : null}
+            <div className={review ? 'flex min-w-0 items-center gap-3' : 'contents'}>
+              {review && bound && origin.reviewArtwork && origin.reviewArtwork.id === subjectId && (
+                <Cover
+                  subject={{ ...origin.reviewArtwork, title: subjectTitle }}
+                  cover={origin.reviewArtwork.cover}
+                  size="sm"
+                  maxBlockSize={76}
+                  src={coverSrc}
+                  decorative
+                  labels={{
+                    withheld: m.thread_cover_withheld(),
+                    reveal: m.thread_cover_reveal(),
+                    credit: m.thread_cover_credit(),
+                    via: m.thread_cover_via(),
+                  }}
+                />
+              )}
+              <div className={review ? 'min-w-0' : 'space-y-2'}>
+                {bound && (
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 empty:hidden">
+                    {origin.returnTo ? (
+                      <CompositionReturn
+                        href={origin.returnTo}
+                        meeting={!!meeting}
+                        label={subjectReturn ? subjectTitle : realmReturn?.name}
+                      />
+                    ) : null}
+                    {!review && admitted ? (
+                      <ShellPathLink
+                        path="/drafts"
+                        href={`/${getLocale()}/drafts`}
+                        className="ui-control ms-auto inline-flex items-center text-sm font-medium underline-offset-4 hover:underline"
+                      >
+                        {m.nav_drafts()}
+                      </ShellPathLink>
+                    ) : null}
+                  </div>
+                )}
+                <PageHeading className={review ? 'text-2xl sm:text-3xl' : ''}>{heading}</PageHeading>
               </div>
-            )}
-            <PageHeading className={review ? 'font-serif' : ''}>{heading}</PageHeading>
+            </div>
             {subject && !subjectReturn && (
               <ShellPathLink
                 path={`/subjects/${subject.params.id}/${subject.params.slug}`}

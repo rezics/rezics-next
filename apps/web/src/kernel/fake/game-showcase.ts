@@ -41,7 +41,9 @@ import { authoredHistory } from './thread-history';
 import {
   bookFixtureReviewQuery,
   bookFixtureSort,
+  workThreadReadPath,
   workThreadReadingPage,
+  openingPostLocation,
   assignHarbourThemes,
   assignReviewTags,
   reviewConcepts,
@@ -922,7 +924,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
+    path: workThreadReadPath,
     story: ({ request, match }) => {
       const member = request.headers.has('authorization');
       const address = match?.[1];
@@ -934,6 +936,7 @@ export const routes: FakeRoute[] = [
       if (!published && (ordinal < 0 || index >= threadCount(kind, owner) || gameId(ordinal + 1000000) !== address))
         return;
       const thread = published ?? threadAt(kind, owner, member, index);
+      if (match?.[3]) return openingPostLocation(thread, match[3]);
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
       const page = workThreadReadingPage(thread, gameSummary(thread.subjectIds[0]!, language(request)));
