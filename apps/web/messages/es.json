@@ -8391,6 +8391,7 @@
   "library_label_restore_expired": "El plazo para deshacer ha expirado.",
   "library_label_restore_occupied": "Ya existe una etiqueta con ese nombre.",
   "library_label_restore_stale": "Esta etiqueta cambió después de eliminarse.",
+  "library_label_restored": "Se restauró {name}",
   "library_label_retry_page": "Reintentar esta página",
   "library_label_shelf_closed": "Esta estantería no está disponible en este momento.",
   "library_label_shelf_empty": "Todavía no hay obras con esta etiqueta.",

@@ -298,6 +298,9 @@ links appear beside Browse instead. Use the same registered preview operations f
 The admitted Labels directory gives the mounted header its literal name prefix. Changing or clearing
 the prefix starts at the first window through the directory GET form. Without that header the form shows
 its own field. Label drafts keep their navigation guard. The shelf supports title ordering only.
+After a label deletion the inline Undo survives dismissal of the toast. Restore by ID and revision.
+A successful Undo names the restored label and returns focus to its link in the current window or to the
+receipt when the row is elsewhere. Leave focus alone if the reader moved on while waiting.
 A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure. Collection detail keeps its reader layout.
 The curated reader uses its existing actions submenu and the dynamic reader uses the selector.
 

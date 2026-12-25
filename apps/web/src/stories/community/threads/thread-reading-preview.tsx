@@ -9,7 +9,7 @@ import { needsThreadReviewVotes, threadPageQuery, threadPersonalQuery } from '..
 import { useSession } from '../../../session/query';
 import { SignInPrompt } from '../../../threads/composer';
 import { AppShell, ErrorPage, NotFoundPage } from '../../../shell/shell';
-import { PendingPage } from '../../../shell/pending';
+import { PendingPage, pendingLayout } from '../../../shell/pending';
 import { m } from '../../../paraglide/messages.js';
 import { threadHref } from '../../../threads/thread-href';
 import { PatternStory } from '../../page';
@@ -18,6 +18,8 @@ import thread from '../../../kernel/recorded/thread.json';
 import owned from '../../../kernel/recorded/thread-owned.json';
 import history from '../../../kernel/recorded/thread-history-thread.json';
 import community from '../../../kernel/recorded/board-realm-thread.json';
+
+const threadLayout = pendingLayout([{ routeId: '/threads/$id_/$slug' }]);
 
 const longDocument = fromMarkdown(
   [
@@ -120,7 +122,7 @@ function Connected({ state }: { state: ReadingState }) {
           }
         : loaded;
   }, [loaded, state]);
-  if (pageQuery.isPending) return <PendingPage />;
+  if (pageQuery.isPending) return <PendingPage layout={threadLayout} />;
   if (pageQuery.isError) return <ErrorPage />;
   if (!page) return <ErrorPage />;
   return (
@@ -161,7 +163,7 @@ export function ThreadReadingPreview({
 }) {
   const content =
     state === 'loading' ? (
-      <PendingPage />
+      <PendingPage layout={threadLayout} />
     ) : state === 'unavailable' ? (
       <ErrorPage />
     ) : state === 'denied' ? (

@@ -1,7 +1,9 @@
+import { useSetToastBottomInset } from '@rezics/ui/toaster';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 /** Keeps phone content and keyboard focus clear of the shell's measured chrome. */
 export function PhoneNavigationClearance({ children }: { children: ReactNode }) {
+  const setToastBottomInset = useSetToastBottomInset();
   const root = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -24,6 +26,7 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
       else delete element.dataset.standalone;
       if (navigationHeight !== previousNavigation) {
         previousNavigation = navigationHeight;
+        setToastBottomInset(navigationHeight);
         element.style.setProperty('--bottom-nav-height', navigationHeight);
       }
       if (headerHeight !== previousHeader) {
@@ -97,11 +100,12 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
       document.removeEventListener('keydown', revealAfterTab, true);
       phone.removeEventListener('change', update);
       standalone.removeEventListener('change', update);
+      setToastBottomInset('0px');
       element.style.removeProperty('--bottom-nav-height');
       element.style.removeProperty('--shell-header-height');
       delete element.dataset.standalone;
     };
-  }, []);
+  }, [setToastBottomInset]);
 
   return (
     <div

@@ -1,9 +1,16 @@
-import { useLayoutEffect, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useState } from 'react';
 import { Toast as ToastPrimitive } from '@base-ui/react/toast';
 import { cn } from 'cn';
 import type { ToastList } from '../shadcn/toast.tsx';
 
 export const toast = ToastPrimitive.createToastManager();
+
+// A portaled viewport cannot inherit the host's fixed navigation clearance.
+const ToastBottomInset = createContext<(inset: string) => void>(() => {});
+
+export function useSetToastBottomInset() {
+  return useContext(ToastBottomInset);
+}
 
 export function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
   return <ToastPrimitive.Provider {...props} />;
@@ -18,7 +25,7 @@ export function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.P
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        'pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full',
+        'pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm wrap-anywhere outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full',
         className,
       )}
       {...props}
@@ -61,11 +68,23 @@ export function Toaster({
   toastManager = toast,
   ...props
 }: ToastPrimitive.Provider.Props & { closeLabel?: string; viewportLabel?: string }) {
+  const [bottomInset, setBottomInset] = useState('0px');
   return (
     <ToastProvider toastManager={toastManager} {...props}>
-      {children}
+      <ToastBottomInset.Provider value={setBottomInset}>{children}</ToastBottomInset.Provider>
       <ToastPortal>
-        <ToastViewport aria-label={viewportLabel}>
+        <ToastViewport
+          aria-label={viewportLabel}
+          // Keep sliding and swiping toasts out of navigation's hit area, including during dismissal.
+          style={
+            bottomInset === '0px'
+              ? undefined
+              : {
+                  bottom: `calc(1rem + ${bottomInset})`,
+                  clipPath: 'inset(-100vmax -100vmax -1rem)',
+                }
+          }
+        >
           <ToastMessages closeLabel={closeLabel} />
         </ToastViewport>
       </ToastPortal>

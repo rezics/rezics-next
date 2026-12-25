@@ -8391,6 +8391,7 @@
   "library_label_restore_expired": "取り消し期限が切れました。",
   "library_label_restore_occupied": "同じ名前のラベルがすでにあります。",
   "library_label_restore_stale": "このラベルは、削除された後に変更されました。",
+  "library_label_restored": "{name}を復元しました",
   "library_label_retry_page": "このページを再試行",
   "library_label_shelf_closed": "現在、この棚は利用できません。",
   "library_label_shelf_empty": "このラベルが付いた作品はまだありません。",

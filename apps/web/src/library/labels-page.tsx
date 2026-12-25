@@ -60,7 +60,7 @@ export function LabelShelfLink({
           data-library-label-link
           lang={locale}
           href={shelfHref(locale, { label: label.id })}
-          className="scroll-mt-24 before:inset-0"
+          className="scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)] before:inset-0"
         >
           {text}
         </ContentItemTitleLink>
@@ -209,6 +209,19 @@ export function LabelsPageView({
     onClick: MouseEventHandler<HTMLButtonElement>;
   } | null>(null);
   const pageRef = useRef<HTMLElement>(null);
+  const restoreReceipt = useRef<HTMLParagraphElement>(null);
+  const restoreFocus = useRef<{ id: string; origin: Element | null } | null>(null);
+  useLayoutEffect(() => {
+    const pending = restoreFocus.current;
+    if (!pending || busy) return;
+    restoreFocus.current = null;
+    // The Undo button disappears on success. Leave a reader who moved elsewhere alone.
+    if (document.activeElement !== pending.origin && document.activeElement !== document.body) return;
+    const link = document.getElementById(`label-row-${pending.id}`);
+    const target = link && pageRef.current?.contains(link) ? link : restoreReceipt.current;
+    target?.focus();
+    target?.scrollIntoView?.({ block: 'nearest' });
+  }, [busy, page]);
   const keyboardIntent = useRef<LabelsWindowDirection | null>(null);
   const onWindowMoveRef = useRef(onWindowMove);
   onWindowMoveRef.current = onWindowMove;
@@ -397,6 +410,7 @@ export function LabelsPageView({
           send: sendLabel,
         };
     attempts.current.set(slot, attempt);
+    const origin = input.operation === 'restore' ? document.activeElement : null;
     const lock = { current: () => admitted(input), sending: true };
     locked.current = lock;
     setBusy(true);
@@ -446,13 +460,15 @@ export function LabelsPageView({
       const undoUnavailable =
         input.operation === 'restore' &&
         ['library_label_restore_stale', 'library_label_restore_expired', 'not_found'].includes(result.reason ?? '');
+      const restored =
+        result.ok &&
+        input.operation === 'restore' &&
+        previousUndo &&
+        previousUndo.id === input.id &&
+        previousUndo.revision === input.revision;
+      if (restored) feedback.name = previousUndo.name;
       const retained =
-        feedback.undo ||
-        undoUnavailable ||
-        (result.ok &&
-          input.operation === 'restore' &&
-          previousUndo?.id === input.id &&
-          previousUndo?.revision === input.revision)
+        feedback.undo || undoUnavailable || restored
           ? feedback
           : {
               ...feedback,
@@ -485,6 +501,7 @@ export function LabelsPageView({
         setAction(null);
         return;
       }
+      if (result.ok && input.operation === 'restore' && input.id) restoreFocus.current = { id: input.id, origin };
       current = preserveAttempts(current, latestPage.current);
       setPage({ ...current, feedback: retained, undoKey: retained.undoKey ?? current.undoKey });
       if (input.operation === 'rename' || input.operation === 'delete') {
@@ -980,6 +997,11 @@ export function LabelsPageView({
         ? error('label-error')
         : null}
       {undoForm}
+      {feedback?.ok && feedback.operation === 'restore' && feedback.name ? (
+        <p ref={restoreReceipt} role="status" tabIndex={-1} className="text-sm wrap-anywhere">
+          {m.library_label_restored({ name: feedback.name })}
+        </p>
+      ) : null}
       {!hydrated && failedAction(page) && !page.labels.some((label) => label.id === feedback?.id) ? (
         <LabelExposure page={page} operation={failedAction(page)!.operation}>
           {actionForm(failedAction(page)!, true)}

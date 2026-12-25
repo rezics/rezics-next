@@ -8391,6 +8391,7 @@
   "library_label_restore_expired": "Le délai d’annulation a expiré.",
   "library_label_restore_occupied": "Une étiquette portant ce nom existe déjà.",
   "library_label_restore_stale": "Cette étiquette a changé après sa suppression.",
+  "library_label_restored": "{name} restaurée",
   "library_label_retry_page": "Réessayer cette page",
   "library_label_shelf_closed": "Cette étagère est indisponible pour le moment.",
   "library_label_shelf_empty": "Aucune œuvre ne porte encore cette étiquette.",
