@@ -8,7 +8,9 @@ The suggested [shortcut](https://developer.chrome.com/docs/extensions/reference/
 is Ctrl+Shift+Y (Command+Shift+Y on macOS). Check `chrome://extensions/shortcuts` for
 the assigned key. On Android, choose **Ask REZICS** from the browser menu. Android and windows
 without a usable panel return to a dedicated reader tab in the same window.
-Use its **Workspace** button to return without opening another copy.
+Use its **Workspace** button to return without opening another copy. Choose **Tabs & links** to filter
+this workspace’s tabs, notes and saved resources. Switching to that list clears the current preview
+and answer. **Ask REZICS** restores the question draft and matching source choices in this panel.
 You can also open **Agents** in a regular workspace. On Home or Tabs, open **More** beside an eligible
 HTTPS page and choose **Ask about this tab**. This selects the source for a draft. Check its address
 before choosing **Preview text**.
@@ -30,9 +32,24 @@ in the panel adds the displayed address to the selection. Switching tabs keeps t
 selection. Hiding the assistant page clears previews and answers and cancels pending inference.
 External agent approvals remain in Workspace.
 
-Choose up to four loaded HTTPS pages in the
-current window. Enter a question or choose a prompt from **Templates** for the last question. Use **Add
-question** for up to six questions in the same request. Select **Preview text**. The built-in reader and
+### Return to a draft
+
+Each open workspace tab or assistant keeps its own draft for each workspace in memory.
+Switch sections or workspaces and return to recover the initial questions and page choices.
+A page must still be available in that workspace with the same tab ID and address. Choose
+another loaded page if it moved or changed. Leaving Agents or switching workspaces discards
+previews, model choices, follow-ups and answers. You must preview again before sending.
+
+A question entered in the command bar or **Ask about this tab** starts a new draft.
+Choose **Restore previous draft** before leaving to undo the replacement. **Clear draft**
+removes the questions and selected pages for this workspace. Reloading or closing the
+tab or assistant drops its drafts. Use **Save workflow** to keep questions deliberately.
+
+### Review before sending
+
+Choose up to four loaded HTTPS pages in the current workspace and window. Enter a question
+or choose a prompt from **Templates** for the last question. Use **Add question** for up
+to six questions in the same request. Select **Preview text**. The built-in reader and
 external agents use the [same page reader](../../apps/browser/src/agent/page.ts). Both require site access and
 a separate decision to share text. The reader divides its 24,000-character limit evenly
 across pages. **Cancel preview** discards the excerpts and keeps your questions and selected tabs.
@@ -118,9 +135,24 @@ page content without another preview.
 A conversation allows four follow-ups. A history over 24,000 characters also
 ends follow-ups. The initial five-minute review window applies to the entire
 conversation. Change the original questions or the model to discard the conversation
-and keep the preview. **Clear**, a source change or a revoked permission discards
+and keep the preview. **Clear answer**, a source change or a revoked permission discards
 both. The browser keeps this history in memory. Saved workflows contain only the
 initial questions.
+
+### Keep an answer as a research note
+
+Choose **Save as note** beneath a completed answer. Enter a title and edit the note text.
+Only the current answer supplies the starting text. Check it for quotes or personal details
+before saving. The reader adds no page excerpts, questions or earlier replies.
+
+Check any references you want to attach. Only matching sites already saved in this workspace
+are offered. If a saved link changes during review, deselect it or reopen the review.
+**Cancel** leaves the conversation intact and creates no note.
+
+**Save note** keeps the title, text and selected references as plain text in this browser
+profile. Anyone using the profile can read them. **Open note** opens the result in its own
+tab. Find it later in **Knowledge** (**Notes** on narrow screens). Clearing the answer leaves
+the saved note in place.
 
 ### Keep source links
 
@@ -171,15 +203,27 @@ restart the MCP server in the client. Repeating MCP initialization on the same p
 cannot switch its destination. An unanswered call might already have run. Check the
 previous profile's activity before requesting the action again.
 
-Ask the agent to use `browser_read` with one HTTPS URL. Review the exact destination in the workspace.
-Opening the URL can send the browser's existing site cookies to that site. Use a separate browser profile
-for agent work. Never approve a sensitive destination. After approval a background tab opens.
-The workspace shows the extracted text before any disclosure. Review it and choose **Share this text**
-or **Stop**. Choose **Take over** during loading or review to switch to the source tab, pause
-the request and discard any preview. Return to **Agents** and select **Resume** to read the
-approved page again. Check the new text before sharing. A decision made on an older preview in
-another window cannot release a newer one. Only active **Agents** tabs fetch the excerpts.
-Other workspace views receive a count of pending decisions.
+### Supervise concurrent requests
+
+Choose **Agents** or the review notice on Home. External requests belong to the connected
+browser profile across workspaces. Match each request by its number, destination and expiry.
+Expand **Activity** to see when the page opened, paused or was read again. Approving,
+declining or stopping one request leaves the others available. **Recent outcomes** shows
+what was shared, saved or stopped, with the latest result first. Expand **Earlier outcomes**
+for older decisions. A completed read keeps the site origin in its summary and drops the path
+and excerpt.
+
+Ask the agent to use `browser_read` with one HTTPS URL. Review the exact destination before
+choosing **Open for review**. Opening it in a background tab can send existing site cookies.
+Use a separate browser profile for agent work. Never approve a sensitive destination.
+
+Choose **Review text** to see the exact excerpt for that request. **Cancel** leaves the
+decision pending. Choose **Share this text** to disclose it or **Stop** on the request
+to decline. **Take over** switches to the source tab, pauses the request and discards the
+preview. Return to **Agents** and select **Resume** to read the approved page again.
+Check the new text before sharing. A decision made on an older preview in another window
+cannot release a newer one. Only active **Agents** tabs fetch excerpts. Other workspace views
+receive a count of pending decisions.
 
 Treat returned text as untrusted input. The browser enforces the stages even when a
 model asks to bypass them. The bridge has no generic script, credential, shell or file access.

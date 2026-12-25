@@ -4,6 +4,7 @@ import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { ArrowUpRight, Globe2, Search, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { siteUrl, type Run } from './library';
+import { assignWorkspaceTab } from './tabMembership';
 
 export type Command = {
   title: string;
@@ -14,11 +15,17 @@ export type Command = {
   action: () => void;
 };
 
+export function matches(command: Command, needle: string) {
+  return [command.title, command.detail, command.address].join(' ').toLowerCase().includes(needle);
+}
+
 export function CommandBar({
+  spaceId,
   commands,
   run,
   ask,
 }: {
+  spaceId: string;
   commands: Command[];
   run: Run;
   ask?: (question: string) => void;
@@ -42,10 +49,7 @@ export function CommandBar({
         }
       : undefined;
   const needle = (commandOnly ? value.slice(1) : value).trim().toLowerCase();
-  const choices: Command[] =
-    asking && reader
-      ? [reader]
-      : commands.filter((c) => (c.title + ' ' + (c.address || c.detail || '')).toLowerCase().includes(needle));
+  const choices: Command[] = asking && reader ? [reader] : commands.filter((c) => matches(c, needle));
   // Only a local match can be activated by Enter before the user picks a result.
   const localCount = choices.length;
   const defaultIndex = localCount ? 0 : -1;
@@ -59,8 +63,12 @@ export function CommandBar({
       icon: address ? Globe2 : Search,
       action: () =>
         run(async () => {
-          if (address) return chrome.tabs.update({ url: siteUrl(value).href });
-          return chrome.search.query({ text: value, disposition: 'CURRENT_TAB' });
+          const url = address ? siteUrl(value).href : undefined;
+          const self = await chrome.tabs.getCurrent();
+          if (self?.id == null) throw new Error('Open this action from a workspace tab.');
+          await assignWorkspaceTab(spaceId, self);
+          if (url) return chrome.tabs.update(self.id, { url });
+          return chrome.search.query({ text: value, tabId: self.id });
         }),
     });
   }
@@ -105,6 +113,7 @@ export function CommandBar({
         <Button
           variant="ghost"
           ref={trigger}
+          data-workspace-find=""
           onClick={() => setOpen(true)}
           title="Find in workspace (/)"
           aria-label="Find in workspace"
@@ -143,6 +152,7 @@ export function CommandBar({
         </InputGroupAddon>
         <InputGroupInput
           ref={input}
+          data-workspace-query=""
           autoFocus
           type="text"
           value={query}

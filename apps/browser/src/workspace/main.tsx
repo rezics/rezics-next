@@ -1,3 +1,4 @@
+import { ReaderDrafts } from './ReaderDrafts';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { errorText, isLocal, isServer, readLibrary, useLibrary } from './library';
@@ -21,7 +22,11 @@ function NewTab({ updates }: { updates: boolean }) {
     );
   if (!library) return null;
   const space = library.spaces.find((s) => s.id === library.current) ?? library.spaces[0];
-  return <Workspace key={space.id} space={space} spaces={library.spaces} openUpdates={openUpdates} />;
+  return (
+    <ReaderDrafts spaces={library.spaces}>
+      <Workspace space={space} spaces={library.spaces} openUpdates={openUpdates} />
+    </ReaderDrafts>
+  );
 }
 
 async function start() {
@@ -30,6 +35,12 @@ async function start() {
   if (route === '#pick') {
     const { LocalTab } = await import('./LocalTab');
     root.render(<LocalTab />);
+    return;
+  }
+  const noteId = /^#note=([a-f\d-]{36})$/.exec(route)?.[1];
+  if (noteId) {
+    const { NoteTab } = await import('./NoteTab');
+    root.render(<NoteTab id={noteId} />);
     return;
   }
   const id = /^#item=([a-f\d-]{36})$/.exec(route)?.[1];
@@ -47,7 +58,7 @@ async function start() {
   if (isLocal(item)) {
     const { LocalTab } = await import('./LocalTab');
     const owner = spaces.find((space) => space.items.includes(item));
-    root.render(<LocalTab item={item} spaceId={owner?.id} />);
+    root.render(<LocalTab item={item} spaceId={owner?.id} review={location.search === '?review'} />);
   } else if (isServer(item)) {
     const { RemoteTab } = await import('../remote/RemoteTab');
     container.className = 'remote-root';

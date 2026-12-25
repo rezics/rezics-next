@@ -13,12 +13,12 @@ import {
   Check,
   ChevronsUpDown,
   CircleUserRound,
+  Columns2,
+  NotebookPen,
   Clock3,
   FilePlus2,
-  FileText,
   Folder,
   FolderOpen,
-  Globe2,
   KeyRound,
   LayoutGrid,
   PanelsTopLeft,
@@ -32,7 +32,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { address, protocols } from '../remote/catalog';
+import { resourceIcon, Resources } from './Resources';
+import { destinations } from './destinations';
+import { Layouts, RestoreLayout, SplitDialog } from './Layouts';
+import { supportsSplit } from './pairing';
+import { Notes } from './Notes';
+import { createWorkspaceTab } from './tabMembership';
 import { Agents, useTasks } from './Agents';
 import { SiteBatch } from './SiteBatch';
 import { CommandBar, type Command } from './CommandBar';
@@ -46,89 +51,24 @@ import {
   openItem,
   openVault,
   selectSpace,
-  siteLabel,
-  type Item,
+  describeLink,
   type Run,
-  type Site,
   type Workspace as Space,
 } from './library';
-import { Tabs, tabSite, useTabs } from './Tabs';
+import { Tabs, useTabs } from './Tabs';
 import { WorkspaceTransfer } from './WorkspaceTransfer';
 import { requireGesture, trustedPage, workspacePage, type Direction } from '@rezics/browser-contract/workspace';
 import { unfollow } from './shared';
-import type { Shared } from './store';
+import type { Layout, Shared } from './store';
 
 const sections = [
   { title: 'Home', icon: LayoutGrid },
   { title: 'Tabs', icon: PanelsTopLeft },
   { title: 'Files', icon: Folder },
   { title: 'Servers', icon: Server },
+  { title: 'Knowledge', icon: NotebookPen },
   { title: 'Agents', icon: Bot },
 ] as const;
-
-const icons = { site: Globe2, file: FileText, directory: Folder };
-const resourceIcon = (item: Item) => (isServer(item) ? protocols[item.kind].icon : icons[item.kind]);
-function detail(item: Item) {
-  if (isLocal(item)) return item.kind === 'file' ? 'Local file' : 'Local folder';
-  if (isServer(item)) return protocols[item.kind].title + ' · ' + address(item);
-  return siteLabel(item.url);
-}
-
-function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor) => void; run: Run }) {
-  return (
-    <ul className="rows">
-      {items.map((item) => {
-        const Icon = resourceIcon(item);
-        const description = detail(item);
-        const showDetail = item.kind !== 'site' || item.name !== description;
-        const label = item.kind === 'site' && showDetail ? item.name + ' · ' + description : item.name;
-        return (
-          <ListRow key={item.id}>
-            <Button variant="ghost" className="row-main" onClick={() => run(() => openItem(item))}>
-              <span className={item.kind === 'site' ? 'tile max-sm:hidden' : 'tile'}>
-                <Icon />
-              </span>
-              <span className="row-label">
-                <bdi className={isLocal(item) ? 'local-name' : undefined}>{item.name}</bdi>
-                {showDetail && (
-                  <small className={item.kind === 'site' ? 'destination' : undefined}>{description}</small>
-                )}
-              </span>
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="ui-touch-target"
-              title="Edit link"
-              aria-label={'Edit ' + label}
-              onClick={() =>
-                edit(
-                  isLocal(item)
-                    ? { kind: 'local', item }
-                    : isServer(item)
-                      ? { kind: 'server', item }
-                      : { kind: 'site', item },
-                )
-              }
-            >
-              <Pencil />
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="ui-touch-target"
-              title="Remove link"
-              aria-label={'Remove ' + label}
-              onClick={(event) => edit({ kind: 'remove', item, trigger: event.currentTarget })}
-            >
-              <Trash2 />
-            </Button>
-          </ListRow>
-        );
-      })}
-    </ul>
-  );
-}
 
 type Section = (typeof sections)[number]['title'];
 
@@ -163,7 +103,7 @@ function SharedList({ space, source }: { space: Space; source: Shared }) {
                   </span>
                   <span className="row-label">
                     <bdi>{item.name}</bdi>
-                    <small>{item.kind === 'site' ? item.url : detail(item)}</small>
+                    <small>{item.kind === 'site' ? item.url : describeLink(item)}</small>
                   </span>
                   <ArrowUpRight />
                 </Button>
@@ -181,11 +121,11 @@ function SharedList({ space, source }: { space: Space; source: Shared }) {
             requireGesture(event, workspacePage);
             if (!source.items.some((item) => item.id === opening.id))
               throw new Error('This destination changed. Review it again.');
-            await openItem(opening);
+            await openItem(opening, space.id);
           }}
         >
           <p className="shared-destination">
-            <bdi>{opening.kind === 'site' ? opening.url : detail(opening)}</bdi>
+            <bdi>{opening.kind === 'site' ? opening.url : describeLink(opening)}</bdi>
           </p>
           <p>
             {opening.kind === 'site'
@@ -219,18 +159,36 @@ function VaultIcon({ className }: { className?: string }) {
   return <RezicsMark product="vault" className={['size-5 shrink-0', className].filter(Boolean).join(' ')} />;
 }
 
-export function Workspace({
-  space,
-  spaces,
-  openUpdates = false,
-}: {
+interface WorkspaceProps {
   space: Space;
   spaces: Space[];
   openUpdates?: boolean;
-}) {
+}
+
+// Preserve the last section in this page only. Key all dialogs and active reviews
+// to a single workspace so a switch can never retarget a confirmation.
+export function Workspace(props: WorkspaceProps) {
+  const [sections] = useState(() => new Map<string, Section>());
+  useEffect(() => {
+    for (const id of sections.keys()) if (!props.spaces.some((space) => space.id === id)) sections.delete(id);
+  }, [props.spaces, sections]);
+  return <SpaceView key={props.space.id} {...props} visited={sections} />;
+}
+
+function SpaceView({
+  space,
+  spaces,
+  openUpdates = false,
+  visited,
+}: WorkspaceProps & { visited: Map<string, Section> }) {
   const mobile = useIsMobile();
   const [view, setSection] = useState<Section | { question: string; source?: chrome.tabs.Tab }>(
-    location.search === '?section=files' ? 'Files' : 'Home',
+    visited.get(space.id) ??
+      (location.search === '?section=files'
+        ? 'Files'
+        : location.search === '?section=knowledge'
+          ? 'Knowledge'
+          : 'Home'),
   );
   const section = typeof view === 'string' ? view : 'Agents';
   const [editor, edit] = useState<Editor>();
@@ -239,17 +197,19 @@ export function Workspace({
   const [updates, setUpdates] = useState(openUpdates);
   const [transfer, setTransfer] = useState<Direction>();
   const [error, setError] = useState('');
-  const tabs = useTabs();
+  const tabs = useTabs(space, spaces);
+  const [split, setSplit] = useState<chrome.tabs.Tab | 'choose'>();
+  const [layout, restoreLayout] = useState<Layout>();
   const agents = useTasks(section === 'Agents');
   const { waiting } = agents;
-  const sites = space.items.filter((item): item is Site => item.kind === 'site');
   const files = space.items.filter(isLocal);
   const servers = space.items.filter(isServer);
 
   useEffect(() => {
+    visited.set(space.id, section);
     document.title = (section === 'Home' ? 'New tab' : section) + ' · ' + space.name;
     window.scrollTo(0, 0);
-  }, [section, space.name]);
+  }, [section, space.name, space.id, visited]);
 
   const run: Run = async (action) => {
     setError('');
@@ -266,7 +226,7 @@ export function Workspace({
       run(() =>
         typeof showOpenFilePicker === 'function'
           ? addLocal(space.id, false)
-          : chrome.tabs.create({ url: chrome.runtime.getURL('index.html#pick') }),
+          : createWorkspaceTab(space.id, { url: chrome.runtime.getURL('index.html#pick') }),
       ),
   };
   const addFolder: Command = {
@@ -296,31 +256,32 @@ export function Workspace({
     },
     { title: 'REZICS Account', icon: CircleUserRound, action: () => run(() => openVault('account')) },
   ];
+  const { live, links, notes } = destinations(space, tabs.tabs, run);
   const commands: Command[] = [
     ...shortcuts,
     { title: 'Switch workspace', icon: LayoutGrid, action: () => setPicker(true) },
     { title: 'Check for updates', icon: ArrowUpRight, action: () => setUpdates(true) },
     ...vault,
     ...sections.map(({ title, icon }) => ({ title, icon, action: () => setSection(title) })),
-    ...tabs.tabs.map((tab) => {
-      const url = tabSite(tab);
-      return {
-        title: tab.title || 'Tab ' + (tab.index + 1),
-        effect: 'Switch to tab',
-        icon: PanelsTopLeft,
-        detail: url ? siteLabel(url) : 'Browser',
-        address: url,
-        action: () => run(() => chrome.tabs.update(tab.id, { active: true })),
-      };
-    }),
-    ...space.items.map((item) => ({
-      title: item.name,
-      effect: item.kind === 'site' ? 'Open new tab' : undefined,
-      icon: resourceIcon(item),
-      detail: detail(item),
-      address: item.kind === 'site' ? item.url.split(/[?#]/, 1)[0] : undefined,
-      action: () => run(() => openItem(item)),
+    ...live,
+    ...notes,
+    ...links,
+    ...(supportsSplit() ? [{ title: 'Split tabs', icon: Columns2, action: () => setSplit('choose') }] : []),
+    ...(space.layouts ?? []).map((layout) => ({
+      title: layout.name,
+      effect: 'Review layout',
+      detail: layout.itemIds.length + ' saved items',
+      icon: PanelsTopLeft,
+      action: () => restoreLayout(layout),
     })),
+    ...spaces
+      .filter((entry) => entry.id !== space.id)
+      .map((entry) => ({
+        title: entry.name,
+        effect: 'Switch workspace',
+        icon: LayoutGrid,
+        action: () => run(() => selectSpace(entry.id)),
+      })),
   ];
 
   function changeSpace(mode: 'create' | 'rename' | 'remove') {
@@ -328,14 +289,30 @@ export function Workspace({
     edit({ kind: 'workspace', mode });
   }
   const quickButton = (item: Command) => (
-    <Button variant="outline" className="ui-control" key={item.title} onClick={item.action}>
+    <Button variant="outline" className="ui-control" key={item.title} onClick={item.action} title={item.title}>
       <item.icon />
-      {item.title}
+      <span>{item.title}</span>
     </Button>
   );
 
+  const resources = section === 'Home' && (
+    <>
+      <section>
+        <Resources
+          space={space}
+          edit={edit}
+          run={run}
+          actions={<SiteBatch space={space} tabs={tabs.allTabs} mode="open" />}
+        />
+      </section>
+      {space.following?.map((source) => (
+        <SharedList key={source.id} source={source} space={space} />
+      ))}
+    </>
+  );
   const commandBar = (
     <CommandBar
+      spaceId={space.id}
       key={section}
       run={run}
       commands={commands}
@@ -400,9 +377,9 @@ export function Workspace({
           <div className={platformSearchClass + ' max-md:hidden'}>{!mobile && commandBar}</div>
         </PlatformBar>
       </header>
-      <main className="work">
+      <main className={section === 'Home' ? 'work workspace-home' : 'work'}>
         <h1 className="sr-only">{section}</h1>
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <nav
             className="flex gap-1 max-md:-mx-4 max-md:-mt-4 max-md:flex-[1_0_100%] max-md:gap-0 max-md:border-b max-md:p-1"
             aria-label="Workspace"
@@ -412,13 +389,13 @@ export function Workspace({
               return (
                 <Button
                   variant="ghost"
-                  className={mobile ? phoneTabClass + ' h-auto' : shellNavigationLinkClass}
+                  className={mobile ? phoneTabClass + ' h-auto max-[360px]:text-[0.6875rem]' : shellNavigationLinkClass}
                   key={title}
                   aria-current={section === title ? 'page' : undefined}
                   onClick={() => setSection(title)}
                 >
                   <Icon />
-                  {title}
+                  {title === 'Knowledge' && mobile ? 'Notes' : title}
                   {count > 0 && <span className="count">{count}</span>}
                 </Button>
               );
@@ -428,56 +405,87 @@ export function Workspace({
           {section === 'Home' && <div className="actions shortcuts">{shortcuts.map(quickButton)}</div>}
         </div>
 
-        {section === 'Home' && (
-          <>
-            {waiting > 0 && (
-              <Button variant="secondary" className="notice ui-control" onClick={() => setSection('Agents')}>
-                <Bot />
-                {waiting} agent {waiting === 1 ? 'task needs' : 'tasks need'} review <ArrowUpRight />
-              </Button>
-            )}
-            <section>
-              <div className="section-head">
-                <h2>Pinned sites</h2>
-                <SiteBatch space={space} tabs={tabs.tabs} mode="open" />
-              </div>
-              {!sites.length ? (
-                <p className="empty">Use the star beside an open tab to keep it here.</p>
-              ) : (
-                <Resources items={sites} edit={edit} run={run} />
-              )}
-            </section>
-            {(files.length > 0 || servers.length > 0) && (
+        {section === 'Home' && waiting > 0 && (
+          <Button variant="secondary" className="notice ui-control" onClick={() => setSection('Agents')}>
+            <Bot />
+            {waiting} agent {waiting === 1 ? 'task needs' : 'tasks need'} review <ArrowUpRight />
+          </Button>
+        )}
+        {(section === 'Home' || section === 'Tabs') && (
+          <div className={section === 'Home' ? 'desk' : 'mt-6'}>
+            <div className="desk-column">
               <section>
                 <div className="section-head">
-                  <h2>Files &amp; servers</h2>
+                  <h2>Open tabs</h2>
+                  <SiteBatch space={space} tabs={tabs.tabs} mode="save" />
                 </div>
-                <Resources items={space.items.filter((i) => i.kind !== 'site')} edit={edit} run={run} />
+                <Tabs
+                  space={space}
+                  spaces={spaces}
+                  split={setSplit}
+                  ask={(source) => setSection({ question: '', source })}
+                  state={
+                    section === 'Home'
+                      ? {
+                          ...tabs,
+                          tabs:
+                            tabs.tabs.length > 5
+                              ? tabs.tabs.toSorted((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 5)
+                              : tabs.tabs,
+                        }
+                      : tabs
+                  }
+                  run={run}
+                  addSite={(url, name) => edit({ kind: 'site', url, name })}
+                />
+                {section === 'Home' && tabs.tabs.length > 5 && (
+                  <Button variant="ghost" className="ui-control" onClick={() => setSection('Tabs')}>
+                    Show all {tabs.tabs.length} tabs <ArrowUpRight />
+                  </Button>
+                )}
               </section>
-            )}
-            {space.following?.map((source) => (
-              <SharedList key={source.id} source={source} space={space} />
-            ))}
-          </>
+              {mobile && resources}
+              {section === 'Home' && <Layouts space={space} tabs={tabs.tabs} />}
+              {section === 'Home' && notes.length > 0 && (
+                <section>
+                  <div className="section-head">
+                    <h2>Recent notes</h2>
+                    <Button variant="ghost" className="ui-control" onClick={() => setSection('Knowledge')}>
+                      All notes <ArrowUpRight />
+                    </Button>
+                  </div>
+                  <ul className="rows">
+                    {notes.slice(0, 2).map((note, index) => (
+                      <ListRow key={index}>
+                        <Button variant="ghost" className="row-main" onClick={note.action}>
+                          <span className="tile">
+                            <NotebookPen />
+                          </span>
+                          <span className="row-label">
+                            <bdi>{note.title}</bdi>
+                            <small>{note.detail}</small>
+                          </span>
+                        </Button>
+                      </ListRow>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+            {!mobile && resources && <div className="desk-column">{resources}</div>}
+          </div>
         )}
 
-        {(section === 'Home' || section === 'Tabs') && (
-          <section>
-            <div className="section-head">
-              <h2>In this window</h2>
-              <div className="actions">
-                <small>{tabs.tabs.length} open</small>
-                <SiteBatch space={space} tabs={tabs.tabs} mode="save" />
-              </div>
-            </div>
-            <Tabs
-              ask={(source) => setSection({ question: '', source })}
-              state={tabs}
-              run={run}
-              addSite={(url, name) => edit({ kind: 'site', url, name })}
-            />
-          </section>
+        {split && (
+          <SplitDialog
+            space={space}
+            tabs={tabs.tabs}
+            first={split === 'choose' ? undefined : split}
+            close={() => setSplit(undefined)}
+          />
         )}
+        {layout && <RestoreLayout space={space} layout={layout} close={() => restoreLayout(undefined)} />}
+        {section === 'Knowledge' && <Notes space={space} run={run} />}
 
         {section === 'Files' && (
           <section>
@@ -486,7 +494,7 @@ export function Workspace({
               <div className="actions">{fileCommands.map(quickButton)}</div>
             </div>
             {files.length ? (
-              <Resources items={files} edit={edit} run={run} />
+              <Resources space={space} items={files} edit={edit} run={run} />
             ) : (
               <p className="empty">Open a local file{fileCommands.length > 1 && ' or folder'} in a read-only tab.</p>
             )}
@@ -500,7 +508,7 @@ export function Workspace({
               {quickButton(addServer)}
             </div>
             {servers.length ? (
-              <Resources items={servers} edit={edit} run={run} />
+              <Resources space={space} items={servers} edit={edit} run={run} />
             ) : (
               <p className="empty">Add a server and choose how to connect to it.</p>
             )}
@@ -541,6 +549,7 @@ export function Workspace({
                 variant={s.id === space.id ? 'secondary' : 'ghost'}
                 type="button"
                 key={s.id}
+                aria-label={s.name}
                 aria-pressed={s.id === space.id}
                 onClick={() => {
                   setPicker(false);
@@ -549,6 +558,9 @@ export function Workspace({
               >
                 <bdi>{s.name}</bdi>
                 {s.id === space.id && <Check />}
+                <small className="ms-auto shrink-0">
+                  {s.items.length} {s.items.length === 1 ? 'link' : 'links'}
+                </small>
               </Button>
             ))}
             <Button variant="ghost" type="button" onClick={() => changeSpace('create')}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { isProtocol } from '../remote/catalog';
+import { address, isProtocol, protocols } from '../remote/catalog';
 import { importedItems } from './shared';
+import { createWorkspaceTab, forgetWorkspaceTabs } from './tabMembership';
 import {
   additions,
   project,
@@ -137,6 +138,8 @@ export async function removeSpace(original: Workspace) {
     data.spaces = data.spaces.filter((s) => s.id !== id);
     if (id === data.current) data.current = data.spaces[0].id;
   });
+  // Removed ids also fall back to the first workspace on every live read.
+  await forgetWorkspaceTabs(id).catch(() => {});
   if (handles.length) await withHandles((store) => handles.forEach((id) => store.delete(id)));
 }
 
@@ -150,8 +153,11 @@ export async function saveItem(spaceId: string, item: Item, original?: Item) {
   if (!item.name) throw new Error('Enter a name.');
   await edit((data) => {
     const { items } = workspace(data, spaceId);
-    if (original) items[checkItem(items, original)] = item;
-    else items.push(item);
+    if (original) {
+      const index = checkItem(items, original);
+      // Editing a destination or replacing a moved file keeps its spot in the collection.
+      items[index] = original.folderId ? { ...item, folderId: original.folderId } : item;
+    } else items.push(item);
   });
 }
 
@@ -204,7 +210,12 @@ export async function pickLocal(folder: boolean) {
 // A replacement has its own opaque ID. Existing viewer URLs cannot gain access to a new selection.
 export async function linkLocal(spaceId: string, handle: FileSystemHandleUnion, original?: Local, name = handle.name) {
   if (original && original.kind !== handle.kind) throw new Error('Choose the same kind of link.');
-  const item: Local = { id: crypto.randomUUID(), name, kind: handle.kind };
+  const item: Local = {
+    id: crypto.randomUUID(),
+    name,
+    kind: handle.kind,
+    ...(original?.folderId && { folderId: original.folderId }),
+  };
   await withHandles((store) => store.add(handle, item.id));
   try {
     await saveItem(spaceId, item, original);
@@ -218,7 +229,13 @@ export async function linkLocal(spaceId: string, handle: FileSystemHandleUnion, 
 
 export async function addLocal(spaceId: string, folder: boolean) {
   const handle = await pickLocal(folder);
-  await openItem(await linkLocal(spaceId, handle));
+  await openItem(await linkLocal(spaceId, handle), spaceId);
+}
+
+export function describeLink(item: Item) {
+  if (item.kind === 'site') return siteLabel(item.url);
+  if (isServer(item)) return protocols[item.kind].title + ' · ' + address(item);
+  return item.kind === 'directory' ? 'Local folder' : 'Local file';
 }
 
 export function siteLabel(address: string) {
@@ -245,9 +262,9 @@ export function siteUrl(value: string): URL {
   return parsed;
 }
 
-export async function openItem(item: Item) {
+export async function openItem(item: Item, spaceId: string) {
   const url = item.kind === 'site' ? siteUrl(item.url).href : chrome.runtime.getURL('index.html#item=' + item.id);
-  return chrome.tabs.create({ url });
+  return createWorkspaceTab(spaceId, { url });
 }
 
 const vaultAliases = new Set([

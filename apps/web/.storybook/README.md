@@ -10,7 +10,7 @@ Web can run alone. Set the matching URL on Web when using a different loopback p
 | Launcher | `task storybook:launcher` | 6008 | `/launcher/` | `STORYBOOK_LAUNCHER_URL` |
 | Vault | `task storybook:vault` | 6009 | `/vault/` | `STORYBOOK_VAULT_URL` |
 | Account Web | `task storybook:account` | 6010 | `/account/` | `STORYBOOK_ACCOUNT_URL` |
-| Browser Extensions | `task storybook:browser` | 6011 | `/browser/` | `STORYBOOK_BROWSER_URL` |
+| REZICS Browser | `task storybook:browser` | 6011 | `/browser/` | `STORYBOOK_BROWSER_URL` |
 
 The full build uses relative refs and includes each index once. Each standalone server has its own preview,
 styles, component metadata and local story IDs.
@@ -172,8 +172,11 @@ Find the Launcher installation review under `Launcher → Packages → Install R
 Launcher owns its renderer stories and in-memory host responses. Keep Electron integration checks in the host.
 [Vault](../../vault/README.md#explore-vault-in-storybook) owns the manager and simulated client in
 `apps/vault/src/stories/`. Use fictional input only.
-[Browser Extensions](../../browser-extension/README.md#storybook) combines Connect, Scripts and local website
-examples in a single catalogue. It shares the production components and provides simulated browser operations.
+[REZICS Browser](../../browser-extension/README.md#storybook) starts at **Workspace → New tab → Research Desk**.
+Use [New tab workspace](http://127.0.0.1:6006/?path=/story/browser_workspace-new-tab--research-desk) from Overview
+or filter for **Browser workspace** to find files, servers, agents and notes. **Connect** and **Scripts**
+have separate extension groups. **Website integration** pairs each extension with a sample page.
+The catalogue renders the installed components with simulated browser operations.
 [Storybook toolbars and globals](https://storybook.js.org/docs/11/essentials/toolbars-and-globals),
 [Storybook page stories](https://storybook.js.org/docs/11/writing-stories/build-pages-with-storybook).
 
@@ -331,7 +334,7 @@ and the outcome. Keep the component name in its title for API lookup. Change the
 Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts),
 [UI config](../../../packages/ui/.storybook/main.ts), [Launcher config](../../launcher/.storybook/main.ts),
 [Vault config](../../vault/.storybook/main.ts), [Account Web config](../../auth/.storybook/main.ts) and
-[Browser Extensions config](../../browser-extension/.storybook/main.ts).
+[REZICS Browser config](../../browser-extension/.storybook/main.ts).
 All six catalogues alphabetize titles within their ordered
 sections. The Web catalogue uses export order within a title. Set the explicit CSF `id` when a continuing
 story moves to a different title. When splitting a file across components, keep the old prefix with
@@ -366,6 +369,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Work encyclopedia | `apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx` |
 | Installed games | `apps/launcher/src/renderer/installed-games.stories.tsx` |
 | Vault device sync | `apps/vault/src/stories/sync.stories.tsx` |
+| Browser new tab | `apps/browser-extension/src/stories/workspace.stories.tsx` |
 | Connect side panel | `apps/browser-extension/src/stories/side-panel.stories.tsx` |
 | Scripts manager | `apps/browser-scripts/src/stories/manager.stories.tsx` |
 | Collection page   | `apps/web/src/stories/lists/collections/library-collection.stories.tsx`   |
@@ -379,7 +383,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher/index.json`, `/vault/index.json`, `/account/index.json` or `/browser/index.json`. For a new or relocated file, check its `stories` glob in the
 [Web config](main.ts), [UI config](../../../packages/ui/.storybook/main.ts),
 [Launcher config](../../launcher/.storybook/main.ts), [Vault config](../../vault/.storybook/main.ts), [Account Web config](../../auth/.storybook/main.ts) or
-[Browser Extensions config](../../browser-extension/.storybook/main.ts) and confirm it appears in the index.
+[REZICS Browser config](../../browser-extension/.storybook/main.ts) and confirm it appears in the index.
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 
 Keep a feature's stories and attached MDX together when moving them. Update the affected imports, review links

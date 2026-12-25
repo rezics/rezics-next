@@ -19,7 +19,6 @@ let ui: Index;
 let launcher: Index;
 let vault: Index;
 let account: Index;
-let extensions: Index;
 let browser: Browser;
 let server: ReturnType<typeof Bun.serve>;
 
@@ -37,7 +36,7 @@ beforeAll(async () => {
   indexes = Object.fromEntries(
     catalogueSources.map(({ id }) => [id, readIndex(id === 'web' ? 'index.json' : `${id}/index.json`)]),
   ) as typeof indexes;
-  ({ web, ui, launcher, vault, account, browser: extensions } = indexes);
+  ({ web, ui, launcher, vault, account } = indexes);
   browser = await chromium.launch({ headless: true });
   server = Bun.serve({
     hostname: '127.0.0.1',
@@ -102,6 +101,7 @@ describe('Storybook catalogue', () => {
     for (const { id, workspace: directory, sources } of catalogueSources) {
       const index = indexes[id];
       expect(existsSync(resolve(output, id === 'web' ? '.' : id, 'index.html')), id).toBe(true);
+      if (id === 'browser') expect(existsSync(resolve(output, id, 'background.js'))).toBe(false);
       const authored = sources.flatMap((source) => [
         ...files.scanSync({ cwd: resolve(root, source, 'src'), absolute: true }),
       ]);
@@ -223,7 +223,7 @@ describe('Storybook catalogue', () => {
     expect(first.get('Zones/Encyclopedia/The Siltglass Meridian')?.id).toBe('zones-work-encyclopedia--home');
     expect(visibleStories(launcher)[0]?.id).toBe('library-installed-games--returning-player');
     expect(visibleStories(account)[0]?.id).toBe('account-site-home--signed-in');
-    expect(visibleStories(extensions)[0]?.id).toBe('connect-side-panel--saved-conversations');
+    expect(visibleStories(indexes.browser)[0]?.id).toBe('workspace-new-tab--research-desk');
     expect(visibleStories(vault)[0]?.id).toBe('everyday--studio-accounts');
     for (const [title, entry] of first) {
       if (/^Zones\/(Discovery|Encyclopedia)\//.test(title)) expect(entry.name, title).toBe('Home');
@@ -274,6 +274,7 @@ describe('Storybook catalogue', () => {
       const docs = await overview(page, 'locale:zh-Hant');
       await docs.getByText(metadata.commit, { exact: true }).waitFor();
       await docs.getByText(metadata.builtAt, { exact: true }).waitFor();
+      await page.getByText('REZICS Browser', { exact: true }).waitFor();
       const links = await docs.locator('a[href*="?path="]').evaluateAll((nodes) =>
         nodes.map((node) => ({
           path: new URL((node as HTMLAnchorElement).href).searchParams.get('path')!,
@@ -309,6 +310,10 @@ describe('Storybook catalogue', () => {
         '/story/account_pages-account-consent-permissions--review-unnamed-applications',
         '/story/pages-library-entries--filtered-empty',
         '/docs/browser_overview--docs',
+        '/story/browser_workspace-new-tab--research-desk',
+        '/story/browser_workspace-local-links--moved-file',
+        '/story/browser_workspace-remote-servers--saved-destination',
+        '/story/browser_workspace-agents--concurrent-requests',
         '/story/browser_connect-side-panel--saved-conversations',
         '/story/browser_scripts-manager--catalogue',
         '/story/browser_website-integration-web-clipper--wikipedia-passage',

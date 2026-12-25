@@ -18,6 +18,8 @@ This library is research and design evidence; production behavior remains in the
 
 ## Batches
 
+- [Browser workspaces and mixed resources](browser/workspace.md) (desktop, mobile and agent interactions).
+
 - [Books Zone: reference structure](zone/books/reference-structure.md) and [REZICS design](zone/books/rezics-structure.md)
   (KadoKado, WebNovel and WebNovel Urban).
 - Games Zone: [Steam and GOG page structures](zone/games/first-party-structure.md) and

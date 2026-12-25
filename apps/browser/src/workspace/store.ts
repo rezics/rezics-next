@@ -2,13 +2,23 @@ import type { Connection } from '../remote/catalog';
 import { pageUrl } from '../agent/page';
 
 type Saved = { id: string; name: string };
-export type Site = Saved & { kind: 'site'; url: string };
-export type Server = Saved & Connection;
-export type Local = Saved & { kind: 'file' | 'directory' };
+export type LinkFolder = Saved & { parent?: string; collapsed?: boolean };
+type Link = Saved & { folderId?: string };
+export type Site = Link & { kind: 'site'; url: string };
+export type Server = Link & Connection;
+export type Local = Link & { kind: 'file' | 'directory' };
 export type Item = Site | Server | Local;
 export type Workflow = Saved & { questions: string[] };
 export type Shared = Saved & { items: (Site | Server)[]; updated: number };
-export type Workspace = Saved & { items: Item[]; workflows?: Workflow[]; following?: Shared[] };
+export type Layout = Saved & { itemIds: string[]; split: boolean };
+export type Workspace = Saved & {
+  items: Item[];
+  folders?: LinkFolder[];
+  layouts?: Layout[];
+  workflows?: Workflow[];
+  following?: Shared[];
+  notes?: import('./note-library').ResearchNote[];
+};
 export type Library = { current: string; spaces: Workspace[] };
 
 export const key = 'workspaceLibrary';

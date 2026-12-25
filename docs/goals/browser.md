@@ -13,7 +13,7 @@ Subject and extend a selected site. Local work requires neither sign-in nor perm
   the corresponding Library, Knowledge or discussion flow without silently publishing it.
 - A script author can distribute a version, inspect changes and install it for selected sites. Revocation
   stops future injection. Scripts have no implicit access to private REZICS records or Vault.
-- A reviewer can open [Browser Extensions](../../apps/browser-extension/README.md#storybook) alone or
+- A reviewer can open [REZICS Browser](../../apps/browser-extension/README.md#storybook) alone or
   through Web, find a populated example of each product and inspect consent, denial and recovery using
   only fictional local data. Preview actions cannot invoke an extension, access an account or run a script.
 

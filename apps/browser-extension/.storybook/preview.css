@@ -18,9 +18,15 @@
   min-height: 100dvh;
   overflow-wrap: anywhere;
 }
+.browser-demo[data-workspace='true'] {
+  --demo-ink: var(--foreground);
+  --demo-face: var(--background);
+  --demo-paper: var(--background);
+  font-size: 0.875rem;
+}
 .demo-receipt {
   position: fixed;
-  z-index: 90;
+  z-index: 42;
   inset: auto 12px 12px;
   max-width: 35rem;
   margin: auto;

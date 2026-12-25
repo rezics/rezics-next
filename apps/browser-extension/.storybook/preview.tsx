@@ -20,11 +20,7 @@ function Canvas({ dark, locale, children }: { dark: boolean; locale: string; chi
       root.classList.remove('dark', 'light');
     };
   }, [dark]);
-  return (
-    <LocaleProvider locale={locale}>
-      <PreviewActions>{children}</PreviewActions>
-    </LocaleProvider>
-  );
+  return <LocaleProvider locale={locale}>{children}</LocaleProvider>;
 }
 
 const preview: Preview = {
@@ -35,18 +31,14 @@ const preview: Preview = {
     backgrounds: { disable: true },
     a11y: { test: 'error' },
     docs: { codePanel: false, source: { type: 'code' } },
-    viewport: {
-      options: {
-        ...viewport.options,
-        phone390: { ...viewport.options.phone390, name: 'Side panel 390' },
-        desktop1280: { ...viewport.options.desktop1280, name: 'Workspace 1280' },
-      },
-    },
+    viewport,
   },
   decorators: [
-    (Story, { globals, id }) => (
+    (Story, { globals, id, title }) => (
       <Canvas key={id} dark={globals.theme === 'dark'} locale={String(globals.locale ?? 'en')}>
-        <Story />
+        <PreviewActions workspace={title.startsWith('Workspace/')}>
+          <Story />
+        </PreviewActions>
       </Canvas>
     ),
   ],

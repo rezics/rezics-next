@@ -1,13 +1,33 @@
 # Workspace
 
-REZICS Workspace is the bundled Manifest V3 new tab page. It works without an account. The workspace switcher creates, renames, selects and removes collections of sites, files and servers. Changes apply across the current profile. Removing a collection leaves open tabs and files on disk intact.
+REZICS Workspace is the bundled Manifest V3 new tab page. A workspace brings together [live tabs](tabs.md),
+saved resources, [layouts](layouts.md), [research notes](notes.md) and reader workflows. It works offline
+without an account or model. The switcher creates, renames, selects and removes workspaces across this profile.
+Switching keeps open tabs in place and remembers the section last visited for each workspace in this page.
+A workspace shares the profile’s cookies and grants. Use a separate browser profile for a separate identity.
+
+## Start a project
+
+1. Create a workspace from the header. Pin a site, choose a local file or save a server. On Home,
+   choose **New folder** beside **Saved resources**. Its menu creates subfolders, renames or moves a
+   folder, or moves its contents up one level when removing it. Use **Move to folder** in a link menu
+   or drag the link onto a folder. Drag to the heading to return it to the top level. These actions
+   organize saved links. They never move files on disk.
+2. Use **Split tabs** or choose **Split with…** from a tab menu. Place a research note beside a source.
+   Create a named layout to reopen a selection after a restart. Review it before opening. File links wait
+   for a read action and servers wait for a connection. Unsaved live tab assignments expire on restart.
+3. Return to **Knowledge** (**Notes** on phones) to find the note by text or reference. In the
+   [side panel](agents.md#ask-about-open-pages), choose **Tabs & links** to switch workspaces,
+   filter destinations or return to an open tab alongside a site.
+4. Removing a workspace deletes its local notes, layouts, links, folders, workflows and followed lists.
+   Its open tabs remain accessible in the first remaining workspace. Files on disk stay intact.
 
 ## Using the workspace
 
-- Select **Find in workspace** or press `/` with focus in the page. Search covers local commands, tabs in this window and links in the selected workspace. Match a site by title, host or path. **Switch to tab** activates an existing tab. **Open new tab** reopens the saved site, even if a matching tab is open. Use the arrow keys and Enter to choose a result or Escape to dismiss. To leave the workspace, explicitly select **Open address** or **Search the web**. Type `>` to hide both options.
+- Select **Find in workspace** or press `/` with focus in the page. Search covers commands, workspace names and the selected workspace’s tabs in this window, links, folder paths, notes and layouts. Match a site by title, host or path. **Switch to tab** activates an existing tab. **Open new tab** reopens the saved site, even if a matching tab is open. Use the arrow keys and Enter to choose a result or Escape to dismiss. To leave the workspace, explicitly select **Open address** or **Search the web**. Type `>` to hide both options.
 - On Home, select **Ask REZICS** to draft a question about open tabs. To use the keyboard, type `>ask What changed between these reports?` in workspace search and press Enter. This opens the [reader](agents.md#ask-about-open-pages) without searching the web or calling a model. Choose your source tabs and review the text before sending.
-- Pin a site from Home or star an open tab. The form omits query strings and fragments when prefilling from a tab. Save only public links. The Tabs view controls the current Chromium window, including other workspaces' tabs. Pinning a browser tab and saving a site are separate operations. **Close tab** leaves saved links intact. **Remove link** leaves open tabs intact.
-- With several tabs open, choose **Save tabs** beside **In this window**. Review the addresses before saving them in the current workspace. The list is fixed until you close the dialog. Only public HTTP or HTTPS links belong here. Workspace omits tab titles, query strings, fragments, sign-in details and internal pages. It combines matching addresses and skips existing pins. No tab closes.
+- Pin a site from Home or star an open tab. The form omits query strings and fragments when prefilling from a tab. Save only public links. The Tabs view lists this workspace’s tabs in the current window. Use **Bring a tab here** to move one from another workspace. Pinning a browser tab and saving a site are separate operations. **Close tab** leaves saved links intact. **Remove link** leaves open tabs intact.
+- With several tabs open, choose **Save tabs** beside **Open tabs**. Review the addresses before saving them in the current workspace. The list is fixed until you close the dialog. Only public HTTP or HTTPS links belong here. Workspace omits tab titles, query strings, fragments, sign-in details and internal pages. It combines matching addresses and skips existing pins. No tab closes.
 - In a workspace with several pinned sites, choose **Open sites**. Select up to 16 unopened links per batch. Each opens in a background tab in this window. An open address must match exactly. Use individual pins for links with a query or fragment. After a partial failure, retry only the remaining sites. This never opens local files or starts server connections.
 - If another tab changes or removes a site or server during editing, **Save a copy** keeps your draft as a separate link. Cancel to keep only the other tab’s change. A changed link or workspace needs a fresh removal review. File and folder links keep their original handle, so reopen a stale rename instead of copying it.
 - Choose a file or directory to open a read-only tab. The profile keeps a handle in IndexedDB. Chromium may require another access grant after a restart. The viewer renders text and common raster images, with text limited to the first MiB. HTML and scripts stay inert. From a root viewer choose **Edit saved link**, or edit it in Files. Choose a replacement of the same kind and review the selection before **Replace link**. This keeps the display name unless edited. It creates a new local identifier in the same list position. The old address stops resolving and other open tabs stay on the original selection. A concurrent rename pauses replacement. **Use updated name** keeps the selected location for review. Removal or replacement elsewhere invalidates the draft. No files are moved or written. Platforms without the File System Access pickers can preview individual files for the life of the tab.
@@ -43,7 +63,7 @@ The last delivered addresses remain in plain text in Workspace while Vault is lo
 
 ### What travels
 
-- A snapshot contains distinct HTTPS origins and SSH, SFTP, RDP or VNC hosts and ports. Web paths are discarded. Links with queries, fragments or embedded credentials and REZICS account and Vault hosts are excluded. Check the displayed addresses for sensitive host names. Titles, usernames, credentials, file information, browser tabs, account data and agent permissions never travel between components.
+- A snapshot contains distinct HTTPS origins and SSH, SFTP, RDP or VNC hosts and ports. Web paths are discarded. Links with queries, fragments or embedded credentials and REZICS account and Vault hosts are excluded. Check the displayed addresses for sensitive host names. Snapshots exclude titles, folder structure, layouts, research notes, usernames, credentials, file information, browser tabs, account data and agent permissions.
 - Imports persist in the browser profile after a note is deleted, access is revoked or Vault locks. Local collection changes stay on the device until you publish a snapshot or revision. The current, readable, conflict-free revision of a valid snapshot note is eligible for import. Editing its structured body by hand may make it ineligible.
 - The requesting tab accepts a new exchange for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. Only explicitly followed notes can update later. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../packages/browser-contract/src/workspace.ts). The fixed route contains no snapshot data.
 

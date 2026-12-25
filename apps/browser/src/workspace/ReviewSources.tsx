@@ -7,22 +7,23 @@ import { Dialog, field } from './common';
 
 export function ReviewSources({
   urls,
-  external = false,
+  requestNumber,
   save,
   close,
 }: {
   urls: string[];
-  external?: boolean;
+  requestNumber?: number;
   save: (name: string, links: string[]) => Promise<void>;
   close: () => void;
 }) {
+  const external = requestNumber != null;
   const [name, rename] = useState('');
   const [selected, choose] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const links = urls.filter((url) => selected.includes(url));
   return (
     <Dialog
-      title="Save sources"
+      title={external ? 'Save sources · #' + requestNumber : 'Save sources'}
       close={close}
       disabled={!links.length || !name.trim()}
       label={links.length ? 'Save selected (' + links.length + ')' : 'Save selected'}

@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowUpRight, Ban, BookOpen, Cpu, List, Plus, Send, Star, X } from 'lucide-react';
 import { capturePage, confirmPage, readableTab, permissionFor, type Excerpt } from '../agent/page';
 import { answer, canContinue, endpoint, localGrant, models, type Turn } from '../agent/ollama';
@@ -14,7 +14,13 @@ import { saveSources } from './store';
 import { nativeMessaging } from '../native';
 import { Dialog } from './common';
 import { GrantedSites } from './GrantedSites';
-import { Answer } from './Answer';
+import { Answer, AnswerNote } from './Answer';
+import { openNote, saveNote } from './note-library';
+import { Drafts, type Source } from './ReaderDrafts';
+
+function reference(tab?: chrome.tabs.Tab): Source {
+  return tab?.id != null && tab.url && readableTab(tab) ? { id: tab.id, url: tab.url } : undefined;
+}
 
 const prompts = [
   ['Summarize', 'Summarize the key points of each source.'],
@@ -36,12 +42,22 @@ export function Reader({
   assistant?: boolean;
   draft?: string;
 }) {
-  const [questions, ask] = useState([draft ?? prompts[0][1]]);
   const pages = tabs.filter(readableTab);
-  const [selected, select] = useState(() => {
-    const requested = source && pages.find((tab) => tab.id === source.id && tab.url === source.url);
-    return [requested ? String(requested.id) : ''];
-  });
+  const drafts = useContext(Drafts);
+  const [previous, setPrevious] = useState(() => drafts?.get(space.id));
+  const incoming = !!source || !!draft;
+  const [questions, ask] = useState(() => (!incoming && previous ? previous.questions : [draft ?? prompts[0][1]]));
+  const [selected, select] = useState<Source[]>(() =>
+    !incoming && previous ? previous.selected : [reference(source)],
+  );
+
+  const changed =
+    selected.length > 1 || !!selected[0] || questions.length > 1 || (!!questions[0] && questions[0] !== prompts[0][1]);
+  useEffect(() => {
+    if (changed) drafts?.set(space.id, { questions, selected });
+    else drafts?.delete(space.id);
+  }, [drafts, space.id, changed, questions, selected]);
+  const firstQuestion = useRef<HTMLTextAreaElement>(null);
   const [names, list] = useState<string[]>([]);
   const [model, choose] = useState('');
   const previewTitle = useRef<HTMLHeadingElement>(null);
@@ -52,19 +68,26 @@ export function Reader({
   const [partial, setPartial] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [reviewingNote, reviewNote] = useState(false);
+  const [savedNote, setSavedNote] = useState<string>();
+  const note = space.notes?.find((item) => item.id === savedNote);
   const approval = useRef<AbortController | undefined>(undefined);
   const [failure, fail] = useState('');
   const [busy, status] = useState('');
   const pending = useRef<AbortController | undefined>(undefined);
-  const current = selected.map((id) => pages.find((t) => String(t.id) === id));
+  // A tab ID alone survives navigation. Never silently retarget a saved question.
+  const current = selected.map((item) => item && pages.find((tab) => tab.id === item.id && tab.url === item.url));
   const active = assistant ? pages.find((t) => t.active) : undefined;
-  const canAdd = !selected.includes(String(active?.id)) && (selected.includes('') || selected.length < 4);
-  const ready = current.every((t) => t?.url && t.id != null) && questions.every((q) => q.trim());
+  const canAdd = !current.includes(active) && (current.includes(undefined) || current.length < 4);
+  const available = current.every(Boolean);
+  const ready = available && questions.every((q) => q.trim());
   const reply = history.at(-1);
   const more = canContinue(history);
 
   function clearConversation() {
     setHistory([]);
+    reviewNote(false);
+    setSavedNote(undefined);
     setFollowUp('');
     setPartial('');
   }
@@ -74,9 +97,16 @@ export function Reader({
     clearConversation();
   }
 
-  function sources(ids: string[]) {
+  function sources(next: Source[]) {
     reset();
-    select(ids);
+    select(next);
+  }
+
+  function replaceDraft(restore = false) {
+    sources(restore && previous ? previous.selected : [undefined]);
+    ask(restore && previous ? previous.questions : ['']);
+    setPrevious(undefined);
+    requestAnimationFrame(() => firstQuestion.current?.focus());
   }
 
   function reset(message = '') {
@@ -113,6 +143,10 @@ export function Reader({
     chrome.permissions.onRemoved.addListener(removed);
     return () => chrome.permissions.onRemoved.removeListener(removed);
   }, []);
+  useEffect(() => {
+    // A source can move to another workspace without navigating or closing.
+    if (!available && excerpts) reset('Choose a loaded page in this workspace.');
+  }, [available, excerpts]);
   useEffect(() => {
     if (!excerpts) return;
     previewTitle.current?.focus();
@@ -197,6 +231,7 @@ export function Reader({
   function load() {
     void run('Looking for models…', async (signal) => {
       if (!(await permission([localGrant], signal))) throw new Error('Local model access declined.');
+      signal.throwIfAborted();
       const found = await models(signal);
       signal.throwIfAborted();
       list(found);
@@ -240,6 +275,7 @@ export function Reader({
           setPartial,
         );
         signal.throwIfAborted();
+        setSavedNote(undefined);
         setHistory([...history, { questions: next, answer: text }]);
         setFollowUp('');
       } finally {
@@ -254,19 +290,42 @@ export function Reader({
         <h2>Ask about your tabs</h2>
         <GrantedSites />
       </div>
+      {incoming && previous && (
+        <div className="actions mb-3">
+          <p>
+            This replaces your previous draft in <bdi>{space.name}</bdi>.
+          </p>
+          <Button variant="outline" className="ui-control" disabled={!!busy} onClick={() => replaceDraft(true)}>
+            Restore previous draft
+          </Button>
+          <Button
+            variant="ghost"
+            className="ui-control"
+            onClick={() => {
+              setPrevious(undefined);
+            }}
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
       {active && (
         <Button
           variant="secondary"
           className="current-source ui-control"
           disabled={!!busy || !canAdd}
           onClick={() => {
-            const id = String(active.id);
-            sources(selected.includes('') ? selected.map((value) => value || id) : [...selected, id]);
+            const blank = current.indexOf(undefined);
+            sources(
+              blank < 0
+                ? [...selected, reference(active)]
+                : selected.map((item, i) => (i === blank ? reference(active) : item)),
+            );
           }}
         >
           <Plus />
           <span>
-            {selected.includes(String(active.id)) ? 'Selected' : 'Add current tab'}
+            {current.includes(active) ? 'Selected' : 'Add current tab'}
             <bdi>{active.url}</bdi>
           </span>
         </Button>
@@ -302,13 +361,16 @@ export function Reader({
               Open page {index + 1}
               <NativeSelect
                 className="w-full min-w-0"
-                value={tab ? selected[index] : ''}
+                value={tab?.id ?? ''}
                 disabled={!!busy}
-                onChange={(event) => sources(selected.map((id, i) => (i === index ? event.target.value : id)))}
+                onChange={(event) => {
+                  const page = pages.find((page) => String(page.id) === event.target.value);
+                  sources(selected.map((item, i) => (i === index ? reference(page) : item)));
+                }}
               >
                 <option value="">{pages.length ? 'Choose an HTTPS tab' : 'Open a public HTTPS page first'}</option>
                 {pages.map((t) => (
-                  <option key={t.id} value={t.id} disabled={t !== tab && selected.includes(String(t.id))}>
+                  <option key={t.id} value={t.id} disabled={t !== tab && current.includes(t)}>
                     {t.url}
                   </option>
                 ))}
@@ -339,6 +401,11 @@ export function Reader({
                 <X />
               </Button>
             )}
+            {!tab && selected[index] && (
+              <p className="w-full" role="status">
+                This page is no longer available here. Choose a loaded tab.
+              </p>
+            )}
             {tab && (
               <code>
                 <bdi>{tab.url}</bdi>
@@ -352,8 +419,8 @@ export function Reader({
               variant="outline"
               className="ui-control"
               type="button"
-              disabled={!!busy || !current.every(Boolean)}
-              onClick={() => sources([...selected, ''])}
+              disabled={!!busy || !available}
+              onClick={() => sources([...selected, undefined])}
             >
               <Plus />
               Add page
@@ -366,6 +433,9 @@ export function Reader({
               Question {index + 1}
               <Textarea
                 rows={2}
+                ref={index === 0 ? firstQuestion : undefined}
+                autoComplete="off"
+                placeholder="What would you like to know?"
                 value={q}
                 required
                 maxLength={2000}
@@ -418,6 +488,17 @@ export function Reader({
               </Button>
             }
           />
+          {changed && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control"
+              disabled={!!busy}
+              onClick={() => replaceDraft()}
+            >
+              Clear draft
+            </Button>
+          )}
         </div>
         {excerpts && !reply && (
           <div>
@@ -456,7 +537,17 @@ export function Reader({
         )}
         {excerpts && reply && (
           <>
-            <Answer history={history} model={model} sources={excerpts} />
+            <Answer
+              history={history}
+              model={model}
+              sources={excerpts}
+              busy={!!busy}
+              saved={!!note}
+              onNote={() => {
+                if (note) void openNote(space.id, note.id).catch((error) => fail(errorText(error)));
+                else reviewNote(true);
+              }}
+            />
             {more ? (
               <>
                 <Label className="grid min-w-0 gap-2 leading-snug">
@@ -492,14 +583,16 @@ export function Reader({
             <Button
               ref={submit}
               type="submit"
-              className="ui-control"
+              className="ui-control h-auto max-w-full min-w-0 whitespace-normal"
               disabled={!ready || !!busy || (!!reply && !followUp.trim())}
             >
               {excerpts ? (
                 <>
                   <Send />
-                  {reply ? 'Send follow-up to ' : 'Send to '}
-                  {model}
+                  <span className="min-w-0 wrap-anywhere">
+                    {reply ? 'Send follow-up to ' : 'Send to '}
+                    <bdi>{model}</bdi>
+                  </span>
                 </>
               ) : (
                 <>
@@ -534,7 +627,7 @@ export function Reader({
           {(busy || reply) && (
             <Button variant="destructive" className="ui-control" type="button" onClick={() => reset()}>
               <Ban />
-              {busy ? 'Stop' : 'Clear'}
+              {busy ? 'Stop' : 'Clear answer'}
             </Button>
           )}
         </div>
@@ -545,6 +638,25 @@ export function Reader({
           </pre>
         )}
       </form>
+      {reviewingNote && reply && excerpts && (
+        <AnswerNote
+          space={space}
+          text={reply.answer}
+          urls={excerpts.map((excerpt) => excerpt.url)}
+          close={() => reviewNote(false)}
+          save={async (name, body, sources) => {
+            const signal = approval.current?.signal;
+            if (!signal) throw new Error('Review the answer again.');
+            const id = await saveNote(
+              space.id,
+              { name, body, references: sources.map((source) => source.id) },
+              undefined,
+              { sources, signal },
+            );
+            if (!signal.aborted) setSavedNote(id);
+          }}
+        />
+      )}
       {access && (
         <Dialog title="Review site access" close={access.cancel} save={access.request} label="Continue">
           <p>
@@ -567,12 +679,18 @@ export function Reader({
           </p>
         </Dialog>
       )}
+      {changed && (
+        <p className="mt-3 text-xs">
+          Only this {assistant ? 'reader' : 'tab'} keeps your draft for <bdi>{space.name}</bdi>. Leaving clears previews
+          and answers.
+        </p>
+      )}
       <Workflows
         space={space}
         questions={questions}
         busy={!!busy}
         load={(steps) => {
-          sources(['']);
+          sources([undefined]);
           edit(steps);
         }}
       />

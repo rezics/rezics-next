@@ -37,7 +37,13 @@ export function Dialog({
       onOpenChangeComplete={(next) => {
         if (!next) close();
       }}
-      finalFocus={() => (trigger instanceof HTMLElement && trigger.isConnected ? trigger : false)}
+      finalFocus={() => {
+        if (trigger instanceof HTMLElement && trigger.isConnected && trigger !== document.body) return trigger;
+        // Launching a review from search replaces the field with its trigger.
+        if (trigger?.hasAttribute('data-workspace-query'))
+          return document.querySelector<HTMLButtonElement>('[data-workspace-find]') ?? false;
+        return false;
+      }}
     >
       <form
         className="workspace-form"

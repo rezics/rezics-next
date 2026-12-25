@@ -1,22 +1,37 @@
 import { Meta } from '@storybook/addon-docs/blocks';
+import { RezicsMark } from '@rezics/ui/rezics-mark';
 
 <Meta title="Overview" />
 
-# Explore Browser Extensions
+# <RezicsMark product="browser" className="inline-block size-8 align-text-bottom" /> REZICS Browser
 
-Workspace organizes tabs in REZICS Browser. Connect keeps a reader's conversations and sources together.
-Scripts lets them choose what runs on a particular site. These previews use fictional records. Each visit gets its own in-memory device.
-Reload to start over. Use sample text only.
+Open the <a href="./?path=/story/workspace-new-tab--research-desk" target="_blank" rel="noopener">Research desk</a>
+in **Workspace → New tab**. Find the survey atlas and field journal in **Coastal archive**.
+Open **Review field notes** to write beside the atlas. Return with **Workspace**, then switch to **Personal** and back.
+Use sample text only. Reload any example to reset it.
+
+## Try a workspace task
+
+- <a href="./?path=/story/workspace-new-tab--side-panel" target="_blank" rel="noopener">Browse from the side panel</a>. Search for *Audio lab* to find files and servers. Switch to **Ask REZICS** to use the current page.
+- <a href="./?path=/story/workspace-new-tab--hundred-tabs" target="_blank" rel="noopener">Find one of 100 tabs</a>. Press **/** and search for *Station 97* to switch to that page.
+- <a href="./?path=/story/workspace-new-tab--after-restart" target="_blank" rel="noopener">Resume after a restart</a>. Review the three destinations, open the layout and choose when to connect to the recording server.
+- <a href="./?path=/story/workspace-layouts--coastal-survey" target="_blank" rel="noopener">Split two tabs</a> or open a saved layout for a recording session.
+- <a href="./?path=/story/workspace-local-links--moved-file" target="_blank" rel="noopener">Relink a moved file</a>. Keep the name *Field notes* and replace the link with *summer.txt*.
+- <a href="./?path=/story/workspace-remote-servers--saved-destination" target="_blank" rel="noopener">Connect to a saved server</a>. Review the destination after access is denied, then reconnect.
+- <a href="./?path=/story/workspace-agents--concurrent-requests" target="_blank" rel="noopener">Review agent requests</a>. Open **Agents** and inspect the ferry timetable before sharing the excerpt.
+- <a href="./?path=/story/workspace-agents--answer-to-note" target="_blank" rel="noopener">Keep an answer</a>. Edit the proposed text and choose which saved sources to attach.
+- <a href="./?path=/story/workspace-knowledge--research-notes" target="_blank" rel="noopener">Collect sources in a note</a>. Open a research note and add a saved workspace link.
 
 ## Find a login from a new tab
 
 Open a <a href="./?path=/story/workspace-new-tab--personal-window" target="_blank" rel="noopener">personal window</a>.
-Choose **Passwords**. Press **/** and search for *password manager* to return to the existing tab.
+Choose **Passwords**. Open **Find in workspace** or press **/**.
+Search for *password manager* to return to the existing tab.
 Search for *verification codes* to open Authenticator separately. The window shows which tab opens
 without reading any credentials. Try the <a href="./?path=/story/workspace-new-tab--retry-vault" target="_blank" rel="noopener">failed handoff</a>
 and choose **Passwords** again.
 
-## Take a conversation with you
+## Connect extension
 
 Start in <a href="./?path=/story/connect-side-panel--saved-conversations" target="_blank" rel="noopener">saved conversations</a>.
 Find *Tides*, open a record and select one answer with its parent. Read the copy before exporting.
@@ -30,7 +45,7 @@ Try a larger workspace to compare answers side by side.
 - <a href="./?path=/story/connect-conversations--studio-retry" target="_blank" rel="noopener">Retry a Studio handoff</a>
   and check what information would leave this device.
 
-## Read alongside a website
+### Read alongside a website
 
 Open the <a href="./?path=/story/website-integration-web-clipper--wikipedia-passage" target="_blank" rel="noopener">reference article</a>
 and find the quoted passage. The source and panel sit side by side on a wide canvas.
@@ -42,7 +57,7 @@ and see when a note enters the Markdown copy. In
 <a href="./?path=/story/connect-web-clipper--related-on-this-device" target="_blank" rel="noopener">local results</a>,
 open a saved conversation and return to the same search.
 
-## Review a script
+## Scripts extension
 
 Choose a release in the <a href="./?path=/story/scripts-manager--catalogue" target="_blank" rel="noopener">Scripts catalogue</a>.
 Read the source and host list before installation. Open an installed release and review the changes
@@ -51,7 +66,8 @@ shows how a helper appears inside the page.
 
 ## What happens here
 
-Selecting an example, changing a draft or approving a simulated request affects the current story.
+Each link opens a standalone example with fictional data.
+The preview simulates browser tabs, local files, server connections and agent requests.
 A preview notice describes an external handoff, download or clipboard action. No extension, account
 or third-party page is required. JavaScript in the script editor is never executed. Real browser
 permission prompts, service worker lifetimes and isolation require the installed extensions.
