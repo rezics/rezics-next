@@ -1,3 +1,4 @@
+import * as Dialog from '@rezics/ui/shadcn/alert-dialog';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   DEFAULT_ZONE_HEADER_MODE,
@@ -694,25 +695,48 @@ export function ZoneConfigurationEditor({
                       aria-describedby={['zone-route-help', descriptions['zone-route']].filter(Boolean).join(' ')}
                     />
                   </Field>
-                  <Button
-                    className={actionButtonClass}
-                    variant="outline"
-                    disabled={editDisabled}
-                    onClick={() => {
-                      if (!canEdit()) return;
-                      session.edit({
-                        ...draft,
-                        configuration: {
-                          ...draft.configuration,
-                          pages: draft.configuration.pages.filter((item) => item !== page),
-                        },
-                      });
-                      setSelected(0);
-                      setComposing(false);
-                    }}
-                  >
-                    {m.zone_editor_remove()}
-                  </Button>
+                  <Dialog.AlertDialog>
+                    <Dialog.AlertDialogTrigger
+                      render={<Button className={actionButtonClass} variant="outline" disabled={editDisabled} />}
+                    >
+                      {m.zone_editor_remove()}
+                    </Dialog.AlertDialogTrigger>
+                    <Dialog.AlertDialogContent className="min-w-0">
+                      <Dialog.AlertDialogHeader className="min-w-0">
+                        <Dialog.AlertDialogTitle className="min-w-0 wrap-anywhere">
+                          {m.zone_editor_remove_title({ path: route })}
+                        </Dialog.AlertDialogTitle>
+                        <Dialog.AlertDialogDescription>{m.zone_editor_remove_note()}</Dialog.AlertDialogDescription>
+                      </Dialog.AlertDialogHeader>
+                      <Dialog.AlertDialogFooter className="sm:flex-wrap">
+                        <Dialog.AlertDialogCancel className={actionButtonClass}>
+                          {m.zones_owner_cancel()}
+                        </Dialog.AlertDialogCancel>
+                        <Dialog.AlertDialogAction
+                          className={actionButtonClass}
+                          variant="destructive"
+                          disabled={editDisabled}
+                          onClick={() => {
+                            if (!canEdit()) return;
+                            session.edit({
+                              ...draft,
+                              configuration: {
+                                ...draft.configuration,
+                                pages: draft.configuration.pages.filter((item) => item !== page),
+                              },
+                            });
+                            setSelected(0);
+                            requestAnimationFrame(() =>
+                              editor.current?.querySelector<HTMLElement>('#zone-page')?.focus(),
+                            );
+                            setComposing(false);
+                          }}
+                        >
+                          {m.zone_editor_remove()}
+                        </Dialog.AlertDialogAction>
+                      </Dialog.AlertDialogFooter>
+                    </Dialog.AlertDialogContent>
+                  </Dialog.AlertDialog>
                 </div>
               ) : null}
               <div className="flex flex-wrap items-end gap-3">
@@ -747,6 +771,9 @@ export function ZoneConfigurationEditor({
                     session.edit({ ...draft, configuration: { ...draft.configuration, pages } });
                     setSelected(pages.findIndex((item) => item.route === newRoute));
                     setNewRoute('');
+                    requestAnimationFrame(() =>
+                      editor.current?.querySelector<HTMLElement>('#zone-page-title')?.focus(),
+                    );
                     setComposing(false);
                   }}
                 >

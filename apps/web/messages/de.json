@@ -16906,6 +16906,8 @@
   "zone_editor_reapply": "Meine Änderungen erneut anwenden",
   "zone_editor_refresh": "Neueste Version und Auswahl neu laden",
   "zone_editor_reload": "Neu laden und Änderungen verwerfen",
+  "zone_editor_remove_title": "/{path} entfernen?",
+  "zone_editor_remove_note": "Ungespeicherte Änderungen an dieser Seite gehen verloren. Beim Speichern der Website verschwindet die Seite auch für Leser.",
   "zone_editor_remove": "Seite entfernen",
   "zone_editor_retry": "Erneut versuchen",
   "zone_editor_retry_after": "Nach {seconds} Sekunden erneut versuchen.",

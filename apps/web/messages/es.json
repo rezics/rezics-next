@@ -16906,6 +16906,8 @@
   "zone_editor_reapply": "Volver a aplicar mis cambios",
   "zone_editor_refresh": "Recargar la versión más reciente y las opciones",
   "zone_editor_reload": "Recargar y descartar cambios",
+  "zone_editor_remove_title": "¿Quitar /{path}?",
+  "zone_editor_remove_note": "Se perderán los cambios sin guardar de esta página. Cuando guardes el sitio, la página dejará de estar disponible para los lectores.",
   "zone_editor_remove": "Quitar página",
   "zone_editor_retry": "Reintentar",
   "zone_editor_retry_after": "Vuelve a intentarlo en {seconds} segundos.",
