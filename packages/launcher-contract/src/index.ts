@@ -787,7 +787,7 @@ export interface LauncherApi
     name: string,
     enabled: boolean,
     revision: string,
-  ): Promise<{ name: string; enabled: boolean }>;
+  ): Promise<{ name: string; enabled: boolean; revision: string }>;
   minecraftModFolder(instanceId: string): Promise<string | null>;
   repairMod(instanceId: string, packageId: string, file?: string): Promise<void>;
   importMod(instanceId: string, file: string): Promise<void>;

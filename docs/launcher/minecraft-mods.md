@@ -61,11 +61,17 @@ even when a filter hides a row. **Refresh** reloads the installed records and fo
 
 ### Trace a local Fabric requirement
 
-**Needs attention** also shows active files requesting an ID without an active match, along with the
-first disabled candidate for each such ID. Search for a required ID to find both sides. Check the
-declared version alternatives against the file version. Review **Requested by** before disabling a
-file. To reverse a manual change, clear filters and toggle the file again. Use **Rescan files** after
-outside edits. If you cannot find an ID, check the publisher's instructions before adding anything.
+**Needs attention** shows active files requesting an ID without an active match and the disabled
+candidates for that ID. The requester names the first match. Search for a required ID to compare
+the candidates, including files that provide an alias. Check the declared version alternatives
+against the file version. A manual toggle shows a review when active mods request an ID the file
+provides, or when enabling a file with its own requirements. Confirm the instance and filename.
+Only enable JARs you trust. If you cannot find an ID, check the publisher's instructions.
+
+**Undo** reverses the latest manual toggle while the folder panel stays open, even when filters
+hide the changed file. The host checks the resulting file revision in that instance and refuses a
+changed file or occupied destination. Use **Rescan files** after outside edits. After switching
+instances or restarting, find the file in **Mods** and review its current state to toggle it again.
 
 The folder and local import review use [Fabric manifest](https://docs.fabricmc.net/develop/loader/fabric-mod-json)
 schema 1 client and universal declarations. The scan compares required `depends` IDs with top-level

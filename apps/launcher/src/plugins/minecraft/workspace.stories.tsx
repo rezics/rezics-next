@@ -2,6 +2,7 @@ import { bundledSurfaces, type LaunchReport, type WorkbenchSurface } from '@rezi
 import type { DesktopApi } from '../../shared/desktop';
 import { expect, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { libraryFor } from '../../renderer/stories/library';
 import { LauncherApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
 
@@ -56,58 +57,83 @@ export const KeepInstalledMods: Story = {
 };
 
 function localFiles(): Partial<DesktopApi> {
-  let enabled = false;
-  let revision = 1;
+  const revisions = new Map<string, number>();
+  const revisionOf = (id: string) => revisions.get(id) ?? 1;
   return {
     listInstalled: async () => [],
-    readMinecraftModFolder: async () => ({
-      exists: true,
-      duplicates: [],
-      files: [
-        {
-          name: 'atlas.jar',
-          title: 'Trail atlas',
-          ids: ['atlas'],
-          owner: 'pack',
-          state: 'active',
-          status: 'identified',
-          version: '1.3',
-          fabric: {
-            requires: [
-              {
-                id: 'map_core',
-                match: { name: 'bridge.jar' + (enabled ? '' : '.disabled'), version: '2.1', enabled },
-                versions: ['>=2.0', '1.9.3'],
-              },
-              { id: 'waypoints', versions: ['*'] },
-            ],
-            provides: [],
+    readMinecraftModFolder: async (id) => {
+      const revision = revisionOf(id);
+      const enabled = revision % 2 === 0;
+      return {
+        exists: true,
+        duplicates: [],
+        files: [
+          {
+            name: 'atlas.jar',
+            title: 'Trail atlas',
+            ids: ['atlas'],
+            owner: 'pack',
+            state: 'active',
+            status: 'identified',
+            version: '1.3',
+            fabric: {
+              requires: [
+                {
+                  id: 'map_core',
+                  match: { name: 'bridge.jar' + (enabled ? '' : '.disabled'), version: '2.1', enabled },
+                  versions: ['>=2.0', '1.9.3'],
+                },
+                { id: 'waypoints', versions: ['*'] },
+              ],
+              provides: [],
+            },
           },
-        },
-        {
-          name: 'bridge.jar' + (enabled ? '' : '.disabled'),
-          title: 'Map bridge',
-          ids: ['map_bridge'],
-          owner: 'manual',
-          state: enabled ? 'active' : 'disabled',
-          status: 'identified',
-          version: '2.1',
-          revision: String(revision),
-          fabric: { requires: [], provides: ['map_core'], requiredBy: ['atlas.jar'] },
-        },
-      ],
-    }),
-    async setMinecraftManualModEnabled(_id, _name, next, reviewed) {
-      if (String(revision) !== reviewed) throw new Error('Rescan before changing this file.');
-      revision++;
-      enabled = next;
-      return { name: 'bridge.jar' + (enabled ? '' : '.disabled'), enabled };
+          {
+            name: 'legacy.jar.disabled',
+            title: 'Legacy maps',
+            ids: ['legacy_maps'],
+            owner: 'pack',
+            state: 'disabled',
+            status: 'identified',
+            version: '1.7',
+            fabric: { requires: [], provides: ['map_core'], requiredBy: ['atlas.jar'] },
+          },
+          {
+            name: 'bridge.jar' + (enabled ? '' : '.disabled'),
+            title: 'Map bridge',
+            ids: ['map_bridge'],
+            owner: 'manual',
+            state: enabled ? 'active' : 'disabled',
+            status: 'identified',
+            version: '2.1',
+            revision: id + '-' + revision,
+            fabric: { requires: [], provides: ['map_core'], requiredBy: ['atlas.jar'] },
+          },
+        ],
+      };
+    },
+    async setMinecraftManualModEnabled(id, _name, enabled, reviewed) {
+      const revision = revisionOf(id);
+      if (id + '-' + revision !== reviewed) throw new Error('Rescan before changing this file.');
+      revisions.set(id, revision + 1);
+      return { name: 'bridge.jar' + (enabled ? '' : '.disabled'), enabled, revision: id + '-' + (revision + 1) };
     },
   };
 }
 
 export const LocalRequirements: Story = {
-  beforeEach: withDesktop('returning', localFiles),
+  beforeEach: withDesktop('returning', () => ({
+    ...localFiles(),
+    readGameLibrary: async () => {
+      const library = libraryFor('returning');
+      library.instances = library.instances.map((game) =>
+        game.id === 'game-cabin'
+          ? { ...game, minecraft: { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.10', prepared: true } }
+          : game,
+      );
+      return library;
+    },
+  })),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
     await userEvent.click(await canvas.findByRole('tab', { name: 'Mods' }));

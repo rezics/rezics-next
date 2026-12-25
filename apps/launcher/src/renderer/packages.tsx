@@ -365,6 +365,7 @@ function PackageList(props: PackagesProps) {
       </section>
       {instanceId && (
         <MinecraftModFolderPanel
+          target={target ?? props.instanceName}
           visibleFiles={inventory.files}
           folder={folder.data}
           error={folder.error}

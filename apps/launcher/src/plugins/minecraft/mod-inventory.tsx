@@ -43,12 +43,19 @@ export function modInventory<T extends InstalledPackage>(
     ),
   );
   const check = new Set<string>();
+  const missing = new Set<string>();
   for (const file of folder?.files ?? []) {
     if (file.state !== 'active') continue;
-    for (const { match } of fabricByName.get(file.name)?.requires ?? []) {
+    for (const { id, match } of fabricByName.get(file.name)?.requires ?? []) {
       if (match?.enabled) continue;
       check.add(file.name);
-      if (match) check.add(match.name);
+      missing.add(id);
+    }
+  }
+  for (const file of folder?.files ?? []) {
+    if (file.state !== 'disabled' || file.status !== 'identified' || !file.fabric) continue;
+    if ([...file.ids, ...file.fabric.provides].some((id) => missing.has(id))) {
+      check.add(file.name);
     }
   }
   function terms(name: string) {

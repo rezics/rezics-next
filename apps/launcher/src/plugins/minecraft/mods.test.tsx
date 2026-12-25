@@ -139,7 +139,7 @@ function fixture(overrides: Partial<PackagesApi> = {}) {
     cancelMinecraftJar: mock(async (_requestId: string) => true),
     repairMod: mock(async (_id: string, _mod: string, _local: boolean) => true),
     applyModState: mock(async () => {}),
-    setMinecraftManualModEnabled: mock(async () => ({ name: 'local.jar', enabled: true })),
+    setMinecraftManualModEnabled: mock(async () => ({ name: 'local.jar', enabled: true, revision: 'after' })),
     ...overrides,
   };
   return {
