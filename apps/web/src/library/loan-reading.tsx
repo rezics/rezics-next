@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { listKeyFacts } from '../media/type-presentation';
 import { pickText } from '@rezics/composition';
 import type { Loan } from '@rezics/client';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -27,6 +29,7 @@ export function loanCounterparty(loan: Loan) {
 }
 
 export function loanCopyTitle(item: LoanItem): { text: string; lang?: string | null } {
+  if (item.copy.id !== item.loan.copyId) return { text: m.library_loans_copy_missing() };
   if (item.copy.state === 'deleted') return { text: m.library_loans_copy_deleted() };
   if (item.copy.state === 'missing') return { text: m.library_loans_copy_missing() };
   const context = item.copy.context;
@@ -58,13 +61,70 @@ export function LoanReferences({ loan, id }: { loan: Loan; id?: string }) {
 }
 
 /** Supplied identity only: concealed context never becomes a guessed title or destination. */
-export function LoanIdentity({ item, id }: { item: LoanItem; id?: string }) {
+export function LoanIdentity({
+  item,
+  id,
+  confirmation,
+  children,
+}: {
+  item: LoanItem;
+  id?: string;
+  confirmation?: boolean;
+  children?: ReactNode;
+}) {
+  const context = item.copy.state === 'available' && item.copy.id === item.loan.copyId ? item.copy.context : undefined;
+  const locale = getLocale();
+  const facts =
+    context?.state === 'available' || context?.state === 'unsupported'
+      ? listKeyFacts(
+          context.facts,
+          Object.keys(context.facts).filter((key) => key !== 'schema:exampleOfWork'),
+          [],
+          locale,
+        )
+      : [];
+  const Title = confirmation ? 'p' : 'h2';
   const title = loanCopyTitle(item);
   return (
     <div id={id} className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-      <h2 lang={title.lang ?? undefined} className="text-base font-semibold leading-snug tracking-tight sm:text-lg">
-        <bdi>{title.text}</bdi>
-      </h2>
+      <div className={confirmation ? 'grid min-w-0 gap-2 sm:grid-cols-2' : undefined}>
+        <div className="min-w-0 space-y-1">
+          <Title
+            lang={title.lang ?? undefined}
+            className="text-base font-semibold leading-snug tracking-tight sm:text-lg"
+          >
+            <bdi>{title.text}</bdi>
+          </Title>
+          {context?.state === 'available' &&
+            context.work.slice(1).map((work) => {
+              const label = pickText(work.labels, locale);
+              return (
+                <p key={work.id} className="text-sm font-medium">
+                  <bdi lang={label.lang ?? undefined}>{label.text}</bdi>
+                </p>
+              );
+            })}
+          {facts.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {facts.map((fact, index) => (
+                <span key={index}>
+                  {index > 0 && ' · '}
+                  <bdi lang={fact.lang}>{fact.text}</bdi>
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+        {confirmation && (
+          <div className="min-w-0 space-y-1">
+            {children}
+            <p className="text-sm">
+              {item.loan.direction === 'lent' ? m.library_loans_lent() : m.library_loans_borrowed()} ·{' '}
+              <bdi className="whitespace-pre-wrap">{loanCounterparty(item.loan)}</bdi>
+            </p>
+          </div>
+        )}
+      </div>
       <LoanReferences loan={item.loan} />
     </div>
   );
@@ -88,7 +148,15 @@ export function LoanFacts({ loan, today }: { loan: Loan; today: string | null })
       </p>
       <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm tabular-nums [&_dd]:font-medium">
         <div>
-          <dt className={urgency ? (loan.state === 'overdue' ? 'font-semibold text-destructive' : 'font-semibold') : 'text-muted-foreground'}>
+          <dt
+            className={
+              urgency
+                ? loan.state === 'overdue'
+                  ? 'font-semibold text-destructive'
+                  : 'font-semibold'
+                : 'text-muted-foreground'
+            }
+          >
             {urgency ?? m.library_loans_due()}
           </dt>
           <dd>{loan.dueOn ? <time dateTime={loan.dueOn}>{loan.dueOn}</time> : m.library_loans_undated()}</dd>

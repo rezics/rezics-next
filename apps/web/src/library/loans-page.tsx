@@ -402,7 +402,9 @@ function SelectedLoan({
     if (!originating.isCurrent('copy.list')) event.preventDefault();
   };
   useLayoutEffect(() => {
-    if (expanded) heading.current?.focus();
+    if (!expanded) return;
+    heading.current?.focus();
+    heading.current?.scrollIntoView({ block: 'center' });
   }, [expanded]);
   return (
     <section
@@ -446,7 +448,7 @@ function SelectedLoan({
         </div>
       </header>
       <LoanControls
-        loan={item.loan}
+        item={item}
         today={today}
         originating={originating}
         onRefresh={onRefresh}

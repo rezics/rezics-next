@@ -24,7 +24,8 @@ Opening review moves focus to its heading. Close returns to the launch button an
 While that review exists the editor starts no second lookup. A pending or uncertain command prevents editing
 the holding until it settles. Replacing the holding revision or losing the visit retires that review.
 
-Open and History keep the direction filter. Only Open admits a due-through day. Review links to a fresh exact
+Open and History keep the direction filter. Discard inactive loan windows so a return recorded in one visit
+cannot reappear as an open loan after visiting History. Only Open admits a due-through day. Review links to a fresh exact
 Loan read. Back to loans carries the validated list predicates and cursor. A direct visit or invalid return
 address links to the first open page. Return parameters supply no point-read authority. Calendar downloads
 continue to omit the loan link unless selected and never include list predicates or a cursor.
@@ -35,6 +36,18 @@ Here the active window stays visible above the rows, with the holding, counterpa
 across a wide view and stacked in the same order on a phone. Review reveals the commands for one row.
 
 A row shows supplied work/copy identity, direction, private counterparty text, start/due/return days and native state.
+Keep every disclosed work label and the bounded list facts with the paired copy and loan IDs. Facts can
+be available even when the relationship to the work is unsupported. They cannot establish which of two
+physical copies of that edition was lent.
+
+Opening review in Open or History, or visiting an exact loan, can inspect one holding with the existing
+`copy.get` permission. The inventory itself never starts per-row lookups. Accept only a matching viewer,
+visit, copy ID and revision. A Copy panel reuses its already admitted holding. Withheld, missing, deleted
+and out-of-scope rows do not trigger inspection. Show the saved location and note, or source when both are
+absent. Keep them with the selected operation and only a matching acknowledged pair. These are current
+holding details, not a snapshot of the binding or location on the loan date. A failed read leaves the paired
+references and independent loan permissions intact. Keep holding details out of URLs and calendar files.
+
 Review opens a contextual region. Choosing extend or return opens only those fields. Void opens an explicit
 confirmation for the selected open revision. The receipt and History show the void date and retain the original
 loan details. Back returns focus to the operation button. Close returns focus to Review. Initial and background Copy reads do not move focus. A deliberate

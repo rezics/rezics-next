@@ -15,7 +15,7 @@ import { readExactLoanCurrent } from './loans-actions';
 import { loanAddressId, type LoansQuery } from './loans-query';
 import { useManagementCurrentOrigin } from './management-current-origin';
 
-const operations = ['copy.list', 'copy.update'] as const;
+const operations = ['copy.list', 'copy.update', 'copy.get'] as const;
 const subscribe = () => () => {};
 type ExactLoanReadResult = Awaited<ReturnType<typeof readExactLoanCurrent>>['result'];
 
@@ -152,9 +152,9 @@ function ExactLoanRead({
         {query.isFetching ? <p role="status">{m.library_loan_exact_loading()}</p> : null}
         <LoanControls
           key={readVersion}
-          loan={ready.item.loan}
+          item={ready.item}
           today={ready.boundary.today}
-          originating={guard}
+          originating={{ ...guard, viewer: subject }}
           disabled={query.isFetching}
           onRefresh={refresh}
           exactRefresh={{ label: m.library_loan_exact_refresh(), receiptHelp: m.library_loan_exact_receipt_help() }}
