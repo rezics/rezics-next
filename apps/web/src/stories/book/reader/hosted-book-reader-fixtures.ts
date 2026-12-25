@@ -1,6 +1,8 @@
 import type { PassageBookmarkTransport } from '../../../books/reader/account-passage-bookmarks';
 import {
-  readChapterPassageBookmarks,
+  passageBookmarkList,
+  readEditionPassageBookmarks,
+  samePassageChapter,
   type PassageBookmark,
   type PassageBookmarkChapter,
 } from '../../../books/reader/passage-bookmarks';
@@ -12,36 +14,57 @@ import {
 import { readHostedBook } from '../../../books/reader/native-mapper';
 import type { HostedBookSource } from '../../../books/reader/source';
 
-export const storyReader = 'ac000000-0000-4000-8000-000000000011';
+export const storyReader = 'ac000000-0000-7000-8000-000000000011';
 
-export function storyPassageBookmarks(unavailable: boolean): PassageBookmarkTransport {
+export function storyPassageBookmarks(unavailable: boolean, interrupt = false): PassageBookmarkTransport {
   let rows: PassageBookmark[] = [];
+  let next = 0;
+  let waiting: string | null = null;
   const observe = (chapter: PassageBookmarkChapter) => ({
     state: 'ready' as const,
-    rows: readChapterPassageBookmarks({ state: 'ready', rows }, chapter) ?? [],
-    elsewhere: [],
+    ...passageBookmarkList(readEditionPassageBookmarks({ state: 'ready', rows }, chapter)!, chapter),
     csrfToken: 'story-csrf-token',
   });
   return {
-    async resolve() {
-      return { state: 'unavailable' };
+    async resolve({ data: { chapter, id }, signal }) {
+      signal.throwIfAborted();
+      const row = readEditionPassageBookmarks({ state: 'ready', rows }, chapter)?.find((row) => row.id === id);
+      return row && !unavailable ? { state: 'ready', address: row.address } : { state: 'withheld' };
     },
     async read({ data: { chapter }, signal }) {
       signal?.throwIfAborted();
       return unavailable ? { state: 'unavailable' } : observe(chapter);
     },
-    async write({ data: { command, chapter }, signal }) {
+    async write({ data: { command, chapter, key }, signal }) {
       signal?.throwIfAborted();
       if (unavailable) return { state: 'rejected' };
+      if (waiting) {
+        if (waiting !== JSON.stringify([key, command, chapter])) return { state: 'rejected' };
+        waiting = null;
+        return { state: 'ready', observation: observe(chapter) };
+      }
       if (command.kind === 'save') {
+        if (
+          rows.some(
+            ({ address }) =>
+              samePassageChapter(chapter, address) && address.documentPosition.blockId === command.position.blockId,
+          )
+        )
+          return { state: 'ready', observation: observe(chapter) };
+        if (rows.length === 32) return { state: 'limit', observation: observe(chapter) };
         rows = [
-          ...rows,
           {
-            id: crypto.randomUUID(),
+            id: 'ac000000-0000-7000-8000-' + String(++next).padStart(12, '0'),
             name: command.name,
             address: { ...chapter, documentPosition: command.position },
           },
+          ...rows,
         ];
+        if (interrupt) {
+          interrupt = false;
+          waiting = JSON.stringify([key, command, chapter]);
+          return { state: 'uncertain' };
+        }
       } else {
         rows = rows.filter((row) => row.id !== command.id);
       }
@@ -60,8 +83,8 @@ export function translatedChapterSource(
     const text = 'Mireille a ouvert les volets de l’observatoire. Un trait de lumière a traversé le carnet.';
     const { exact, exactDocument } = await createIllustrativeBookBody(
       fromPlainText(text),
-      'ac000000-0000-4000-8000-000000000012',
-      'ac000000-0000-4000-8000-000000000013',
+      'ac000000-0000-7000-8000-000000000012',
+      'ac000000-0000-7000-8000-000000000013',
     );
     const address = { ...first, selection: { ...first.selection, body: exact, bodyLanguage: language } };
     return { api, first, address, exactDocument };

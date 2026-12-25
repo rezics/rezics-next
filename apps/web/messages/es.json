@@ -1327,6 +1327,8 @@
   "book_filter_remove_genre": "Quitar filtro de género {position}",
   "book_filter_remove_tag": "Quitar filtro de etiqueta {position}",
   "book_filter_reset_view": "Restablecer filtros y pestañas",
+  "book_reader_bookmark_saved": "Marcador «{name}» guardado",
+  "book_reader_bookmark_uncertain": "El cambio del marcador «{name}» sigue sin confirmarse.",
   "book_reader_bookmark_unconfirmed": "No pudimos confirmar que haya un marcador con ese nombre para este pasaje. Revisa la lista antes de volver a intentarlo.",
   "book_reader_bookmarks": "Marcadores de la cuenta",
   "book_reader_bookmarks_device_only": "Marcadores del dispositivo",

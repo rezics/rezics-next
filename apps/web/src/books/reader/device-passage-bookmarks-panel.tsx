@@ -1,5 +1,6 @@
+import { PassageBookmarkRow } from './passage-bookmark-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { MonitorSmartphone, ChevronDown, Trash2 } from 'lucide-react';
+import { MonitorSmartphone } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -43,6 +44,8 @@ export function DevicePassageBookmarks({
   reopen: (address: DevicePassageAddress) => void;
 }) {
   const [rows, setRows] = useState<DevicePassageBookmark[]>([]);
+  const [passage, setPassage] = useState('');
+  const [savedName, setSavedName] = useState('');
   const [name, setName] = useState('');
   const [quotation, setQuotation] = useState('');
   const [matches, setMatches] = useState<QuotationMatch[]>([]);
@@ -56,6 +59,8 @@ export function DevicePassageBookmarks({
   const options = { locale };
 
   useLayoutEffect(() => {
+    setPassage('');
+    setSavedName('');
     setRows([]);
     setName('');
     setQuotation('');
@@ -72,7 +77,7 @@ export function DevicePassageBookmarks({
   async function reveal(address: DevicePassageAddress) {
     const state = await revealPassage(position, address, controls.current);
     if (!isCurrent() || state === 'retired') return;
-    if (state === 'opened' && address.quotation && controls.current) controls.current.open = false;
+    if (state === 'opened' && controls.current) controls.current.open = false;
     setFeedback(state === 'opened' ? null : 'position');
   }
 
@@ -90,6 +95,7 @@ export function DevicePassageBookmarks({
       document.addEventListener('pointerdown', cancel, options);
       document.addEventListener('focusin', cancel, options);
     }
+    setSavedName('');
     setBusy(true);
     setFeedback(null);
     const current = () => !controller.signal.aborted && isCurrent() && request.current === controller;
@@ -118,6 +124,7 @@ export function DevicePassageBookmarks({
       else if (change?.kind === 'save') {
         const saved = result.rows.find((row) => sameDevicePassage(row.address, change.address));
         if (saved?.name !== change.name.trim()) return setFeedback('unconfirmed');
+        setSavedName(saved.name);
         setName('');
         setQuotation('');
         setMatches([]);
@@ -144,7 +151,7 @@ export function DevicePassageBookmarks({
       setFeedback(found.state === 'too-many' ? 'too-many' : found.matches.length ? null : 'missing');
       return;
     }
-    const captured = position.capture(controls.current);
+    const captured = position.bookmark();
     if (!captured || !position.hasAnchor(captured)) {
       setFeedback('position');
       return;
@@ -219,8 +226,12 @@ export function DevicePassageBookmarks({
     <>
       <NativeDisclosure
         ref={controls}
+        data-bookmarks=""
         className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
         onToggle={(event) => {
+          if (event.target !== event.currentTarget) return;
+
+          setPassage(event.currentTarget.open ? position.passageText() : '');
           if (event.currentTarget.open) void access();
           else opening.current?.abort();
         }}
@@ -228,12 +239,22 @@ export function DevicePassageBookmarks({
           <span className="flex min-w-0 items-center gap-2">
             <MonitorSmartphone aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0">{m.book_reader_bookmarks_device_only({}, options)}</span>
-            <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/disclosure:rotate-180" />
+            <bdi
+              className="hidden min-w-0 truncate font-normal text-muted-foreground group-open/disclosure:block"
+              title={page.title}
+            >
+              {page.title}
+            </bdi>
           </span>
         }
       >
         <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
           <p className="text-sm text-muted-foreground">{m.rw_reader_device_scope({}, options)}</p>
+          {!quotation.trim() && passage && (
+            <bdi data-slot="bookmark-passage" className="border-s-2 ps-2 font-serif leading-snug">
+              {passage}
+            </bdi>
+          )}
           <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={save}>
             <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
               {m.book_reader_bookmarks_name({}, options)}
@@ -241,7 +262,10 @@ export function DevicePassageBookmarks({
                 readOnly={busy}
                 value={name}
                 maxLength={passageBookmarkNameLimit}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setSavedName('');
+                }}
               />
             </label>
             <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
@@ -261,6 +285,11 @@ export function DevicePassageBookmarks({
               {quotation.trim() ? m.book_reader_quotation_find({}, options) : m.book_reader_bookmarks_save({}, options)}
             </Button>
           </form>
+          {savedName && (
+            <p role="status" className="text-sm font-medium">
+              {m.book_reader_bookmark_saved({ name: savedName }, options)}
+            </p>
+          )}
           {matches.length ? (
             <ol className="min-w-0 list-decimal space-y-2 ps-5">
               {matches.map((match) => (
@@ -299,34 +328,16 @@ export function DevicePassageBookmarks({
           {rows.length ? (
             <ul className="min-w-0 divide-y">
               {rows.map(({ id, address, name }) => (
-                <li key={id} className="flex min-w-0 items-center justify-between gap-2 py-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="ui-control-sm min-w-0 flex-wrap justify-start text-start"
-                    disabled={busy}
-                    onClick={() => void access({ kind: 'open', row: { id, address, name } })}
-                  >
-                    <bdi>{name}</bdi>
-                    {opensRetainedBody(address) ? (
-                      <span className="text-xs text-muted-foreground">
-                        {m.book_reader_quotation_retained({}, options)}
-                      </span>
-                    ) : null}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="ui-touch-target shrink-0"
-                    disabled={busy}
-                    aria-label={m.book_reader_bookmarks_remove({ name }, options)}
-                    onClick={() => void access({ kind: 'remove', id })}
-                  >
-                    <Trash2 aria-hidden="true" className="size-4" />
-                  </Button>
-                </li>
+                <PassageBookmarkRow
+                  key={id}
+                  name={name}
+                  locale={locale}
+                  busy={busy}
+                  elsewhere={!samePassageChapter(address, chapter)}
+                  retained={opensRetainedBody(address)}
+                  open={() => void access({ kind: 'open', row: { id, address, name } })}
+                  remove={() => void access({ kind: 'remove', id })}
+                />
               ))}
             </ul>
           ) : !busy && !message ? (

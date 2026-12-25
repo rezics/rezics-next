@@ -1327,6 +1327,8 @@
   "book_filter_remove_genre": "ジャンルの絞り込み条件 {position} を解除",
   "book_filter_remove_tag": "タグの絞り込み条件 {position} を解除",
   "book_filter_reset_view": "絞り込みとタブをリセット",
+  "book_reader_bookmark_saved": "「{name}」をブックマークしました",
+  "book_reader_bookmark_uncertain": "ブックマーク「{name}」の変更をまだ確認できません。",
   "book_reader_bookmark_unconfirmed": "この箇所にその名前のしおりがあるか確認できませんでした。一覧を確認してからもう一度お試しください。",
   "book_reader_bookmarks": "アカウントのしおり",
   "book_reader_bookmarks_device_only": "端末のしおり",

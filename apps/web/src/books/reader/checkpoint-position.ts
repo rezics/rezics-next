@@ -6,7 +6,7 @@ import {
   type QuotationSelector,
 } from '../../knowledge/quotation-location';
 import { checkpointBody, type CheckpointAddress, type CheckpointView } from './checkpoint-api';
-import { isVisibleChapterBlock } from './chapter-find-text';
+import { isVisibleChapterBlock, readChapterFindText } from './chapter-find-text';
 import { sameBookBody, type BookPage } from './source';
 
 type DocumentPosition = NonNullable<CheckpointAddress['documentPosition']>;
@@ -23,8 +23,16 @@ type QuotationTarget = { offset: number; length: number } & ({ sha256: string } 
 type QuotationReveal = { state: 'opened'; selector: QuotationSelector } | { state: 'retired' | 'unavailable' };
 
 export type ReaderPassagePosition = CheckpointPosition & {
+  beforeTools: (controls: HTMLElement) => void;
+  bookmark: () => DocumentPosition | null;
+  passageText: () => string;
   findQuotation: (exact: string) => ReturnType<typeof findQuotationMatches>;
-  revealQuotation: (blockId: string, target: QuotationTarget, controls: HTMLElement | null) => Promise<QuotationReveal>;
+  revealQuotation: (
+    blockId: string,
+    target: QuotationTarget,
+    controls: HTMLElement | null,
+    opening?: boolean,
+  ) => Promise<QuotationReveal>;
 };
 
 /** Address compatibility alone cannot distinguish translations that share a canonical source. */
@@ -130,6 +138,7 @@ export function createCheckpointPosition(
   article: RefObject<HTMLElement | null>,
   isCurrent: () => boolean,
 ): ReaderPassagePosition & { connect: () => () => void } {
+  let opening: DocumentPosition | null = null;
   let connected = false;
   let attempted = false;
   let moved = false;
@@ -140,8 +149,20 @@ export function createCheckpointPosition(
   let quotationIntent: object | null = null;
   const currentArticle = () => (connected && isCurrent() && page?.kind === 'chapter' ? article.current : null);
   const changedViewport = (viewport: Window) => armed && (viewport.scrollX !== startX || viewport.scrollY !== startY);
-  const revealExplicit = (anchor: HTMLElement, top: number, controls: HTMLElement | null, focus?: boolean) => {
+  const revealExplicit = (
+    anchor: HTMLElement,
+    top: number,
+    controls: HTMLElement | null,
+    focus?: boolean,
+    closeTools = true,
+  ) => {
     const viewport = anchor.ownerDocument.defaultView!;
+    const tools = controls?.closest<HTMLDetailsElement>('details[data-slot="chapter-tools"]');
+    if (tools && focus && closeTools) {
+      const offset = top - anchor.getBoundingClientRect().top;
+      tools.open = false;
+      top = anchor.getBoundingClientRect().top + offset;
+    }
     quotationIntent = null;
     attempted = true;
     if (frame !== null) viewport.cancelAnimationFrame(frame);
@@ -208,6 +229,26 @@ export function createCheckpointPosition(
         viewport.removeEventListener('scroll', scroll, true);
       };
     },
+    // The sticky panel changes which paragraph is visible. Bind the location before expanding it.
+    beforeTools(controls) {
+      const body = currentArticle();
+      opening = body ? captureCheckpointBlock(body, controls) : null;
+    },
+    bookmark() {
+      const body = currentArticle();
+      return body && opening && visibleAnchor(body, checkpointAnchor(body, opening.blockId)) ? opening : null;
+    },
+    passageText() {
+      const body = currentArticle();
+      const anchor = body && opening && checkpointAnchor(body, opening.blockId);
+      if (!body || !anchor || !visibleAnchor(body, anchor)) return '';
+      // Only the visible opening of this paragraph. Never include spoiler or hidden descendants.
+      const text = readChapterFindText(anchor, true).find((run) => run.block === anchor)?.text ?? '';
+      if (text.length <= 72) return text;
+      const preview = text.slice(0, 72).replace(/[\uD800-\uDBFF]$/, '');
+      const boundary = preview.lastIndexOf(' ');
+      return (boundary > 42 ? preview.slice(0, boundary) : preview).trimEnd() + '…';
+    },
     capture(controls) {
       const body = currentArticle();
       return body ? captureCheckpointBlock(body, controls) : null;
@@ -230,7 +271,7 @@ export function createCheckpointPosition(
         ? findQuotationMatches(body, exact, (element) => isVisibleChapterBlock(body, element))
         : { state: 'matches', matches: [] };
     },
-    async revealQuotation(blockId, target, controls) {
+    async revealQuotation(blockId, target, controls, opening = false) {
       const intent = {};
       quotationIntent = intent;
       const body = currentArticle();
@@ -254,7 +295,7 @@ export function createCheckpointPosition(
       if (confirmed?.text !== candidate.text) return { state: 'unavailable' };
       const rect = confirmed.range.getClientRects()[0];
       if (!rect || rect.width <= 0 || rect.height <= 0) return { state: 'unavailable' };
-      revealExplicit(anchor, rect.top, controls, true);
+      revealExplicit(anchor, rect.top, controls, true, opening);
       const selection = anchor.ownerDocument.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(confirmed.range);
