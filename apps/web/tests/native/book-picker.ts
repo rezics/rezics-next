@@ -15,17 +15,20 @@ export async function closeGeneralSearch(stack: NativeWebStack) {
   expect(await control.json()).toMatchObject({ code: 'platform_closed' });
 }
 
+export async function pickerSubjectIds(stack: NativeWebStack, q: string, picker: 'subject' | 'work') {
+  const query = new URLSearchParams({ q, languages: 'en', picker });
+  const response = await stack.kernel('/v1/subjects:suggest?' + query, {}, 'alice');
+  if (response.status === 503) return [];
+  expect(response.status).toBe(200);
+  const result = (await response.json()) as { subjects: { id: string }[] };
+  return result.subjects.map(({ id }) => id).sort();
+}
+
 export async function waitForBookPicker(stack: NativeWebStack, title: string, id: string) {
-  const query = new URLSearchParams({ q: title, languages: 'en', picker: 'subject' });
   await browserExpect
-    .poll(
-      async () => {
-        const response = await stack.kernel('/v1/subjects:suggest?' + query, {}, 'alice');
-        if (response.status === 503) return [];
-        expect(response.status).toBe(200);
-        return ((await response.json()) as { subjects: { id: string }[] }).subjects.map((item) => item.id);
-      },
-      { timeout: 90_000, message: 'the released Book appears in the ordinary Subject picker' },
-    )
+    .poll(() => pickerSubjectIds(stack, title, 'subject'), {
+      timeout: 90_000,
+      message: 'the released Book appears in the ordinary Subject picker',
+    })
     .toContain(id);
 }

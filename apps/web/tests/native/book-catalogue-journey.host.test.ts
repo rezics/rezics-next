@@ -24,6 +24,7 @@ import {
   searchResultsSelector,
   subjectPathPrefix,
 } from './book-catalogue-browser.ts';
+import { assertBookIsbnReturn } from './book-isbn-return.ts';
 import { assertAnonymousBookDetail, assertBookShelfSignInReturn } from './book-shelf-return.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { sampleNativeMemory, sampleOwnedWebRunMemory } from './native-memory.ts';
@@ -568,6 +569,7 @@ async function runBookCatalogueJourney(): Promise<void> {
     books: new URL(books.url()).pathname,
     searches,
   });
+  await assertBookIsbnReturn(books, fixture);
   // Retire Alice's browser context and drain the host observer before taking the anonymous baseline.
   await alice.context.close();
   await assertAnonymousBookDetail(stack, auth, bookReaderUrl, subjects.book, [

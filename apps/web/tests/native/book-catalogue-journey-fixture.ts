@@ -266,9 +266,13 @@ export function createBookCatalogueEdition(
   label: string,
   description: string,
   marker = workId,
+  isbn?: string,
 ): Promise<BookCatalogueIdentity> {
   return createSubject(stack, marker, 'bf:Instance', label, description, {
     relations: {
+      ...(isbn && {
+        'schema:isbn': [relation('schema:isbn', isbn, `https://example.org/native-book-catalogue/${marker}/isbn`)],
+      }),
       'schema:exampleOfWork': [
         relation('schema:exampleOfWork', workId, `https://example.org/native-book-catalogue/${marker}/work`),
       ],
@@ -746,6 +750,7 @@ export async function startBookCatalogueJourneyFixture(
   const searchContainer = shelfOnly ? undefined : await prepareBookCatalogueSearch();
   const stack = await startNativeWebStack({
     writeRateOverrides,
+    bookCatalogue: !shelfOnly,
     observeBookSearchPreparation: !shelfOnly,
     observeBookLibraryState: observeShelfReturn,
     observePersonalAccess: true,
