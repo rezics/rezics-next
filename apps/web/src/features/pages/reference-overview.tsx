@@ -1,3 +1,5 @@
+import { RecipeInstructions } from './recipe-publication/instructions';
+import { stepAt } from '../../subject/step-locator';
 import { useMemo } from 'react';
 import { ChefHat, Clock, MapPin, Users } from 'lucide-react';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
@@ -107,7 +109,10 @@ export function ReferenceFacts(
                     : 'min-w-0 max-w-full space-y-0.5'
                 }
               >
-                <dt lang={label.lang} className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground wrap-anywhere">
+                <dt
+                  lang={label.lang}
+                  className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground wrap-anywhere"
+                >
                   {Icon && <Icon aria-hidden className="size-4" />}
                   {label.text}
                 </dt>
@@ -123,7 +128,13 @@ export function ReferenceFacts(
                       rows
                         .slice(0, n)
                         .map((row) => (
-                          <CandidateValue key={row.id} snak={row} related={related} locale={locale} link={referenceLink} />
+                          <CandidateValue
+                            key={row.id}
+                            snak={row}
+                            related={related}
+                            locale={locale}
+                            link={referenceLink}
+                          />
                         ))
                     }
                   </SubjectListPreview>
@@ -143,12 +154,14 @@ export function ReferenceFacts(
   );
 }
 
-export function RecipeMethod(props: ReferenceProps & { documents?: unknown }) {
+export function RecipeMethod(
+  props: ReferenceProps & { documents?: unknown; address?: string | undefined; realm?: string | undefined },
+) {
   const { subject, related, locale, link, documents } = props;
   const [ingredients, method] = ['schema:recipeIngredient', 'schema:recipeInstructions'].map(
     (key) => fields(props, [key])[0],
   );
-  if (!ingredients && !method) return null;
+  if (!ingredients && !method && !stepAt(props.address)) return null;
   const heading = 'text-2xl font-semibold tracking-tight';
   return (
     <div
@@ -167,22 +180,21 @@ export function RecipeMethod(props: ReferenceProps & { documents?: unknown }) {
           </ul>
         </section>
       )}
-      {method && (
+      {(method || stepAt(props.address)) && (
         <section className="min-w-0 space-y-4">
-          <h2 className={heading} lang={method.label.lang}>
-            {method.label.text}
-          </h2>
-          {method.rows.map((row) => (
-            <CandidateValue
-              key={row.id}
-              snak={row}
-              subject={subject.id}
-              related={related}
-              documents={documents}
-              locale={locale}
-              link={link}
-            />
-          ))}
+          {method && (
+            <h2 className={heading} lang={method.label.lang}>
+              {method.label.text}
+            </h2>
+          )}
+          <RecipeInstructions
+            key={method?.rows[0]?.id}
+            row={method?.rows[0]}
+            definitions={props.definitions}
+            {...{ subject, related, locale, documents }}
+            realm={props.realm}
+            address={props.address}
+          />
         </section>
       )}
     </div>

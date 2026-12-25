@@ -29,7 +29,7 @@ type Entry = {
   onPublished?: () => void;
   title: string;
   subjectType?: string | undefined;
-} & ({ id: string; selection?: never } | { id?: never; selection: () => QuoteDraft | null });
+} & ({ id: string; selection?: () => QuoteDraft | null } | { id?: never; selection: () => QuoteDraft | null });
 
 export const AddQuote = candidateSession(function AddQuote(props: Entry) {
   const reader = useCatalogueLifetime('quote-create');
@@ -195,7 +195,8 @@ export function QuoteAction(props: Entry & QuoteTransport) {
           id: result.id,
           label: result.reader.identity.label,
           locale,
-          returnTo: subjectHref({ id: work.id, label: work.title }, locale).href,
+          returnTo:
+            props.id && props.selection ? props.returnTo : subjectHref({ id: work.id, label: work.title }, locale).href,
         })
       : null;
   return (
