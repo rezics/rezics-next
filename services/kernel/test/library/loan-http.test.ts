@@ -365,6 +365,16 @@ test('maximum mounted open page retains its sentinel and rejects continuation af
   ).toBe(true);
   expect(first.items.map((item) => item.loan.id)).toEqual([loan.id, ...loans.slice(1)].sort());
   expect(first.nextCursor).toBeString();
+  // The selected holding is behind a full due-date window. The other requested copy has no loan.
+  const selectedPath = `/v1/copy-loans?copyIds=${copies[0]},${newId(route)}`;
+  const selected = await send('GET', selectedPath);
+  expect(selected.status).toBe(200);
+  expect(await selected.json()).toMatchObject({
+    items: [{ loan: { id: loans[0], copyId: copies[0] } }],
+    nextCursor: null,
+  });
+  for (const suffix of ['&limit=1', '&filter=history', '&direction=lent', '&cursor=invalid'])
+    expect((await send('GET', selectedPath + suffix)).status).toBe(400);
   const nextPath = `/v1/copy-loans?filter=open&limit=100&cursor=${encodeURIComponent(first.nextCursor!)}`;
   const nextResponse = await send('GET', nextPath);
   expect(nextResponse.status).toBe(200);

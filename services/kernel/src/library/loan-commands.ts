@@ -108,6 +108,7 @@ export type LoanPage = Readonly<{
   nextCursor: string | null;
 }>;
 type LoanPageRequest = {
+  copyIds?: readonly string[];
   filter: LoanFilter;
   direction?: LoanDirection;
   dueThrough?: string;
@@ -640,6 +641,20 @@ export function createLoanCommands(config: Dependencies) {
     if (filter === 'history' && dueThrough !== undefined) throw new LoanInvalidError('dueThrough');
     const maxPage = filter === 'open' ? MAX_OPEN_LOAN_PAGE : MAX_HISTORY_LOAN_PAGE;
     const size = Math.max(1, Math.min(maxPage, input.limit));
+    // A copy lookup is the complete set of open matches, never a partial page.
+    const copyIds = input.copyIds;
+    if (
+      copyIds !== undefined &&
+      (filter !== 'open' ||
+        cursor !== undefined ||
+        direction !== undefined ||
+        dueThrough !== undefined ||
+        !copyIds.length ||
+        copyIds.length > size ||
+        new Set(copyIds).size !== copyIds.length ||
+        copyIds.some((id) => routeOf(id) === null))
+    )
+      throw new LoanInvalidError('copyIds');
     const binding = cursorBinding(owner.accountId, filter, direction, dueThrough);
     const boundary = loanDueBoundary(clock());
     const operationDeadline = deadline ?? deadlineFor(WORK_STEP_DEADLINE_MS);
@@ -669,6 +684,7 @@ export function createLoanCommands(config: Dependencies) {
               route,
               accountId: owner.accountId,
               filter,
+              ...(copyIds === undefined ? {} : { copyIds }),
               ...(direction === undefined ? {} : { direction }),
               ...(dueThrough === undefined ? {} : { dueThrough }),
               after: after

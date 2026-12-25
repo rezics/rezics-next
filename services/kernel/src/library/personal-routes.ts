@@ -2303,6 +2303,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         query: t.Object(
           {
             filter: t.Optional(t.Union([t.Literal('open'), t.Literal('history')])),
+            copyIds: t.Optional(t.String({ minLength: 36, maxLength: 3699 })),
             direction: t.Optional(t.Union([t.Literal('borrowed'), t.Literal('lent')])),
             dueThrough: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
             cursor: t.Optional(t.String({ maxLength: 4096 })),
@@ -2318,9 +2319,11 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         if (!owner.scopes.includes('copy:list')) throw new ProblemError('forbidden');
         set.headers['cache-control'] = 'private, no-store';
         const filter = query.filter ?? 'open';
+        const copyIds = query.copyIds?.split(',');
         const requestInput = {
           filter,
-          limit: query.limit ?? 20,
+          limit: query.limit ?? copyIds?.length ?? 20,
+          ...(copyIds === undefined ? {} : { copyIds }),
           ...(query.direction === undefined ? {} : { direction: query.direction }),
           ...(query.dueThrough === undefined ? {} : { dueThrough: query.dueThrough }),
           ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
