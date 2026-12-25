@@ -4,6 +4,7 @@ import { publicPublicationStatements } from '../features/pages/subject-metadata'
 import { loadSubjectPage, PageReadError, type SubjectPageLoad } from '../features/pages/subject-page-load';
 import { subjectDisplayLabel } from '../features/pages/subject-page-summary';
 import { pageText } from '../features/pages/shared';
+import { m } from '../paraglide/messages.js';
 import { originalLanguage } from '../subject/language';
 import { subjectHref } from '../subject/subject-href';
 import { publicCover } from './public-card';
@@ -36,7 +37,20 @@ export function projectShareCardPage(loaded: SubjectPageLoad, target: ShareCardT
         return name ? [name] : [];
       });
     const author = shareCardTitle([...new Set(names)].join(' · '), 100);
+    const isbn = edition
+      ? publicPublicationStatements(read.subject, 'schema:isbn', undefined, target.locale)
+          .flatMap(({ property, value }) =>
+            property.data_type === 'external-id' && value.type === 'value' && typeof value.content === 'string'
+              ? [value.content.replace(/[- ]/g, '')]
+              : [],
+          )
+          .find((value) => /^(?:[0-9]{9}[0-9X]|[0-9]{13})$/i.test(value))
+      : undefined;
+    const kind = edition
+      ? m.content_edition_heading({}, { locale: target.locale })
+      : m.subject_work({}, { locale: target.locale });
     projection.page.book = {
+      detail: isbn ? `${kind} · ISBN ${isbn}` : kind,
       href: subjectHref({ id: target.id, label }, target.locale).href,
       ...(author ? { author } : {}),
       ...(edition ? { edition: true as const } : {}),

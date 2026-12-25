@@ -416,7 +416,9 @@ test('native share does not copy on success or cancellation; clipboard failure o
   Object.defineProperty(browser.navigator, 'share', { configurable: true, value: undefined });
   await click(button(m.thread_reading_share()));
   expect(host.textContent).toContain(m.report_copy_recovery_description());
-  expect(host.querySelector('input')?.value).toBe('https://site.test/en/threads/thread/reading');
+  expect(host.querySelector<HTMLTextAreaElement>('textarea[readonly]')?.value).toBe(
+    'https://site.test/en/threads/thread/reading',
+  );
   expect(host.textContent).not.toContain(m.report_copy_success());
   await click(button(m.report_copy_recovery_close()));
   expect(browser.document.activeElement).toBe(button(m.thread_reading_share()));

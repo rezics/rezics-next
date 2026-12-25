@@ -14,7 +14,7 @@ export type ShareCardPage = ShareCardTarget & {
   types: readonly string[];
   cover?: CoverSummary;
   /** Editions use the Book layout for link previews. Portrait posters are for Works. */
-  book?: { href: string; author?: string; edition?: true };
+  book?: { href: string; author?: string; detail?: string; edition?: true };
 };
 export type ShareCardProjection =
   | { kind: 'ready'; page: ShareCardPage }

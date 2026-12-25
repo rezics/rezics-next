@@ -9,7 +9,7 @@ export function shareCardImage(projection?: ShareCardProjection): PublicCardImag
       (!page.book && publicCardImage(page.cover, page.title)) || {
         url: shareCardPath(page),
         ...shareCardSize,
-        alt: page.title,
+        alt: [page.title, page.book?.detail, page.book?.author].filter(Boolean).join(' · '),
       }
     );
   }

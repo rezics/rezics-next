@@ -9,12 +9,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { ShareLinkField } from './share-link-field';
 import { m } from '../paraglide/messages.js';
 import { bookPosterPng } from './book-poster';
 import { bookPosterSize } from './share-card';
 
-export type BookShareProps = { href: string; poster?: string | undefined; title: string };
+export type BookShareProps = { href: string; detail?: string; poster?: string | undefined; title: string };
 type Poster = { kind: 'idle' | 'loading' | 'failed' } | { kind: 'ready'; url: string; file: File };
 
 export function BookShareDialog({
@@ -48,6 +48,7 @@ export function BookShareDialog({
             <DialogDescription className="text-lg font-semibold text-foreground wrap-anywhere">
               {props.title}
             </DialogDescription>
+            {props.detail && <p className="text-sm text-muted-foreground">{props.detail}</p>}
           </DialogHeader>
           {open && <BookShareActions copyButton={copyButton} {...props} />}
         </DialogContent>
@@ -127,16 +128,7 @@ function BookShareActions({
 
   return (
     <div className="grid min-w-0 gap-3">
-      <Textarea
-        aria-label={m.book_share_link()}
-        value={href}
-        spellCheck={false}
-        dir="ltr"
-        readOnly
-        onFocus={(event) => event.currentTarget.select()}
-        onClick={(event) => event.currentTarget.select()}
-        className="max-h-[calc(5lh+1.5rem+2px)] text-sm wrap-anywhere"
-      />
+      <ShareLinkField aria-label={m.book_share_link()} value={href} />
       {image.kind === 'ready' && (
         <img
           src={image.url}

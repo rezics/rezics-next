@@ -58,7 +58,7 @@ async function loadFont({ name, source }: { name: string; source: string }, requ
 }
 
 function fonts(page: ShareCardPage, requestUrl: string): Promise<Font[]> {
-  const text = `${page.title} ${page.book?.author ?? ''} ${page.cover?.credit?.rightsHolder ?? ''} ${page.cover?.credit?.via?.name ?? ''} ${page.cover?.credit?.license ?? ''}`;
+  const text = `${page.title} ${page.book?.detail ?? ''} ${page.book?.author ?? ''} ${page.cover?.credit?.rightsHolder ?? ''} ${page.cover?.credit?.via?.name ?? ''} ${page.cover?.credit?.license ?? ''}`;
   const cjk = new Set<{ name: string; source: string }>();
   if (/\p{Script=Han}/u.test(text))
     cjk.add(

@@ -319,7 +319,7 @@ test('Same-ID loader replacement renders immediately and retires clipboard feedb
     await h.share();
     await settle(() => h.copies[1]!.reject(new Error('current clipboard failure')));
     expect(h.host.textContent).toContain(m.report_copy_recovery_description());
-    const fallback = h.host.querySelector<HTMLInputElement>('input[readonly]')!;
+    const fallback = h.host.querySelector<HTMLTextAreaElement>('textarea[readonly]')!;
     expect(new URL(fallback.value).pathname).toBe('/en/collections/same');
     expect(new URL(fallback.value).search).toBe('');
   } finally {
