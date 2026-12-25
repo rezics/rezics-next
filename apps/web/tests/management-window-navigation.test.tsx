@@ -19,23 +19,24 @@ import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
 test('admitted coordinate history is independent, bounded and never invents a direct-address predecessor', () => {
   const history = new ManagementWindow({ organizationsCursor: 'direct', operatorsCursor: 'other' });
-  expect(history.previous('organizationsCursor')).toBeUndefined();
+  expect(history.trail('organizationsCursor').prior).toHaveLength(0);
   let address: Cursors = { organizationsCursor: 'direct', operatorsCursor: 'other' };
   for (let index = 0; index < 12; index++) {
     address = history.request('organizationsCursor', `${index}`.padEnd(4096, 'x'), 'next', address);
     history.admit(address, () => true);
   }
+  expect(history.trail('organizationsCursor').page).toBeNull();
   for (let index = 11; index > 3; index--) {
-    const cursor = history.previous('organizationsCursor')!.cursor;
+    const cursor = history.trail('organizationsCursor').prior.at(-1);
     expect(cursor).toBe(`${index - 1}`.padEnd(4096, 'x'));
     address = history.request('organizationsCursor', cursor, 'previous', address);
     history.admit(address, () => true);
     expect(address.operatorsCursor).toBe('other');
   }
-  expect(history.previous('organizationsCursor')).toBeUndefined();
+  expect(history.trail('organizationsCursor').prior).toHaveLength(0);
   expect(readCursors({ membersCursor: 'x'.repeat(4097) })).toEqual({});
   history.retire();
-  expect(history.previous('operatorsCursor')).toBeUndefined();
+  expect(history.trail('operatorsCursor').prior).toHaveLength(0);
 });
 
 test('mounted router windows reread exact native targets, retain failed movements and fence private readers', async () => {
@@ -140,10 +141,10 @@ test('mounted router windows reread exact native targets, retain failed movement
   document.body.append(host);
   const root = createRoot(host);
   const move = async (field: keyof Cursors, label: string, keyboard = false) => {
-    const nav =
-      host.querySelector(`[data-management-feed="${field}"] nav`) ??
-      [...host.querySelectorAll('nav')].find((nav) => nav.querySelector('a')?.textContent === label);
-    const link = [...nav!.querySelectorAll<HTMLAnchorElement>('a')].find((item) => item.textContent === label)!;
+    const nav = host.querySelector(`[data-management-feed="${field}"] nav`)!;
+    const selector =
+      label === m.managed_next() ? 'a[rel="next"]' : label === m.prq_previous() ? 'a[rel="prev"]' : 'a:not([rel])';
+    const link = nav.querySelector<HTMLAnchorElement>(selector)!;
     expect(link).toBeDefined();
     if (keyboard) link.focus();
     const before = calls.length;
@@ -194,6 +195,7 @@ test('mounted router windows reread exact native targets, retain failed movement
     fail = false;
     await retry();
     expect(host.querySelector('[data-management-feed="organizationsCursor"] a[rel="prev"]')).toBeNull();
+    await move('organizationsCursor', m.managed_next());
     await move('organizationsCursor', m.managed_next());
     fail = true;
     await move('organizationsCursor', m.settings_managed_start_first_page());

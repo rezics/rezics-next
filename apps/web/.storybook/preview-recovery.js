@@ -26,7 +26,32 @@
     }
   }
 
-  // A published entry can be a one-line import. Check its runtime and styles without fetching hundreds of preloads.
+  // A changed preview can reuse a failed lazy chunk without mentioning it in its preload links.
+  let inventory;
+  async function reusedAssets(fresh, options) {
+    const identity = fresh.querySelector('script[data-rezics-preview]')?.dataset.rezicsPreview;
+    if (!identity) return;
+    if (inventory?.identity !== identity) {
+      const response = await fetch(new URL(`preview-assets-${identity}.json`, entry), options);
+      if (!response.ok) return;
+      inventory = { identity, files: new Set(await response.json()) };
+    }
+    return inventory.files;
+  }
+
+  async function availableAsset(url, signal) {
+    // A HEAD can hit a different publication from the one that supplied the body. Reuse a good
+    // immutable body, or replace a cached error before spending the one automatic reload.
+    const type = url.endsWith('.css') ? /text\/css/i : /javascript/i;
+    const usable = (response) => response.ok && type.test(response.headers.get('content-type'));
+    let result;
+    if (!failed.has(url)) result = await fetch(url, { signal, cache: 'force-cache' });
+    if (!result || !usable(result)) result = await fetch(url, { signal, cache: 'reload' });
+    if (!usable(result) || !(await result.arrayBuffer()).byteLength) return false;
+    failed.delete(url);
+    return true;
+  }
+
   async function readyModule(address, current) {
     const options = { cache: 'no-store', signal: AbortSignal.timeout(5000) };
     const response = await fetch(address, options);
@@ -38,32 +63,29 @@
     for (const link of fresh.querySelectorAll('link[rel="modulepreload"],link[rel="stylesheet"]')) {
       const href = new URL(link.getAttribute('href'), entry).href;
       if (!href.startsWith(directory)) continue;
-      // A new publication can reuse a preload whose immutable 404 is still cached.
-      if (link.rel === 'stylesheet' || bootstrap.test(href.slice(directory.length)) || failed.has(href)) assets.add(href);
+      if (link.rel === 'stylesheet' || bootstrap.test(href.slice(directory.length)) || failed.has(href))
+        assets.add(href);
     }
+    const known = new Set(failed);
     if (current === available) {
-      for (const url of failed) assets.add(url);
-    }
-    async function availableAsset(url) {
-      // Static cache headers can cover a 404. HEAD cannot replace a stale response in the browser.
-      const refresh = failed.has(url);
-      const result = await fetch(url, refresh ? { ...options, cache: 'reload' } : { ...options, method: 'HEAD' });
-      const type = url.endsWith('.css') ? /text\/css/i : /javascript/i;
-      if (!result.ok || !type.test(result.headers.get('content-type'))) return false;
-      if (refresh) {
-        if (!(await result.arrayBuffer()).byteLength) return false;
-        // Keep a slow rollout moving across bounded attempts. This immutable response is now cached.
-        failed.delete(url);
+      for (const url of known) assets.add(url);
+    } else if ([...known].some((url) => url !== current && !assets.has(url))) {
+      const files = await reusedAssets(fresh, options);
+      if (!files?.has(available.slice(directory.length))) return false;
+      for (const url of known) {
+        if (files.has(url.slice(directory.length))) assets.add(url);
       }
-      return true;
     }
-    // Keep concurrent probes bounded during a partial rollout.
+
+    // A slow or missing early batch must not starve the remaining repairs.
     const urls = [...assets];
+    let ready = true;
     for (let i = 0; i < urls.length; i += 8) {
-      const checks = await Promise.all(urls.slice(i, i + 8).map(availableAsset));
-      if (!checks.every(Boolean)) return false;
+      const checks = await Promise.all(urls.slice(i, i + 8).map((url) => availableAsset(url, options.signal)));
+      if (!checks.every(Boolean)) ready = false;
     }
-    if (current === available && failed.size) return false;
+    // Imports can still fail while we wait for the last batch.
+    if (!ready || [...failed].some((url) => !known.has(url) || assets.has(url))) return false;
     return available;
   }
 
@@ -107,10 +129,15 @@
         active ? 'Reload preview' : 'Try again',
         async (event) => {
           const address = addressOfPreview();
-          event.currentTarget.disabled = true;
+          const button = event.currentTarget;
+          const interaction = interactions;
+          button.disabled = true;
           // Restore cached misses even when storage was blocked or the automatic attempt expired.
           await readyModule(address, previewModule(document)).catch(() => false);
-          if (notice === currentNotice && addressOfPreview() === address) location.reload();
+          if (notice !== currentNotice || addressOfPreview() !== address) return;
+          // The user may have resumed editing while a manual retry was checking the network.
+          if (interactions === interaction) location.reload();
+          else button.disabled = false;
         },
         active,
       );
@@ -132,12 +159,12 @@
   // A reused preview frame can change stories without a new document.
   addEventListener('popstate', clear);
   addEventListener('hashchange', clear);
-  let interacted = false;
+  let interactions = 0;
   for (const event of ['pointerdown', 'keydown', 'input']) {
     addEventListener(
       event,
       (event) => {
-        if (event.isTrusted) interacted = true;
+        if (event.isTrusted) interactions++;
       },
       true,
     );
@@ -151,25 +178,31 @@
     if (checking || !current) return;
     checking = true;
     let navigating = false;
-    const running = document.body?.classList.contains('sb-show-main');
-    const active = () => interacted || running;
+    const active = () => interactions > 0 || document.body?.classList.contains('sb-show-main');
     try {
       if (!document.body) await new Promise((resolve) => addEventListener('DOMContentLoaded', resolve, { once: true }));
       const previous = JSON.parse(sessionStorage.getItem(key) ?? 'null');
       if (active() || (previous?.entry === address && Date.now() - previous.at < 60000)) return;
       showStatus(true, false);
+      // Cap the backoff during rollout. Reserve one confirmation for a candidate that first
+      // becomes usable on the last check, without extending the search on further changes.
+      const deadline = performance.now() + 30000;
       let candidate = current;
-      for (const delay of [500, 1500, 3500, 7500, 12000]) {
+      for (let attempt = 0; attempt <= 10; attempt++) {
+        const confirming = attempt > 0 && candidate;
+        const last = attempt === 10 || performance.now() >= deadline;
+        if (last && !confirming) break;
+        const delay = confirming ? 1500 : Math.min(500 + attempt * 1000, 4000);
         await new Promise((resolve) => setTimeout(resolve, delay));
         if (addressOfPreview() !== address || active()) return;
         const available = await readyModule(address, current).catch(() => false);
-        // During propagation the next navigation can switch back to the broken publication.
-        // Spend the one automatic reload only after two matching observations.
+        if (addressOfPreview() !== address || active()) return;
+        // A failed check breaks the streak even if the next response matches the original HTML.
         if (!available || available !== candidate) {
-          candidate = available || current;
+          if (last) break;
+          candidate = available;
           continue;
         }
-        if (addressOfPreview() !== address || active()) return;
         sessionStorage.setItem(key, JSON.stringify({ entry: address, at: Date.now() }));
         navigating = true;
         location.reload();

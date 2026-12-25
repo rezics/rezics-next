@@ -1,7 +1,9 @@
 import { useCatalogueLifetime, type CandidateSessionLease } from '../../subject/candidate-lifetime';
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Link2 } from 'lucide-react';
+import { websiteSignInHref } from '../../session/return-target';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { Link2, ChevronDown, ChevronRight, ArrowUp } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
 import { viewTabLabels } from '../pages/route-support';
@@ -47,6 +49,7 @@ type Props = {
   currentPageHasAdoptions?: boolean | undefined;
   onFilterChange?: () => void;
   locale: string;
+  guest?: boolean;
   currentHref?: string;
   onMore?: (event: ChangeAction) => void;
   onSelect?: (revision: number, event: ChangeAction) => void;
@@ -87,6 +90,8 @@ type EventFilter = 'all' | 'adoptions' | 'proposals' | 'reviews';
 function revisionKind(kind: string, locale: string) {
   const o = { locale: locale as never };
   switch (kind) {
+    case 'terms':
+      return m.changes_terms_kind({}, o);
     case 'propose':
       return m.changes_proposal({}, o);
     case 'accept':
@@ -180,12 +185,7 @@ function RevisionFilters({
         ))}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-        <span
-          id={`${id}-scope`}
-          aria-live="polite"
-          aria-atomic="true"
-          className="tabular-nums"
-        >
+        <span id={`${id}-scope`} aria-live="polite" aria-atomic="true" className="tabular-nums">
           {m.wikitimeline_scope({ shown: number.format(shown), loaded: number.format(loaded) }, o)}
         </span>
         {filter !== 'all' && (
@@ -217,6 +217,7 @@ export function SubjectChangesPage({
   onFilterChange,
   locale,
   currentHref,
+  guest = false,
   onMore,
   onSelect,
   onRetry,
@@ -250,7 +251,32 @@ export function SubjectChangesPage({
     detailState?.kind === 'ready' && detailState.detail.id === page?.id && detailState.detail.revision === selected
       ? detailState.detail
       : undefined;
-  const permalink = !exact && page && detail ? subjectRevisionHref(page, locale, detail) : undefined;
+  const revisionHref = page && detail ? subjectRevisionHref(page, locale, detail) : undefined;
+  const permalink = !exact ? revisionHref : undefined;
+  const listTop = useRef<HTMLDivElement>(null);
+  const jump = revisions.length >= 10 && (
+    <NativeSelect
+      aria-label={m.changes_jump({}, o)}
+      className="max-w-full"
+      value=""
+      disabled={busy}
+      onChange={(event) => {
+        const target = event.currentTarget.ownerDocument.getElementById(listId + '-' + event.currentTarget.value);
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'center' });
+      }}
+    >
+      <NativeSelectOption value="" disabled>
+        {m.changes_jump({}, o)}
+      </NativeSelectOption>
+      {revisions.map((row) => (
+        <NativeSelectOption key={row.revision} value={row.revision}>
+          {m.changes_revision({ revision: String(row.revision) }, o)} · {revisionKind(row.kind, locale)}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  );
   const reading =
     detail?.summary.kind === 'candidate' || detail?.summary.kind === 'decision' ? detail.summary.reading : undefined;
   const emptyAdoptionPage = adoptionsOnly && (currentPageHasAdoptions === false || revisions.length === 0);
@@ -330,14 +356,7 @@ export function SubjectChangesPage({
       aria-labelledby={explanationHeadingId}
       className="min-w-0 md:col-start-2"
     >
-      <ContentItemFrame
-        as="div"
-        className={
-          selected === undefined
-            ? 'sr-only'
-            : 'min-w-0 space-y-4 py-3 md:py-1'
-        }
-      >
+      <ContentItemFrame as="div" className={selected === undefined ? 'sr-only' : 'min-w-0 space-y-4 py-3 md:py-1'}>
         <ContentItemHeading
           level={2}
           id={explanationHeadingId}
@@ -367,12 +386,20 @@ export function SubjectChangesPage({
             revision={detail.revision}
             locale={locale}
             pageHref={page?.href}
+            decisionHref={
+              page && reading?.decision && reading.decision.revision !== selected
+                ? subjectRevisionHref(page, locale, { id: page.id, revision: reading.decision.revision })
+                : undefined
+            }
+            signIn={guest && revisionHref ? websiteSignInHref(revisionHref) : undefined}
             onReviewCandidate={busy ? undefined : onReviewCandidate}
             currentOperations={state.currentOperations ?? detailState?.currentOperations}
             onCorrectCurrent={onCorrectCurrent}
           />
         )}
-        {detail && !reading && <p className="text-sm text-muted-foreground">{m.changes_current_notice({}, o)}</p>}
+        {detail && !reading && detail.summary.kind !== 'limited' && !detail.publicField && (
+          <p className="text-sm text-muted-foreground">{m.changes_current_notice({}, o)}</p>
+        )}
       </ContentItemFrame>
     </section>
   );
@@ -385,7 +412,7 @@ export function SubjectChangesPage({
     >
       {page && (
         <SubjectFrame
-          frame={{ id: page.id, title: page.title, type: '', summary: null }}
+          frame={{ id: page.id, title: page.title, type: page.type ?? '', summary: page.summary ?? null }}
           locale={locale}
           unlabelled={m.subject_value_unlabelled({}, o)}
           typeLabel={page.typeLabel.text}
@@ -428,10 +455,10 @@ export function SubjectChangesPage({
         </div>
       )}
       {state.loading === 'list' && <p role="status">{m.changes_loading({}, o)}</p>}
-      {historyTruncated && <p role="status">{m.changes_history_truncated({}, o)}</p>}
-      {returnUnavailable && (
+
+      {(returnUnavailable || historyTruncated) && (
         <div className="space-y-2" role="status">
-          <p>{m.changes_return_unavailable({}, o)}</p>
+          <p>{returnUnavailable ? m.changes_return_unavailable({}, o) : m.changes_history_truncated({}, o)}</p>
           {onStartOver && (
             <Button
               variant="outline"
@@ -461,9 +488,16 @@ export function SubjectChangesPage({
       {page && !exact && (
         <div className="min-w-0">
           <section className="min-w-0 space-y-3" aria-label={m.changes_revisions({}, o)}>
-            <ContentItemHeading level={2} className="text-xl font-semibold">
-              {m.changes_revisions({}, o)}
-            </ContentItemHeading>
+            <div ref={listTop} className="flex scroll-mt-24 flex-wrap items-center justify-between gap-2">
+              <ContentItemHeading
+                tabIndex={-1}
+                level={2}
+                className="sr-only scroll-mt-24 text-xl font-semibold focus:not-sr-only"
+              >
+                {m.changes_revisions({}, o)}
+              </ContentItemHeading>
+              {jump}
+            </div>
             {page.revisions.length > 0 && (
               <RevisionFilters
                 filter={activeFilter}
@@ -500,6 +534,7 @@ export function SubjectChangesPage({
                   {batchRevision === row.revision && batchBoundary}
                   <div className="grid min-w-0 items-start gap-x-6 py-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                     <Button
+                      id={listId + '-' + row.revision}
                       variant={selected === row.revision ? 'secondary' : 'ghost'}
                       className={`${actionClassName} w-full justify-start py-2 text-start ${selected === row.revision ? '' : 'md:col-span-2'}`}
                       aria-controls={selected === row.revision ? `${explanationHeadingId}-panel` : undefined}
@@ -508,17 +543,30 @@ export function SubjectChangesPage({
                       onClick={(event) => onSelect?.(row.revision, event)}
                     >
                       <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-                        <span className="min-w-0 basis-32 font-normal text-muted-foreground tabular-nums">
+                        <span className="min-w-0 basis-24 font-normal text-muted-foreground tabular-nums">
                           {m.changes_revision({ revision: String(row.revision) }, o)}
                         </span>
-                        <span className="min-w-0 text-sm font-medium">{revisionKind(row.kind, locale)}</span>
+                        <span className="min-w-0 flex-1 text-sm font-medium whitespace-normal">
+                          {revisionKind(row.kind, locale)}
+                        </span>
+                        {selected === row.revision ? (
+                          <ChevronDown aria-hidden className="ms-auto size-4 self-center" />
+                        ) : (
+                          <ChevronRight aria-hidden className="ms-auto size-4 self-center rtl:rotate-180" />
+                        )}
                       </span>
                     </Button>
                     {selected === row.revision && (
                       <div className="min-w-0">
                         {explanation}
                         {permalink && (
-                          <a href={permalink} className={`${currentLinkClassName} gap-2 text-sm text-primary`}>
+                          <a
+                            href={permalink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-description={m.books_catalogue_new_tab({}, o)}
+                            className={`${currentLinkClassName} gap-2 text-sm text-primary`}
+                          >
                             <Link2 aria-hidden="true" className="size-4 shrink-0" />
                             {m.rwhistref_link({ revision: String(row.revision) }, o)}
                           </a>
@@ -530,11 +578,28 @@ export function SubjectChangesPage({
               ))}
             </ol>
             {batch && !batchInList && batchBoundary}
-            {page.next !== null && onMore && (
-              <Button variant="outline" className={actionClassName} disabled={busy} onClick={onMore}>
-                {m.changes_more({}, o)}
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {page.next !== null && onMore && (
+                <Button variant="outline" className={actionClassName} disabled={busy} onClick={onMore}>
+                  {m.changes_more({}, o)}
+                </Button>
+              )}
+              {page.revisions.length >= 10 && (
+                <Button
+                  variant="ghost"
+                  className={actionClassName}
+                  disabled={busy}
+                  onClick={() => {
+                    listTop.current?.querySelector<HTMLElement>('select,h2')?.focus({ preventScroll: true });
+                    listTop.current?.scrollIntoView({ block: 'start' });
+                  }}
+                >
+                  <ArrowUp aria-hidden />
+                  {m.changes_revisions({}, o)}
+                </Button>
+              )}
+              {jump}
+            </div>
             {state.loading === 'more' && <p role="status">{m.changes_loading({}, o)}</p>}
           </section>
         </div>
@@ -547,6 +612,7 @@ export function SubjectChangesPage({
 export function SubjectChanges(props: {
   locale: string;
   transport: ChangesTransport;
+  guest?: boolean;
   currentHref?: string;
   exact?: SubjectRevisionAddress;
   lease?: CandidateSessionLease;
@@ -563,6 +629,7 @@ function SubjectChangesReader({
   locale,
   transport,
   currentHref,
+  guest = false,
   exact,
   lease,
   initialReturn,
@@ -571,6 +638,7 @@ function SubjectChangesReader({
 }: {
   locale: string;
   transport: ChangesTransport;
+  guest?: boolean;
   currentHref?: string;
   exact?: SubjectRevisionAddress;
   lease?: CandidateSessionLease;
@@ -583,6 +651,7 @@ function SubjectChangesReader({
   const [currentPageHasAdoptions, setCurrentPageHasAdoptions] = useState<boolean>();
   const focusRoot = useRef<HTMLElement>(null);
   const focusIntent = useRef<FocusIntent | null>(null);
+  const restoring = useRef(!!initialReturn);
   const session = useRef<string | undefined>(undefined);
   const running = useRef<number | null>(null);
   const sequence = useRef(0);
@@ -600,6 +669,15 @@ function SubjectChangesReader({
   useLayoutEffect(() => {
     if (!focusResult) return;
     const intent = focusIntent.current;
+    if (!intent && restoring.current && focusResult.kind === 'detail') {
+      restoring.current = false;
+      const root = focusRoot.current;
+      if (root && root.ownerDocument.activeElement === root.ownerDocument.body) {
+        const returned = root.querySelector<HTMLElement>('[data-changes-focus="detail"]');
+        returned?.focus({ preventScroll: true });
+        returned?.scrollIntoView?.({ block: 'center' });
+      }
+    }
     if (!intent) return;
     const document = intent.opener.ownerDocument;
     const held = document.activeElement === intent.opener || document.activeElement === document.body;
@@ -616,6 +694,7 @@ function SubjectChangesReader({
         : focusResult.kind;
     const boundary = focusRoot.current?.querySelector<HTMLElement>(`[data-changes-focus="${kind}"]`);
     (boundary?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? boundary)?.focus();
+    if (kind === 'detail') boundary?.scrollIntoView?.({ block: 'center' });
   }, [focusResult]);
   useLayoutEffect(() => () => focusIntent.current?.cancel(), []);
   function begin(event?: ChangeAction) {
@@ -833,6 +912,7 @@ function SubjectChangesReader({
   return (
     <SubjectChangesPage
       rootRef={focusRoot}
+      guest={guest}
       focusResult={focusResult}
       onFilterChange={() => setFocusResult(undefined)}
       state={state}

@@ -184,7 +184,9 @@ creation and opening.
 Opening a detail page carries the two optional directory positions as `fromOrganizations` and `fromOperators`,
 each bounded like its source cursor. The detail read uses only its own roster and responsibility cursors.
 The **All your accounts** link returns to the localized directory at those positions, which are read again with the current
-credential. A new visit starts without inferred Previous links. The [routed examples](../apps/web/src/stories/account/account-access/accounts.stories.tsx)
+credential. A same-reader return can restore the two displayed page numbers only when the opener, locale and
+directory coordinates match. It carries no page bodies or prior cursors. A new visit starts without inferred
+Previous links. The [routed examples](../apps/web/src/stories/account/managed-accounts/account-directory.stories.tsx)
 use the same guarded route for initial loading, denial, failure, ordinary access and review.
 
 ### Managed-account detail presentation
@@ -192,16 +194,20 @@ use the same guarded route for initial loading, denial, failure, ordinary access
 Standalone native reads have ten-second decoding deadlines with cancellation. Optional exposure gets two seconds;
 failure returns unknown, preserving readable inventory and localized recovery.
 
-Feeds retain eight admitted prior cursors plus current per feed, each at most 4096 characters, only in the
-mounted locale/target/reader visit. Router search navigation preserves the visit. Next/Previous/First
-use one native replacement read with at most 20 rows per feed. Inventory retains one optional exposure read.
-Paging adds no evidence reads, prefetch, totals or storage. Previous rereads an admitted predecessor; direct addresses invent
-none. First removes only the selected cursor. Each admitted feed move replaces that feed's rows, including an empty
-terminal page; failed movement preserves its rows and coordinates. After an admitted terminal Next, Next remains visible
-but disabled while Previous and First remain enabled. Refresh/failure preserve history; Retry rereads the failed target,
-including cursor-free First. Reader/credential changes, sign-out, locale, target and disposal retire rows, coordinates,
-pending reads and focus permanently. Keyboard admission focuses the selected feed only while its activator owns the
-handoff. Reuse eight-locale labels; retain original phone/recovery and Settings acceptance.
+Each directory, roster and responsibility list has its own position. Show the current number by its heading,
+the first page, nearby visited destinations and the next page when offered. Repeat the controls below long
+lists. Direct links with an unknown position use relative actions. Omit terminal or repeated continuations.
+Use the shared header to find a visible name, handle or admitted organization ID on the loaded page.
+A single match moves to its row. Preserve separate matches for different roles. Keep an inline finder for
+large directories without a mounted header. Text stays local and clears with the admitted page.
+
+Retain up to eight previous cursors and the current one per list, each at most 4096 characters, for the
+mounted locale, target and reader. Changing a page rereads the native window of at most 20 rows per list.
+The directory retains one optional exposure read. Do not prefetch or request totals. First removes only the
+selected cursor. Advance position only on admission, including an empty last page. Retry rereads the exact
+failed target. Refresh keeps the same position. Retire rows, cursors, pending reads and focus on identity,
+credential, locale or target changes and unmount. After navigation, keep the selected section visible below
+the shell header when the user has not moved focus elsewhere.
 
 Settings' closed current-human viewer/navigation observations admit detail only through current membership or
 management of an active, unfenced responsibility target. Concealed targets have no destination; reconciling holds

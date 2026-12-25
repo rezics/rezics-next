@@ -131,7 +131,7 @@ test('the served Changes route explains native terms and recorded adoption indep
   await pageExpect(
     changes.getByText(`${m.facts_selected_value({ number: '1' })} · ${m.candidate_rank_normal()}`),
   ).toBeVisible();
-  await pageExpect(changes.getByText(m.changes_current_notice())).toBeVisible();
+  await pageExpect(changes.getByText(m.candidate_current())).toBeVisible();
   await pageExpect(changes.getByText(m.context_selected())).toHaveCount(0);
 
   await explain(page, fixture.firstProposal);
