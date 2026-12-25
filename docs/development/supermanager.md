@@ -32,7 +32,16 @@ Keep runtime identifiers and private evidence in local state.
 
 Allocate independent work under [operating discipline](efficiency.md#operating-discipline). Assign one owner
 per release outcome to select checks, record verdicts and clean up. Preserve accepted source and evidence.
-For an unfinished outcome, write the remaining decision or check into a new brief and retire the old assignment.
+
+Keep a product owner across assignments. Give each native chat Goal a concrete user outcome and a finish
+condition. Name who owns integration, publication and any remaining release evidence. Confirm that the Goal
+is active when work needs to continue across turns. An open chat or worktree alone tells you little.
+
+At a handoff, check the other owners for unfinished work that has gone idle. Resume it with its owner or
+resolve the dependency. A ready commit can leave part of the journey unfinished. Once all assigned outcomes
+are met, the owner completes the chat Goal. The manager ranks independent discoveries alongside unmet needs
+in other products before assigning more work. When retiring an unfinished assignment, preserve the remaining
+decision or check in a fresh brief.
 
 ## Environment incidents
 
