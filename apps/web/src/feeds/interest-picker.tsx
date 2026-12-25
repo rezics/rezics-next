@@ -1,0 +1,194 @@
+import { useQuery } from '@tanstack/react-query';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { Button } from '@rezics/ui/shadcn/button';
+import { X } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { readWithin } from '../kernel/read-deadline';
+import { coverSrc } from '../media/cover-src';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { readConditionConceptReference } from '../search/condition-concept';
+import { conditionChoiceLabels } from '../search/condition-editor-model';
+import {
+  ConditionEntityLookupError,
+  isConditionEntityIdentifier,
+  searchConditionEntities,
+} from '../search/condition-entity';
+import { searchReadTimeout } from '../search/search-read-timeout';
+import { interestLabel } from './interest-label';
+import { readInterestScope, type InterestProperty } from './interest-scope';
+
+type Interest = { property: InterestProperty; scheme: string; concept: string; label: string };
+type Scope = NonNullable<Awaited<ReturnType<typeof readInterestScope>>>;
+
+export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: (term: Interest) => void }) {
+  const locale = getLocale();
+  const visit = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const scope = useRef<Scope | null>(null);
+  const [choice, setChoice] = useState<EntityPickerSubject>();
+
+  // Read public metadata on the first search. Retry with the current release if it has changed.
+  async function definitions(signal: AbortSignal) {
+    const current = scope.current ?? (await readInterestScope({ signal }));
+    signal.throwIfAborted();
+    if (!current) throw new ConditionEntityLookupError('metadata');
+    scope.current = current;
+    return current;
+  }
+
+  function search(text: string, signal: AbortSignal) {
+    return readWithin(
+      async (request) => {
+        const { types, digest } = await definitions(request);
+        try {
+          const hits = await searchConditionEntities(
+            text,
+            types,
+            { available: true, locale, release: digest },
+            request,
+          );
+          return hits.filter((hit) => types.includes(hit.types[0] ?? ''));
+        } catch (error) {
+          if (!request.aborted && error instanceof ConditionEntityLookupError && error.failure === 'restart')
+            scope.current = null;
+          throw error;
+        }
+      },
+      signal,
+      searchReadTimeout,
+    );
+  }
+
+  const reference = useQuery({
+    queryKey: ['interest-concept', visit, locale, choice?.id],
+    enabled: !disabled && !!choice,
+    retry: false,
+    gcTime: 0,
+    networkMode: 'always',
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) =>
+      readWithin(
+        async (request) => {
+          const { digest, properties } = await definitions(request);
+          const result = await readConditionConceptReference(
+            choice!.id,
+            locale,
+            { enabled: true, key: visit, releaseDigest: digest },
+            request,
+          );
+          request.throwIfAborted();
+          if (result.status === 'restart') scope.current = null;
+          return { result, properties };
+        },
+        signal,
+        searchReadTimeout,
+      ),
+  });
+
+  function pick(next?: EntityPickerSubject) {
+    if (disabled) return;
+    setChoice(next);
+    requestAnimationFrame(() => {
+      const group = root.current;
+      if (!group || (document.activeElement !== document.body && !group.contains(document.activeElement))) return;
+      group.querySelector<HTMLElement>('[role="combobox"]:not(:disabled), button:not(:disabled)')?.focus();
+    });
+  }
+
+  const data = reference.isSuccess && !reference.isFetching ? reference.data : undefined;
+  const resolved = data?.result.status === 'ready' ? data.result : undefined;
+  const label = interestLabel(resolved?.label ?? '') || interestLabel(choice?.title ?? '');
+  const schemes = conditionChoiceLabels(
+    (resolved?.schemes ?? [])
+      .filter(({ id }) => isConditionEntityIdentifier(id))
+      .map(({ id, label }) => ({ value: id, label: label?.trim() ?? '' })),
+  );
+
+  return (
+    <div ref={root} className="grid min-w-0 gap-1 text-sm">
+      {!choice ? (
+        <EntityPicker
+          key={locale}
+          label={m.condition_concept_interest_search()}
+          placeholder={m.condition_concept_interest_search()}
+          value={[]}
+          disabled={disabled}
+          src={coverSrc}
+          search={search}
+          onValueChange={([item]) => pick(item)}
+        />
+      ) : (
+        <>
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <span dir="auto" className="min-w-0 font-medium [overflow-wrap:anywhere]">
+              {resolved?.label || choice.title}
+            </span>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              className="ui-touch-target"
+              disabled={disabled}
+              aria-label={m.condition_concept_interest_change()}
+              onClick={() => pick()}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </div>
+          {reference.isPending || reference.isFetching ? (
+            <p role="status" className="text-muted-foreground">
+              {m.condition_concept_reading()}
+            </p>
+          ) : !data || !schemes.length || !label ? (
+            <div className="flex flex-wrap items-center gap-1">
+              <span role="status" className="text-muted-foreground">
+                {data?.result.status === 'unsupported'
+                  ? m.condition_concept_interest_missing()
+                  : m.condition_concept_metadata_unavailable()}
+              </span>
+              {data?.result.status !== 'unsupported' && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="ui-touch-target"
+                  disabled={disabled}
+                  onClick={() => void reference.refetch()}
+                >
+                  {m.condition_concept_retry_reference()}
+                </Button>
+              )}
+            </div>
+          ) : (
+            schemes.map(({ value, label: scheme }) => (
+              <div key={value} role="group" aria-label={scheme} className="flex min-w-0 flex-wrap items-center gap-2">
+                <span dir="auto" className="min-w-0 flex-auto text-muted-foreground [overflow-wrap:anywhere]">
+                  {scheme}
+                </span>
+                {data.properties.map((property) => (
+                  <Button
+                    key={property}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="ui-touch-target"
+                    disabled={disabled}
+                    onClick={() => {
+                      onAdd({ property, scheme: value.toLowerCase(), concept: choice.id.toLowerCase(), label });
+                      pick();
+                    }}
+                  >
+                    {property === 'schema:keywords'
+                      ? m.condition_concept_interest_tag()
+                      : m.condition_concept_interest_genre()}
+                  </Button>
+                ))}
+              </div>
+            ))
+          )}
+        </>
+      )}
+    </div>
+  );
+}
