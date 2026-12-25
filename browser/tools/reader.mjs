@@ -2,10 +2,10 @@
 // Chromium site permission prompts require interaction with the operator.
 import assert from "node:assert/strict"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { createRequire } from "node:module"
 import { resolve } from "node:path"
 
-const { chromium } = createRequire(new URL("../../apps/vault/package.json", import.meta.url))("playwright")
+import { chromium, launchDesktop } from "./desktop_session.mjs"
+
 const url = "https://notes.example.invalid/survey"
 const model = "http://127.0.0.1:11434/api/"
 
@@ -159,12 +159,8 @@ async function desktop(binary) {
   const root = await mkdtemp(resolve(".temp/reader-"))
   let ctx
   try {
-    ctx = await chromium.launchPersistentContext(root, {
-      executablePath: resolve(binary), chromiumSandbox: true, headless: false, locale: "en-US", viewport: null,
-      env: { ...process.env, TMPDIR: root },
-      ignoreDefaultArgs: ["--disable-extensions", "--disable-component-extensions-with-background-pages",
-        "--enable-automation", "--test-type"],
-      args: ["--no-first-run", "--no-default-browser-check", "--host-resolver-rules=MAP * ~NOTFOUND"],
+    ctx = await launchDesktop(root, resolve(binary), {
+      headless: false, viewport: null, env: { ...process.env, TMPDIR: root }
     })
     await exercise(ctx, false, false)
   } finally {

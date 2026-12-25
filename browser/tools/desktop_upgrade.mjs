@@ -1,6 +1,5 @@
 import assert from "node:assert/strict"
 import { mkdirSync } from "node:fs"
-import { createRequire } from "node:module"
 import { once } from "node:events"
 import { createInterface } from "node:readline"
 import { checkAccount } from "./upgrade_account.mjs"
@@ -8,8 +7,8 @@ import {
   button, click, dialog, field, onboard, restored, save, shown, title, unlock
 } from "../../apps/vault/acceptance/actors.mjs"
 
-const require = createRequire(new URL("../../apps/vault/package.json", import.meta.url))
-const { chromium } = require("playwright")
+import { launchDesktop } from "./desktop_session.mjs"
+
 const [, , profile, previous, previousTag, current, currentTag, release] = process.argv
 const installed = release === "--installed"
 const label = "Upgrade journal"
@@ -17,7 +16,7 @@ let stage = "baseline"
 
 // Account, Authenticator and Passwords share one bundled page. A singleton
 // match that ignores the fragment can replace a different task or reload a draft.
-async function checkSettingsReturn(manager) {
+async function checkSettingsAndLock(manager) {
   const context = manager.context()
   const settings = await context.newPage()
   const codes = await context.newPage()
@@ -36,22 +35,31 @@ async function checkSettingsReturn(manager) {
     assert.equal(context.pages().length, opened)
     assert.equal(await manager.evaluate(() => performance.timeOrigin), documentStart)
   }
-  await codes.close()
   await settings.close()
+
+  // Manual lock applies to every Vault tab, but unlocking one must not
+  // restore a sibling's session. Exercise both directions on the upgraded data.
+  await codes.bringToFront()
+  await unlock(codes)
+  await click(codes, "Lock")
+  await manager.bringToFront()
+  await field(manager, "Master password").waitFor()
+  assert.equal(await manager.getByText(title, { exact: true }).count(), 0)
+  await unlock(manager)
+  await restored(manager)
+  await codes.bringToFront()
+  await unlock(codes)
+  await manager.bringToFront()
+  await manager.getByRole("button", { name: /^Vault profile ·/ }).click()
+  await click(dialog(manager), "Lock Vault")
+  await field(manager, "Master password").waitFor()
+  await codes.bringToFront()
+  await field(codes, "Master password").waitFor()
+  await codes.close()
 }
 
 async function run(executablePath, tag, inspect) {
-  const context = await chromium.launchPersistentContext(profile, {
-    executablePath,
-    headless: true,
-    chromiumSandbox: true,
-    locale: "en-US",
-    ignoreDefaultArgs: [
-      "--disable-extensions", "--disable-component-extensions-with-background-pages", "--test-type",
-      "--enable-automation"
-    ],
-    args: ["--no-first-run", "--no-default-browser-check", "--host-resolver-rules=MAP * ~NOTFOUND"]
-  })
+  const context = await launchDesktop(profile, executablePath)
   try {
     assert.equal(context.browser().version(), tag)
     await context.setOffline(true)
@@ -116,9 +124,7 @@ try {
     await restored(page)
     // Exit the baseline while unlocked. The candidate must require a new unlock.
     if (check) {
-      await checkSettingsReturn(page)
-      await click(page, "Lock")
-      await field(page, "Master password").waitFor()
+      await checkSettingsAndLock(page)
       stage = "shutdown"
     }
   }

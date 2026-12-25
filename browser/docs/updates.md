@@ -125,7 +125,10 @@ It creates an offline, sandboxed profile, pins a fictional site and stores a ran
 login in a new local vault. The baseline must reopen its own profile successfully
 before the candidate gets it. The baseline exits unlocked. The candidate must show
 the saved link and REZICS Account, start with Vault locked, restore the same login
-after unlock and lock again. The [account check](../tools/upgrade_account.mjs)
+after unlock and return from Settings without replacing the Authenticator tab.
+Locking Authenticator must also lock Passwords. Unlocking Passwords must leave
+Authenticator locked. After unlocking both tabs, locking from the profile menu
+must return both to their password prompts. The [account check](../tools/upgrade_account.mjs)
 keeps the browser offline. It checks that an unavailable issuer shows a connection
 error and a retry with an intercepted HTTP 401 shows a signed-out profile.
 The checker discards the profile and both extractions.

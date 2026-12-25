@@ -3,12 +3,12 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { mkdirSync, realpathSync } from "node:fs"
-import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { createInterface } from "node:readline"
 import { setTimeout as delay } from "node:timers/promises"
 
-const { chromium } = createRequire(new URL("../../apps/vault/package.json", import.meta.url))("playwright")
+import { launchDesktop } from "./desktop_session.mjs"
+
 const [, , executablePath, home] = process.argv
 const host = join(dirname(realpathSync(executablePath)), "rezics-browser-agent")
 const env = { HOME: home, XDG_RUNTIME_DIR: home, PATH: process.env.PATH, LANG: "C.UTF-8" }
@@ -20,14 +20,7 @@ const button = (page, name) => page.getByRole("button", { name, exact: true }).f
 const count = page => page.locator("article.task").count()
 
 async function profile(name) {
-  const ctx = await chromium.launchPersistentContext(join(home, name), {
-    executablePath, env, headless: true, chromiumSandbox: true, locale: "en-US",
-    ignoreDefaultArgs: [
-      "--disable-extensions", "--disable-component-extensions-with-background-pages", "--test-type",
-      "--enable-automation"
-    ],
-    args: ["--no-first-run", "--no-default-browser-check", "--host-resolver-rules=MAP * ~NOTFOUND"]
-  })
+  const ctx = await launchDesktop(join(home, name), executablePath, { env })
   profiles.push(ctx)
   await ctx.setOffline(true)
   const [page] = ctx.pages()
