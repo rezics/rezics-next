@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { SuggestionResult } from '../suggestions';
 import type { HeaderSuggestionLoader } from './suggestions';
 import type { SearchParams } from '../search-params';
@@ -28,6 +29,13 @@ export type ListSearch = Readonly<{
   spellCheck?: boolean;
   query: string;
   maxLength?: number;
+  /** A private in-place search. Submit keeps the panel open. Dismissal clears its draft. */
+  results?: {
+    content: ReactNode;
+    describedBy?: string;
+    invalid?: boolean;
+    readOnly?: boolean;
+  };
   /** An explicit public Subject lookup. All other lists keep their drafts on the page. */
   subjects?: {
     load: HeaderSuggestionLoader;
