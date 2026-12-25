@@ -8754,6 +8754,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     view?: "BASIC" | "FULL";
                     limit?: number;
                     cursor?: string;
+                    page?: number;
                     titlePrefix?: string;
                     direction?: "asc" | "desc";
                     type?: string;
@@ -8931,6 +8932,12 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 value: string;
                             })[]>;
                         })[];
+                        navigation?: {
+                            page: number;
+                            pages: number;
+                            through: number;
+                            sparse: boolean;
+                        };
                         scoreQuestion?: {
                             id: string;
                             meaning: string | null;

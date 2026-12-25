@@ -1517,6 +1517,17 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
               libraryEntries: t.Array(
                 t.Union([shelfEntrySchema(), embedded(entrySchema(), { ...subjectFields(), facts: listFacts() })]),
               ),
+              navigation: t.Optional(
+                t.Object(
+                  {
+                    page: t.Integer({ minimum: 1 }),
+                    pages: t.Integer({ minimum: 0 }),
+                    through: t.Integer({ minimum: 0 }),
+                    sparse: t.Boolean(),
+                  },
+                  closed,
+                ),
+              ),
               scoreQuestion: t.Optional(shelfScoreQuestionSchema),
               next: nullable,
               viewerFacts: t.Optional(viewerFactsResponseSchema),
@@ -1531,6 +1542,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         set.headers['cache-control'] = 'private, no-store';
         account(actor);
         const languages = languageRanges(request.headers.get('accept-language'));
+        if (query.page !== undefined && (!query.orderBy || query.cursor !== undefined))
+          throw new ProblemError('invalid_request');
         if (query.titlePrefix !== undefined && query.orderBy !== 'title') throw new ProblemError('invalid_request');
         if (query.orderBy !== undefined) {
           shelfOwner(actor);
@@ -1568,6 +1581,9 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           }
           const response = {
             libraryEntries: full ?? entries,
+            ...(result.navigation
+              ? { navigation: { ...result.navigation, sparse: !!full && full.length < entries.length } }
+              : {}),
             ...(result.scoreQuestion ? { scoreQuestion: result.scoreQuestion } : {}),
             next: result.next,
           };
