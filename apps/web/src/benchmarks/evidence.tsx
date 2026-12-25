@@ -159,7 +159,7 @@ export function Answer({ detail, labels, run, send, locked, side }: EntryProps &
   const samples = ratings?.reduce((sum, count) => sum + count, 0) ?? 0;
   const mean = (data: number[]) => data.reduce((total, n, i) => total + (i + 1) * n, 0);
   return (
-    <article className="grid min-w-0 content-start gap-2 border-t pt-3">
+    <article data-answer-id={run.id} className="grid min-w-0 content-start gap-2 border-t pt-3">
       <div className={row + ' justify-between'}>
         <span className="font-semibold tabular-nums">
           {side} · {detail.metric ?? m.benchmark_score()} {number(run.score, 6)}

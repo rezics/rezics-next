@@ -6,7 +6,6 @@ import {
 } from '@rezics/document/benchmarks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useSubjectLabels } from '../subject/public-labels';
 import { Identity, originName } from './evidence';
@@ -54,7 +53,12 @@ export function Summary({ item, total }: { item: BenchmarkRanking; total: number
   );
 }
 
+export type RankingOrder = 'score' | 'durationMs' | 'costUsd' | 'tokensPerSecond' | 'tasks';
 type Props = {
+  page: number;
+  setPage: (page: number) => void;
+  sort: RankingOrder;
+  order: (sort: RankingOrder) => void;
   detail: BenchmarkDetail;
   filtered: BenchmarkRanking[];
   filters: Filters;
@@ -64,9 +68,19 @@ type Props = {
   inspect: (keys: string[], opener: HTMLButtonElement) => void;
 };
 
-export function Rankings({ detail, filtered, filters, change, selected, select, inspect }: Props) {
-  const [page, setPage] = useState(0);
-  const [sort, order] = useState<'score' | 'durationMs' | 'costUsd' | 'tokensPerSecond' | 'tasks'>('score');
+export function Rankings({
+  detail,
+  filtered,
+  filters,
+  change,
+  selected,
+  select,
+  inspect,
+  page,
+  setPage,
+  sort,
+  order,
+}: Props) {
   const { source, cost, time, efficient } = filters;
   const ascending = sort === 'durationMs' || sort === 'costUsd' || (sort === 'score' && detail.lowerIsBetter);
   const sorted = filtered.toSorted((a, b) => {
