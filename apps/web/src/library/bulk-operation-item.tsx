@@ -56,17 +56,23 @@ export function OperationItem({
   outcome,
   labelId,
   appliedLabel,
+  title,
 }: {
   outcome: LibraryBulkOutcome;
   labelId?: string;
   appliedLabel?: string;
+  title?: React.ReactNode;
 }) {
   const reason = reasonLabel(outcome);
   return (
     <details className="min-w-0 text-sm">
       <summary className="ui-control cursor-pointer py-3" id={labelId}>
         <span className="inline-flex w-[calc(100%-1.5rem)] items-baseline gap-3 align-top">
-          <span className="w-1/4 shrink-0 font-medium tabular-nums">{itemLabel(outcome.ordinal)}</span>
+          <span
+            className={title ? 'w-2/5 shrink-0 font-medium wrap-anywhere' : 'w-1/4 shrink-0 font-medium tabular-nums'}
+          >
+            {title ?? itemLabel(outcome.ordinal)}
+          </span>
           <span className="flex min-w-0 flex-col items-baseline gap-x-3 sm:flex-row sm:flex-wrap">
             <span className={isIssue(outcome) ? 'font-semibold text-destructive' : 'font-medium'}>
               {outcome.state === 'applied' && appliedLabel ? appliedLabel : stateLabels[outcome.state]()}

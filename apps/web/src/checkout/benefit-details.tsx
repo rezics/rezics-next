@@ -2,6 +2,8 @@ import { BookOpen } from 'lucide-react';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { PublicCredit } from '../identity/public-credit';
+import { getLocale } from '../paraglide/runtime.js';
 import { benefitReaderHref, type CapturedBenefit } from './benefit';
 
 export function BenefitReader({
@@ -51,9 +53,11 @@ export function BenefitReader({
 export function BenefitDetails({
   benefit,
   creatorName,
+  creatorHandle,
 }: {
   benefit: CapturedBenefit;
   creatorName?: string | undefined;
+  creatorHandle?: string | null | undefined;
 }) {
   if (benefit.kind !== 'mapped')
     return (
@@ -71,7 +75,13 @@ export function BenefitDetails({
         <dt>{m.benefit_acquisition_label()}</dt>
         <dd>{m.benefit_acquisition()}</dd>
         <dt>{m.benefit_creator()}</dt>
-        <dd>{creatorName ?? m.benefit_creator_unavailable()}</dd>
+        <dd>
+          {creatorName ? (
+            <PublicCredit name={creatorName} handle={creatorHandle} locale={getLocale()} />
+          ) : (
+            m.benefit_creator_unavailable()
+          )}
+        </dd>
         <dt>{m.benefit_licence()}</dt>
         <dd>{benefit.terms.source.licence}</dd>
       </dl>

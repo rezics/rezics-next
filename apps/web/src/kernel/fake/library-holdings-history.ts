@@ -17,7 +17,11 @@ export function setHistoryPublications(logs: { id: string }[]) {
 }
 
 const deletionId = '0192f3a0-6c1e-7b2a-9d4e-000000000050';
-const log = { ...recording.publishedLog, accountId: storyViewerId };
+const log = {
+  ...recording.publishedLog,
+  accountId: storyViewerId,
+  account: { ...recording.publishedLog.account, id: storyViewerId },
+};
 
 /** Opt-in response scenarios for the real published-log presenter, not native lifecycle evidence. */
 export function setHoldingsLogStory(value: boolean, refuse = false) {

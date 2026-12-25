@@ -1,3 +1,4 @@
+import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -55,9 +56,16 @@ export const SignedIn: Story = {
 export const SignedOut: Story = {
   name: 'Signed out',
   async play(context) {
-    await reviewOffer(context);
+    const view = await reviewOffer(context);
+    await expect(view.getByRole('link', { name: /Mira Okabe.*@mira/ })).toHaveAttribute('href', localizeHref('/@mira'));
   },
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['offer']} />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareFixture={() => installProfileAccessFixture('visitor')}
+      path={pagePaths['offer']}
+    />
+  ),
 };
 export const LongCjkTitle: Story = {
   name: 'Long CJK Title',

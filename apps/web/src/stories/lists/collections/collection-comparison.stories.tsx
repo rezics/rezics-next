@@ -3,6 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PatternStory } from '../../page';
+import { collectionStatusChoices } from '../../../library/profiles';
+import type { Release } from '../../../subject/definitions';
 import { CollectionPage } from '../../../library/collection-page';
 import type { EditableCollectionPage } from '../../../library/collection-load';
 import type { CollectionMember } from '../../../library/reads';
@@ -188,6 +190,7 @@ function Example({
               }
             : null,
         })),
+    statusChoices: collectionStatusChoices(definitions.release as unknown as Release, locale),
     listPresentations,
     comparisonDefinitions: unavailable ? {} : definitions.release.properties,
   };
@@ -472,13 +475,15 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
   await canvas.findByRole('heading', { name: 'Compare this Collection' });
   await mountedPresentation(canvasElement, 'list');
   const actions = canvasElement.querySelector<HTMLDetailsElement>('[data-collection-reading-disclosure="actions"]')!;
+  if (!commandsUnavailable) {
+    await expect(actions).toBeNull();
+    return;
+  }
   const scope = within(actions).getByText(m.library_filtered_status_scope());
   await expect(scope).not.toBeVisible();
-  if (commandsUnavailable) {
-    const warning = canvas.getByText(m.library_collection_actions_unavailable());
-    await expect(warning).toBeVisible();
-    await expect(warning.closest('details')).toBeNull();
-  }
+  const warning = canvas.getByText(m.library_collection_actions_unavailable());
+  await expect(warning).toBeVisible();
+  await expect(warning.closest('details')).toBeNull();
   const summary = actions.querySelector('summary')!;
   await userEvent.click(summary);
   await expect(actions.open).toBe(true);
@@ -486,21 +491,14 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
   await expect(
     within(actions).getByText(`${m.library_filtered_status_source()}: Compare this Collection`),
   ).toBeVisible();
-  await expect(within(actions).getByText(m.library_filtered_status_help())).toBeVisible();
-  const draft = within(actions).getByRole('textbox', { name: m.library_filtered_status_state() });
-  await userEvent.type(draft, 'completed');
-  if (!commandsUnavailable)
-    await expect(within(actions).getByRole('button', { name: m.library_filtered_status_prepare() })).toBeDisabled();
-  await userEvent.click(summary);
-  await expect(actions.open).toBe(false);
-  await userEvent.click(summary);
-  await expect(within(actions).getByRole('textbox', { name: m.library_filtered_status_state() })).toBe(draft);
-  await expect(draft).toHaveValue('completed');
+  await expect(within(actions).getByText(m.library_filtered_status_state_help())).toBeVisible();
+  await expect(within(actions).getByRole('combobox', { name: m.library_filtered_status_state() })).toBeDisabled();
+  await expect(within(actions).getByRole('button', { name: m.library_filtered_status_prepare() })).toBeDisabled();
   await userEvent.click(summary);
 }
 
 export const ReadingEntrance: Story = {
-  name: 'Read before opening bulk actions',
+  name: 'Read a shared collection as a visitor',
   args: { ready: true },
   play: async ({ canvasElement }) => readingEntrance(canvasElement),
 };
@@ -522,8 +520,13 @@ export const CollectionReadingWithContributors: Story = {
     await expect(curator).toHaveAttribute('href', `/${getLocale()}/@mira-solen`);
     await expect(canvas.getByText(/For our January reading group/)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_jump() }));
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.rw_collections_jump() });
-    await userEvent.type(within(dialog).getByRole('searchbox', { name: m.rw_collections_query() }), 'handwriting{Enter}');
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.rw_collections_jump(),
+    });
+    await userEvent.type(
+      within(dialog).getByRole('searchbox', { name: m.rw_collections_query() }),
+      'handwriting{Enter}',
+    );
     await waitFor(() =>
       expect(canvasElement.querySelector(`[data-collection-member-id="${occurrenceIds[1]}"]`)).toHaveFocus(),
     );

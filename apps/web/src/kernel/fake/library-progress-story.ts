@@ -302,7 +302,13 @@ export const routes: FakeRoute[] = [
       const later = new URL(request.url).searchParams.has('cursor');
       return {
         status: 200,
-        publishedLogs: later ? [] : logsRecording.publishedLogs.map((log) => ({ ...log, accountId: storyViewerId })),
+        publishedLogs: later
+          ? []
+          : logsRecording.publishedLogs.map((log) => ({
+              ...log,
+              accountId: storyViewerId,
+              account: { ...log.account, id: storyViewerId },
+            })),
         next: later ? null : originalHistoryCursors.logs,
       };
     },

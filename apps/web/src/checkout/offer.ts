@@ -20,6 +20,7 @@ export type OfferPageData = {
   subject: SubjectCoverData;
   benefit?: CapturedBenefit;
   creatorName?: string | undefined;
+  creatorHandle?: string | null | undefined;
 };
 
 function validateOffer(input: unknown): { id: string; locale: string } {

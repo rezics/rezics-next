@@ -294,7 +294,7 @@ function OfferPurchase({
       }
       benefitReview={
         offer.benefit?.kind === 'mapped' ? (
-          <BenefitDetails benefit={offer.benefit} creatorName={offer.creatorName} />
+          <BenefitDetails benefit={offer.benefit} creatorName={offer.creatorName} creatorHandle={offer.creatorHandle} />
         ) : null
       }
       supportingDetails={

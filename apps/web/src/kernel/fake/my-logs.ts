@@ -13,6 +13,7 @@ export type MyLogsScenario =
   | 'preparing'
   | 'restart'
   | 'restart-empty'
+  | 'public-deleted-author'
   | 'public-refused'
   | 'public-withdrawn'
   | 'public-recovery';
@@ -34,7 +35,11 @@ export function myLogsStoryActivity() {
 }
 
 function firstLog() {
-  const log = { ...recording.publishedLogs[0]!, accountId: storyViewerId };
+  const log = {
+    ...recording.publishedLogs[0]!,
+    accountId: storyViewerId,
+    account: { ...recording.publishedLogs[0]!.account, id: storyViewerId },
+  };
   return scenario === 'long'
     ? {
         ...log,
@@ -133,6 +138,12 @@ export const routes: FakeRoute[] = [
       detailReads += 1;
       detailId = match[1];
       const headers = { 'cache-control': 'private, no-store' };
+      if (scenario === 'public-deleted-author')
+        return {
+          status: 200,
+          publishedLog: { ...state.log, account: null, attribution: { displayName: 'Deleted account' } },
+          headers,
+        };
       if (scenario === 'public-refused') return { status: 403, code: 'forbidden', headers };
       if (scenario === 'public-withdrawn' || state.deleted)
         return { status: 200, publishedLog: { id: detailId, deleted: true }, headers };

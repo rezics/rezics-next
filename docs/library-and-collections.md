@@ -1004,6 +1004,10 @@ log. The owner sees the withdrawal result and any available Undo. Successful res
 readable again. Neither action changes private history. Return to the original list entry when present or
 the history heading when it has disappeared.
 
+A visitor reading a published log can open the work and the credited reader independently. Link the reader
+only through the current public handle supplied for the matching account. A deleted credit keeps its
+anonymous label even if an account summary was also returned.
+
 An owner can read and correct partial reported start/finish dates and a private reflection on the same existing
 progress session at `/v1/progressSessions/{sessionId}/journal`. One journal-local revision covers those fields and
 remains independent of the session's progress revision. Missing fields are unchanged, `null` clears, and edits do not
@@ -1028,7 +1032,11 @@ skipped individually as changed since preview while other targets continue. Dura
 results support navigation and retries without repeating completed effects. The
 [bulk owner contract](../services/kernel/src/library/bulk-contract.md) defines the native boundary.
 
-Decision: Collection readers request an exact profile status ID for all admitted native matches; changing it requires a new review, while uncertain confirmation retains the original sealed command and native deadlines.
+Visitors can browse and use available exports without encountering private Library commands. Signed-in
+readers can choose a labeled status for matching entries already in their own Library. Use the current release’s
+accepting profiles across types because later pages may have different types. Keep the exact status ID for
+the command and distinguish ambiguous labels. Native checks determine each entry’s outcome. A different
+choice needs a new review. Uncertain confirmation retains the original sealed command and native deadlines.
 
 Decision: Filtered bulk capture binds one explicit source Collection ID and canonical Members filter to the current source revision, viewer scopes/exposure and action target; it exhausts the installed Members reader before sealing a fresh operation, preserves preparing/unavailable results, and admits a zero-target preview only after a stable, genuinely exhausted empty source.
 
