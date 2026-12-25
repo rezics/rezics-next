@@ -74,6 +74,7 @@ import {
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { recordedBookState } from './library-entry-states';
+import { prepareLinkedDiscussion } from './thread-reading-page';
 import { storyAccountId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
@@ -221,6 +222,7 @@ export const bookDiscussionTitles = [
   'Differences in the revised edition',
   'Our next group reread',
 ];
+export const bookDiscussionIds = bookDiscussionTitles.map((_, index) => bookId(1100 + index));
 function bookReviewEntry(
   kind: 'review' | 'discussion',
   subject: { id: string; label: string },
@@ -258,7 +260,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
       const base = withBookReviewAuthor(communityThread(kind, false, subject), slot, id === book.id && slot === 0);
       const example = kind === 'review' ? examples[index] : undefined;
       const addedId = index < atlasReviewExamples.length ? undefined : 3000 + index * 3;
-      const threadId = bookId(addedId ?? (kind === 'review' ? 1000 : 1100) + index);
+      const threadId = kind === 'discussion' ? bookDiscussionIds[index]! : bookId(addedId ?? 1000 + index);
       const createdAt = example ? new Date(Date.UTC(2026, 9, 24 - index)).toISOString() : base.createdAt;
       const voteCitation = example?.units != null ? { questionId: QUESTION, units: example.units, revision: 1 } : null;
       const row: ReturnType<typeof communityThread> = {
@@ -1227,6 +1229,14 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
+    story: ({ match }) => {
+      if (!bookDiscussionIds.includes(match?.[1] ?? '')) return;
+      return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
+    },
+  },
+  {
+    method: 'GET',
     path: workThreadReadPath,
     story: ({ request, match }) => {
       const member = request.headers.has('authorization');
@@ -1243,6 +1253,7 @@ export const routes: FakeRoute[] = [
         page.watch = { state: 'unavailable', retryable: true };
         page.currentness.watch = 'unavailable';
       }
+      if (thread.kind === 'discussion') prepareLinkedDiscussion(request, page);
       return { status: 200, __responseBody: page };
     },
   },
