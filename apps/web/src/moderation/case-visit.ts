@@ -1,5 +1,4 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
-import { m } from '../../paraglide/messages.js';
 
 type Visit = {
   href: string;
@@ -12,7 +11,7 @@ type Visit = {
 // search results never travel in the case URL or browser history state.
 const visits = new WeakMap<AnyRouter, Visit>();
 
-export function openStaffTask(router: AnyRouter, href: string, expanded: boolean, current: () => boolean) {
+export function openCaseVisit(router: AnyRouter, href: string, label: () => string, current: () => boolean) {
   const from = router.history.location;
   visits.delete(router);
   const stop = router.history.subscribe(({ location, action }) => {
@@ -28,13 +27,13 @@ export function openStaffTask(router: AnyRouter, href: string, expanded: boolean
         key,
         href: from.href,
         current,
-        label: expanded ? m.staff_triage_mine : m.staff_nav_overview,
+        label,
       });
   });
   void router.navigate({ href }).finally(stop);
 }
 
-export function useStaffTaskReturn() {
+export function useCaseReturn() {
   const router = useRouter({ warn: false });
   const visit = router && visits.get(router);
   if (!router || !visit) return;

@@ -12,7 +12,7 @@ import { Assignment } from '../../moderation/triage-panel';
 import type { ModerationTasksPage } from '../../moderation/triage-model';
 import { workbenchCaseHref, workbenchQueueHref, workbenchSearch } from '../../moderation/workbench-queue/scope';
 import { workbenchTriageTargetKind } from '../../moderation/workbench-triage/labels';
-import { openStaffTask } from './visit';
+import { openCaseVisit } from '../../moderation/case-visit';
 import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
@@ -256,7 +256,7 @@ function TaskPage({
         const target = link.getAttribute('href');
         if (target && link.hasAttribute('data-staff-task')) {
           event.preventDefault();
-          openStaffTask(router, target, expanded, () => source.snapshot() === revision);
+          openCaseVisit(router, target, expanded ? m.staff_triage_mine : m.staff_nav_overview, () => source.snapshot() === revision);
         }
       }}
     >

@@ -1,4 +1,4 @@
-import { useStaffTaskReturn } from '../staff/moderation/visit';
+import { useCaseReturn } from './case-visit';
 import { TriagePanel } from './triage-panel';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -92,6 +92,37 @@ function reportVisibilityLabel(visibility: string): string {
   return visibility;
 }
 
+function CatalogueReturn({ queue, onlyOrigin = false }: { queue?: WorkbenchSearch | undefined; onlyOrigin?: boolean }) {
+  const router = useRouter({ warn: false });
+  const origin = useCaseReturn();
+  const href = origin?.href ?? localizeHref(workbenchQueueHref(queue ?? workbenchSearch({ scope: 'catalogue' })));
+  if (onlyOrigin && !origin) return null;
+  return (
+    <a
+      href={href}
+      className={moderationLink}
+      onClick={(event) => {
+        if (
+          !router ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        if (origin) return origin.back();
+        void router.navigate({ href });
+      }}
+    >
+      <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+      {origin?.label ?? (queue ? m.moderation_workbench_history_return() : m.moderation_workbench_catalogue())}
+    </a>
+  );
+}
+
 export function CatalogueReportsView(props: CatalogueReportsViewProps) {
   const { page, onRestart, onRetryPage } = props;
   const refreshButton = useRef<HTMLButtonElement>(null);
@@ -120,6 +151,7 @@ export function CatalogueReportsView(props: CatalogueReportsViewProps) {
         className="mx-auto w-full min-w-0 max-w-6xl space-y-4 py-4 wrap-anywhere sm:py-6"
         aria-labelledby="catalogue-reports-heading"
       >
+        <CatalogueReturn onlyOrigin />
         <h1 ref={noticeHeading} tabIndex={-1} id="catalogue-reports-heading" className="text-2xl font-semibold">
           {m.moderation_reports_heading()}
         </h1>
@@ -171,7 +203,6 @@ function CatalogueReview({
   targetKind = 'subject',
   onSelectKind,
 }: CatalogueReportsViewProps & { page: Loaded; refreshButton: RefObject<HTMLButtonElement | null> }) {
-  const router = useRouter({ warn: false });
   const selected = page.reports.find((report) => report.id === page.selectedId);
   const related = useMemo(
     () => exact ? undefined : indexCatalogueReports(page.reports, targetKind),
@@ -198,8 +229,6 @@ function CatalogueReview({
     reportReviewDepartureMessages(),
     reportReviewNavigationContext,
   );
-  const tasks = useStaffTaskReturn();
-  const href = tasks?.href ?? localizeHref(workbenchQueueHref(queue ?? workbenchSearch({ scope: 'catalogue' })));
   const subjectSelected = selected?.target.kind === 'subject';
   const manuscript =
     selected?.target.kind === 'manuscript' && page.manuscript?.state === 'loaded' ? page.manuscript : undefined;
@@ -292,28 +321,7 @@ function CatalogueReview({
       aria-labelledby="catalogue-reports-heading"
     >
       <header className="space-y-3 border-b pb-4">
-        <a
-          href={href}
-          className={moderationLink}
-          onClick={(event) => {
-            if (
-              !router ||
-              event.defaultPrevented ||
-              event.button !== 0 ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey
-            )
-              return;
-            event.preventDefault();
-            if (tasks) return tasks.back();
-            void router.navigate({ href });
-          }}
-        >
-          <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-          {tasks?.label ?? (queue ? m.moderation_workbench_history_return() : m.moderation_workbench_catalogue())}
-        </a>
+        <CatalogueReturn queue={queue} />
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <h1 id="catalogue-reports-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {m.moderation_reports_heading()}

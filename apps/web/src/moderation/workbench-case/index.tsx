@@ -1,4 +1,4 @@
-import { useStaffTaskReturn } from '../../staff/moderation/visit';
+import { useCaseReturn } from '../case-visit';
 import { ArrowLeft } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -174,7 +174,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
     windowHistory,
   ]);
 
-  const tasks = useStaffTaskReturn();
+  const tasks = useCaseReturn();
   function returnToQueue(source?: HTMLElement, advance = false) {
     if (tasks) return tasks.back();
     if (!props.onReturnQueue) return;
@@ -453,7 +453,7 @@ function WorkbenchCaseReturnLink({
   onReturnQueue?: (source?: HTMLElement) => void;
   children: ReactNode;
 }) {
-  const tasks = useStaffTaskReturn();
+  const tasks = useCaseReturn();
   const departure = useAuthoringDeparture(
     false,
     false,
