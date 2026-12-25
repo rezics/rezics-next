@@ -196,6 +196,7 @@ function CreateSubjectFormLive({
   onNavigate,
   profile,
   readyReceipt,
+  childDraft,
   onAcknowledged,
   onCreated,
   navigation,
@@ -204,6 +205,7 @@ function CreateSubjectFormLive({
   restoredAcknowledgementId,
   recoveryOnly = false,
 }: {
+  childDraft?: import('./child-create').ChildDraft;
   readyReceipt?: { id: string; content: (href: string) => ReactNode };
   profile?: {
     title: string;
@@ -345,12 +347,12 @@ function CreateSubjectFormLive({
     boundConcept && profile.metadata?.ready && profile.metadata.types.length === 1
       ? profile.metadata.types[0]?.id
       : undefined;
-  const [type, setType] = useState(profile?.type ?? soleConcept ?? '');
-  const [directoryType, setDirectoryType] = useState<CreateType | null>(null);
+  const [type, setType] = useState(profile?.type ?? soleConcept ?? childDraft?.descriptor.id ?? '');
+  const [directoryType, setDirectoryType] = useState<CreateType | null>(childDraft?.descriptor ?? null);
   const [directoryPending, setDirectoryPending] = useState(false);
   const [directoryDescriptorState, setDirectoryDescriptorState] = useState<
     'idle' | 'reading' | 'current' | 'missing' | 'unavailable' | 'unadmitted'
-  >('idle');
+  >(childDraft ? 'current' : 'idle');
   const [directoryCheckError, setDirectoryCheckError] = useState<'missing' | 'unavailable' | 'unadmitted' | null>(null);
   const [directoryRefreshToken, setDirectoryRefreshToken] = useState(0);
   const [rows, setRows] = useState<TermDraft[]>([
@@ -362,7 +364,9 @@ function CreateSubjectFormLive({
   const form = useRef<HTMLFormElement>(null);
   rowsRef.current = rows;
   const typeRows = useRef(new Map<string, TermDraft[]>());
-  const [genericFactsByType, setGenericFactsByType] = useState<Record<string, GenericCreateFact[]>>({});
+  const [genericFactsByType, setGenericFactsByType] = useState<Record<string, GenericCreateFact[]>>(() =>
+    childDraft ? { [childDraft.descriptor.id]: [childDraft.fact] } : {},
+  );
   const [failure, setFailure] = useState<CreateFailure>();
   // Capture profile addresses at rejection, before row deletion or Type changes can shift native indices.
   const targets = useRef(new Map<string, CreationTarget>());
@@ -881,8 +885,8 @@ function CreateSubjectFormLive({
     dirty:
       profileDirty ||
       !!profile?.beforeTerms?.dirty ||
-      Object.values(genericFactsByType).some((facts) => facts.length > 0) ||
-      hasInitialDraft(type, profile?.type ?? soleConcept ?? '', rows),
+      Object.values(genericFactsByType).some((facts) => facts.some((fact) => fact !== childDraft?.fact)) ||
+      hasInitialDraft(type, profile?.type ?? soleConcept ?? childDraft?.descriptor.id ?? '', rows),
     pending: !created && request.current !== null,
     confirmed: !!created,
     isActive: () => lifetime.active() && !confirmed.current,

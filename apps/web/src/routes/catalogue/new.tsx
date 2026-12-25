@@ -1,3 +1,6 @@
+import { childIntent } from '../../features/catalogue/child-create';
+import { ChildCreate } from '../../features/catalogue/child-create-view';
+import type { CreateTransport } from '../../features/catalogue/create-subject';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { editorRequest } from '../../features/catalogue/editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -17,6 +20,7 @@ import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/catalogue/new')({
   validateSearch: (search: Record<string, unknown>) => ({
+    ...childIntent(search),
     relatedWorkHandoff:
       typeof search.relatedWorkHandoff === 'string' && /^[0-9a-f-]{36}$/i.test(search.relatedWorkHandoff)
         ? search.relatedWorkHandoff
@@ -30,7 +34,37 @@ export const Route = createFileRoute('/catalogue/new')({
 function NewSubjectPage() {
   const editorWork = useCatalogueLifetime('transport');
   const { state, csrfToken, subject } = useSession();
-  const { relatedWorkHandoff } = Route.useSearch();
+  const search = Route.useSearch();
+  const { relatedWorkHandoff } = search;
+  const intent = !relatedWorkHandoff && childIntent(search);
+  const transport: CreateTransport = {
+    typeDirectory: {
+      page: (input) => readCreateTypePage({ data: input }),
+      descriptor: (typeId) => readCreateTypeDescriptor({ data: typeId }),
+    },
+    eligibility: () => readCatalogueCreateEligibility(),
+    submit: (command) =>
+      createCatalogueSubject({
+        data: editorRequest(command, editorWork),
+        headers: { 'X-CSRF-Token': csrfToken ?? '' },
+      }),
+    read: (id) => readCreatedCatalogueSubject({ data: id }),
+  };
+  const identityIntake = { viewerKey: JSON.stringify([state, subject ?? '', csrfToken ?? '']), viewerState: state };
+  if (intent)
+    return (
+      <ChildCreate
+        key={JSON.stringify([intent, editorWork.generation])}
+        intent={intent}
+        reader={editorWork.reader}
+        live={editorWork.live}
+        locale={getLocale()}
+        session={state}
+        onNavigate={(href) => window.location.assign(href)}
+        transport={transport}
+        identityIntake={identityIntake}
+      />
+    );
   return (
     <RelatedWorkCreate
       locale={getLocale()}
@@ -39,20 +73,8 @@ function NewSubjectPage() {
       reader={editorWork.reader}
       readerLive={editorWork.live}
       {...(relatedWorkHandoff ? { token: relatedWorkHandoff } : {})}
-      identityIntake={{ viewerKey: JSON.stringify([state, subject ?? '', csrfToken ?? '']), viewerState: state }}
-      transport={{
-        typeDirectory: {
-          page: (input) => readCreateTypePage({ data: input }),
-          descriptor: (typeId) => readCreateTypeDescriptor({ data: typeId }),
-        },
-        eligibility: () => readCatalogueCreateEligibility(),
-        submit: (command) =>
-          createCatalogueSubject({
-            data: editorRequest(command, editorWork),
-            headers: { 'X-CSRF-Token': csrfToken ?? '' },
-          }),
-        read: (id) => readCreatedCatalogueSubject({ data: id }),
-      }}
+      identityIntake={identityIntake}
+      transport={transport}
     />
   );
 }
