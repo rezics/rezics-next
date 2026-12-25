@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { DocumentImageGallery } from '../../../threads/document-image-inspector';
+import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -213,7 +214,8 @@ export function SubjectArtwork({
   stage?: boolean;
 }) {
   const { incarnation } = useContext(ArtworkContext);
-  const identity = JSON.stringify([incarnation, subject, statement, title, propertyLabel, locale]);
+  const disclosure = useContext(ReadingDisclosureScope);
+  const identity = JSON.stringify([incarnation, subject, statement, title, propertyLabel, locale, disclosure]);
   return (
     <ArtworkFact
       key={identity}

@@ -1,3 +1,4 @@
+import type { LibraryLabel } from './labels-read';
 import type { QueryClient } from '@tanstack/react-query';
 import { sessionQueryKey } from '../session/browser-state';
 import { LABELS_CURSOR_MAX_LENGTH } from './labels-address';
@@ -26,7 +27,10 @@ export type LabelsWindowStage = {
   restoreHeadingFocus: boolean;
 };
 
+export type LabelUndoReceipt = { undo: LibraryLabel; undoKey: string };
+
 export type LabelsWindowVisit = {
+  receipt?: LabelUndoReceipt | undefined;
   visitId: string;
   owner: LabelsWindowOwner;
   /** Accepted coordinates in native order, with the current coordinate last. */
@@ -99,6 +103,7 @@ export function stageLabelsWindow(
     visitId: string;
     owner: LabelsWindowOwner;
     current: LabelsCursor;
+    receipt?: LabelUndoReceipt | undefined;
     target: LabelsCursor;
     direction: LabelsWindowDirection;
     restoreHeadingFocus: boolean;
@@ -118,6 +123,7 @@ export function stageLabelsWindow(
   if (input.direction === 'previous' && labelsWindowPrevious(visit, input.current) !== input.target) return false;
   client.setQueryData<LabelsWindowVisit>(LABELS_WINDOW_QUERY_KEY, {
     ...visit,
+    receipt: input.receipt,
     staged: {
       from: input.current,
       target: input.target,

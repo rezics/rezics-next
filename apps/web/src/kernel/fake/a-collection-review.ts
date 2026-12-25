@@ -28,11 +28,13 @@ import {
   reviewArchiveBookById,
   reviewArchiveSize,
   reviewBooks,
+  reviewCreators,
   reviewDate,
   reviewFacts,
   reviewId,
   reviewItemMap,
   reviewLiterary,
+  readingGroupMembers,
   reviewSubjectRead,
   reviewSummary,
   type ReviewItem,
@@ -50,6 +52,7 @@ export const collectionReviewIds = {
   empty: reviewId(704),
   sparse: reviewId(705),
   unavailable: reviewId(706),
+  readingGroup: reviewId(707),
 } as const;
 export const collectionReviewCursor = 'collection review /+== native frontier : second';
 export const collectionReviewLastCursor = 'collection review /+== sparse frontier : final';
@@ -149,6 +152,7 @@ function collectionRows(kind: ReviewCollection, locale: string) {
       .slice(0, kind < walks.length ? 8 : 2 + (kind % 6))
       .map((member, index) => ({ ...member, id: reviewId(4000 + kind * 10 + index) }));
   }
+  if (kind === 'readingGroup') return readingGroupMembers(locale);
   return kind === 'books' ? bookReviewMembers(locale) : kind === 'empty' ? [] : mediaReviewMembers(locale);
 }
 
@@ -177,23 +181,27 @@ function reviewCollection(kind: ReviewCollection, all: ReturnType<typeof collect
         ? { id: storyViewerId, handle: 'mira', displayName: 'Mira Okabe' }
         : { id: reviewId(700), handle: 'harbour-library', displayName: 'Harbour Library' }),
     title:
-      typeof kind === 'number'
-        ? (walks[kind] ?? archive[kind - walks.length]!)
-        : kind === 'books'
-          ? 'Stories for a slower afternoon'
-          : kind === 'empty'
-            ? 'The next coastal journey'
-            : 'Across the harbour: books, games and animation',
+      kind === 'readingGroup'
+        ? 'The last ferry on page and screen'
+        : typeof kind === 'number'
+          ? (walks[kind] ?? archive[kind - walks.length]!)
+          : kind === 'books'
+            ? 'Stories for a slower afternoon'
+            : kind === 'empty'
+              ? 'The next coastal journey'
+              : 'Across the harbour: books, games and animation',
     description:
-      typeof kind === 'number'
-        ? kind < walks.length
-          ? 'Stories that start at the water’s edge.'
-          : ''
-        : kind === 'books'
-          ? 'Eight stories about finding a place in the world, from a changing coastline to a garden beside the tracks.'
-          : kind === 'empty'
-            ? 'For the train from the old port to the salt marshes.'
-            : 'Walk the same imagined coastline through a novel, a game and an animated film.',
+      kind === 'readingGroup'
+        ? 'Read the novel before and after our screening. Bring a sketch of the harbour to the reading group.'
+        : typeof kind === 'number'
+          ? kind < walks.length
+            ? 'Stories that start at the water’s edge.'
+            : ''
+          : kind === 'books'
+            ? 'Eight stories about finding a place in the world, from a changing coastline to a garden beside the tracks.'
+            : kind === 'empty'
+              ? 'For the train from the old port to the salt marshes.'
+              : 'Walk the same imagined coastline through a novel, a game and an animated film.',
     visibility: 'public',
     revision: 1,
     memberCount: all.length,
@@ -626,6 +634,28 @@ const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) =
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      // The catalogue credits have no verified account. A generic account recording would redirect the visit.
+      const agent = new URL(request.url).searchParams.get('agent');
+      if (reviewCreators.some((creator) => creator.id === agent)) return { status: 200, accounts: [], next: null };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      const { resources } = (await request.json()) as { resources: { type: string; id: string }[] };
+      if (
+        resources.length === 1 &&
+        resources[0]?.type === 'library.collection' &&
+        resources[0].id === collectionReviewIds.readingGroup
+      )
+        return { status: 503, code: 'dependency_unavailable' };
+    },
+  },
   { method: 'GET', path: /^\/v1\/collections\/([^/]+)(\/members)?$/, story: collectionAnswer },
   { method: 'POST', path: '/v1/subjects:search', story: searchAnswer },
   { method: 'GET', path: '/v1/subjects:suggest', story: bookSuggestions },

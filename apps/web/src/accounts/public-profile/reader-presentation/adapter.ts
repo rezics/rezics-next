@@ -19,6 +19,7 @@ export type ProfileReading = {
   reader: Reader;
   /** Local disclosure state belongs to this response, independent of public row identity. */
   response: string;
+  visit?: string;
   retry?: () => void;
 };
 
@@ -49,6 +50,7 @@ export function useProfileReading(input: {
     reader,
     state,
     response: `${scope.generation}:${state === 'ready' ? 'applied' : 'conservative'}`,
+    visit: JSON.stringify([scope.mount, scope.revision, input.handle, input.locale, scope.route]),
     // Session dependency recovery remains session-owned. Preference retry never rereads the public page.
     ...(scope.canRetry() ? { retry: scope.retry } : {}),
   };

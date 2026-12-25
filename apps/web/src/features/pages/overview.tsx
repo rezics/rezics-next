@@ -1897,12 +1897,16 @@ export function SourcesSection({
     value.reader.spoilerLevel,
     synopsis?.statement?.id,
   ]);
-  if (href && !full && value.readingView)
+  if (href && !full && value.readingView) {
+    // A profile's own biography is not a catalogue statement. Identify the linked entry explicitly.
+    const subject = profile?.subject;
+    if (value.account && (!subject || subject.id !== value.subject)) return null;
     return (
       <Link href={href} className="ui-touch-target text-sm font-medium text-primary underline underline-offset-4">
-        {m.sources_open_detail({}, options)}
+        {subject ? m.profile_reading_sources({ name: subject.label }, options) : m.sources_open_detail({}, options)}
       </Link>
     );
+  }
   if (!credits && !full && !fields.length && !synopsis?.content && !footnotes) return null;
   return (
     <OverviewSection

@@ -23,8 +23,6 @@ import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon, PlusIcon, LoaderCircleIcon } from 'lucide-react';
-import { undoToast as UndoToast } from '@rezics/ui/undo-toast';
-import { toast } from '@rezics/ui/toaster';
 import type { manageLabel } from './labels-actions';
 import type { LabelInput, LabelsPage, LabelFeedback, LabelResult } from './labels-read';
 import { shelfHref } from './shelf-params';
@@ -36,7 +34,7 @@ import { LabelNameReader } from './label-name-reader';
 import { LabelDirectoryWorkspace } from './label-directory-workspace';
 import { normalizeLibraryLabelName, libraryLabelNameIssue, type LibraryLabelNameIssue } from './subject-label-name';
 import { LABELS_CURSOR_MAX_LENGTH } from './labels-address';
-import type { LabelsWindowDirection } from './labels-window-navigation';
+import type { LabelUndoReceipt, LabelsWindowDirection } from './labels-window-navigation';
 
 /** A catalogue label opens its complete personal shelf. */
 export function LabelShelfLink({
@@ -147,6 +145,17 @@ type Attempt = {
   send: LabelSender;
 };
 
+function deletionReceipt(page: LabelsPage): LabelUndoReceipt | undefined {
+  const undo = page.feedback?.undo;
+  return undo && { undo, undoKey: page.feedback?.undoKey ?? page.undoKey };
+}
+
+function withReceipt(page: LabelsPage, receipt?: LabelUndoReceipt): LabelsPage {
+  if (!receipt || page.feedback?.undo || !page.signedIn || !page.operations.includes('library_label.delete'))
+    return page;
+  return { ...page, feedback: { ok: true, ...page.feedback, ...receipt } };
+}
+
 export function LabelsPageView({
   page: initial,
   sendLabel = defaultLabelSender,
@@ -157,6 +166,8 @@ export function LabelsPageView({
   canPrevious = false,
   windowBusy = false,
   onWindowMove,
+  windowReceipt,
+  onReceiptChange,
   retryCurrent,
   headingRef,
   onOpenShelf,
@@ -170,13 +181,15 @@ export function LabelsPageView({
   cursor?: string;
   canPrevious?: boolean;
   windowBusy?: boolean;
-  onWindowMove?: (direction: LabelsWindowDirection, restoreHeadingFocus: boolean) => void;
+  onWindowMove?: (direction: LabelsWindowDirection, restoreHeadingFocus: boolean, receipt?: LabelUndoReceipt) => void;
+  windowReceipt?: LabelUndoReceipt | undefined;
+  onReceiptChange?: (receipt: LabelUndoReceipt | undefined) => void;
   retryCurrent?: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
   onOpenShelf?: (id: string, event: React.MouseEvent<HTMLAnchorElement>) => void;
   locale?: string;
 }) {
-  const [page, setPage] = useState(initial);
+  const [page, setPage] = useState(() => withReceipt(initial, windowReceipt));
   const [source, setSource] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -203,20 +216,23 @@ export function LabelsPageView({
   const locked = useRef<{ current: () => boolean; sending: boolean } | null>(null);
   const mounted = useRef(false);
   const attempts = useRef(new Map<string, Attempt>());
-  const ownedToast = useRef<{
-    id: string;
-    owner: string;
-    onClick: MouseEventHandler<HTMLButtonElement>;
-  } | null>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
   const pageRef = useRef<HTMLElement>(null);
   const restoreReceipt = useRef<HTMLParagraphElement>(null);
-  const restoreFocus = useRef<{ id: string; origin: Element | null } | null>(null);
+  const resultFocus = useRef<{ id?: string; origin: Element | null } | null>(null);
   useLayoutEffect(() => {
-    const pending = restoreFocus.current;
+    const pending = resultFocus.current;
     if (!pending || busy) return;
-    restoreFocus.current = null;
-    // The Undo button disappears on success. Leave a reader who moved elsewhere alone.
+    resultFocus.current = null;
+    // The confirming control unmounts. Leave a reader who moved elsewhere alone.
     if (document.activeElement !== pending.origin && document.activeElement !== document.body) return;
+    if (!pending.id) {
+      const failure = page.feedback?.operation === 'restore' && !page.feedback.ok;
+      const error = failure ? pageRef.current?.querySelector<HTMLElement>('#label-error') : null;
+      (undoButton.current ?? error)?.focus({ preventScroll: true });
+      error?.scrollIntoView?.({ block: 'center' });
+      return;
+    }
     const link = document.getElementById(`label-row-${pending.id}`);
     const target = link && pageRef.current?.contains(link) ? link : restoreReceipt.current;
     target?.focus();
@@ -229,27 +245,10 @@ export function LabelsPageView({
   const latestPage = useRef(page);
   const path = `/${locale}/library/labels`;
   const alive = () => mounted.current && isCurrent();
-  function retireToast() {
-    const owned = ownedToast.current;
-    ownedToast.current = null;
-    if (!owned) return;
-    // UndoToast uses a shared replaceable ID. A functional update scrubs only our installed entry.
-    toast.update(owned.id, (previous) =>
-      previous.data?.labelsOwner === owned.owner && previous.actionProps?.onClick === owned.onClick
-        ? {
-            title: '',
-            description: '',
-            actionProps: { disabled: true, children: null, onClick: undefined },
-            timeout: 1,
-          }
-        : {},
-    );
-  }
   useLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      retireToast();
     };
   }, []);
   useEffect(() => setHydrated(true), []);
@@ -265,7 +264,7 @@ export function LabelsPageView({
   }
   // Reconcile during render: a loader replacement must never expose an effect-delayed old page.
   if (source !== initial) {
-    const next = preserveAttempts(initial, page);
+    const next = preserveAttempts(withReceipt(initial, deletionReceipt(page) ?? windowReceipt), page);
     setSource(initial);
     setPage(next);
     // An open confirmation owns the revision it showed, even after a newer read.
@@ -345,7 +344,7 @@ export function LabelsPageView({
           keyboardIntent.current = null;
           void navigation.leave(() => {
             if (!alive() || busy || windowBusy || unresolvedCommand) return;
-            return onWindowMoveRef.current?.(direction, restoreHeadingFocus);
+            return onWindowMoveRef.current?.(direction, restoreHeadingFocus, deletionReceipt(latestPage.current));
           });
         }}
       >
@@ -410,7 +409,7 @@ export function LabelsPageView({
           send: sendLabel,
         };
     attempts.current.set(slot, attempt);
-    const origin = input.operation === 'restore' ? document.activeElement : null;
+    const origin = document.activeElement;
     const lock = { current: () => admitted(input), sending: true };
     locked.current = lock;
     setBusy(true);
@@ -474,6 +473,9 @@ export function LabelsPageView({
               ...feedback,
               ...(previousUndo ? { undo: previousUndo, undoKey: page.feedback?.undoKey ?? page.undoKey } : {}),
             };
+      if (feedback.undo || restored || undoUnavailable) {
+        onReceiptChange?.(feedback.undo ? { undo: feedback.undo, undoKey: feedback.undoKey! } : undefined);
+      }
       let current: LabelsPage | null;
       try {
         if (!admitted(input)) return;
@@ -496,12 +498,12 @@ export function LabelsPageView({
         !current.operations.includes('library_label.list') ||
         (current.state && current.state !== 'loaded')
       ) {
-        retireToast();
         setPage({ ...current, feedback: retained, undoKey: retained.undoKey ?? current.undoKey });
         setAction(null);
         return;
       }
-      if (result.ok && input.operation === 'restore' && input.id) restoreFocus.current = { id: input.id, origin };
+      if (feedback.undo || (input.operation === 'restore' && !result.ok)) resultFocus.current = { origin };
+      else if (restored) resultFocus.current = { id: previousUndo.id, origin };
       current = preserveAttempts(current, latestPage.current);
       setPage({ ...current, feedback: retained, undoKey: retained.undoKey ?? current.undoKey });
       if (input.operation === 'rename' || input.operation === 'delete') {
@@ -513,36 +515,9 @@ export function LabelsPageView({
               : selected,
         );
       }
-      if ((result.ok && input.operation === 'restore') || undoUnavailable) retireToast();
-      if (feedback.undo && admitted(input)) {
-        const undo = feedback.undo;
-        retireToast();
-        const owner = crypto.randomUUID();
-        const id = UndoToast(
-          m.library_label_deleted({ name: undo.name }),
-          () => {
-            if (!admitted({ operation: 'restore', idempotencyKey: feedback.undoKey! })) return;
-            void submit({
-              operation: 'restore',
-              id: undo.id,
-              revision: undo.revision,
-              idempotencyKey: feedback.undoKey!,
-            });
-          },
-          { undo: m.library_label_undo() },
-        );
-        toast.update(id, (previous) => {
-          const undo = previous.actionProps!.onClick!;
-          const onClick: MouseEventHandler<HTMLButtonElement> = (event) => undo(event);
-          ownedToast.current = { id, owner, onClick };
-          return {
-            data: { labelsOwner: owner },
-            actionProps: { ...previous.actionProps, onClick },
-          };
-        });
-      }
     } catch {
       if (!admitted(input)) return;
+      if (input.operation === 'restore') resultFocus.current = { origin };
       setPage((current) => ({
         ...current,
         feedback: {
@@ -610,7 +585,7 @@ export function LabelsPageView({
   const fieldError = (operation: string, id?: string) =>
     !!fieldIssue(operation, id) || (feedback && !feedback.ok && feedback.operation === operation && feedback.id === id);
   const error = (id: string, issue?: LibraryLabelNameIssue) => (
-    <p id={id} role="alert" className="break-words [overflow-wrap:anywhere] text-sm text-destructive">
+    <p id={id} tabIndex={-1} role="alert" className="break-words [overflow-wrap:anywhere] text-sm text-destructive">
       {issue
         ? labelNameError(issue)
         : feedback?.reason === 'conflict' &&
@@ -741,15 +716,24 @@ export function LabelsPageView({
         method="post"
         action={mutationPath}
         onSubmit={onSubmit}
-        className="flex flex-wrap items-center gap-3 rounded-md border p-3"
+        className="flex items-center gap-3 rounded-xl bg-muted px-3 py-2 focus-within:sticky focus-within:top-[var(--shell-header-height,0px)] focus-within:z-10 focus-within:shadow-sm"
         role="status"
       >
         {hidden('restore', page.feedback.undoKey ?? page.undoKey, page.feedback.undo.id, page.feedback.undo.revision)}
         <input type="hidden" name="name" value={page.feedback.undo.name} />
-        <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+        <span id="label-deletion" className="min-w-0 flex-1 text-sm wrap-anywhere">
           {m.library_label_deleted({ name: page.feedback.undo.name })}
         </span>
-        <Button type="submit" variant="outline" className={actionClass} disabled={busy}>
+        <Button
+          ref={undoButton}
+          aria-describedby={
+            feedback?.operation === 'restore' && !feedback.ok ? 'label-deletion label-error' : 'label-deletion'
+          }
+          type="submit"
+          variant="outline"
+          className={`${actionClass} scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)]`}
+          disabled={busy || windowBusy || (!!page.state && page.state !== 'loaded')}
+        >
           {m.library_label_undo()}
         </Button>
       </form>
@@ -1159,7 +1143,12 @@ export function LabelsPageView({
         >
           <DialogContent
             showCloseButton={false}
-            finalFocus={() => (alive() ? (actionTriggers.current.get(action.label.id) ?? pageRef.current) : false)}
+            finalFocus={() => {
+              if (!alive()) return false;
+              if (action.operation === 'delete' && latestPage.current.feedback?.undo?.id === action.label.id)
+                return undoButton.current;
+              return actionTriggers.current.get(action.label.id) ?? pageRef.current;
+            }}
             className="max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto"
           >
             <DialogTitle className="break-words [overflow-wrap:anywhere]">
