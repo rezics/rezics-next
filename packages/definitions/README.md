@@ -56,6 +56,20 @@ still use the structural IRI check. Every stored schema still visits every patte
 sources use the current checker with the existing per-validation deduplication. Reader initialization
 retains no release, caller data or published authority. Publication and injected hosts are unchanged.
 
+## Catalogue parts
+
+Release 1.0.35 adds two CreativeWork types, `schema:Chapter` and `schema:MusicComposition`. A Book or
+Edition asserts `rezics:chapter`. An Album or MusicRelease asserts `schema:track` to a composition or
+a MusicRecording. These ordered relationships carry the supplied `schema:position`. A separate
+`wdt:P642` Concept distinguishes repeated placements of the same target. A recording can name its
+composition with `schema:recordingOf`. Every association has a reverse reading. Reuse an existing
+identity only when the contributor can identify it. A recording or edition requires its own evidence.
+
+A Chapter can stand alone. Its optional `rezics:hostedChapter` values identify exact REZICS readings.
+The reader validates those addresses independently and resolves disclosure at use time.
+A Quotation can point to either new type via `schema:about`. The text's own references identify
+the edition and precise location when supplied.
+
 ## Subject reading and citations
 
 [Review summaries](../../docs/subject-pages.md#editorial-review-summaries) belong to the Content
@@ -226,7 +240,7 @@ any valid ratio remain supported by the schema. The compiled release version com
 is immutable once published. Historical bytes and digests remain loadable for existing pins. Book
 selects author/datePublished/wordCount; Movie selects director/datePublished/duration; Recipe selects
 cookTime/suitableForDiet; MusicAlbum selects datePublished/genre; MusicRelease selects datePublished/distribution format;
-MusicRecording selects duration/datePublished. These ordered factual hints, media dimensions,
+MusicRecording selects duration/datePublished. MusicComposition selects musicBy/datePublished and Chapter selects author/inLanguage. These ordered factual hints, media dimensions,
 source authority, membership, LibraryProfileSource and accepted profile pins retain their meaning. Hints convey
 no authority or fact values.
 
@@ -282,7 +296,7 @@ the [mapping report](../../docs/research/catalogue-schema-org-mapping.md).
 
 Bundled values are presentation correspondences for JSON-LD. They do not replace
 native type IRIs, bases or mappings; they do not assert ontology equivalence or
-guarantee Schema.org rich-result eligibility. In particular, book works and editions retain separate native identities even though both serialize as `Book`. Album work, MusicRelease, MusicMedium and MusicRecording are separate grains; a recording or release does not imply a medium or the reverse.
+guarantee Schema.org rich-result eligibility. In particular, book works and editions retain separate native identities even though both serialize as `Book`. An album, a release, a composition and a recording are distinct Subjects. A track placement alone establishes no physical medium.
 
 The relation groups are `order`, `derivation`, `world`, `membership`, and
 `association` for the Relations view; `credit` for staff and cast in Credits and
@@ -431,6 +445,8 @@ identify classification resources rather than works.
 | `schema:BookSeries`        | 丛书     | 叢書     | 叢書                 |
 | `wd:Q7725310`              | 系列     | 系列     | シリーズ             |
 | `wd:Q689445`               | 视觉小说 | 視覺小說 | ビジュアルノベル     |
+| `schema:Chapter`           | 章节     | 章節     | 章                   |
+| `schema:MusicComposition`  | 音乐作品 | 音樂作品 | 楽曲                 |
 | `schema:MusicAlbum`        | 音乐专辑 | 音樂專輯 | アルバム             |
 | `schema:MusicRelease`      | 音乐发行 | 音樂發行 | リリース             |
 | `schema:MusicRecording`    | 录音     | 錄音     | 録音                 |
@@ -577,6 +593,8 @@ mappings or property semantics.
 | `skos:ConceptScheme` / ConceptScheme               | `https://schema.org/DefinedTermSet`      |
 | `wd:Q2095` / Food                                  | `https://schema.org/Thing`               |
 | `schema:Recipe` / Recipe                           | `https://schema.org/Recipe`              |
+| `schema:Chapter` / Chapter                         | `https://schema.org/Chapter`             |
+| `schema:MusicComposition` / MusicComposition       | `https://schema.org/MusicComposition`    |
 | `schema:MusicAlbum` / MusicAlbum                   | `https://schema.org/MusicAlbum`          |
 | `schema:MusicRelease` / MusicRelease               | `https://schema.org/MusicRelease`        |
 | `schema:MusicRecording` / MusicRecording           | `https://schema.org/MusicRecording`      |

@@ -1,9 +1,9 @@
 import type { RelationDraft, RelationSlot } from '../../subject/relation-candidates';
 import { candidateContext } from '../../subject/candidates';
 
-/** Released work-to-work groups. Membership, credit, appearance and classification keep their owners. */
+/** Only ordered catalogue parts share the work creator among membership relations. */
 export const relatedWorkRelationGroups = ['derivation', 'world', 'association', 'order'] as const;
-export type RelatedWorkRelationGroup = (typeof relatedWorkRelationGroups)[number];
+export type RelatedWorkRelationGroup = (typeof relatedWorkRelationGroups)[number] | 'membership';
 
 export type CreatedRelatedWork = { id: string; type: string; label: string; bases: string[] };
 export type RelatedWorkHandoff = {
@@ -33,7 +33,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const typeId = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]{1,256}$/;
 const handoffLifetime = 30 * 60 * 1000;
 
-export function isRelatedWorkGroup(group: string): group is RelatedWorkRelationGroup {
+export function isRelatedWorkGroup(group: string, property?: string): group is RelatedWorkRelationGroup {
+  if (group === 'membership') return property === 'schema:track' || property === 'rezics:chapter';
   return (relatedWorkRelationGroups as readonly string[]).includes(group);
 }
 
@@ -163,7 +164,7 @@ function decode(token: string, value: unknown): RelatedWorkHandoff | undefined {
     item.propertyId.length > 256 ||
     typeof item.propertyLabel !== 'string' ||
     item.propertyLabel.length > 2048 ||
-    !isRelatedWorkGroup(String(item.group)) ||
+    !isRelatedWorkGroup(String(item.group), item.propertyId) ||
     !Array.isArray(item.targets) ||
     item.targets.length < 1 ||
     item.targets.length > 32 ||
@@ -208,7 +209,7 @@ export function createRelatedWorkHandoff(
     !input.reader ||
     input.context !== candidateContext ||
     !input.releaseDigest ||
-    !isRelatedWorkGroup(input.group) ||
+    !isRelatedWorkGroup(input.group, input.propertyId) ||
     !input.targets.length ||
     (input.slot !== undefined && input.slot.property !== input.propertyId) ||
     input.qualifierIdentities.length !== input.draft.qualifiers.length ||

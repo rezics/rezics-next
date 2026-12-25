@@ -22,6 +22,8 @@ const labels = {
   'schema:TVSeries': ['TV 动画', 'TV 動畫', 'TVアニメ'],
   'bf:Instance': ['版本', '版本', '版'],
   'schema:Book': ['书籍', '書籍', '書籍'],
+  'schema:Chapter': ['章节', '章節', '章'],
+  'schema:MusicComposition': ['音乐作品', '音樂作品', '楽曲'],
   'wd:Q95074': ['角色', '角色', 'キャラクター'],
   'skos:Concept': ['概念', '概念', '概念'],
   'skos:ConceptScheme': ['概念体系', '概念體系', '概念体系'],

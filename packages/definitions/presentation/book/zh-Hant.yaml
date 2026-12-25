@@ -1,7 +1,10 @@
 types:
+  schema:Chapter: '章節'
   schema:Book: 書籍
   bf:Instance: 版本
 properties:
+  rezics:chapter: '章節'
+  rezics:hostedChapter: '已發布的正文'
   schema:wordCount: '詞數'
   schema:exampleOfWork: 原作品
   schema:isbn: ISBN-13
@@ -9,6 +12,7 @@ properties:
   schema:numberOfPages: 頁數
   schema:translator: 譯者
 inverseProperties:
+  rezics:chapter: '收錄本章的書籍和版本'
   schema:exampleOfWork: '版本'
   schema:publisher: '出版作品'
   schema:translator: '翻譯作品'
@@ -140,9 +144,12 @@ libraryProfiles:
         lent: '已借出'
         disposed: '已處置'
 typeDescriptions:
+  schema:Chapter: '即使還沒有電子正文，讀者仍可討論和引用這一章。'
   schema:Book: '獨立於特定版本、翻譯及個人藏本的書籍作品。'
   bf:Instance: '可獨立識別的書籍出版版本，例如特定譯本；與個人持有的副本分開。'
 propertyDescriptions:
+  rezics:chapter: '書籍或某個版本目錄中的章節。'
+  rezics:hostedChapter: '指向 REZICS 閱讀器中該章確切發布版本的連結。'
   schema:wordCount: '書籍作品的精確單字數，以無單位整數記錄；不是字元數，也不是特定版本的頁數。'
   schema:exampleOfWork: '此版本或發行版所體現的創作作品；連結作品本身，而非個人副本。'
   schema:isbn: '此版本的 ISBN-13，以 978 或 979 起頭的 13 位數字記錄，連字號可省略，例如 9780140328721 或 978-0-14-032872-1。'

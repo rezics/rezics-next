@@ -119,7 +119,7 @@ test('Organization origin completes three producer windows, exact Retry and corr
     await import('@tanstack/react-router');
   const { OrganizationReader } = await import('../src/features/catalogue/organization-reader/view');
   const { ProducerHistoryEntry } = await import('../src/features/catalogue/producer-history/entry');
-  const { Route: ProducerRoute } = await import('../src/routes/subjects/$id_.$slug.producer');
+  const { Route: ProducerRoute } = await import('../src/routes/subjects/$id_.$slug_.producer');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { browserObservation } = await import('../src/session/observation');
   const { producerHistoryEntryVisit, producerHistoryVisitReturn } =

@@ -18,6 +18,24 @@ through the page-owned contract in `features/pages/semantic-render-port.ts` and 
 composition root; the page application owns the installed operation and its disclosure, continuation, receipt and
 work-budget semantics.
 
+## Works and their parts
+
+Apply the [work check](README.md#a-simple-check-for-every-work). A table of contents, track list or
+playlist lets a person open a Subject inside REZICS even if no file is available. Keep play and read
+actions separate from the title. Opening the title preserves the origin and the exact entry where
+known. Keep external access choices and sources out of the internal path. Check the actual destination
+before using an external-link indicator.
+
+Readers can contribute a missing chapter or track from the parent. Search existing Subjects first.
+A new identity needs a Type and a name in its own language. Choose a composition when the work is
+known and a recording when a particular performance is identified. Confirm the relationship to the
+parent separately. Preserve the supplied order and repeated placements. A book's table of contents
+can differ by edition. Never create a hosted manuscript or grant playback by adding a catalogue part.
+
+Open a chapter, composition or recording to discuss it, collect it and add a quotation with a source.
+A quotation from a printed edition can identify a page without a digital passage. An audio timestamp
+belongs to the identified recording. Later delivery and withdrawal preserve existing Subject links.
+
 ## Reading-first Overview
 
 Show what the subject is, why it matters and what the visitor can do. Use a single title, admitted
@@ -281,12 +299,14 @@ qualified credits and related work with human field labels from the current immu
 source provenance, distinct from editorial acceptance. Relation pages that return a following `next` token are the
 loaded page only; they never imply a complete tracklist or episode list.
 
-Type3 maps to MusicAlbum with no work/release/track split. The ordinary album contents reader consumes only admitted canonical containment streams; it does not publish tracks or recordings. MusicAlbum, MusicRelease and MusicRecording
+Type3 imports identify a MusicAlbum. Free-form track notes alone cannot identify a particular release or recording.
+An album can directly list known works and recordings through ordered `schema:track` statements.
+A release can supply a different sequence. Both use the shared catalogue editor for contributions. MusicAlbum, MusicRelease and MusicRecording
 support private physical and digital Copies on the selected identity. Listening progress and entry states remain unavailable. An album overview offers admitted inverse `schema:releaseOf` editions as destinations.
 Readers can check up to three editions on the current page without leaving the album. Each check reads only the
 chosen edition. Require the same viewer, Context, definition release and visible album statement before presenting
 format, date, catalogue number, label or region. A number beside a duplicate name distinguishes options on this
-page only. The edition opens separately with its Context and Realm, leaving the comparison in place.
+page only. The edition opens in the same tab with its Context and Realm and a return to the album.
 The edition page defaults to the admitted `schema:track` window; listing-occurrence Concepts distinguish repeated recording slots and
 medium identity stays unpublished. An ordinary Subject Recording destination
 is available when its distinct type and fields are admitted by that subject's pinned immutable definition release. Type6 maps pinned movie platforms to
@@ -713,8 +733,7 @@ Keep aliases and citation export in their reading disclosures. The selected syno
 The linked review post supplies its licence. The review preview and full list use the review itself for discovery.
 
 Contents shows published volumes and hosted Web catalogues for literary series. Manga uses volumes (collected
-books) and chapters (serialized installments, 話 in Japanese). A plain Book can browse its native parts and
-hosted Web publication. The shared cover and linked title open the exact volume. A separate Chapters
+books) and chapters (serialized installments, 話 in Japanese). A Book or Edition can list Chapter Subjects independently of its hosted Web publication. The shared cover and linked title open the exact volume. A separate Chapters
 button opens its table of contents in place. An admitted membership supplies the book identity, cover and position.
 Use the shared cover fallback if no image is available. Do not infer membership from a title or number.
 
@@ -765,7 +784,7 @@ Decision: the family overview keeps Works distinct from Person, Organization and
 
 Decision: A paged `SubjectList` uses its planned bounded row window on both Overview and selected views; continuation replaces that window on native `pages.read` at the selected stream node and cursor. A cursor the owner read refuses with 400 is missing.
 
-Destinations open in a new tab and carry the existing validated single-hop return address. Returning preserves the
+Literary destinations open in the same tab and carry the validated single-hop return address. Returning preserves the
 source window, locale, Realm Context, reader settings and focus. Explicit return links name the original native
 node and cursor. Moving focus cancels automatic restoration. Subject, source incarnation, release, Context, locale,
 reader or credential replacement retires the preceding reading, including A-to-B-to-A. Read retirement never clears
@@ -811,21 +830,21 @@ The ordinary Subject overview offers the [music release reader](../apps/web/src/
 for a native `schema:MusicRelease` identity or descendant, independently of album contents and Recording readers.
 `MusicReleaseOverview` uses the current Subject page's id, Context, Realm, locale, reader observation and native actions.
 It names this edition's admitted album relationship, catalogue number, format, label, date, duration and ordered
-recording associations. Recording targets retain Context, Realm, selected stream/cursor and row focus through the
+tracks. Composition and recording targets retain Context, Realm, selected stream/cursor and row focus through the
 existing Subject visit return. Track association evidence is behind one disclosure gate; withheld target summaries
 render no target labels, links or assertion identifiers. Region and medium-level disc or side identity stay unavailable
 because the current Definition does not publish the required medium grain. TBA, partial/absent dates and unsupported
 configuration stay distinct. Existing generic facts and correction remain available under current native advice.
 
 Decision: until the current Definition publishes `rezics:MusicMedium` with its release-membership relation, keep
-medium/disc membership explicitly unavailable and read only released ordered `schema:track` recordings.
+medium/disc membership explicitly unavailable and read ordered `schema:track` works and recordings from the active definition release.
 Music release admission requires the exact released `schema:MusicRelease` identity or a released descendant.
 `schema:MusicRecording` is published as its own Type; `rezics:MusicMedium` stays unpublished, and listing-occurrence
 Concepts on `schema:track` distinguish repeated recordings without inventing a medium. Generic release labels and
 provider codes do not admit them. Duration and distribution format reuse the existing `schema:duration` and `wdt:P437`
 slots. Track associations use Wikidata P642 targeting Concept as slotKey so the same recording can occupy two positions.
 The composed page reuses the file-page caller `viewer` (state and `statementPropose`) and carries native Access
-`actions` as a sibling; catalogue metadata includes MusicAlbum, MusicRelease and MusicRecording. Catalogue 1.0.4
+`actions` as a sibling; catalogue metadata includes MusicAlbum, MusicRelease, MusicComposition and MusicRecording. Catalogue 1.0.4
 publishes sourced release status and episode-kind vocabulary while 1.0.3 music bytes stay pinned.
 
 ### Music edition Cost
@@ -917,7 +936,7 @@ preparing. A failed continuation keeps only the previously admitted window for t
 the failed cursor is retried against that original reader. Hidden endpoint or qualifier summaries omit their values
 and links together. Coordinate strings remain unsupported evidence.
 
-Decision: related Subjects open in a same-locale new tab; closing it returns keyboard focus to the source relation link.
+Related Subjects open in the same tab and locale. Carry the admitted Context and a validated return to the source.
 
 Decision: carry the admitted Context through every music-context read and stream address; mark unsupported Realm or
 target/return destinations explicitly, and label any fresh Global visit as general.

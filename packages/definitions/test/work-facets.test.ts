@@ -118,6 +118,7 @@ const relatedRecordFacets: Record<string, string[]> = {
   'schema:MediaObject': ['schema:encodingFormat', 'wdt:P3575', 'wdt:P4092'],
   'schema:MusicRelease': [
     'schema:releaseOf',
+    'schema:byArtist',
     'schema:datePublished',
     'wdt:P437',
     'schema:recordLabel',
@@ -126,6 +127,7 @@ const relatedRecordFacets: Record<string, string[]> = {
   ],
   'schema:MusicRecording': [
     'schema:byArtist',
+    'schema:recordingOf',
     'schema:datePublished',
     'schema:duration',
     'schema:inLanguage',

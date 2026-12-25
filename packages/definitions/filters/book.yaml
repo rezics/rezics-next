@@ -26,6 +26,20 @@ editions:
     type:
       in:
         - bf:Instance
+chapters:
+  labels:
+    en: Chapters
+    zh-Hant: 章節
+    zh-Hans: 章节
+    ja: 章
+    ko: 장
+    de: Kapitel
+    fr: Chapitres
+    es: Capítulos
+  filter:
+    type:
+      in:
+        - schema:Chapter
 before-2000:
   labels:
     en: Books published before 2000

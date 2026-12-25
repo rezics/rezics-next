@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.34"
+    "version": "1.0.35"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -1736,6 +1736,90 @@
         "zh-Hant": "有明確名稱、可重複使用的評測方法或測試套件。每次執行和得分另行記錄。"
       }
     },
+    "schema:Chapter": {
+      "iri": "http://schema.org/Chapter",
+      "labels": {
+        "de": "Kapitel",
+        "en": "chapter",
+        "es": "capítulo",
+        "fr": "chapitre",
+        "ja": "章",
+        "ko": "장",
+        "zh-Hans": "章节",
+        "zh-Hant": "章節"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:CreativeWork",
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:aboutPost",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:editorialNote",
+        "rezics:expansionCounterpart",
+        "rezics:hostedChapter",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:storyArc",
+        "rezics:summaryOf",
+        "schema:abstract",
+        "schema:alternateName",
+        "schema:author",
+        "schema:character",
+        "schema:citation",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:genre",
+        "schema:image",
+        "schema:inLanguage",
+        "schema:keywords",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P155",
+        "wdt:P179",
+        "wdt:P361",
+        "wdt:P840"
+      ],
+      "facets": [
+        "schema:author",
+        "schema:contributor",
+        "schema:genre",
+        "schema:keywords",
+        "wdt:P179",
+        "schema:inLanguage",
+        "schema:character"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "schema:author",
+          "schema:inLanguage"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/Chapter",
+      "descriptions": {
+        "de": "Ein Kapitel, das sich auch ohne digitalen Text besprechen und zitieren lässt.",
+        "en": "A chapter that readers can discuss and cite even without a digital text.",
+        "es": "Un capítulo que se puede comentar y citar incluso sin texto digital.",
+        "fr": "Un chapitre que les lecteurs peuvent commenter et citer même sans texte numérique.",
+        "ja": "電子版の本文がなくても議論や引用ができる章です。",
+        "ko": "전자책 본문 없이도 토론하고 인용할 수 있는 장입니다.",
+        "zh-Hans": "读者可以讨论和引用的章节，即使还没有电子正文。",
+        "zh-Hant": "即使還沒有電子正文，讀者仍可討論和引用這一章。"
+      }
+    },
     "bf:Instance": {
       "iri": "http://id.loc.gov/ontologies/bibframe/Instance",
       "labels": {
@@ -1763,6 +1847,7 @@
         "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
+        "rezics:chapter",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
         "rezics:culturalImpact",
@@ -1883,6 +1968,7 @@
         "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
+        "rezics:chapter",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
         "rezics:culturalImpact",
@@ -3138,6 +3224,7 @@
         "rezics:background",
         "rezics:bangumiLegacyVersion",
         "rezics:bangumiRelatedTo",
+        "rezics:chapter",
         "rezics:collaborationWith",
         "rezics:crossMediaCounterpart",
         "rezics:culturalImpact",
@@ -4018,6 +4105,7 @@
         "rezics:storyArc",
         "rezics:summaryOf",
         "schema:abstract",
+        "schema:byArtist",
         "schema:citation",
         "schema:contributor",
         "schema:datePublished",
@@ -4027,6 +4115,7 @@
         "schema:keywords",
         "schema:name",
         "schema:sameAs",
+        "schema:track",
         "schema:url",
         "wdt:P155",
         "wdt:P179",
@@ -4035,6 +4124,7 @@
         "wdt:P973"
       ],
       "facets": [
+        "schema:byArtist",
         "schema:contributor",
         "wdt:P179",
         "schema:genre",
@@ -4063,6 +4153,88 @@
         "ko": "여러 곡을 묶은 음악 앨범 작품입니다. 특정 소장본이나 유통 판본과는 독립적입니다.",
         "zh-Hans": "汇集曲目的音乐专辑作品，独立于某一实体副本或发行版本。",
         "zh-Hant": "彙集曲目的音樂專輯作品，獨立於特定實體副本或發行版本。"
+      }
+    },
+    "schema:MusicComposition": {
+      "iri": "http://schema.org/MusicComposition",
+      "labels": {
+        "de": "Musikwerk",
+        "en": "composition",
+        "es": "composición musical",
+        "fr": "composition musicale",
+        "ja": "楽曲",
+        "ko": "음악 작품",
+        "zh-Hans": "音乐作品",
+        "zh-Hant": "音樂作品"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:CreativeWork",
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:aboutPost",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:editorialNote",
+        "rezics:expansionCounterpart",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:storyArc",
+        "rezics:summaryOf",
+        "schema:abstract",
+        "schema:alternateName",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:genre",
+        "schema:image",
+        "schema:inLanguage",
+        "schema:keywords",
+        "schema:musicBy",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P155",
+        "wdt:P179",
+        "wdt:P361"
+      ],
+      "facets": [
+        "schema:musicBy",
+        "schema:author",
+        "schema:contributor",
+        "schema:genre",
+        "schema:keywords",
+        "wdt:P179",
+        "schema:inLanguage"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "schema:musicBy",
+          "schema:datePublished"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/MusicComposition",
+      "descriptions": {
+        "de": "Ein musikalisches Werk mit möglichen Aufführungen und Aufnahmen.",
+        "en": "A musical work shared by its performances and recordings.",
+        "es": "Una obra musical que puede tener varias interpretaciones y grabaciones.",
+        "fr": "Une œuvre musicale commune à plusieurs interprétations et enregistrements.",
+        "ja": "複数の演奏や録音に共通する音楽作品です。",
+        "ko": "여러 연주와 녹음의 바탕이 되는 음악 작품입니다.",
+        "zh-Hans": "不同演奏或录音所呈现的同一首作品。",
+        "zh-Hant": "不同演奏或錄音所呈現的同一首作品。"
       }
     },
     "schema:MusicRecording": {
@@ -4119,6 +4291,7 @@
         "schema:keywords",
         "schema:musicBy",
         "schema:name",
+        "schema:recordingOf",
         "schema:sameAs",
         "schema:url",
         "wdt:P155",
@@ -4128,6 +4301,7 @@
       ],
       "facets": [
         "schema:byArtist",
+        "schema:recordingOf",
         "schema:datePublished",
         "schema:duration",
         "schema:inLanguage",
@@ -4200,6 +4374,7 @@
         "rezics:summaryOf",
         "schema:abstract",
         "schema:alternateName",
+        "schema:byArtist",
         "schema:catalogNumber",
         "schema:citation",
         "schema:contributor",
@@ -4224,6 +4399,7 @@
       ],
       "facets": [
         "schema:releaseOf",
+        "schema:byArtist",
         "schema:datePublished",
         "wdt:P437",
         "schema:recordLabel",
@@ -4243,14 +4419,14 @@
         "profileId": "catalogue.copies"
       },
       "descriptions": {
-        "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und geordneten Aufnahmen. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
-        "en": "A specific published edition of a music album, with its catalogue number, format, date and ordered recordings. Distinct from the album work, a personal copy, a playback file or a recording.",
-        "es": "Una edición publicada concreta de un álbum musical, con su número de catálogo, formato, fecha y grabaciones ordenadas. Distinta de la obra-álbum, un ejemplar personal, un archivo de reproducción o una grabación.",
-        "fr": "Une édition publiée précise d’un album musical, avec son numéro de catalogue, son format, sa date et ses enregistrements ordonnés. Distincte de l’œuvre-album, d’un exemplaire personnel, d’un fichier de lecture ou d’un enregistrement.",
-        "ja": "カタログ番号・フォーマット・日付と並んだ録音を持つ、音楽アルバムの特定の刊行版。アルバム作品、個人の所蔵物、再生ファイル、個別の録音とは別です。",
-        "ko": "카탈로그 번호, 형식, 날짜와 정렬된 녹음을 가진 음악 앨범의 특정 발행판입니다. 앨범 작품, 개인 소장본, 재생 파일, 개별 녹음과는 별개입니다.",
-        "zh-Hans": "带有目录号、载体、日期和有序录音的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
-        "zh-Hant": "帶有目錄號、載體、日期與有序錄音的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
+        "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und Titelliste. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
+        "en": "A specific published edition of a music album, with its catalogue number, format, date and track list. Distinct from the album work, a personal copy, a playback file or a recording.",
+        "es": "Una edición publicada concreta de un álbum musical, con su número de catálogo, formato, fecha y lista de pistas. Distinta de la obra-álbum, un ejemplar personal, un archivo de reproducción o una grabación.",
+        "fr": "Une édition publiée précise d’un album musical, avec son numéro de catalogue, son format, sa date et sa liste de pistes. Distincte de l’œuvre-album, d’un exemplaire personnel, d’un fichier de lecture ou d’un enregistrement.",
+        "ja": "カタログ番号・フォーマット・日付と収録曲一覧を持つ、音楽アルバムの特定の刊行版。アルバム作品、個人の所蔵物、再生ファイル、個別の録音とは別です。",
+        "ko": "카탈로그 번호, 형식, 날짜와 수록곡 목록을 가진 음악 앨범의 특정 발행판입니다. 앨범 작품, 개인 소장본, 재생 파일, 개별 녹음과는 별개입니다.",
+        "zh-Hans": "带有目录号、载体、日期和曲目表的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
+        "zh-Hant": "帶有目錄號、載體、日期與曲目表的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
       }
     },
     "schema:Quotation": {
@@ -8400,6 +8576,60 @@
         "zh-Hant": "選擇此版本所屬的基準測試。請另行填寫公開的版本號並註明出處。"
       }
     },
+    "rezics:chapter": {
+      "iri": "https://rezics.com/vocab/chapter",
+      "labels": {
+        "de": "Kapitel",
+        "en": "chapter",
+        "es": "capítulo",
+        "fr": "chapitre",
+        "ja": "章",
+        "ko": "장",
+        "zh-Hans": "章节",
+        "zh-Hant": "章節"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "schema:position",
+        "wdt:P642"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "position",
+        "inverse": "rezics:chapterOf",
+        "acyclic": true,
+        "slotKey": "wdt:P642",
+        "inverseLabels": {
+          "de": "Bücher und Ausgaben",
+          "en": "Books and editions",
+          "es": "Libros y ediciones",
+          "fr": "Livres et éditions",
+          "ja": "収録書籍と版",
+          "ko": "수록 도서 및 판본",
+          "zh-Hans": "收录本章的书籍和版本",
+          "zh-Hant": "收錄本章的書籍和版本"
+        }
+      },
+      "targets": [
+        "schema:Chapter"
+      ],
+      "descriptions": {
+        "de": "Ein Kapitel im Inhaltsverzeichnis dieses Buchs oder dieser Ausgabe.",
+        "en": "A chapter in the order of this book or edition.",
+        "es": "Un capítulo del índice de este libro o edición.",
+        "fr": "Un chapitre du sommaire de ce livre ou de cette édition.",
+        "ja": "この書籍または版の目次にある章です。",
+        "ko": "이 책이나 판본의 목차에 있는 장입니다.",
+        "zh-Hans": "书籍或某个版本目录中的章节。",
+        "zh-Hant": "書籍或某個版本目錄中的章節。"
+      }
+    },
     "schema:exampleOfWork": {
       "iri": "http://schema.org/exampleOfWork",
       "labels": {
@@ -8454,6 +8684,38 @@
         "ko": "이 판본이나 출시판이 구현한 작품입니다. 개인 소장본 대신 작품 자체를 연결합니다.",
         "zh-Hans": "此版本或发行版所体现的创作作品；链接作品本身，而非个人副本。",
         "zh-Hant": "此版本或發行版所體現的創作作品；連結作品本身，而非個人副本。"
+      }
+    },
+    "rezics:hostedChapter": {
+      "iri": "https://rezics.com/vocab/hostedChapter",
+      "labels": {
+        "de": "Veröffentlichter Text",
+        "en": "Published text",
+        "es": "Texto publicado",
+        "fr": "Texte publié",
+        "ja": "公開された本文",
+        "ko": "공개된 본문",
+        "zh-Hans": "已发布的正文",
+        "zh-Hant": "已發布的正文"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500
+      },
+      "descriptions": {
+        "de": "Der REZICS-Leselink zur genauen veröffentlichten Fassung des Kapitels.",
+        "en": "The REZICS reader link to the exact published chapter.",
+        "es": "El enlace del lector de REZICS a la versión publicada exacta del capítulo.",
+        "fr": "Lien de lecture REZICS vers la version publiée exacte du chapitre.",
+        "ja": "REZICS リーダーで該当する版の章を開くリンクです。",
+        "ko": "REZICS 리더에서 해당 장의 정확한 판본을 여는 링크입니다.",
+        "zh-Hans": "指向 REZICS 阅读器中该章确切发布版本的链接。",
+        "zh-Hant": "指向 REZICS 閱讀器中該章確切發布版本的連結。"
       }
     },
     "schema:isbn": {
@@ -17190,14 +17452,14 @@
           "wdt:P518"
         ],
         "inverseLabels": {
-          "de": "Aufnahmen dieses Interpreten",
-          "en": "Recordings by this artist",
-          "es": "Grabaciones de este intérprete",
-          "fr": "Enregistrements de cet interprète",
-          "ja": "このアーティストの録音",
-          "ko": "이 아티스트의 녹음",
-          "zh-Hans": "该艺人的录音",
-          "zh-Hant": "該藝人的錄音"
+          "de": "Musik dieses Interpreten",
+          "en": "Music by this artist",
+          "es": "Música de este artista",
+          "fr": "Musique de cet artiste",
+          "ja": "このアーティストの音楽",
+          "ko": "이 아티스트의 음악",
+          "zh-Hans": "该艺人的音乐",
+          "zh-Hant": "該藝人的音樂"
         }
       },
       "targets": [
@@ -17205,14 +17467,14 @@
         "schema:Person"
       ],
       "descriptions": {
-        "de": "Eine Person oder Organisation, die als Interpret dieser Aufnahme genannt wird, mit Namensnennung, Reihenfolge und genauer Rolle.",
-        "en": "A person or organization credited as the performing artist of this recording, with credited-as, order and detailed role.",
-        "es": "Una persona u organización acreditada como intérprete de esta grabación, con nombre acreditado, orden y rol detallado.",
-        "fr": "Une personne ou organisation créditée comme interprète de cet enregistrement, avec nom crédité, ordre et rôle détaillé.",
-        "ja": "この録音の演奏者として記される人物または組織。名義、並び、詳細な役割を伴います。",
-        "ko": "이 녹음의 연주자로 적힌 사람 또는 조직이며, 표기 이름, 순서, 세부 역할을 갖습니다.",
-        "zh-Hans": "作为此录音演奏者被记载的人物或组织，带有署名、顺序和具体职责。",
-        "zh-Hant": "作為此錄音演奏者被記載的人物或組織，帶有署名、順序與具體職責。"
+        "de": "Der genannte Interpret.",
+        "en": "The credited performing artist.",
+        "es": "El intérprete acreditado.",
+        "fr": "Artiste interprète crédité.",
+        "ja": "クレジットに記載された演奏者です。",
+        "ko": "이름이 표기된 연주자입니다.",
+        "zh-Hans": "署名的表演者。",
+        "zh-Hant": "署名的表演者。"
       }
     },
     "schema:catalogNumber": {
@@ -17304,14 +17566,14 @@
     "wdt:P642": {
       "iri": "http://www.wikidata.org/prop/direct/P642",
       "labels": {
-        "de": "von",
-        "en": "of",
-        "es": "de",
-        "fr": "de",
-        "ja": "対象",
-        "ko": "대상",
-        "zh-Hans": "所属部分",
-        "zh-Hant": "所屬部分"
+        "de": "Platzierung",
+        "en": "Placement",
+        "es": "Posición",
+        "fr": "Emplacement",
+        "ja": "収録位置",
+        "ko": "수록 위치",
+        "zh-Hans": "收录位置",
+        "zh-Hant": "收錄位置"
       },
       "mappings": [],
       "datatype": "wikibase-item",
@@ -17330,14 +17592,14 @@
         "skos:Concept"
       ],
       "descriptions": {
-        "de": "Das Listenvorkommen-Konzept, das zwei Zuordnungen zur selben Aufnahme in getrennten Slots hält. Es ist kein veröffentlichtes Tonträger- oder Seitenschema.",
-        "en": "The listing-occurrence Concept that keeps two associations to the same recording in separate slots. It is not a published disc or side medium.",
-        "es": "El concepto de ocurrencia de listado que mantiene en ranuras distintas dos asociaciones a la misma grabación. No es un soporte o cara publicado.",
-        "fr": "Le concept d’occurrence de liste qui sépare deux associations vers le même enregistrement. Ce n’est pas un support ou une face publiés.",
-        "ja": "同一録音への二つの関連を別スロットに保つリスト出現の概念。刊行されたディスクや面ではありません。",
-        "ko": "같은 녹음에 대한 두 연관을 다른 슬롯에 두는 목록 출현 개념입니다. 발행된 디스크나 면이 아닙니다.",
-        "zh-Hans": "把指向同一录音的两条关联分开放在不同槽位的列表出现概念。它不是已发布的碟面或面次。",
-        "zh-Hant": "把指向同一錄音的兩條關聯分開放在不同槽位的列表出現概念。它不是已發布的碟面或面次。"
+        "de": "Einzelne Platzierung bei mehrfacher Aufnahme desselben Werks.",
+        "en": "A distinct placement when the same work appears more than once.",
+        "es": "Una posición distinta para cada aparición de la misma obra.",
+        "fr": "Position distincte pour chaque occurrence de la même œuvre.",
+        "ja": "同じ作品が繰り返し収録される場合の個別の位置です。",
+        "ko": "같은 작품이 반복해서 수록될 때 각 위치를 구별합니다.",
+        "zh-Hans": "同一作品被多次收录时区分每次出现的位置。",
+        "zh-Hant": "同一作品被多次收錄時區分每次出現的位置。"
       }
     },
     "schema:text": {
@@ -17433,6 +17695,56 @@
         "ko": "이 판을 발행한 레코드 레이블로 적힌 조직입니다.",
         "zh-Hans": "作为发行此版的唱片公司被记载的组织。",
         "zh-Hant": "作為發行此版的唱片公司被記載的組織。"
+      }
+    },
+    "schema:recordingOf": {
+      "iri": "http://schema.org/recordingOf",
+      "labels": {
+        "de": "Aufgenommenes Werk",
+        "en": "Recording of",
+        "es": "Grabación de",
+        "fr": "Œuvre enregistrée",
+        "ja": "収録楽曲",
+        "ko": "녹음한 작품",
+        "zh-Hans": "录制的作品",
+        "zh-Hant": "錄製的作品"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "name",
+        "inverse": "schema:recordedAs",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Aufnahmen",
+          "en": "Recordings",
+          "es": "Grabaciones",
+          "fr": "Enregistrements",
+          "ja": "録音",
+          "ko": "녹음",
+          "zh-Hans": "录音版本",
+          "zh-Hant": "錄音版本"
+        }
+      },
+      "targets": [
+        "schema:MusicComposition"
+      ],
+      "descriptions": {
+        "de": "Das in dieser Aufnahme gespielte Musikwerk.",
+        "en": "The musical work performed in this recording.",
+        "es": "La obra musical interpretada en esta grabación.",
+        "fr": "Œuvre interprétée dans cet enregistrement.",
+        "ja": "この録音で演奏された楽曲です。",
+        "ko": "이 녹음에서 연주한 음악 작품입니다.",
+        "zh-Hans": "本录音所演绎的音乐作品。",
+        "zh-Hant": "本錄音所演繹的音樂作品。"
       }
     },
     "schema:releaseOf": {
@@ -17556,7 +17868,6 @@
       "qualifiers": [
         "schema:datePublished",
         "schema:position",
-        "schema:sameAs",
         "wdt:P1932",
         "wdt:P3831",
         "wdt:P642"
@@ -17572,28 +17883,29 @@
         "acyclic": true,
         "slotKey": "wdt:P642",
         "inverseLabels": {
-          "de": "Veröffentlichungen mit dieser Aufnahme",
-          "en": "Releases containing this recording",
-          "es": "Ediciones que incluyen esta grabación",
-          "fr": "Éditions contenant cet enregistrement",
-          "ja": "この録音を収録したリリース",
-          "ko": "이 녹음이 실린 음반",
-          "zh-Hans": "收录此录音的发行",
-          "zh-Hant": "收錄此錄音的發行"
+          "de": "Alben und Ausgaben",
+          "en": "Albums and releases",
+          "es": "Álbumes y ediciones",
+          "fr": "Albums et éditions",
+          "ja": "収録アルバムとリリース",
+          "ko": "수록 앨범과 발매본",
+          "zh-Hans": "收录的专辑和发行版",
+          "zh-Hant": "收錄的專輯和發行版"
         }
       },
       "targets": [
+        "schema:MusicComposition",
         "schema:MusicRecording"
       ],
       "descriptions": {
-        "de": "Eine identifizierte Aufnahme auf dieser Ausgabe. Position, Namensnennung, Rolle, Datum und Listenvorkommen trennen wiederholte Nutzungen derselben Aufnahme.",
-        "en": "An identified recording on this edition. Position, credited name, role, date and listing-occurrence distinguish repeated uses of the same recording.",
-        "es": "Una grabación identificada en esta edición. La posición, el nombre acreditado, el rol, la fecha y la ocurrencia de listado distinguen usos repetidos de la misma grabación.",
-        "fr": "Un enregistrement identifié sur cette édition. La position, le nom crédité, le rôle, la date et l’occurrence de liste distinguent les usages répétés du même enregistrement.",
-        "ja": "この版に載る識別済みの録音。位置、名義、役割、日付、リスト上の出現で、同一録音の繰り返しを区別します。",
-        "ko": "이 판에 실린 식별된 녹음입니다. 위치, 표기 이름, 역할, 날짜, 목록 출현으로 같은 녹음의 반복을 구분합니다.",
-        "zh-Hans": "此发行版上可识别的一条录音。位置、署名、职责、日期和列表出现用来区分同一录音的重复收录。",
-        "zh-Hant": "此發行版上可識別的一條錄音。位置、署名、職責、日期與列表出現用來區分同一錄音的重複收錄。"
+        "de": "Ein Musikwerk oder eine Aufnahme in der Titelliste eines Albums oder einer Ausgabe.",
+        "en": "A composition or recording in the track list of an album or release.",
+        "es": "Una composición o grabación en la lista de pistas de un álbum o edición.",
+        "fr": "Composition ou enregistrement figurant sur un album ou une édition.",
+        "ja": "アルバムまたはリリースに収録された楽曲や録音です。",
+        "ko": "앨범이나 발매본에 수록된 곡 또는 녹음입니다.",
+        "zh-Hans": "专辑或发行版中的音乐作品或录音。",
+        "zh-Hant": "專輯或發行版中的音樂作品或錄音。"
       }
     }
   },
@@ -17863,6 +18175,25 @@
         ]
       }
     },
+    "book/chapters": {
+      "labels": {
+        "de": "Kapitel",
+        "en": "Chapters",
+        "es": "Capítulos",
+        "fr": "Chapitres",
+        "ja": "章",
+        "ko": "장",
+        "zh-Hans": "章节",
+        "zh-Hant": "章節"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "schema:Chapter"
+          ]
+        }
+      }
+    },
     "book/editions": {
       "labels": {
         "de": "Alle Ausgaben",
@@ -17982,19 +18313,20 @@
     },
     "catalogue/music": {
       "labels": {
-        "de": "Alben, Aufnahmen und Musikveröffentlichungen",
-        "en": "Albums, recordings and music releases",
-        "es": "Álbumes, grabaciones y ediciones musicales",
-        "fr": "Albums, enregistrements et éditions musicales",
-        "ja": "アルバム・録音・音楽リリース",
-        "ko": "앨범, 녹음 및 음악 발매판",
-        "zh-Hans": "专辑、录音和音乐发行版",
-        "zh-Hant": "專輯、錄音與音樂發行版"
+        "de": "Alben, Kompositionen, Aufnahmen und Musikveröffentlichungen",
+        "en": "Albums, compositions, recordings and music releases",
+        "es": "Álbumes, composiciones, grabaciones y ediciones musicales",
+        "fr": "Albums, compositions, enregistrements et éditions musicales",
+        "ja": "アルバム・楽曲・録音・音楽リリース",
+        "ko": "앨범, 악곡, 녹음 및 음악 발매판",
+        "zh-Hans": "专辑、音乐作品、录音和音乐发行版",
+        "zh-Hant": "專輯、音樂作品、錄音與音樂發行版"
       },
       "filter": {
         "type": {
           "in": [
             "schema:MusicAlbum",
+            "schema:MusicComposition",
             "schema:MusicRecording",
             "schema:MusicRelease"
           ]

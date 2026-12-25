@@ -1,7 +1,10 @@
 types:
+  schema:Chapter: 'chapitre'
   schema:Book: 'livre'
   bf:Instance: 'édition'
 properties:
+  rezics:chapter: 'chapitre'
+  rezics:hostedChapter: 'Texte publié'
   schema:wordCount: 'nombre de mots'
   schema:exampleOfWork: édition ou traduction de
   schema:isbn: ISBN-13
@@ -9,10 +12,12 @@ properties:
   schema:numberOfPages: nombre de pages
   schema:translator: traducteur ou traductrice
 inverseProperties:
+  rezics:chapter: 'Livres et éditions'
   schema:exampleOfWork: 'Éditions'
   schema:publisher: 'Œuvres publiées'
   schema:translator: 'Œuvres traduites'
 typeDescriptions:
+  schema:Chapter: 'Un chapitre que les lecteurs peuvent commenter et citer même sans texte numérique.'
   schema:Book: 'Une œuvre livresque indépendante de toute édition, traduction ou copie particulière.'
   bf:Instance: 'Une édition publiée et identifiée d’un livre, comme une traduction donnée ; distincte d’un exemplaire personnel.'
 libraryProfiles:
@@ -177,6 +182,8 @@ libraryProfiles:
         lent: 'Prêté'
         disposed: 'Cédé'
 propertyDescriptions:
+  rezics:chapter: 'Un chapitre du sommaire de ce livre ou de cette édition.'
+  rezics:hostedChapter: 'Lien de lecture REZICS vers la version publiée exacte du chapitre.'
   schema:wordCount: 'Nombre exact de mots de l’œuvre, entier sans unité ; ni nombre de caractères ni pagination d’une édition.'
   schema:exampleOfWork: 'L’œuvre dont cette édition est une réalisation ; relier l’œuvre elle-même, pas un exemplaire personnel.'
   schema:isbn: 'L’ISBN-13 de l’édition commence par 978 ou 979 ; les traits d’union sont facultatifs, par exemple 9780140328721 ou 978-0-14-032872-1.'

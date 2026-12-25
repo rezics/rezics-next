@@ -150,6 +150,16 @@
       "zh-Hans": "有明确名称、可重复使用的评测方法或测试套件。每次运行和得分另行记录。",
       "zh-Hant": "有明確名稱、可重複使用的評測方法或測試套件。每次執行和得分另行記錄。"
     },
+    "schema:Chapter": {
+      "de": "Ein Kapitel, das sich auch ohne digitalen Text besprechen und zitieren lässt.",
+      "en": "A chapter that readers can discuss and cite even without a digital text.",
+      "es": "Un capítulo que se puede comentar y citar incluso sin texto digital.",
+      "fr": "Un chapitre que les lecteurs peuvent commenter et citer même sans texte numérique.",
+      "ja": "電子版の本文がなくても議論や引用ができる章です。",
+      "ko": "전자책 본문 없이도 토론하고 인용할 수 있는 장입니다.",
+      "zh-Hans": "读者可以讨论和引用的章节，即使还没有电子正文。",
+      "zh-Hant": "即使還沒有電子正文，讀者仍可討論和引用這一章。"
+    },
     "bf:Instance": {
       "de": "Eine identifizierte veröffentlichte Buchausgabe, etwa eine bestimmte Übersetzung; getrennt vom persönlichen Exemplar.",
       "en": "An identified published edition of a book work, such as a particular translation; separate from a personal copy.",
@@ -450,6 +460,16 @@
       "zh-Hans": "汇集曲目的音乐专辑作品，独立于某一实体副本或发行版本。",
       "zh-Hant": "彙集曲目的音樂專輯作品，獨立於特定實體副本或發行版本。"
     },
+    "schema:MusicComposition": {
+      "de": "Ein musikalisches Werk mit möglichen Aufführungen und Aufnahmen.",
+      "en": "A musical work shared by its performances and recordings.",
+      "es": "Una obra musical que puede tener varias interpretaciones y grabaciones.",
+      "fr": "Une œuvre musicale commune à plusieurs interprétations et enregistrements.",
+      "ja": "複数の演奏や録音に共通する音楽作品です。",
+      "ko": "여러 연주와 녹음의 바탕이 되는 음악 작품입니다.",
+      "zh-Hans": "不同演奏或录音所呈现的同一首作品。",
+      "zh-Hant": "不同演奏或錄音所呈現的同一首作品。"
+    },
     "schema:MusicRecording": {
       "de": "Eine identifizierte aufgenommene Darbietung eines Musikwerks, etwa ein Song-Take. Getrennt von Albumgruppierung, veröffentlichter Ausgabe, Wiedergabedatei und persönlichem Exemplar.",
       "en": "An identified recorded performance of a musical work, such as one song take. Distinct from the album grouping, a published edition, a playback file or a personal copy.",
@@ -461,14 +481,14 @@
       "zh-Hant": "可識別的音樂作品錄音，例如某一首歌的一次錄製。與專輯彙總、發行版本、播放檔和個人藏本分開。"
     },
     "schema:MusicRelease": {
-      "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und geordneten Aufnahmen. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
-      "en": "A specific published edition of a music album, with its catalogue number, format, date and ordered recordings. Distinct from the album work, a personal copy, a playback file or a recording.",
-      "es": "Una edición publicada concreta de un álbum musical, con su número de catálogo, formato, fecha y grabaciones ordenadas. Distinta de la obra-álbum, un ejemplar personal, un archivo de reproducción o una grabación.",
-      "fr": "Une édition publiée précise d’un album musical, avec son numéro de catalogue, son format, sa date et ses enregistrements ordonnés. Distincte de l’œuvre-album, d’un exemplaire personnel, d’un fichier de lecture ou d’un enregistrement.",
-      "ja": "カタログ番号・フォーマット・日付と並んだ録音を持つ、音楽アルバムの特定の刊行版。アルバム作品、個人の所蔵物、再生ファイル、個別の録音とは別です。",
-      "ko": "카탈로그 번호, 형식, 날짜와 정렬된 녹음을 가진 음악 앨범의 특정 발행판입니다. 앨범 작품, 개인 소장본, 재생 파일, 개별 녹음과는 별개입니다.",
-      "zh-Hans": "带有目录号、载体、日期和有序录音的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
-      "zh-Hant": "帶有目錄號、載體、日期與有序錄音的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
+      "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und Titelliste. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
+      "en": "A specific published edition of a music album, with its catalogue number, format, date and track list. Distinct from the album work, a personal copy, a playback file or a recording.",
+      "es": "Una edición publicada concreta de un álbum musical, con su número de catálogo, formato, fecha y lista de pistas. Distinta de la obra-álbum, un ejemplar personal, un archivo de reproducción o una grabación.",
+      "fr": "Une édition publiée précise d’un album musical, avec son numéro de catalogue, son format, sa date et sa liste de pistes. Distincte de l’œuvre-album, d’un exemplaire personnel, d’un fichier de lecture ou d’un enregistrement.",
+      "ja": "カタログ番号・フォーマット・日付と収録曲一覧を持つ、音楽アルバムの特定の刊行版。アルバム作品、個人の所蔵物、再生ファイル、個別の録音とは別です。",
+      "ko": "카탈로그 번호, 형식, 날짜와 수록곡 목록을 가진 음악 앨범의 특정 발행판입니다. 앨범 작품, 개인 소장본, 재생 파일, 개별 녹음과는 별개입니다.",
+      "zh-Hans": "带有目录号、载体、日期和曲目表的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
+      "zh-Hant": "帶有目錄號、載體、日期與曲目表的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
     },
     "schema:Quotation": {
       "de": "Ein verfasstes Zitat aus einem Werk, mit getrenntem Sprecher, genannter Urheberschaft und belegter Quelle.",

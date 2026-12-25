@@ -12,7 +12,7 @@ import { validatePageRealm } from '../../features/pages/view-cursor';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
-export const Route = createFileRoute('/subjects/$id_/$slug/graph')({
+export const Route = createFileRoute('/subjects/$id_/$slug_/graph')({
   staticData: { publicCache: false },
   validateSearch: (search: Record<string, unknown>) => {
     const property = search.property;

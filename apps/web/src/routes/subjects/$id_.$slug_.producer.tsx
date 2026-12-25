@@ -6,7 +6,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { producerHistoryVisitReturn } from '../../features/catalogue/producer-history/visit';
 
-export const Route = createFileRoute('/subjects/$id_/$slug/producer')({
+export const Route = createFileRoute('/subjects/$id_/$slug_/producer')({
   staticData: { publicCache: false },
   validateSearch: (search: Record<string, unknown>) => {
     if (Object.keys(search).some((key) => !['context', 'realm', 'via'].includes(key))) throw notFound();

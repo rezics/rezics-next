@@ -1,4 +1,5 @@
 types:
+  schema:MusicComposition: 'composición musical'
   schema:MusicAlbum: álbum
   schema:MusicRelease: edición musical
   schema:MusicRecording: grabación
@@ -6,12 +7,13 @@ types:
   schema:Quotation: cita
 
 properties:
+  schema:recordingOf: 'Grabación de'
   schema:releaseOf: edición de
   schema:catalogNumber: número de catálogo
   schema:recordLabel: sello discográfico
   schema:track: pista
   schema:byArtist: intérprete
-  wdt:P642: de
+  wdt:P642: 'Posición'
 
   schema:text: texto
   schema:spokenByCharacter: locutor
@@ -20,10 +22,11 @@ properties:
   schema:actor: voz
 
 inverseProperties:
+  schema:recordingOf: 'Grabaciones'
   schema:releaseOf: Ediciones del álbum
   schema:recordLabel: Ediciones de este sello
-  schema:track: Ediciones que incluyen esta grabación
-  schema:byArtist: Grabaciones de este intérprete
+  schema:track: 'Álbumes y ediciones'
+  schema:byArtist: 'Música de este artista'
 
   schema:spokenByCharacter: Citas habladas
   schema:about: Citas
@@ -31,19 +34,21 @@ inverseProperties:
   schema:actor: Citas interpretadas
 
 typeDescriptions:
+  schema:MusicComposition: 'Una obra musical que puede tener varias interpretaciones y grabaciones.'
   schema:MusicAlbum: 'Un álbum musical como obra que agrupa pistas, independiente de un ejemplar o edición distribuida concreta.'
-  schema:MusicRelease: 'Una edición publicada concreta de un álbum musical, con su número de catálogo, formato, fecha y grabaciones ordenadas. Distinta de la obra-álbum, un ejemplar personal, un archivo de reproducción o una grabación.'
+  schema:MusicRelease: 'Una edición publicada concreta de un álbum musical, con su número de catálogo, formato, fecha y lista de pistas. Distinta de la obra-álbum, un ejemplar personal, un archivo de reproducción o una grabación.'
   schema:MusicRecording: 'Una interpretación grabada e identificada de una obra musical, como una toma de una canción. Distinta de la agrupación del álbum, una edición publicada, un archivo de reproducción o un ejemplar personal.'
 
   schema:Quotation: 'Una cita escrita de una obra, con orador, creador acreditado y fuente citados por separado.'
 
 propertyDescriptions:
+  schema:recordingOf: 'La obra musical interpretada en esta grabación.'
   schema:releaseOf: 'La obra-álbum que esta edición publicada realiza; la edición no es un nombre nuevo para ese álbum.'
   schema:catalogNumber: 'El número de catálogo que el sello asignó a esta edición, guardado como texto de la fuente.'
   schema:recordLabel: 'La organización acreditada como sello discográfico que publicó esta edición.'
-  schema:track: 'Una grabación identificada en esta edición. La posición, el nombre acreditado, el rol, la fecha y la ocurrencia de listado distinguen usos repetidos de la misma grabación.'
-  schema:byArtist: 'Una persona u organización acreditada como intérprete de esta grabación, con nombre acreditado, orden y rol detallado.'
-  wdt:P642: 'El concepto de ocurrencia de listado que mantiene en ranuras distintas dos asociaciones a la misma grabación. No es un soporte o cara publicado.'
+  schema:track: 'Una composición o grabación en la lista de pistas de un álbum o edición.'
+  schema:byArtist: 'El intérprete acreditado.'
+  wdt:P642: 'Una posición distinta para cada aparición de la misma obra.'
 
   schema:text: 'El documento exacto de la cita. Use un valor de documento, no una etiqueta de relación ni otro campo de texto.'
   schema:spokenByCharacter: 'El personaje ficticio que pronuncia esta cita. No es el creador acreditado ni un actor de voz.'

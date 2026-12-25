@@ -1,7 +1,10 @@
 types:
+  schema:Chapter: 'chapter'
   schema:Book: book
   bf:Instance: edition
 properties:
+  rezics:chapter: 'chapter'
+  rezics:hostedChapter: 'Published text'
   schema:wordCount: 'word count'
   schema:exampleOfWork: edition of
   schema:isbn: ISBN-13
@@ -9,6 +12,7 @@ properties:
   schema:numberOfPages: number of pages
   schema:translator: translator
 inverseProperties:
+  rezics:chapter: 'Books and editions'
   schema:exampleOfWork: 'Editions'
   schema:publisher: 'Publisher of'
   schema:translator: 'Translator of'
@@ -157,9 +161,12 @@ libraryProfiles:
         lent: 'Lent'
         disposed: 'Disposed'
 typeDescriptions:
+  schema:Chapter: 'A chapter that readers can discuss and cite even without a digital text.'
   schema:Book: 'A book work independent of any particular edition, translation or physical copy.'
   bf:Instance: 'An identified published edition of a book work, such as a particular translation; separate from a personal copy.'
 propertyDescriptions:
+  rezics:chapter: 'A chapter in the order of this book or edition.'
+  rezics:hostedChapter: 'The REZICS reader link to the exact published chapter.'
   schema:wordCount: 'Exact number of words in the book work as a unitless integer; not character count or edition page count.'
   schema:exampleOfWork: 'The creative work embodied by this edition or release; link the work itself, not another personal copy.'
   schema:isbn: "The edition's ISBN-13, starting with 978 or 979; hyphens are optional, for example 9780140328721 or 978-0-14-032872-1."

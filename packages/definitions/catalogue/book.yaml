@@ -6,6 +6,7 @@ prefixes:
   rezics: https://rezics.com/vocab/
   linkml: https://w3id.org/linkml/
   schema: http://schema.org/
+  wdt: http://www.wikidata.org/prop/direct/
   wd: http://www.wikidata.org/entity/
   bf: http://id.loc.gov/ontologies/bibframe/
 default_range: string
@@ -14,6 +15,28 @@ imports:
   - core
   - classification
 classes:
+  Chapter:
+    is_a: CreativeWork
+    class_uri: schema:Chapter
+    description: An independently addressable chapter, with optional links to published readings.
+    slots:
+      - aboutPost
+      - abstract
+      - citation
+      - alternateName
+      - inLanguage
+      - author
+      - character
+      - narrativeLocation
+      - datePublished
+      - hostedChapter
+    annotations:
+      list_presentation:
+        imageAspect: portrait
+        keyFacts: [schema:author, schema:inLanguage]
+      facets: author contributor genre keywords partOfSeries inLanguage character
+      cover_ratio: 5:7
+      schema_org_type: https://schema.org/Chapter
   Work:
     is_a: CreativeWork
     class_uri: schema:Book
@@ -21,6 +44,7 @@ classes:
     exact_mappings:
       - wd:Q47461344
     slots:
+      - chapterEntry
       - aboutPost
       - background
       - history
@@ -88,6 +112,7 @@ classes:
     exact_mappings:
       - wd:Q3331189
     slots:
+      - chapterEntry
       - aboutPost
       - background
       - history
@@ -301,6 +326,25 @@ classes:
               statuses: [{ id: ordered }, { id: owned }, { id: lent }, { id: disposed }]
         importSources: []
 slots:
+  chapterEntry:
+    slot_uri: rezics:chapter
+    description: A chapter included in this work or edition, with order supplied by this table of contents.
+    range: Chapter
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position listingPart
+      relation_group: membership
+      inverse: rezics:chapterOf
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
+  hostedChapter:
+    slot_uri: rezics:hostedChapter
+    description: A canonical REZICS reader address for one publication, placement, revision and language.
+    multivalued: true
+    annotations:
+      datatype: string
   wordCount:
     slot_uri: schema:wordCount
     description: The exact number of words asserted for the book work, not characters or edition pages.

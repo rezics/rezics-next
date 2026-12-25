@@ -1,7 +1,10 @@
 types:
+  schema:Chapter: 'capítulo'
   schema:Book: 'libro'
   bf:Instance: 'edición'
 properties:
+  rezics:chapter: 'capítulo'
+  rezics:hostedChapter: 'Texto publicado'
   schema:wordCount: 'número de palabras'
   schema:exampleOfWork: versión, edición o traducción de
   schema:isbn: ISBN-13
@@ -9,10 +12,12 @@ properties:
   schema:numberOfPages: número de páginas
   schema:translator: traductor
 inverseProperties:
+  rezics:chapter: 'Libros y ediciones'
   schema:exampleOfWork: 'Ediciones'
   schema:publisher: 'Obras publicadas'
   schema:translator: 'Obras traducidas'
 typeDescriptions:
+  schema:Chapter: 'Un capítulo que se puede comentar y citar incluso sin texto digital.'
   schema:Book: 'Una obra bibliográfica independiente de una edición, traducción o ejemplar concreto.'
   bf:Instance: 'Una edición publicada e identificada de un libro, como una traducción concreta; distinta de un ejemplar personal.'
 libraryProfiles:
@@ -177,6 +182,8 @@ libraryProfiles:
         lent: 'Prestado'
         disposed: 'Desprendido'
 propertyDescriptions:
+  rezics:chapter: 'Un capítulo del índice de este libro o edición.'
+  rezics:hostedChapter: 'El enlace del lector de REZICS a la versión publicada exacta del capítulo.'
   schema:wordCount: 'Número exacto de palabras de la obra como entero sin unidad; no caracteres ni páginas de una edición.'
   schema:exampleOfWork: 'La obra que materializa esta edición o lanzamiento; enlaza la obra misma, no un ejemplar personal.'
   schema:isbn: 'El ISBN-13 de la edición empieza por 978 o 979; los guiones son opcionales, por ejemplo 9780140328721 o 978-0-14-032872-1.'

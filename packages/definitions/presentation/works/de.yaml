@@ -1,4 +1,5 @@
 types:
+  schema:MusicComposition: 'Musikwerk'
   schema:MusicAlbum: Album
   schema:MusicRelease: Musikveröffentlichung
   schema:MusicRecording: Aufnahme
@@ -6,12 +7,13 @@ types:
   schema:Quotation: Zitat
 
 properties:
+  schema:recordingOf: 'Aufgenommenes Werk'
   schema:releaseOf: Veröffentlichung von
   schema:catalogNumber: Katalognummer
   schema:recordLabel: Plattenlabel
   schema:track: Titel
   schema:byArtist: Interpret
-  wdt:P642: von
+  wdt:P642: 'Platzierung'
 
   schema:text: Text
   schema:spokenByCharacter: Sprecher
@@ -20,10 +22,11 @@ properties:
   schema:actor: Stimme
 
 inverseProperties:
+  schema:recordingOf: 'Aufnahmen'
   schema:releaseOf: Albumveröffentlichungen
   schema:recordLabel: Veröffentlichungen dieses Labels
-  schema:track: Veröffentlichungen mit dieser Aufnahme
-  schema:byArtist: Aufnahmen dieses Interpreten
+  schema:track: 'Alben und Ausgaben'
+  schema:byArtist: 'Musik dieses Interpreten'
 
   schema:spokenByCharacter: Gesprochene Zitate
   schema:about: Zitate
@@ -31,19 +34,21 @@ inverseProperties:
   schema:actor: Vertonte Zitate
 
 typeDescriptions:
+  schema:MusicComposition: 'Ein musikalisches Werk mit möglichen Aufführungen und Aufnahmen.'
   schema:MusicAlbum: 'Ein Musikalbum als Werk mit zusammengehörigen Titeln, unabhängig von einem bestimmten Exemplar oder einer vertriebenen Ausgabe.'
-  schema:MusicRelease: 'Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und geordneten Aufnahmen. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.'
+  schema:MusicRelease: 'Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und Titelliste. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.'
   schema:MusicRecording: 'Eine identifizierte aufgenommene Darbietung eines Musikwerks, etwa ein Song-Take. Getrennt von Albumgruppierung, veröffentlichter Ausgabe, Wiedergabedatei und persönlichem Exemplar.'
 
   schema:Quotation: 'Ein verfasstes Zitat aus einem Werk, mit getrenntem Sprecher, genannter Urheberschaft und belegter Quelle.'
 
 propertyDescriptions:
+  schema:recordingOf: 'Das in dieser Aufnahme gespielte Musikwerk.'
   schema:releaseOf: 'Das Musikalbum-Werk, das diese veröffentlichte Ausgabe realisiert; die Ausgabe ist kein neuer Name für das Album.'
   schema:catalogNumber: 'Die vom herausgebenden Label vergebene Katalognummer dieser Ausgabe, als Quelltext gespeichert.'
   schema:recordLabel: 'Die Organisation, die als Plattenlabel dieser Ausgabe genannt wird.'
-  schema:track: 'Eine identifizierte Aufnahme auf dieser Ausgabe. Position, Namensnennung, Rolle, Datum und Listenvorkommen trennen wiederholte Nutzungen derselben Aufnahme.'
-  schema:byArtist: 'Eine Person oder Organisation, die als Interpret dieser Aufnahme genannt wird, mit Namensnennung, Reihenfolge und genauer Rolle.'
-  wdt:P642: 'Das Listenvorkommen-Konzept, das zwei Zuordnungen zur selben Aufnahme in getrennten Slots hält. Es ist kein veröffentlichtes Tonträger- oder Seitenschema.'
+  schema:track: 'Ein Musikwerk oder eine Aufnahme in der Titelliste eines Albums oder einer Ausgabe.'
+  schema:byArtist: 'Der genannte Interpret.'
+  wdt:P642: 'Einzelne Platzierung bei mehrfacher Aufnahme desselben Werks.'
 
   schema:text: 'Das genaue verfasste Zitatdokument. Ein Dokumentwert, kein Beziehungslabel und kein anderes Textfeld.'
   schema:spokenByCharacter: 'Die fiktive Figur, die dieses Zitat spricht. Keine genannte Urheberschaft und keine Stimme.'
