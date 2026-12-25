@@ -123,7 +123,9 @@ test.each(['book', 'articles'] as const)(
         await reviews.mock.results.at(-1)?.value;
       });
       expect(getByRole(host, 'heading', { name: 'Diesen Stand prüfen' })).toBeTruthy();
-      expect(host.textContent).toContain(m.studio_release_first({}, options));
+      expect(host.textContent).toContain(
+        kind === 'book' ? m.studio_release_first({}, options) : m.studio_workspace_preview_saved({}, options),
+      );
       expect(host.textContent).toContain(title);
       expect(host.textContent).toContain('Supplied <notice> & Hinweis');
       const facts = await openResourceDetails(host, m.studio_revision_exact({}, options));
@@ -174,7 +176,9 @@ test.each(['book', 'articles'] as const)(
         { projectId: 'private-project', review: reviewed, idempotencyKey: expect.any(String) },
         expect.any(AbortSignal),
       );
-      expect(getByRole(host, 'status').textContent).toBe(m.studio_workspace_published({}, options));
+      expect(getByRole(host, 'status').textContent).toBe(
+        kind === 'book' ? m.studio_workspace_published({}, options) : m.studio_account_published({}, options),
+      );
       expect(queryByRole(host, 'region', { name: m.studio_release_review_label({}, options) })).toBeNull();
       if (kind === 'book')
         expect(getByRole(host, 'group', { name: m.studio_book_release_all({}, options) })).toBeTruthy();

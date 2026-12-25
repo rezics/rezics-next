@@ -38,7 +38,7 @@ export function ScrolledTitle({ canvas, title }: { canvas: RefObject<HTMLElement
   return (
     <button
       type="button"
-      className="absolute inset-x-0 top-full truncate border-b bg-background py-2 text-start font-semibold hover:underline"
+      className="studio-scrolled-title absolute inset-x-0 top-full truncate border-b bg-background py-2 text-start font-semibold hover:underline"
       onClick={() => canvas.current?.querySelector<HTMLTextAreaElement>('.studio-writing-title')?.focus()}
     >
       {title}

@@ -193,7 +193,7 @@ test('pending snapshots and uploads cannot save an older body, and saving leaves
   expect(appends[1]).toEqual(appends[0]);
   expect(appends[0]?.body.target).toEqual(exactTarget(chapter));
   expect(appends[0]?.body.expectedRevisionId).toBe(structure);
-  expect(visit.snapshot().phase).toBe('placed');
+  expect(visit.snapshot().placed).toEqual({ title: 'Chapter one', revisionId: id(12) });
   expect(creates).toBe(1);
   expect(unexpected).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { editionDocumentDigest } from '../src/content-editions/edition-model';
@@ -120,7 +121,7 @@ function readNativeOpening(request: Request, post: Awaited<ReturnType<typeof sav
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === `/v1/posts/${postId}`) return postResponse(post);
   if (pathname === `/v1/threads/${threadId}`)
-    return Response.json({ thread: { id: threadId, title: openingTitle, kind: 'discussion', firstPost: post } });
+    return Response.json({ thread: { id: threadId, title: openingTitle, boardId, placeId: PAGE_GLOBAL_CONTEXT, kind: 'discussion', firstPost: post } });
   if (pathname === `/v1/accounts/${accountId}/drafts/${postId}`) {
     expect(searchParams.get('threadId')).toBe(threadId);
     return postResponse(post);
@@ -256,6 +257,11 @@ test('account publication sends the exact reviewed Text revision through the nat
     signal,
   );
   if (!review.ok) throw new Error(review.error.message);
+  expect(port.articlePresentation(review.value)).toEqual({ destinationLabel: 'Global' });
+  expect(port.articlePresentation({
+    ...review.value,
+    articleSnapshot: { ...review.value.articleSnapshot!, boardId: 'different-board' },
+  })).toEqual({});
 
   expect(await port.publish({ projectId: accountId, review: review.value, idempotencyKey: key }, signal)).toMatchObject(
     {

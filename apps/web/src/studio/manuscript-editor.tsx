@@ -169,11 +169,11 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   const imageSource = state.copiedFrom ?? saved;
   const renderImage = useManuscriptImages(
     binding,
-    published || state.placementRevision ? null : imageSource,
+    published || state.placed ? null : imageSource,
     visit.isCurrent,
   );
   const placementDirty =
-    placementTitle !== undefined && !state.placementRevision && title !== (placement?.title ?? saved?.title);
+    placementTitle !== undefined && !state.placed && title !== (placement?.title ?? saved?.title);
   const imageUploads = useMemo(
     () => (selection.kind === 'create' ? {} : manuscriptUploader(visit, binding, selection.catalogueId)),
     [visit, binding, selection],
@@ -181,7 +181,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   const leave = () => {
     if (!visit.isCurrent()) return;
     visit.dispose();
-    onBack(stale || (placement ? Boolean(state.placementRevision) : state.acknowledged), saved?.revisionId);
+    onBack(stale || (placement ? Boolean(state.placed) : state.acknowledged), saved?.revisionId);
   };
   const afterDiscard = useRef<'leave' | 'reopen'>('leave');
   const discard = () => {
@@ -312,7 +312,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
     <section data-slot="manuscript-editor" className="studio-stack mx-auto w-full max-w-3xl" aria-labelledby={id}>
       <div className="studio-section-heading">
         {bookHref ? <h1 id={id} className="studio-manuscript-heading">{heading}</h1> : <h2 id={id}>{heading}</h2>}
-        {selection.kind === 'create' && state.acknowledged ? (
+        {done && placement && bookHref ? null : selection.kind === 'create' && state.acknowledged ? (
           <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
             {m.studio_books_reopen({}, options)}
           </a>
@@ -330,7 +330,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           </Button>
         )}
       </div>
-      {placement && (placement.title !== saved?.title || review || history) ? (
+      {!done && placement && (placement.title !== saved?.title || review || history) ? (
         <p className="studio-help">
           {m.studio_book_outline_heading({}, options)} · <strong>{placement.title}</strong>
         </p>
@@ -346,13 +346,14 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           <p role="status">
             {state.created ? m.studio_workspace_saved({}, options) : m.studio_workspace_organized({}, options)}
           </p>
+          {state.placed ? <h3 className="text-2xl leading-tight">{state.placed.title}</h3> : null}
           {state.created ? <h3>{state.created.item.title}</h3> : null}
-          {state.placementRevision ? (
+          {state.placed ? (
             <NativeDisclosure label={m.studio_book_outline_heading({}, options)}>
-              {m.studio_draft_point_head({ revisionId: state.placementRevision }, options)}
+              {m.studio_draft_point_head({ revisionId: state.placed.revisionId }, options)}
             </NativeDisclosure>
           ) : null}
-          {state.placementRevision ? <p className="studio-help">{copy.reopen}</p> : null}
+          {state.placed ? <p className="studio-help">{copy.reopen}</p> : null}
           {destination ? (
             <BookLinks owner={destination} locale={locale} bookHref={bookHref} created={Boolean(state.created)} />
           ) : null}

@@ -1,8 +1,10 @@
+import { manuscriptCopy } from './manuscript-editor-copy';
 import { ResourceDetails } from '../resource-details';
-import { useCallback, useId, useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { previewBookAtlas } from '../books/reader/atlas';
+import { threadLocation } from '../threads/thread-href';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -11,6 +13,15 @@ import type { StudioController, StudioState } from './controller';
 import { ExactVersionDetails, ExactVersionFacts } from './revisions';
 
 const control = 'ui-control text-start';
+
+function useDecisionFocus() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
+  return heading;
+}
 
 /** Optional labels supplied for this exact review. IDs remain the command operands. */
 export type ArticlePublicationPresentation = Readonly<{
@@ -121,10 +132,14 @@ export function ArticlePublicationReview(props: ReviewProps) {
 
 function ArticlePublicationReviewVisit({ controller, state, review, presentation }: ReviewProps) {
   const options = { locale: getLocale() };
+  const heading = useDecisionFocus();
   const confirmationId = useId();
   const [confirmed, setConfirmed] = useState(false);
   const isCurrent = useCallback(() => controller.snapshot().review === review, [controller, review]);
   const snapshot = review.articleSnapshot!;
+  const labels = snapshot.licence === 'LicenseRef-rezics-terms' && presentation?.licenceLabel === undefined
+    ? { ...presentation, licenceLabel: manuscriptCopy[options.locale].terms }
+    : presentation;
   const sending = state.operation === 'publish';
   const unresolved = controller.hasUnresolvedCommand();
   const blocked = Boolean(state.operation) || unresolved;
@@ -132,18 +147,13 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
   const unsaved = selected?.dirty || selected?.snapshotPending || selected?.invalid || selected?.uploading;
   const title = review.entries[0]!.title.trim() || m.own_drafts_no_title({}, options);
   return (
-    <section className="studio-release-review min-w-0" aria-label={m.studio_release_review_label({}, options)}>
+    <section className="studio-stack min-w-0 border-t pt-3" aria-label={m.studio_release_review_label({}, options)}>
       <header className="space-y-2 [overflow-wrap:anywhere]">
-        <h3>{m.studio_release_review_heading({}, options)}</h3>
-        <h4 className="text-xl font-semibold">
+        <h3 className="sr-only">{m.studio_release_review_heading({}, options)}</h3>
+        <h4 ref={heading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-2xl leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
           <bdi>{title}</bdi>
         </h4>
-        <p>
-          {review.expectedPublicationRevision
-            ? m.studio_release_advances({}, options)
-            : m.studio_release_first({}, options)}
-        </p>
-        <p className="studio-help">{m.studio_article_frozen_help({}, options)}</p>
+        <p className="studio-help">{m.studio_workspace_preview_saved({}, options)}</p>
       </header>
       <section
         className="studio-native-review studio-stack min-w-0"
@@ -151,7 +161,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
       >
         <ArticleOperands snapshot={snapshot} presentation={presentation} />
         <div className="min-w-0 space-y-3">
-          <h4>{m.studio_account_review_body({}, options)}</h4>
+          <h4 className="sr-only">{m.studio_account_review_body({}, options)}</h4>
           <ArticlePublicationBody review={review} isCurrent={isCurrent} />
         </div>
       </section>
@@ -162,12 +172,12 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
       ))}
       <section className="studio-stack min-w-0 border-t pt-4" aria-label={m.studio_article_decision({}, options)}>
         <h4>{m.studio_article_decision({}, options)}</h4>
-        <ArticleDestination snapshot={snapshot} presentation={presentation} />
+        <ArticleDestination snapshot={snapshot} presentation={labels} />
         <ResourceDetails label={m.studio_revision_exact({}, options)} className="studio-technical">
           <dl>
             <dt>{m.studio_article_destination_id({}, options)}</dt>
             <dd>{snapshot.boardId}</dd>
-            {presentation?.licenceLabel !== undefined ? (
+            {labels?.licenceLabel !== undefined ? (
               <>
                 <dt>{m.studio_article_licence_value({}, options)}</dt>
                 <dd>{snapshot.licence}</dd>
@@ -241,6 +251,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
 /** The acknowledged readback stays a result even when the existing editor owner later observes another revision. */
 export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
   const options = { locale: getLocale() };
+  const heading = useDecisionFocus();
   const published = state.published!;
   const acknowledged = published.readbackSelection!;
   const current = state.selected?.source;
@@ -251,9 +262,19 @@ export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
       className="studio-stack min-w-0 [overflow-wrap:anywhere]"
       aria-label={m.studio_article_acknowledged({}, options)}
     >
-      <h3>{m.studio_article_acknowledged({}, options)}</h3>
-      <p role="status">{m.studio_workspace_published({}, options)}</p>
-      <p className="font-medium">{acknowledged.revision.title.trim() || m.own_drafts_no_title({}, options)}</p>
+      <h3 className="sr-only">{m.studio_article_acknowledged({}, options)}</h3>
+      <h4 ref={heading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-2xl leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
+        {acknowledged.revision.title.trim() || m.own_drafts_no_title({}, options)}
+      </h4>
+      <p role="status">{m.studio_account_published({}, options)}</p>
+      {acknowledged.visibility === 'published' && acknowledged.native?.threadId ? (
+        <a
+          className={buttonVariants({ variant: 'outline', className: 'ui-control w-fit' })}
+          href={threadLocation(options.locale, { id: acknowledged.native.threadId }, undefined, acknowledged.revision.exact.postId)}
+        >
+          {m.board_feed_open_thread({}, options)}
+        </a>
+      ) : null}
       <ResourceDetails label={m.studio_revision_exact({}, options)} className="studio-technical">
         <p>{m.studio_release_receipt({ revision: published.revision }, options)}</p>
         <p>{m.studio_article_acknowledged_help({}, options)}</p>

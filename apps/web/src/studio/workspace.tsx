@@ -96,6 +96,7 @@ export type StudioWorkspaceProps = {
   /** An admitted interactive chapter in the active reading language. */
   narrataChoices?: NarrataChoiceBinding | undefined;
   presentation?: StudioPresentation;
+  articlePresentation?: Parameters<typeof StudioPublication>[0]['articlePresentation'];
   /** Route-owned preparation links belong beside the deliberate publication controls. */
   publicationTools?: ReactNode;
   deviceDraftViewer?: StudioDeviceDraftViewer;
@@ -160,6 +161,7 @@ function StudioWorkbenchVisit({
   bookStart,
   narrataChoices,
   presentation = {},
+  articlePresentation,
   publicationTools,
   deviceDraftViewer,
 }: WorkbenchProps) {
@@ -252,13 +254,14 @@ function StudioWorkbenchVisit({
   );
   const documentTitle = selected?.title.trim() || m.own_drafts_no_title({}, options);
   const discussion = input.nativeDrafts && input.profile.kind === 'articles' && !input.profile.seriesTitle;
+  const publishedDiscussion = discussion && selected?.source.visibility === 'published';
   const creatingDiscussion = discussion && canvas === 'create';
   const creatingNative = input.nativeDrafts && canvas === 'create';
   const localProgress =
     (canvas === 'document' && selected && state.operation === 'save') ||
     (creatingNative && state.operation === 'native-create');
   const bookDocument = input.profile.kind === 'book' && canvas === 'document' && selected;
-  const readOnlyBook = Boolean(bookDocument && !selected.source.permissions.edit);
+  const readOnlyDocument = Boolean((bookDocument || publishedDiscussion) && !selected?.source.permissions.edit);
   const publishingUnavailable = !input.canPublish || Boolean(input.publicationUnavailableReason);
   const showPublishingLimit = bookDocument && !chapterOnly && publishingUnavailable;
   const publishingLimit = input.publicationUnavailableReason ?? m.studio_release_unavailable({}, options);
@@ -736,17 +739,17 @@ function StudioWorkbenchVisit({
   }
   if (!port.isCurrent()) return <p role="status">{m.studio_workspace_ended({}, { locale: getLocale() })}</p>;
   return (
-    <section className="studio-workspace" aria-label={m.studio_workspace_region({ title: workTitle }, options)}>
+    <section className={discussion ? 'studio-workspace studio-discussion' : 'studio-workspace'} aria-label={m.studio_workspace_region({ title: workTitle }, options)}>
       <header
         className={
-          creatingDiscussion || manuscriptHref
+          discussion || manuscriptHref
             ? 'flex flex-wrap items-center justify-between gap-2'
             : bookDocument
               ? 'studio-header studio-book-header'
               : 'studio-header'
         }
       >
-        <div className={manuscriptHref ? 'hidden' : creatingDiscussion ? 'sr-only' : 'studio-work-heading'}>
+        <div className={manuscriptHref ? 'hidden' : discussion ? 'sr-only' : 'studio-work-heading'}>
           <p className={state.structure ? 'studio-eyebrow hidden md:block' : 'studio-eyebrow'}>
             {input.profile.kind === 'book'
               ? m.studio_workspace_book_profile({}, options)
@@ -761,6 +764,7 @@ function StudioWorkbenchVisit({
             <p className="studio-help">{input.profile.seriesTitle}</p>
           ) : null}
         </div>
+        {discussion ? <span className="font-semibold">{m.own_drafts_discussion({}, options)}</span> : null}
         <div className="studio-header-actions">
           {state.structure ? (
             <WorkspaceSectionButton label={m.studio_book_outline_heading({}, options)} current={workTitle} compact />
@@ -786,7 +790,7 @@ function StudioWorkbenchVisit({
               {m.studio_release_region({}, options)}
             </Button>
           ) : null}
-          {creatingDiscussion ? (
+          {creatingDiscussion && (selected || draftDocuments.length || state.documents.nextCursor) ? (
             <Button
               type="button"
               variant="ghost"
@@ -823,7 +827,9 @@ function StudioWorkbenchVisit({
         </p>
       ) : null}
       <div className="studio-status" aria-live="polite" aria-atomic="true">
-        {!localProgress && (state.busy || state.message) ? <p role="status">{state.busy || state.message}</p> : null}
+        {!localProgress && (state.busy || (state.result !== 'article-published' && state.message)) ? (
+          <p role="status">{state.busy || state.message}</p>
+        ) : null}
         {state.issue && !(selected?.conflicted && state.issue.kind === 'stale') ? (
           <div role="alert" className="studio-stack">
             <p>{workspaceFailureMessage(state.issue.kind, locale)}</p>
@@ -960,7 +966,7 @@ function StudioWorkbenchVisit({
               {input.profile.kind === 'book' && !manuscriptHref ? (
                 <p className="studio-help">{m.studio_workspace_book_drafts_help({}, options)}</p>
               ) : null}
-              {input.nativeDrafts ? (
+              {input.nativeDrafts && (draftDocuments.length > 0 || draftQuery) ? (
                 <div className="grid min-w-0 gap-2">
                   <label htmlFor={`${id}-draft-filter`}>{copy.draftFilter}</label>
                   <Input
@@ -1085,7 +1091,7 @@ function StudioWorkbenchVisit({
           {selected ? (
             <>
               <div className="studio-document-toolbar has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring">
-                {view === 'write' && !historyOpen && !readOnlyBook ? (
+                {view === 'write' && !historyOpen && !readOnlyDocument ? (
                   <ScrolledTitle key={postId} canvas={writingCanvas} title={selected.title} />
                 ) : null}
                 <div className="min-w-0 flex-1">
@@ -1096,7 +1102,7 @@ function StudioWorkbenchVisit({
                   >
                     {documentTitle}
                   </h2>
-                  {!selected.source.permissions.edit ? (
+                  {!selected.source.permissions.edit && !publishedDiscussion ? (
                     <p role="status">{m.studio_workspace_readonly({}, options)}</p>
                   ) : null}
                   <p className="studio-help" role="status">
@@ -1114,7 +1120,9 @@ function StudioWorkbenchVisit({
                                 ? m.studio_workspace_snapshot_pending({}, options)
                                 : selected.dirty
                                   ? m.studio_workspace_unsaved({}, options)
-                                  : m.studio_workspace_saved_at(
+                                  : publishedDiscussion
+                                    ? m.studio_workspace_published_document({}, options)
+                                    : m.studio_workspace_saved_at(
                                       { savedAt: fullDateTime(selected.source.revision.savedAt, locale) },
                                       options,
                                     )}
@@ -1137,7 +1145,7 @@ function StudioWorkbenchVisit({
                         }}
                       >
                         {view === 'preview'
-                          ? readOnlyBook
+                          ? readOnlyDocument
                             ? m.studio_workspace_preview_close({}, options)
                             : m.studio_workspace_write({}, options)
                           : m.studio_workspace_preview({}, options)}
@@ -1172,7 +1180,7 @@ function StudioWorkbenchVisit({
                       {conflictCopy.review}
                     </Button>
                   ) : null}
-                  {!readOnlyBook ? (
+                  {!readOnlyDocument ? (
                     <Button
                       className="ui-control"
                       type="button"
@@ -1215,7 +1223,7 @@ function StudioWorkbenchVisit({
                 aria-label={m.studio_workspace_write_region({}, options)}
                 className="studio-writing-canvas studio-stack"
               >
-                {readOnlyBook ? (
+                {readOnlyDocument ? (
                   <p ref={readOnlyTitle} tabIndex={-1} className="text-xl font-semibold">
                     {documentTitle}
                   </p>
@@ -1490,7 +1498,7 @@ function StudioWorkbenchVisit({
               ) : null}
               {!input.publicationUnavailableReason || publicationTools || hostedReleaseReader ? (
                 <WorkbenchRegion
-                  title={copy.publication}
+                  title={state.published?.readbackSelection ? m.studio_article_acknowledged({}, options) : copy.publication}
                   revealRef={revealPublication}
                   attention={
                     Boolean(state.review || state.published) ||
@@ -1498,11 +1506,12 @@ function StudioWorkbenchVisit({
                     state.operation === 'withdraw-review'
                   }
                 >
-                  <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
+                  {!discussion ? <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p> : null}
                   {!input.publicationUnavailableReason ? (
                     <StudioPublication
                       controller={controller}
                       state={state}
+                      {...(articlePresentation ? { articlePresentation } : {})}
                       bookOwner={chapterLanguageOwner}
                       manuscriptHref={manuscriptHref}
                       releaseLinks={releaseLinks}

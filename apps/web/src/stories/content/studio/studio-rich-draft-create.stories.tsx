@@ -169,6 +169,7 @@ async function compose(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = await canvas.findByRole('form', { name: m.studio_account_create() });
   const fields = within(form);
+  await userEvent.click(fields.getByText(m.studio_account_review_destination(), { exact: false }));
   await userEvent.type(fields.getByRole('textbox', { name: m.studio_account_board() }), id(7));
   await userEvent.type(fields.getByRole('textbox', { name: m.studio_account_title() }), title);
   const editor = await fields.findByRole('textbox', { name: m.studio_account_body() });
@@ -261,6 +262,7 @@ export const VisitReplacement: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Finish old response' }));
     await expect(editor).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
+    await userEvent.click(await canvas.findByText(m.studio_account_review_destination(), { exact: false }));
     const destination = canvas.getByRole('textbox', { name: m.studio_account_board() });
     await userEvent.click(destination);
     await expect(destination).toHaveValue('');
