@@ -62,7 +62,7 @@ export async function revealedNarrataMap(
       y: node.y,
       title: label?.payload.text ?? (ending ? fallback.ending : fallback.visited),
       status: ending ? 'ending' : 'visited',
-      href: label?.href,
+      href: node.unit_id ? (label?.href ?? null) : undefined,
       choices: node.node === currentNode ? choices : undefined,
     };
   });

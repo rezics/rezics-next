@@ -10,9 +10,8 @@ import {
 import * as v from 'valibot';
 import type { Locale } from '../paraglide/runtime';
 import { narrataArtifact, narrataDigest, type NarrataLanguage } from './book';
-import { narrataApiPrefix, narrataOpen, narrataProvider } from './contract';
+import { narrataApiPrefix, narrataGraphGrant, narrataOpen, narrataProvider } from './contract';
 
-const openSchema = v.object({ ...narrataOpen.entries, fullGraph: v.boolean() });
 const contentSchema = v.array(
   v.variant('status', [
     v.object({ status: v.literal('unavailable') }),
@@ -40,8 +39,9 @@ export function narrataReaderClient(
 ) {
   const base = narrataApiPrefix + catalogueId + '/' + release + '/';
   const identity = { 'x-rezics-reader': viewer.subject, 'x-csrf-token': viewer.csrfToken };
-  function request(path: string, body?: BodyInit, type?: string, artifact?: string) {
-    const query = new URLSearchParams({ locale, ...(artifact ? { artifact } : {}) });
+  type Scope = { artifact?: string; language?: NarrataLanguage };
+  function request(path: string, body?: BodyInit, type?: string, scope?: Scope) {
+    const query = new URLSearchParams({ locale, ...scope });
     return fetch(base + path + '?' + query, {
       method: body === undefined && path !== 'open' ? 'GET' : 'POST',
       ...(body === undefined ? {} : { body }),
@@ -51,22 +51,22 @@ export function narrataReaderClient(
       headers: { ...identity, ...(type ? { 'content-type': type } : {}) },
     });
   }
-  async function loadJson(path: string, body?: unknown, artifact?: string): Promise<unknown> {
+  async function loadJson(path: string, body?: unknown, scope?: Scope): Promise<unknown> {
     const response = await request(
       path,
       body === undefined ? undefined : JSON.stringify(body),
       'application/json',
-      artifact,
+      scope,
     );
     if (!response.ok) throw new Error('Narrata request failed');
     return response.json();
   }
-  async function loadBytes(path: string, body?: Uint8Array, artifact?: string) {
+  async function loadBytes(path: string, body?: Uint8Array, scope?: Scope) {
     const response = await request(
       path,
       body === undefined ? undefined : Uint8Array.from(body),
       'application/cbor',
-      artifact,
+      scope,
     );
     if (path === 'persist' && response.status === 413) throw new WriteRejected('quota');
     if (path === 'persist' && (response.status === 401 || response.status === 404))
@@ -75,12 +75,12 @@ export function narrataReaderClient(
     return new Uint8Array(await response.arrayBuffer());
   }
   return {
-    open: async () => v.parse(openSchema, await loadJson('open')),
-    graph: (artifact: string) => loadJson('graph', undefined, artifact),
-    graphObject: (artifact: string, object: string) =>
-      loadBytes('graph/' + v.parse(narrataDigest, object), undefined, artifact),
-    confirmedMap: (artifactId: string, cursor: string) =>
-      request('map', JSON.stringify({ artifactId, cursor }), 'application/json'),
+    open: async () => v.parse(narrataOpen, await loadJson('open')),
+    graph: (artifact: string, language: NarrataLanguage) => loadJson('graph', undefined, { artifact, language }),
+    graphObject: (artifact: string, object: string, language: NarrataLanguage) =>
+      loadBytes('graph/' + v.parse(narrataDigest, object), undefined, { artifact, language }),
+    confirmedMap: (artifactId: string, cursor: string, language: NarrataLanguage) =>
+      request('map', JSON.stringify({ artifactId, cursor }), 'application/json', { language }),
     async content(artifactId: string, language: NarrataLanguage, items: readonly ResolveItem[]) {
       const references = items.map((item) => {
         const content = item.content;
@@ -107,8 +107,17 @@ export function narrataReaderClient(
         item.provider === narrataProvider ? results.get(keyOf(item))! : { status: 'unavailable' as const },
       );
     },
+    async manifest(artifact: string) {
+      const id = v.parse(narrataArtifact, artifact).slice('artifact:'.length);
+      const response = await request('program/' + id, undefined, 'application/cbor', { artifact });
+      if (!response.ok) throw new Error('Narrata artifact unavailable');
+      return {
+        manifest: new Uint8Array(await response.arrayBuffer()),
+        fullGraph: response.headers.get(narrataGraphGrant) === '1',
+      };
+    },
     program(artifact: string, id: string) {
-      return loadBytes('program/' + v.parse(narrataDigest, id.slice(id.indexOf(':') + 1)), undefined, artifact);
+      return loadBytes('program/' + v.parse(narrataDigest, id.slice(id.indexOf(':') + 1)), undefined, { artifact });
     },
     load: (bytes: Uint8Array) => loadBytes('load', bytes),
     persist: (bytes: Uint8Array) => loadBytes('persist', bytes),
@@ -143,6 +152,7 @@ export async function openNarrataReader(api: NarrataReaderClient, initialLanguag
     },
     clearContent: () => native.clear(),
   });
+  const fullGraphArtifacts = new Set<string>();
   const session = createOnlineSession({
     library,
     execution: opened.execution,
@@ -150,10 +160,12 @@ export async function openNarrataReader(api: NarrataReaderClient, initialLanguag
     async loadArtifact(value) {
       const artifact = v.parse(narrataArtifact, value);
       const namesId = artifact === opened.artifactId ? opened.namesId : null;
-      const [manifest, names] = await Promise.all([
-        api.program(artifact, artifact),
+      const [{ manifest, fullGraph }, names] = await Promise.all([
+        api.manifest(artifact),
         namesId ? api.program(artifact, namesId) : undefined,
       ]);
+      if (fullGraph) fullGraphArtifacts.add(artifact);
+      else fullGraphArtifacts.delete(artifact);
       return {
         manifest,
         ...(names ? { names } : {}),
@@ -185,6 +197,7 @@ export async function openNarrataReader(api: NarrataReaderClient, initialLanguag
     });
     return {
       opened,
+      hasFullGraph: (artifact: string) => fullGraphArtifacts.has(artifact),
       controller,
       native,
       async close() {
