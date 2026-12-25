@@ -104,6 +104,7 @@ function windowFixture(
         if (revoked.length) removed.emit({ origins: revoked });
         return revoked.length > 0;
       },
+      contains: async ({ origins }: { origins: string[] }) => origins.every((origin) => grants.has(origin)),
       request: async () => false,
     },
     runtime: { getURL: () => 'about:blank' },
@@ -318,5 +319,17 @@ export const RetryRevocation: Story = {
     await context.userEvent.click(dialog.getByRole('button', { name: 'Revoke (2)' }));
     await dialog.findByRole('alert');
     await expect(dialog.getByRole('button', { name: 'Revoke (1)' })).toBeEnabled();
+  },
+};
+
+export const AndroidSiteReview: Story = {
+  name: 'Android · Review a local model request',
+  play: async ({ canvas, userEvent, canvasElement }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Agents' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Find models' }));
+    const review = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Review site access' }),
+    );
+    await expect(review.getByText('http://127.0.0.1')).toBeVisible();
   },
 };

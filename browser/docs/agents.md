@@ -53,6 +53,9 @@ Workspace requests optional site permission on a user action. It has no `activeT
 The [native permission integration](../patches/005-site-permissions.patch) subjects the two
 bundled clients to Chromium's ordinary gesture, prompt, restricted URL and blocked-site
 checks for page access. Existing site grants can suppress a repeat browser prompt.
+On Android, **Review site access** identifies the requested hosts before a new grant.
+Cancel to return without a request. Choose **Continue** to open the system prompt.
+If the system prompt lacks a host or shows an unexpected one, choose **Deny**.
 Preview and disclosure remain separate choices. Open **Site access** beside **Ask about your tabs**
 in either view. The count covers the current profile, including the local model host. A host
 permission covers every port and can persist after a task ends or the browser restarts.

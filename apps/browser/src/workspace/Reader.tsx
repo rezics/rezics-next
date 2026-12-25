@@ -11,6 +11,8 @@ import { errorText, type Workspace } from './library';
 import { Workflows } from './Workflows';
 import { ReviewSources } from './ReviewSources';
 import { saveSources } from './store';
+import { nativeMessaging } from '../native';
+import { Dialog } from './common';
 import { GrantedSites } from './GrantedSites';
 import { Answer } from './Answer';
 
@@ -155,10 +157,46 @@ export function Reader({
     }
   }
 
+  // Android can show a permission prompt without the host list during startup.
+  // The gesture that opens the native prompt must come from this exact review.
+  const [access, setAccess] = useState<{ origins: string[]; request: () => Promise<void>; cancel: () => void }>();
+  async function permission(origins: string[], signal: AbortSignal) {
+    if (nativeMessaging()) return chrome.permissions.request({ origins });
+    const allowed = await Promise.all(origins.map((origin) => chrome.permissions.contains({ origins: [origin] })));
+    signal.throwIfAborted();
+    const missing = origins.filter((_, i) => !allowed[i]);
+    if (!missing.length) return true;
+    return new Promise<boolean>((resolve, reject) => {
+      const close = () => {
+        signal.removeEventListener('abort', cancel);
+        setAccess(undefined);
+      };
+      const cancel = () => {
+        close();
+        if (pending.current?.signal === signal) pending.current.abort();
+        resolve(false);
+      };
+      signal.addEventListener('abort', cancel, { once: true });
+      setAccess({
+        origins: missing,
+        cancel,
+        request: async () => {
+          if (document.hidden || signal.aborted) return cancel();
+          try {
+            resolve(await chrome.permissions.request({ origins: missing }));
+          } catch (error) {
+            reject(error);
+          } finally {
+            close();
+          }
+        },
+      });
+    });
+  }
+
   function load() {
     void run('Looking for models…', async (signal) => {
-      if (!(await chrome.permissions.request({ origins: [localGrant] })))
-        throw new Error('Local model access declined.');
+      if (!(await permission([localGrant], signal))) throw new Error('Local model access declined.');
       const found = await models(signal);
       signal.throwIfAborted();
       list(found);
@@ -172,7 +210,7 @@ export function Reader({
     const inputs = current.map((t) => ({ tabId: t!.id!, url: t!.url! }));
     const origins = [...new Set(inputs.map((t) => permissionFor(new URL(t.url).origin)))];
     void run('Preparing sources…', async (signal) => {
-      if (!(await chrome.permissions.request({ origins }))) throw new Error('Site access declined.');
+      if (!(await permission(origins, signal))) throw new Error('Site access declined.');
       signal.throwIfAborted();
       const copies = await Promise.all(inputs.map((t) => capturePage(t.tabId, t.url)));
       signal.throwIfAborted();
@@ -507,6 +545,28 @@ export function Reader({
           </pre>
         )}
       </form>
+      {access && (
+        <Dialog title="Review site access" close={access.cancel} save={access.request} label="Continue">
+          <p>
+            {access.origins.includes(localGrant)
+              ? 'Find models on this device. This only requests the model list.'
+              : 'Read the selected pages for a local preview. Sending the text requires another choice.'}
+          </p>
+          <ul>
+            {access.origins.map((origin) => (
+              <li key={origin}>
+                <bdi dir="ltr" className="wrap-anywhere font-semibold">
+                  {new URL(origin).origin}
+                </bdi>
+              </li>
+            ))}
+          </ul>
+          <p>
+            Workspace access covers all ports on these hosts until revoked in Site access. If the browser prompt omits a
+            host or shows an unexpected one, choose Deny.
+          </p>
+        </Dialog>
+      )}
       <Workflows
         space={space}
         questions={questions}

@@ -40,6 +40,12 @@ async function exercise(ctx, android, restarted) {
   const button = name => reader.getByRole("button", { name, exact: true })
   const origins = () => workspace.evaluate(async () => (await chrome.permissions.getAll()).origins)
   assert.deepEqual(await origins(), [])
+  const confirmHost = async host => {
+    if (!android) return
+    const dialog = workspace.getByRole("dialog", { name: "Review site access" })
+    await dialog.getByText(host, { exact: true }).waitFor()
+    await dialog.getByRole("button", { name: "Continue", exact: true }).click()
+  }
   if (restarted) {
     await workspace.getByRole("button", { name: "Agents", exact: true }).click()
     return denyModel()
@@ -61,11 +67,20 @@ async function exercise(ctx, android, restarted) {
   const followUp = reader.getByRole("textbox", { name: "Follow-up question" })
   await workspace.getByRole("button", { name: "Agents", exact: true }).click()
   await reader.getByRole("combobox", { name: "Open page 1" }).selectOption({ label: url })
-  console.log("Allow 127.0.0.1 for the intercepted model request.")
+  if (android) {
+    await button("Find models").click()
+    const dialog = workspace.getByRole("dialog", { name: "Review site access" })
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await dialog.waitFor({ state: "hidden" })
+    assert.deepEqual(await origins(), [])
+  }
   await button("Find models").click()
+  await confirmHost("http://127.0.0.1")
+  console.log("Allow 127.0.0.1 for the intercepted model request.")
   await reader.getByRole("combobox", { name: "Model", exact: true }).waitFor({ timeout: 90000 })
-  console.log("Allow notes.example.invalid for the synthetic survey.")
   await review.click()
+  await confirmHost("https://notes.example.invalid")
+  console.log("Allow notes.example.invalid for the synthetic survey.")
   await send.waitFor({ timeout: 90000 })
   assert.equal(await reader.locator(".source-preview pre").innerText(), "Morning survey\n14 sparrows")
   await source.evaluate(() => {
@@ -127,8 +142,9 @@ async function exercise(ctx, android, restarted) {
   if (!android) await denyModel()
 
   async function denyModel() {
-    console.log("Deny the new request for 127.0.0.1.")
     await button("Find models").click()
+    await confirmHost("http://127.0.0.1")
+    console.log("Deny the new request for 127.0.0.1.")
     const denied = reader.getByText("Local model access declined.", { exact: true })
     await denied.or(reader.getByRole("combobox", { name: "Model", exact: true })).waitFor({ timeout: 90000 })
     assert.equal(await denied.isVisible(), true)
