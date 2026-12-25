@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { fromMarkdown } from '@rezics/document';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { ThreadReadingPost } from '../../../threads/thread-page-view';
-import { ThreadReading } from '../../../threads/thread-reading';
+import { ThreadReadingHeader, ThreadReadingPost } from '../../../threads/thread-page-view';
+import { ThreadReading, type ThreadReadingPage } from '../../../threads/thread-reading';
 import { ExactRevisionView } from '../../../threads/exact-revision-view';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { threadLocation } from '../../../threads/thread-href';
@@ -13,44 +13,58 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { openPostDetails } from '../post-details-interaction';
 import { sessionQuery } from '../../../session/query';
-import { preparedPostReading } from '../post-reading-fixtures';
+import { logHeading, sectionArticle } from '../post-section-article';
+import accounts from '../../../kernel/recorded/accounts.json';
+import recordedThread from '../../../kernel/recorded/thread.json';
+import type { ExactRevisionState } from '../../../threads/exact-revision';
+import type { PageAuthor } from '../../../identity/read';
 import { Button } from '@rezics/ui/shadcn/button';
 
-type State = 'ordinary' | 'overflow' | 'concealed' | 'no-headings';
-const duplicate = 'Shared observation / 共通の観測';
+type State = 'ordinary' | 'overflow' | 'concealed' | 'no-headings' | 'unavailable';
+const shortPost = 'The ferry left at six. By seven the only sign of it was a line of foam beyond the harbour wall.';
+const hiddenTitle = 'The sender’s name';
+
+function readingVisit(state: State) {
+  const content =
+    state === 'concealed'
+      ? '## >!' + hiddenTitle + '!<\n\nThe handwriting was familiar. I held the envelope up to the light.'
+      : state === 'no-headings'
+        ? shortPost
+        : state === 'overflow'
+          ? Array.from(
+              { length: 105 },
+              (_, day) => '## Watch ' + (day + 1) + ' · ' + (day % 2 ? '夕暮れ' : 'الفجر') + '\n\n' + shortPost,
+            ).join('\n\n')
+          : sectionArticle;
+  const thread = recordedThread.thread as ThreadReadingPage['thread'];
+  if (thread.firstPost.availability !== 'available') throw new Error('The opening post must be readable');
+  const post = { ...thread.firstPost, body: fromMarkdown(content, 'blocks') };
+  const authors = Object.fromEntries((accounts.accounts as PageAuthor[]).map((author) => [author.id, author]));
+  const page: ThreadReadingPage = {
+    thread: { ...thread, firstPost: post },
+    posts: { posts: [post], next: null, reactionsAsOf: null },
+    authors,
+    conversationActivity: { state: 'current', count: { kind: 'exact', value: 0 }, lastActivityAt: null },
+    mentions: {},
+    subjects: [],
+    provenanceSubjects: [],
+    verification: { sitekey: '', scriptUrl: '' },
+    now: '2026-10-27T12:00:00.000Z',
+  };
+  const revision: ExactRevisionState = {
+    state: 'ready',
+    revision: post,
+    thread: { id: thread.id, title: thread.title, differentHead: false },
+    authors,
+    mentions: {},
+    documentMedia: { kind: 'ready', images: new Map() },
+    now: page.now,
+  };
+  return { post, page, revision };
+}
 
 function PreparedSections({ state }: { state: State }) {
-  const [supplied] = useState(() => {
-    const supplied = preparedPostReading(2);
-    const content =
-      state === 'concealed'
-        ? '# >!Concealed title!<\n\nThe title stays outside Sections until deliberately revealed.'
-        : state === 'no-headings'
-          ? 'A short post stays ordinary reading without a decorative Sections panel.'
-          : [
-              '# Field notes / 観測記録',
-              'Read the introduction, choose a section and return to this live position.',
-              ...Array.from({ length: state === 'overflow' ? 103 : 32 }, (_, index) =>
-                [
-                  `${index % 4 === 3 ? '###' : '##'} ${index === 1 || index === 5 ? duplicate : `Observation ${index + 1} / 記録`}`,
-                  '星を読む。文書の言語を保つ。 The complete paragraph remains selectable. '.repeat(4),
-                ].join('\n\n'),
-              ),
-              '## Visible words >!Concealed heading text!<',
-              'Before a spoiler. >!The travellers return to the observatory.!< After the spoiler.',
-              '## العربية / 星を読む',
-              'Mixed directions keep the native heading and a plain text outline label.',
-              '```ts\nconst keep = "A long code block has no outline headings";\n  console.log(keep);\n```',
-              'The full ending remains available.',
-            ].join('\n\n');
-    const post = { ...supplied.post, body: fromMarkdown(content, 'blocks') };
-    return {
-      ...supplied,
-      post,
-      page: { ...supplied.page, posts: { ...supplied.page.posts, posts: [post] } },
-      revision: supplied.revision.state === 'ready' ? { ...supplied.revision, revision: post } : supplied.revision,
-    };
-  });
+  const [supplied] = useState(() => readingVisit(state));
   const [exact, setExact] = useState(false);
   const [current, setCurrent] = useState(true);
   const locale = getLocale();
@@ -73,13 +87,6 @@ function PreparedSections({ state }: { state: State }) {
         }
       }}
     >
-      <p role="note" className="mb-4 text-sm text-muted-foreground">
-        Prepared published document on recorded DTOs. This connected story demonstrates the reading visit; native
-        disclosure is verified separately.
-      </p>
-      <Button type="button" className="mb-4" variant="outline" size="sm" onClick={() => setCurrent((value) => !value)}>
-        {current ? 'Replace viewer disclosure' : 'Read as the next viewer'}
-      </Button>
       {exact ? (
         <ExactRevisionView identity={identity} page={supplied.revision} />
       ) : (
@@ -90,10 +97,15 @@ function PreparedSections({ state }: { state: State }) {
           session="signed-out"
           personal={undefined}
           returnTo={returnHref}
-          renderHeader={() => <h1 className="mb-6 text-2xl font-semibold">Choose a section and return</h1>}
+          renderHeader={(title) => <ThreadReadingHeader title={title} page={supplied.page} />}
           onMutation={async () => {}}
           onPageRefresh={async () => supplied.page}
         />
+      )}
+      {state === 'unavailable' && (
+        <Button type="button" className="mt-6" variant="outline" onClick={() => setCurrent(!current)}>
+          {current ? 'End this reading session' : 'Start a new reading session'}
+        </Button>
       )}
     </main>
   );
@@ -130,11 +142,11 @@ type Story = StoryObj<typeof meta>;
 async function visit({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   const page = within(canvasElement.ownerDocument.body);
-  await canvas.findByRole('heading', { name: 'Choose a section and return' });
+  await canvas.findByRole('heading', { name: recordedThread.thread.title });
   const body = canvasElement.querySelector<HTMLElement>('[data-slot="post-reading-body"]')!;
   const originalHash = canvasElement.ownerDocument.defaultView!.location.hash;
-  const targets = Array.from(body.querySelectorAll<HTMLHeadingElement>('h2')).filter(
-    (node) => node.textContent === duplicate,
+  const targets = Array.from(body.querySelectorAll<HTMLHeadingElement>('h3')).filter(
+    (node) => node.textContent === logHeading,
   );
   const ids = targets.map((node) => node.id);
   for (const index of [0, 1]) {
@@ -142,10 +154,11 @@ async function visit({ canvasElement }: { canvasElement: HTMLElement }) {
     launcher.focus();
     await userEvent.keyboard('{Enter}');
     const navigation = await page.findByRole('navigation', { name: m.post_sections_title() });
-    await expect(navigation).not.toHaveTextContent('Concealed heading text');
+    await expect(navigation).not.toHaveTextContent('Who sent');
     const entries = within(navigation).getAllByRole('button', {
-      name: m.post_sections_entry({ level: 2, label: duplicate }),
+      name: (name) => name.includes(logHeading),
     });
+    await expect(entries[index]).toHaveAccessibleName(index === 0 ? /Harbour/ : /An address in the sky/);
     entries[index]!.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(targets[index]).toHaveFocus());
@@ -168,39 +181,50 @@ async function visit({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(canvas.queryByRole('button', { name: m.post_sections_return() })).toBeNull();
   await userEvent.click(canvas.getByRole('button', { name: m.post_sections_title() }));
   const outline = await page.findByRole('navigation', { name: m.post_sections_title() });
-  await userEvent.click(
-    within(outline).getAllByRole('button', { name: m.post_sections_entry({ level: 2, label: duplicate }) })[1]!,
-  );
+  await userEvent.click(within(outline).getAllByRole('button', { name: (name) => name.includes(logHeading) })[1]!);
   await canvas.findByRole('button', { name: m.post_sections_return() });
   await userEvent.click(canvas.getByRole('button', { name: m.post_sections_return() }));
   const returnLink = canvas.getByRole('link', { name: m.exact_revision_back() });
   await expect(returnLink).toHaveAttribute('href', expect.stringContaining('#post-'));
   await userEvent.click(returnLink);
-  await canvas.findByRole('heading', { name: 'Choose a section and return' });
+  await canvas.findByRole('heading', { name: recordedThread.thread.title });
 }
 
 export const OutlineJourney: Story = {
-  tags: ['interaction'],
+  name: 'Browse a long post by section',
+};
+
+export const CurrentAndRecorded: Story = {
+  tags: ['!dev', 'interaction'],
   play: visit,
 };
 
 async function unavailableVisit({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   const page = within(canvasElement.ownerDocument.body);
+  const endSession = await canvas.findByRole('button', { name: 'End this reading session' });
   await userEvent.click(await canvas.findByRole('button', { name: m.post_sections_title() }));
   const outline = await page.findByRole('navigation', { name: m.post_sections_title() });
-  const missing = canvasElement.querySelector('h2')!;
-  missing.remove(); // A live target disappears after the menu opens.
-  await userEvent.click(within(outline).getAllByRole('button')[1]!);
+  const missing = canvasElement.querySelector<HTMLElement>('[data-slot="post-reading-body"] h2')!;
+  missing.hidden = true; // The selected target becomes unavailable while the sheet is open.
+  await userEvent.click(
+    within(outline).getByRole('button', { name: m.post_sections_entry({ level: 2, label: 'Harbour' }) }),
+  );
   await canvas.findByText(m.post_sections_unavailable());
+  missing.hidden = false;
   await expect(canvasElement.querySelector('[data-slot="post-reading-body"]')).toHaveFocus();
   await userEvent.click(canvas.getByRole('button', { name: m.post_sections_title() }));
-  canvas.getByRole('button', { name: 'Replace viewer disclosure', hidden: true }).click();
+  endSession.click();
   await waitFor(() => expect(page.queryByRole('navigation', { name: m.post_sections_title() })).toBeNull());
-  await userEvent.click(canvas.getByRole('button', { name: 'Read as the next viewer' }));
+  await userEvent.click(canvas.getByRole('button', { name: 'Start a new reading session' }));
+  (await canvas.findByRole('button', { name: m.post_sections_title() })).focus();
   await expect(canvas.queryByRole('button', { name: m.post_sections_return() })).toBeNull();
 }
-export const Unavailable: Story = { play: unavailableVisit };
+export const Unavailable: Story = {
+  args: { state: 'unavailable' },
+  tags: ['!dev', 'interaction'],
+  play: unavailableVisit,
+};
 
 export const VisibleOverflow: Story = {
   tags: ['interaction'],
@@ -226,14 +250,14 @@ export const ConcealedHeading: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.post_sections_title() }));
     await expect(
       await within(canvasElement.ownerDocument.body).findByRole('navigation', { name: m.post_sections_title() }),
-    ).toHaveTextContent('Concealed title');
+    ).toHaveTextContent(hiddenTitle);
   },
 };
 export const ShortPost: Story = {
   args: { state: 'no-headings' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('A short post stays ordinary reading without a decorative Sections panel.');
+    await canvas.findByText(shortPost);
     await expect(canvas.queryByRole('button', { name: m.post_sections_title() })).toBeNull();
   },
 };

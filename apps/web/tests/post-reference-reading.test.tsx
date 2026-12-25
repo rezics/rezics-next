@@ -283,6 +283,7 @@ test('published reader inspects one occurrence, returns without changing its fra
     }
     expect(mounted.window.location.hash).toBe(originalHash);
     expect((mounted.document.activeElement as HTMLElement | null)?.getAttribute('id')).toBe(secondOccurrenceId);
+    const returnButton = button(mounted.container, m.post_references_return_previous());
 
     await act(async () => button(mounted.container, m.post_references_title()).click());
     const list = mounted.document.querySelector<HTMLElement>(`nav[aria-label="${m.post_references_title()}"]`)!;
@@ -307,7 +308,7 @@ test('published reader inspects one occurrence, returns without changing its fra
     });
     await act(async () => resolveReplacedWrite());
     expect(mounted.container.querySelector('textarea')).toBeNull();
-    expect(mounted.container.textContent).not.toContain(m.post_references_return_previous());
+    expect(mounted.container.contains(returnButton)).toBe(false);
     expect(mounted.document.body.textContent).not.toContain(m.post_references_copy_success());
   } finally {
     await mounted.restore();

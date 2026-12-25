@@ -11360,6 +11360,7 @@
   "post_sections_entry": "제목 수준 {level}: {label}",
   "post_sections_overflow": "표시 가능한 섹션 {count}개가 더 있습니다. 게시물 전체를 계속 읽어 주세요.",
   "post_sections_return": "이전 읽기 위치로 돌아가기",
+  "post_sections_return_short": "돌아가기",
   "post_sections_title": "섹션",
   "post_sections_unavailable": "이 섹션은 더 이상 사용할 수 없습니다. 현재 게시물을 계속 읽으세요.",
   "presentation_editor_active_version_details": "활성 버전 세부 정보",
