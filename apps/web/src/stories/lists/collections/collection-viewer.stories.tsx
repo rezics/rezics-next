@@ -152,6 +152,7 @@ function RetiredReader() {
 }
 
 export const ReaderReplacement: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <RetiredReader />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

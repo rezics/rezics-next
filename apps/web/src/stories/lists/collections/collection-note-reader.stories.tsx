@@ -7,6 +7,9 @@ import { CollectionNoteReader } from '../../../library/collection-note-reader';
 import { CollectionReadMembers } from '../../../library/collection-reading';
 import { subjectOf, type CollectionMember } from '../../../library/reads';
 import { m } from '../../../paraglide/messages.js';
+import { readingGroupMembers } from '../../../kernel/fixtures/collection-showcase';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { copyCollectionMemberReference } from '../../../library/collection-member-details';
 import { Button } from '@rezics/ui/shadcn/button';
 
 const meta = {
@@ -19,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'UNRUN supplied-data outcomes for the three actual read-only presentations. Notes retain exact text and independent occurrence state. Withdrawal examples supply absent or retired rows; they do not claim native authorization or current-admission verification. Review the same stories at phone390 and desktop1280 with locale globals.',
+          'Compare notes on the same book before and after a screening. Each occurrence retains its own text and expansion state.',
       },
     },
   },
@@ -49,7 +52,7 @@ const members: CollectionMember[] = [
 
 function ReadPresentation({
   presentation,
-  items = members,
+  items = readingGroupMembers(getLocale()),
 }: {
   presentation: Presentation;
   items?: CollectionMember[];
@@ -59,7 +62,7 @@ function ReadPresentation({
       {presentation === 'occurrence' ? (
         <CollectionMemberList members={items} editing={false} firstPage />
       ) : (
-        <CollectionReadMembers members={items} layout={presentation} onCopy={() => undefined} />
+        <CollectionReadMembers members={items} layout={presentation} onCopy={copyCollectionMemberReference} />
       )}
     </div>
   );
@@ -122,18 +125,57 @@ async function readNotes(canvasElement: HTMLElement) {
   }
 }
 
+// The editor preview expands a note in place. List and grid expose full notes inside occurrence details.
+async function inspectNotes(canvasElement: HTMLElement) {
+  const openers = canvasElement.querySelectorAll<HTMLButtonElement>('[data-collection-detail-opener]');
+  await expect(openers).toHaveLength(members.length);
+  for (const [index, member] of members.entries()) {
+    const opener = openers[index]!;
+    await userEvent.click(opener);
+    const detail = await waitFor(() => {
+      const panel = canvasElement.querySelector<HTMLElement>('[data-slot="member-reading-detail"]');
+      expect(panel).toBeVisible();
+      return panel!;
+    });
+    const note = detail.querySelector<HTMLElement>('[data-slot="collection-member-note"]');
+    if (member.subject && member.note?.trim()) {
+      await expect(note?.textContent).toBe(member.note);
+      await expect(note!.scrollWidth).toBeLessThanOrEqual(note!.clientWidth + 1);
+    } else {
+      await expect(note).toBeNull();
+    }
+    await expect(canvasElement.textContent).not.toContain('Concealed note');
+    await userEvent.click(within(detail).getByRole('button', { name: m.collection_reading_close() }));
+    await expect(opener).toHaveFocus();
+  }
+}
+
 export const OccurrenceList: Story = {
   render: () => <ReadPresentation presentation="occurrence" />,
+};
+
+export const OccurrenceListExactNotes: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ReadPresentation presentation="occurrence" items={members} />,
   play: async ({ canvasElement }) => readNotes(canvasElement),
 };
 export const MemberList: Story = {
   render: () => <ReadPresentation presentation="list" />,
-  play: async ({ canvasElement }) => readNotes(canvasElement),
+};
+
+export const MemberListExactNotes: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ReadPresentation presentation="list" items={members} />,
+  play: async ({ canvasElement }) => inspectNotes(canvasElement),
 };
 export const Grid: Story = {
-  globals: {},
   render: () => <ReadPresentation presentation="grid" />,
-  play: async ({ canvasElement }) => readNotes(canvasElement),
+};
+
+export const GridExactNotes: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ReadPresentation presentation="grid" items={members} />,
+  play: async ({ canvasElement }) => inspectNotes(canvasElement),
 };
 
 function WithdrawnNotes() {
@@ -151,6 +193,7 @@ function WithdrawnNotes() {
 }
 
 export const DisclosedRowsWithdrawn: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <WithdrawnNotes />,
   play: async ({ canvasElement }) => {
     const first = canvasElement.querySelector<HTMLButtonElement>('[data-collection-note-reader] button')!;
@@ -163,6 +206,7 @@ export const DisclosedRowsWithdrawn: Story = {
 };
 
 export const NoDisclosedNotes: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => (
     <>
       {(['occurrence', 'list', 'grid'] as const).map((presentation) => (
