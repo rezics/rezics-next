@@ -1764,6 +1764,8 @@
   "catalogue_file_title": "Catalogue file",
   "catalogue_file_unknown_codec": "This codec is shown as recorded. It is not linked to a player format.",
   "catalogue_file_unreleased": "Catalogue file and release-group types are not in the current definitions, so this profile cannot be shown.",
+  "catalogue_page_jump": "Go to page",
+  "catalogue_page_range": "Enter a whole number from 1 to {pages}.",
   "catalogue_reports_account_reports": "Account reports",
   "catalogue_reports_current_subject": "Current Subject",
   "catalogue_reports_hide_effect": "Hiding this entry removes it from public view and resolves open reports about it.",

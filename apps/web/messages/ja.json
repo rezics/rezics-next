@@ -1764,6 +1764,8 @@
   "catalogue_file_title": "カタログファイル",
   "catalogue_file_unknown_codec": "このコーデックは、記録されたとおりに表示しています。再生形式とは結び付いていません。",
   "catalogue_file_unreleased": "カタログファイルとリリースグループのタイプは現在の定義にないため、このプロフィールは表示できません。",
+  "catalogue_page_jump": "ページへ移動",
+  "catalogue_page_range": "1 から {pages} までの整数を入力してください。",
   "catalogue_reports_account_reports": "アカウントの通報",
   "catalogue_reports_current_subject": "現在の項目",
   "catalogue_reports_hide_effect": "この項目を非表示にすると、一般には公開されなくなり、この項目に関する未処理の通報は解決済みになります。",

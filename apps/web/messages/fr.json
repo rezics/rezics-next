@@ -1764,6 +1764,8 @@
   "catalogue_file_title": "Fichier de catalogue",
   "catalogue_file_unknown_codec": "Ce codec est affiché tel qu’il a été enregistré. Il n’est pas lié à un format de lecteur.",
   "catalogue_file_unreleased": "Les types de fichier de catalogue et de groupe de parution ne figurent pas dans les définitions actuelles. Ce profil ne peut donc pas être affiché.",
+  "catalogue_page_jump": "Aller à la page",
+  "catalogue_page_range": "Saisissez un nombre entier de 1 à {pages}.",
   "catalogue_reports_account_reports": "Signalements de comptes",
   "catalogue_reports_current_subject": "Fiche actuelle",
   "catalogue_reports_hide_effect": "Masquer cette fiche la retire de la vue du public et clôt les signalements en cours à son sujet.",

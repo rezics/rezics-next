@@ -495,6 +495,18 @@ export function CharacterPersonSearchPage({
             : m.character_person_invalid({}, options)}
         </p>
       )}
+      {!dirty && facts.enabled && (
+        <SearchWindowControls
+          compact
+          window={windowNavigation}
+          cursor={facts.cursor}
+          query={parsed.search.name}
+          locale={locale}
+          next={next}
+          nextLabel={m.character_person_continue({}, options)}
+          enabled={state.status !== 'loading'}
+        />
+      )}
       <section
         ref={windowNavigation.regionRef}
         aria-label={m.character_person_results({}, options)}
@@ -531,17 +543,6 @@ export function CharacterPersonSearchPage({
           </Button>
         )}
       </section>
-      {!dirty && facts.enabled && (
-        <SearchWindowControls
-          window={windowNavigation}
-          cursor={facts.cursor}
-          query={parsed.search.name}
-          locale={locale}
-          next={next}
-          nextLabel={m.character_person_continue({}, options)}
-          enabled={state.status !== 'loading'}
-        />
-      )}
     </div>
   );
 }

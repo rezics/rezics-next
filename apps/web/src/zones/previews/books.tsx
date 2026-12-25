@@ -10,12 +10,11 @@ import classics from '../../../../../fixtures/literature/classics.json';
 import { BookCard, bookCoverProps } from '../../books/book-card';
 import { classicSummary } from '../../kernel/fixtures/classic-books';
 import { reviewCover, reviewId, type ReviewItem } from '../../kernel/fixtures/collection-showcase';
-import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { sampleHomeLink } from './address';
 import { latestChapter, zoneBookFixtures as fixtures } from './books-fixtures';
 import { BookChapterActivity, BookTopicCarousel } from './books-home-sections';
 import { BrowseTabs, DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData } from './discovery-home';
-import { sampleCataloguePage, samplePageWindow, type SampleCatalogue } from './sample-catalogue';
+import { SampleResultPages, sampleCataloguePage, samplePageWindow, type SampleCatalogue } from './sample-catalogue';
 import {
   rememberSectionHeading,
   sampleEntries,
@@ -334,7 +333,7 @@ function bookDetailPath(work: SampleWork): string {
 }
 
 function sampleBook(work: SampleWork) {
-  const book = byId.get(work.id);
+  const book = byId.get(work.id) ?? ('cover' in work && 'subjectId' in work ? (work as SampleBookWork) : undefined);
   return { id: book?.subjectId ?? work.id, title: work.title, author: work.creator, cover: book?.cover ?? null };
 }
 
@@ -630,23 +629,13 @@ function BookListPage({ list, visit }: { list: SampleList; visit: SampleVisit })
   return (
     <div className="zone-sample-reading">
       <SampleHeading title={list.title} {...(list.description ? { subtitle: list.description } : {})} back={back} />
-      {list.entries.some((entry) => entry.note) ? (
-        <BookReadingEntries list={{ ...list, entries }} visit={visit} path={visit.path} headingLevel={2} />
-      ) : (
-        <BookCatalogueResults entries={entries.map(({ work }) => ({ work, href: scopedBookHref(visit, work) }))} />
-      )}
-      <CataloguePageNavigation
-        page={page}
-        pages={pages}
-        hrefForPage={hrefForPage}
-        labels={{
-          navigation: 'Result pages',
-          previous: 'Previous page',
-          next: 'Next page',
-          page: (number) => `Page ${number}`,
-        }}
-        className="mt-4 justify-start"
-      />
+      <SampleResultPages rowCount={entries.length} page={page} pages={pages} hrefForPage={hrefForPage}>
+        {list.entries.some((entry) => entry.note) ? (
+          <BookReadingEntries list={{ ...list, entries }} visit={visit} path={visit.path} headingLevel={2} />
+        ) : (
+          <BookCatalogueResults entries={entries.map(({ work }) => ({ work, href: scopedBookHref(visit, work) }))} />
+        )}
+      </SampleResultPages>
     </div>
   );
 }
@@ -701,7 +690,11 @@ function BookDetail({
   );
 }
 
-export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZone {
+export function createBooksPreview(
+  renderOverview?: RenderBookOverview,
+  archive: readonly ReviewItem[] = [],
+): SampleZone {
+  const population = [...works, ...archive.map((entry) => reviewWork(entry, ['literary']))];
   const pages = new Map<string, SamplePage>([
     [
       '',
@@ -725,9 +718,15 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
         ),
       },
     ],
-    [catalogue.path, sampleCataloguePage(catalogue, { detailPath: bookDetailPath, results: BookCatalogueResults })],
+    [
+      catalogue.path,
+      sampleCataloguePage(
+        { ...catalogue, works: population },
+        { detailPath: bookDetailPath, results: BookCatalogueResults },
+      ),
+    ],
   ]);
-  for (const work of works) {
+  for (const work of population) {
     pages.set(bookDetailPath(work), {
       title: work.title,
       render: (visit, zone) => <BookDetail work={work} visit={visit} renderOverview={renderOverview} zone={zone} />,
