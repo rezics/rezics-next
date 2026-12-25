@@ -8,7 +8,9 @@ import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } f
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { LoanFacts, LoanReferences, loanFailure } from './loan-reading';
+import type { CopyItem } from './copies-read';
+import { useLoanHolding } from './loan-holding';
+import { LoanFacts, LoanReferences, LoanIdentity, type LoanItem, loanFailure } from './loan-reading';
 import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanCopyOperand = { id: string; revision: number };
@@ -24,7 +26,8 @@ function firstExtensionDay(loan: Loan) {
 
 /** Mounted only for one selected copy/loan, never once per supplied row. */
 export function LoanControls({
-  loan,
+  item,
+  inspectedCopy,
   copy,
   today,
   originating,
@@ -35,7 +38,8 @@ export function LoanControls({
   onCreated,
   exactRefresh,
 }: {
-  loan?: Loan;
+  inspectedCopy?: CopyItem;
+  item?: LoanItem;
   copy?: LoanCopyOperand;
   today: string | null;
   originating: LoansOrigin;
@@ -49,6 +53,8 @@ export function LoanControls({
   const [machine, setMachine] = useState(() => new LoanCommandIntent(originating, dispatchLoan));
   const state = useSyncExternalStore(machine.subscribe, machine.snapshot, machine.snapshot);
   const current = machine.current();
+  const loan = item?.loan;
+  const holding = useLoanHolding(current ? item : undefined, originating, inspectedCopy);
   const [operation, setOperation] = useState<LoanCommand['operation'] | null>(null);
   const [direction, setDirection] = useState<'lent' | 'borrowed'>('lent');
   const [name, setName] = useState('');
@@ -93,8 +99,11 @@ export function LoanControls({
     return () => document.removeEventListener('focusin', trackFocus);
   }, []);
   useLayoutEffect(() => {
-    if (operation) formHeading.current?.focus();
-    else trigger.current?.focus();
+    if (operation) {
+      const heading = formHeading.current;
+      heading?.focus();
+      if (operation === 'return') heading?.closest('form')?.scrollIntoView({ block: 'nearest' });
+    } else trigger.current?.focus();
   }, [operation]);
   useLayoutEffect(() => {
     if (state.phase !== 'saved' || !receiptFocus.current) return;
@@ -158,6 +167,7 @@ export function LoanControls({
         >
           {m.library_loans_receipt()}
         </p>
+        {loan && loan.id === state.result.loan.id && loan.copyId === state.result.loan.copyId ? holding : null}
         <LoanReferences id={`${id}-receipt-ids`} loan={state.result.loan} />
         <LoanFacts loan={state.result.loan} today={state.result.boundary.today} />
         <p className="text-sm text-muted-foreground">{exactRefresh?.receiptHelp ?? m.library_loans_read_distinct()}</p>
@@ -175,6 +185,7 @@ export function LoanControls({
 
   return (
     <div ref={controls} className="min-w-0 space-y-4">
+      {!operation && holding}
       <div hidden={!!operation} className="space-y-3">
         <div className="flex flex-wrap gap-3">
           {copy && !loan ? (
@@ -303,7 +314,7 @@ export function LoanControls({
       {operation ? (
         <form
           data-slot="loan-command-form"
-          className="min-w-0 max-w-2xl space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
+          className="min-w-0 max-w-2xl scroll-my-20 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
           onSubmit={(event) => {
             event.preventDefault();
             if (!canEdit || !machine.current() || (operation === 'extend' && !day)) return;
@@ -336,7 +347,11 @@ export function LoanControls({
           >
             {label}
           </h4>
-          {loan ? <LoanReferences id={`${id}-command-ids`} loan={loan} /> : null}
+          {item ? (
+            <LoanIdentity item={item} id={`${id}-command-ids`} confirmation>
+              {holding}
+            </LoanIdentity>
+          ) : null}
           {operation === 'create' && copy ? (
             <>
               <p className="text-sm [overflow-wrap:anywhere]">

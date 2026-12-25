@@ -60,15 +60,16 @@ function LoansStory({ mode, copy = false }: { mode: LoansStoryMode; copy?: boole
 }
 
 export const OpenDueUndated: Story = {
-  name: 'Illustrative: open, due and undated',
+  name: 'Return one of two copies lent to the same reader',
   tags: ['interaction'],
-  render: () => <LoansStory mode="open" />,
+  render: () => <LoansStory mode="paired" />,
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
-    const [review] = await main.findAllByRole('button', { name: m.library_loans_inspect() });
+    const [, review] = await main.findAllByRole('button', { name: m.library_loans_inspect() });
     review!.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await main.findByRole('heading', { name: m.library_loans_inspect() })).toHaveFocus();
+    await main.findByText('Blue cloth binding, gold star on the spine.');
     const mark = main.getByRole('button', { name: m.library_loans_return() });
     await userEvent.click(mark);
     await expect(main.getByRole('heading', { name: m.library_loans_return() })).toHaveFocus();
@@ -81,7 +82,7 @@ export const OpenDueUndated: Story = {
     docs: {
       description: {
         story:
-          'Review one row, choose Extend or Mark returned, then Back. Only the chosen operation has fields. Close returns focus to that row. Native row order and supplied dates remain visible.',
+          'Camille borrowed two copies of The Little Prince on the same day. Review the blue cloth copy, check its binding, then go Back or record the return and reopen it in History.',
       },
     },
   },
@@ -157,12 +158,17 @@ export const UnknownExactRetry: Story = {
     await expect(receipt).toHaveAccessibleDescription(
       `${m.library_loans_copy_id()}: ${loan.copyId} ${m.rwcopyreceipt_loan_id()}: ${loan.id}`,
     );
+    await userEvent.click(main.getByRole('link', { name: m.library_loans_filter_history() }));
+    await main.findByText(m.library_loans_returned(), { selector: 'dt' });
+    await expect(main.getByText(loan.id, { exact: true })).toBeVisible();
+    await userEvent.click(main.getByRole('link', { name: m.library_loans_filter_open() }));
+    await expect(await main.findByText(m.library_loans_empty())).toBeVisible();
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Review the loan, choose Mark returned and submit the supplied day. The fixture saves the receipt but loses the first acknowledgement. Close and reopen the same row, then Retry original command. It returns that exact receipt, not a second return. Current reads remain explicit.',
+          'Review the loan, choose Mark returned and submit the supplied day. The fixture saves the receipt but loses the first acknowledgement. Close and reopen the same row, then Retry original command. Check the exact receipt, then visit History and Open to see where the loan remains.',
       },
     },
   },

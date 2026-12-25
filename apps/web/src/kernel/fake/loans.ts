@@ -5,7 +5,15 @@ import { storyAccountId, storyViewerId } from './identities';
 import inventory from '../recorded/library-copies.json';
 
 /** Illustrative contracts, not recorded native acceptance or a second loan implementation. */
-export type LoansStoryMode = 'open' | 'history' | 'concealed' | 'uncertain' | 'conflict' | 'copy' | 'inventory';
+export type LoansStoryMode =
+  | 'paired'
+  | 'open'
+  | 'history'
+  | 'concealed'
+  | 'uncertain'
+  | 'conflict'
+  | 'copy'
+  | 'inventory';
 export const loanStoryBoundary: LoanPage['boundary'] = { calendar: 'gregorian', zone: 'UTC', today: '2026-11-14' };
 const id = (value: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(value).padStart(12, '0')}`;
 export const exactLoanStoryIds = { overdue: id(1), undated: id(3) };
@@ -49,7 +57,7 @@ const item = (loan: Loan, title: string, revision = 7): LoanPage['items'][number
 });
 export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
   let items: LoanPage['items'] = [
-    item(illustrativeLoan(), 'The Little Prince'),
+    item(illustrativeLoan(), inventory.copies[0]!.subject.label, inventory.copies[0]!.revision),
     item(
       illustrativeLoan({
         id: id(2),
@@ -66,7 +74,23 @@ export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
       'A long illustrated collection of stories for the whole reading group',
     ),
   ];
-  if (mode === 'history') {
+  if (mode === 'paired') {
+    const original = inventory.copies[0]!;
+    const pair = [original.id, '01a17a3b-7065-7048-8c7f-f4ccfae1f400'].map((copyId, index) => {
+      const row = item(
+        illustrativeLoan({ id: index ? id(4) : id(1), copyId }),
+        original.subject.label,
+        original.revision,
+      );
+      row.copy.context = {
+        state: 'available',
+        work: [{ id: original.subjectId, labels: { en: original.subject.label } }],
+        facts: { 'schema:author': [{ kind: 'item', id: id(102), labels: { en: 'Antoine de Saint-Exupéry' } }] },
+      };
+      return row;
+    });
+    items = [...pair, ...items.slice(1)];
+  } else if (mode === 'history') {
     const returned = illustrativeLoan({
       returnedOn: '2026-11-13',
       state: 'returned',
@@ -186,7 +210,11 @@ async function write(request: Request, routeOperation: StoryLoanWrite['operation
       dueOn: input.dueOn ?? null,
       state: input.dueOn ? 'due' : 'undated',
     });
-    page = { ...page, generation: page.generation + 1, items: [item(loan, 'The Little Prince'), ...page.items] };
+    page = {
+      ...page,
+      generation: page.generation + 1,
+      items: [item(loan, inventory.copies[0]!.subject.label, input.copyRevision), ...page.items],
+    };
   } else {
     const loanId = path.split('/')[3];
     const row = page.items.find((row) => row.loan.id === loanId);
