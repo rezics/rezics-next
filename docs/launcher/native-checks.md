@@ -54,7 +54,9 @@ bun run --cwd apps/launcher verify:live
   catalog and restore, and checks a saved reading query
   across reload and archive recovery.
 - [Minecraft](../../apps/launcher/scripts/verify-minecraft.ts) creates two Fabric instances, selects local
-  players and changes a single instance's content. It checks a missing Fabric ID in JAR review and after reload, toggling, model
+  players and changes a single instance's content. It disables a manual JAR, switches instances and
+  returns to review the current Fabric requirement before undo. It checks the filename and original
+  bytes on both sides of confirmation, a missing Fabric ID in JAR review and after reload, toggling, model
   resources, resource and shader ZIPs, wrong-instance isolation and persistence. The files are synthetic.
   No Java game client, Microsoft identity or licensed model is required or validated.
 - [Live mode](debugging.md) exercises the loopback development server, renderer isolation and state
