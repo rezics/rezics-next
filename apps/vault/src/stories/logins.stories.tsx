@@ -130,6 +130,32 @@ export const SignUp: Story = {
   },
 };
 
+export const RejectedPassword: Story = {
+  name: 'Retry sign-up with the site’s password rules',
+  render: () => <Website many />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
+    const picker = within(await body.findByRole('dialog'));
+    await userEvent.click(
+      await picker.findByRole('button', { name: /mina@example.invalid.*North Quay.*Only this profile/ }),
+    );
+    await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
+    const editor = within(await body.findByRole('dialog', { name: 'Update password' }));
+    await userEvent.click(editor.getByText(/Generator options/));
+    await userEvent.selectOptions(editor.getByRole('combobox', { name: 'Length' }), '16');
+    const symbols = editor.getByLabelText('Allowed symbols');
+    await userEvent.clear(symbols);
+    await userEvent.type(symbols, '!@');
+    await userEvent.click(editor.getByRole('button', { name: 'Generate password' }));
+    await userEvent.click(editor.getByRole('button', { name: 'Save password' }));
+    await userEvent.click(await body.findByRole('button', { name: 'Review sign-up' }));
+    const review = within(await body.findByRole('dialog', { name: 'Review sign-up' }));
+    await expect(review.getByText('mina@example.invalid')).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Fill sign-up form' })).toBeEnabled();
+  },
+};
+
 export const UnreadableSites: Story = { name: 'Unavailable site exceptions', render: () => <Website damaged /> };
 
 export const BusySite: Story = { name: 'Multiple vaults on one site', render: () => <Website many /> };

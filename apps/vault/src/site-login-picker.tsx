@@ -131,6 +131,11 @@ export function SiteLoginPicker({
               )}
             </div>
           )}
+          {fill && password && !selected.readOnly && (
+            <p className="text-sm text-muted-foreground">
+              Sign-up rejected? Choose Update password to generate a replacement.
+            </p>
+          )}
           {fill ? (
             <p>The site can read both fields once filled. Review the form before you submit it.</p>
           ) : !edit ? (

@@ -37,8 +37,3 @@ export function itemAudience(view: View, profile: string, item: string) {
 export function references(value: Content) {
   return [...(value.folder ? [value.folder] : []), ...(value.tags ?? []), ...(value.links ?? [])];
 }
-
-export function password() {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  return Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) => alphabet[n % alphabet.length]).join('');
-}

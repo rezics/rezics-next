@@ -77,10 +77,28 @@ Locking clears unsaved drafts. A change of vault access cancels the editor.
 4. Check the form and submit it yourself. Saving a login does not create the account.
    If the site declines registration, review the saved entry before using it again.
 
-The sign-up action is available only during the original request for the newly saved login.
-Editing it, changing access or leaving the original document can remove the action. A new
-request never resumes a previous sign-up. If the form is unsupported or the request expires,
+The sign-up action lasts only for the request in which you saved the login. Editing it,
+changing access or leaving the original document can remove the action. A new request
+never resumes a previous sign-up. If the form is unsupported or the request expires,
 open **Logins** in Vault and finish manually. **Fill login** is for returning users.
+
+### If the website rejects the password
+
+1. Check the website’s rules. Clear the username and both password fields yourself.
+   Open Vault from the sign-up page again.
+2. Select the login you just saved. Verify the website, username, vault and readers before
+   choosing **Update password**. This changes an existing login. Check that you have the
+   right account, especially if the website has already accepted the registration.
+3. Open **Generator options**. Select a length from 12 to 64. Enter the punctuation the site
+   accepts in **Allowed symbols**, or clear it for letters and digits only. Choose **Generate
+   password** to apply the options to a new draft. Every result includes uppercase and
+   lowercase letters, digits and at least one symbol if enabled. The next editor starts
+   with the usual 24 characters and allowed symbols `-_`.
+4. Choose **Save password**. Nothing goes to the website. For a mistake in a personal
+   login, choose **Review undo** instead of filling.
+5. To send this replacement, choose **Review sign-up**, check the details and choose
+   **Fill sign-up form**. Only the unchanged password generated in this update has this
+   shortcut. Typed edits and restored versions stay in Vault. Submit the form yourself.
 
 ## Update a saved login
 

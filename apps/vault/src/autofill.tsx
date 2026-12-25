@@ -23,7 +23,7 @@ const unsupported =
 const noForm =
   'Vault could not find a single supported login form. Check that the fields are empty or enter your login manually.';
 const noSignup =
-  'Your login is saved. Vault needs an empty username or email field and one or two empty new-password fields on a supported sign-up form. Use the saved login in Vault to finish manually.';
+  'Your login is saved. Vault needs an empty username or email field and one or two empty new-password fields on a supported sign-up form. Clear the fields and open Vault again. If the site rejected the password, choose Update password and generate a replacement.';
 type Purpose = 'login' | 'signup';
 
 let request: Request;
@@ -178,7 +178,7 @@ type SiteActions = {
   active: () => boolean;
   state: State;
   site: string;
-  confirm: (login: Login, purpose?: Purpose) => Promise<void>;
+  confirm: (login: Login, purpose?: Purpose, replaced?: string) => Promise<void>;
   dismiss: () => void;
 };
 
@@ -195,32 +195,36 @@ function Choose({
   update,
   restore,
   created,
+  retry,
   saved,
 }: SiteActions & {
   password: (login: Login) => void;
   update: (login: Login, signal: AbortSignal) => Promise<void>;
   restore: boolean;
   created?: string;
+  retry?: string;
   saved?: ReactNode;
   current?: View;
   createVault?: () => void;
   edit: (draft: Draft) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<Purpose>(retry ? 'signup' : undefined);
   useEffect(() => {
-    if (!restore) return;
+    if (!restore || open) return;
     // Wait until the closing dialog has restored its own focus.
     const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('button')?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [restore]);
-  const [open, setOpen] = useState<Purpose>();
+  }, [restore, open]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   const denied = blocked(state, site);
   const views = destinations(state);
   const create = views.length > 0;
   const matches = useMemo(() => logins(state, site), [state, site]);
-  const signup = matches.find((login) => login.id === created && login.initial && !login.readOnly);
+  const signup = matches.find(
+    (login) => !login.readOnly && ((login.id === created && login.initial) || (login.id === retry && !!login.prior)),
+  );
   useEffect(() => {
     if (!matches.length || (open === 'signup' && !signup)) setOpen(undefined);
   }, [matches.length, signup, open]);
@@ -246,7 +250,7 @@ function Choose({
         </p>
         {!denied && saved && (
           <p role="status" className="mt-1 text-sm">
-            {created && !signup ? 'The new login or its access changed. Review it in Vault.' : saved}
+            {(created || retry) && !signup ? 'The saved login or its access changed. Review it in Vault.' : saved}
             {signup && <bdi className="block font-medium">{signup.username}</bdi>}
           </p>
         )}
@@ -328,7 +332,10 @@ function Choose({
             {failed === signup.id && <p role="alert">Could not fill this form. Your login is saved in Vault.</p>}
             <div className="flex flex-wrap justify-end gap-2">
               {!busy && <CancelPrompt />}
-              <Button disabled={busy} onClick={() => void run(signup, () => confirm(signup, 'signup'))}>
+              <Button
+                disabled={busy}
+                onClick={() => void run(signup, () => confirm(signup, 'signup', retry ? signup.prior : undefined))}
+              >
                 Fill sign-up form
               </Button>
             </div>
@@ -363,7 +370,7 @@ export type SiteRequest = Omit<SiteActions, 'state' | 'site'> & {
 export function useSiteRequest(): SiteRequest {
   const client = useClient();
   const target = useSyncExternalStore(subscribe, () => request);
-  async function confirm(selected: Login, purpose: Purpose = 'login') {
+  async function confirm(selected: Login, purpose: Purpose = 'login', replaced?: string) {
     if (typeof target !== 'object' || request !== target || document.hidden) return;
     try {
       const [entry] = await client.entries(selected.vaultId, [selected.revision]);
@@ -376,7 +383,9 @@ export function useSiteRequest(): SiteRequest {
         !current ||
         current.username !== selected.username ||
         !matchesLogin(entry, current, target.origin) ||
-        (purpose === 'signup' && (current.readOnly || entry.parents.length !== 0)) ||
+        (purpose === 'signup' &&
+          (current.readOnly ||
+            (replaced ? entry.parents.length !== 1 || entry.parents[0] !== replaced : entry.parents.length !== 0))) ||
         document.hidden ||
         document.documentElement.hasAttribute('data-vault-covered') ||
         tab.pendingUrl ||
@@ -439,6 +448,7 @@ export function SiteLogins({
     draft?: Draft;
     saved?: ReactNode;
     created?: string;
+    retry?: string;
   }>();
   const draft = editor?.draft;
   const edit = (draft: Draft) => setEditor({ key, draft });
@@ -471,7 +481,21 @@ export function SiteLogins({
   // A draft is a local edit. Keep it bound to its original vault and site even
   // if the user navigates away from the page or the separate fill grant expires.
   if (editor?.password) {
-    return <PasswordChange login={editor.password} fromSite close={() => setEditor({ key: editor.key })} />;
+    return (
+      <PasswordChange
+        login={editor.password}
+        fromSite
+        retry={
+          editor.key === key && site === editor.password.site
+            ? (login) => {
+                if (active() && !document.hidden && !document.documentElement.hasAttribute('data-vault-covered'))
+                  setEditor({ key, retry: login.id, saved: 'Password saved in Vault' });
+              }
+            : undefined
+        }
+        close={() => setEditor({ key: editor.key })}
+      />
+    );
   }
   if (editor && draft?.site) {
     const close = () => setEditor({ key: editor.key });
@@ -550,6 +574,7 @@ export function SiteLogins({
     <Choose
       saved={editor?.key === key ? editor?.saved : undefined}
       restore={editor?.key === key}
+      retry={editor?.key === key ? editor?.retry : undefined}
       created={editor?.key === key ? editor?.created : undefined}
       password={(password) => setEditor({ key, password })}
       update={update}
