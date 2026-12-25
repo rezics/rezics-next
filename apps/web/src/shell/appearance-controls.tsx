@@ -284,7 +284,7 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
   const label = m.shell_language({}, { locale });
   const name = `${label}: ${names[locale]}`;
   const triggerProps = {
-    'aria-label': name,
+    'aria-label': menu ? undefined : name,
     title: name,
     disabled: !hydrated || pendingLocale !== null,
   };
@@ -331,13 +331,17 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
           }
         />
         {fallbackNote ? (
-          <p role="note" className="mt-1 max-w-48 break-words text-xs text-muted-foreground">
+          <p role="note" className={cn('mt-1 break-words text-xs text-muted-foreground', menu ? 'mx-3' : 'max-w-48')}>
             {fallbackNote}
           </p>
         ) : null}
       </div>
       {status?.kind === 'pending' ? (
-        <p role="status" aria-live="polite" className="mt-1 max-w-48 break-words text-xs text-muted-foreground">
+        <p
+          role="status"
+          aria-live="polite"
+          className={cn('mt-1 break-words text-xs text-muted-foreground', menu ? 'mx-3' : 'max-w-48')}
+        >
           {m.shell_language_switching({ language: names[status.locale] }, { locale })}
         </p>
       ) : null}

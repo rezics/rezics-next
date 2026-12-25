@@ -94,6 +94,15 @@ quieter type and keep codes in monospace. Give repeated actions a consistent edg
 fit a column, move it below the corresponding title across the list. Check the longest translated label
 and the expanded state with the same records.
 
+### Recognizing an account
+
+Help people recognize the account before they act. Pair the shared account avatar with the display name.
+Use a second, quieter line for a distinguishing detail such as the handle, or an already disclosed email in a
+private sign-in chooser. With no name, promote the handle and omit any duplicate line. Keep the distinguishing
+part of a long address readable. Try two people with the same display name and one missing detail. When
+switching accounts, keep the current person visible beside the switch and separate sign-out from that choice.
+Use the underlying identity for the action even when a label changes.
+
 ### Comparing identifiers
 
 Use the [shared identifier](../../packages/ui/README.md#identifiers) where a reader must distinguish or

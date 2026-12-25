@@ -161,10 +161,14 @@ when the task needs dedicated navigation. The admitted region then takes the ful
 a way back to the source page. Leaving the workspace, losing access or placing the contents in the document
 restores browse links. Keep one sidebar and the current form or editor in the main canvas.
 
-The account menu opens with Profile, Settings, Accounts and security. Studio, Drafts and admitted Knowledge
+The member menu leads with the current account and Switch account. On open, a private, uncached server read
+selects only the session account. Show its active public name over the handle, or the handle alone when unnamed.
+The menu keeps no email. Drop responses after dismissal or a change of session, including a response with a
+different account ID. Switching stays available when this optional label is missing and carries only the existing
+return address. Keep Profile, Settings, Accounts and security together below. Studio, Drafts and admitted Knowledge
 appear alongside the reader’s personal destinations. Library tools groups admitted Library history, assessments,
 imports and recovery. Account tools holds the remaining contributions, including moderation and creator tools.
-Settings owns personal preferences. Account switching and sign-out follow display preferences.
+Settings owns personal preferences. Sign-out follows display preferences.
 Only an opened member menu reads its security destination. While that read is pending, the row has no link.
 A settled result belongs to that menu and session. A change of reader retires it.
 

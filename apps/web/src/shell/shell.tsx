@@ -14,7 +14,9 @@ import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';
 import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
+import { readMenuIdentity, type MenuIdentity } from './account-menu-identity';
 import { Toaster } from '@rezics/ui/toaster';
 import { Menu } from '@rezics/ui/menu';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -61,6 +63,7 @@ import {
   Footprints,
   Globe,
   Library,
+  ArrowRightLeft,
   LogIn,
   LogOut,
   Menu as MenuIcon,
@@ -332,11 +335,13 @@ export function AccountMenu({
   csrfToken,
   phone = false,
   readIssuer = readAuthIssuer,
+  readIdentity = readMenuIdentity,
 }: {
   session: ShellSession;
   csrfToken: string | null;
   phone?: boolean;
   readIssuer?: () => Promise<string>;
+  readIdentity?: () => Promise<MenuIdentity | null>;
 }) {
   const location = useLocation();
   const returnTo = location.publicHref.split('#')[0]!;
@@ -347,6 +352,22 @@ export function AccountMenu({
   const lifecycle = useMemo(() => ({}), [session, subject, csrfToken, readIssuer]);
   const [security, setSecurity] = useState<{ lifecycle: object; href: string | null } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [account, setAccount] = useState<{ lifecycle: object; value: MenuIdentity } | null>(null);
+  const identity = account?.lifecycle === lifecycle && account.value.id === subject ? account.value : null;
+  const handle = identity?.handle ? '@' + identity.handle : null;
+  const name = identity?.name || handle;
+  useEffect(() => {
+    if (!menuOpen || session !== 'signed-in' || !subject) return;
+    let current = true;
+    void readIdentity()
+      .catch(() => null)
+      .then((value) => {
+        if (current) setAccount(value?.id === subject ? { lifecycle, value } : null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [menuOpen, session, subject, lifecycle, readIdentity]);
   // Hide the previous destination during the transition render, before effect cleanup runs.
   const securitySettingsHref = session === 'signed-in' && security?.lifecycle === lifecycle ? security.href : null;
   const canOpenLibrary = useOperation('library_entry.list');
@@ -443,11 +464,9 @@ export function AccountMenu({
               aria-label={m.account_menu()}
               aria-controls="account-menu"
             >
-              <Avatar aria-hidden="true" className="size-8">
-                <AvatarFallback>
-                  <UserRound />
-                </AvatarFallback>
-              </Avatar>
+              <AccountAvatar accountId={subject ?? null} size="default">
+                <UserRound className="size-4" />
+              </AccountAvatar>
             </Button>
           )
         }
@@ -456,9 +475,33 @@ export function AccountMenu({
             id={phone ? 'phone-account-menu' : 'account-menu'}
             role="group"
             aria-labelledby={phone ? 'phone-account-menu-button' : 'account-menu-button'}
-            className="ui-menu-list grid min-w-0 gap-1"
+            className="ui-menu-list grid min-w-0 gap-1 md:w-[23rem] md:max-w-full"
           >
-            <div className="grid grid-cols-2 gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b pb-2">
+              {identity && name ? (
+                <div className="flex min-w-0 flex-[1_0_min(100%,10.5rem)] items-center gap-3 ps-2">
+                  <AccountAvatar accountId={identity.id}>
+                    {initials(identity.name || identity.handle || name)}
+                  </AccountAvatar>
+                  <div className="grid min-w-0 gap-0.5 wrap-anywhere text-start">
+                    <bdi className="text-base font-semibold">{name}</bdi>
+                    {handle && handle !== name ? (
+                      <bdi dir="ltr" className="text-sm text-muted-foreground">
+                        {handle}
+                      </bdi>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+              <a
+                href={websiteAccountSwitchHref(location.publicHref)}
+                className={cn('ui-menu-row', identity && 'w-fit! max-w-full shrink-0')}
+              >
+                <ArrowRightLeft aria-hidden="true" />
+                {m.account_switch()}
+              </a>
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-1">
               <a href={`/${locale}/settings#profile`} className="ui-menu-row">
                 <UserRound aria-hidden="true" />
                 {m.settings_profile_heading()}
@@ -491,7 +534,7 @@ export function AccountMenu({
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-1 border-y border-border py-1">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-1 border-y border-border py-1">
               {compactZone && <MessagesLink pathname={location.pathname} className="ui-menu-row" />}
               <NavigationEntries
                 context={{ locale, pathname: location.pathname }}
@@ -545,10 +588,6 @@ export function AccountMenu({
             <AccountTools visit={{ locale, pathname: location.pathname }} placement="library-tools" />
             <AccountTools visit={{ locale, pathname: location.pathname }} placement="account-tools" />
             {settings}
-            <a href={websiteAccountSwitchHref(location.publicHref)} className="ui-menu-row">
-              <LogIn aria-hidden="true" />
-              {m.account_switch()}
-            </a>
             <form method="post" action="/auth/sign-out" className="m-0">
               <input type="hidden" name="csrf_token" value={csrfToken ?? ''} />
               <button type="submit" className="ui-menu-row">
