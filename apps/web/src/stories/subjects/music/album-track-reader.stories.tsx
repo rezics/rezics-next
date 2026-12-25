@@ -1,39 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { AlbumTrackReader } from '../../../features/catalogue/album-track-reader/view';
-import {
-  albumTrackExample,
-  exampleAddress,
-  type AlbumTrackExample,
-} from '../../../features/catalogue/album-track-reader/examples';
-import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
-import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { AlbumContentsStory } from './album-contents';
 
-function AlbumContentsStory({ scenario = 'admitted' }: { scenario?: AlbumTrackExample }) {
-  const locale = getLocale();
-  const fixture = useMemo(() => albumTrackExample(scenario, locale), [scenario, locale]);
-  return (
-    <PatternStory path={`/subjects/${exampleAddress.id}/harbour-sessions`} visitor="Signed Out">
-      <AppShell>
-        <div className="mx-auto min-w-0 max-w-5xl space-y-6">
-          <h1 className="text-3xl font-semibold">Harbour sessions</h1>
-          <AlbumTrackReader
-            {...exampleAddress}
-            locale={locale}
-            source={fixture}
-            reader={null}
-            transport={fixture.read}
-          />
-        </div>
-      </AppShell>
-    </PatternStory>
-  );
-}
 const meta = {
-  title: 'Subjects/Albums/Album Contents',
+  title: 'Subjects/Music/Album Contents',
   id: 'pages-catalogue-album-contents-details',
   component: AlbumContentsStory,
   parameters: {
@@ -47,9 +18,13 @@ const meta = {
 } satisfies Meta<typeof AlbumContentsStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const AdmittedMemberships: Story = {};
-export const MissingConfiguration: Story = { args: { scenario: 'unconfigured' } };
+export const AdmittedMemberships: Story = { name: 'Tell repeated recordings apart across discs' };
+export const MissingConfiguration: Story = {
+  name: 'Album contents not configured',
+  args: { scenario: 'unconfigured' },
+};
 export const UnavailableContinuation: Story = {
+  name: 'Keep track details open when the next page fails',
   args: { scenario: 'continuation-unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

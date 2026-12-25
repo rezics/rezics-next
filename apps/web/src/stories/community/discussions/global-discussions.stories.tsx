@@ -128,6 +128,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const NewDiscussions: Story = {
+  name: 'Latest discussions as a visitor',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const pins = await canvas.findByRole('region', { name: m.board_pin_section_heading() });
@@ -144,6 +145,7 @@ export const NewDiscussions: Story = {
   },
 };
 export const HotDiscussions: Story = {
+  name: 'Popular discussions as a member',
   args: { visitor: 'Signed In', credentialMode: 'session', path: '/discussions?sort=hot' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -187,7 +189,7 @@ export const Expired: Story = {
 export const Unavailable: Story = { args: { prepareFixture: directory('unavailable') } };
 
 export const DiscussionMenuInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const pins = within(await canvas.findByRole('region', { name: m.board_pin_section_heading() }));
@@ -216,7 +218,7 @@ export const DiscussionMenuInteraction: Story = {
 };
 
 export const GuestStartInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const start = await within(canvasElement).findByRole('button', { name: m.board_start_thread() });
     await userEvent.click(start);
@@ -231,7 +233,7 @@ export const GuestStartInteraction: Story = {
 };
 
 export const ExpiredRestartInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   args: { path: '/discussions?sort=hot&cursor=expired' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -246,7 +248,7 @@ export const ExpiredRestartInteraction: Story = {
 };
 
 export const RetryInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   args: { prepareFixture: directory('unavailable') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -257,7 +259,7 @@ export const RetryInteraction: Story = {
 };
 
 export const SortAndReturnInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   args: { prepareFixture: directory('delayed') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

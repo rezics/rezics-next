@@ -208,6 +208,9 @@ Use the same fixture for related destinations and link to the shared component f
 | Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
 | Discover | `Discover/Browse by Type`, `Discover/Search/Results`, `Discover/Components/Discovery Card`                                                            | Search, query recovery, model benchmarks and the shared directory card.              |
 | Realms   | `Realms/Realm - Readers Across Languages`, `Realms/Realm - Little Prince Readers`                                                        | Community visits, membership and reader destinations.                          |
+| Subjects | `Subjects/Music/Overview`, `Subjects/Games/Works` | Complete work pages, followed by their sections and recovery examples. |
+| Community | `Community/Discussions/Global`, `Community/Threads/Thread Page` | Find an open discussion, follow replies and participate. |
+| Catalogue | `Catalogue/Encyclopedia` | Browse existing entries before opening correction and creation tools. |
 | Commerce | `Commerce/Offers/Offer Review`, `Commerce/Orders/Order History`, `Commerce/Creator Offers/Offer History` | Buyer decisions and receipts, then selling and royalties. |
 | Staff    | `Staff/Workspace/Overview`, `Staff/Moderation/My Tasks`, `Staff/Platform/Activity Log` | Authorized review, account intervention, catalogue operations, grants and platform changes. |
 | Library  | `Library/Collections/My Collections`, `Library/Reading/Book Library Visit`                                                         | Collection ownership and authoring, personal shelves, saved queries and reader state. |
