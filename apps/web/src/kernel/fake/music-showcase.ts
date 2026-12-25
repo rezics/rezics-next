@@ -126,7 +126,27 @@ const event = item(
     fact('schema:performer', id(10), [position(1), snak('wdt:P1303', id(9))]),
     fact('schema:performer', id(11), [position(2)]),
   ],
-  'Mina Kato and the Harbour Ensemble perform ten new pieces during the last two ferry crossings.',
+  'An acoustic set between the last two ferry crossings. The programme includes ten new pieces.',
+);
+const courtyard = item(
+  59,
+  'schema:MusicVenue',
+  'Boathouse Courtyard',
+  [fact('schema:containedInPlace', id(8))],
+  'An outdoor stage facing the old slipway on the north bank.',
+);
+const festival = item(
+  60,
+  'schema:MusicEvent',
+  'North Quay Summer Sessions',
+  [
+    date('2024-07-20', 'schema:startDate'),
+    fact('schema:location', venue.id),
+    fact('schema:location', courtyard.id),
+    fact('schema:location', id(61), [snak('rezics:spoilerLevel', { amount: '+2', unit: '1' })]),
+    fact('schema:performer', id(11)),
+  ],
+  'The outdoor set starts at noon. The ensemble moves indoors after sunset.',
 );
 const area = item(8, 'schema:AdministrativeArea', 'North Quay', [], 'The harbour district on the east bank.');
 const instrument = item(
@@ -144,6 +164,7 @@ export const musicSubjects = {
   recording: recordings[0]!,
   venue,
   event,
+  festival,
   area,
   instrument,
 };
@@ -151,6 +172,9 @@ const items = [
   album,
   reissue,
   ...pressings,
+  courtyard,
+  item(61, 'schema:MusicVenue', 'The hidden stage'),
+
   reprise,
   bridge,
   item(57, 'skos:Concept', 'Opening'),
@@ -160,6 +184,7 @@ const items = [
   ...recordings,
   venue,
   event,
+  festival,
   area,
   instrument,
   item(10, 'schema:Person', 'Mina Kato'),
