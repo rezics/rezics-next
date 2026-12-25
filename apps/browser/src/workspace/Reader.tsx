@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowUpRight, Ban, BookOpen, Cpu, List, Plus, Send, Star, X } from 'lucide-react';
 import { capturePage, confirmPage, readableTab, permissionFor, type Excerpt } from '../agent/page';
 import { answer, canContinue, endpoint, localGrant, models, type Turn } from '../agent/ollama';
@@ -11,6 +11,7 @@ import { errorText, type Workspace } from './library';
 import { Workflows } from './Workflows';
 import { ReviewSources } from './ReviewSources';
 import { saveSources } from './store';
+import { GrantedSites } from './GrantedSites';
 import { Answer } from './Answer';
 
 const prompts = [
@@ -98,16 +99,17 @@ export function Reader({
       pending.current?.abort();
     };
   }, [assistant]);
+  const revoke = useEffectEvent(({ origins }: chrome.permissions.Permissions) => {
+    if (origins?.includes(localGrant)) {
+      list([]);
+      choose('');
+    }
+    if (origins?.length && (excerpts || pending.current)) reset('Access changed. Review the page again.');
+  });
   useEffect(() => {
-    const revoke = ({ origins }: chrome.permissions.Permissions) => {
-      if (origins?.includes(localGrant)) {
-        list([]);
-        choose('');
-      }
-      if (origins?.length) reset('Access changed. Review the page again.');
-    };
-    chrome.permissions.onRemoved.addListener(revoke);
-    return () => chrome.permissions.onRemoved.removeListener(revoke);
+    const removed = (permissions: chrome.permissions.Permissions) => revoke(permissions);
+    chrome.permissions.onRemoved.addListener(removed);
+    return () => chrome.permissions.onRemoved.removeListener(removed);
   }, []);
   useEffect(() => {
     if (!excerpts) return;
@@ -212,6 +214,7 @@ export function Reader({
     <section className="reader">
       <div className="section-head">
         <h2>Ask about your tabs</h2>
+        <GrantedSites />
       </div>
       {active && (
         <Button

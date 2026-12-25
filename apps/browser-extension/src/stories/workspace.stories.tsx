@@ -18,7 +18,12 @@ function changes<T>() {
 
 // Only the preview frame gets this temporary window. Keep file pickers, permissions,
 // web search and the updater offline even when a reviewer leaves the Home section.
-function windowFixture(failOnce: boolean, receipt: (message: string) => void, selection: boolean) {
+function windowFixture(
+  failOnce: boolean,
+  receipt: (message: string) => void,
+  selection: boolean,
+  access?: 'review' | 'retry',
+) {
   let library: Library = {
     current: 'personal',
     spaces: [
@@ -66,6 +71,11 @@ function windowFixture(failOnce: boolean, receipt: (message: string) => void, se
   const unavailable = async () => {
     throw new Error('This action needs the installed browser.');
   };
+  const grants = new Set(
+    access ? ['https://books.example.invalid/*', 'https://archive.harbor.example.invalid/*', 'http://127.0.0.1/*'] : [],
+  );
+  const removed = changes<{ origins: string[] }>();
+  let refuse = access === 'retry';
   const chrome = {
     storage: {
       local: {
@@ -83,8 +93,17 @@ function windowFixture(failOnce: boolean, receipt: (message: string) => void, se
     },
     permissions: {
       onAdded: changes(),
-      onRemoved: changes(),
-      getAll: async () => ({ origins: [] }),
+      onRemoved: removed,
+      getAll: async () => ({ origins: [...grants] }),
+      async remove({ origins }: { origins: string[] }) {
+        if (refuse) {
+          refuse = false;
+          return false;
+        }
+        const revoked = origins.filter((origin) => grants.delete(origin));
+        if (revoked.length) removed.emit({ origins: revoked });
+        return revoked.length > 0;
+      },
       request: async () => false,
     },
     runtime: { getURL: () => 'about:blank' },
@@ -176,14 +195,16 @@ let restore: (() => void) | undefined;
 function WindowPreview({
   retryFirstOpen = false,
   selection = false,
+  access,
 }: {
   retryFirstOpen?: boolean;
   selection?: boolean;
+  access?: 'review' | 'retry';
 }) {
   const record = useRecord();
   useEffect(() => {
     restore?.();
-    const close = windowFixture(retryFirstOpen, record, selection);
+    const close = windowFixture(retryFirstOpen, record, selection, access);
     restore = close;
     return () =>
       queueMicrotask(() => {
@@ -191,7 +212,7 @@ function WindowPreview({
         close();
         restore = undefined;
       });
-  }, [record, retryFirstOpen, selection]);
+  }, [record, retryFirstOpen, selection, access]);
   const { library, error } = useLibrary();
   if (!library) return error;
   const space = library.spaces.find((s) => s.id === library.current)!;
@@ -275,5 +296,27 @@ export const RetryOpeningSites: Story = {
     await expect(await review.findByText(/Some tabs could not open/)).toBeVisible();
     await expect(review.getAllByRole('checkbox')).toHaveLength(1);
     await expect(review.getByRole('button', { name: 'Open tabs (1)' })).toBeEnabled();
+  },
+};
+
+export const SiteAccess: Story = {
+  args: { access: 'review' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Agents' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Site access · 3' }));
+  },
+};
+export const RetryRevocation: Story = {
+  args: { access: 'retry' },
+  play: async (context) => {
+    await SiteAccess.play!(context);
+    const dialog = within(
+      await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Site access' }),
+    );
+    await context.userEvent.click(await dialog.findByRole('checkbox', { name: 'https://books.example.invalid' }));
+    await context.userEvent.click(dialog.getByRole('checkbox', { name: 'https://archive.harbor.example.invalid' }));
+    await context.userEvent.click(dialog.getByRole('button', { name: 'Revoke (2)' }));
+    await dialog.findByRole('alert');
+    await expect(dialog.getByRole('button', { name: 'Revoke (1)' })).toBeEnabled();
   },
 };

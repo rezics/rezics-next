@@ -155,8 +155,7 @@ body {
     @apply fixed bottom-6 left-1/2 z-50 flex w-max max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-xl border bg-popover p-3 shadow-md;
   }
 
-  .agent-panel > p,
-  .grants p {
+  .agent-panel > p {
     @apply my-3;
   }
   .agent-panel .task {
@@ -236,9 +235,6 @@ body {
   }
   .assistant .reader .reader-row label {
     @apply basis-1/2;
-  }
-  .grants code {
-    @apply min-w-0 flex-1;
   }
   .viewer {
     @apply mx-auto max-w-5xl px-4 py-6;

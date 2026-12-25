@@ -53,7 +53,14 @@ Workspace requests optional site permission on a user action. It has no `activeT
 The [native permission integration](../patches/005-site-permissions.patch) subjects the two
 bundled clients to Chromium's ordinary gesture, prompt, restricted URL and blocked-site
 checks for page access. Existing site grants can suppress a repeat browser prompt.
-Preview and disclosure remain separate choices. Use **Granted sites** in either view to remove access.
+Preview and disclosure remain separate choices. Open **Site access** beside **Ask about your tabs**
+in either view. The count covers the current profile, including the local model host. A host
+permission covers every port and can persist after a task ends or the browser restarts.
+
+Select the hosts to remove and choose **Revoke**. Each host is handled separately. The reader
+clears its active preview and conversation and affected agent reads stop. Check the remaining
+hosts in the dialog. If only part of the change succeeded, retry the remaining selection.
+
 Wait for removal to finish before closing the browser. The [Workspace integration](../patches/010-workspace-revocation.patch)
 removes the stored consent for that site and waits for the profile write and network
 permission change. Requesting the site again requires a new decision. Browser-wide
@@ -196,7 +203,7 @@ action. Check the task history before retrying an operation without confirmation
 Each request expires within five minutes. Each read uses its own tab. Redirects, navigation, closed tabs,
 disconnected ports and revoked grants can stop a task. Pausing invalidates an in-flight result.
 A snapshot uses the [same field checks and text limits](#ask-about-open-pages) as the built-in reader.
-Site permissions can outlive a task. Remove them in **Granted sites**.
+Site permissions can outlive a task. Remove them in **Site access**.
 
 The Rust host connects the browser's framed native messaging port to local stdio clients over a
 private Unix socket or a per-user Windows named pipe. There is no HTTP listener. The OS user is

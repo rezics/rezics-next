@@ -6,7 +6,6 @@ import { openReaderTab } from '../agent/reader-tabs';
 import { takeDraft } from '../agent/omnibox';
 import { PanelsTopLeft } from 'lucide-react';
 import { assistantPage, trustedPage } from '@rezics/browser-contract/workspace';
-import { GrantedSites } from './GrantedSites';
 import { Reader } from './Reader';
 import { useTabs } from './Tabs';
 import { useLibrary } from './library';
@@ -43,7 +42,6 @@ function Assistant() {
         </Button>
       </header>
       <Reader key={space.id} space={space} tabs={tabs.tabs} assistant draft={draft} />
-      <GrantedSites />
     </main>
   );
 }

@@ -2,7 +2,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ban, Cable, Hand, Pause, Play, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Reader } from './Reader';
-import { GrantedSites } from './GrantedSites';
 import { ReviewSources } from './ReviewSources';
 import { permissionFor } from '../agent/page';
 import { nativeMessaging } from '../native';
@@ -290,7 +289,6 @@ export function Agents({
           )}
         </section>
       )}
-      <GrantedSites />
     </>
   );
 }
