@@ -94,11 +94,30 @@ function node(id: string, type: string, labels: Labels, descriptions: Labels = {
   return item;
 }
 
+type Relation = { owner: Subject; row: Statement; target: string; position: number };
+const relations = new Map<string, Relation[]>();
+function relationKey(id: string, property: string, inverse: boolean) {
+  return `classic:${id}:${property}:${inverse ? 'in' : 'out'}:`;
+}
+
 function add(owner: Subject, row: Statement) {
   (owner.statements[row.property.id] ??= []).push(row);
   if (row.property.data_type === 'wikibase-item') {
     const counts = (owner.relationCounts ??= {});
     counts[row.property.id] = (counts[row.property.id] ?? 0) + 1;
+    if (row.value.type !== 'value' || typeof row.value.content !== 'string') return;
+    const ordinal = row.qualifiers.find((q) => q.property.id === 'schema:position')?.value;
+    const position = ordinal?.type === 'value' ? Number(ordinal.content) : Infinity;
+    for (const inverse of [false, true]) {
+      const key = relationKey(inverse ? row.value.content : owner.id, row.property.id, inverse);
+      const rows = relations.get(key) ?? [];
+      rows.push({ owner, row, target: inverse ? owner.id : row.value.content, position });
+      if (inverse && row.property.id === 'rezics:chapter')
+        rows.sort(
+          (a, b) => a.position - b.position || a.target.localeCompare(b.target) || a.row.id.localeCompare(b.row.id),
+        );
+      relations.set(key, rows);
+    }
   }
 }
 
@@ -224,29 +243,122 @@ export function classicSubjectRead(id: string, locale: string, context = globalC
   return { subject: { ...item, statements, context }, summary: classicSummary(id, locale), related, account: null };
 }
 
-export function classicRelationRows(id: string, property: string, inverse: boolean, locale: string) {
-  const owners = inverse ? nodes.values() : [nodes.get(id)!];
-  return Array.from(owners).flatMap((owner) =>
-    (owner.statements[property] ?? []).flatMap((row) => {
-      if (row.value.type !== 'value' || typeof row.value.content !== 'string') return [];
-      if (inverse && row.value.content !== id) return [];
-      const target = inverse ? owner.id : row.value.content;
-      if (!nodes.has(target)) return [];
+// The serial is a separate fictional work. Keep the sourced Cheng–Jia contents intact.
+export const longSerial = {
+  id: '0193d120-0000-7000-8000-000000000001',
+  edition: '0193d120-0000-7000-8000-000000000002',
+  chapter: (number: number) => `0193d120-0000-7000-8000-${String(10000 + number).padStart(12, '0')}`,
+  membership: (number: number) => `0193d120-0000-7000-8000-${String(20000 + number).padStart(12, '0')}`,
+};
+
+export function prepareLongSerial() {
+  if (nodes.has(longSerial.id)) return;
+  const book = node(longSerial.id, 'schema:Book', {
+    en: 'The Lantern Ships',
+    'zh-Hant': '燈船記',
+    'zh-Hans': '灯船记',
+  });
+  const edition = node(longSerial.edition, 'bf:Instance', {
+    en: 'The Lantern Ships · Selected chapters',
+    'zh-Hant': '燈船記選集',
+    'zh-Hans': '灯船记选集',
+  });
+  const preview = node('0193d120-0000-7000-8000-000000000003', 'skos:Concept', { en: 'Flash-forward' });
+  function place(owner: Subject, chapter: number, number: number, position: number) {
+    const membership = statement(
+      longSerial.membership(number),
+      'rezics:chapter',
+      longSerial.chapter(chapter),
+      'https://example.org/lantern-ships',
+    );
+    membership.qualifiers.push({
+      property: { id: 'schema:position', data_type: release.properties['schema:position']!.datatype },
+      value: { type: 'value', content: String(position) },
+    });
+    if (number === 16)
+      membership.qualifiers.push({
+        property: { id: 'wdt:P642', data_type: 'wikibase-item' },
+        value: { type: 'value', content: preview.id },
+      });
+    add(owner, membership);
+  }
+  for (let number = 1; number <= 2000; number++) {
+    const title =
+      number === 1600
+        ? 'The last ferry from the western lighthouse'
+        : number === 1602
+          ? 'Interlude · A letter from the harbour'
+          : `Chapter ${number}`;
+    if (number !== 16)
+      node(longSerial.chapter(number), 'schema:Chapter', {
+        en: title,
+        'zh-Hant': number === 1600 ? '西岸燈塔的末班船' : number === 1602 ? '插曲 · 港口來信' : `第${number}章`,
+        'zh-Hans': number === 1600 ? '西岸灯塔的末班船' : number === 1602 ? '插曲 · 港口来信' : `第${number}章`,
+      });
+    // A repeated passage and an interlude sharing a number with its predecessor.
+    place(book, number === 16 ? 1600 : number, number, number === 1602 ? 1601 : number);
+  }
+  place(edition, 1590, 2001, 1);
+  place(edition, 1600, 2002, 2);
+  place(edition, 1610, 2003, 3);
+}
+
+export function classicRelationPage(
+  id: string,
+  property: string,
+  inverse: boolean,
+  locale: string,
+  limit: number,
+  cursor?: string,
+  query?: URLSearchParams,
+) {
+  const key = relationKey(id, property, inverse);
+  const rows = relations.get(key) ?? [];
+  const before = query?.get('direction') === 'before';
+  const position = query?.get('position');
+  const subject = query?.get('positionSubject') ?? '';
+  const statement = query?.get('positionStatement') ?? '';
+  const prefix = key + (before ? 'before:' : '');
+  let offset = before ? rows.length : 0;
+  if (cursor) offset = cursor.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : before ? 0 : rows.length;
+  else if (position) {
+    // Find the lower bound without hydrating the intervening chapter summaries.
+    const ordinal = position === '~' ? Infinity : Number(position);
+    let end = rows.length;
+    offset = 0;
+    while (offset < end) {
+      const middle = Math.floor((offset + end) / 2);
+      const item = rows[middle]!;
+      const order =
+        item.position - ordinal || item.target.localeCompare(subject) || item.row.id.localeCompare(statement);
+      if (order < 0) offset = middle + 1;
+      else end = middle;
+    }
+  }
+  const selected = before
+    ? rows.slice(Math.max(0, offset - limit), offset).reverse()
+    : rows.slice(offset, offset + limit);
+  const next = before ? offset - selected.length : offset + selected.length;
+  const page = selected
+    .filter(({ target }) => nodes.has(target))
+    .map(({ owner, row, target }) => {
       const summary = classicSummary(target, locale);
-      return [
-        {
-          subject: target,
-          target,
-          external: null,
-          property,
-          label: summary.label.value,
-          type: summary.type,
-          summary,
-          statement: inverse ? row.id : row,
-          assertion: row,
-          related: classicSubjectRead(owner.id, locale).related,
-        },
-      ];
-    }),
-  );
+      return {
+        subject: target,
+        target,
+        external: null,
+        property,
+        label: summary.label.value,
+        type: summary.type,
+        summary,
+        statement: inverse ? row.id : row,
+        assertion: row,
+        related: classicSubjectRead(owner.id, locale).related,
+      };
+    });
+  return {
+    [inverse ? 'links' : 'relations']: page,
+    count: { value: rows.length, exact: true },
+    next: next > 0 && next < rows.length ? `${prefix}${next}` : null,
+  };
 }

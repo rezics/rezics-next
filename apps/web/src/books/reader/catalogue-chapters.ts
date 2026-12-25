@@ -16,6 +16,7 @@ export type ChapterPlacement = {
   statement: string;
   position: string | undefined;
 };
+export type ChapterSeek = { position: string; subject?: string | undefined; statement?: string | undefined };
 export type ChapterWindow = { items: ChapterPlacement[]; next: string | null };
 
 function placement(
@@ -59,6 +60,8 @@ export async function chapterWindow(
     inverse,
     cursor,
     spoiler,
+    seek,
+    before,
   }: {
     id: string;
     context: string;
@@ -66,6 +69,8 @@ export async function chapterWindow(
     inverse: boolean;
     cursor: string | null;
     spoiler: number;
+    seek?: ChapterSeek | undefined;
+    before?: boolean | undefined;
   },
   signal: AbortSignal,
 ): Promise<ChapterWindow | null> {
@@ -74,7 +79,20 @@ export async function chapterWindow(
     language: locale,
     property: chapterMembership,
     limit: chapterWindowSize,
-    ...(cursor ? { cursor } : {}),
+    ...(cursor
+      ? { cursor }
+      : seek
+        ? {
+            position: seek.position,
+            ...(seek.subject && seek.statement
+              ? {
+                  positionSubject: seek.subject,
+                  positionStatement: seek.statement,
+                }
+              : {}),
+          }
+        : {}),
+    ...(before ? { direction: 'before' as const } : {}),
   };
   const options = { query, fetch: { signal, cache: 'no-store', redirect: 'manual' } as const };
   const subject = client.subjects({ id });

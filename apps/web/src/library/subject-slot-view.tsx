@@ -1936,8 +1936,9 @@ function SubjectLibrarySlotView({
   const guest = quick && data.session === 'signed-out';
   const guestPanel = guest && (collectionList || (grouped && entryPutAdmitted));
   const stateInCollections = (showPanel || guestPanel) && grouped;
-  const primaryCollection = stateInCollections && !reading;
-  const showEntryState = primaryCollection && data.session === 'signed-in' && data.entryAvailable && !!entry;
+  const collectionState = stateInCollections && !reading;
+  const primaryCollection = collectionState && subject.type !== 'schema:Chapter';
+  const showEntryState = collectionState && data.session === 'signed-in' && data.entryAvailable && !!entry;
   const hasManagement = canChooseState || (data.entryAvailable && !!entry);
   const progress = useOperation('progress_session.create');
   const historyAvailable = useOperation('progress_session.list');

@@ -109,6 +109,14 @@ export const readCatalogueChapterWindow = createServerFn({ method: 'GET' })
         id: v.pipe(v.string(), v.uuid()),
         context: v.pipe(v.string(), v.uuid()),
         inverse: v.boolean(),
+        before: v.optional(v.boolean()),
+        seek: v.optional(
+          v.strictObject({
+            position: v.pipe(v.string(), v.maxLength(1500), v.regex(/^(?:[+-]?[0-9]+(?:[.][0-9]+)?|~)$/)),
+            subject: v.optional(v.pipe(v.string(), v.uuid())),
+            statement: v.optional(v.pipe(v.string(), v.uuid())),
+          }),
+        ),
         spoiler: v.picklist([0, 1, 2]),
         cursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(8192))),
       }),

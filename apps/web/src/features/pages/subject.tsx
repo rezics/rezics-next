@@ -1859,6 +1859,37 @@ export function SubjectPage({
         link={ContextLink}
       />
     ) : null;
+  const chapterOverview = overview &&
+    !framed &&
+    read &&
+    read.subject.type === 'schema:Chapter' &&
+    !page.account &&
+    !read.account &&
+    read.subject.context === factsContext && (
+      <ChapterOverview
+        preferencesPending={readerPreferencesPending}
+        subject={read.subject}
+        scope={{
+          id: read.subject.id,
+          context: read.subject.context,
+          realm,
+          locale,
+          spoiler: publicationReader.spoilerLevel,
+        }}
+        origin={visitReturn}
+        workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
+        editor={
+          <HostedChapterEditor
+            id={read.subject.id}
+            type={read.subject.type}
+            label={subjectPageTitle(page, locale)}
+            context={read.subject.context}
+            realm={realm}
+            locale={locale}
+          />
+        }
+      />
+    );
   const detailLead =
     detailTop && read && !bookTop
       ? {
@@ -1871,7 +1902,7 @@ export function SubjectPage({
           workPublication,
           audience,
           follow: !!peopleFamily && !!actions,
-          showScore: !!workVisit || placesType(composition.remaining.content, 'RatingSummary'),
+          showScore: !chapterOverview && (!!workVisit || placesType(composition.remaining.content, 'RatingSummary')),
           showLibrary:
             creativeWork ||
             readingOverview ||
@@ -1902,12 +1933,15 @@ export function SubjectPage({
               {peopleProfiles}
             </PeopleProfileContext>
           ) : (
-            <CompositionRender
-              document={summaryDocument}
-              definitions={pageDefinitions}
-              components={pageComponents(framed)}
-              root={CompositionRoot}
-            />
+            <>
+              {chapterOverview}
+              <CompositionRender
+                document={summaryDocument}
+                definitions={pageDefinitions}
+                components={pageComponents(framed)}
+                root={CompositionRoot}
+              />
+            </>
           ),
           tags: tagDestination ? overviewTags : null,
           destinations: peopleFamily ? (
@@ -2333,36 +2367,7 @@ export function SubjectPage({
             spoiler={publicationReader.spoilerLevel}
           />
         )}
-        {overview &&
-          !framed &&
-          read &&
-          read.subject.type === 'schema:Chapter' &&
-          !page.account &&
-          !read.account &&
-          read.subject.context === factsContext && (
-            <ChapterOverview
-              subject={read.subject}
-              scope={{
-                id: read.subject.id,
-                context: read.subject.context,
-                realm,
-                locale,
-                spoiler: publicationReader.spoilerLevel,
-              }}
-              origin={visitReturn}
-              workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
-              editor={
-                <HostedChapterEditor
-                  id={read.subject.id}
-                  type={read.subject.type}
-                  label={subjectPageTitle(page, locale)}
-                  context={read.subject.context}
-                  realm={realm}
-                  locale={locale}
-                />
-              }
-            />
-          )}
+        {!detailLead && chapterOverview}
         {view === 'contents' &&
           bookRead &&
           !page.account &&
@@ -2382,6 +2387,7 @@ export function SubjectPage({
             page={page}
             key={JSON.stringify([
               bookRead.subject.id,
+              chapterFocus(currentAddress),
               page.context?.id,
               realm,
               readingAdmission,

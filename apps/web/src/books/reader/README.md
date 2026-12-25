@@ -29,9 +29,16 @@ from the holder’s `rezics:chapter` assertions. The same Chapter can belong to 
 once. Its incoming assertion selects the parent and the precise row to focus on return. Previous and Next
 require that exact row in the parent’s current forward list. Changing the parent changes both neighbours.
 
-The list reveals eight rows at a time. Its reader asks for 24 placements per native page, redacting spoilers
-before sending labels to the browser. A cold visit seeks through at most five pages automatically. Readers
-can request more when the placement is farther away. A missing or withheld placement grants no navigation.
+The list reveals eight rows at a time. **Go to chapter** looks up the printed position. A gap shows the
+surrounding rows without selecting a substitute. Ties stay in native order. Selecting a row stores the
+Chapter ID, statement ID and numeric position (or the unnumbered group) in the parent Contents address.
+A cold return reads at that key and strictly before it, up to 24 placements per direction. Each request
+rechecks the reader and redacts spoilers before sending labels to the browser. Explicit continuation
+can advance through an empty window. Nothing requires a total or the preceding pages.
+
+A Chapter places the parent and reading above Collections and ratings. A missing or withheld incoming
+placement leaves the book selector unset and offers no neighbouring chapters. A reader may explicitly
+choose another disclosed placement. The Reader return then carries that choice.
 
 Link a reading accepts a public Reader link copied from the exact published chapter. The ordinary correction
 workflow proposes the `rezics:hostedChapter` value with that source. Only an accepted statement and matching
@@ -41,6 +48,8 @@ the selected parent. The catalogue identity, discussion and collections survive 
 
 See [Dream of the Red Chamber](../../stories/book/works/dream-of-the-red-chamber.stories.tsx) for a 120-row
 example with one linked reading. Chapter 2 has the same title as a hosted item and no explicit match.
+In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), jump to 1600 of 2000,
+switch to the same passage at 16 or an anthology at 2, or advance through both chapters numbered 1601.
 
 ## Hosted visit lifetime
 

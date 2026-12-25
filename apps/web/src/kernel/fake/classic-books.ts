@@ -24,7 +24,7 @@ import {
   classicBookDefinitions,
   classicBooks,
   classicFixtureId,
-  classicRelationRows,
+  classicRelationPage,
   classicSubjectRead,
   classicSummary,
   isClassicBookSubject,
@@ -538,17 +538,16 @@ function threadPage(
   };
 }
 
-function relations(id: string, property: string, inverse: boolean, locale: string, limit: number, cursor?: string) {
-  const rows = classicRelationRows(id, property, inverse, locale);
-  const prefix = `classic:${id}:${property}:${inverse ? 'in' : 'out'}:`;
-  const offset = cursor?.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : cursor ? rows.length : 0;
-  const page = rows.slice(offset, offset + limit);
-  return {
-    [inverse ? 'links' : 'relations']: page,
-    count: { value: rows.length, exact: true },
-    next: offset + page.length < rows.length ? `${prefix}${offset + page.length}` : null,
-    freshness,
-  };
+function relations(
+  id: string,
+  property: string,
+  inverse: boolean,
+  locale: string,
+  limit: number,
+  cursor?: string,
+  query?: URLSearchParams,
+) {
+  return { ...classicRelationPage(id, property, inverse, locale, limit, cursor, query), freshness };
 }
 
 type PageInput = {
@@ -938,9 +937,10 @@ export const routes: FakeRoute[] = [
           id,
           query.get('property') ?? '',
           target === 'links',
-          language(request),
+          query.get('language') ?? language(request),
           limit,
           query.get('cursor') ?? undefined,
+          query,
         ),
       };
     },
