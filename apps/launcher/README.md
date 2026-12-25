@@ -99,7 +99,7 @@ Discovery reports matching local instances. Archived candidates include `archive
 
 Use a JSON array with an `executable` per game for `inspect-vn` and `import-vn`. Discovery candidates have
 the executable and working folder needed for this array. Paths may be absolute or relative to that file. Each row can
-set `name`, `workingDirectory`, `saveDirectory`, `renpySaveName` and `subjectId`. Inspection reports engine,
+set `name`, `workingDirectory`, `saveDirectory`, `renpySaveName`, `subjectId` and [`installSource`](../../packages/launcher-contract/src/install-source.ts). Inspection reports engine,
 title and save folders when available. Review the results before importing the selected rows. Import returns the
 existing instance for a matching executable and working folder. An archived match returns `status: "archived"`
 with its existing instance. Restore it to bring it back into Installed. Import leaves the matched instance's

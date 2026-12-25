@@ -574,6 +574,7 @@ function Launcher({ account }: { account: ReactNode }) {
             library={library}
             returnId={view.type === 'installed' ? view.returnId : undefined}
             playing={session?.instanceId}
+            openPanel={openPanel}
             open={openGame}
             archive={openArchive}
             collections={openCollections}

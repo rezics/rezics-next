@@ -1,5 +1,6 @@
 import {
   maxVisualNovelSubjectQueryLength,
+  parseInstallSource,
   type Instance,
   type VisualNovelSubjectMatch,
 } from '@rezics/launcher-contract';
@@ -215,6 +216,7 @@ export async function visualNovels(
         ...(saveFolder && { saveDirectory: resolve(base, saveFolder) }),
         ...(renpySaveName && { renpySaveName }),
         ...(subjectId && { subjectId }),
+        ...(input.installSource !== undefined && { installSource: parseInstallSource(input.installSource) }),
       };
       if (!apply || instance) {
         results.push({
