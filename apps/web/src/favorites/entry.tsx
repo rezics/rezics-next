@@ -62,9 +62,11 @@ export function ThreadFavoriteProvider({
       refetchOnReconnect: 'always' as const,
     })),
   });
-  const admitted = queries.flatMap(({data, isError}) =>
+  const admitted = queries.flatMap(({ data, isError }) =>
     canRead && batchEnabled && !isError && data?.kind === 'states' && data.states.threadId === threadId
-      ? [data.states] : []);
+      ? [data.states]
+      : [],
+  );
   const states = admitted[0] ? { ...admitted[0], posts: admitted.flatMap((batch) => batch.posts) } : null;
   let context: FavoriteContext | null = null;
   if (reader?.current() && pageReady) {

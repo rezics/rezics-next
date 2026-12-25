@@ -45,11 +45,12 @@ export function conversationTree(
   function enqueue(parent: number | undefined, depth: number) {
     const group = children.get(parent);
     if (!group) return;
-    if (order) group.sort((a, b) =>
-      order === 'best'
-        ? scores.get(b.index)! - scores.get(a.index)!
-        : compareDates(dates.get(a.index)!, dates.get(b.index)!, order),
-    );
+    if (order)
+      group.sort((a, b) =>
+        order === 'best'
+          ? scores.get(b.index)! - scores.get(a.index)!
+          : compareDates(dates.get(a.index)!, dates.get(b.index)!, order),
+      );
     for (let i = group.length - 1; i >= 0; i--) {
       const row = group[i]!;
       pending.push({ row, depth, hidden: conversationRowHidden(row, collapsed) });

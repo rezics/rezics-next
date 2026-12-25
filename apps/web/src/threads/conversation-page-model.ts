@@ -31,7 +31,11 @@ export type ConversationPageModel = {
  * coloring rejects whole cycles, including cycles longer than the visual limit, in linear time.
  * No content reader, sorting, recursion, thread total or off-page traversal belongs here.
  */
-export function conversationPageModel(threadId: string, posts: readonly ConversationPost[], boundaries?: ReadonlySet<number>): ConversationPageModel {
+export function conversationPageModel(
+  threadId: string,
+  posts: readonly ConversationPost[],
+  boundaries?: ReadonlySet<number>,
+): ConversationPageModel {
   const positions = new Map<string, number>();
   const duplicates = new Set<string>();
   const metrics = { indexVisits: 0, edgeVisits: 0, cycleVisits: 0, ancestorVisits: 0 };

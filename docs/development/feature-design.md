@@ -62,6 +62,12 @@ return to see which parts belong together. A component can own a complete sectio
 | The interaction depends on what the records mean | Keep the composition with that feature, even when several types or pages use it. [ReviewSection](../../apps/web/src/features/pages/review-section.tsx) owns how the public distribution, themes, summary, invitation and list fit together. A page requests one [ReviewList](../subject-pages.md#browse-and-narrow-reviews). |
 | A change affects which data can be read, written, shared or restored | The application route selects the visit and return address. The resource owner supplies permitted reads and commands for that identity. Bind them to the component through existing providers or typed inputs. Check authority again at execution. |
 
+For a [discussion](../../apps/web/src/threads/README.md#post-reading-rhythm), use the whole reading
+region. A post owns one author line and one action bar. Use the same `FeedActionBar` from feed cards and
+the discussion, with a destination appropriate to each. Inspect the
+[populated visit](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--populated-discussion)
+and a [long conversation](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--large-conversation).
+
 For example, [EntityPicker](../../packages/ui/src/components/entity-picker.tsx) handles accessible Subject
 search, obsolete completions and selection by identity. [DiscussionSubjects](../../apps/web/src/threads/discussion-subjects.tsx)
 excludes the required Subject. [ReviewThemePicker](../../apps/web/src/threads/review-theme-picker.tsx)
@@ -219,14 +225,17 @@ meaning, such as a reply chain or a curated reading order.
 
 ## Moving through a list
 
-Choose how people move by what they came to do. A lone **Next page** at the foot of a long list
-interrupts browsing and gives someone returning to a known place no way to reach it directly.
+Choose how people move by what they came to do. Keep a standalone **Next page** out of ordinary reading
+and browsing. A cursor tells the client how to fetch another batch. It creates no requirement to show a page
+boundary. Keep deliberate paging for tasks that benefit from choosing a position, comparing groups or
+revisiting known results. Short previews can link directly to the full list.
 
 - **Find or compare.** In a shelf, sorted catalogue or review queue, show the current range and a compact
   page control near the results. Keep navigation within reach after a long page. Offer nearby numbers and
   a direct jump when a chosen page can be read independently. Keep the order and filters in the address
   where it is shareable. A short list that fits has no pager.
-- **Keep reading.** In a feed, bring the next items in as the reader approaches the end. Keep the visible
+- **Keep reading.** In feeds and discussions, bring the next items in as the reader approaches the end.
+  Apply the same default when browsing reviews, notifications and search results in sequence. Keep the visible
   item in place. A change of virtual page can mark a location without interrupting scrolling. Preserve an
   explicit way to continue with the keyboard, reach the footer, retry a failed read and recognize the end.
   Bound requests and retained items. A sparse response or stationary viewport cannot trigger an endless loop.
@@ -319,6 +328,12 @@ For each visible element, ask what a person would miss if it disappeared here. K
 choose, act or avoid a consequential mistake. Weigh the cost of repetition across a full list and the space it
 takes from primary content on a phone. Review the populated page alongside the destination. Available data,
 component slots and existing assertions carry no display requirement of their own.
+
+Before adding a visible element, identify the decision it supports, what disappears if it is removed,
+the installed component that owns that decision and when the reader needs it. Compare the resting view
+with the activated view. Put editing tools behind the writing entry and occasional commands in the resource
+menu. Keep the entry and its expanded editor in one interaction. A feature with its own request or permission
+check can still contribute one item to another component. Avoid a second section for the same task.
 
 Group facts with the content they describe. Place a count or state beside an action when it describes that
 action, such as a reply count on a discussion link. Keep progress with the work. Distinguish personal judgments

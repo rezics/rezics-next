@@ -223,8 +223,8 @@ first-page pins and twenty ordinary results with one batched identity read. Rank
 Hot. A supplied answer status identifies a question in the row. A repeated title adds no excerpt.
 Thread activity gives the public reply count once, including zero and lower bounds. The count links to the
 first readable reply in the current order and restores focus on return. When activity is withheld, keep
-the jump without a count. Opening Reply addresses the opening post. Write a reply starts or resumes
-the page draft. A confirmed vote stays in its target's queue until a new page takes ownership. It leaves
+the jump without a count. The reply bar starts or resumes the single discussion draft.
+A confirmed vote stays in its target's queue until a new page takes ownership. It leaves
 the conversation activity observation and unrelated reader actions current.
 
 Use the same create, reply and watch controls for guests. Name the action and its target when asking for
@@ -242,8 +242,8 @@ needs current reply advice before offering an editor. Membership alone never aut
 
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
 first personal read belongs to opening the corresponding control. Save opens the same collection picker
-on a card, in Discussion controls and on each available post. An open discussion uses one batched read
-for its bookmark indicators. Confirming an addition or removal targets the selected destination and the
+on a card, in Discussion controls and on each available post. An open discussion reads bookmark
+indicators in batches of at most 40 unique post IDs. Confirming an addition or removal targets the selected destination and the
 exact discussion or post. Dismissing the picker preserves membership and returns focus to its trigger.
 A Subject quotation has its own
 destination and never inherits a Thread action. A report requires the source's report admission and
@@ -252,7 +252,10 @@ or account coordinates. A visitor can share the public conversation they are rea
 
 Build the byline from this window’s public authors. Never carry identity details over from a private notice.
 Keep the portrait, name and visible handle together in one profile link when a valid handle is available.
-Compact rows show the handle when it is the only label or distinguishes namesakes in the window. Use
+`Byline` keeps the name to one line and reserves room for the timestamp and adjacent actions. Show the handle
+when it is the only label or distinguishes namesakes. The same profile link reveals the full identity on
+hover or focus. Compare the [long name](https://storybook.rezics.com/?path=/story/patterns-community-byline-interface--long-name)
+with the byline in a nested phone reply. Use
 `AccountAvatar` with the same admitted ID and label as other account surfaces. Missing and deleted authors
 keep the appropriate owner label and a neutral icon. A suppressed author has no portrait or profile link.
 
@@ -308,7 +311,7 @@ origin. **Write a reply** checks the current discussion independently of members
 
 Read the opening before the accepted answer preview. The preview links to the selected revision even when the
 reply is on another page. Only a matching readable post and revision get the local jump and marker. First and
-last reply refer to the displayed tree on this page. Jumps reveal collapsed ancestors without reading another page.
+last reply refer to the loaded tree. Jumps reveal collapsed ancestors without reading another page.
 For an explicit question, the reader can copy two distinct exact links together. One opens the question
 revision currently displayed, the other opens the reply revision originally accepted. The pair never implies
 that the question was unchanged at acceptance. A reader may also select visible prose in a single post and
@@ -320,10 +323,9 @@ The first quotation can select the source as the reply parent. If the draft alre
 the writer keeps that parent and the existing text. Inserting the quotation never sends the reply.
 
 After a confirmed submission, the current writer can open or copy a direct link to their reply even if it
-landed beyond this page. The writer stays in place. Previous follows real visits through up to eight known
-reply windows, including an exact post that led to the next page. Jump to last page asks for the last
-window only on activation. Its cursor stays with the reader. The destination checks every reply again,
-so the final window can have gaps. This action has no effect on the saved reading position.
+landed outside the loaded replies. The writer stays in place. The reply navigation menu offers a
+deliberate jump to the end, resolved by a single tail lookup on activation. It does not change the
+saved reading position.
 
 Following the answer or a parent retains a keyboard return to the source link. Resume writing focuses the single
 admitted editor and keeps its selected parent. Pin controls stay with place navigation, separate from personal
@@ -719,15 +721,21 @@ Use the canonical book link when there is no matching return destination. The po
 details for licence, ancestry, citations, revision history and reading position. Its separate Discussion controls
 entry groups mute, thread saves, unread markers and saved discussions.
 
-Place the reply count above order, search and navigation. When reply rows separate the count from the editor,
-offer **Write a reply** beside the count, or **Continue reply** for a selected parent. Otherwise let the
-reader type directly into the same editor. Keep **Reply** on the opening post for targeting that post.
-Guests need the general reply button whenever replies are open because they have no editor. Wrap long
-translations and recovery actions. Let a confirmed zero count stand alone. A sparse page still explains
-that this page has no replies.
+The opening `FeedActionBar` owns the reply count and link, votes, share, save and overflow.
+Offer erasure of the viewer's contributions in that overflow. Keep confirmation and uncertain intent
+with the discussion when the menu closes. Each reply has its own actions and target.
+Keep a reply's position inside its path disclosure. The opening and replies need no separate action footer.
 
-View after sending preserves the list return for ordinary and new-tab navigation. Copy uses the public locator. Name each tool for assistive technology and focus the search field when opened. Keep native reply
-order across cursors. Next and Previous return to the reply region, except when resuming an exact post. Only replies reserve a gutter for the author avatar and a collapsible branch rail.
+Place one quiet writing entry directly under the opening, before list controls and replies. Activate it
+to expand the editor in place and focus the text. Keep the guest entry in the same place and resolve
+sign-in on activation. The [reply context](reply-context.md#bounded-page-branches) owns targeting,
+cancellation and draft retention. Honor reduced motion and preserve focus through the transition.
+
+`ConversationBranches` owns sorting, branch controls and loaded-post navigation. Only offer sibling
+sorting when the complete discussion is available. Preserve native batch order as more replies arrive.
+A new child of a previously loaded post keeps its parent link without moving the reading position.
+View after sending retains the list return in the same tab and new tabs. Copy uses the public locator.
+Only replies reserve a gutter for the author avatar and a collapsible branch rail.
 Align each reply’s parent excerpt, text and compact actions to its byline. Keep one composer and retain its
 draft when inspecting a post or navigating between reply targets.
 
@@ -912,7 +920,7 @@ reply-selection callback and single composer. The model never sorts the canonica
 The existing native exact-post locator is used for missing parents; no new hierarchy producer or hydration seam is
 introduced. The priority post action and document renderer interfaces are unchanged.
 
-Find on this page matches readable post text outside spoilers and can narrow it by a disclosed participant.
+Find in loaded posts matches readable post text outside spoilers and can narrow it by a disclosed participant.
 It includes collapsed replies on the loaded page, with numbered jumps and a return to matches. It never searches
 the editor, another page or private drafts. It makes no network request and writes no query into the URL.
 
@@ -921,7 +929,7 @@ the editor, another page or private drafts. It makes no network request and writ
 The addressed discussion registers Replies in the [shared search field](../search/README.md#page-presets).
 Keep the search and its current page of matches together over the conversation. Returning from a result
 tab preserves both. Switching to global search opens a separate draft and releases the matches.
-Find on this page still follows branches within the loaded comments.
+Find in loaded posts still follows branches within the loaded comments.
 
 Without a mounted header or in an embedded discussion, keep the field beside the order selector. Below
 28rem of conversation width, a magnifier opens it over the toolbar. In either placement, scroll results
@@ -1149,12 +1157,15 @@ uses the same title check. Both paths validate the returned Thread, target and v
 reading the publication context. An explicit cursor still requires a title check before consuming the cursor, so a
 renamed discussion keeps its redirect even if the former page has expired.
 
-The post continuation is signed for the reader, client and authentication epoch. Keep a public continuation
-in ordinary anonymous HTML. When the current browser reader becomes known, wait for that reader's admitted
-page before offering Next. Ordinary activation of a member continuation uses the existing router and page
-loader so the public server render does not consume an account cursor. Preserve modified clicks and the
-address, explicit invalid-cursor recovery and the original title check. Retiring an initial private read
-before its first result must leave a closed read state without mounting an empty page.
+The post continuation is signed for the reader, client and authentication epoch. [Continuous replies](continuous-replies.tsx)
+requests one batch on downward movement near the end through the admitted reader's existing server function.
+An anonymous continuation waits for replacement when a member connects. Check the reader, thread, opening,
+board security and cursor before appending. Retire outstanding work on visit or account changes.
+Keep one opening and at most four active reply windows. Preserve the original source index for each post's media,
+mentions, revision and command advice. Keep up to eight earlier positions for deliberate return.
+A sparse result, failure or stationary viewport cannot start an automatic loop. A keyboard continuation,
+local retry and restart keep reading possible. Opening an exact post still uses its native locator.
+The browser can restore the visible reply directly without replaying intermediate requests.
 
 The opening identity, bounded native reply order and opaque continuation stay intact. The composed author map contains
 only identities disclosed by available posts; unavailable authors remain unknown without a second account batch.
@@ -1222,11 +1233,11 @@ Accounts admits identities.
   recovery controls mounted. Once the window has shown a current page, preserve its draft
   lifetime through the ordinary concealment and refresh paths. Public hydration, reader-bound
   cursors and the current page check still apply. [Browser evidence](../../../../docs/development/performance/web-visits.md#following-the-same-links-after-the-member-target-change)
-  charges time spent waiting for the member view before Next.
+  includes the wait for the member view before continuation.
 - **Growth check:** `thread-page-reading.test.ts` and `seeded-content-reading.test.ts` verify all four installed
   projections, Board generation/advice, original-page return, optional-source behavior and absence of second
   media/account reads. Native, installed, seeded browser and physical growth acceptance remain separately owned.
-  Source-shape thread-page checks follow current owners: Byline holds the edited comparison and wraps long names,
+  Source-shape thread-page checks follow current owners: Byline holds the edited comparison and truncates long names,
   TopBar the sticky header, Share stays in the post action bar, and FeedActionBar supplies Reply.
   Decision: lifetime tests wait for the actual page and personal request spies rather than a fixed number of microtasks.
   Decision: owned page publication keeps the Query stamp; an owned cancel/remove boundary lasts until its work settles, including CancelledError; route-change and locale retirement flush abandon before a successor capture; a continuation that has not bound a page query does not retire from predecessor cancel/remove and does not remove a successor cache it never started; same-account token refresh keeps the reply command; echo snapshots do not disable Send; external cache-notification retirement still cancels asynchronously without touching a newer live caller; StrictMode remount reuses the same connection generation; refresh navigation compares the de-localized thread path. See [thread page lifetime](thread-page-lifetime.md#thread-refresh-and-recovery).
@@ -1236,5 +1247,4 @@ post/thread/revision/digest and declared attachment binding. Per-post mentions u
 map: the first disclosed identity wins, including an unavailable identity, and only actual references in that exact
 body occurrence may render. Existing media, mention, thread-reading and page-context tests retain their assertions;
 the duplicate-identity rendering case and a continued-page image pin cover these concrete receiving defects.
-The unified Reply action retains the post-specific accessible name in the reader. Pagination assertions select
-the named continuation navigation rather than the preceding Following-kind navigation; exact cursor assertions remain.
+The unified Reply action retains the post-specific accessible name in the reader. The reading region keeps private continuation cursors out of visible links.

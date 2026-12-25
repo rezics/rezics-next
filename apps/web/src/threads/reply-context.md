@@ -68,7 +68,7 @@ browser, Storybook and growth verification remain deferred to integration; Web t
 
 ## Bounded page branches
 
-`conversation-page-model.ts` indexes the supplied native page without sorting, fetching, adding inferred rows or
+`conversation-page-model.ts` indexes the retained native windows without sorting, fetching, adding inferred rows or
 changing its cursor. Each row retains its supplied position. Unique current-thread IDs admit parent edges; duplicate
 addresses and unrelated threads do not. A linear functional-graph pass rejects every cycle member, including self
 parents and cycles longer than the display bound. Withheld or erased rows terminate ancestry without exposing body
@@ -79,7 +79,7 @@ the post fragment, independently of the optional preview. Opening the preview ne
 
 Each projection follows at most eight admitted parent links. The next exact parent at the bound remains a link.
 The index uses O(N) time and space. Bounded paths and related-row lists use O(8N). Sorting sibling groups takes
-at most O(N log N). Counts always mean related replies on this page within that bound, never global reply totals or complete descendants. Native page caps
+at most O(N log N). Branch counts cover related replies in the same window within that bound. Native page caps
 remain authoritative. No index operation invokes `ReplyParentReader` or walks another page.
 
 The reply bar below the opening starts a top-level reply. Choosing Reply on another post moves the
@@ -90,14 +90,14 @@ open and moves the same draft back to the opening. A guest can choose the same d
 sign-in. An exact return must still have a readable target.
 
 `ConversationBranches` wraps the passed Post component, preserving its existing actions, body and reply callback.
-The opening stays first. Replies to the opening and standalone comments share the top level. Within the current
-page, group each admitted child under its parent. The Best order compares supplied upvotes minus downvotes
+The opening stays first. Replies to the opening and standalone comments share the top level. Group each child under its parent within a native window. Keep cross-window children in their own
+batch with a parent link. For a complete single window, the Best order compares supplied upvotes minus downvotes
 within each sibling group. Missing counts contribute zero. New and Oldest compare creation dates with undated
-items last. Ties keep supplied order. Original page positions and exact anchors stay stable. The numbered path beside a reply
+items last. Ties keep supplied order. Original page positions and exact anchors stay stable. The path beside a reply
 opens its nearest supplied ancestors first, showing the public name and a short spoiler-safe excerpt on demand.
 When the parent is the opening or immediately precedes its child, the path replaces the repeated inline excerpt.
 Keep inline context for separated siblings, missing and unavailable parents, and for the reply composer.
-A path can skip to the next readable top-level reply in display order on this page. Neither a missing
+A path can skip to the next readable top-level reply in display order among loaded replies. Neither a missing
 parent nor a visual restart at the depth bound identifies a new top-level reply.
 
 Draw each rail as one continuous path from below the
@@ -120,7 +120,7 @@ clears every local fold. Both actions keep focus on the control and preserve the
 
 Following a supplied parent or another branch reveals the local collapsed ancestors, focuses the actual post
 destination and retains up to eight return points. A jump closes the path. Return reveals the origin and restores
-focus to its numbered path trigger or original inline link when still mounted, otherwise to its post. Local navigation replaces only the fragment, retaining the current opaque cursor and mounted composers.
+focus to its path trigger or original inline link when still mounted, otherwise to its post. Local navigation replaces only the fragment, retaining the current opaque cursor and mounted composers.
 Modified clicks keep ordinary link behavior. External fragment navigation reveals a locally hidden destination.
 Absent or ambiguous parents keep a localized native exact-post locator link and the existing explicit preview control;
 ordinary cross-page navigation still uses the existing authoring-departure protection, with no promise of persisted drafts.

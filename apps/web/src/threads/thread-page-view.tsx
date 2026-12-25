@@ -801,7 +801,7 @@ export function ThreadPage() {
             pageCurrent={!currentPageUnavailable}
             pageCallbackRevision={callbackRevision}
             isPageCallbackCurrent={isCallbackCurrent}
-            onNextPage={(href) => {
+            onNavigate={(href) => {
               void router.navigate({ href });
             }}
             returnTo={returnTo}
@@ -930,6 +930,7 @@ export function ThreadReadingPost({
   connectingHistoryPost,
   historySessionPending = false,
   authors,
+  postAuthors = authors,
   mentions,
   documentMedia,
   now,
@@ -978,6 +979,7 @@ export function ThreadReadingPost({
   connectingHistoryPost?: ThreadPost;
   historySessionPending?: boolean;
   authors: PageAuthors;
+  postAuthors?: PageAuthors;
   mentions: DocumentMentions;
   documentMedia?: ThreadDocumentMedia | undefined;
   now: string;
@@ -1456,7 +1458,7 @@ export function ThreadReadingPost({
     );
   }
 
-  const author = authorId === undefined ? undefined : authors?.[authorId];
+  const author = authorId === undefined ? undefined : postAuthors?.[authorId];
   const contentTitle =
     target.kind === 'post'
       ? [
@@ -1520,7 +1522,7 @@ export function ThreadReadingPost({
           postId={post.id}
           search={historyOrigin.search}
           triggerRef={menuButton}
-          extraEntry={openingActions?.erasureEntry}
+          extraEntries={openingActions && [openingActions.refreshEntry, openingActions.erasureEntry]}
           readerTools={target.kind === 'thread' && sessionKnown ? readerTools : undefined}
           details={
             editing ? null : (

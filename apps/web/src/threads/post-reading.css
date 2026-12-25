@@ -374,7 +374,9 @@
 }
 
 /* A lone branch menu fits beside the resting input. Give open tools and the editor the full column. */
-.conversation-tree:has(> [data-reply-entry] + [data-inline-tools]:not(:has(details[open])) > .comment-tools:empty) {
+.conversation-tree:has(> [data-reply-entry] + [data-inline-tools] > .comment-tools:empty):not(
+    :has(> [data-inline-tools] > details[open])
+  ) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0.25rem;

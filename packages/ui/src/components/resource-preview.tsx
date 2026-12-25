@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext, useId, useState, type ReactElement, type ReactNode } from 'react';
+import { useContext, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from '../utils';
 import { SpoilerMediaConcealed } from './media-image-sources.ts';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../shadcn/hover-card.tsx';
@@ -46,9 +46,35 @@ function PreviewCard({
   const identity = presentation === 'identity';
   const id = useId();
   const [open, setOpen] = useState(false);
+  const moved = useRef(false);
   return (
-    <HoverCard onOpenChange={setOpen}>
-      <HoverCardTrigger render={children} delay={350} aria-describedby={open ? id : undefined} />
+    <HoverCard
+      onOpenChange={(next, details) => {
+        // Expanding an editor can move an identity under a stationary pointer.
+        if (
+          next &&
+          identity &&
+          details.reason === 'trigger-hover' &&
+          !moved.current &&
+          details.trigger?.ownerDocument.activeElement?.closest('[contenteditable="true"],textarea')
+        ) {
+          details.cancel();
+          return;
+        }
+        setOpen(next);
+      }}
+    >
+      <HoverCardTrigger
+        render={children}
+        delay={350}
+        onPointerEnter={() => {
+          moved.current = false;
+        }}
+        onPointerMove={() => {
+          moved.current = true;
+        }}
+        aria-describedby={open ? id : undefined}
+      />
       <HoverCardContent
         id={id}
         role="tooltip"

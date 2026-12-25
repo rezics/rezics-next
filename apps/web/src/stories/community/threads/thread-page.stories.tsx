@@ -188,7 +188,9 @@ export const VoteAndRead: Story = {
       expect(up).toHaveAttribute('aria-pressed', 'true');
       expect(up.closest('[data-slot="reactions"]')).toHaveAttribute('aria-busy', 'false');
     });
-    const jump = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"] [data-slot="community-activity"]')!;
+    const jump = canvasElement.querySelector<HTMLElement>(
+      '[data-slot="conversation-opening"] [data-slot="community-activity"]',
+    )!;
     await expect(jump).toHaveTextContent(/^5\+$/);
     await expect(jump).toHaveAccessibleName(m.board_thread_replies_lower_bound({ count: '5' }));
     jump.focus();
@@ -444,6 +446,32 @@ export const LargeConversation: Story = {
   },
 };
 
+export const ContinueReading: Story = {
+  tags: ['interaction'],
+  args: returningReader('empty'),
+  parameters: favoriteControls,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const write = await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
+    await userEvent.click(write);
+    const editor = await mountedReplyEditor(canvas);
+    await waitFor(() => expect(editor).toHaveFocus());
+    const draft = 'I kept the library copy.';
+    await userEvent.keyboard(draft);
+    const replies = () => canvasElement.querySelectorAll<HTMLElement>('[data-reply-id]');
+    const first = replies()[0]!;
+    const more = canvas.getByRole('button', { name: m.thread_replies_more() });
+    more.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(replies()).toHaveLength(conversationPageSize * 2), { timeout: 10000 });
+    await expect(replies()[0]).toBe(first);
+    await expect(canvasElement.querySelectorAll('[data-slot="conversation-opening"]')).toHaveLength(1);
+    await expect(replies()[conversationPageSize]).toContainElement(canvasElement.ownerDocument.activeElement);
+    await expect(await mountedReplyEditor(canvas)).toBe(editor);
+    await expect(editor).toHaveTextContent(draft);
+  },
+};
+
 function answered() {
   resetQuestionExamples();
   seedAcceptedQuestionAnswer(1);
@@ -521,7 +549,9 @@ export const AnswerReturnInteraction: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 1 }) }));
     await expect(jump).toHaveFocus();
 
-    const activity = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"] [data-slot="community-activity"]')!;
+    const activity = canvasElement.querySelector<HTMLElement>(
+      '[data-slot="conversation-opening"] [data-slot="community-activity"]',
+    )!;
     await expect(activity).toHaveAccessibleName(
       m.board_thread_replies({ count: new Intl.NumberFormat(getLocale()).format(questionReplies.length) }),
     );

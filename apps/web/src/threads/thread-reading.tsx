@@ -36,7 +36,13 @@ import { readReplyParent } from './reads';
 import { parseHistoryReturnIntent } from './revision-return/history-return';
 import { beginPostArrival } from './post-arrival';
 import { CopyDiscussionLink } from './copy-discussion-link';
-import { rememberThreadSlug, threadCommentsHref, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
+import {
+  rememberThreadSlug,
+  threadCommentsHref,
+  threadLocation,
+  threadPostsHeadingId,
+  threadSearch,
+} from './thread-href';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
 import type { readThreadPersonal } from './reads';
@@ -243,7 +249,7 @@ export function ThreadReading({
   onMutation,
   onPageRefresh,
   onPostIdsChange,
-  onNextPage,
+  onNavigate,
   Post,
   authorErasure,
 }: {
@@ -266,7 +272,7 @@ export function ThreadReading({
   onMutation: () => Promise<void>;
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onPostIdsChange?: (ids: string[]) => void;
-  onNextPage?: (href: string) => void;
+  onNavigate?: (href: string) => void;
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId' | 'viewerId' | 'openRef'>;
 }) {
   const location = useLocation();
@@ -291,14 +297,29 @@ export function ThreadReading({
   const postList = useRef<HTMLOListElement>(null);
   const postsRegion = useRef<HTMLDivElement>(null);
   const stream = useContinuousReplies({
-    list: postList, page, source: sourcePage, revision: pageCallbackRevision,
-    enabled: pageCurrent && (session === 'signed-out' || session === 'signed-in') &&
-      (!page.composed || threadPageViewerMatches(page.composed, session === 'signed-in' ? readerSubject ?? page.viewerId : null)),
+    list: postList,
+    page,
+    source: sourcePage,
+    revision: pageCallbackRevision,
+    enabled:
+      pageCurrent &&
+      (session === 'signed-out' || session === 'signed-in') &&
+      !!page.composed &&
+      threadPageViewerMatches(page.composed, session === 'signed-in' ? (readerSubject ?? page.viewerId) : null),
     isCurrent: isPageCallbackCurrent,
-    restart: threadLocation(getLocale(), thread, undefined, undefined, undefined, placeReturn, pollReturn, subjectReturn),
+    restart: threadLocation(
+      getLocale(),
+      thread,
+      undefined,
+      undefined,
+      undefined,
+      placeReturn,
+      pollReturn,
+      subjectReturn,
+    ),
     onChanged: () => refreshPage(),
   });
-  const {posts, authors} = stream;
+  const { posts, authors } = stream;
   const exactPost =
     linkedPost &&
     location.hash.replace(/^#/, '') === `post-${linkedPost}` &&
@@ -418,7 +439,10 @@ export function ThreadReading({
   const [sendingReply, setReplyPending] = useState(false);
   const [replyRefresh, setReplyRefresh] = useState<object>();
   const replyPending = sendingReply || replyRefresh !== undefined;
-  const branches = useMemo(() => conversationPageModel(thread.id, posts.posts, stream.boundaries), [thread.id, posts.posts, stream.boundaries]);
+  const branches = useMemo(
+    () => conversationPageModel(thread.id, posts.posts, stream.boundaries),
+    [thread.id, posts.posts, stream.boundaries],
+  );
   const replyParents = useMemo(
     () => new Map([...branches.byId].map(([id, row]) => [id, posts.posts[row.index]!])),
     [branches, posts.posts],
@@ -518,7 +542,10 @@ export function ThreadReading({
   useLayoutEffect(() => {
     return parentReader?.connect();
   }, [parentReader]);
-  const branchScope = useMemo(() => ({}), [readAuthority, stream.oldest, sessionRevision, pageCurrent, pageCallbackRevision]);
+  const branchScope = useMemo(
+    () => ({}),
+    [readAuthority, stream.oldest, sessionRevision, pageCurrent, pageCallbackRevision],
+  );
   const refreshScope = useMemo(
     () => ({}),
     [readAuthority, thread.id, thread.boardId, realm?.id, session, currentPersonal?.viewerId, pageCallbackRevision],
@@ -935,7 +962,7 @@ export function ThreadReading({
             return;
           }
           if (
-            !onNextPage ||
+            !onNavigate ||
             event.defaultPrevented ||
             event.button !== 0 ||
             event.altKey ||
@@ -945,7 +972,7 @@ export function ThreadReading({
           )
             return;
           event.preventDefault();
-          onNextPage(sentReply.view);
+          onNavigate(sentReply.view);
         }}
       >
         {m.thread_reply_view_sent()}
@@ -1105,224 +1132,246 @@ export function ThreadReading({
                 editor: replyEditor,
                 receipt: replyReceipt,
               }}
-                model={branches}
-                complete={!continuation && !page.posts.next}
-                beforeReplies={pageCurrent ? stream.before : null}
-                tail={posts.next && onNextPage && client && page.composed && !cursorPending && observationMatches &&
-                  thread.availability === 'available' && thread.firstPost.availability === 'available' ? (
-                  <ThreadTailEntry key={pageCallbackRevision} threadId={thread.id} viewerId={signedInViewer ?? null}
+              model={branches}
+              complete={!continuation && !page.posts.next}
+              beforeReplies={pageCurrent ? stream.before : null}
+              tail={
+                stream.next &&
+                onNavigate &&
+                client &&
+                page.composed &&
+                !cursorPending &&
+                observationMatches &&
+                thread.availability === 'available' &&
+                thread.firstPost.availability === 'available' ? (
+                  <ThreadTailEntry
+                    key={pageCallbackRevision}
+                    threadId={thread.id}
+                    viewerId={signedInViewer ?? null}
                     isCurrent={isPageCallbackCurrent}
                     onLocated={(cursor) => {
-                      if (isPageCallbackCurrent()) onNextPage(threadCommentsHref(threadLocation(
-                        getLocale(), thread, cursor ?? undefined, undefined, undefined, placeReturn, pollReturn, subjectReturn,
-                      )));
+                      if (isPageCallbackCurrent())
+                        onNavigate(
+                          threadCommentsHref(
+                            threadLocation(
+                              getLocale(),
+                              thread,
+                              cursor ?? undefined,
+                              undefined,
+                              undefined,
+                              placeReturn,
+                              pollReturn,
+                              subjectReturn,
+                            ),
+                          ),
+                        );
                     }}
                   />
-                ) : null}
-                findPage={pageCurrent && observationMatches ? { posts: replyParents, authors } : undefined}
-                replySearchViewer={
-                  pageCurrent && observationMatches && parentReader
-                    ? session === 'signed-out'
+                ) : null
+              }
+              findPage={pageCurrent && observationMatches ? { posts: replyParents, authors } : undefined}
+              replySearchViewer={
+                pageCurrent && observationMatches && parentReader
+                  ? session === 'signed-out'
+                    ? null
+                    : signedInViewer
+                  : undefined
+              }
+              thread={{ id: thread.id, title: displayTitle }}
+              openingPostId={thread.firstPost.id}
+              acceptedPostId={acceptedPostId}
+              afterOpening={
+                answer ? (
+                  <AcceptedAnswerCard
+                    answer={answer}
+                    locale={getLocale()}
+                    action={clearAnswer}
+                    opening={
+                      opening?.availability === 'available' && opening.revisionId
+                        ? { postId: opening.id, revisionId: opening.revisionId }
+                        : undefined
+                    }
+                    isCurrent={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
+                    onPage={acceptedPostId !== undefined}
+                  />
+                ) : (
+                  clearAnswer
+                )
+              }
+              pollReturn={pollReturn}
+              subjectReturn={subjectReturn}
+              scope={branchScope}
+              findKey={JSON.stringify([
+                thread.id,
+                cursor,
+                linkedPost,
+                getLocale(),
+                session,
+                readerSubject,
+                sessionRevision,
+              ])}
+              current={pageCurrent}
+              placeReturn={placeReturn}
+              isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
+              hash={location.hash}
+              listRef={postList}
+              renderPost={(row, parentInPath, firstAnchor) => {
+                const post = posts.posts[row.index]!;
+                const source = stream.sources[row.index];
+                const part = source?.page ?? page;
+                const localIndex = source?.index ?? row.index;
+                const firstPost = post.id === thread.firstPost.id;
+                const reply =
+                  !firstPost && post.availability === 'available' && post.revisionId
+                    ? { postId: post.id, revisionId: post.revisionId }
+                    : undefined;
+                const selected = selection?.answer;
+                const alreadyAccepted =
+                  selected?.postId === reply?.postId && selected?.revisionId === reply?.revisionId;
+                const reactionSource = firstPost ? thread : post;
+                const personalReaction = currentPersonal?.reactions[firstPost ? thread.id : post.id];
+                const composedReactionAvailable =
+                  part.composed !== undefined &&
+                  observationMatches &&
+                  'viewerReaction' in reactionSource &&
+                  reactionSource.viewerReaction !== undefined;
+                const reactionViewerAvailable = part.composed
+                  ? composedReactionAvailable
+                  : personalReaction?.state === 'ready';
+                const reactionValue =
+                  part.composed &&
+                  observationMatches &&
+                  'viewerReaction' in reactionSource &&
+                  reactionSource.viewerReaction !== undefined
+                    ? reactionSource.viewerReaction
+                    : part.composed
                       ? null
-                      : signedInViewer
-                    : undefined
-                }
-                thread={{ id: thread.id, title: displayTitle }}
-                openingPostId={thread.firstPost.id}
-                acceptedPostId={acceptedPostId}
-                afterOpening={
-                  answer ? (
-                    <AcceptedAnswerCard
-                      answer={answer}
-                      locale={getLocale()}
-                      action={clearAnswer}
-                      opening={
-                        opening?.availability === 'available' && opening.revisionId
-                          ? { postId: opening.id, revisionId: opening.revisionId }
-                          : undefined
-                      }
-                      isCurrent={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
-                      onPage={acceptedPostId !== undefined}
-                    />
-                  ) : (
-                    clearAnswer
-                  )
-                }
-                pollReturn={pollReturn}
-                subjectReturn={subjectReturn}
-                scope={branchScope}
-                findKey={JSON.stringify([
-                  thread.id,
-                  cursor,
-                  linkedPost,
-                  getLocale(),
-                  session,
-                  readerSubject,
-                  sessionRevision,
-                ])}
-                current={pageCurrent}
-                placeReturn={placeReturn}
-                isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
-                hash={location.hash}
-                listRef={postList}
-                renderPost={(row, parentInPath, firstAnchor) => {
-                  const post = posts.posts[row.index]!;
-                  const source = stream.sources.get(post.id);
-                  const part = source?.page ?? page;
-                  const localIndex = source?.index ?? row.index;
-                  const firstPost = post.id === thread.firstPost.id;
-                  const reply =
-                    !firstPost && post.availability === 'available' && post.revisionId
-                      ? { postId: post.id, revisionId: post.revisionId }
-                      : undefined;
-                  const selected = selection?.answer;
-                  const alreadyAccepted =
-                    selected?.postId === reply?.postId && selected?.revisionId === reply?.revisionId;
-                  const reactionSource = firstPost ? thread : post;
-                  const personalReaction = currentPersonal?.reactions[firstPost ? thread.id : post.id];
-                  const composedReactionAvailable =
-                    part.composed !== undefined &&
-                    observationMatches &&
-                    'viewerReaction' in reactionSource &&
-                    reactionSource.viewerReaction !== undefined;
-                  const reactionViewerAvailable = part.composed
-                    ? composedReactionAvailable
-                    : personalReaction?.state === 'ready';
-                  const reactionValue =
-                    part.composed &&
-                    observationMatches &&
-                    'viewerReaction' in reactionSource &&
-                    reactionSource.viewerReaction !== undefined
-                      ? reactionSource.viewerReaction
-                      : part.composed
-                        ? null
-                        : personalReaction?.state === 'ready'
-                          ? personalReaction.value
-                          : null;
-                  return (
-                    <Post
-                      openingActions={
-                        branches.byId.get(thread.firstPost.id) === row ? openingActions(firstAnchor) : undefined
-                      }
-                      readerTools={firstPost && pageCurrent ? renderReaderTools?.(displayTitle, page) : undefined}
-                      anchorId={row.anchorId}
-                      pageIndex={row.index}
-                      documentIndex={localIndex}
-                      post={post}
-                      threadTitle={thread.title}
-                      readAuthority={readAuthority}
-                      historyReadAuthority={historyReadAuthority}
-                      historySessionPending={session === 'unknown'}
-                      {...(preserveHistoryOnConnect
-                        ? { connectingHistoryPost: sourcePage.posts.posts[row.index]! }
-                        : {})}
-                      authors={part.authors === null ? null : authors}
-                      composed={part.composed}
-                      reactionFieldsAvailable={
-                        !part.composed || ('reactions' in reactionSource && reactionSource.reactions !== undefined)
-                      }
-                      reactionViewerAvailable={reactionViewerAvailable}
-                      mentions={
-                        part.documentMentions
-                          ? mentionsForThreadPost(part.documentMentions, post, localIndex)
-                          : part.mentions
-                      }
-                      documentMedia={part.documentMedia}
-                      now={now}
-                      viewerId={commandViewerId ?? undefined}
-                      personalReady={commandPersonalReady}
-                      onChange={updatePost}
-                      target={firstPost ? { kind: 'thread', id: thread.id } : { kind: 'post', id: post.id }}
-                      counts={firstPost ? (thread.reactions ?? {}) : 'reactions' in post ? (post.reactions ?? {}) : {}}
-                      value={reactionKinds.find((kind) => kind === reactionValue) ?? null}
-                      signedIn={commandSession === 'signed-in'}
-                      sessionKnown={commandSession === 'signed-in' || commandSession === 'signed-out'}
-                      returnTo={returnTo}
-                      verification={verification}
-                      onMutation={onMutation}
-                      onPageRefresh={refreshPage}
-                      onOpeningPostChange={(restored) => {
-                        if (!isPageCallbackCurrent()) return;
-                        const title = restored ? thread.title : null;
-                        setReading((current) => ({
-                          ...current,
-                          page: { ...current.page, thread: { ...current.page.thread, title } },
-                        }));
-                        rememberThreadSlug(thread.id, title);
-                        if (!isPageCallbackCurrent()) return;
-                      }}
-                      parentInPath={parentInPath}
-                      replyParents={replyParents}
-                      replyParentReader={parentReader}
-                      replyPending={replyPending || !replyAvailable}
-                      replyUnavailable={guestReplyBlocked || !pageCurrent || (session !== 'signed-in' && !guestReply)}
-                      guestReplyHref={!firstPost && guestReply && row.readable ? replyDestination(post.id) : undefined}
-                      onReply={() => {
-                        if (replyAvailable) selectReplyParent(post.id);
-                      }}
-                      onQuoteReply={
-                        canFocusReply && currentPersonal?.viewerId && row.readable
-                          ? (quote) => {
-                              if (
-                                !isPageCallbackCurrent() ||
-                                currentWriteVisit.current !== writeVisit ||
-                                observation.snapshot() !== sessionRevision ||
-                                replyTargetRef.current !== replyTarget
-                              )
-                                return false;
-                              if (!quoteReplyRef.current?.(quote)) return false;
-                              // The first citation can start a targeted reply. Further citations never redirect it.
-                              selectReplyParent(replyTarget.parentId ?? post.id);
-                              return true;
-                            }
-                          : undefined
-                      }
-                      acceptedAnswerAction={
-                        answerOwner && reply && !alreadyAccepted ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="ui-control-sm"
-                            disabled={answerCommand.disabled}
-                            onClick={() => void answerCommand.send(reply)}
-                          >
-                            {selected || selection?.canClear === true
-                              ? m.thread_answer_replace()
-                              : m.thread_answer_accept()}
-                          </Button>
-                        ) : null
-                      }
-                      acceptedAnswerFeedback={post.id === answerCommand.feedbackPost ? answerCommand.feedback : null}
-                      subjects={part.provenanceSubjects}
-                      currentVote={currentPersonal?.reviewVotes[post.id]}
-                      review={firstPost && thread.kind === 'review'}
-                      reviewScope={
-                        firstPost &&
-                        pageCurrent &&
-                        thread.kind === 'discussion' &&
-                        !thread.question &&
-                        thread.subjectIds?.length === 1
-                          ? { subjectId: thread.subjectIds[0]!, placeId: thread.placeId }
-                          : undefined
-                      }
-                      openingTitle={
-                        firstPost &&
-                        (thread.visibility === 'published' ||
-                          (thread.kind === 'review' && thread.visibility === 'protected'))
-                          ? (thread.title ?? undefined)
-                          : undefined
-                      }
-                      reviewPlace={
-                        firstPost && thread.kind === 'review'
-                          ? page.publicationPlace?.kind === 'global'
-                            ? m.review_rating_global()
-                            : (page.realm?.title ?? m.review_rating_board_realm())
-                          : undefined
-                      }
-                    />
-                  );
-                }}
-              />
+                      : personalReaction?.state === 'ready'
+                        ? personalReaction.value
+                        : null;
+                return (
+                  <Post
+                    openingActions={
+                      branches.byId.get(thread.firstPost.id) === row ? openingActions(firstAnchor) : undefined
+                    }
+                    readerTools={firstPost && pageCurrent ? renderReaderTools?.(displayTitle, page) : undefined}
+                    anchorId={row.anchorId}
+                    pageIndex={row.index}
+                    documentIndex={localIndex}
+                    post={post}
+                    threadTitle={thread.title}
+                    readAuthority={readAuthority}
+                    historyReadAuthority={historyReadAuthority}
+                    historySessionPending={session === 'unknown'}
+                    {...(preserveHistoryOnConnect ? { connectingHistoryPost: sourcePage.posts.posts[row.index]! } : {})}
+                    authors={part.authors === null ? null : authors}
+                    postAuthors={part.authors}
+                    composed={part.composed}
+                    reactionFieldsAvailable={
+                      !part.composed || ('reactions' in reactionSource && reactionSource.reactions !== undefined)
+                    }
+                    reactionViewerAvailable={reactionViewerAvailable}
+                    mentions={
+                      part.documentMentions
+                        ? mentionsForThreadPost(part.documentMentions, post, localIndex)
+                        : part.mentions
+                    }
+                    documentMedia={part.documentMedia}
+                    now={now}
+                    viewerId={commandViewerId ?? undefined}
+                    personalReady={commandPersonalReady}
+                    onChange={updatePost}
+                    target={firstPost ? { kind: 'thread', id: thread.id } : { kind: 'post', id: post.id }}
+                    counts={firstPost ? (thread.reactions ?? {}) : 'reactions' in post ? (post.reactions ?? {}) : {}}
+                    value={reactionKinds.find((kind) => kind === reactionValue) ?? null}
+                    signedIn={commandSession === 'signed-in'}
+                    sessionKnown={commandSession === 'signed-in' || commandSession === 'signed-out'}
+                    returnTo={returnTo}
+                    verification={verification}
+                    onMutation={onMutation}
+                    onPageRefresh={part === page ? refreshPage : () => stream.refresh(part)}
+                    onOpeningPostChange={(restored) => {
+                      if (!isPageCallbackCurrent()) return;
+                      const title = restored ? thread.title : null;
+                      setReading((current) => ({
+                        ...current,
+                        page: { ...current.page, thread: { ...current.page.thread, title } },
+                      }));
+                      rememberThreadSlug(thread.id, title);
+                      if (!isPageCallbackCurrent()) return;
+                    }}
+                    parentInPath={parentInPath}
+                    replyParents={replyParents}
+                    replyParentReader={parentReader}
+                    replyPending={replyPending || !replyAvailable}
+                    replyUnavailable={guestReplyBlocked || !pageCurrent || (session !== 'signed-in' && !guestReply)}
+                    guestReplyHref={!firstPost && guestReply && row.readable ? replyDestination(post.id) : undefined}
+                    onReply={() => {
+                      if (replyAvailable) selectReplyParent(post.id);
+                    }}
+                    onQuoteReply={
+                      canFocusReply && currentPersonal?.viewerId && row.readable
+                        ? (quote) => {
+                            if (
+                              !isPageCallbackCurrent() ||
+                              currentWriteVisit.current !== writeVisit ||
+                              observation.snapshot() !== sessionRevision ||
+                              replyTargetRef.current !== replyTarget
+                            )
+                              return false;
+                            if (!quoteReplyRef.current?.(quote)) return false;
+                            // The first citation can start a targeted reply. Further citations never redirect it.
+                            selectReplyParent(replyTarget.parentId ?? post.id);
+                            return true;
+                          }
+                        : undefined
+                    }
+                    acceptedAnswerAction={
+                      answerOwner && reply && !alreadyAccepted ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="ui-control-sm"
+                          disabled={answerCommand.disabled}
+                          onClick={() => void answerCommand.send(reply)}
+                        >
+                          {selected || selection?.canClear === true
+                            ? m.thread_answer_replace()
+                            : m.thread_answer_accept()}
+                        </Button>
+                      ) : null
+                    }
+                    acceptedAnswerFeedback={post.id === answerCommand.feedbackPost ? answerCommand.feedback : null}
+                    subjects={part.provenanceSubjects}
+                    currentVote={currentPersonal?.reviewVotes[post.id]}
+                    review={firstPost && thread.kind === 'review'}
+                    reviewScope={
+                      firstPost &&
+                      pageCurrent &&
+                      thread.kind === 'discussion' &&
+                      !thread.question &&
+                      thread.subjectIds?.length === 1
+                        ? { subjectId: thread.subjectIds[0]!, placeId: thread.placeId }
+                        : undefined
+                    }
+                    openingTitle={
+                      firstPost &&
+                      (thread.visibility === 'published' ||
+                        (thread.kind === 'review' && thread.visibility === 'protected'))
+                        ? (thread.title ?? undefined)
+                        : undefined
+                    }
+                    reviewPlace={
+                      firstPost && thread.kind === 'review'
+                        ? page.publicationPlace?.kind === 'global'
+                          ? m.review_rating_global()
+                          : (page.realm?.title ?? m.review_rating_board_realm())
+                        : undefined
+                    }
+                  />
+                );
+              }}
+            />
             {!posts.posts.length && !posts.next ? (
               <p role="status" className="py-4 text-muted-foreground">
                 {m.thread_posts_empty()}

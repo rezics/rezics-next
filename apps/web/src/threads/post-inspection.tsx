@@ -15,7 +15,7 @@ export function PostInspection({
   detailsLabel = m.conversation_post_details(),
   details,
   readerTools,
-  extraEntry,
+  extraEntries,
   children,
 }: {
   postId?: string;
@@ -24,7 +24,7 @@ export function PostInspection({
   detailsLabel?: string;
   details: ReactNode;
   readerTools?: ReactNode;
-  extraEntry?: MenuEntry | undefined;
+  extraEntries?: (MenuEntry | undefined)[] | undefined;
   children: (entries: MenuEntry[], triggerRef: RefObject<HTMLButtonElement | null>) => ReactNode;
 }) {
   const localTrigger = useRef<HTMLButtonElement>(null);
@@ -49,7 +49,7 @@ export function PostInspection({
   const entries = panels.flatMap<MenuEntry>(({ id, label, icon, content }) =>
     content ? [{ type: 'item', label, icon, onSelect: () => setVisit({ ...visit, open: id, [id]: true }) }] : [],
   );
-  if (extraEntry) entries.push(extraEntry);
+  for (const entry of extraEntries ?? []) if (entry) entries.push(entry);
   return (
     <>
       {children(entries, triggerRef)}

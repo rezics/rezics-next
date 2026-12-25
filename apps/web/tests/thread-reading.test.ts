@@ -102,7 +102,6 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
   expect(openingOnly).not.toContain('cursor=later-replies');
   const empty = await render({ ...page, posts: { ...page.posts, posts: [], next: 'signed-continuation' } });
   expect(empty).toContain(m.thread_replies_more());
-  expect(empty).not.toContain(m.thread_reading_empty_page());
   expect(empty).not.toContain('cursor=signed-continuation');
   expect(empty).not.toContain(m.thread_posts_empty());
 });

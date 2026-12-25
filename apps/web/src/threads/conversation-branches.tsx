@@ -572,7 +572,12 @@ export function ConversationBranches({
           {collapsed ? m.thread_branch_collapsed({ count: row.relatedCount }) : null}
         </p>
         <div className="reply-node">
-          <ol role="presentation" data-reply-id={opening ? undefined : row.id} className="min-w-0 list-none">
+          <ol
+            role="presentation"
+            data-reply-id={opening ? undefined : row.id}
+            data-readable={row.readable ? '' : undefined}
+            className="min-w-0 list-none"
+          >
             <ConversationPostVisible.Provider value={current && !hidden}>
               <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
                 {renderPost(row, parentInPath.has(row.index), first?.anchorId)}
@@ -614,7 +619,12 @@ export function ConversationBranches({
       items.splice(index + 1, 0, slot);
       if (receipt || trigger)
         header.unshift(
-          <li key="reply-entry" data-reply-entry={trigger && !receipt ? '' : undefined} role="presentation" className="min-w-0">
+          <li
+            key="reply-entry"
+            data-reply-entry={trigger && !receipt ? '' : undefined}
+            role="presentation"
+            className="min-w-0"
+          >
             {receipt}
             {trigger}
           </li>,

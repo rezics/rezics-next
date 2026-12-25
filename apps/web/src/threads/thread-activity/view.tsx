@@ -70,6 +70,15 @@ export function useThreadActivity({
 
   const count = visible?.state === 'current' ? visible.count : undefined;
   const lastActivityAt = visible?.state === 'current' ? visible.lastActivityAt : null;
+  const refreshEntry: MenuEntry | undefined =
+    canRecheckPage && visible?.state === 'current' && !replyAccess
+      ? {
+          type: 'item',
+          label: m.thread_answer_refresh({}, options),
+          icon: <RefreshCwIcon />,
+          onSelect: () => void retry(),
+        }
+      : undefined;
   const feedback = (
     <div
       data-slot="thread-activity"
@@ -106,7 +115,7 @@ export function useThreadActivity({
             : m.thread_reading_participation_unavailable({}, options)}
         </span>
       ) : null}
-      {visible?.state !== 'current' || canRecheckPage || replyAccess ? (
+      {visible?.state !== 'current' || replyAccess ? (
         <Button
           type="button"
           variant={replyAccess ? 'outline' : 'ghost'}
@@ -131,6 +140,7 @@ export function useThreadActivity({
     </div>
   );
   return (firstAnchor?: string) => ({
+    refreshEntry,
     replyCount: count,
     reply: { public: true as const, href: firstAnchor && current ? `#${firstAnchor}` : undefined, activity: feedback },
   });
@@ -153,6 +163,7 @@ export function UnavailableOpeningActions({
 }) {
   const entries: MenuEntry[] = [];
   if (onCopyLink) entries.push({ type: 'item', label: m.thread_content_copy_link(), onSelect: onCopyLink });
+  if (actions.refreshEntry) entries.push(actions.refreshEntry);
   if (actions.erasureEntry) entries.push(actions.erasureEntry);
   return (
     <FeedActionBar

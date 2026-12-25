@@ -13,6 +13,10 @@ to keep the journey, evidence and next observation available to the next session
 - Enter through the user's starting point. Identify what they must recognize, the decision, its effect and
   where they return. Compare the destination and other instances of the same interaction. A list of API fields
   tells you what is available. Choose what belongs here and what needs to change upstream.
+- Audit each region against [information placement](../../../docs/development/feature-design.md#information-placement).
+  Trace repeated commands, counts and headings to their shared owner. Inspect a long identity beside the first
+  line of content, an idle composer before editing, and a list across a real read boundary. Check how much
+  actual content fits on the phone. Keep test-only focus targets out of the representative story.
 - Open the actual baseline images with your visual tools. Inspect the whole page, a normal first viewport and
   the densest region at reading size. Look for an existing strong example in REZICS and a counterexample.
   Use the [reference guide](../../../docs/development/reference-audit.md) for a substantial redesign.
