@@ -57,7 +57,7 @@ import {
 } from './state';
 import {
   HEADER_SUGGESTION_LIMIT,
-  admittedBookSuggestionType,
+  admittedSuggestionType,
   loadGlobalHeaderSuggestions,
   loadScopedHeaderSuggestions,
   type HeaderSuggestionLoader,
@@ -1153,7 +1153,7 @@ function HeaderSearchController({
   // Prefix suggestions require the available endpoint to carry the full context of a typed query.
   const scopedPrefix = requestScope?.kind === 'Realm' || requestScope?.kind === 'Collection';
   const prefixHasFullContext = suggestionFields.some(([key]) => key === 'type')
-    ? !requestScope && admittedBookSuggestionType(suggestionFields) !== undefined
+    ? (!requestScope || scopedPrefix) && admittedSuggestionType(suggestionFields, scopedPrefix) !== undefined
     : draftKey === undefined ||
       suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
   const showSuggestions = (!local || !!local.subjects) && !editorOpen;

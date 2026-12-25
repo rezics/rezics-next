@@ -325,6 +325,21 @@ const constructedScopedReadyPlay: NonNullable<Story['play']> = async (context) =
 };
 
 /** Constructed UI response from the recorded public Search subjects; not native permission evidence. */
+export const BookInCollection: Story = {
+  name: 'Narrow a collection to books before finishing a title',
+  parameters: { scopedOutcome: 'ready' },
+  render: () => <PageStory visitor="Signed In" path={`/search?filter=${encodeURIComponent(collectionOnly)}`} />,
+  play: async (context) => {
+    const { canvas: header, input } = await open(context);
+    await userEvent.click(await header.findByRole('button', { name: m.work_franchise_kind_book() }));
+    await userEvent.type(input, 'The');
+    await header.findAllByRole('option');
+    const filter = scopedRequests.at(-1)?.searchParams.get('filter');
+    await expect(JSON.parse(filter!)).toEqual({ and: [JSON.parse(collectionOnly), bookFilter] });
+    await expect(input).toHaveValue('The');
+  },
+};
+
 export const ConstructedScopedCollection: Story = {
   parameters: { scopedOutcome: 'ready' },
   render: () => <PageStory visitor="Signed In" path={scopedPath} onReady={captureSearchVisit} />,
