@@ -304,6 +304,34 @@ test('a private selection cannot append after publication and a retry cannot cha
   expect(await membersOf(id)).toHaveLength(1);
 });
 
+test('a later visibility change stops pending notes and moves without invalidating a confirmed move receipt', async () => {
+  const {
+    value: { id },
+  } = await commands.createCollection(owner, { title: 'Reading', visibility: 'private' }, key());
+  const first = await commands.addMember(owner, id, { subjectId: subjectA }, key());
+  const second = await commands.addMember(owner, id, { subjectId: subjectA, note: 'Original' }, key());
+  const revision = (await read(id))!.revision;
+  const moveKey = key();
+  const move = () => commands.moveMember(owner, id, second.value.id, { after: null }, moveKey, revision);
+  const moved = await move();
+  const afterMove = moved.value.collectionRevision!;
+  expect(afterMove).toBe((await read(id))!.revision);
+  await commands.updateCollection(owner, id, { revision: afterMove, visibility: 'public' }, key());
+  expect((await move()).value.collectionRevision).toBe(afterMove);
+  await expect(
+    commands.moveMember(owner, id, second.value.id, { after: null }, moveKey, afterMove),
+  ).rejects.toBeInstanceOf(IdempotencyConflictError);
+  await expect(
+    commands.updateMemberNote(owner, id, second.value.id, { note: 'Private draft' }, key(), afterMove),
+  ).rejects.toMatchObject({ code: 'conflict' });
+  await expect(commands.moveMember(owner, id, first.value.id, { after: null }, key(), afterMove)).rejects.toMatchObject(
+    { code: 'conflict' },
+  );
+  const rows = await membersOf(id);
+  expect(rows.map((row) => row.id)).toEqual([second.value.id, first.value.id]);
+  expect(rows[0]!.note).toBe('Original');
+});
+
 test('members keep first, after and last placement for repeated subjects', async () => {
   const created = await commands.createCollection(owner, { title: 'Order', visibility: 'private' }, key());
   const id = created.value.id;

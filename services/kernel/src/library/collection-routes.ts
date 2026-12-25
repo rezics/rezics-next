@@ -465,6 +465,15 @@ const collectionPublicationParams = t.Object({ id: t.String({ format: 'uuid' }) 
 const memberParams = t.Object({ collectionId: id, memberId: id }, closed);
 const applicationParams = t.Object({ collectionId: id, memberId: id, appliedSubjectId: id }, closed);
 const applicationResponse = t.Object({ appliedSubjectId: id, present: t.Boolean() }, closed);
+/** Member commands can bind the parent Collection reviewed by the caller. */
+function collectionMatch(request: Request) {
+  const match = request.headers.get('if-match');
+  if (match === null) return undefined;
+  const revision = /^"([1-9][0-9]{0,9})"$/.exec(match)?.[1];
+  if (!revision || Number(revision) > 2_147_483_647) throw new ProblemError('invalid_request');
+  return Number(revision);
+}
+
 function headers() {
   return memoizedValue(headers, () =>
     t.Object({
@@ -1513,13 +1522,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
       async ({ params, body, headers, request, actor, admission, job, session, set }) => {
         requireAccount(actor);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
-        const match = request.headers.get('if-match');
-        let privateCollectionRevision: number | undefined;
-        if (match !== null) {
-          const revision = /^"([1-9][0-9]{0,9})"$/.exec(match)?.[1];
-          if (!revision || Number(revision) > 2_147_483_647) throw new ProblemError('invalid_request');
-          privateCollectionRevision = Number(revision);
-        }
+        const privateCollectionRevision = collectionMatch(request);
         const result = await admission.run('normal', job, () =>
           mapped(() =>
             write().addMember(
@@ -1789,11 +1792,12 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         response: { 200: memberResponse, ...failures() },
         detail: detail('collection_member.update', 'collection:update'),
       },
-      async ({ params, body, headers, actor, admission, job, session }) => {
+      async ({ params, body, headers, request, actor, admission, job, session }) => {
         requireAccount(actor);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const revision = collectionMatch(request);
         const result = await admission.run('normal', job, () =>
-          mapped(() => write().updateMemberNote(actor, params.collectionId, params.memberId, body, key)),
+          mapped(() => write().updateMemberNote(actor, params.collectionId, params.memberId, body, key, revision)),
         );
         session.record({
           partition: result.partition,
@@ -1860,12 +1864,15 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         response: { 200: memberResponse, ...failures() },
         detail: detail('collection_member.move', 'collection:update'),
       },
-      async ({ params, body, headers, actor, admission, job, session }) => {
+      async ({ params, body, headers, request, actor, admission, job, session, set }) => {
         requireAccount(actor);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const revision = collectionMatch(request);
         const result = await admission.run('normal', job, () =>
-          mapped(() => write().moveMember(actor, params.collectionId, params.memberId, body, key)),
+          mapped(() => write().moveMember(actor, params.collectionId, params.memberId, body, key, revision)),
         );
+        if (result.value.collectionRevision !== undefined)
+          set.headers['Library-Collection-Revision'] = String(result.value.collectionRevision);
         session.record({
           partition: result.partition,
           epoch: result.epoch,
