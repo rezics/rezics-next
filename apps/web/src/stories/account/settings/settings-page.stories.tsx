@@ -574,13 +574,13 @@ async function settingsFailureReady(context: { canvasElement: HTMLElement }, sta
   const view = within(within(context.canvasElement).getByRole('main'));
   const alert = await view.findByRole('alert');
   await expect(alert).toHaveAttribute('data-response-status', status);
-  await view.findByText(message());
+  await expect(alert).toHaveTextContent(message());
   await view.findByRole('button', { name: m.settings_retry() });
 }
 
 export const NotificationSettingsDependencyUnavailable: Story = {
   name: 'Notification settings dependency unavailable',
-  play: (context) => settingsFailureReady(context, '503', m.settings_unavailable_text),
+  play: (context) => settingsFailureReady(context, '503', m.settings_unavailable_title),
   render: () => <PageStory visitor="Signed In" path="/settings?notification-state=dependency" />,
 };
 
@@ -596,7 +596,7 @@ export const NotificationSettingsClosed: Story = {
 
 export const NotificationSettingsUnavailable: Story = {
   name: 'Notification settings unavailable',
-  play: (context) => settingsFailureReady(context, '500', m.settings_unavailable_text),
+  play: (context) => settingsFailureReady(context, '500', m.settings_unavailable_title),
   render: () => <PageStory visitor="Signed In" path="/settings?notification-state=unavailable" />,
 };
 

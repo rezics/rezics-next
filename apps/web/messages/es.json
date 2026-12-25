@@ -14217,6 +14217,7 @@
   "settings_reading_use_current": "Usar los ajustes confirmados",
   "settings_reload": "Recargar",
   "settings_retry": "Intentar de nuevo",
+  "settings_retry_available_in": "Podrás volver a intentarlo en {duration}.",
   "settings_retry_wait": "Espera antes de volver a intentarlo.",
   "settings_save_visibility_defaults": "Guardar visibilidad predeterminada",
   "settings_saved": "Guardado",

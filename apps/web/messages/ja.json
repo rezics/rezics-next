@@ -14217,6 +14217,7 @@
   "settings_reading_use_current": "確認済みの設定を使う",
   "settings_reload": "再読み込み",
   "settings_retry": "再試行",
+  "settings_retry_available_in": "{duration}後に再試行できます。",
   "settings_retry_wait": "しばらく待ってから再試行してください。",
   "settings_save_visibility_defaults": "公開範囲の初期設定を保存",
   "settings_saved": "保存しました",

@@ -14217,6 +14217,7 @@
   "settings_reading_use_current": "Bestätigte Einstellungen übernehmen",
   "settings_reload": "Neu laden",
   "settings_retry": "Erneut versuchen",
+  "settings_retry_available_in": "In {duration} kannst du es erneut versuchen.",
   "settings_retry_wait": "Warte, bevor du es erneut versuchst.",
   "settings_save_visibility_defaults": "Standardsichtbarkeit speichern",
   "settings_saved": "Gespeichert",

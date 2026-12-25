@@ -14217,6 +14217,7 @@
   "settings_reading_use_current": "采用已确认的设置",
   "settings_reload": "重新加载",
   "settings_retry": "重试",
+  "settings_retry_available_in": "{duration}后可重试。",
   "settings_retry_wait": "请稍候再试。",
   "settings_save_visibility_defaults": "保存默认可见范围",
   "settings_saved": "已保存",
