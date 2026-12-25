@@ -665,12 +665,14 @@ export function CopyForm({
       >
         {formSubject && formTitle ? (
           <section aria-label={m.library_copy_edition()} className="flex min-w-0 items-start gap-3">
-            <div className="w-14 shrink-0">
+            <div className="w-16 shrink-0">
               <SubjectCover subject={formSubject} ratio={rowRatio([formSubject])} size="fill" />
             </div>
             <div className="min-w-0 space-y-1">
-              <p className="text-sm text-muted-foreground">{m.library_copy_edition()}</p>
-              <p lang={formTitle.lang} className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">
+              <p
+                lang={formTitle.lang}
+                className="whitespace-pre-wrap text-lg font-semibold tracking-tight [overflow-wrap:anywhere]"
+              >
                 {formTitle.text}
               </p>
               {formSubject.typeLabel ? <p className="text-sm text-muted-foreground">{formSubject.typeLabel}</p> : null}
@@ -993,9 +995,11 @@ export function CopyForm({
                 : m.library_copy_delete()}
             </Button>
           ) : null}
-          <Button type="button" variant="outline" className={controlWrap} onClick={requestClose}>
-            {m.library_copy_cancel()}
-          </Button>
+          {inline && (
+            <Button type="button" variant="outline" className={controlWrap} onClick={requestClose}>
+              {m.library_copy_cancel()}
+            </Button>
+          )}
         </div>
       </form>
       {showLoans && copy && originating && detailState === 'ready' ? (
@@ -1038,7 +1042,13 @@ export function CopyForm({
           if (!open) onClose();
         }}
         title={title}
-        description={copy ? m.library_copy_editor_edit_description() : m.library_copy_editor_create_description()}
+        description={
+          copy
+            ? m.library_copy_editor_edit_description()
+            : subjectId
+              ? null
+              : m.library_copy_editor_create_description()
+        }
         closeLabel={m.library_copy_cancel()}
         finalFocus={finalFocus}
         className="sm:max-w-xl"
@@ -1142,23 +1152,6 @@ export function CopyRow({
       }
       metadata={
         <div className="grid w-full min-w-0 gap-1 [overflow-wrap:anywhere]">
-          <p className="text-sm text-muted-foreground">
-            <MetaLine
-              items={[
-                kind,
-                shortId ? (
-                  <span id={identity} title={copy.id} className="tabular-nums">
-                    {m.library_loans_copy_id()}{' '}
-                    <bdi dir="ltr" className="font-mono">
-                      …{copy.id.slice(-6)}
-                    </bdi>
-                  </span>
-                ) : null,
-                copy.kindLabel ? <span lang={copy.kindLabelLanguage}>{copy.kindLabel}</span> : null,
-                copy.statusLabel ? <span lang={copy.statusLabelLanguage}>{copy.statusLabel}</span> : null,
-              ]}
-            />
-          </p>
           <InventoryLoan loan={loan} />
           {saved ? (
             <p role="status" className="text-sm font-medium text-foreground">
@@ -1194,13 +1187,30 @@ export function CopyRow({
           ) : null}
           {copy.note ? (
             <CopyTextReader
-              layout={compact ? 'note' : 'full'}
+              layout={compact ? 'location' : 'full'}
               label={m.library_copy_note()}
               value={copy.note}
               expandLabel={m.library_copy_note_reader_expand_note()}
               collapseLabel={m.library_copy_note_reader_collapse_note()}
             />
           ) : null}
+          <p className="text-sm text-muted-foreground">
+            <MetaLine
+              items={[
+                kind,
+                shortId ? (
+                  <span id={identity} title={copy.id} className="tabular-nums">
+                    {m.library_loans_copy_id()}{' '}
+                    <bdi dir="ltr" className="font-mono">
+                      …{copy.id.slice(-6)}
+                    </bdi>
+                  </span>
+                ) : null,
+                copy.kindLabel ? <span lang={copy.kindLabelLanguage}>{copy.kindLabel}</span> : null,
+                copy.statusLabel ? <span lang={copy.statusLabelLanguage}>{copy.statusLabel}</span> : null,
+              ]}
+            />
+          </p>
           {detailActions}
           <div className="flex flex-wrap items-start gap-x-4 gap-y-1 empty:hidden">
             {copy.source ? (
@@ -1620,6 +1630,8 @@ function LoadedCopiesPage({
     ...locationSearch,
   };
   const firstPageEmpty = !page.requestedCursor && !page.next && !page.copies.length && !changed;
+  const scopeEmpty =
+    !!page.subjectId && !page.inventoryState && firstPageEmpty && !copies.length && !predicateFilters.length;
   const recoverable = Boolean(page.requestedCursor) || (!copies.length && !firstPageEmpty);
   const firstAvailable = windows?.current !== undefined ? windows.current !== null : recoverable;
   const previousAvailable = windows?.previous !== undefined;
@@ -1637,54 +1649,91 @@ function LoadedCopiesPage({
       ref={root}
       className="@container/copies min-w-0 max-w-5xl space-y-2 sm:space-y-4 text-foreground [overflow-wrap:anywhere]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <PersonalToolReturn />
-          <PageHeading id="copies-inventory-heading" tabIndex={-1}>
-            {m.library_copy_heading()}
-          </PageHeading>
+      <PersonalToolReturn />
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-2">
+        <div className={cn('flex min-w-0 flex-1 items-center gap-4', page.subjectId && 'basis-60')}>
+          {selectedSubject && (
+            <div className="w-20 shrink-0 sm:w-24">
+              <SubjectCover subject={selectedSubject} ratio={rowRatio([selectedSubject])} size="fill" priority />
+            </div>
+          )}
+          <div className="min-w-0 space-y-1">
+            {selectedSubject?.typeLabel && <p className="text-sm text-muted-foreground">{selectedSubject.typeLabel}</p>}
+            <PageHeading id="copies-inventory-heading" tabIndex={-1}>
+              {page.subjectId && filteredTitle ? (
+                <a
+                  className="hover:underline underline-offset-4"
+                  href={subjectHref({ id: page.subjectId, label: filteredTitle }, locale()).href}
+                >
+                  {m.library_copy_filtered_heading({ title: filteredTitle })}
+                </a>
+              ) : (
+                m.library_copy_heading()
+              )}
+            </PageHeading>
+            {scopeEmpty && <p className="text-muted-foreground">{m.library_copy_filtered_empty()}</p>}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        {currentPage('copy.create') &&
+        page.inventoryState !== 'forbidden' &&
+        (!page.subjectId || page.profile?.kinds.length) ? (
+          <Button
+            type="button"
+            className={controlWrap}
+            onClick={(event) => {
+              if (!currentPage('copy.create')) return;
+              setSavedOutsideEdition(false);
+              setSavedId(undefined);
+              editorLauncher.current = event.currentTarget;
+              setEditorKey(++inspection.current);
+              setDetailState('ready');
+              setEditing(null);
+            }}
+          >
+            <PlusIcon aria-hidden="true" />
+            {m.library_copy_add()}
+          </Button>
+        ) : null}
+      </header>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+        {page.subjectId && (
           <Exposure operation="copy.list">
             <Link
-              to="/library/loans"
-              className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
+              to="/library/copies"
+              className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')}
+              activeOptions={{ exact: true }}
               onClick={(event) => {
-                if (!currentPage('copy.list')) event.preventDefault();
+                if (!currentPage()) event.preventDefault();
+              }}
+              search={{
+                ...(page.kind ? { kind: page.kind } : {}),
+                ...(page.status ? { status: page.status } : {}),
+                ...locationSearch,
               }}
             >
-              {m.library_copy_loans()}
+              {m.library_copy_all()}
             </Link>
           </Exposure>
-          {currentPage('copy.create') &&
-          page.inventoryState !== 'forbidden' &&
-          (!page.subjectId || page.profile?.kinds.length) ? (
-            <Button
-              type="button"
-              className={controlWrap}
-              onClick={(event) => {
-                if (!currentPage('copy.create')) return;
-                setSavedOutsideEdition(false);
-                setSavedId(undefined);
-                editorLauncher.current = event.currentTarget;
-                setEditorKey(++inspection.current);
-                setDetailState('ready');
-                setEditing(null);
-              }}
-            >
-              <PlusIcon aria-hidden="true" />
-              {m.library_copy_add()}
-            </Button>
-          ) : null}
-        </div>
-      </header>
-      {originating && currentPage('copy.get') ? (
-        <Exposure operation="copy.get">
-          <NativeDisclosure label={m.library_copy_find_id()}>
-            <CopyIdIntake current={() => currentPage('copy.get')} />
-          </NativeDisclosure>
+        )}
+        <Exposure operation="copy.list">
+          <Link
+            to="/library/loans"
+            className={cn(buttonVariants({ variant: 'link' }), 'px-0 ui-control-sm')}
+            onClick={(event) => {
+              if (!currentPage('copy.list')) event.preventDefault();
+            }}
+          >
+            {m.library_copy_loans()}
+          </Link>
         </Exposure>
-      ) : null}
+        {originating && currentPage('copy.get') ? (
+          <Exposure operation="copy.get">
+            <NativeDisclosure label={m.library_copy_find_id()}>
+              <CopyIdIntake current={() => currentPage('copy.get')} />
+            </NativeDisclosure>
+          </Exposure>
+        ) : null}
+      </div>
       {page.cursorRestarted ? <p role="status">{m.library_copies_address_cursor_restarted()}</p> : null}
       {savedOutsideEdition || (savedId && !copies.some((copy) => copy.id === savedId)) ? (
         <p role="status">{m.library_copy_exact_saved()}</p>
@@ -1732,28 +1781,6 @@ function LoadedCopiesPage({
             />
           </NativeDisclosure>
         </Exposure>
-      ) : null}
-      {page.subjectId ? (
-        <p className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-          <span>{m.library_copy_filtered_heading({ title: filteredTitle ?? m.library_copy_this_edition() })}</span>
-          <Exposure operation="copy.list">
-            <Link
-              to="/library/copies"
-              className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')}
-              activeOptions={{ exact: true }}
-              onClick={(event) => {
-                if (!currentPage()) event.preventDefault();
-              }}
-              search={{
-                ...(page.kind ? { kind: page.kind } : {}),
-                ...(page.status ? { status: page.status } : {}),
-                ...locationSearch,
-              }}
-            >
-              {m.library_copy_all()}
-            </Link>
-          </Exposure>
-        </p>
       ) : null}
       {predicateFilters.length ? (
         <p role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
@@ -1847,7 +1874,7 @@ function LoadedCopiesPage({
             </Button>
           ) : null}
         </div>
-      ) : (
+      ) : scopeEmpty ? null : (
         <ResultEmptyState
           locale={getLocale()}
           headingLevel={2}

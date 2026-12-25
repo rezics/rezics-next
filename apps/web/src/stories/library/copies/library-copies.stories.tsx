@@ -278,7 +278,7 @@ export const ExactCopyOwner: Story = {
     const dialog = within(await page.findByRole('dialog', { name: m.library_copy_edit() }));
     const form = within(await dialog.findByRole('form', { name: m.library_copy_edit() }));
     expect(form.getByRole('button', { name: m.library_copy_save() })).toBeEnabled();
-    await userEvent.click(form.getByRole('button', { name: m.library_copy_cancel() }));
+    await userEvent.click(dialog.getByRole('button', { name: m.library_copy_cancel() }));
     await waitFor(() => expect(page.queryByRole('dialog', { name: m.library_copy_edit() })).not.toBeInTheDocument());
     await waitFor(() => expect(edit).toHaveFocus());
     expect(main.getByText(exactCopy.note, { exact: true })).toBeVisible();
@@ -339,7 +339,7 @@ export const UnsupportedProfile: Story = {
     <PageStory visitor="Signed In" path={`/library/copies?subjectId=${encodeURIComponent(unprofiledSubjectId)}`} />
   ),
   async play(context) {
-    await ready(context);
+    await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_copy_unsupported())).toHaveAttribute('role', 'status');
     expect(canvas.queryByRole('button', { name: m.library_copy_add() })).not.toBeInTheDocument();
@@ -453,7 +453,7 @@ export const RequiredReleaseUnavailable: Story = {
     await view.findByText(m.library_copy_status_unavailable());
     const form = within(view.getByRole('form', { name: m.library_copy_edit() }));
     await waitFor(() => expect(form.getByRole('button', { name: m.library_copy_delete() })).toBeVisible());
-    await userEvent.click(form.getByRole('button', { name: m.library_copy_cancel() }));
+    await userEvent.click(view.getByRole('button', { name: m.library_copy_cancel() }));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.library_copy_more_actions() })).toHaveFocus());
     const reopened = await openResourceDetails(canvasElement, m.library_copy_history_details());
     await expect(reopened.getByText(m.library_history_unavailable())).toBeVisible();

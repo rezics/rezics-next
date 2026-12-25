@@ -613,7 +613,7 @@ describe('Late Copy editor and Undo responses cannot modify a replacement page o
     await settle(first, ready('edition-a'));
     await submit();
     expect(calls.create).toHaveLength(0);
-    await click(m.library_copy_cancel(), form());
+    await click(m.library_copy_cancel(), form().closest<HTMLElement>('[role="dialog"]') ?? form());
     await click(m.library_copy_draft_navigation_discard(), window.document);
     await click(m.library_copy_add());
     await choose('edition-a');
@@ -640,16 +640,16 @@ describe('Late Copy editor and Undo responses cannot modify a replacement page o
     await settle(old, { ok: false, reason: 'forbidden' });
     expect(row('First').textContent).toContain('Accepted status');
     expect(form().dataset.idempotencyKey).toBe(second.idempotencyKey);
-    await click(m.library_copy_cancel(), form());
+    await click(m.library_copy_cancel(), form().closest<HTMLElement>('[role="dialog"]') ?? form());
     await click(m.library_copy_edit(), row('First'));
     const closing = latest('detail');
-    await click(m.library_copy_cancel(), form());
+    await click(m.library_copy_cancel(), form().closest<HTMLElement>('[role="dialog"]') ?? form());
     await click(m.library_copy_add());
     const add = form();
     await reject(closing);
     expect(form()).toBe(add);
     expect(add.textContent).not.toContain(m.library_copy_detail_unavailable());
-    await click(m.library_copy_cancel(), form());
+    await click(m.library_copy_cancel(), form().closest<HTMLElement>('[role="dialog"]') ?? form());
     await click(m.library_copy_edit(), row('First'));
     const replacing = latest('detail');
     await render(pageOf({ ...first, note: 'Replacement' }));
@@ -905,7 +905,7 @@ test('adopting server changes keeps overlapping edits dirty and inventory author
   expect(row('Server note').textContent).toContain('Server shelf');
   expect(row('Server note').textContent).not.toContain('Local unsaved note');
   // The merged local values differ from the clean incoming baseline and still require a departure decision.
-  await click(m.library_copy_cancel(), form());
+  await click(m.library_copy_cancel(), form().closest<HTMLElement>('[role="dialog"]') ?? form());
   expect(window.document.body.textContent).toContain(m.library_copy_draft_navigation_discard());
   await click(m.library_copy_draft_navigation_stay(), window.document);
   await submit();

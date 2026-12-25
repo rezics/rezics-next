@@ -287,12 +287,15 @@ async function readCopySubjectSummary(id: string, authorization: string | null):
     });
   if (result.error || result.data?.subject?.id !== id) return null;
   const subject = result.data.subject;
+  const summary = result.data.summary;
+  const matched = summary?.id === subject.id && summary.type === subject.type ? summary : null;
   const locale = getLocale();
   return presentSubject({
     id: subject.id,
     type: subject.type,
     label: subject.labels[locale] ?? subject.labels.en ?? null,
-    cover: null,
+    cover: matched?.cover ?? null,
+    ...(matched ? { types: matched.types } : {}),
   });
 }
 
@@ -319,12 +322,15 @@ async function resolveSubject(
     if ([401, 403, 404].includes(result.status)) return { state: 'forbidden' };
     if (result.error || result.data?.subject?.id !== id) return { state: 'unavailable' };
     const raw = result.data.subject;
+    const summary = result.data.summary;
+    const matched = summary?.id === raw.id && summary.type === raw.type ? summary : null;
     const locale = getLocale();
     const subject = presentSubject({
       id: raw.id,
       type: raw.type,
       label: raw.labels[locale] ?? raw.labels.en ?? null,
-      cover: null,
+      cover: matched?.cover ?? null,
+      ...(matched ? { types: matched.types } : {}),
     });
     if (!subject) return { state: 'unavailable' };
     const profile = resolveCopyProfile(await readRelease(), raw.type, locale);
