@@ -25,9 +25,9 @@ export const Entries: Story = {
   async play({ canvasElement }) {
     const list = within(canvasElement).getByRole('list');
     const [book, game, unknown] = within(list).getAllByRole('listitem');
-    await expect(within(book!).getByText('A. Author · Book')).toBeVisible();
-    await expect(within(game!).getByText('Studio · Video game')).toBeVisible();
-    await expect(within(unknown!).getByText('N. Quinn · Book')).toBeVisible();
+    await expect(within(book!).getByText('Iris Park · Book')).toBeVisible();
+    await expect(within(game!).getByText('Haru Works · Video game')).toBeVisible();
+    await expect(within(unknown!).getByText('Nadia Quinn · Book')).toBeVisible();
     await expect(within(unknown!).getByText('Progress unknown')).toBeVisible();
     await expect(within(unknown!).queryByRole('progressbar')).toBeNull();
     await userEvent.click(within(book!).getByRole('button', { name: 'Increase progress' }));

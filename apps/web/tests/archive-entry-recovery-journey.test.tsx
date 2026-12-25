@@ -276,7 +276,7 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
                 return { ordinal, status: 'preserved', result: null };
               return {
                 ordinal,
-                status: 'acknowledged',
+                status: item.kind === 'annotation' || item.kind === 'journal' ? 'accepted' : 'acknowledged',
                 result:
                   item.kind === 'entry'
                     ? { effect: 'entry.put', subjectId, state: 'planned' }
@@ -285,8 +285,20 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
                       : item.kind === 'assignment'
                         ? { effect: 'label.assign', subjectId }
                         : item.kind === 'annotation'
-                          ? { subjectId: item.subjectId, incarnationId: item.incarnationId, annotationRevision: 9 }
-                          : { subjectId: item.subjectId, sessionId: item.sessionId, revision: 4 },
+                          ? {
+                              outcome: 'accepted',
+                              effect: 'entry.annotations.save',
+                              subjectId: item.subjectId,
+                              incarnationId: item.incarnationId,
+                              annotationRevision: 9,
+                              fields: { note: 'accepted', priority: 'preserved' },
+                            }
+                          : {
+                              outcome: 'accepted',
+                              effect: 'progress_session.journal',
+                              sessionId: item.sessionId,
+                              journalRevision: 4,
+                            },
               };
             }),
           });
@@ -840,8 +852,14 @@ test('Annotation and one combined journal row review current facts and read actu
     f.acknowledge();
     await f.journey.apply();
     expect(f.journey.snapshot().state!.results!.rows).toMatchObject([
-      { ordinal: 3, section: 'annotations', status: 'acknowledged', subjectId },
-      { ordinal: 4, section: 'journals', status: 'acknowledged', subjectId, sessionId },
+      {
+        ordinal: 3,
+        section: 'annotations',
+        status: 'accepted',
+        subjectId,
+        fields: { note: 'accepted', priority: 'preserved' },
+      },
+      { ordinal: 4, section: 'journals', status: 'accepted', subjectId, sessionId },
     ]);
     await f.journey.readCurrent(3);
     expect(f.journey.snapshot().readback?.value).toMatchObject({

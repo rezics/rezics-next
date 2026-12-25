@@ -239,12 +239,17 @@ export function ArchiveRecoveryResults({
         </p>
         <RecoveryPresentationOutcome presentation={status.presentation} />
         {collectionId ? (
-          <a
-            className={buttonVariants({ variant: 'link', className: 'ui-control w-fit' })}
-            href={localizeHref(`/collections/${collectionId}`)}
-          >
-            {m.library_archive_recovery_open_collection()}
-          </a>
+          <div className="flex flex-wrap gap-x-3 items-center">
+            <a
+              className={buttonVariants({ variant: 'link', className: 'ui-control w-fit' })}
+              target="_blank"
+              rel="noopener noreferrer"
+              href={localizeHref(`/collections/${collectionId}`)}
+            >
+              {m.library_archive_recovery_open_collection()}
+            </a>
+            <span className="text-sm text-muted-foreground">{m.books_catalogue_new_tab()}</span>
+          </div>
         ) : null}
         <p className="text-sm text-muted-foreground">{m.library_archive_recovery_evidence_independence()}</p>
         {status.pin.state === 'unsupported' ? (

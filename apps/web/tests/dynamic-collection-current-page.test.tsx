@@ -39,7 +39,7 @@ const { DynamicCollectionPage } = await import('../src/library/dynamic-collectio
 const { savedQueryResultsAddress, savedQueryRuleReturn, RuleEditLink } =
   await import('../src/library/saved-query-results');
 const { CollectionRuleEditor } = await import('../src/library/collection-rule-editor');
-const { CollectionRuleControls } = await import('../src/library/collection-rule-controls');
+const { CollectionRuleControls, CollectionRuleReturn } = await import('../src/library/collection-rule-controls');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { libraryNavigationQuery } = await import('../src/library/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
@@ -552,16 +552,19 @@ test('Saved rule edit, confirmation and member return keep independent supported
     expect(after.getAll(key)).toEqual(before.getAll(key));
   for (const savedId of [null, id]) {
     host.innerHTML = renderToStaticMarkup(
-      <CollectionRuleControls
-        creating={false}
-        pending={false}
-        conflict={false}
-        hasFilter
-        savedId={savedId}
-        collectionId={id}
-        resultsHref={returnTo}
-        refresh={() => {}}
-      />,
+      savedId ? (
+        <CollectionRuleControls
+          creating={false}
+          pending={false}
+          conflict={false}
+          hasFilter
+          savedId={savedId}
+          resultsHref={returnTo}
+          refresh={() => {}}
+        />
+      ) : (
+        <CollectionRuleReturn id={id} resultsHref={returnTo} />
+      ),
     );
     expect(host.querySelector('a')!.getAttribute('href')).toBe(savedId ? confirmed : current);
   }

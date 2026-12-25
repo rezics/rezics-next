@@ -57,7 +57,7 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-d
 import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
-import { writingScope, type WritingScope } from './local-writing-draft';
+import { writingScope, type ReviewWriting, type WritingScope } from './local-writing-draft';
 import { LocalWritingDraftControls, useLocalWritingDraft } from './local-writing-draft-controls';
 import { PortableWritingControls, PortableWritingToolbar, usePortableWriting } from './portable-writing-controls';
 import {
@@ -719,6 +719,8 @@ function editorLabels(): RichTextEditorLabels {
   };
 }
 
+const noWritingSubscription = () => () => {};
+
 type PostComposerProps<T, Context> = {
   initialKey: string;
   initialBody?: DocumentSnapshot;
@@ -737,6 +739,8 @@ type PostComposerProps<T, Context> = {
   opening?: {
     review?: boolean;
     reviewReturn?: string | undefined;
+    reviewWriting?: RefObject<ReviewWriting | null> | undefined;
+    reviewReminder?: ReactNode;
     reviewScope?: SubjectPublicationScope | undefined;
     options: ReactNode;
     draftChoice?: ReactNode;
@@ -1012,6 +1016,33 @@ function PostComposerContent<T, Context = undefined>({
     body,
     suspended: submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready',
   });
+
+  useImperativeHandle(opening?.reviewWriting, (): ReviewWriting => ({
+    hasWriting: Boolean(title) || hasDocumentContent(body) || snapshotPhase !== 'ready',
+    copy(placeId) {
+      if (
+        !opening?.review ||
+        !localWriting.draft ||
+        !lifetime.current() ||
+        !writingAdmitted ||
+        submittingRef.current ||
+        pendingRef.current ||
+        replyIntent.current.unresolved ||
+        acknowledged ||
+        snapshotPhaseRef.current !== 'ready' ||
+        bodyRef.current !== body ||
+        (!title && !hasDocumentContent(body))
+      )
+        return 'blocked';
+      return localWriting.draft.copyReview(placeId, localWriting.read);
+    },
+  }));
+  const previewDraft = opening && localWriting.draft;
+  const hasPreview = useSyncExternalStore(
+    previewDraft?.subscribe ?? noWritingSubscription,
+    () => Boolean(previewDraft?.snapshot().preview),
+    () => false,
+  );
 
   useEffect(() => {
     if (!containerId) return;
@@ -1487,6 +1518,46 @@ function PostComposerContent<T, Context = undefined>({
   const fallbackSize = isReply ? 'thread-reply-fallback' : 'thread-opening-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;
   const storageChanged = Boolean(opening && localWriting.draft?.signal.aborted);
+  const recovery = storageChanged ? (
+    <div className="mt-4 space-y-2 text-sm" role="alert">
+      <p>{m.thread_draft_storage_error()}</p>
+      <Button
+        type="button"
+        variant="outline"
+        className={authoringActionClassName}
+        disabled={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
+        onClick={localWriting.retryRead}
+      >
+        {m.thread_write_retry()}
+      </Button>
+    </div>
+  ) : localWriting.draft ? (
+    <LocalWritingDraftControls
+      key={JSON.stringify(localWriting.draft.scope)}
+      draft={localWriting.draft}
+      publication={Boolean(opening)}
+      quickReply={quickReply}
+      read={localWriting.read}
+      live={() => ({ title, body: bodyRef.current })}
+      suspended={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
+      restoreDisabled={pendingUploads > 0}
+      hasLiveWriting={Boolean(title) || hasDocumentContent(body)}
+      onRestore={(payload) => {
+        if (!lifetime.current() || submittingRef.current || pendingRef.current > 0) return;
+        if (!replyIntent.current.unresolved && !acknowledged) {
+          const nextKey = crypto.randomUUID();
+          replyIntent.current.reset(nextKey);
+          setIdempotencyKey(nextKey);
+        }
+        invalidateWriting();
+        setTitle(payload.title);
+        updateBody(payload.body);
+        setFailure(null);
+        setUploadNotice(payload.attachmentRepair ? m.thread_draft_attachments() : null);
+        requestComposerFocus(focusRequest);
+      }}
+    />
+  ) : null;
   const retryPosting = failure?.reason === 'rate-limited' && lastAccountDraft.current === !!opening?.accountDraft;
   const showWait = retryPosting && !!(openingScope?.placeId || boardId);
   const send = (
@@ -1511,6 +1582,7 @@ function PostComposerContent<T, Context = undefined>({
     >
       {isReply ? <h2 className="sr-only">{m.conversation_write_reply()}</h2> : null}
       {replyContext}
+      {hasPreview && <div className="mb-4">{recovery}</div>}
       <form
         id={formId}
         className={titleRequired ? 'mb-3 min-w-0 wrap-anywhere' : 'min-w-0 wrap-anywhere'}
@@ -1655,6 +1727,7 @@ function PostComposerContent<T, Context = undefined>({
             </div>
           ) : (
             <>
+              {opening.reviewReminder}
               {opening.draftChoice}
               {inspection ? (
                 <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
@@ -1711,46 +1784,7 @@ function PostComposerContent<T, Context = undefined>({
           {uploadNotice}
         </p>
       ) : null}
-      {storageChanged ? (
-        <div className="mt-4 space-y-2 text-sm" role="alert">
-          <p>{m.thread_draft_storage_error()}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className={authoringActionClassName}
-            disabled={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
-            onClick={localWriting.retryRead}
-          >
-            {m.thread_write_retry()}
-          </Button>
-        </div>
-      ) : localWriting.draft ? (
-        <LocalWritingDraftControls
-          key={JSON.stringify(localWriting.draft.scope)}
-          draft={localWriting.draft}
-          publication={Boolean(opening)}
-          quickReply={quickReply}
-          read={localWriting.read}
-          live={() => ({ title, body: bodyRef.current })}
-          suspended={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
-          restoreDisabled={pendingUploads > 0}
-          hasLiveWriting={Boolean(title) || hasDocumentContent(body)}
-          onRestore={(payload) => {
-            if (!lifetime.current() || submittingRef.current || pendingRef.current > 0) return;
-            if (!replyIntent.current.unresolved && !acknowledged) {
-              const nextKey = crypto.randomUUID();
-              replyIntent.current.reset(nextKey);
-              setIdempotencyKey(nextKey);
-            }
-            invalidateWriting();
-            setTitle(payload.title);
-            updateBody(payload.body);
-            setFailure(null);
-            setUploadNotice(payload.attachmentRepair ? m.thread_draft_attachments() : null);
-            requestComposerFocus(focusRequest);
-          }}
-        />
-      ) : null}
+      {!hasPreview && recovery}
       {request.current && replyIntent.current.original() && (replyIntent.current.unresolved || acknowledged) ? (
         <WritingRequestRecovery
           command={replyIntent.current.original()!}

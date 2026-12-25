@@ -2,6 +2,7 @@ import type { SavedQueryConditionInput } from './saved-query-editor/presentation
 import { useRef } from 'react';
 import type { FilterDocument } from '@rezics/filter';
 import type { GeoSearchCriteria } from '@rezics/geo-contract';
+import { readLibraryMatches } from './library-match-page';
 import { CollectionRuleEditor } from './collection-rule-editor';
 import type { RulePage } from './collection-rule-read';
 import { readCollectionRule, readCollectionRuleChoices, saveCollectionRule } from './collection-rule-actions';
@@ -73,6 +74,10 @@ export function CollectionRuleCurrent({
           ...(owner.canLabel ? ['library_label.list'] : []),
         ]
       : undefined;
+  const previewAllowed = () =>
+    owner.operationCurrent('collection.list') &&
+    owner.operationCurrent('collection_member.list') &&
+    !!owner.credential();
   return (
     <CollectionRuleEditor
       ConditionInput={ConditionInput}
@@ -92,6 +97,20 @@ export function CollectionRuleCurrent({
       {...(seedSource ? { seedSource } : {})}
       {...(seedGeo ? { seedGeo } : {})}
       {...(seedSort ? { seedSort } : {})}
+      preview={
+        previewAllowed()
+          ? async (request) => {
+              const expectedReader = owner.subject;
+              const expectedCredential = owner.credential();
+              if (!expectedReader || !expectedCredential || !previewAllowed()) return { state: 'denied' };
+              const result = await readLibraryMatches({
+                data: { ...request, expectedReader, expectedCredential },
+                headers: { 'X-CSRF-Token': expectedCredential },
+              });
+              return previewAllowed() && owner.credential() === expectedCredential ? result : { state: 'denied' };
+            }
+          : undefined
+      }
       save={(data, csrf) =>
         owner.isCurrent() && owner.credential()
           ? saveCollectionRule({ data, headers: { 'X-CSRF-Token': csrf } })

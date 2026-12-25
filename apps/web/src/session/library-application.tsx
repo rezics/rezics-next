@@ -84,8 +84,16 @@ function recoveryObservation(client: QueryClient | undefined): RecoveryObserver 
     read,
     subscribe: (notify) => {
       if (!client) return () => {};
-      const stopCache = browserObservation(client).subscribeCache(notify);
-      const stopViewer = viewerExposureLifetime(client).subscribe(notify);
+      // Sibling queries can be created during render. Only a new authority generation retires a visit.
+      let observed = read();
+      const changed = () => {
+        const next = read();
+        if (next === observed) return;
+        observed = next;
+        notify();
+      };
+      const stopCache = browserObservation(client).subscribeCache(changed);
+      const stopViewer = viewerExposureLifetime(client).subscribe(changed);
       return () => {
         stopCache();
         stopViewer();

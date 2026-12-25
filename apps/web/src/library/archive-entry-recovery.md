@@ -20,10 +20,9 @@ Decision: derive the current working area from native upload, immutable review a
 forms while hidden, and keep locked original retry and cancellation together. Navigation changes presentation only.
 
 Before admission, the original-file upload is primary; an uncertain upload keeps that file's retry and disables
-replacement. After admission, a compact row/byte count and expiry precede the work. Capture coverage, empty sections,
-unsupported treatment, complete metadata and explicit status read remain in an expandable inventory. Scope explanations
-and replacement use separate disclosures. Choosing a replacement explicitly ends this visit's drafts; acknowledged
-effects remain. Restart and reuse of the original file retain their existing native meaning.
+replacement. After admission, a localized expiry precedes the work. Counts, coverage, empty sections, unsupported treatment,
+metadata and the explicit status read stay in the inventory after the task. Scope and replacement have separate
+disclosures there. Choosing a replacement ends this visit's drafts. Acknowledged effects remain. Restart and reuse of the original file retain their existing native meaning.
 
 Show only the local basename for a pending or admitted archive in the current private visit. Never copy it into
 the address, a request or persistent storage. Derive the next step from that visit's selection, conflict check,
@@ -82,8 +81,17 @@ observation revision. Unsupported rows have evidence only. Neither branch uses g
 A person explicitly enters the current canonical Subject, a supported current state and create/update/preserve choice,
 or chooses a current private label ID or validated creation using its archived name. Annotation rows require a current
 Subject and exact existing Entry incarnation; journal rows require a current Subject and one explicit existing
-non-retired Session. Equal names,
-archived IDs, titles and dates never supply mappings. Native review compares current values with archived evidence.
+non-retired Session. For an annotation, **Find this work in my Library** explicitly reads one current FULL Entry
+using the entered Subject ID or, if blank, the archived Subject as a candidate. Only a returned matching Subject
+and current incarnation fill the form. Manual ID entry remains available. An admitted title from the last lookup
+can identify the matching Subject and incarnation during this visit. Selecting the row is still separate.
+Names and archived identities alone never supply mappings.
+
+Native review compares current values with archived evidence. Group each annotation, journal or observation
+field with its requested operation, archive value and matching current value. Show current values only from
+the matching review revision on the supplied page. Journal fields leave the current reading position alone.
+[Progress recovery](archive-progress-recovery.md) creates a separate Session and
+[Collection recovery](archive-collection-recovery.md) creates a separate private Collection.
 Personal fields start as preserve. Set and clear are deliberate field-level choices. Review label mappings before
 assignments and wait for acknowledgement of a created label before reviewing its assignments.
 
@@ -123,8 +131,18 @@ its original key, canonical operands and started checkpoint. Reads of current fa
 A refused replay also retains the original command. Cancellation stops unstarted effects while preserving accepted
 partial results; it cannot release a started command before matching native acknowledgement.
 
-Only acknowledged matching effects supply canonical destinations. One selected result page is shown, retaining
-acknowledged rows for the current selection when a later native page omits them. Explicit readback uses the actual
+The producer exposes internal acknowledgement as `acknowledged` for ordinary changes and the personal
+outcome for annotation, journal and observation effects. An `accepted` or `unchanged` personal outcome
+can supply a destination only with the matching native effect and selected target. Validate the exact Entry
+incarnation, Session or provider and record as applicable. Project only the returned field outcomes for
+selected fields. An unchanged comparison without an effect grants no link. A stale result needs fresh review.
+An interrupted apply brings the original retry into focus if the reader stayed on the command.
+
+Canonical destinations open separately to keep the private receipt mounted. The same applies to a recovered
+Session or Collection in its own recovery visit. Current values belong directly under the requested result.
+A failed read removes earlier values and offers another read without changing the receipt or retry identity.
+
+One selected result page retains acknowledged rows for the current selection when a later native page omits them. Explicit readback uses the actual
 current Entry, private annotation reader, occurrence journal reader or addressed FULL
 label-assignment reader, never historical archive values. Removal and seven-day expiry of private evidence do not
 undo admitted Library changes.
@@ -173,9 +191,11 @@ Decision: lead each record, selection and result with a supplied title or an hon
 native status. Show personal values and independent preserve/set/clear effects before confirmation; keep exact
 IDs, ordinal/reviewRevision operands and complete supplied evidence in closed labelled details. Current readback
 summarizes only the addressed native response. The original retry custody, twenty-row selection, one-page readers
-and retirement boundaries remain unchanged. The named route stories include populated review, unsupported
-evidence, sparse continuation, unknown application recovery and acknowledged result. Their presentation assertions
-are source acceptance for the verifier; execution, native export-to-restore, keyboard and visual checks are deferred.
+and retirement boundaries remain unchanged.
+
+The Match Private Note and Restore Private Note stories exercise a current lookup, replacing a note while
+retaining the current priority, original retry after interruption, the addressed receipt and failed re-read.
+Fixture responses exercise the Web visit only. Native persistence requires the private Library restore walk.
 The existing upload, populated-review, sparse-continuation, unknown-application and completed-result story IDs now
 author disclosure, later-page mapping, draft return, explicit confirmation, original retry/cancellation and results return.
 The locale/file regressions add stage labels, collapsed initial composition and uncertain original-file retry without

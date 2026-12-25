@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../.storybook/react-start';
+import { ownDraftStoryPage } from '../../kernel/fake/own-drafts';
 import { newestRealmDiscussions, participationAccountId } from '../../kernel/fake/realm-home-interface';
 import { communityThread } from '../../kernel/fake/subject-community';
 import { authoredReadingPage } from '../../kernel/fake/thread-reading-page';
@@ -17,6 +18,7 @@ type AuthorPage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['accoun
 const path = '/insights/conversations';
 const reviews = path + '?kind=review';
 const continuation = 'author/+page=';
+const archiveEnd = 'older/+window=';
 const first = newestRealmDiscussions[0]!;
 const zero = newestRealmDiscussions[1]!;
 const missing = newestRealmDiscussions[2]!;
@@ -64,25 +66,86 @@ const secondReview = {
   conversationActivity: current('exact', 0),
 } satisfies AuthorPage['threads'][number];
 
-function readingPage(item: typeof review | typeof secondReview | typeof answered) {
+// A full page, an empty continuation and two similarly titled discussions on the final page.
+// The oldest translation discussion has the most recent public activity.
+function archive() {
+  const day = 86_400_000;
+  const midnight = Math.floor(Date.now() / day) * day;
+  const at = (daysAgo: number) => new Date(midnight - daysAgo * day).toISOString();
+  const titles = [
+    'Which edition has the original watercolours?',
+    'Translation notes from our book club',
+    'Why does the pilot draw a box?',
+    'A map of the planets in visiting order',
+    'Do children read the ending differently?',
+    'Where did the fox learn about friendship?',
+    'Looking for the bilingual paperback',
+    'Is the rose a reliable narrator?',
+    'The final chapter, read aloud',
+    'A translation with the original chapter headings',
+    'Where does the narrator change tense?',
+    'Comparing the two stage adaptations',
+    'Which picture would you put on the cover?',
+    'Did you hear the radio play?',
+    'What changes on a second reading?',
+    'The dedication in the first edition',
+    'May I bring a younger reader to the next meeting?',
+    'An illustrated guide to the desert scenes',
+    'What is the lamplighter protecting?',
+    'Reading the prince and the pilot in parallel',
+    'Which translation would you read aloud?',
+    'The fox and the wheat fields',
+    'Which translation stayed with you?',
+  ];
+  return titles.map((title, index) => {
+    const id = storyId(300 + index);
+    const createdAt = at(index + 1);
+    const replies = index === 22 ? 3 : index % 3 === 0 ? 0 : 1;
+    const lastActivityAt = index === 22 ? at(0) : replies ? at(index) : null;
+    const conversationActivity =
+      index % 5 === 2 && index !== 22
+        ? { state: 'withheld' as const }
+        : { ...current('exact', replies), lastActivityAt };
+    return {
+      ...first,
+      id,
+      title,
+      createdAt,
+      publishedAt: createdAt,
+      conversationActivity,
+      firstPost: {
+        ...first.firstPost,
+        id: storyId(400 + index),
+        threadId: id,
+        revisionId: storyId(500 + index),
+        createdAt,
+        body: fromPlainText(title + ' I’d love to hear what you thought at our last meeting.', 'blocks'),
+      },
+    };
+  }) satisfies AuthorPage['threads'];
+}
+
+function readingPage(item: typeof review | typeof secondReview | typeof answered | ReturnType<typeof archive>[number]) {
   const { conversationActivity, ...thread } = item;
   const comments =
     item === review
       ? ['I read the walk to the well as a promise to look after each other.']
-      : item === answered
+      : conversationActivity.state === 'current' && conversationActivity.count.value === 3
         ? [
             'I liked the one that kept the fox’s lines short.',
             'The older edition felt more direct to me.',
             'The notes changed how I read the opening.',
           ]
-        : [];
+        : conversationActivity.state === 'current' && conversationActivity.count.value > 0
+          ? ['We discussed this at the last meeting. I can bring my notes on Saturday.']
+          : [];
   const readers = comments.map((_, index) => ({
     id: storyId(210 + index),
     displayName: ['June', 'Theo', 'Ada'][index]!,
     handle: null,
     avatar: null,
   }));
-  const replyStart = item === review ? 240 : 220;
+  const replyStart = item === review ? 240 : item === answered ? 220 : Number(item.id.slice(-3)) * 100;
   const replies = comments.map((text, index) => ({
     ...thread.firstPost,
     id: storyId(replyStart + index),
@@ -90,7 +153,7 @@ function readingPage(item: typeof review | typeof secondReview | typeof answered
     parentId: thread.firstPost.id,
     authorId: readers[index]!.id,
     voteCitation: null,
-    createdAt: first.createdAt,
+    createdAt: (conversationActivity.state === 'current' && conversationActivity.lastActivityAt) || thread.createdAt,
     body: fromPlainText(text, 'blocks'),
   }));
   const page = authoredReadingPage(thread, replies, [
@@ -100,7 +163,7 @@ function readingPage(item: typeof review | typeof secondReview | typeof answered
   page.viewer = { kind: 'account', id: accountId };
   page.watch = { state: 'unavailable', retryable: true };
   page.currentness.watch = 'unavailable';
-  page.conversationActivity = conversationActivity;
+  if (conversationActivity.state === 'current') page.conversationActivity = conversationActivity;
   return Response.json(page);
 }
 
@@ -128,21 +191,36 @@ function publicationPage(): AuthorPage {
   };
 }
 
-type Mode = 'ordinary' | 'sparse' | 'denied' | 'publication';
+type Mode = 'ordinary' | 'sparse' | 'denied' | 'publication' | 'archive' | 'changed';
 
 function fixture(mode: Mode) {
   let context: PageStoryContext | undefined;
   const reads: { kind: string; cursor: string | null }[] = [];
   function prepare() {
     const release = prepareStoryServerRequests();
+    const openings = mode === 'archive' ? archive() : [];
+    let opened = false;
     const original = globalThis.fetch;
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href);
       if (url.origin === storyKernelOrigin) {
-        const item = [review, secondReview, answered].find(
+        const viewer = { accountId, authnEpoch: 7 };
+        if (url.pathname === '/v1/accounts/' + accountId + '/drafts')
+          return Response.json({ ...ownDraftStoryPage([]), viewer });
+        if (url.pathname === '/v1/accounts/' + accountId + '/hostedCatalogues')
+          return Response.json({
+            scope: { kind: 'all-homes', route: 1, crossHome: 'complete' },
+            viewer,
+            items: [],
+            nextCursor: null,
+          });
+        const item = [review, secondReview, answered, ...openings].find(
           (row) => url.pathname === '/v1/threads/' + row.id + '/reading-page',
         );
-        if (item) return readingPage(item);
+        if (item) {
+          opened = true;
+          return readingPage(item);
+        }
       }
       if (url.origin !== storyKernelOrigin || url.pathname !== '/v1/accounts/' + accountId + '/threads')
         return original(input, init);
@@ -155,6 +233,19 @@ function fixture(mode: Mode) {
         return Response.json({ code: 'invalid_query' }, { status: 400 });
       reads.push({ kind, cursor });
       if (mode === 'denied') return Response.json({ code: 'forbidden' }, { status: 403 });
+      if (mode === 'archive' && kind === 'discussion') {
+        const ordered = url.searchParams.get('order') === 'oldest' ? [...openings].reverse() : openings;
+        if (cursor === null)
+          return Response.json({ threads: ordered.slice(0, 20), next: continuation } satisfies AuthorPage);
+        if (cursor === continuation) return Response.json({ threads: [], next: archiveEnd } satisfies AuthorPage);
+        if (cursor === archiveEnd)
+          return Response.json({ threads: ordered.slice(20), next: null } satisfies AuthorPage);
+      }
+      if (mode === 'changed' && kind === 'discussion' && opened && cursor === null)
+        return Response.json({
+          threads: [{ ...answered, conversationActivity: { state: 'withheld' } }, ...discussions.slice(1)],
+          next: continuation,
+        } satisfies AuthorPage);
       if (cursor !== null && cursor !== continuation) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
       if (mode === 'publication' && kind === 'discussion' && cursor === null) return Response.json(publicationPage());
       const sparse = mode === 'sparse' && cursor === null;
@@ -323,6 +414,8 @@ export const PublicationWindows: Story = {
 
     await expect(date).toHaveValue('all');
     await visible(...openings);
+    await userEvent.selectOptions(date, 'today');
+    await visible(today);
     await userEvent.selectOptions(date, 'current7');
     await expect(date).toHaveFocus();
     await visible(first);
@@ -471,5 +564,93 @@ export const ReaderReplacement: Story = {
       for (const thread of discussions) expect(within(canvasElement).queryByText(thread.title)).toBeNull();
     });
     await expect(source.reads).toEqual([{ kind: 'discussion', cursor: null }]);
+  },
+};
+
+export const StudioToReplies: Story = {
+  loaders: [load('archive', '/studio')],
+};
+
+export const DiscussionArchive: Story = {
+  loaders: [load('archive')],
+};
+
+export const CountUnavailableOnReturn: Story = {
+  loaders: [load('changed')],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    await destination(page, answered);
+    await userEvent.click(choice(page, m.rwreplies_with()));
+    const replies = await replyDestination(page, answered);
+    replies.focus();
+    await userEvent.keyboard('{Enter}');
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: first.title });
+    await canvas.findByRole('region', { name: m.thread_posts_heading() });
+    (loaded.source as Fixture).back();
+    await canvas.findByRole('heading', { level: 1, name: m.rwcreatorreply_title() });
+    const returned = await creator(canvasElement);
+    const link = await destination(returned, answered);
+    await waitFor(() => expect(link).toHaveFocus());
+    await expect(choice(returned, m.rwreplies_all())).toHaveAttribute('aria-pressed', 'true');
+  },
+};
+
+export const ArchiveReturn: Story = {
+  ...StudioToReplies,
+  play: async ({ canvasElement, loaded }) => {
+    const canvas = within(canvasElement);
+    const main = within(await canvas.findByRole('main'));
+    const source = loaded.source as Fixture;
+    const shortcut = await main.findByRole('link', { name: m.rwcreatorreply_title() });
+    shortcut.focus();
+    await userEvent.keyboard('{Enter}');
+    const page = await creator(canvasElement);
+    const date = { name: m.rwcreatedate_filter() };
+    await page.findByRole('combobox', date);
+    const title = await canvas.findByLabelText(m.rwcreatorreply_find(), { selector: 'input' });
+    await userEvent.type(title, 'translation{Enter}');
+    await userEvent.selectOptions(page.getByRole('combobox', date), 'current28');
+    await userEvent.click(choice(page, m.rwreplies_with()));
+    async function next() {
+      page.getByRole('link', { name: m.threads_next_page() }).focus();
+      await userEvent.keyboard('{Enter}');
+    }
+    await next();
+    const empty = await page.findByText(m.rwcreatorreply_sparse());
+    await waitFor(() => expect(empty.closest('[role=status]')).toHaveFocus());
+    await next();
+    const rows = archive();
+    const earlier = await destination(page, rows[20]!);
+    await waitFor(() => expect(earlier).toHaveFocus());
+    const activity = page.getByRole('button', { name: m.rwcreatorreply_activity() });
+    await userEvent.click(activity);
+    const target = rows.at(-1)!;
+    const opening = await destination(page, target);
+    await expect(canvasElement.querySelector('a[data-content-item-link]')).toBe(opening);
+    opening.focus();
+    await userEvent.tab();
+    const replies = {
+      name: m.rwreplies_count({ count: new Intl.NumberFormat(getLocale()).format(3) }),
+      description: target.title,
+    };
+    await expect(page.getByRole('link', replies)).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: target.title });
+    const posts = await canvas.findByRole('region', { name: m.thread_posts_heading() });
+    await waitFor(() => expect(posts).toContainElement(canvasElement.ownerDocument.activeElement));
+    source.back();
+    await canvas.findByRole('heading', { level: 1, name: m.rwcreatorreply_title() });
+    const returned = await creator(canvasElement);
+    const count = await returned.findByRole('link', replies);
+    await waitFor(() => expect(count).toHaveFocus());
+    await expect(returned.getByRole('combobox', date)).toHaveValue('current28');
+    await expect(returned.getByRole('button', { name: m.rwcreatorreply_activity() })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(choice(returned, m.rwreplies_with())).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByLabelText(m.rwcreatorreply_find(), { selector: 'input' })).toHaveValue('translation');
+    await expect(source.reads.map((row) => row.cursor)).toEqual([null, continuation, archiveEnd, archiveEnd]);
   },
 };

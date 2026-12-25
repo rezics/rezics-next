@@ -10,30 +10,33 @@ They store no new events, audience measurements, draft activity, progress or vis
 
 ## Replies to my writing
 
-Open **Replies to my writing** from Studio or its publication insights. Choose Discussions or Reviews.
-The signed-in author can open a conversation directly from the summary. Choose newest or oldest first across the author index.
-Changing order or kind starts at the first page. The header finds titles on the current page only. Its private
-query stays in this visit and combines with the date and reply filters before counting statuses. A sparse page can still offer Next page.
+Open **Replies to my writing** on the Studio overview, in its menu or from publication insights.
+Choose Discussions or Reviews. Newest and oldest order the whole author index by creation time.
+Changing order or kind starts over. **Recent activity first** sorts the loaded page by the latest
+known public activity, including openings. Keep the existing order for ties and put unknown times last.
+This lets an author see activity on older writing without changing the page boundaries.
 
-`/insights/conversations` accepts an optional `kind=discussion|review`, `order=newest|oldest` and an opaque `cursor`.
-The server takes the author from its prepared session and reads one authenticated page of up to 20
-openings via `author_threads.list`. It returns titles, Thread IDs, the observation time and the public
-reply observations the reader may see. A supplied Thread publication date narrows the loaded rows to the most recent
-7 or 28 complete UTC days or the preceding equal period. Undated openings remain available separately.
-Show last activity separately when it differs from publication. Never infer publication from creation or last activity.
-The reply status is observed now, so this filter cannot
-count replies made during the chosen dates. Back from an opening can restore the filters after a fresh admission
-of the same row. A changed title clears a find that would hide the row. A status change reveals the row under All and a new UTC period retires the old date filter.
-The response and private reader binding are specific to that
-visit. Leaving the page, changing account or restoring a saved browser page requires a fresh read.
+The header finds titles on this page. Date published narrows the openings to today so far in UTC, the
+most recent 7 or 28 complete UTC days, the preceding equal period or undated posts. Never infer publication
+from creation or last activity. Count the reply statuses after the title and publication filters. The public
+reply counts are current observations, so these dates cannot count replies made during the chosen period.
 
-The title opens the conversation. A positive public count, including a positive lower bound,
-links to the replies heading in that same conversation. Back can return to the count link when the
-fresh read still confirms replies. No post or position is inferred from last activity.
-Only an exact zero confirms no public replies. A zero lower
-bound and a withheld or missing observation stay unconfirmed. The last activity time can include the
-opening. These counts cannot tell an author who read a work, whether the author has replied or how
-many replies are unread. The publication and moderation periods below do not apply to this page.
+**Next page** and **Previous page** carry those choices through the current visit, even across an empty page.
+From a keyboard they focus the first matching title or the empty result unless the reader moved on.
+The private search and choices stay in memory for up to eight recent history entries, bound to the same reader,
+locale, kind, order and exact entry. A direct visit to a cursor starts without them. A change of UTC day retires
+a relative publication window.
+
+The title opens the conversation. A positive public count, including a positive lower bound, opens its replies
+heading. Back checks access again and returns to that count or, if it disappeared, the same title.
+Drop any filter that now hides that opening. Only an exact zero confirms no public replies. A zero lower bound
+and a withheld or missing observation stay unconfirmed.
+
+`/insights/conversations` accepts an optional `kind=discussion|review`, `order=newest|oldest` and an opaque
+`cursor`. The server takes the author from its prepared session and reads one authenticated page of up to
+20 openings via `author_threads.list`. Each new visit or browser restoration requires a fresh read.
+This observation provides no individual reply target, read status, audience or record of who answered.
+The publication and moderation periods below do not apply to this page.
 
 ## Decisions and coverage
 

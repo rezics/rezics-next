@@ -1,4 +1,5 @@
 import { serializeDocument } from '@rezics/document';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { usePublicationSlowMode } from '../community/realm-community/publication-controls';
@@ -9,7 +10,7 @@ import type { DiscussionMeeting } from '../community/reading-schedule';
 import { ReadingMeetingPreview } from '../community/reading-schedule-copy-preview';
 import type { QueryClient } from '@tanstack/react-query';
 import { notFound, useRouter } from '@tanstack/react-router';
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
@@ -18,6 +19,7 @@ import { startThread } from './actions';
 import { threadLocation } from './thread-href';
 import { draftFetch, PostComposer } from './composer';
 import { NewPostTemplate } from '../templates/insert-launch';
+import type { ReviewWriting } from './local-writing-draft';
 import { publicationWritingScope } from './publication-writing-scope';
 import { ReviewRatingSelection } from './review-rating-selection';
 import { ReviewRating } from './review-fields';
@@ -176,6 +178,9 @@ function NewThreadEditor({
   const pollDraft = accountDraft ? null : mode;
   const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
   const [ratingPending, setRatingPending] = useState(false);
+  const [choosingPlace, setChoosingPlace] = useState<{ saved: string | null } | null>(null);
+  const destinationHeading = useRef<HTMLDListElement>(null);
+  const reviewWriting = useRef<ReviewWriting | null>(null);
   const [standard, setStandard] = useState<VoteCitation>();
   const [extra, setExtra] = useState<VoteCitation[]>([]);
   const voteCitations = standard ? [standard, ...extra] : extra;
@@ -332,6 +337,17 @@ function NewThreadEditor({
       <AuthoringDepartureProvider
         navigationContext={threadCreationNavigationContext}
         onNavigationLeave={lifetime.depart}
+        {...(review && bound
+          ? {
+              navigationMessages: {
+                title: m.thread_review_leave({ place }),
+                unsaved: choosingPlace?.saved
+                  ? m.thread_review_copy_saved({ place: choosingPlace.saved })
+                  : m.thread_review_leave_unsaved(),
+                pending: m.thread_authoring_leave_pending(),
+              },
+            }
+          : {})}
       >
         <article
           className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
@@ -370,13 +386,19 @@ function NewThreadEditor({
               </ShellPathLink>
             )}
             {!bound || !lifetime.csrfToken ? <p role="status">{m.rw_drafts_read_only()}</p> : null}
-            <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-1 text-sm">
+            <dl
+              ref={destinationHeading}
+              tabIndex={-1}
+              className="flex min-w-0 scroll-mt-24 flex-wrap gap-x-6 gap-y-1 text-sm"
+            >
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
                 <dd className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium">
                   {realm?.name === place && !realmReturn ? realmLink : place}
-                  {review && editable && bound && origin.subjectRoot && (
+                  {review && editable && !ratingPending && bound && origin.subjectRoot && (
                     <ReviewDestination
+                      writing={reviewWriting}
+                      onChoosing={setChoosingPlace}
                       subjectId={origin.subjectRoot}
                       subjectTitle={subjectTitle}
                       locale={getLocale()}
@@ -452,6 +474,10 @@ function NewThreadEditor({
                   opening={{
                     review,
                     reviewReturn: review ? origin.returnTo : undefined,
+                    reviewWriting: review ? reviewWriting : undefined,
+                    reviewReminder: review && bound && !choosingPlace && (
+                      <ReviewReminder place={place} target={destinationHeading} />
+                    ),
                     reviewScope:
                       !review && !question && editable && admitted && discussionTargets.length === 1
                         ? { subjectId: discussionTargets[0]!, placeId }
@@ -478,7 +504,7 @@ function NewThreadEditor({
                     accountDraft,
                   }}
                   allowEmptyBody={!review && poll !== null}
-                  canSubmit={admitted && !ratingPending && (pollDraft === null || poll !== null)}
+                  canSubmit={admitted && !choosingPlace && !ratingPending && (pollDraft === null || poll !== null)}
                   openingScope={publicationScope}
                   openingImages={!review}
                   slowModeScopeKey={JSON.stringify([
@@ -648,4 +674,35 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
     ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),
     ...(context.voteCitation ? { voteCitation: { ...context.voteCitation } } : {}),
   };
+}
+
+/** Keep the destination beside Publish while the place chooser is above the viewport. */
+function ReviewReminder({ place, target }: { place: string; target: RefObject<HTMLDListElement | null> }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const node = target.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setShow(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { rootMargin: '-60px 0px 0px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [target]);
+  return show ? (
+    <Button
+      type="button"
+      variant="link"
+      size="sm"
+      className="me-auto min-w-0 max-w-full justify-start px-0 text-start text-sm font-medium max-sm:basis-full"
+      onClick={() => {
+        target.current?.focus({ preventScroll: true });
+        target.current?.scrollIntoView({ block: 'start' });
+      }}
+    >
+      <span className="truncate">{m.thread_review_target({ place })}</span>
+    </Button>
+  ) : null;
 }

@@ -9,6 +9,10 @@ More Realms available. Later pages offer a return to the first page. Escape clos
 destination without navigating. The server supplies the reader Subject and a
 SHA-256 CSRF fingerprint from the same Request that prepared the native read. The browser compares those values
 against its visit before exposing choices. The initial link opens the place admitted by the review list.
+When the author picks a different place, the composer requests publication advice for just that place,
+the current reader, work and review kind. The same visit ticket fences this read. On refusal keep the
+editor and allow Retry or Stay. On success, discard the prepared command key. An author with writing
+can explicitly [save a browser copy](../threads/README.md#writing-a-work-review) for that place.
 Changing to Global or another Realm uses the router so the current draft can block departure.
 The composer checks current publication advice before exposing the form.
 The command checks publication authority again when it writes.

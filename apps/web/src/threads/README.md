@@ -33,8 +33,18 @@ preserves the original hydration and editing assertions while preventing timed-o
 The reading page offers a rating and a direct link to the dedicated review composer. The link preserves
 the current work, publication place and return region. Guests authenticate with that composer as their
 destination. The composer reads fresh publication advice before showing the work and editor. Authors can
-change from Global to a joined Realm or back before writing. A change uses guarded navigation, so drafts
-and optional rating citations remain scoped to their original place and work.
+change from Global to a joined Realm or back. Keep the current place beside Publish while the heading
+is out of view. Disable publication while choosing. Check the selected place before leaving and let
+the writer retry or stay with their writing on refusal.
+
+With writing present, offer a one-time browser copy for the new place before guarded navigation.
+Explain shared-browser exposure and what stays behind before saving. Copy only the title and supported
+document of an unsent review by the same account about the same work. Refuse attachment loss, an
+unresolved submission, an existing destination copy or a full store. The writer can still continue
+without copying. Keep the original browser copy and any saving preference scoped to the original place.
+Never transfer theme choices, rating citations, posting authority or submission keys. Recheck admission
+on arrival, show any browser preview before the fields, and wait for Restore. Keep the original reading
+return address across the change.
 
 Group optional ratings above the title. The author can save a ten-point rating without leaving the
 editor. The personal rating dialog uses the work question, reader lease, audience preference and

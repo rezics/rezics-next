@@ -2,7 +2,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { useLayoutEffect, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -10,7 +10,7 @@ import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { InsightsRail } from '../navigation';
 import { useInsightReadFocus } from '../read-focus';
 import type { ConversationKind, Observation, Result } from './contract';
-import { conversationFrontier } from './frontier';
+import { conversationFrontier, type PageChoice } from './frontier';
 import { ConversationRows } from './rows';
 
 type Props = {
@@ -69,8 +69,8 @@ function KindLinks({ page, current }: { page: Observation; current: () => boolea
             });
         }}
       >
-        <NativeSelectOption value="newest">{m.favorites_order_newest()}</NativeSelectOption>
-        <NativeSelectOption value="oldest">{m.favorites_order_oldest()}</NativeSelectOption>
+        <NativeSelectOption value="newest">{m.rwcreatorreply_created_new()}</NativeSelectOption>
+        <NativeSelectOption value="oldest">{m.rwcreatorreply_created_old()}</NativeSelectOption>
       </NativeSelect>
     </nav>
   );
@@ -78,23 +78,23 @@ function KindLinks({ page, current }: { page: Observation; current: () => boolea
 
 function PageLinks({
   page,
-  owner,
+  current,
+  frontier,
+  choice,
 }: {
   page: Observation;
-  owner: { scope: string | undefined; current: () => boolean };
+  current: () => boolean;
+  frontier: ReturnType<typeof conversationFrontier> | undefined;
+  choice: PageChoice | undefined;
 }) {
   const router = useRouter();
   const { kind, cursor, order } = page.selection;
   if (!cursor && !page.next) return null;
   const entry = router.state.location.state.__TSR_key;
-  const frontier =
-    owner.scope && entry && entry === router.history.location.state.__TSR_key
-      ? conversationFrontier(router.history, owner.scope, cursor, page.next)
-      : undefined;
   const previous = frontier?.previous;
 
   function guard(event: MouseEvent<HTMLAnchorElement>) {
-    if (!owner.current() || entry !== router.history.location.state.__TSR_key) event.preventDefault();
+    if (!current() || entry !== router.history.location.state.__TSR_key) event.preventDefault();
   }
 
   function move(event: MouseEvent<HTMLAnchorElement>, direction: 'previous' | 'next') {
@@ -113,7 +113,7 @@ function PageLinks({
       link.hasAttribute('download')
     )
       return;
-    const stop = frontier?.track(direction, href);
+    const stop = frontier?.track(direction, href, choice, event.detail === 0 ? link.ownerDocument : undefined);
     if (!stop) return;
     event.preventDefault();
     void router.navigate({ href }).finally(stop);
@@ -135,7 +135,7 @@ function PageLinks({
           {m.rwauthorfrontier_previous()}
         </Link>
       )}
-      {cursor && (
+      {cursor && previous !== null && (
         <Link to={path} search={{ kind, order }} preload={false} className={quiet} onClick={guard}>
           {m.board_directory_restart()}
         </Link>
@@ -167,7 +167,23 @@ function conversationHref(page: Observation) {
 
 export function ConversationView({ result, kind, order, owner, pagingScope, current, busy, replaced, onRead }: Props) {
   const page = result?.kind === 'ready' ? result : undefined;
+  const router = useRouter();
+  const entry = router.state.location.state.__TSR_key;
+  const frontier =
+    page && pagingScope && entry && entry === router.history.location.state.__TSR_key
+      ? conversationFrontier(router.history, pagingScope, page.selection.cursor, page.next)
+      : undefined;
   const { titleRef, remember } = useInsightReadFocus(busy, result);
+  useLayoutEffect(() => {
+    const article = titleRef.current?.closest('article');
+    if (!article || !current() || !frontier?.takeFocus()) return;
+    const document = article.ownerDocument;
+    if (document.activeElement !== document.body && document.activeElement !== document.getElementById('main-content'))
+      return;
+    const target = article.querySelector<HTMLElement>('a[data-content-item-link],[data-writing-empty]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  });
   function read(event: MouseEvent<HTMLButtonElement>) {
     if (busy || !onRead || !current()) return;
     remember(event.currentTarget);
@@ -208,20 +224,13 @@ export function ConversationView({ result, kind, order, owner, pagingScope, curr
         </div>
       )}
       {page && (
-        <>
-          {page.items.length ? (
-            <ConversationRows owner={owner} page={page} current={current} />
-          ) : (
-            <p role="status" className="border-t py-6 text-muted-foreground">
-              {page.selection.cursor || page.next
-                ? m.rwcreatorreply_sparse()
-                : kind === 'discussion'
-                  ? m.rwcreatorreply_empty_discussions()
-                  : m.rwcreatorreply_empty_reviews()}
-            </p>
-          )}
-          <PageLinks page={page} owner={{ scope: pagingScope, current }} />
-        </>
+        <ConversationRows
+          owner={owner}
+          page={page}
+          current={current}
+          retained={frontier?.choice}
+          pages={(choice) => <PageLinks page={page} current={current} frontier={frontier} choice={choice} />}
+        />
       )}
       {page && (
         <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
