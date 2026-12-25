@@ -167,9 +167,7 @@ test(
     reset();
     const { page, access } = await open(`/en/library/progress?subjectId=${subjectId}`);
     try {
-      expect(await page.getByRole('heading', { level: 1, name: 'Reading progress', exact: true }).innerText()).toBe(
-        'Reading progress',
-      );
+      expect(await page.getByRole('heading', { level: 1, name: 'Progress', exact: true }).innerText()).toBe('Progress');
       await openStartForm(page);
       expect(await page.getByRole('combobox', { name: 'Subject', exact: true }).inputValue()).toBe(subject.label);
       expect(await page.locator('input[type=hidden][name=subjectId]').inputValue()).toBe(subjectId);

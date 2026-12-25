@@ -442,12 +442,12 @@ test(
       expect((await row.boundingBox())!.height - (await cover.boundingBox())!.height).toBeLessThanOrEqual(40);
       expect(await row.getByRole('button', { name: 'Save' }).count()).toBe(0);
 
-      // The item menu holds the other actions: copies, reading progress and removal.
+      // The item menu holds the other actions: copies, progress and removal.
       const menu = browserPage.getByRole('menu');
       await row.getByRole('button', { name: 'Actions for Zebra story' }).click();
       await menu.getByRole('menuitem', { name: 'Copies' }).waitFor({ state: 'visible' });
       expect(await menu.getByRole('menuitem', { name: 'Copies' }).count()).toBe(1);
-      expect(await menu.getByRole('menuitem', { name: 'Reading progress' }).count()).toBe(1);
+      expect(await menu.getByRole('menuitem', { name: 'Progress', exact: true }).count()).toBe(1);
       expect(await menu.getByRole('menuitem', { name: 'Remove from library' }).count()).toBe(1);
       await menu.getByRole('menuitem', { name: 'Copies' }).click();
       await browserPage.waitForURL(`**/en/library/copies?subjectId=${zebra.id}`);

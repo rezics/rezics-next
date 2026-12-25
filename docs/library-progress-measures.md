@@ -117,8 +117,9 @@ On the session page, **Update progress** keeps the work and edition with one fie
 Show the previously saved value and total next to the field. Offer +1 only for a valid whole amount with
 step 1, within the supplied limits. It edits the draft only. Clearing addresses one unit, preserves the
 other drafts and can be cancelled before review. Keep zero distinct from no recorded value. The separate
-canonical episode checklist opens on demand alongside the diary for a multi-measure session. The history
-already belongs to that same session page.
+[episode checklist](library-episode-progress.md#web-checklist-integration-and-focused-scenarios) opens only
+for episode sessions. Show manual completed-unit history for that mode or when the session carries unit
+rows, a recorded count or paging coordinates. An empty manual list would misrepresent scalar progress.
 
 A refresh adopts untouched values by exact unit. If the same unit changed under a local edit or clear,
 show the previous and current saved amounts and keep review blocked until the reader chooses. A removed
