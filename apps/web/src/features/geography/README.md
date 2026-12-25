@@ -99,3 +99,6 @@ A venue's administrative areas offer two separate routes. Open the area to brows
 area directly while retaining the venue's exact map address in browser history. The subscription link carries
 only the administrative Subject ID. In an area visit keep the single follow action beside the current area.
 Transient nearby selections and fixed Zone visits do not offer this shortcut.
+
+A new unbounded place name frames its admitted page, even when the reader panned away first. Keep
+an explicit search window, fixed scope or manually restored camera. Frame only admitted geometry.

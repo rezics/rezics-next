@@ -237,12 +237,13 @@ export function GeographyWorkspace({
     () => page?.items.map(({ id, geometry, label }) => ({ id, geometry, label })) ?? [],
     [page],
   );
+  const frameSearch = !zone && !bounds && !!visible?.applied.search.q;
   const focusedCamera = useMemo(
     () =>
-      (subject || area || searchVisit) && page?.items.length
+      (subject || area || searchVisit || frameSearch) && page?.items.length
         ? cameraForGeometry(page.items.map(({ geometry }) => geometry))
         : undefined,
-    [subject, area, searchVisit, page],
+    [subject, area, searchVisit, frameSearch, page],
   );
   const styleCenter = basemap?.center;
   const initialCamera = focusedCamera
@@ -250,7 +251,8 @@ export function GeographyWorkspace({
     : styleCenter
       ? { longitude: styleCenter[0] ?? 0, latitude: styleCenter[1] ?? 24, zoom: basemap?.zoom ?? 1 }
       : defaultGeoCamera;
-  const defaultCamera = search.lon === undefined ? initialCamera : cameraForSearch(search);
+  const pageCamera = replacing && viewport ? viewport.camera : initialCamera;
+  const defaultCamera = search.lon === undefined ? pageCamera : cameraForSearch(search);
   const camera = temporaryCamera?.key === queryKey ? temporaryCamera.camera : defaultCamera;
   const mapLocale = useMemo(
     () => ({
