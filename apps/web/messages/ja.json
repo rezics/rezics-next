@@ -5893,6 +5893,8 @@
   "knowledge_private_use_reviewed_head": "下書きの編集を続ける",
   "knowledge_private_your_draft": "保持されている下書き",
   "knowledge_public_compare": "現在の公開版と比較",
+  "knowledge_public_compare_passage": "引用箇所",
+  "knowledge_public_compare_no_text": "この箇所には比較できる表示テキストがありません。",
   "knowledge_public_compare_match": "表示されるテキストとその順序が一致しています。",
   "knowledge_public_compare_previous": "前の相違点",
   "knowledge_public_compare_scope": "表示されるテキストをブロック単位で比較し、順序の違いも示します。ネタバレ、書式、メディア、脚注は除外されます。下の引用リンクは選択したリビジョンを指したままです。",

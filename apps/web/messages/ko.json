@@ -5893,6 +5893,8 @@
   "knowledge_private_use_reviewed_head": "내 초안 계속 편집",
   "knowledge_private_your_draft": "보존된 초안",
   "knowledge_public_compare": "현재 공개 버전과 비교",
+  "knowledge_public_compare_passage": "인용 구절",
+  "knowledge_public_compare_no_text": "이 구절에는 비교할 수 있는 표시된 텍스트가 없습니다.",
   "knowledge_public_compare_match": "표시되는 텍스트와 순서가 같습니다.",
   "knowledge_public_compare_previous": "이전 차이점",
   "knowledge_public_compare_scope": "표시되는 텍스트를 블록별로 비교하고 순서 차이도 표시합니다. 스포일러, 서식, 미디어, 각주는 제외됩니다. 아래 인용 링크는 선택한 리비전을 계속 가리킵니다.",

@@ -1,3 +1,4 @@
+import { fromPlainText } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { KnowledgeDocumentPage } from '../../../knowledge/page';
@@ -6,6 +7,8 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import {
   knowledgeDocumentId,
+  knowledgeAdmitted,
+  knowledgeOtherRevisionId,
   knowledgeExactRequest,
   knowledgeLicence,
   knowledgeLiveRequest,
@@ -144,3 +147,29 @@ export const ExactUnavailable: Story = {
     await tabTo(current);
   },
 };
+
+function comparePassage(changed: boolean): Story {
+  const body = fromPlainText('The ferry left at dawn.\nMara promised to return before winter.\nHer sister watched from the dock.', 'blocks');
+  const blockId = body.doc.content![1]!.attrs!.id as string;
+  const selected = knowledgeAdmitted({ body });
+  const updated = structuredClone(body);
+  updated.doc.content![0]!.content![0]!.text = 'The ferry left at dusk.';
+  if (changed) updated.doc.content![1]!.content![0]!.text = 'Mara promised to return in spring.';
+  const current = knowledgeAdmitted({
+    body: updated, revisionId: knowledgeOtherRevisionId, publishedAt: '2026-11-02T14:30:00.000Z',
+    sha256: 'c'.repeat(64), sourceSha256: 'd'.repeat(64),
+  });
+  return {
+    args: {
+      request: {
+        ...knowledgeExactRequest,
+        citation: { blockId, sha256: selected.sourceSha256, publicationId: selected.publicationId },
+      },
+      page: { state: 'ready', document: selected },
+      readComparison: async (request) => ({ state: 'ready', document: request.revisionId ? selected : current }),
+    },
+  };
+}
+
+export const CitedPassageUnchanged = comparePassage(false);
+export const CitedPassageRewritten = comparePassage(true);

@@ -5893,6 +5893,8 @@
   "knowledge_private_use_reviewed_head": "继续编辑我的草稿",
   "knowledge_private_your_draft": "你保留的草稿",
   "knowledge_public_compare": "与当前公开版本比较",
+  "knowledge_public_compare_passage": "引用段落",
+  "knowledge_public_compare_no_text": "此段落没有可供比较的可见文字。",
   "knowledge_public_compare_match": "可见文字及其顺序一致。",
   "knowledge_public_compare_previous": "上一处差异",
   "knowledge_public_compare_scope": "按区块比较可见文字及其顺序，不含剧透、格式、媒体和脚注。下方的引用链接仍指向所选修订版本。",

@@ -5893,6 +5893,8 @@
   "knowledge_private_use_reviewed_head": "Continuer à modifier mon brouillon",
   "knowledge_private_your_draft": "Votre brouillon conservé",
   "knowledge_public_compare": "Comparer avec la publication actuelle",
+  "knowledge_public_compare_passage": "Passage cité",
+  "knowledge_public_compare_no_text": "Aucun texte visible à comparer pour ce passage.",
   "knowledge_public_compare_match": "Le texte visible et son ordre sont identiques.",
   "knowledge_public_compare_previous": "Différence précédente",
   "knowledge_public_compare_scope": "La comparaison porte sur les blocs de texte visible et leur ordre. Elle exclut les spoilers, la mise en forme, les médias et les notes de bas de page. La citation ci-dessous renvoie toujours à la révision sélectionnée.",
