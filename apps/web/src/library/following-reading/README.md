@@ -2,7 +2,9 @@
 
 The title opens the supplied destination. Keep titles in one column across mixed kinds. Use the
 admitted account avatar or small cover in a 48px column, a kind icon for missing media and a neutral
-unavailable marker for withheld identities. The kind or handle with its info icon opens inspection.
+unavailable marker for withheld identities. Keep the kind or handle as plain metadata. The adjacent info button
+opens inspection and names its target. For namesakes, announce the kind before the name and reference
+so a long shared title does not hide the distinction until the last syllable.
 Keep More as the only trailing action for visibility and removal. Inspection, removal and page refresh stay independent. Show the most specific
 kind once. On account rows keep the handle beside the name and leave the native kind and source
 in inspection. Other named follows from the Library or a membership show their origin beside the kind.
