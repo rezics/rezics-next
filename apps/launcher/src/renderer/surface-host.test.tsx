@@ -175,7 +175,7 @@ test('a chosen local mod widget reuses the host revision, lock and manual file a
       title: 'Files',
       blocks: [{ kind: 'widget', id: 'minecraft.mod-files' }],
     };
-    const update = mock(async () => ({ name: 'local.jar', enabled: false }));
+    const update = mock(async () => ({ name: 'local.jar.disabled', enabled: false, revision: 'after' }));
     const options = host(minecraft, [files], {
       readMinecraftModFolder: async () => ({
         exists: true,

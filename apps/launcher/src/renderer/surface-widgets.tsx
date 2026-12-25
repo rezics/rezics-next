@@ -50,7 +50,8 @@ function NovelInstallation({ api, instance }: WidgetHost) {
   );
 }
 
-function ModFiles({ api, instance: { id }, sessionActive }: WidgetHost) {
+function ModFiles({ api, instance, sessionActive }: WidgetHost) {
+  const { id } = instance;
   const { data, error, pending, reload } = useRemote(useCallback(() => api.readMinecraftModFolder(id), [api, id]));
   useEffect(
     () =>
@@ -61,6 +62,8 @@ function ModFiles({ api, instance: { id }, sessionActive }: WidgetHost) {
   );
   return (
     <MinecraftModFolderPanel
+      key={id}
+      target={instance.name + ' · ' + id}
       folder={data}
       error={error}
       pending={pending}

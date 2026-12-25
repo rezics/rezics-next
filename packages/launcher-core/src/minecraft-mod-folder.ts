@@ -137,7 +137,10 @@ export async function setManualModEnabled(
   await unlink(source).catch(() => {
     throw new Error('Could not remove the previous mod file name. Rescan Mods and retry the change.');
   });
-  return { name: nextName, enabled };
+  // Removing the old link changes ctime. Only issue Undo for the same file after publication.
+  const published = await modInfo(destination);
+  if (!published || !matches(published)) throw new Error(staleFile);
+  return { name: nextName, enabled, revision: fileRevision(target, nextName, published) };
 }
 
 function toggleName(

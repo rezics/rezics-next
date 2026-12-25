@@ -1,6 +1,6 @@
 import { FabricRequirements } from './fabric-requirements';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import type { MinecraftModFolder, MinecraftModFolderFile } from '@rezics/launcher-contract';
+import type { LauncherApi, MinecraftModFolder, MinecraftModFolderFile } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -8,11 +8,15 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { FolderOpen, TriangleAlert } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Failure, Pending, useAction } from '../../renderer/actions';
+import { ManualModReview } from './manual-mod-review';
+
+type ManualChange = Awaited<ReturnType<LauncherApi['setMinecraftManualModEnabled']>>;
 
 const ownerLabel = { launcher: 'Launcher', pack: 'Modpack', manual: 'Manual file' } as const;
 const stateLabel = { active: 'Active', disabled: 'Disabled', ignored: 'Ignored by Fabric' } as const;
 
 export function MinecraftModFolderPanel({
+  target,
   folder,
   error,
   pending,
@@ -22,49 +26,52 @@ export function MinecraftModFolderPanel({
   setEnabled,
   visibleFiles,
 }: {
+  target: string;
   folder: MinecraftModFolder | null | undefined;
   error: string | undefined;
   pending: boolean;
   running: boolean;
   rescan: () => void;
   open: () => Promise<void>;
-  setEnabled: (name: string, enabled: boolean, revision: string) => Promise<{ name: string; enabled: boolean }>;
+  setEnabled: (name: string, enabled: boolean, revision: string) => Promise<ManualChange>;
   visibleFiles?: MinecraftModFolderFile[] | undefined;
 }) {
   const action = useAction();
   const rescanButton = useRef<HTMLButtonElement>(null);
-  const [message, setMessage] = useState('');
+  const [last, setLast] = useState<{ change: ManualChange; undone: boolean }>();
   const files = visibleFiles ?? folder?.files.filter(({ owner }) => owner !== 'launcher') ?? [];
   const byName = new Map(folder?.files.map((file) => [file.name, file]));
+
+  const busy = running || pending || action.pending || !!error;
+  function change(name: string, enabled: boolean, revision: string, undone = false) {
+    return action.run(async () => {
+      try {
+        const result = await setEnabled(name, enabled, revision);
+        setLast({ change: result, undone });
+      } finally {
+        rescanButton.current?.focus();
+        rescan();
+      }
+    });
+  }
 
   function toggle(file: MinecraftModFolderFile | undefined) {
     if (file?.owner !== 'manual' || file.status === 'linked' || file.state === 'ignored' || !file.revision) return null;
     const { name, revision } = file;
     const enabled = file.state === 'disabled';
-    const label = enabled ? 'Enable' : 'Disable';
     return (
-      <Button
-        size="sm"
-        variant="outline"
-        aria-label={`${label} ${name}`}
-        disabled={running || pending || action.pending}
-        onClick={() =>
-          void action.run(async () => {
-            setMessage('');
-            try {
-              const result = await setEnabled(name, enabled, revision);
-              setMessage(`${result.enabled ? 'Enabled' : 'Disabled'} ${result.name}.`);
-            } finally {
-              rescanButton.current?.focus();
-              rescan();
-            }
-          })
-        }
-      >
-        {label}
-      </Button>
+      <ManualModReview
+        key={revision}
+        file={file}
+        byName={byName}
+        target={target}
+        disabled={busy}
+        apply={() => void change(name, enabled, revision)}
+      />
     );
   }
+  const undo = last && !last.undone ? last.change : undefined;
+  const stale = undo && !pending && !error && byName.get(undo.name)?.revision !== undo.revision;
 
   return (
     <section className="stack" aria-labelledby="mod-folder-heading">
@@ -89,10 +96,24 @@ export function MinecraftModFolderPanel({
       {pending && <Pending>Checking mod files…</Pending>}
       <Failure error={error} retry={rescan} />
       <Failure error={action.error} />
-      {message && (
-        <p role="status" className="muted wrap-anywhere">
-          {message}
-        </p>
+      {last && (
+        <div className="actions">
+          <p role="status" className="min-w-0 wrap-anywhere">
+            {last.undone ? 'Undone · ' : ''}
+            {last.change.enabled ? 'Enabled' : 'Disabled'} <bdi>{last.change.name}</bdi> in <bdi>{target}</bdi>.
+            {stale && ' File changed or missing. Undo unavailable.'}
+          </p>
+          {undo && !stale && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => void change(undo.name, !undo.enabled, undo.revision, true)}
+            >
+              Undo
+            </Button>
+          )}
+        </div>
       )}
       {running && files.some(({ revision }) => revision) && (
         <p className="muted">Close the game to change manual mod files.</p>

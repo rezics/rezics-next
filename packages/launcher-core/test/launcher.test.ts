@@ -348,6 +348,7 @@ test('finds repeated mod IDs from real files and reads managed and manual owners
   expect(await launcher.setMinecraftManualModEnabled(instance.id, 'manual.jar', false, revision!)).toEqual({
     name: 'manual.jar.disabled',
     enabled: false,
+    revision: expect.any(String),
   });
   expect((await launcher.readMinecraftModFolder(instance.id)).duplicates).toEqual([]);
   expect(await readFile(join(mods, 'manual.jar.disabled'))).toEqual(manual);
@@ -390,15 +391,16 @@ test('changes only the reviewed manual JAR and finishes an interrupted name chan
   await rm(disabledPath);
   await link(activePath, disabledPath);
   const interrupted = await revisionOf(name);
-  expect(await launcher.setMinecraftManualModEnabled(instance.id, name, false, interrupted)).toEqual({
-    name: disabled,
-    enabled: false,
-  });
+  const change = await launcher.setMinecraftManualModEnabled(instance.id, name, false, interrupted);
+  expect(change).toEqual({ name: disabled, enabled: false, revision: await revisionOf(disabled) });
   expect(await readdir(mods)).toEqual([disabled]);
-  const restored = await revisionOf(disabled);
-  await launcher.setMinecraftManualModEnabled(instance.id, disabled, true, restored);
+  const undo = await launcher.setMinecraftManualModEnabled(instance.id, disabled, true, change.revision);
   expect(await readdir(mods)).toEqual([name]);
   expect(await readFile(activePath, 'utf8')).toBe('replacement archive bytes');
+  await writeFile(activePath, 'another mod');
+  await expect(launcher.setMinecraftManualModEnabled(instance.id, name, false, undo.revision)).rejects.toThrow(
+    'Rescan Mods',
+  );
 
   async function revisionOf(file: string) {
     const { files } = await launcher.readMinecraftModFolder(instance.id);
