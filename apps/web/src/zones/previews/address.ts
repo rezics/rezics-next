@@ -1,6 +1,7 @@
 import type { SampleZone } from './sample-page';
 
 export type SampleVisit = {
+  detailPath?: (id: string) => string;
   locale: string;
   path: string;
   homeQuery: URLSearchParams;
@@ -19,7 +20,7 @@ export type SampleDestination = {
 };
 
 type HomeTabs = { tabs: readonly { id: string }[] };
-type PreviewAddress = Pick<SampleZone, 'slug'> & { home: HomeTabs & { collection?: HomeTabs } };
+type PreviewAddress = Pick<SampleZone, 'slug' | 'detailPath'> & { home: HomeTabs & { collection?: HomeTabs } };
 
 export function sampleVisit(
   locale: string,
@@ -57,6 +58,7 @@ export function sampleVisit(
     origin && duplicate === undefined && /^entry-section-[a-z0-9-]{1,120}$/.test(origin) ? origin : undefined;
   return {
     locale,
+    ...(zone.detailPath ? { detailPath: zone.detailPath } : {}),
     path,
     query,
     homeQuery,

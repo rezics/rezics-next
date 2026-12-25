@@ -45,7 +45,7 @@ export function samplePlatformWorks(works: readonly SampleWork[], platform: Opti
   return works.filter((work) => work.platforms?.some((id) => accepted.includes(id)));
 }
 
-function catalogueWindow(catalogue: SampleCatalogue, query: URLSearchParams) {
+export function catalogueWindow(catalogue: SampleCatalogue, query: URLSearchParams) {
   const q = (query.get('q') ?? '').trim().slice(0, 120);
   const needle = q.toLocaleLowerCase('en');
   const fixed = catalogue.fixedFilters;
@@ -116,6 +116,15 @@ type SampleCatalogueProps = {
   results?: ComponentType<{ entries: readonly SampleEntry[] }>;
 };
 
+function linkedEntries(visit: SampleVisit, entries: readonly SampleEntry[], selection = visit.homeQuery) {
+  const { detailPath } = visit;
+  if (!detailPath) return entries;
+  const query = new URLSearchParams(selection);
+  query.set('from', visit.path);
+  if (visit.homeAnchor) query.set('shelf', visit.homeAnchor);
+  return entries.map((entry) => ({ ...entry, href: visit.href(detailPath(entry.work.id), query) }));
+}
+
 function SampleCataloguePage({
   catalogue,
   visit,
@@ -136,7 +145,7 @@ function SampleCataloguePage({
   const action = visit.href(catalogue.path);
   const entries = detailPath
     ? result.entries.map((entry) => ({ ...entry, href: visit.href(detailPath(entry.work), selection) }))
-    : result.entries;
+    : linkedEntries(visit, result.entries, selection);
   const fields: CatalogueSelectField[] = [];
   if (!catalogue.fixedFilters?.intent) fields.push(catalogueSelect('intent', catalogue.intent, result.intent));
   if (catalogue.mode && !catalogue.fixedFilters?.mode)
@@ -203,7 +212,11 @@ function SampleCataloguePage({
   );
 }
 
-function scopedCatalogue(catalogue: SampleCatalogue, path: string, list?: SampleList): SampleCatalogue | undefined {
+export function scopedCatalogue(
+  catalogue: SampleCatalogue,
+  path: string,
+  list?: SampleList,
+): SampleCatalogue | undefined {
   if (!list?.fixedFilters) return undefined;
   return {
     ...catalogue,
@@ -227,7 +240,10 @@ export function sampleListPage(initial: SampleList, catalogue: SampleCatalogue, 
       return (
         <div className="zone-sample-reading">
           <SampleHeading title={list.title} {...(list.description ? { subtitle: list.description } : {})} back={back} />
-          <SampleEntries entries={list.entries} {...(list.ordered === undefined ? {} : { ordered: list.ordered })} />
+          <SampleEntries
+            entries={linkedEntries(visit, list.entries)}
+            {...(list.ordered === undefined ? {} : { ordered: list.ordered })}
+          />
         </div>
       );
     },

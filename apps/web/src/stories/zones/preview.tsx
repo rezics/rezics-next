@@ -15,7 +15,7 @@ import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.j
 import { ApplicationShell } from '../../routes/__root';
 import { exposureQuery, sessionQuery } from '../../session/query';
 import { setStoryRequestContext, storyAccountId, storySessionCsrfToken } from '../../../.storybook/react-start';
-import { FollowTargetControl } from '../../library/follow-target-control';
+import { ZoneFollow } from '../../zones/zone-follow';
 import { prepareZoneFollow } from '../../kernel/fake/zone-follow';
 import { StorySavedResources } from '../support/story-saved-resources';
 import { NotFoundPage } from '../../shell/shell';
@@ -106,8 +106,8 @@ function PreviewRouter({
   }, [targets, visitor]);
   const follow = (slug: string) => {
     const targetId = targets.get(slug);
-    return visitor === 'Signed In' && targetId ? (
-      <FollowTargetControl targetId={targetId} panelTarget={findZonePreview(slug)?.name ?? preview.name} />
+    return targetId ? (
+      <ZoneFollow targetId={targetId} panelTarget={findZonePreview(slug)?.name ?? preview.name} />
     ) : null;
   };
   const [{ client, router }] = useState(() => {
