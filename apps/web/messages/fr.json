@@ -9907,7 +9907,7 @@
   "library_vndb_score_selected_vote": "Vote choisi : {units} unités.",
   "library_vndb_score_source": "Note source VNDB : {value}",
   "library_vndb_score_source_unsupported": "Cette valeur source ne respecte pas l’échelle VNDB prise en charge de 1 à 10.",
-  "library_vndb_score_target_unavailable": "Cette œuvre n’a pas d’aperçu de vote correspondant. Choisissez l’œuvre correspondante affichée ici, ou actualisez son examen.",
+  "library_vndb_score_target_unavailable": "Pour vérifier un vote, choisissez une œuvre et enregistrez la vérification de son statut dans la Bibliothèque. Vous pouvez aussi ignorer ou conserver cette ligne.",
   "library_vndb_score_title": "Examiner la note source à côté du vote",
   "library_vndb_score_units": "Unités du vote",
   "library_vndb_score_use_candidate": "Choisir un vote",

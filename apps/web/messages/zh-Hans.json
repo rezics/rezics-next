@@ -9907,7 +9907,7 @@
   "library_vndb_score_selected_vote": "已选投票：{units} 单位。",
   "library_vndb_score_source": "VNDB 来源评分：{value}",
   "library_vndb_score_source_unsupported": "此来源值不符合受支持的 VNDB 1–10 评分范围。",
-  "library_vndb_score_target_unavailable": "此作品没有匹配的投票预览。请选择此处显示的匹配作品，或刷新其审核。",
+  "library_vndb_score_target_unavailable": "要查看投票，请选择作品并保存对书库状态的审核。你也可以跳过或保留此行。",
   "library_vndb_score_title": "对照投票审核来源评分",
   "library_vndb_score_units": "投票单位",
   "library_vndb_score_use_candidate": "选择投票",

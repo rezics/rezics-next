@@ -9907,7 +9907,7 @@
   "library_vndb_score_selected_vote": "選択した投票：{units} 単位。",
   "library_vndb_score_source": "VNDB のソース評価: {value}",
   "library_vndb_score_source_unsupported": "このソース値は対応する VNDB の 1〜10 の尺度ではありません。",
-  "library_vndb_score_target_unavailable": "この作品には、一致する投票のプレビューがありません。ここに表示された一致する作品を選ぶか、その確認を更新してください。",
+  "library_vndb_score_target_unavailable": "投票を確認するには、作品を選んでライブラリの状態の確認内容を保存してください。この行をスキップするか保持することもできます。",
   "library_vndb_score_title": "ソースの評価を、投票と並べて確認",
   "library_vndb_score_units": "投票の単位",
   "library_vndb_score_use_candidate": "投票を選ぶ",

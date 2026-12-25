@@ -9907,7 +9907,7 @@
   "library_vndb_score_selected_vote": "선택한 투표: {units} 단위.",
   "library_vndb_score_source": "VNDB 원본 점수: {value}",
   "library_vndb_score_source_unsupported": "이 원본 값은 지원되는 VNDB 1–10 범위가 아닙니다.",
-  "library_vndb_score_target_unavailable": "이 작품에는 일치하는 투표 미리보기가 없습니다. 여기에 표시된 일치 작품을 선택하거나 검토를 새로고침하세요.",
+  "library_vndb_score_target_unavailable": "투표를 확인하려면 작품을 선택하고 라이브러리 상태 검토를 저장하세요. 이 행을 건너뛰거나 보관할 수도 있습니다.",
   "library_vndb_score_title": "원본 점수를 투표 옆에서 검토",
   "library_vndb_score_units": "투표 단위",
   "library_vndb_score_use_candidate": "투표 선택",

@@ -9907,7 +9907,7 @@
   "library_vndb_score_selected_vote": "Selected vote: {units} units.",
   "library_vndb_score_source": "VNDB source score: {value}",
   "library_vndb_score_source_unsupported": "This source value is not on the supported VNDB 1–10 scale.",
-  "library_vndb_score_target_unavailable": "This work has no matching vote preview. Choose the matched work shown here, or refresh its review.",
+  "library_vndb_score_target_unavailable": "To check a vote, choose a work and save its Library status review. You can also skip or retain this row.",
   "library_vndb_score_title": "Review the source score next to the vote",
   "library_vndb_score_units": "Vote units",
   "library_vndb_score_use_candidate": "Choose a vote",
