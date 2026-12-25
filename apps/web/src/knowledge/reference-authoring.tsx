@@ -1,3 +1,5 @@
+import { PassagePreview } from './passage-preview';
+import { passageLabel } from './passage-label';
 import { identifiableNodeNames } from '@rezics/document';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../media/cover-src';
@@ -128,19 +130,19 @@ export function KnowledgeReferenceAuthoring({
   const chapter = addingSource && inspect && typeof window !== 'undefined'
     ? pastedChapter(address, window.location.origin)
     : undefined;
-  const blocks: { value: string; label: string }[] = [];
+  const blocks: { value: string; label: string; text: string }[] = [];
   if (editing) {
     visitReferenceNodes(draft.body.doc, (node) => {
       if (!identifiableNodeNames.has(node.type) || referenceComponent(node)) return;
       let text = '';
       for (const child of node.content ?? []) {
-        if (text.length > 72) break;
-        if (child.text && !child.marks?.some((mark) => mark.type === 'spoiler')) text += child.text;
+        text += child.text && !child.marks?.some((mark) => mark.type === 'spoiler') ? child.text : ' ';
       }
       const excerpt = text.trim().replace(/\s+/g, ' ');
       blocks.push({
         value: node.attrs!.id as string,
-        label: `${blocks.length + 1}. ${excerpt.length > 72 ? excerpt.slice(0, 72) + '…' : excerpt || '—'}`,
+        text: excerpt,
+        label: `${blocks.length + 1}. ${passageLabel(excerpt) || '—'}`,
       });
     });
   }
@@ -323,8 +325,13 @@ export function KnowledgeReferenceAuthoring({
           <SharedSelect.SelectContent>
             <SharedSelect.SelectGroup>
               {options.map((option) => (
-                <SharedSelect.SelectItem key={option.value || 'none'} value={option.value === '' ? null : option.value}>
-                  {option.label}
+                <SharedSelect.SelectItem
+                  key={option.value || 'none'}
+                  value={option.value === '' ? null : option.value}
+                >
+                  {name === 'sourceBlockId' ? (
+                    <span className="max-w-[calc(100vw-8rem)] whitespace-normal [overflow-wrap:anywhere]">{option.label}</span>
+                  ) : option.label}
                 </SharedSelect.SelectItem>
               ))}
             </SharedSelect.SelectGroup>
@@ -591,6 +598,7 @@ export function KnowledgeReferenceAuthoring({
                       : []),
                     ...blocks,
                   ])}
+                  <PassagePreview text={blocks.find((block) => block.value === editing.sourceBlockId)?.text} />
                   {field('label', copy.label, 512)}
                   <p className="text-sm text-muted-foreground">
                     {editing.kind === 'revision' ? copy.exactHint : editing.kind === 'document' ? copy.liveHint : null}

@@ -77,6 +77,23 @@ const editions = ['Compact disc', 'Digital download', 'Vinyl'].map((format, inde
     'The full evening set, issued by North Quay Records.',
   ),
 );
+const reissue = item(
+  50,
+  'schema:MusicAlbum',
+  'Soundings',
+  [...contributors(), date('2016-10-14'), ...tags()],
+  'The Harbour Ensemble recorded this set in one night. North Quay Records later issued it again on vinyl.',
+);
+const pressings = ['HQ-12', 'NQ-12-CD', 'NQ-12-LP'].map((number, i) =>
+  item(51 + i, 'schema:MusicRelease', 'Soundings', [
+    fact('schema:releaseOf', reissue.id),
+    fact('schema:catalogNumber', number),
+    date(i === 0 ? '2016-10-14' : '2024-05-17'),
+    fact('wdt:P437', id(i === 1 ? 20 : 22)),
+    fact('schema:recordLabel', id(12)),
+    ...contributors(),
+  ]),
+);
 const venue = item(
   6,
   'schema:MusicVenue',
@@ -106,6 +123,7 @@ const instrument = item(
 );
 export const musicSubjects = {
   album,
+  reissue,
   sparse,
   edition: editions[0]!,
   recording: recordings[0]!,
@@ -116,6 +134,8 @@ export const musicSubjects = {
 };
 const items = [
   album,
+  reissue,
+  ...pressings,
   sparse,
   ...editions,
   ...recordings,
@@ -132,6 +152,7 @@ const items = [
   ...['Compact disc', 'Digital download', 'Vinyl'].map((label, i) => item(20 + i, 'skos:Concept', label)),
 ];
 
+export const musicIdentities = new Set(items.map((item) => item.id));
 export const routes = catalogueRoutes({
   items,
   conversation: (subject, kind) =>

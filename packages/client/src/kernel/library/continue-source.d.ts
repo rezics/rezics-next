@@ -33,7 +33,7 @@ export declare function readContinueOriginalFacts(client: Client, accountId: str
  * The shared owner plan owns original/terminal disclosure and complete alias/session coverage.
  * Resolve immutable releases only after releasing the owner snapshot; never infer history from today's profile.
  */
-export declare function evaluateContinueSupports(pool: Pool, state: ReturnType<typeof currentOwnerState>, session: ContinueActiveSession | null, sessionPin: LibraryProfilePin | null): Promise<{
+export declare function evaluateContinueSupports(pool: Pool, state: ReturnType<typeof currentOwnerState>, session: ContinueActiveSession | null, sessionPin: LibraryProfilePin | null, languages?: readonly string[]): Promise<{
     eligible: boolean;
     state: string | null;
     activeProgressSession: ShelfSession | null;
@@ -44,7 +44,7 @@ export type ContinueOriginalFacts = Awaited<ReturnType<typeof readContinueOrigin
  * This does not resolve identity, enumerate aliases, grant disclosure or prove group completion.
  * Large groups remain that plan's retained preparation work rather than a per-page alias sweep.
  */
-export declare function evaluateContinueGroup(pool: Pool, subjectId: string, originals: readonly ContinueOriginalFacts[]): Promise<{
+export declare function evaluateContinueGroup(pool: Pool, subjectId: string, originals: readonly ContinueOriginalFacts[], languages?: readonly string[]): Promise<{
     subjectId: string;
     state: string | null;
     lastActivityAt: string;

@@ -91,8 +91,9 @@ export declare function createSessionCommands(config: Dependencies): {
     readPresentedSession: <T>(actor: Actor, sessionId: string, render: (session: ProgressSession, presentation: ProgressPresentation, disclosure: {
         subject: boolean;
         versionSubject: boolean;
-    }, measurePresentations: readonly ProgressMeasurePresentation[], hostedSource: HostedProgressSource | undefined) => Promise<T>, { includeHostedSource }?: {
+    }, measurePresentations: readonly ProgressMeasurePresentation[], hostedSource: HostedProgressSource | undefined) => Promise<T>, { includeHostedSource, languages, }?: {
         includeHostedSource?: boolean;
+        languages?: readonly string[];
     }) => Promise<T>;
     listSessions: (actor: Actor, subjectId: string, options?: Page) => Promise<{
         sessions: ProgressSession[];

@@ -7912,6 +7912,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                         threadId?: string;
                         resourceKind?: "collection" | "conversation" | "realm" | "subject" | "zone";
                         resourceId?: string;
+                        copies?: string;
                         postIds?: string;
                     };
                     headers: unknown;
@@ -7919,6 +7920,24 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                         200: {
                             collectionId?: string;
                             available: boolean;
+                            copies?: {
+                                selected: {
+                                    id: string;
+                                    audience: "private" | "public";
+                                } | null;
+                                entries: {
+                                    id: string;
+                                    audience: "private" | "public";
+                                    destination: {
+                                        kind: "favorites";
+                                    } | {
+                                        kind: "collection";
+                                        id: string;
+                                        title: string;
+                                    } | null;
+                                }[];
+                                next: string | null;
+                            };
                             resource?: {
                                 resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
                                 resourceId: string;
