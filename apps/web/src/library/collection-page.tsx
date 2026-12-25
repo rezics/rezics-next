@@ -2868,7 +2868,7 @@ function CollectionPageLifetime({
             onRefresh={() => void reloadFromControl()}
           />
         ) : null}
-        {!editing ? (
+        {viewerId && !editing ? (
           <CollectionReadingTools
             actions={
               <>

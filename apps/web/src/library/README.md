@@ -147,8 +147,10 @@ Its accessible description gives the title and position scope. Tab reaches the e
 first, then **Back to list controls** returns to the first enabled reading control. Neither jump changes the address,
 selection, item return, sort or filter. Empty pages keep their existing recovery links without a skip control.
 
-Disclosures add no reads, scans, hydration or command paths. Signed-out readers can browse without entering the
-bulk forms; opening a form never grants authority or replaces native unavailable text. Closing and reopening retains
+Disclosures add no reads, scans, hydration or command paths. Signed-out readers browse without a Bulk actions
+disclosure. Curated and dynamic readers mount personal forms only with a signed-in viewer. The status picker
+uses the current release from the collection read. Only matching subject identities on the current page
+supply titles for results. Other outcomes keep their original item number and expandable identity. Closing and reopening retains
 the original draft, frozen review and uncertain intent. Native summaries support pointer and keyboard activation
 without moving focus into the panel; closing keeps the summary as the return target. Page/viewer/locale replacement
 continues to retire command and detail state through the existing owners, including late results and A/B/A.
@@ -160,7 +162,7 @@ owner; this contract makes no sitewide migration claim. The shared [member readi
 own occurrence placement and focus/return; [item rules](../../../../packages/ui/src/components/content-item.md#reading-hierarchy)
 own identity, context and action hierarchy.
 
-Focused acceptance source covers the collapsed default entrance, signed-out unavailable actions, disclosure
+Focused acceptance source covers the collapsed default entrance, signed-out browsing and unavailable member actions, disclosure
 open/close with retained draft and unknown intent, and the existing exact-occurrence regression. The Collection
 comparison stories exercise deliberate details with keyboard and pointer while preserving the member inspection
 journey. Execution, original Books URL, phone/desktop/theme/locale/keyboard and original native acceptance belong
@@ -168,7 +170,7 @@ to the separate verifier; source completion does not establish those results.
 
 The [Collection Comparison stories](../stories/lists/collections/collection-comparison.stories.tsx) use an
 original reading-group fixture. `CollectionReadingWithContributors` mounts Collection identity, curator link,
-description, member count, filters, both layouts, continuation and Bulk actions. Its
+description, member count, filters, both layouts and continuation. Its
 duplicate Book occurrences have distinct notes, including long and short text, and the first occurrence exposes
 two independent author links. A Screen release contributes a separate director link. Roles come from the
 `schema:author` and `schema:director` entries of `CollectionMember.facts` in [reads.ts](reads.ts).

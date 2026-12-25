@@ -152,6 +152,7 @@ function FilteredRemovalLifetime({ source, eligible, address, isCurrent = () => 
     }
   };
   if (!owner.isCurrent() || !isCurrent()) return null;
+  if (!journey.current && !owner.operationCurrent('library_entry.delete')) return null;
   return (
     <div className="space-y-3">
       {captureFailed ? <p role="alert">{m.library_filtered_entry_remove_unavailable()}</p> : null}

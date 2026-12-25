@@ -19,6 +19,7 @@ import {
   type CollectionPageResult,
   type DynamicMembersResult,
 } from './collection-load';
+import { collectionStatusChoices } from './profiles';
 import { readRelease } from '../subject/definitions';
 import { readCollectionFilterParams } from './collection-filter-params';
 import { collectionFilterSearch, readCollectionFilterAddress } from './collection-filter-address-read';
@@ -96,13 +97,13 @@ export async function loadCollectionRequest(
   let filterStatus: 'failed' | undefined = !filtersOn && data.filterActive ? 'failed' : undefined;
   let filterProperties: CollectionFilterProperty[] = [];
   let filterReleaseKey: string | undefined;
+  const locale = requestLocale(request) ?? 'en';
   const requested = data.search ?? {};
   const type = typeof requested.type === 'string' ? requested.type : undefined;
   if (filtersOn) {
     try {
       if (!release) throw new Error('Definitions unavailable');
       filterReleaseKey = release.digest;
-      const locale = requestLocale() ?? 'en';
       filterProperties = refinementProperties(release, type)
         .filter((property) => property.property !== 'type' && property.mode !== 'unsupported')
         .map((property) => ({
@@ -148,9 +149,10 @@ export async function loadCollectionRequest(
     },
     data.credentialMode,
   );
-  const presentationLabel = collectionTypeLabel(release, page.presentationKind, requestLocale() ?? 'en');
+  const presentationLabel = collectionTypeLabel(release, page.presentationKind, locale);
   await nameSubjectTypes(
     [...page.members, ...(!('preparing' in page) ? (page.filteredMembers ?? []) : [])].map((member) => member.subject),
+    locale,
   );
   const typeRatios = release
     ? Object.fromEntries(
@@ -174,6 +176,7 @@ export async function loadCollectionRequest(
     listPresentations,
     ...(release
       ? {
+          statusChoices: collectionStatusChoices(release, locale),
           comparisonDefinitions: collectionComparisonDefinitions(
             [...page.members, ...(!('preparing' in page) ? (page.filteredMembers ?? []) : [])],
             listPresentations,

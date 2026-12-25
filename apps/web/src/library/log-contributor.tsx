@@ -1,4 +1,5 @@
-import { AccountRef, type AccountReference } from './account-ref';
+import { PublicCredit } from '../identity/public-credit';
+import type { AccountReference } from './account-ref';
 import { logContribution, logContributionLabel } from './log-contribution';
 
 function liveName(account: AccountReference | null | undefined, fallback: string): string {
@@ -21,10 +22,10 @@ export function LogContributor({
   if (contribution.kind === 'live' || account)
     return (
       <span data-log-contribution="live">
-        <AccountRef
-          account={
-            account ?? (contribution.kind === 'live' ? { handle: null, displayName: contribution.displayName } : null)
-          }
+        <PublicCredit
+          locale={locale}
+          handle={account?.handle}
+          name={account?.displayName ?? (contribution.kind === 'live' ? contribution.displayName : null)}
         />
       </span>
     );

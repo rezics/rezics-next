@@ -17,6 +17,7 @@ import type { FilteredAddPage } from './bulk-filtered-add-native';
 
 type Props = {
   source: FilteredAddSource;
+  sourceTitle?: string;
   address: string;
   disabled?: boolean;
   isCurrent?: () => boolean;
@@ -134,6 +135,7 @@ function visibleHeading(heading: HTMLHeadingElement | null): heading is HTMLHead
 
 function FilteredAddLifetime({
   source,
+  sourceTitle,
   disabled = false,
   isCurrent,
   owner,
@@ -269,15 +271,17 @@ function FilteredAddLifetime({
   return (
     <section
       aria-label={m.library_filtered_add_heading()}
-      className={`min-w-0 space-y-3${journey ? ' rounded-xl border p-3' : ''}`}
+      className={`min-w-0 space-y-3 border-t pt-4${journey ? ' rounded-xl border p-3' : ''}`}
     >
       <h2 ref={stageHeading} tabIndex={-1} className="font-semibold">
         {m.library_filtered_add_heading()}
       </h2>
       <p>{m.library_filtered_add_population()}</p>
-      <p className="break-all">
-        {m.library_filtered_add_source({ id: journey?.capture.request.selection.sourceId ?? source.id })}
-      </p>
+      {journey ? (
+        <p className="text-sm text-muted-foreground wrap-anywhere">
+          {m.library_filtered_add_source({ id: sourceTitle || journey.capture.request.selection.sourceId })}
+        </p>
+      ) : null}
       {source.filter === undefined ? null : (
         <details>
           <LibraryDisclosureSummary>{m.library_filtered_add_filter()}</LibraryDisclosureSummary>

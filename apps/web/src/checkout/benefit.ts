@@ -87,10 +87,17 @@ export function benefitReaderHref(benefit: CapturedBenefit, active: boolean, loc
 }
 
 /** One optional public identity point for a detail's actual captured creator; never a subject's author. */
-export async function benefitCreatorName(client: KernelClient, benefit: CapturedBenefit): Promise<string | undefined> {
+export async function benefitCreator(client: KernelClient, benefit: CapturedBenefit) {
   if (benefit.kind !== 'mapped') return undefined;
   const id = benefit.terms.creatorAccountId;
   const author = (await readPageAuthors(client, [id]))?.[id];
   if (!author || author.id !== id || author.state === 'deleted') return undefined;
-  return author.displayName || (author.handle ? `@${author.handle}` : undefined);
+  return {
+    creatorName: author.displayName || (author.handle ? `@${author.handle}` : undefined),
+    creatorHandle: author.handle,
+  };
+}
+
+export async function benefitCreatorName(client: KernelClient, benefit: CapturedBenefit) {
+  return (await benefitCreator(client, benefit))?.creatorName;
 }

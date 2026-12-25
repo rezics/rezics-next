@@ -258,6 +258,7 @@ export type EditableCollectionPage = Omit<CollectionPageData, 'memberCount'> &
     coverMediaId?: string | null;
     presentationTypes?: CollectionTypeOption[] | null;
     presentationLabel?: string;
+    statusChoices?: import('./profiles').LibraryStateChoice[];
     listPresentations?: CollectionListPresentations;
     comparisonDefinitions?: CollectionComparisonDefinitions;
     viewerActions?: CollectionViewerActions;

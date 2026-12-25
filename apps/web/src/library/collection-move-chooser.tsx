@@ -22,10 +22,7 @@ import type { CollectionMoveAnchor, CollectionMoveChoice } from './collection-pl
 export type { CollectionMoveAnchor, CollectionMoveChoice };
 
 const controlClass = 'ui-control text-start';
-const linkClass = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control',
-);
+const linkClass = cn(buttonVariants({ variant: 'link' }), 'ui-control');
 
 type ReadAttempt =
   | { kind: 'choices'; visit: BoundedPageVisit }
@@ -340,7 +337,7 @@ export function CollectionMoveChooser({
     >
       <div className="min-w-0 basis-full space-y-2">
         <h3 ref={destinationHeading} tabIndex={-1} className="font-medium">
-          {m.library_collection_move_destination()}
+          {placement ? m.library_collection_move_destination() : m.feeds_choose_collection()}
         </h3>
         {loading && !destination ? <p role="status">{m.library_collection_move_loading()}</p> : null}
         {visibleChoices.length ? (
@@ -368,7 +365,9 @@ export function CollectionMoveChooser({
               ? m.library_collection_move_sparse_destination_page()
               : choiceVisit.page > 1
                 ? m.library_collection_move_exhausted()
-                : m.library_collection_move_no_destinations()}
+                : placement
+                  ? m.library_collection_move_no_destinations()
+                  : m.library_filtered_add_empty()}
           </p>
         ) : null}
         {!loading && !choiceIssue && visibleChoices.length > 0 && choiceVisit.page > 1 && !choices.next ? (

@@ -44,7 +44,13 @@ export type PublishedLogPage = {
 };
 
 function present(log: RawPublishedLog): PublishedLog {
-  const attribution = logContribution((log as { attribution?: unknown }).attribution);
+  const attribution = logContribution(log.attribution);
+  const account =
+    attribution.kind !== 'deleted' &&
+    log.account?.id === log.accountId &&
+    (attribution.kind !== 'live' || attribution.id === log.account.id)
+      ? log.account
+      : null;
   return {
     id: log.id,
     sessionState: log.sessionState,
@@ -53,7 +59,7 @@ function present(log: RawPublishedLog): PublishedLog {
     note: log.note,
     publishedAt: log.publishedAt,
     subject: subjectOf(log.subject),
-    account: log.account ? { handle: log.account.handle, displayName: log.account.displayName } : null,
+    account: account ? { handle: account.handle, displayName: account.displayName } : null,
     ...(attribution.kind === 'unknown' ? {} : { attribution }),
   };
 }

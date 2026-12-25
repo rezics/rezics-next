@@ -23,14 +23,20 @@ export function CollectionFilteredActions({
   const canTarget = readReady && page.filterStatus === undefined && !page.filterIgnored?.length;
   return (
     <>
-      <BulkFilteredAdd source={source} address={address} disabled={!canTarget} isCurrent={isCurrent} />
+      <CollectionFilteredStatus page={page} address={address} ready={readReady} isCurrent={isCurrent} />
+      <BulkFilteredAdd
+        sourceTitle={page.title}
+        source={source}
+        address={address}
+        disabled={!canTarget}
+        isCurrent={isCurrent}
+      />
       <FilteredLibraryRemovalControl
         source={source}
         boundary={removalBoundary}
         eligible={canTarget}
         isCurrent={isRemovalCurrent}
       />
-      <CollectionFilteredStatus page={page} address={address} ready={readReady} isCurrent={isCurrent} />
     </>
   );
 }
