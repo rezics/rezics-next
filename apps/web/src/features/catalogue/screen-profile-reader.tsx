@@ -56,7 +56,7 @@ import {
 
 import { projectSubjectGallery } from './subject-gallery/model';
 import { galleryCopy } from './subject-gallery/copy';
-import { SubjectGallery } from './subject-gallery/view';
+import { galleryItemHref, SubjectGallery } from './subject-gallery/view';
 import { sumCounts } from '../count';
 import { CAST_PROPERTIES } from '../../subject/cast';
 import { relationPreviewCount } from '../pages/subject-relations-preview';
@@ -483,16 +483,23 @@ function ScreenGalleryPreview({
   if (!entries.length) return null;
   const messages = galleryCopy(locale);
   return (
-    <OverviewSection
-      data-slot="screen-gallery-preview"
-      headingId="screen-gallery-preview-title"
-      title={messages.label}
-      count={<OverviewSectionCount count={{ value: entries.length, relation: 'exact' }} locale={locale} />}
-      href={href}
-      link={link}
-    >
-      <SubjectGallery {...props} messages={messages} previewSelectedImage />
-    </OverviewSection>
+    <SubjectGallery
+      {...props}
+      messages={messages}
+      previewSelectedImage
+      section={(id, gallery) => (
+        <OverviewSection
+          data-slot="screen-gallery-preview"
+          headingId="screen-gallery-preview-title"
+          title={messages.label}
+          count={<OverviewSectionCount count={{ value: entries.length, relation: 'exact' }} locale={locale} />}
+          href={href ? galleryItemHref(href, id) : undefined}
+          link={link}
+        >
+          {gallery}
+        </OverviewSection>
+      )}
+    />
   );
 }
 

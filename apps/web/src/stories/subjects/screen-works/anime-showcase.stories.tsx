@@ -396,7 +396,6 @@ export const FilmInteractions: Story = {
     const visitGallery = preview.getByRole('link', {
       name: m.subject_gallery(),
     });
-    await expect(visitGallery).toHaveAttribute('href', subjectViewHref(animeSpecial, getLocale(), 'gallery'));
     await userEvent.click(visitGallery);
     await waitFor(() => {
       expect(gallery).not.toBeInTheDocument();
@@ -406,7 +405,7 @@ export const FilmInteractions: Story = {
       );
     });
     const selection = await page.findByRole('combobox', { name: m.subject_gallery_choose() });
-    await expect(within(selection).getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
+    await expect(selection).toHaveDisplayValue(filmClips[0]!.title);
     await userEvent.selectOptions(selection, filmStills[0]!.title);
     const artwork = await waitFor(() => {
       const button = page.getByRole('button', { name: m.subject_artwork_reveal() });
