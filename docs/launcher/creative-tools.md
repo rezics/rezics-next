@@ -1,8 +1,13 @@
-# Creative tools
+# Installed tools
 
-Choose **Tools → Add tool** and select a trusted, already installed desktop executable such as ComfyUI Desktop.
-Review its full path and name, then save. **Open** is a separate decision. Search Tools by name or path.
-The command palette also finds Tools under ComfyUI. **Remove** forgets the shortcut and leaves the installation intact.
+Choose **Work** or **All** from the workspace switcher. Use **Add → Add tool** to select an application
+already installed on this computer. Review its full path and name, then save the shortcut. **Open** starts
+it separately. If you have two installations with the same name, compare their paths before opening.
+
+Search the current workspace by name or path. The [command palette](command-palette.md) also finds tools
+in other workspaces. Both the list and grid show the same shortcuts. Use the tool’s **More options** menu
+to pin it, change its [workspace membership](library.md), check the last start attempt or locate the executable.
+**Remove shortcut** removes it from every workspace and leaves the installation intact.
 
 Use a Windows executable or a Linux ELF executable, including an executable AppImage.
 Select the application itself. Shell wrappers, Windows portable batch launchers, Python environments, links and installers
@@ -13,7 +18,9 @@ File checks detect common substitutions. They cannot authenticate the publisher 
 ## Recovery
 
 - Reconnect a missing drive and retry. For a move or update choose **Locate**, compare paths, and save the location.
-  Even an update at the original path can require review. Saving never retries the launch.
+  If the file changed at its original path, review the executable and choose **Save update** only if you trust it.
+  Saving preserves the shortcut’s workspaces and never retries the launch. If a search matched only the old
+  location, Launcher clears it to show the updated shortcut.
 - For a failed start check the exit code when available and try opening the application directly.
   Launcher observes the initial process only. Closing it may leave a separate server running.
   Quitting Launcher leaves the application alone. After restarting Launcher the last request remains visible,
@@ -26,7 +33,8 @@ These shortcuts do not create game instances, sessions, playtime or Footprints.
 
 ## Compare ComfyUI workflows
 
-Open **Tools → ComfyUI workflows** even on a computer without ComfyUI. Choose up to twelve JSON exports
+Choose **ComfyUI workflows** beside the Tools heading in Work or All. The comparison works even when
+ComfyUI is absent and the tool list is empty. Choose up to twelve JSON exports
 or PNGs saved with workflow metadata. Choose the folder that contains `checkpoints`, `loras` and the
 other model directories. All selected workflows share that comparison. Switch between them to see
 which paths need attention. An unreadable file has its own explanation and leaves the other results available.
@@ -43,5 +51,5 @@ The renderer reads user-selected files locally. It reads standard graph declarat
 and API prompts. For a PNG it prefers uncompressed workflow metadata and falls back to the prompt when
 the workflow is absent. The limits are 8 MiB of workflow data, 32 MiB per PNG and 512 distinct paths per
 workflow. Unknown custom loaders and dynamically linked inputs may need manual review. The comparison
-uses filenames only, opens no models, runs no nodes and follows no download links. Clear or leave Tools
-to discard the selection.
+uses filenames only, opens no models, runs no nodes and follows no download links. Choose **Clear** to
+discard the selection. Closing the dialog also discards it and returns to the library.

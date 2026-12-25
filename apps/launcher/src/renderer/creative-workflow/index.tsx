@@ -1,6 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { Check, Copy, FileJson, FolderSearch, FolderTree, Search } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { Check, Copy, FileJson, FolderSearch, FolderTree, Search, Workflow as WorkflowIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { compareFolder, filename, type Inventory, readWorkflow, type Workflow } from './references';
 import { workflowText } from './file';
 import './workflow.css';
@@ -144,11 +145,31 @@ function choiceSummary(item: Inspection, inventory: Inventory | undefined) {
 }
 
 export function WorkflowInspector() {
-  const title = useId();
+  return (
+    <Dialog>
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
+        <WorkflowIcon />
+        ComfyUI workflows
+      </DialogTrigger>
+      <DialogContent className="library-dialog workflow-dialog">
+        <InspectionPanel />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InspectionPanel() {
   const workflow = useRef<HTMLInputElement>(null);
   const directory = useRef<HTMLInputElement>(null);
   const open = useRef<HTMLButtonElement>(null);
   const readId = useRef(0);
+  useEffect(
+    () => () => {
+      // Stop reading the remaining files when the inspector closes.
+      ++readId.current;
+    },
+    [],
+  );
   const [items, setItems] = useState<Inspection[]>([]);
   const [chosen, choose] = useState(0);
   const [inventory, setInventory] = useState<Inventory>();
@@ -207,9 +228,9 @@ export function WorkflowInspector() {
   }
 
   return (
-    <section className="workflow-inspector" aria-labelledby={title}>
+    <div className="workflow-inspector">
       <div className="section-heading">
-        <h2 id={title}>ComfyUI workflows</h2>
+        <DialogTitle>ComfyUI workflows</DialogTitle>
         <div className="actions">
           <Button type="button" ref={open} variant="outline" onClick={() => workflow.current?.click()}>
             <FileJson />
@@ -332,6 +353,6 @@ export function WorkflowInspector() {
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }
