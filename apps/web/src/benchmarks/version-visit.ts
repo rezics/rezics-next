@@ -1,3 +1,4 @@
+import type { EvidencePages } from './paired-page';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
@@ -14,6 +15,7 @@ export type VersionChoices = {
   page: number;
   task: number;
   answers: Map<string, AnswerChoice>;
+  pages: EvidencePages;
 };
 
 type Visit = {

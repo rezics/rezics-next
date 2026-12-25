@@ -1,3 +1,4 @@
+import { usePairedPage, type EvidencePages } from './paired-page';
 import { useRouter } from '@tanstack/react-router';
 import { leaveVersion, versionReturn, type AnswerChoice, type VersionChoices } from './version-visit';
 import { ExportAnswers } from './conversation';
@@ -109,18 +110,34 @@ function Rating({ detail, index, send, locked }: Actions & { index: number }) {
   );
 }
 
-type Answers = { choice: AnswerChoice | undefined; remember: (choice: AnswerChoice) => void };
+type Answers = {
+  pair: ReturnType<typeof usePairedPage>;
+  choice: AnswerChoice | undefined;
+  remember: (choice: AnswerChoice) => void;
+};
 
 function Results({ rows, selected, ...props }: Props & Answers & { rows: BenchmarkRanking[]; selected: string[] }) {
   const { detail, labels } = props;
   const allowed = new Set(rows.map(cohortKey));
-  const runs = detail.runs.filter((run) => allowed.has(cohortKey(run)));
+  const { pair } = props;
+  const available = pair?.state === 'ready' ? [...detail.runs, ...pair.runs] : detail.runs;
+  const runs = available.filter((run) => allowed.has(cohortKey(run)));
   // A version contains a page of answers, not the evidence behind every ranking.
   const groups = selected.length ? selected.map((key) => runs.filter((run) => cohortKey(run) === key)) : [runs];
   const tasks = detail.tasks.flatMap((_, index) =>
     groups.every((group) => group.some((run) => run.task === index)) ? [index] : [],
   );
   const [index, choose] = useState(props.choice?.task ?? tasks[0]);
+  if (pair?.state === 'pending') return <p role="status">{m.candidate_loading()}</p>;
+  if (pair?.state === 'failed')
+    return (
+      <div className={row}>
+        <p role="alert">{m.benchmark_unavailable()}</p>
+        <Button variant="outline" disabled={pair.busy} onClick={pair.retry}>
+          {m.knowledge_retry()}
+        </Button>
+      </div>
+    );
   if (!tasks.length && !selected.length && !rows.length) return <p className={help}>{m.benchmark_empty()}</p>;
   if (!tasks.length)
     return (
@@ -134,8 +151,14 @@ function Results({ rows, selected, ...props }: Props & Answers & { rows: Benchma
     );
   return (
     <div className="grid min-w-0 gap-4">
+      {pair && (
+        <p className={help}>
+          A · {m.subject_connections_page_status({ page: pair.numbers[0]! })} · B ·{' '}
+          {m.subject_connections_page_status({ page: pair.numbers[1]! })}
+        </p>
+      )}
       <Select
-        label={m.benchmark_evidence_task()}
+        label={pair ? m.benchmark_tasks() : m.benchmark_evidence_task()}
         options={{
           ...(index === undefined || !tasks.includes(index) ? { '': '—' } : {}),
           ...Object.fromEntries(tasks.map((id) => [id, taskName(id)])),
@@ -229,14 +252,31 @@ export function useResultSelection(cohort: string | undefined, saved: VersionCho
   const [selected, select] = useState<string[]>(saved?.selected ?? (cohort ? [cohort] : []));
   const [sort, order] = useState<RankingOrder>(saved?.order ?? 'score');
   const [page, setPage] = useState(saved?.page ?? 0);
+  const [pages, setPages] = useState<EvidencePages>(() => saved?.pages ?? new Map());
   const [answers, setAnswers] = useState(() => saved?.answers ?? new Map<string, AnswerChoice>());
-  return { preferred, setPanel, filters, change, selected, select, sort, order, page, setPage, answers, setAnswers };
+  return {
+    preferred,
+    setPanel,
+    filters,
+    change,
+    selected,
+    select,
+    sort,
+    order,
+    page,
+    setPage,
+    answers,
+    setAnswers,
+    pages,
+    setPages,
+  };
 }
 
 export function Version({
   accountId,
   history,
   visit,
+  updatedAt,
   detail,
   providers,
   releaseId,
@@ -249,6 +289,7 @@ export function Version({
   accountId: string | null;
   history: string[];
   visit: ReturnType<typeof versionReturn>;
+  updatedAt: number;
   providers: Providers;
   releaseId: string | undefined;
   pager: ReactNode;
@@ -259,14 +300,16 @@ export function Version({
   const router = useRouter();
   const { preferred, setPanel, filters, selected, sort, order, page, setPage, answers, setAnswers } = selection;
   function select(next: string[]) {
-    if (selected.length !== next.length || selected.some((key, i) => key !== next[i])) setAnswers(new Map());
+    if (selected.length !== next.length || selected.some((key, i) => key !== next[i])) {
+      setAnswers(new Map());
+      selection.setPages(new Map());
+    }
     selection.select(next);
   }
   function change(next: typeof filters) {
     setAnswers(new Map());
     selection.change(next);
   }
-  const windowKey = cursor ?? '';
   function remember(choice: AnswerChoice) {
     setAnswers((previous) => new Map(previous).set(windowKey, choice));
   }
@@ -295,6 +338,20 @@ export function Version({
     target?.scrollIntoView({ block: 'center' });
   }, [visit, router, accountId]);
   const rows = rankingRows(detail, releaseId, filters);
+  const pair = usePairedPage({
+    selected:
+      panel === 'evidence' && !arena && selected.every((key) => rows.some((item) => cohortKey(item) === key))
+        ? selected
+        : [],
+    detail,
+    current: { cursor, number: history.length + 1 },
+    accountId,
+    releaseId,
+    updatedAt,
+    pages: selection.pages,
+    remember: selection.setPages,
+  });
+  const windowKey = pair?.state === 'ready' ? pair.key : (cursor ?? '');
   const opener = useRef<HTMLButtonElement | null>(null);
   const landing = useRef<HTMLButtonElement>(null);
   const rankingTab = useRef<HTMLButtonElement>(null);
@@ -340,6 +397,7 @@ export function Version({
           page,
           task,
           answers,
+          pages: selection.pages,
         })
       }
     >
@@ -487,7 +545,8 @@ export function Version({
               <Results
                 choice={answers.get(windowKey)}
                 remember={remember}
-                key={JSON.stringify([cursor, selected, filters])}
+                pair={pair}
+                key={JSON.stringify([cursor, selected, filters, pair?.state])}
                 {...common}
                 rows={rows}
                 selected={selected}

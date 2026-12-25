@@ -233,6 +233,7 @@ function Workspace({
           accountId={accountId}
           history={history}
           visit={visit}
+          updatedAt={read.dataUpdatedAt}
           detail={page.detail}
           pager={pager}
           cursor={read.data?.cursor}

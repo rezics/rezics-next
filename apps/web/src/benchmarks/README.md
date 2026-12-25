@@ -19,7 +19,8 @@ use the unfiltered version.
   Judgment revision once. Private Judgment versions collect predictions only.
 - In **Rankings**, open **Evidence** for one result or select **Compare** and choose a second result.
   Match the release, provider, origin, temperature and token limit of each selected result. The picker
-  offers only tasks on this evidence page with answers from every selection. A missing match keeps
+  offers tasks with answers from both selections. When only one side appears, the workspace rereads
+  the last page visited for the other side and identifies both pages. A missing match keeps
   the selection while paging or retrying. Each sample keeps its own score, time and source. If a
   chosen answer disappears, pick another explicitly. **Rankings** returns to the opener when present.
   Use the **Evidence** tab with an empty selection to pick individual answers from matching results.
@@ -60,5 +61,6 @@ and private execution settings stay out of the file.
 
 Storybook **Pages / Discover / Benchmarks** uses fictional, read-only examples.
 **Measured Answers** opens a version from Browse and compares the same release under two temperatures.
+**Split Evidence** brings measured runs and an external report together from different pages.
 **Retry Evidence** follows an external claim across a failed page read. **Weighted Versions** opens a
 shared comparison in which one perfect claim covers only a single task.

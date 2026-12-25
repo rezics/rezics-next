@@ -73,3 +73,23 @@ export const RetryEvidence: Story = {
     answer.scrollIntoView({ block: 'center' });
   },
 };
+
+// The measured runs end before the external report starts.
+export const SplitEvidence: Story = {
+  ...Rankings,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    const buttons = await page.findAllByRole('button', { name: m.board_compare_action() });
+    await userEvent.click(buttons[0]!);
+    await userEvent.click(buttons[2]!);
+    await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
+    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_tasks() }), '2');
+    const answers = page.getAllByRole('article');
+    await expect(within(answers[0]!).getByText('08:45')).toBeVisible();
+    await expect(within(answers[1]!).getByText('08:30')).toBeVisible();
+    await expect(within(answers[1]!).getByRole('link', { name: /example\.org\/model-report/ })).toBeVisible();
+    answers[0]!.scrollIntoView({ block: 'center' });
+  },
+};
