@@ -138,11 +138,19 @@ test('Return to a real own Realm claim request and current native outcome', asyn
   await claim.retry();
   expect(claim.getSnapshot().request?.requestId).toBe(requestId);
   const input = { realmId, requestId: claim.getSnapshot().request!.requestId };
-  expect(await readRealmClaimStatus(client, request(), env, input)).toEqual(own);
+  expect(await readRealmClaimStatus(client, request(), env, input)).toEqual({
+    ...own,
+    realmTitle: recording.realm.title,
+  });
   fact = approved;
   current = { ...source, ownershipState: 'owned', governanceReadOnly: false, orphanedAt: null, claimEligibleAt: null };
   const outcome = await readRealmClaimStatus(client, request(), env, input);
-  expect(outcome).toEqual({ kind: 'ready', claimRequest: approved, source: current });
+  expect(outcome).toEqual({
+    kind: 'ready',
+    claimRequest: approved,
+    source: current,
+    realmTitle: recording.realm.title,
+  });
   const html = display(outcome);
   expect(html).toContain('Request approved');
   expect(html).toContain(approved.approvedAt!);

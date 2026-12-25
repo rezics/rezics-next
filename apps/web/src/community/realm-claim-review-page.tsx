@@ -17,7 +17,6 @@ import {
   ManagementReference as Reference,
   ManagementReferences,
   ManagementReview,
-  ManagementRow,
 } from './members/management-ui';
 import {
   createRealmClaimReview,
@@ -88,6 +87,14 @@ function ReferenceDetails({
     </ManagementReferences>
   );
 }
+function claimantHandle(href: string) {
+  try {
+    return decodeURIComponent(href.slice(1));
+  } catch {
+    return href.slice(1);
+  }
+}
+
 function ClaimantName({ request, full }: { request: RealmClaimReviewRequest; full?: boolean }) {
   const label =
     request.claimant?.label.trim() && request.claimant.label !== 'Claimant'
@@ -100,6 +107,9 @@ function ClaimantName({ request, full }: { request: RealmClaimReviewRequest; ful
       className="block w-fit max-w-full content-center hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
     >
       {name}
+      {label !== claimantHandle(request.claimant.href) && (
+        <bdi className="block text-sm font-normal text-muted-foreground">{claimantHandle(request.claimant.href)}</bdi>
+      )}
     </a>
   ) : (
     name
@@ -124,15 +134,17 @@ function RequestDetails({
   request,
   rowDetailsId,
   peers = [],
+  hideIdentity = false,
 }: {
   request: RealmClaimReviewRequest;
   rowDetailsId?: string;
   peers?: string[];
+  hideIdentity?: boolean;
 }) {
   const compact = !!rowDetailsId;
   return (
     <div className="@container w-full min-w-0 space-y-3">
-      {!compact ? (
+      {!compact && !hideIdentity ? (
         <p className="font-medium">
           <ClaimantIdentity request={request} />
         </p>
@@ -141,7 +153,7 @@ function RequestDetails({
         id={rowDetailsId}
         className={
           compact
-            ? 'grid min-w-0 grid-cols-[minmax(0,11rem)_minmax(0,1fr)] gap-x-2 gap-y-1 @max-[19rem]:grid-cols-1'
+            ? 'grid min-w-0 grid-cols-[minmax(0,11rem)_minmax(0,1fr)] gap-x-2 items-center @max-[19rem]:grid-cols-1 [&_dt]:sr-only text-muted-foreground'
             : 'min-w-0'
         }
       >
@@ -384,7 +396,7 @@ function RealmClaimReviewContent({
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           {context && context.name.trim() ? (
             <ClaimReturn realmId={realmId}>
-              <bdi className="line-clamp-2">{context.name}</bdi>
+              <bdi className="line-clamp-2 text-base text-foreground">{context.name}</bdi>
             </ClaimReturn>
           ) : (
             <ClaimReturn />
@@ -404,9 +416,6 @@ function RealmClaimReviewContent({
             {m.realm_review_realm()} <ResourceIdentifier value={realmId} />
           </div>
         )}
-        {page && showQueue ? (
-          <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.realm_review_intro()}</p>
-        ) : null}
       </header>
       <section aria-labelledby={`${id}-queue`} className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2">
@@ -512,6 +521,12 @@ function RealmClaimReviewContent({
                     <ContentItemHeading level={3} id={`${id}-confirm`} className="text-lg font-semibold">
                       {m.realm_review_confirm_heading()}
                     </ContentItemHeading>
+                    {context?.name && (
+                      <p className="text-lg font-semibold">
+                        <bdi className="line-clamp-2">{context.name}</bdi>
+                      </p>
+                    )}
+                    <ClaimantIdentity request={confirming.source} />
                     <p className="text-sm leading-6">{m.realm_review_confirm_help()}</p>
                   </div>
                   <dl className="grid gap-2 sm:grid-cols-2">
@@ -522,7 +537,7 @@ function RealmClaimReviewContent({
                       <Reference>{confirming.source.realmId}</Reference>
                     </ManagementField>
                   </dl>
-                  <RequestDetails request={confirming.source} />
+                  <RequestDetails request={confirming.source} hideIdentity />
                   <div
                     className="flex scroll-my-28 flex-wrap gap-3"
                     onFocus={(event) => {
@@ -717,25 +732,27 @@ function RealmClaimReviewContent({
             {page.claimRequests.length ? (
               <ul role="list" aria-labelledby={`${id}-queue`} className="min-w-0">
                 {page.claimRequests.map((request) => (
-                  <ManagementRow
+                  <li
                     key={request.requestId}
-                    title={<ClaimantIdentity request={request} id={`${id}-${request.requestId}`} />}
-                    metadata={
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b py-3 last:border-b-0 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,1.4fr)_auto]"
+                  >
+                    <h3 className="min-w-0 font-semibold">
+                      <ClaimantIdentity request={request} id={`${id}-${request.requestId}`} />
+                    </h3>
+                    <div className="col-span-2 row-start-2 min-w-0 text-sm lg:col-span-1 lg:row-auto">
                       <RequestDetails
                         peers={page.claimRequests.map((item) => item.claimantAccountId)}
                         request={request}
                         rowDetailsId={`${id}-details-${request.requestId}`}
                       />
-                    }
-                    state={
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1 max-[380px]:flex-col max-w-[50vw] lg:max-w-xs">
                       <ReferenceDetails
                         realmId={request.realmId}
                         requestId={request.requestId}
                         showDates
                         claimant={request}
                       />
-                    }
-                    actions={
                       <Button
                         variant="outline"
                         className={claimAction}
@@ -757,8 +774,8 @@ function RealmClaimReviewContent({
                         {m.realm_review_review()}
                         <ArrowRight aria-hidden="true" />
                       </Button>
-                    }
-                  />
+                    </div>
+                  </li>
                 ))}
               </ul>
             ) : (

@@ -164,7 +164,8 @@ test('Realm claim review prioritizes the human request and preserves visible app
           .split(' ')
           .map((id) => host.ownerDocument.getElementById(id));
         expect(description.every((element) => row.contains(element))).toBe(true);
-        expect(description[0]?.textContent).toBe(reviewRequest.claimant!.label);
+        expect(description[0]?.textContent).toContain(reviewRequest.claimant!.label);
+        expect(description[0]?.textContent).toContain('@river');
         expect(description[1]?.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
         opener.focus();
         expect(window.document.activeElement).toBe(button(m.realm_review_review()));

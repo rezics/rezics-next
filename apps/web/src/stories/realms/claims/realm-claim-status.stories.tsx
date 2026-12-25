@@ -1,3 +1,4 @@
+import realm from '../../../kernel/recorded/realm.json';
 import { openResourceDetails } from '../../support/resource-details';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -68,7 +69,7 @@ export function RealmClaimStatusExample({
         ? { kind: 'denied' }
         : scenario === 'unavailable'
           ? { kind: 'unavailable' }
-          : { kind: 'ready', claimRequest, source };
+          : { kind: 'ready', claimRequest, source, realmTitle: realm.realm.title };
     let current = read;
     let firstAttempt: string | undefined;
     const adapter: RealmClaimStatusAdapter = {
@@ -90,7 +91,12 @@ export function RealmClaimStatusExample({
         if (firstAttempt && idempotencyKey !== firstAttempt) throw new Error('Withdrawal key changed');
         const { currentEpisode, ...original } = identity;
         const withdrawn = { ...original, state: 'withdrawn' as const, withdrawnAt: '2026-10-31T12:45:00.000Z' };
-        current = { kind: 'ready', source, claimRequest: { ...withdrawn, currentEpisode, approvedAt: null } };
+        current = {
+          kind: 'ready',
+          source,
+          realmTitle: realm.realm.title,
+          claimRequest: { ...withdrawn, currentEpisode, approvedAt: null },
+        };
         return { kind: 'withdrawn', receipt: withdrawn };
       },
     };

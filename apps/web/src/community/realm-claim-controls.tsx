@@ -216,7 +216,8 @@ function RealmClaimControlsContent({
   function retainCopyFocus(event: MouseEvent<HTMLButtonElement>, canPublish: () => boolean) {
     const trigger = event.currentTarget;
     const document = trigger.ownerDocument;
-    if (!active || event.detail !== 0 || document.activeElement !== trigger || !trigger.closest('[role="dialog"]')) return;
+    if (!active || event.detail !== 0 || document.activeElement !== trigger || !trigger.closest('[role="dialog"]'))
+      return;
     const pending = { trigger, canPublish, cancel };
     let unsubscribe: (() => void) | undefined;
     function cancel() {
@@ -269,7 +270,7 @@ function RealmClaimControlsContent({
         data-slot="content-item-frame"
         className="w-full min-w-0 space-y-4 p-4 [overflow-wrap:anywhere] before:inset-0 sm:p-6"
       >
-        <header className="min-w-0 space-y-2">
+        <header className={request ? 'sr-only' : 'min-w-0 space-y-2'}>
           <ContentItemHeading level={2} id={`${id}-heading`} className="text-lg font-semibold">
             {m.realm_claim_heading()}
           </ContentItemHeading>
@@ -307,7 +308,7 @@ function RealmClaimControlsContent({
               <h3
                 ref={receiptHeading}
                 tabIndex={-1}
-                className="text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               >
                 {request.state === 'approved'
                   ? m.realm_claim_status_approved()
@@ -387,12 +388,7 @@ function RealmClaimControlsContent({
               </Button>
             ) : null}
             {state.reviewed && (state.outcome === 'conflict' || state.outcome === 'refused') ? (
-              <Button
-                variant="outline"
-                className={claimAction}
-                disabled={state.busy}
-                onClick={() => control.review()}
-              >
+              <Button variant="outline" className={claimAction} disabled={state.busy} onClick={() => control.review()}>
                 {m.realm_claim_review_current()}
               </Button>
             ) : null}
@@ -408,7 +404,7 @@ function RealmClaimControlsContent({
           </div>
         </div>
         {request ? (
-          <div className="min-w-0 space-y-4 border-t pt-5 text-sm">
+          <div className="min-w-0 space-y-3 border-t pt-3 text-sm">
             <ClaimHistory
               orphanedAt={request.orphanedAt}
               claimEligibleAt={orphan?.claimEligibleAt}
@@ -427,7 +423,9 @@ function RealmClaimControlsContent({
                 <dl className="space-y-1 text-sm">
                   <div>
                     <dt className="text-muted-foreground">{m.realm_claim_reference()}</dt>
-                    <dd dir="ltr" className="select-all break-all font-mono">{request.requestId}</dd>
+                    <dd dir="ltr" className="select-all break-all font-mono">
+                      {request.requestId}
+                    </dd>
                   </div>
                 </dl>
                 <p className="text-sm leading-relaxed text-muted-foreground">{m.rwclaimvisit_reference_help()}</p>

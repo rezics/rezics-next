@@ -60,3 +60,10 @@ page. Staff tools returns to the claims entry. The Realm link opens the admitted
 
 The requester follows the exact request link and returns to the same Realm. Distinguish a previous pending
 request from a current one before the chronology. Only a current pending request can offer withdrawal.
+
+On the Realm home, put ownership recovery beside the Realm identity before rules and publications.
+An admitted exact requester read can show the title from the final matching Realm read. Keep its ID
+available even when a title is present. A staff queue uses the handle from the admitted claimant
+profile link alongside the display name and account ID. Keep that distinction through confirmation
+and receipt. A missing profile link supplies no handle. The Realm title and claimant identity precede
+the exact approval references and original dates.

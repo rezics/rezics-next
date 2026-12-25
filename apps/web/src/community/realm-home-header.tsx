@@ -23,6 +23,7 @@ export function RealmHomeHeader({
   about,
   management,
   showDetails = true,
+  showRules = true,
 }: {
   realm: RealmHome;
   participation?: ReactNode;
@@ -31,6 +32,7 @@ export function RealmHomeHeader({
   about?: ReactNode;
   management?: ReactNode;
   showDetails?: boolean;
+  showRules?: boolean;
 }) {
   const presentationId = useId();
   const headingId = `${presentationId}-realm-heading`;
@@ -90,7 +92,7 @@ export function RealmHomeHeader({
       {showDetails && description ? (
         <p className="max-w-prose leading-relaxed whitespace-pre-wrap text-muted-foreground">{description}</p>
       ) : null}
-      {showDetails ? <RealmHomeDetails realm={realm} /> : null}
+      {showDetails && showRules ? <RealmHomeDetails realm={realm} /> : null}
     </section>
   );
 }
