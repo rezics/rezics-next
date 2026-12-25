@@ -108,6 +108,32 @@ one kind supports a condition. Check [current disclosure](filtered-lists.md#mean
 for results, counts and ordering, including private state. The [cross-kind audit](research/shared-index-capabilities-codex.md)
 shows how to locate the first missing capability.
 
+### Resource identity
+
+A [Resource](../packages/operations/src/resource.ts) has an owner-defined family and a stable key.
+The owner controls lifecycle, access and the current address. A Subject is the catalogue family.
+Book and Video Game are catalogue types. Viewing a Book as a generic Subject keeps the same identity.
+A Post, its Thread and a work discussed in the Post can each change independently. Their keys stay
+distinct even when two owners happen to use the same UUID.
+
+Each action admits its own families and selectors. A live Collection member stores the original
+`{ family, id }`. A Post's containing Thread comes from Content. A published Conversation uses its
+public locator. After a Subject merge the original key survives canonical presentation and can resolve
+independently again after a split. A citation that binds a revision or passage must verify that exact
+selector. Resolving a title grants no permission to edit, publish, follow or rate the target.
+
+A curated member has its own ID, order and note. Adding a reply twice creates two independently
+editable occurrences. Favorites keeps one personal membership per original key, with its own privacy
+and removal rules. Changing either list leaves the underlying resource under its owner's authority.
+
+The [Kernel reader](../services/kernel/src/resource/reader.ts) takes up to 100 references before
+deduplication. It groups full keys by owner and restores occurrence order, including withheld slots.
+[Native readers](../services/kernel/src/resource/native.ts) check the viewer at the source. They read
+a referenced Collection's title without descending into its members. Content batches parent lookups,
+checks exact Posts and their ancestry, then rechecks each shared opening. Withhold a lost source from
+shared projections, including captions and counts. Propagate a failed authority check as a retryable
+failure when the owner cannot establish visibility.
+
 ### Serving a shared Subject
 
 A writer commits the authoritative change, retry identity, receipt and durable effects in the owning

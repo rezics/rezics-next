@@ -3224,8 +3224,9 @@ reply ancestry. They recheck account visibility and membership after resolving t
 
 The owner partition has partial indexes on actor, reaction time and target, with and without audience.
 One page seeks 20 candidates and a lookahead, newest first with target ID breaking ties. Changing
-the audience keeps the reaction time. Each post has one containing-thread lookup before
-bounded target disclosure. A private, no-store response contains `entries` and a sealed `nextCursor`
+the audience keeps the reaction time. One [Resource batch](../../../../docs/architecture.md#resource-identity)
+resolves the targets, including a bounded lookup of all containing Threads before exact Post disclosure.
+A private, no-store response contains `entries` and a sealed `nextCursor`
 bound to the account, view, audience and partition epoch. Follow the cursor even on sparse pages.
 Entries contain the target kind, ID, title, containing thread where applicable and audience. Neither
 votes nor reactor identities appear. Erasure deletes up to 50 slots per page. The next seek includes

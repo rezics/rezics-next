@@ -43,6 +43,7 @@ import {
 } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, AccessClient, AccountActor, Actor } from '../request/access.ts';
+import type { ResourceReader } from '../resource/reader.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import type {
@@ -404,6 +405,7 @@ export async function addCollectionMemberIfAbsentNative(
 }
 
 export function createCollectionCommands(config: {
+  readResources?: ResourceReader;
   pool: Pool;
   access: Access;
   clock?: KernelClock;

@@ -1,6 +1,7 @@
 import { createNativeBuiltinRuntime, readNativeBuiltinOriginalInputs } from './builtin-runtime.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { Access, Actor, AccessContext } from '../../request/access.ts';
+import type { ResourceReader } from '../../resource/reader.ts';
 import type { AccessWorkAccounting } from '../../access/work.ts';
 import type { KernelClock } from '../../clock.ts';
 import type { AuthoritativeTime } from '../../command/command.ts';
@@ -37,6 +38,7 @@ import { createCollectionReads } from '../collection-reads.ts';
 import { readNativeFullMembers } from './presentation-members.ts';
 
 export type LibraryPresentationDependencies = {
+  readResources?: ResourceReader;
   routeKey: Uint8Array;
   pool: Pool;
   access: Access;

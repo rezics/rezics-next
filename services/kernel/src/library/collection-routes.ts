@@ -20,6 +20,7 @@ import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
+import type { ResourceReader } from '../resource/reader.ts';
 import { languageRanges } from '../semantic/language.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { FactSchema } from '../search/http/routes.ts';
@@ -51,6 +52,7 @@ import { withCollectionRetentionDeclaration } from './collection-retention-bound
 
 type Dependencies = {
   readFavorites?: FavoriteCollectionReader;
+  readResources?: ResourceReader;
   pool: Pool;
   access: () => Access;
   tokens: KeyRing;
@@ -705,6 +707,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
   });
   const write = () =>
     (commands ??= createCollectionCommands({
+      ...(dependencies.readResources ? { readResources: dependencies.readResources } : {}),
       pool,
       access: dependencies.access(),
       clock,
@@ -715,6 +718,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
     }));
   const read = () =>
     (reads ??= createCollectionReads({
+      ...(dependencies.readResources ? { readResources: dependencies.readResources } : {}),
       pool,
       access: dependencies.access(),
       tokens,
