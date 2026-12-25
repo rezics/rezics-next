@@ -1,9 +1,5 @@
 /* Book-local display overrides preserve the admitted document and its shared renderer. */
 
-[data-slot='hosted-book-reader'] {
-  container: book-reader / inline-size;
-}
-
 .book-reading-display[data-size='12'] {
   --book-reading-size: 0.75rem;
 }
@@ -149,25 +145,6 @@
   padding-inline-start: 0.25rem;
 }
 
-@container book-reader (max-width: 39rem) {
-  [data-reading-mode='pinned'] .book-step-label {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  [data-reading-mode='pinned'] .book-step {
-    min-block-size: 2.75rem;
-  }
-
-  [data-reading-mode='flow'] [data-slot='reading-content'] > .book-reading-display ~ nav {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-height: 28rem) {
   /* At high zoom, the pinned panels can otherwise occupy the remaining reading area. */
   [data-slot='hosted-book-reader'] [data-slot='reading-position'],
@@ -246,12 +223,17 @@
   justify-content: flex-end;
 }
 
+/* The bar clips its panels. Keep the entire focus outline inside each disclosure. */
+[data-slot='reading-position'] > details > summary:focus-visible {
+  outline-offset: -2px;
+}
+
 [data-slot='reading-position'] {
   scroll-padding-block-start: 3rem;
 }
 
 @media (height > 28rem) {
-  [data-reading-mode='pinned'] [data-slot='chapter-footer']::before {
+  [data-slot='chapter-footer']::before {
     content: '';
     position: absolute;
     inset-inline: 0;

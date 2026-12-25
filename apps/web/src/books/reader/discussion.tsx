@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { MessageCircle, MessagesSquare } from 'lucide-react';
+import { FileText, MessageCircle } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -58,8 +58,8 @@ export function HostedBookDiscussion({
   }
 
   function action(work: BookCatalogueReturn | null) {
-    const label = work ? m.subject_discussion({}, { locale }) : m.exact_revision_open_post({}, { locale });
-    const Icon = work ? MessageCircle : MessagesSquare;
+    const label = work ? m.book_reader_work_discussion({}, { locale }) : m.book_reader_source_post({}, { locale });
+    const Icon = work ? MessageCircle : FileText;
     return (
       <Button
         size="sm"

@@ -336,8 +336,11 @@ export function OfflineBookVisitView({
     }
   }
   return (
-    <div data-slot="downloaded-book-chapter">
-      <div className="mx-auto max-w-3xl border-b text-sm wrap-anywhere">
+    <div
+      data-slot="downloaded-book-chapter"
+      className="flex min-h-dvh flex-col [&>[data-slot=hosted-book-reader]]:min-h-0 [&>[data-slot=hosted-book-reader]]:flex-1"
+    >
+      <div className="mx-auto w-full max-w-3xl border-b px-5 pt-[env(safe-area-inset-top)] text-sm wrap-anywhere">
         <div className="flex items-center justify-between gap-2">
           <p className="text-muted-foreground">{m.book_reader_offline_saved({}, options)}</p>
           <Button

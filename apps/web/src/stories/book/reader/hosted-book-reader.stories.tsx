@@ -41,7 +41,13 @@ import { AccountPassageBookmarks } from '../../../books/reader/account-passage-b
 import { DevicePassageBookmarks } from '../../../books/reader/device-passage-bookmarks-panel';
 import { HostedBookDiscussion } from '../../../books/reader/discussion';
 import { DownloadedBookChapters } from '../../../books/reader/downloaded-chapters';
-import { offlineChapterHref } from '../../../books/reader/native-offline';
+import { offlineChapterHref, OfflineBookVisitView } from '../../../books/reader/native-offline';
+import {
+  createOfflineHostedBookSource,
+  offlineBookHref,
+  type OfflineHostedBook,
+} from '../../../books/reader/offline-source';
+import { chapterDownload, originalFixtureText } from './book-download-fixture';
 import { PassageDestination } from '../../../books/reader/passage-destination';
 import { checkpointBody } from '../../../books/reader/checkpoint-api';
 import type { DevicePassageAddress } from '../../../books/reader/device-passage-bookmarks';
@@ -387,7 +393,7 @@ function BookJourney({
       ) : (
         <p role="status">{m.book_reader_loading()}</p>
       )}
-      {discussion ? <a href={discussion}>{m.subject_discussion()}</a> : null}
+      {discussion ? <a href={discussion}>{m.book_reader_work_discussion()}</a> : null}
       {replaceAdmission && (
         <Button variant="outline" onClick={() => runtime.book.replace()}>
           Replace publication / target / viewer admission
@@ -452,7 +458,7 @@ async function nestedJourney({
   await userEvent.click(first);
   await canvas.findByRole('heading', { level: 1, name: 'Dawn / 黎明' });
   await expect(canvas.getByRole('article')).toHaveTextContent('The keeper opened the eastern shutters.');
-  await userEvent.click(canvas.getAllByRole('button', { name: m.book_reader_contents() })[0]!);
+  await userEvent.click(canvas.getByRole('link', { name: m.book_reader_contents() }));
   await expect(
     await canvas.findByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn / 黎明` }),
   ).toHaveAttribute('aria-current', 'location');
@@ -476,6 +482,9 @@ async function failedPage({
 
 // The same named behavior states use the locale/theme globals and both screenshot widths (390 / 1280).
 export const NestedContents: Story = { play: nestedJourney };
+export const OpeningChapter: Story = {
+  args: { chapter: true, shortChapter: true },
+};
 export const ExactChapter: Story = {
   args: { chapter: true, direct: 'night' },
   play: async ({ canvasElement, parameters }) => {
@@ -485,7 +494,6 @@ export const ExactChapter: Story = {
     await userEvent.click(await canvas.findByText(m.book_reader_display_settings()));
     const article = canvasElement.querySelector('article')!;
     const document = article.querySelector('.post-reading-document');
-    const reader = canvasElement.querySelector('[data-slot="hosted-book-reader"]');
     const larger = canvas.getByRole('button', { name: m.book_reader_display_larger() });
     if ((larger.ownerDocument.defaultView?.innerWidth ?? 1280) < 640) {
       const target = larger.getBoundingClientRect();
@@ -493,17 +501,11 @@ export const ExactChapter: Story = {
       await expect(target.height).toBeGreaterThanOrEqual(44);
     }
     await userEvent.click(larger);
-    const unpin = canvas.queryByRole('button', { name: m.book_reader_hide_controls() });
-    if (unpin) await userEvent.click(unpin);
-    await expect(reader).toHaveAttribute('data-reading-mode', 'flow');
     await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_sans() }));
     await expect(article).toHaveAttribute('data-face', 'sans');
     await expect(article.querySelector('.post-reading-document')).toBe(document);
     await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_reset() }));
     await expect(article).toHaveAttribute('data-size', '18');
-    await expect(reader).toHaveAttribute('data-reading-mode', 'flow');
-    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_show_controls() }));
-    await expect(reader).toHaveAttribute('data-reading-mode', 'pinned');
   },
 };
 export const SavedContinue: Story = {
@@ -542,11 +544,17 @@ export const ReadingChapter: Story = {
       'aria-description',
       'Dawn, an echo / 再読',
     );
-    const navigation = canvas.getByRole('navigation', { name: m.book_reader_navigation() });
+    const contents = canvas.getByRole('link', { name: m.book_reader_contents() });
+    const footer = contents.closest<HTMLElement>('[data-slot="chapter-footer"]')!;
+    await expect(footer.querySelectorAll('a,button')).toHaveLength(1);
+    await expect(
+      await within(footer).findByRole('progressbar', { name: m.book_reader_chapter_position() }),
+    ).toBeVisible();
+    await expect(article.nextElementSibling).toBe(canvas.getByRole('navigation', { name: m.book_reader_navigation() }));
     const first = article.querySelector<HTMLElement>('[data-block-id]')!;
     const view = canvasElement.ownerDocument.defaultView!;
     if (view.innerWidth === 390 && view.innerHeight >= 800) {
-      const bottom = Math.min(view.innerHeight, navigation.getBoundingClientRect().top);
+      const bottom = Math.min(view.innerHeight, footer.getBoundingClientRect().top);
       await expect(first.getBoundingClientRect().top + 72).toBeLessThan(bottom);
     }
   },
@@ -638,7 +646,7 @@ export const ChapterReadingTools: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(find).toHaveFocus();
     await expect(article.querySelector('[data-chapter-find-current]')).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.subject_discussion() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.book_reader_work_discussion() })).toBeVisible();
 
     const settings = await summaryFor(canvasElement, m.book_reader_display_settings());
     const language = await summaryFor(canvasElement, m.book_reader_language_heading());
@@ -767,6 +775,51 @@ function ExampleDownloads({ unavailable }: { unavailable: boolean }) {
   return installed ? <DownloadedBookChapters locale={locale} /> : null;
 }
 
+/** Mount the real receiver with a fictional exact download and no native bridge. */
+function DownloadedReading() {
+  const locale = getLocale();
+  const [book, setBook] = useState<OfflineHostedBook | null>(null);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    let reading: OfflineHostedBook | null = null;
+    void chapterDownload().then(async (record) => {
+      reading = await createOfflineHostedBookSource({ ...record, locale });
+      if (!active) reading?.retire();
+      else setBook(reading);
+    });
+    return () => {
+      active = false;
+      reading?.retire();
+    };
+  }, [locale, attempt]);
+  if (!book || book.locale !== locale) return <p role="status">{m.book_reader_loading()}</p>;
+  return (
+    <PatternStory visitor="Signed Out" path={offlineBookHref(book.address, book.locale)}>
+      <OfflineBookVisitView
+        visit={{ state: 'offline-ready', book }}
+        locale={locale}
+        reload={() => {
+          setBook(null);
+          retry(attempt + 1);
+        }}
+      />
+    </PatternStory>
+  );
+}
+
+export const OfflineChapter: Story = {
+  render: () => <DownloadedReading />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('article')).toHaveTextContent(originalFixtureText);
+    await canvas.findByRole('progressbar', { name: m.book_reader_chapter_position() });
+    await expect(
+      canvasElement.querySelector('[data-slot="chapter-steps"], [data-slot="chapter-footer"] :is(a,button)'),
+    ).toBeNull();
+  },
+};
+
 export const DownloadedChapterRecovery: Story = {
   render: () => <ExampleDownloads unavailable />,
   play: async ({ canvasElement }) => {
@@ -828,7 +881,7 @@ async function pageRoundTrip({
   await expect(
     canvas.getByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn, an echo / 再読` }),
   ).toHaveAttribute('aria-current', 'location');
-  await userEvent.click(canvas.getAllByRole('button', { name: m.book_reader_contents() })[0]!);
+  await userEvent.click(canvas.getByRole('link', { name: m.book_reader_contents() }));
   await expect(canvas.getByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn / 黎明` })).toBeVisible();
 }
 

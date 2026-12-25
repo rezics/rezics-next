@@ -185,9 +185,7 @@ test('offline reading keeps local text and display while the live session and na
   const body = await waitForChapter('The keeper opened the eastern shutters.');
   const reads = source.read.mock.calls.length;
   expect(host.querySelector('[data-slot="book-outline"]')).toBeNull();
-  expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.book_reader_contents())).toBe(
-    false,
-  );
+  expect(host.querySelector('[data-slot="chapter-steps"], [data-slot="chapter-footer"] :is(a,button)')).toBeNull();
   await act(async () => {
     client.setQueryData(['session'], { state: 'unavailable', subject: null, csrfToken: null });
   });
@@ -724,7 +722,9 @@ test('a moved occurrence keeps its frozen body while current ancestors change; n
   expect(source.read.mock.calls[0]![0].address).toEqual(address);
   expect(host.querySelector('nav')?.textContent).toContain('Part I · The journey');
   expect(host.querySelector('nav')?.textContent).not.toContain('The observatory');
-  expect(host.textContent).toContain(m.book_reader_first());
+  const steps = host.querySelector('[data-slot="chapter-steps"]')!;
+  expect(steps.textContent).toContain(m.book_reader_next());
+  expect(steps.textContent).not.toContain(m.book_reader_previous());
   await click(button(m.book_reader_contents()));
   const returnButton = await waitForReaderButton(m.book_reader_return_chapter());
   expect(host.textContent).toContain(m.book_reader_moved());
@@ -734,7 +734,7 @@ test('a moved occurrence keeps its frozen body while current ancestors change; n
   const unavailable = createIllustrativeHostedBook('unavailable-navigation');
   await mountReplacement(unavailable.source, await unavailable.chapter());
   await waitForChapter('The keeper opened the eastern shutters.');
-  expect(host.textContent).toContain(m.book_reader_navigation_unavailable());
+  expect(host.textContent).toContain(m.book_reader_step_unavailable());
   expect(host.textContent).not.toContain(m.book_reader_last());
   expect(host.querySelector('article')).not.toBeNull();
 });
@@ -1365,7 +1365,8 @@ test('the chapter toolbar returns to the exact selection, keeps local adjustment
   const tools = toolbar.querySelector<HTMLDetailsElement>('[data-slot="chapter-tools"]')!;
   expect(tools.open).toBe(false);
   await click(tools.querySelector('summary')!);
-  const contents = tools.querySelector<HTMLAnchorElement>('a')!;
+  const contents = host.querySelector<HTMLAnchorElement>('[data-slot="chapter-footer"] a')!;
+  expect(tools.textContent).not.toContain(m.book_reader_contents());
   expect(contents.textContent).toBe(m.book_reader_contents());
   expect(Object.fromEntries(new URL(contents.href).searchParams)).toEqual(
     hostedBookSearch({ ...origin, selection: chapter.selection }),
@@ -1550,7 +1551,7 @@ test('the default production route reads native contents and exact chapters, the
     expect(sourceReads).toHaveLength(beforeBack + 2);
     expect(host.querySelector('header p > bdi')?.textContent).toBe(title);
     expect(sourceReads.at(-1)?.address).toEqual(await book.chapter(true));
-    await click(button(m.book_reader_contents()));
+    await click(link(m.book_reader_contents()));
     expect(sourceReads.at(-1)?.address).toEqual({
       ...book.contents(ids.nested, illustrativeBookCursor),
       selection: (await book.chapter(true)).selection,
@@ -2968,9 +2969,6 @@ test('Book reading display persists locally without replacing exact content or r
   expect(article.dataset.face).toBe('serif');
   expect(article.dataset.lineSpacing).toBe('standard');
   expect(article.dataset.paragraphSpacing).toBe('standard');
-  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
-  await click(button(m.book_reader_show_controls()));
-  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
   await click(host.querySelector<HTMLButtonElement>(`button[aria-label="${m.book_reader_display_larger()}"]`)!);
   await click(button(m.book_reader_display_narrow()));
   await click(button(m.book_reader_display_sans()));
@@ -3001,7 +2999,6 @@ test('Book reading display persists locally without replacing exact content or r
     'face',
     'indent',
     'lineSpacing',
-    'navigation',
     'paragraphSpacing',
     'punctuation',
     'size',
@@ -3022,11 +3019,7 @@ test('Book reading display persists locally without replacing exact content or r
   expect(host.querySelector('article')?.dataset.face).toBe('sans');
   expect(host.querySelector('article')?.dataset.lineSpacing).toBe('relaxed');
   expect(host.querySelector('article')?.dataset.paragraphSpacing).toBe('relaxed');
-  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
   await click(button(m.book_reader_display_reset()));
-  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
-  await click(button(m.book_reader_hide_controls()));
-  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
   expect(host.querySelector('article')?.dataset.size).toBe('18');
   expect(host.querySelector('article')?.dataset.face).toBe('serif');
   expect(host.querySelector('article')?.dataset.lineSpacing).toBe('standard');
@@ -3049,29 +3042,27 @@ test('the chapter tools share one sticky panel with or without a checkpoint', as
   expect(checkpointPanel.classList.contains('sticky')).toBe(true);
   expect(documentTools.classList.contains('sticky')).toBe(false);
 
-  const steps = host.querySelector('[data-slot="chapter-footer"]')!;
-  expect(steps.classList.contains('sticky')).toBe(false);
-  await click(button(m.book_reader_show_controls()));
-  expect(steps.classList.contains('sticky')).toBe(true);
-  expect(checkpointPanel.classList.contains('sticky')).toBe(true);
-  expect(documentTools.classList.contains('sticky')).toBe(false);
-  await click(button(m.book_reader_hide_controls()));
-  expect(steps.classList.contains('sticky')).toBe(false);
+  const footer = host.querySelector('[data-slot="chapter-footer"]')!;
+  expect(footer.classList.contains('sticky')).toBe(true);
+  expect(footer.querySelectorAll('button,a')).toHaveLength(1);
+  expect(footer.contains(button(m.book_reader_contents()))).toBe(true);
+  expect(article.nextElementSibling?.getAttribute('data-slot')).toBe('chapter-steps');
+  expect(article.nextElementSibling?.classList.contains('sticky')).toBe(false);
   expect(host.querySelector('article')).toBe(article);
   expect(article.querySelector('[data-slot="post-reading-controls"]')).toBe(documentTools);
   expect(source.read).toHaveBeenCalledTimes(1);
 });
 
-test('Only an explicit pin keeps chapter navigation over the text', () => {
+test('Display choices preserve typography and discard obsolete navigation settings', () => {
+  const saved = parseBookDisplay(JSON.stringify({ version: 1, size: 20, navigation: 'pinned' }));
+  expect(saved.size).toBe(20);
+  expect(saved).not.toHaveProperty('navigation');
   expect(parseBookDisplay(JSON.stringify({ version: 1, size: 24, face: 'serif' }))).toMatchObject({
     size: 24,
     face: 'serif',
-    navigation: 'flow',
     lineSpacing: 'standard',
     paragraphSpacing: 'standard',
   });
-  expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'flow' })).navigation).toBe('flow');
-  expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'unknown' })).navigation).toBe('flow');
   expect(
     parseBookDisplay(JSON.stringify({ version: 1, lineSpacing: 'not-a-preset', paragraphSpacing: 'relaxed' })),
   ).toMatchObject({ lineSpacing: 'standard', paragraphSpacing: 'relaxed' });
