@@ -1,3 +1,4 @@
+import { CollectionVisitLink } from './collection-visit-link';
 export { PageReadError, pageReadError } from './page-read-failure';
 import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
@@ -642,6 +643,7 @@ export function SubjectPage({
       })
     : undefined;
   const visitReturn = subjectVisitReturn(returnTo, locale);
+  const collectionVisit = !framed && visitReturn?.startsWith(`/${locale}/collections/`) ? visitReturn : undefined;
   const bookRead =
     read ??
     ((view === 'contents' || view === 'editions') &&
@@ -2276,7 +2278,7 @@ export function SubjectPage({
             {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
           />
         ) : null}
-        {visitReturn && !framed && !screenReturn ? (
+        {visitReturn && !framed && !screenReturn && !collectionVisit ? (
           <p>
             <a
               className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
@@ -2699,6 +2701,11 @@ export function SubjectPage({
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >
+                      {collectionVisit ? (
+                        <div className="-mb-6 min-w-0">
+                          <CollectionVisitLink href={collectionVisit} locale={locale} />
+                        </div>
+                      ) : null}
                       {gameOverview ? (
                         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
                           <SubjectCommunityContext.Provider

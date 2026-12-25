@@ -96,7 +96,7 @@ import { useCurrentLibraryNavigation } from './pins-current';
 import { PinControlNotice, usePinControlActions } from './pin-control';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
 import { collectionPageAddress, reorderCollectionMembers } from './collection-presentation';
-import { FollowTargetControl } from './follow-target-control';
+import { CollectionFollow } from './collection-follow';
 import { CollectionExport } from './collection-export';
 import { collectionViewerProjection } from './collection-viewer/model';
 import {
@@ -1574,6 +1574,9 @@ function CollectionPageLifetime({
   }
 
   const visibleVisibility = page.visibility ?? page.disclosedVisibility;
+  const canRemoveSelected = editing && isCurrent('collection_member.batch_remove');
+  const canTransferSelected = editing && isCurrent('collection_member.transfer');
+  const canSelect = canRemoveSelected || canTransferSelected;
   const bulkOccurrenceCapture = bulkOccurrenceRemove?.capture;
   const currentRestore = isCurrent('collection_member.restore');
   const visibleUndo = undo.filter((episode) =>
@@ -1810,6 +1813,7 @@ function CollectionPageLifetime({
               curatorHref={
                 page.curator?.handle ? `/${getLocale()}/@${encodeURIComponent(page.curator.handle)}` : undefined
               }
+              previews={readPositionScope === 'first' ? readMembers : undefined}
               memberCount={page.memberCount}
               kindLabel={
                 page.presentationKindSource === 'owner'
@@ -1916,7 +1920,12 @@ function CollectionPageLifetime({
                     </Button>
                   ) : null}
                   {page.visibility === null ? (
-                    <FollowTargetControl targetId={page.id} panelTarget={page.title} following={page.following} />
+                    <CollectionFollow
+                      id={page.id}
+                      title={page.title}
+                      following={page.following}
+                      returnTo={readingAddress(layout, cursor)}
+                    />
                   ) : null}
                   <ResourceAccessLink resourceId={page.id} />
                   <PinControlNotice notice={pinActions.notice} />
@@ -2183,7 +2192,7 @@ function CollectionPageLifetime({
                 {m.library_collection_members()}
               </h2>
               {editing && members.length > 0 ? (
-                <p className="mb-3 max-w-prose text-sm leading-relaxed text-muted-foreground">
+                <p className="mb-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
                   {isCurrent('collection_member.move') && members.length > (draftPage.firstPage ? 1 : 2)
                     ? m.rw_collections_place_hint()
                     : m.collection_workbench_members_help()}
@@ -2217,24 +2226,27 @@ function CollectionPageLifetime({
                       target={(index) => draftList.current?.querySelectorAll<HTMLElement>('[data-member]')[index]}
                     />
                   ) : null}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="ui-control"
-                    disabled={
-                      pending ||
-                      draftFrozen ||
-                      transfer !== null ||
-                      members.length === 0 ||
-                      selectedIds.size === members.length
-                    }
-                    onClick={() => {
-                      if (!isCurrent() || inFlight.current || saveIntent.current !== null || transfer !== null) return;
-                      setSelectedIds(new Set(members.slice(0, 100).map((member) => member.id)));
-                    }}
-                  >
-                    {m.collection_workbench_select_page()}
-                  </Button>
+                  {canSelect ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      disabled={
+                        pending ||
+                        draftFrozen ||
+                        transfer !== null ||
+                        members.length === 0 ||
+                        selectedIds.size === members.length
+                      }
+                      onClick={() => {
+                        if (!isCurrent() || inFlight.current || saveIntent.current !== null || transfer !== null)
+                          return;
+                        setSelectedIds(new Set(members.slice(0, 100).map((member) => member.id)));
+                      }}
+                    >
+                      {m.collection_workbench_select_page()}
+                    </Button>
+                  ) : null}
                   {selectedIds.size > 0 ? (
                     <Button
                       type="button"
@@ -2266,131 +2278,137 @@ function CollectionPageLifetime({
                   >
                     {m.library_collection_selection_count({ count: selectedIds.size })}
                   </h3>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="ui-control text-start"
-                    disabled={
-                      pending ||
-                      draftFrozen ||
-                      conflict ||
-                      bulkUnavailable ||
-                      selectedIds.size === 0 ||
-                      transfer !== null
-                    }
-                    onClick={() => {
-                      if (
-                        !isCurrent('collection_member.batch_remove') ||
-                        inFlight.current ||
-                        saveIntent.current !== null ||
-                        transfer !== null
-                      )
-                        return;
-                      setBatchRemovalIds((current) => new Set([...current, ...selectedIds]));
-                      setMembers((current) => current.filter((member) => !selectedIds.has(member.id)));
-                      setSelectedIds(new Set());
-                    }}
-                  >
-                    {m.library_collection_remove_selected()}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="ui-control text-start"
-                    disabled={
-                      pending ||
-                      draftFrozen ||
-                      conflict ||
-                      bulkUnavailable ||
-                      memberDraftChanged ||
-                      transfer !== null ||
-                      selectedIds.size === 0 ||
-                      !isCurrent('collection_member.batch_remove') ||
-                      !!bulkOccurrenceRemove
-                    }
-                    onClick={previewSelectedOccurrenceRemoval}
-                  >
-                    {m.library_bulk_occurrence_remove_preview()}
-                  </Button>
-                  <details
-                    className="min-w-0 basis-full"
-                    data-collection-transfer-tools
-                    open={transferToolsOpen}
-                    onToggle={(event) => setTransferToolsOpen(event.currentTarget.open)}
-                  >
-                    <LibraryDisclosureSummary>{m.library_collection_move_selected()}</LibraryDisclosureSummary>
-                    <div className="space-y-3 pt-3">
-                      <CollectionMoveChooser
-                        key={chooserEpoch}
-                        sourceId={page.id}
-                        disabled={
-                          pending || draftFrozen || conflict || transfer !== null || transferHasIndependentDraft
-                        }
-                        focusHeadingOnMount={chooserEpoch > 0}
-                        current={() => isCurrent('collection_member.transfer') && transfer === null}
-                        onChange={(choice) => {
-                          if (isCurrent('collection_member.transfer') && transfer === null) setMoveChoice(choice);
-                        }}
-                      />
+                  {canRemoveSelected ? (
+                    <>
                       <Button
                         type="button"
                         variant="outline"
-                        className="ui-control"
+                        className="ui-control text-start"
                         disabled={
                           pending ||
+                          draftFrozen ||
                           conflict ||
                           bulkUnavailable ||
-                          draftFrozen ||
-                          transferHasIndependentDraft ||
-                          !moveChoice ||
                           selectedIds.size === 0 ||
                           transfer !== null
                         }
                         onClick={() => {
                           if (
-                            !isCurrent('collection_member.transfer') ||
+                            !isCurrent('collection_member.batch_remove') ||
                             inFlight.current ||
                             saveIntent.current !== null ||
-                            !moveChoice
+                            transfer !== null
                           )
                             return;
-                          const source = editorPage.current ?? page;
-                          const sourceMembers = editorMembers ?? page.members;
-                          const selected = sourceMembers.filter((member) => selectedIds.has(member.id));
-                          if (
-                            source.id !== page.id ||
-                            !Number.isSafeInteger(source.revision) ||
-                            selected.length !== selectedIds.size ||
-                            moveChoice.destination.id === source.id
-                          ) {
-                            setFailure(m.library_collection_move_read_failed());
-                            return;
-                          }
-                          const occurrences = selected.map((member) => ({
-                            id: member.id,
-                            title: member.subject
-                              ? pageText(libraryTitleValue(member.subject.label), getLocale()).text
-                              : m.library_collection_move_occurrence_unavailable(),
-                          }));
-                          setTransfer({
-                            ...moveChoice,
-                            sourceId: source.id,
-                            sourceTitle: source.title,
-                            sourceRevision: source.revision,
-                            sourceHref: collectionViewAddress(source.id, layout, cursor, search),
-                            destinationHref: collectionViewAddress(moveChoice.destination.id, 'list', undefined),
-                            occurrences,
-                            memberIds: selected.map((member) => member.id),
-                            idempotencyKey: crypto.randomUUID(),
-                          });
-                          setTransferState('review');
-                          setFailure('');
+                          setBatchRemovalIds((current) => new Set([...current, ...selectedIds]));
+                          setMembers((current) => current.filter((member) => !selectedIds.has(member.id)));
+                          setSelectedIds(new Set());
                         }}
                       >
-                        {m.library_collection_move_review_button()}
+                        {m.library_collection_remove_selected()}
                       </Button>
-                    </div>
-                  </details>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="ui-control text-start"
+                        disabled={
+                          pending ||
+                          draftFrozen ||
+                          conflict ||
+                          bulkUnavailable ||
+                          memberDraftChanged ||
+                          transfer !== null ||
+                          selectedIds.size === 0 ||
+                          !isCurrent('collection_member.batch_remove') ||
+                          !!bulkOccurrenceRemove
+                        }
+                        onClick={previewSelectedOccurrenceRemoval}
+                      >
+                        {m.library_bulk_occurrence_remove_preview()}
+                      </Button>
+                    </>
+                  ) : null}
+                  {canTransferSelected || transfer ? (
+                    <details
+                      className="min-w-0 basis-full"
+                      data-collection-transfer-tools
+                      open={transferToolsOpen}
+                      onToggle={(event) => setTransferToolsOpen(event.currentTarget.open)}
+                    >
+                      <LibraryDisclosureSummary>{m.library_collection_move_selected()}</LibraryDisclosureSummary>
+                      <div className="space-y-3 pt-3">
+                        <CollectionMoveChooser
+                          key={chooserEpoch}
+                          sourceId={page.id}
+                          disabled={
+                            pending || draftFrozen || conflict || transfer !== null || transferHasIndependentDraft
+                          }
+                          focusHeadingOnMount={chooserEpoch > 0}
+                          current={() => isCurrent('collection_member.transfer') && transfer === null}
+                          onChange={(choice) => {
+                            if (isCurrent('collection_member.transfer') && transfer === null) setMoveChoice(choice);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="ui-control"
+                          disabled={
+                            pending ||
+                            conflict ||
+                            bulkUnavailable ||
+                            draftFrozen ||
+                            transferHasIndependentDraft ||
+                            !moveChoice ||
+                            selectedIds.size === 0 ||
+                            transfer !== null
+                          }
+                          onClick={() => {
+                            if (
+                              !isCurrent('collection_member.transfer') ||
+                              inFlight.current ||
+                              saveIntent.current !== null ||
+                              !moveChoice
+                            )
+                              return;
+                            const source = editorPage.current ?? page;
+                            const sourceMembers = editorMembers ?? page.members;
+                            const selected = sourceMembers.filter((member) => selectedIds.has(member.id));
+                            if (
+                              source.id !== page.id ||
+                              !Number.isSafeInteger(source.revision) ||
+                              selected.length !== selectedIds.size ||
+                              moveChoice.destination.id === source.id
+                            ) {
+                              setFailure(m.library_collection_move_read_failed());
+                              return;
+                            }
+                            const occurrences = selected.map((member) => ({
+                              id: member.id,
+                              title: member.subject
+                                ? pageText(libraryTitleValue(member.subject.label), getLocale()).text
+                                : m.library_collection_move_occurrence_unavailable(),
+                            }));
+                            setTransfer({
+                              ...moveChoice,
+                              sourceId: source.id,
+                              sourceTitle: source.title,
+                              sourceRevision: source.revision,
+                              sourceHref: collectionViewAddress(source.id, layout, cursor, search),
+                              destinationHref: collectionViewAddress(moveChoice.destination.id, 'list', undefined),
+                              occurrences,
+                              memberIds: selected.map((member) => member.id),
+                              idempotencyKey: crypto.randomUUID(),
+                            });
+                            setTransferState('review');
+                            setFailure('');
+                          }}
+                        >
+                          {m.library_collection_move_review_button()}
+                        </Button>
+                      </div>
+                    </details>
+                  ) : null}
                   {transfer ? (
                     <CollectionTransferReviewPanel
                       transfer={transfer}
@@ -2513,6 +2531,7 @@ function CollectionPageLifetime({
                   busy={pending || draftFrozen || transfer !== null}
                   selectedIds={selectedIds}
                   savedNoteIds={savedNoteIds}
+                  selectable={canSelect}
                   onSelectionChange={(memberId, selected) => {
                     if (!isCurrent() || inFlight.current || saveIntent.current !== null || transfer !== null) return;
                     setSelectedIds((current) => {
@@ -2607,7 +2626,7 @@ function CollectionPageLifetime({
               <aside
                 id="collection-edit-details"
                 tabIndex={-1}
-                className="min-w-0 scroll-mt-4 space-y-4"
+                className="flex min-w-0 scroll-mt-4 flex-wrap items-center gap-x-5 gap-y-1 text-sm [&>form:has(details[open])]:basis-full"
                 aria-labelledby="collection-metadata-heading"
                 data-collection-authoring-details
               >
@@ -2678,9 +2697,9 @@ function CollectionPageLifetime({
                     </div>
                   </details>
                 </CollectionMetadataEditor>
-                <details className="min-w-0 border-t border-border pt-1" data-collection-advanced-settings>
+                <details className="min-w-0 open:basis-full" data-collection-advanced-settings>
                   <LibraryDisclosureSummary className="font-semibold">
-                    {m.collection_workbench_secondary()} · {visibilityLabel(visibility)}
+                    {m.collection_workbench_secondary()}
                   </LibraryDisclosureSummary>
                   <div className="space-y-4 pt-3">
                     <VisibilityField

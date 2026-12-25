@@ -16,6 +16,8 @@ import {
   type DiscoveryFilterDocument,
 } from '@rezics/filter';
 import profileJson from '@rezics/composition/profiles/platform.json';
+import type { KernelRecording } from '../fake';
+import { storyFollowPoint } from './follow-point';
 import type { FakeRoute } from '../fake-modules';
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
 import { GLOBAL, QUESTION } from '../../ratings/question-ids';
@@ -33,6 +35,7 @@ import {
   reviewFacts,
   reviewId,
   reviewItemMap,
+  reviewMember,
   reviewLiterary,
   readingGroupMembers,
   reviewSubjectRead,
@@ -83,9 +86,34 @@ export function selectBookListReview(scenario?: BookListScenario, reset = true) 
   activeBookList = scenario;
   if (reset) failures.clear();
 }
-export function resetCollectionReview() {
+const journey = {
+  title: 'The last ferry home',
+  description:
+    'Follow a red pier through books, games and animation. Save your game at the pier. We’ll come back after dark.',
+};
+function ownerVisit(locale: string) {
+  return {
+    rows: mediaReviewMembers(locale),
+    metadata: {
+      revision: 1,
+      title: journey.title,
+      description: journey.description,
+      visibility: 'public' as 'public' | 'private' | 'unlisted',
+    },
+    receipts: new Map<string, KernelRecording>(),
+  };
+}
+let editor: ReturnType<typeof ownerVisit> | undefined;
+let follows = new Set<string>();
+export function prepareCollectionVisit(kind: keyof typeof collectionReviewIds, locale: string) {
   activeBookList = undefined;
   failures.clear();
+  follows = new Set<string>();
+  const visit = kind === 'owner' ? ownerVisit(locale) : undefined;
+  editor = visit;
+  return () => {
+    if (editor === visit) editor = undefined;
+  };
 }
 export function collectionReviewPath(kind: keyof typeof collectionReviewIds, query = '') {
   return `/collections/${collectionReviewIds[kind]}${query ? `?${query}` : ''}`;
@@ -145,6 +173,7 @@ function firstFailure(key: string) {
   return true;
 }
 function collectionRows(kind: ReviewCollection, locale: string) {
+  if (kind === 'owner' && editor) return editor.rows;
   if (typeof kind === 'number') {
     const pool = kind % 2 ? mediaReviewMembers(locale) : bookReviewMembers(locale);
     const offset = kind < walks.length ? 0 : kind % pool.length;
@@ -189,7 +218,7 @@ function reviewCollection(kind: ReviewCollection, all: ReturnType<typeof collect
             ? 'Stories for a slower afternoon'
             : kind === 'empty'
               ? 'The next coastal journey'
-              : 'Across the harbour: books, games and animation',
+              : journey.title,
     description:
       kind === 'readingGroup'
         ? 'Read the novel before and after our screening. Bring a sketch of the harbour to the reading group.'
@@ -201,7 +230,7 @@ function reviewCollection(kind: ReviewCollection, all: ReturnType<typeof collect
             ? 'Eight stories about finding a place in the world, from a changing coastline to a garden beside the tracks.'
             : kind === 'empty'
               ? 'For the train from the old port to the salt marshes.'
-              : 'Walk the same imagined coastline through a novel, a game and an animated film.',
+              : journey.description,
     visibility: 'public',
     revision: 1,
     memberCount: all.length,
@@ -210,8 +239,66 @@ function reviewCollection(kind: ReviewCollection, all: ReturnType<typeof collect
     cover: all[0]?.subject?.cover ?? null,
     coverSource: all.length ? 'member' : 'none',
     updatedAt: reviewDate,
+    ...(owner && editor ? editor.metadata : {}),
   } as const;
 }
+
+// The owner example retains exact occurrence edits across its routed readback, only for this visit.
+const editVisit: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
+  const visit = editor;
+  if (!visit || !request.headers.has('authorization')) return;
+  const key = request.headers.get('idempotency-key');
+  const invalid = { status: 400, code: 'invalid_request' };
+  if (!key) return invalid;
+  const body = (await request.json()) as Record<string, unknown>;
+  const replay = visit.receipts.get(key);
+  if (replay) return replay;
+  const { rows, metadata } = visit;
+  const memberId = match?.[1];
+  let result: KernelRecording;
+  if (memberId) {
+    const row = rows.find((row) => row.id === memberId);
+    if (!row) return { status: 404, code: 'not_found' };
+    if (request.method === 'PATCH') row.note = typeof body.note === 'string' ? body.note : null;
+    else {
+      const rest = rows.filter((other) => other !== row);
+      const position =
+        body.after === undefined
+          ? rest.length
+          : body.after === null
+            ? 0
+            : rest.findIndex((other) => other.id === body.after) + 1;
+      if (body.after && !position) return invalid;
+      rest.splice(position, 0, row);
+      visit.rows = rest;
+    }
+    metadata.revision++;
+    result = { status: 200, member: row };
+  } else if (request.method === 'POST') {
+    const item = typeof body.subjectId === 'string' && reviewItemMap.get(body.subjectId);
+    if (!item) return invalid;
+    const member = reviewMember(
+      item,
+      500 + rows.length + 1,
+      localeOf(request),
+      typeof body.note === 'string' ? body.note : '',
+    );
+    rows.push(member);
+    metadata.revision++;
+    result = { status: 201, member };
+  } else {
+    if (body.revision !== metadata.revision) return { status: 409, code: 'conflict' };
+    if (typeof body.title !== 'string') return invalid;
+    metadata.title = body.title;
+    metadata.description = typeof body.description === 'string' ? body.description : '';
+    if (body.visibility === 'public' || body.visibility === 'private' || body.visibility === 'unlisted')
+      metadata.visibility = body.visibility;
+    metadata.revision++;
+    result = { status: 200, collection: reviewCollection('owner', rows) };
+  }
+  visit.receipts.set(key, structuredClone(result));
+  return result;
+};
 
 const collectionAnswer: NonNullable<FakeRoute['story']> = ({ request, match }) => {
   const id = match?.[1];
@@ -219,6 +306,8 @@ const collectionAnswer: NonNullable<FakeRoute['story']> = ({ request, match }) =
   if (kind === undefined) return;
   const url = new URL(request.url);
   const locale = localeOf(request);
+  if (kind === 'owner' && editor?.metadata.visibility === 'private' && !request.headers.has('authorization'))
+    return { status: 404, code: 'not_found' };
   const all = collectionRows(kind, locale);
   if (!match?.[2]) return { status: 200, collection: reviewCollection(kind, all) };
   const cursor = url.searchParams.get('cursor');
@@ -280,7 +369,9 @@ function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } =
       [...Object.values(entry.labels), entry.description, entry.creator?.label ?? ''].some((value) =>
         value.toLocaleLowerCase().includes(text),
       ));
-  const catalogue = [...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks), ...reviewLiterary];
+  const catalogue = editor
+    ? [...reviewItemMap.values()]
+    : [...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks), ...reviewLiterary];
   const entries = catalogue.filter(accepts);
   const ranked = input.sort === 'rating' && activeBookList !== 'ready';
   // IDs ascend from the ordinary titles through archive ID 1000 and up. Its suffix starts at
@@ -432,7 +523,7 @@ function directoryAnswer(input: SearchInput) {
   };
 }
 const bookSuggestions: NonNullable<FakeRoute['story']> = ({ request }) => {
-  if (!activeBookList) return;
+  if (!activeBookList && !editor) return;
   const params = new URL(request.url).searchParams;
   const text = params.get('q')?.trim();
   if (!text) return;
@@ -450,7 +541,13 @@ const bookSuggestions: NonNullable<FakeRoute['story']> = ({ request }) => {
   const subjects = [];
   if (activeBookList !== 'empty') {
     for (const entry of searchEntries(input)) {
-      subjects.push({ id: entry.id, type: entry.type, labels: entry.labels, summary: reviewSummary(entry, locale) });
+      subjects.push({
+        id: entry.id,
+        type: entry.type,
+        labels: entry.labels,
+        facts: reviewFacts(entry),
+        summary: reviewSummary(entry, locale),
+      });
       if (subjects.length >= limit) break;
     }
   }
@@ -648,6 +745,33 @@ export const routes: FakeRoute[] = [
     path: '/v1/viewerActions',
     story: async ({ request }) => {
       const { resources } = (await request.json()) as { resources: { type: string; id: string }[] };
+      const resource = resources[0];
+      if (
+        editor &&
+        resources.length === 1 &&
+        resource?.type === 'library.collection' &&
+        resource.id === collectionReviewIds.owner &&
+        request.headers.has('authorization')
+      )
+        return {
+          status: 200,
+          resources: [
+            {
+              ...resource,
+              viewerActions: [
+                {
+                  action: 'collection:update',
+                  operations: [
+                    'collection.update',
+                    'collection_member.create',
+                    'collection_member.move',
+                    'collection_member.update',
+                  ],
+                },
+              ],
+            },
+          ],
+        };
       if (
         resources.length === 1 &&
         resources[0]?.type === 'library.collection' &&
@@ -656,6 +780,40 @@ export const routes: FakeRoute[] = [
         return { status: 503, code: 'dependency_unavailable' };
     },
   },
+  { method: 'PATCH', path: `/v1/collections/${collectionReviewIds.owner}`, story: editVisit },
+  { method: 'POST', path: `/v1/collections/${collectionReviewIds.owner}/members`, story: editVisit },
+  {
+    method: 'PATCH',
+    path: new RegExp(`^/v1/collections/${collectionReviewIds.owner}/members/([^/:]+)$`),
+    story: editVisit,
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/v1/collections/${collectionReviewIds.owner}/members/([^/:]+)(?::move|/\\$move)$`),
+    story: editVisit,
+  },
+  ...['GET', 'PUT', 'DELETE', 'PATCH'].map((method): FakeRoute => ({
+    method,
+    path: `/v1/follows/${collectionReviewIds.media}`,
+    story: ({ request }) => {
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const targetId = collectionReviewIds.media;
+      if (method === 'PUT') follows.add(targetId);
+      if (method === 'DELETE') follows.delete(targetId);
+      return storyFollowPoint(
+        follows,
+        request,
+        {
+          targetId,
+          targetType: 'collection',
+          state: follows.has(targetId) ? 'following' : 'unfollowed',
+          reason: 'explicit',
+          updatedAt: reviewDate,
+        },
+        'private',
+      );
+    },
+  })),
   { method: 'GET', path: /^\/v1\/collections\/([^/]+)(\/members)?$/, story: collectionAnswer },
   { method: 'POST', path: '/v1/subjects:search', story: searchAnswer },
   { method: 'GET', path: '/v1/subjects:suggest', story: bookSuggestions },

@@ -389,7 +389,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       ref={region}
       aria-label={m.library_collection_members()}
       data-slot="collection-reading-region"
-      className="min-w-0 space-y-2"
+      className="min-w-0 space-y-2 [&_[data-collection-occurrence-availability]:focus]:bg-accent/60"
     >
       {find && (
         <div data-collection-find className="flex min-w-0 items-center gap-2 border-b pb-2 text-sm">

@@ -105,8 +105,17 @@ retires pending reads permanently, including A/B/A and equal successful observat
 
 ## Collection reading entrance
 
-The reading header identifies the Collection, curator and known extent. It can include a supplied description,
-visibility, update time and curator-selected presentation type. Dynamic Collections keep the applicable saved or
+Put the Collection label, known extent and kind with the heading. Keep the curator, visibility and date
+together. On the unfiltered opening page a member-sourced cover can show the next two distinct, admitted
+covers behind it. The selected cover alone owns the viewer. The curator’s description and ordered notes
+explain why the works belong together.
+
+A visitor can choose Follow and sign in for the named collection. Keep the reading address through that
+prompt. Members use the live Follow control. When opening a Subject from a collection, keep the validated
+Back to collection link above the work, including on companion views. On return visibly mark the exact
+focused item for touch and keyboard.
+
+Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 
 When a reading page shows several items, scope the header field to this page. In both the reader and editor,
@@ -875,6 +884,8 @@ the freshly read collection. A partial member save must never broaden access to 
 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
+Only offer selection when the member can act on a selection. Show removal and transfer separately according
+to their admission and retain pending review even if the corresponding command becomes unavailable.
 The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.
 Submitting a new position edits only the current draft, even with unsaved metadata or notes. Focus follows the
 moved occurrence's position control. Leaving the page still requires review until the draft is saved or discarded.
