@@ -1,3 +1,4 @@
+import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import { LocaleProvider } from '@rezics/ui/locale';
 import type { Preview } from '@storybook/react-vite';
 import { configure, sb } from 'storybook/test';
@@ -10,6 +11,7 @@ sb.mock(import('../src/turnstile.ts'), { spy: true });
 configure({ asyncUtilTimeout: 15_000 });
 
 const preview: Preview = {
+  beforeAll: catalogueLinks,
   ...toolbar,
   parameters: {
     layout: 'fullscreen',
