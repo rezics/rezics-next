@@ -8515,6 +8515,7 @@
   "library_labels_filter": "Filter labels",
   "library_labels_heading": "Labels",
   "library_labels_invalid_cursor": "This saved page position could not be used. Start from the first page.",
+  "library_labels_manage": "Manage labels",
   "library_labels_member_page_count": "Subjects on this page · {count}",
   "library_labels_member_scope": "Label membership is separate from Library status and progress.",
   "library_labels_name_guidance": "Name guidelines",

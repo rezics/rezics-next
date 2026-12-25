@@ -102,7 +102,8 @@ export function SubjectLibraryLeaf({
   const entryAdmitted = useOperation('library_entry.get');
   const observation = useSubjectLibraryObservation({ id: frame.id, type: frame.type, label: frame.title.text }, locale);
   const entryReady = entryAdmitted && observation.value.entryAdmitted;
-  const admitted = entryReady || (!saveOnly && observation.value.collectionsAdmitted);
+  const admitted =
+    entryReady || (!saveOnly && (observation.value.collectionsAdmitted || observation.value.labelsAdmitted));
   const currentHref = useLocation({ select: (location) => location.publicHref });
   const returnTo = subjectSlotReturnTo(currentHref, { id: frame.id, label: frame.title.text }, locale);
   const addressScope = JSON.stringify([
@@ -145,7 +146,7 @@ export function SubjectLibraryLeaf({
       current.sessionReady &&
       current.viewer === session.subject &&
       current.credential === session.csrfToken &&
-      (current.entryAdmitted || (!saveOnly && current.collectionsAdmitted)) &&
+      (current.entryAdmitted || (!saveOnly && (current.collectionsAdmitted || current.labelsAdmitted))) &&
       credential.current === session.csrfToken &&
       current.scope === observation.value.scope &&
       current.entry === observation.value.entry &&

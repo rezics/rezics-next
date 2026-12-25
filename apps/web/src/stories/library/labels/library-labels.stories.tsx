@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { openPrivateLabels } from '../../support/book-shelf';
+import { likeVisit } from '../../support/like-visit';
+import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { PageStory, PatternStory, libraryHeadingReady, pagePaths, pageReady } from '../../page';
 import { LabelsPageView } from '../../../library/labels-page';
@@ -8,7 +10,7 @@ import type { LabelsPage } from '../../../library/labels-read';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { labelOperations } from '../../../kernel/fake/library-labels';
 import { setFakeAdmitted } from '../../../kernel/fake';
-import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
+import { holdLabelRemovalReply, setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
 import { unprofiledSubjectId } from '../../../kernel/fake/library-unprofiled-subject';
 import { m } from '../../../paraglide/messages.js';
 
@@ -431,30 +433,47 @@ export const Preparing: Story = {
   },
 };
 
+const member = likeVisit(false);
+function prepareMemberBook() {
+  const release = member.prepareFixture();
+  const end = prepareSubjectCollections(false, 'library');
+  return () => {
+    end();
+    release();
+  };
+}
+
 function SubjectLabelStory({
   count,
   unprofiled = false,
+  assignmentsOnly = false,
   failOnce,
 }: {
   count: number;
   unprofiled?: boolean;
+  assignmentsOnly?: boolean;
   failOnce?: 'assign' | 'unassign';
 }) {
-  setFakeAdmitted([
-    'personal_library',
-    'reading_progress',
-    'library_label.assignment_list',
-    ...labelOperations,
-    'library_label.assign',
-    'library_label.unassign',
-  ]);
+  setFakeAdmitted(
+    assignmentsOnly
+      ? ['library_label.assignment_list']
+      : [
+          'personal_library',
+          'reading_progress',
+          ...(!unprofiled ? ['collections'] : []),
+          'library_label.assignment_list',
+          ...labelOperations,
+          'library_label.assign',
+          'library_label.unassign',
+        ],
+  );
   setLibraryLabelStorySizes({ subject: count, failOnce, scenario: unprofiled ? 'unprofiled' : 'subject' });
   return (
     <PageStory
       visitor="Signed In"
-      credentialMode="session"
+      {...member}
+      prepareFixture={unprofiled ? member.prepareFixture : prepareMemberBook}
       path={unprofiled ? `/subjects/${unprofiledSubjectId}/person` : pagePaths.subject}
-      prepareFixture={prepareStoryServerRequests}
     />
   );
 }
@@ -463,11 +482,17 @@ export const UnprofiledSubject: Story = {
   render: () => <SubjectLabelStory count={0} unprofiled />,
   play: async (context) => {
     await pageReady(context);
-    const view = within(context.canvasElement);
-    // The private actions arrive with the signed-in read, after the public disclosure can first appear.
+    const tools = await waitFor(() => {
+      const node = context.canvasElement
+        .querySelector('[data-subject-label-access]')
+        ?.closest('[data-slot="reading-overview-tools"]')
+        ?.querySelector('summary');
+      if (!(node instanceof HTMLElement)) throw new Error('Missing Subject tools');
+      return node;
+    });
+    await toggleSubjectDisclosure(tools, true);
+    const { menu: view } = await openPrivateLabels(context);
     const trigger = await view.findByRole('button', { name: m.library_subject_label_add() });
-    const tools = trigger.closest<HTMLDetailsElement>('[data-slot="reading-overview-tools"]')!;
-    await toggleSubjectDisclosure(tools.querySelector('summary')!, true);
     await expect(trigger).toBeVisible();
     await userEvent.click(trigger);
     await userEvent.type(await view.findByRole('textbox', { name: m.library_subject_label_name() }), 'For later');
@@ -484,7 +509,7 @@ export const Capacity: Story = {
   render: () => <SubjectLabelStory count={32} />,
   play: async (context) => {
     await pageReady(context);
-    const view = within(context.canvasElement);
+    const { menu: view, panel } = await openPrivateLabels(context);
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_add() }));
     await userEvent.type(await view.findByRole('textbox', { name: m.library_subject_label_name() }), 'One more label');
     await userEvent.click(
@@ -492,7 +517,7 @@ export const Capacity: Story = {
     );
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_review_apply() }));
     await view.findByText(m.library_subject_label_capacity());
-    await expect(context.canvasElement.querySelectorAll('[data-subject-label-chip]')).toHaveLength(32);
+    await expect(panel.querySelectorAll('[data-subject-label-chip]')).toHaveLength(32);
   },
 };
 
@@ -500,7 +525,7 @@ export const PickerPages: Story = {
   render: () => <SubjectLabelStory count={0} />,
   play: async (context) => {
     await pageReady(context);
-    const view = within(context.canvasElement);
+    const { menu: view } = await openPrivateLabels(context);
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_add() }));
     await userEvent.click(await view.findByRole('button', { name: m.library_label_more() }));
     await expect(await view.findByRole('button', { name: 'Empty label' })).toBeVisible();
@@ -512,11 +537,9 @@ export const PickerPages: Story = {
 
 async function openLabelForm(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
-  const view = within(context.canvasElement);
+  const { menu: view, panel } = await openPrivateLabels(context);
   const trigger = await view.findByRole('button', { name: m.library_subject_label_add() });
-  await waitFor(() =>
-    expect(context.canvasElement.querySelector('[data-subject-label-picker]')).not.toBeInTheDocument(),
-  );
+  await waitFor(() => expect(panel.querySelector('[data-subject-label-picker]')).not.toBeInTheDocument());
   await userEvent.click(trigger);
   const input = (await view.findByRole('textbox', {
     name: m.library_subject_label_name(),
@@ -535,21 +558,19 @@ async function openLabelForm(context: { canvasElement: HTMLElement }) {
   });
   await expect(create).toBeVisible();
   await expect(create).toBeEnabled();
-  return { view, trigger, input, form, create };
+  return { view, panel, trigger, input, form, create };
 }
 
 export const PickerCancelAndReopen: Story = {
   render: () => <SubjectLabelStory count={31} />,
   play: async (context) => {
-    const { trigger, form } = await openLabelForm(context);
-    await expect(context.canvasElement.querySelectorAll('[data-subject-label-chip]')).toHaveLength(31);
+    const { view, panel, trigger, form } = await openLabelForm(context);
+    await expect(panel.querySelectorAll('[data-subject-label-chip]')).toHaveLength(31);
     await userEvent.click(within(form).getByRole('button', { name: m.library_collection_cancel() }));
-    await waitFor(() =>
-      expect(context.canvasElement.querySelector('[data-subject-label-picker]')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(panel.querySelector('[data-subject-label-picker]')).not.toBeInTheDocument());
     await expect(trigger).toHaveFocus();
     await userEvent.click(trigger);
-    const input = await within(context.canvasElement).findByRole('textbox', {
+    const input = await view.findByRole('textbox', {
       name: m.library_subject_label_name(),
     });
     await expect(input).toHaveValue('');
@@ -560,11 +581,11 @@ export const PickerCancelAndReopen: Story = {
 export const CapacityRetainsDraft: Story = {
   render: () => <SubjectLabelStory count={32} />,
   play: async (context) => {
-    const { view, create } = await openLabelForm(context);
+    const { view, panel, create } = await openLabelForm(context);
     await userEvent.click(create);
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_review_apply() }));
     await view.findByText(m.library_subject_label_capacity());
-    await expect(context.canvasElement.querySelectorAll('[data-subject-label-chip]')).toHaveLength(32);
+    await expect(panel.querySelectorAll('[data-subject-label-chip]')).toHaveLength(32);
     await expect(view.getByText(m.library_subject_label_steps_created())).toBeVisible();
     await expect(view.getByRole('textbox', { name: m.library_subject_label_name() })).toHaveValue('One more label');
     await expect(await view.findByRole('button', { name: 'One more label' })).toBeVisible();
@@ -699,7 +720,7 @@ export const DeliberateAssignmentAndRemoval: Story = {
   render: () => <SubjectLabelStory count={0} />,
   play: async (context) => {
     await pageReady(context);
-    const view = within(context.canvasElement);
+    const { menu: view, panel, opener } = await openPrivateLabels(context);
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_add() }));
     const input = await view.findByRole('textbox', { name: m.library_subject_label_name() });
     await userEvent.type(input, 'Quiet weekends');
@@ -728,13 +749,13 @@ export const DeliberateAssignmentAndRemoval: Story = {
     const shelf = added.getAttribute('href');
     const remove = view.getByRole('button', { name: m.library_subject_label_remove({ name: 'Quiet weekends' }) });
     await userEvent.click(remove);
-    let removal = context.canvasElement.querySelector<HTMLElement>('[data-subject-label-review-card]')!;
+    let removal = panel.querySelector<HTMLElement>('[data-subject-label-review-card]')!;
     await expect(removal).toBeVisible();
     await expect(within(removal).getByText('Quiet weekends', { exact: true })).toBeVisible();
     await userEvent.click(within(removal).getByRole('button', { name: m.library_subject_label_review_keep() }));
     await expect(view.getByRole('link', { name: 'Quiet weekends' })).toBeVisible();
     await userEvent.click(remove);
-    removal = context.canvasElement.querySelector<HTMLElement>('[data-subject-label-review-card]')!;
+    removal = panel.querySelector<HTMLElement>('[data-subject-label-review-card]')!;
     await userEvent.click(within(removal).getByRole('button', { name: m.library_subject_label_review_remove() }));
     const undo = await view.findByRole('button', { name: m.library_subject_label_undo() });
     await waitFor(() => expect(undo).toHaveFocus());
@@ -745,6 +766,13 @@ export const DeliberateAssignmentAndRemoval: Story = {
     await waitFor(() => expect(view.getByRole('link', { name: 'Quiet weekends' })).toHaveFocus());
     await expect(view.getByRole('link', { name: 'Quiet weekends' })).toHaveAttribute('href', shelf);
     await expect(within(document.body).queryByRole('button', { name: m.library_subject_label_undo() })).toBeNull();
+    await userEvent.click(view.getByRole('button', { name: m.library_menu_back() }));
+    await expect(
+      view.getByRole('button', { name: (name) => name.startsWith(m.library_labels_heading()) }),
+    ).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(opener).toHaveFocus());
+    await expect(context.canvasElement).not.toHaveTextContent('Quiet weekends');
   },
 };
 
@@ -753,10 +781,10 @@ export const UncertainAssignment: Story = {
   render: () => <SubjectLabelStory count={0} failOnce="assign" />,
   play: async (context) => {
     await pageReady(context);
-    const view = within(context.canvasElement);
+    const { menu: view } = await openPrivateLabels(context);
+    const title = context.canvasElement.querySelector('main h1')!.textContent!;
     const name = 'Rainy afternoons';
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_add() }));
-    const title = view.getByRole('heading', { level: 1 }).textContent!;
     await userEvent.type(await view.findByRole('textbox', { name: m.library_subject_label_name() }), name);
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_create({ name }) }));
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_review_apply() }));
@@ -771,9 +799,10 @@ export const UncertainAssignment: Story = {
     const link = await view.findByRole('link', { name });
     await waitFor(() => expect(link).toHaveFocus());
     await userEvent.click(link);
-    await view.findByRole('heading', { level: 1, name });
-    await expect(await view.findByRole('link', { name: title })).toBeVisible();
-    await expect(view.getByText(m.library_labels_member_page_count({ count: 1 }))).toBeVisible();
+    const shelf = within(context.canvasElement);
+    await shelf.findByRole('heading', { level: 1, name });
+    await expect(await shelf.findByRole('link', { name: title })).toBeVisible();
+    await expect(shelf.getByText(m.library_labels_member_page_count({ count: 1 }))).toBeVisible();
   },
 };
 
@@ -782,12 +811,29 @@ export const UncertainRelationshipRemoval: Story = {
   render: () => <SubjectLabelStory count={3} failOnce="unassign" />,
   play: async (context) => {
     await pageReady(context);
-    const view = within(context.canvasElement);
+    const { menu, panel: first, opener } = await openPrivateLabels(context);
     await userEvent.click(
-      await view.findByRole('button', { name: m.library_subject_label_remove({ name: 'Reading list' }) }),
+      await menu.findByRole('button', { name: m.library_subject_label_remove({ name: 'Reading list' }) }),
     );
-    const review = context.canvasElement.querySelector<HTMLElement>('[data-subject-label-review-card]')!;
-    await userEvent.click(within(review).getByRole('button', { name: m.library_subject_label_review_remove() }));
+    const review = first.querySelector<HTMLElement>('[data-subject-label-review-card]')!;
+    const release = holdLabelRemovalReply();
+    const { menu: view, panel } = await (async () => {
+      try {
+        await userEvent.click(within(review).getByRole('button', { name: m.library_subject_label_review_remove() }));
+        await menu.findByText(m.library_collection_save_pending());
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(opener).toHaveFocus());
+        await waitFor(() => expect(first).not.toBeInTheDocument());
+        const reopened = await openPrivateLabels(context);
+        await expect(reopened.menu.getByText(m.library_collection_save_pending())).toBeVisible();
+        await expect(
+          reopened.menu.queryByRole('button', { name: m.library_subject_label_retry_original() }),
+        ).toBeNull();
+        return reopened;
+      } finally {
+        release();
+      }
+    })();
     await expect(await view.findByText(m.library_subject_label_steps_retry())).toBeVisible();
     await expect(view.getByRole('link', { name: 'Reading list' })).toBeVisible();
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_retry_original() }));
@@ -796,6 +842,41 @@ export const UncertainRelationshipRemoval: Story = {
     await expect(view.queryByRole('link', { name: 'Reading list' })).toBeNull();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(view.getByRole('link', { name: 'Reading list' })).toHaveFocus());
-    await expect(context.canvasElement.querySelectorAll('[data-subject-label-chip]')).toHaveLength(3);
+    await expect(panel.querySelectorAll('[data-subject-label-chip]')).toHaveLength(3);
+  },
+};
+
+export const AssignedLabelsOnly: Story = {
+  name: 'Existing assignments without a status, catalogue or write access',
+  render: () => <SubjectLabelStory count={3} assignmentsOnly />,
+  play: async (context) => {
+    await pageReady(context);
+    const { menu, controls } = await openPrivateLabels(context);
+    await expect(menu.getByRole('link', { name: 'Reading list' })).toBeVisible();
+    await expect(controls.querySelector('form,button')).toBeNull();
+    await expect(menu.queryByRole('link', { name: m.library_labels_manage() })).toBeNull();
+    await expect(menu.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+  },
+};
+
+export const WishList: Story = {
+  name: 'Set up a private wish list, then choose whether to add this book',
+  render: () => <SubjectLabelStory count={3} />,
+  play: async (context) => {
+    await pageReady(context);
+    const { menu, controls } = await openPrivateLabels(context);
+    await userEvent.click(await menu.findByRole('button', { name: m.library_wishlist() }));
+    const input = await menu.findByRole('textbox', { name: m.library_label_name() });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Next birthday');
+    await userEvent.click(menu.getByRole('button', { name: m.library_wishlist_create() }));
+    const add = await menu.findByRole('button', { name: m.library_wishlist_add() });
+    await expect(controls.querySelectorAll('[data-subject-label-chip]')).toHaveLength(3);
+    await userEvent.click(add);
+    const link = await menu.findByRole('link', { name: 'Next birthday' });
+    await expect(controls.querySelectorAll('[data-subject-label-chip]')).toHaveLength(4);
+    await userEvent.click(await menu.findByRole('button', { name: m.library_wishlist_remove() }));
+    await userEvent.click(await menu.findByRole('button', { name: m.library_subject_label_review_keep() }));
+    await expect(link).toBeVisible();
   },
 };

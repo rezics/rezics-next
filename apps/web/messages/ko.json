@@ -8515,6 +8515,7 @@
   "library_labels_filter": "라벨 필터링",
   "library_labels_heading": "라벨",
   "library_labels_invalid_cursor": "이 저장된 페이지 위치는 사용할 수 없습니다. 첫 페이지부터 시작하세요.",
+  "library_labels_manage": "라벨 관리",
   "library_labels_member_page_count": "이 페이지의 작품 {count}개",
   "library_labels_member_scope": "라벨 연결은 라이브러리 상태 및 진행 상황과 별개입니다.",
   "library_labels_name_guidance": "이름 규칙",

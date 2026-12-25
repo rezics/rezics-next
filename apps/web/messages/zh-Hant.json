@@ -8515,6 +8515,7 @@
   "library_labels_filter": "篩選標籤",
   "library_labels_heading": "標籤",
   "library_labels_invalid_cursor": "無法使用此已儲存的頁面位置。請從第一頁開始查看。",
+  "library_labels_manage": "管理標籤",
   "library_labels_member_page_count": "本頁有 {count} 個主題",
   "library_labels_member_scope": "標籤成員關係與書庫狀態及進度各自獨立。",
   "library_labels_name_guidance": "名稱規則",

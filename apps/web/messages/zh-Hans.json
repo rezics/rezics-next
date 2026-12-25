@@ -8515,6 +8515,7 @@
   "library_labels_filter": "筛选标签",
   "library_labels_heading": "标签",
   "library_labels_invalid_cursor": "无法使用此已保存的页面位置。请从第一页开始查看。",
+  "library_labels_manage": "管理标签",
   "library_labels_member_page_count": "本页有 {count} 个主题",
   "library_labels_member_scope": "标签成员关系与书库状态及进度各自独立。",
   "library_labels_name_guidance": "名称规则",

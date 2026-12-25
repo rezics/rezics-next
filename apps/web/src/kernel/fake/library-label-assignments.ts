@@ -1,6 +1,7 @@
 import { pickText } from '@rezics/composition';
 import { unprofiledSubjectRead } from './library-unprofiled-subject';
 import prince from '../recorded/subject.json';
+import princePage from '../recorded/subject-page.json';
 import { activeLabelStoryLabels, isLabelCatalogueStory } from './library-labels';
 import { labelReadStoryFailure } from './library-labels';
 import { normalizeLibraryLabelName } from '../../library/subject-label-name';
@@ -22,6 +23,16 @@ let nextShelfStoryMode: ShelfStoryMode = 'default';
 type Failure = 'assign' | 'unassign';
 let nextFailure: Failure | undefined;
 let failure: Failure | undefined;
+let removalReply: Promise<void> | undefined;
+
+/** Let the reader leave and reopen the private step before the simulated reply arrives. */
+export function holdLabelRemovalReply() {
+  const pending = Promise.withResolvers<void>();
+  removalReply = pending.promise;
+  return () => pending.resolve();
+}
+
+let wishId: string | undefined;
 const createdLabels = new Map<string, { id: string; name: string; revision: number }>();
 type Assignment = { id: string; labelId: string; subjectId: string; revision: number };
 const addedAssignments = new Map<string, Assignment>();
@@ -30,7 +41,9 @@ const removedAssignments = new Set<string>();
 export function resetLabelAssignmentStory(): void {
   shelfStoryMode = nextShelfStoryMode;
   nextShelfStoryMode = 'default';
+  removalReply = undefined;
   failure = nextFailure;
+  wishId = undefined;
   nextFailure = undefined;
   removedAssignments.clear();
   addedAssignments.clear();
@@ -93,6 +106,12 @@ function subjectAssignments(targetSubjectId: string) {
 
 const readingTitles = ['The Left Hand of Darkness', 'A Wizard of Earthsea', '', 'Piranesi', 'The Dispossessed'];
 
+export function labelStoryBookSummary(request: Request) {
+  const locale = request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
+  const title = pickText(prince.subject.labels, locale);
+  return { ...prince.summary, label: { language: title.lang ?? 'en', value: title.text } };
+}
+
 function labelShelf(labelIdValue: string, request: Request): KernelRecording | undefined {
   const label = labels().find((item) => item.id === labelIdValue);
   const empty = labelIds[31] === labelIdValue;
@@ -100,12 +119,7 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
   const mode = shelfStoryMode;
   // A visit that starts on a Subject has one real work. Its shelf reads the same assignments as the picker.
   if (label && (mode === 'subject' || mode === 'unprofiled')) {
-    const locale = request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
-    const title = pickText(prince.subject.labels, locale);
-    const subject =
-      mode === 'unprofiled'
-        ? unprofiledSubjectRead(request).summary!
-        : { ...prince.summary, label: { language: title.lang ?? 'en', value: title.text } };
+    const subject = mode === 'unprofiled' ? unprofiledSubjectRead(request).summary! : labelStoryBookSummary(request);
     const assignments = subjectAssignments(subject.id)
       .filter((row) => row.labelId === label.id)
       .map((row) => ({
@@ -219,6 +233,8 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
     if (failure) return failure;
   }
   if (request.method === 'GET' && url.pathname === '/v1/libraryLabels') {
+    if (url.searchParams.get('purpose') === 'wishlist')
+      return { status: 200, labels: labels().filter(({ id }) => id === wishId), next: null };
     const query = url.searchParams.get('q') ?? '';
     const prefix = normalizeLibraryLabelName(query);
     if (prefix !== query) {
@@ -240,6 +256,10 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
       name: String(input.name ?? ''),
       revision: 1,
     };
+    if (input.purpose === 'wishlist') {
+      if (wishId || labels().some((row) => row.name === label.name)) return { status: 409, code: 'conflict' };
+      wishId = label.id;
+    }
     createdLabels.set(label.id, label);
     return {
       status: 201,
@@ -269,6 +289,7 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
     if (action[2] === 'unassign') {
       if (failure === 'unassign') {
         failure = undefined;
+        await removalReply;
         return { status: 503, code: 'unavailable' };
       }
       removedAssignments.add(assignmentId);
@@ -300,6 +321,17 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
     return { status: 200, assignment: { id: assignment.id, revision: assignment.revision } };
   }
   return undefined;
+}
+
+/** A visit from the private picker and its member shelf share the same recorded work and artwork. */
+export function isLabelStoryBook(id: string) {
+  return shelfStoryMode === 'subject' && id === prince.subject.id;
+}
+
+export function labelStoryBookRead(id: string) {
+  if (!isLabelStoryBook(id)) return;
+  const { body } = princePage.reads.r0;
+  return { ...body, summary: { ...body.summary, cover: prince.summary.cover } };
 }
 
 export const routes: FakeRoute[] = [

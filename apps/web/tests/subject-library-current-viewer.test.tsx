@@ -238,7 +238,7 @@ async function submit(selector: string) {
 }
 async function openLabels() {
   await act(async () => {
-    const details = host.querySelector<HTMLDetailsElement>('[data-subject-label-picker-details]')!;
+    const details = document.querySelector<HTMLDetailsElement>('[data-subject-label-picker-details]')!;
     details.open = true;
     details.dispatchEvent(new window.Event('toggle'));
   });
@@ -260,6 +260,16 @@ async function openCollections() {
   await act(async () => {
     host.querySelector<HTMLButtonElement>('[data-add-to-collection]')!.click();
   });
+}
+async function privateStep() {
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-subject-private-tools]')!.click());
+}
+async function expectPrivateLabel() {
+  expect(host.textContent).not.toContain('A private label');
+  if (!host.querySelector('[data-subject-label-access][aria-expanded="true"]')) await openCollections();
+  await privateStep();
+  expect(document.querySelector('[data-subject-labels]')?.textContent).toContain('A private label');
+  await privateStep();
 }
 function noPrivate(owner: string, publicAdmitted = true) {
   expect(window.document.body.textContent).not.toContain(`${owner} private`);
@@ -478,11 +488,12 @@ test('Actual same-read provenance, including empty results, is required by the m
 test('Quick status, prefix, collection and label results from A cannot replace B or create Undo', async () => {
   props = { ...props, presentation: 'book' };
   await paint(editable());
-  await chooseSelect(selectTrigger(host), 'Finished reading');
+  await openCollections();
+  await chooseSelect(selectTrigger(document), 'Finished reading');
+  await privateStep();
   await openLabels();
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());
-  await openCollections();
   expect(entries[0]!.data).toEqual({
     subjectId: subject.id,
     intent: 'entry',
@@ -505,7 +516,8 @@ test('Quick status, prefix, collection and label results from A cannot replace B
   await observe('B');
   noPrivate('A');
   await paint(editable('B'));
-  await chooseSelect(selectTrigger(host), 'Finished reading');
+  await openCollections();
+  await chooseSelect(selectTrigger(document), 'Finished reading');
   expect(entries).toHaveLength(2);
   expect(entries[1]!.csrf).toBe('csrf-B');
   expect(entries[1]!.data).toMatchObject({ expectedReader: 'B', expectedCredential: 'csrf-B' });
@@ -515,7 +527,7 @@ test('Quick status, prefix, collection and label results from A cannot replace B
       entry: { subjectId: subject.id, state: 'completed', revision: 8, incarnationId: id(10) },
     });
   });
-  expect(selectTrigger(host).textContent).toContain('Finished reading');
+  expect(selectTrigger(document).textContent).toContain('Finished reading');
   const invalidation = spyOn(client, 'invalidateQueries');
   const routerInvalidation = spyOn(router, 'invalidate');
   await act(async () => {
@@ -533,22 +545,26 @@ test('Quick status, prefix, collection and label results from A cannot replace B
     await tick();
   });
   expect(window.document.body.textContent).not.toContain('A private');
-  expect(host.textContent).toContain('B private label');
-  expect(selectTrigger(host).textContent).toContain('Finished reading');
+  expect(host.textContent).not.toContain('B private label');
+  await privateStep();
+  expect(document.body.textContent).toContain('B private label');
+  await privateStep();
+  expect(selectTrigger(document).textContent).toContain('Finished reading');
   expect(invalidation).not.toHaveBeenCalled();
   expect(routerInvalidation).not.toHaveBeenCalled();
   expect(undos).toHaveLength(0);
   expect(restores).toHaveLength(0);
   expect(host.textContent).not.toContain(m.library_conflict());
   expect(host.textContent).not.toContain('A choice');
-  await openCollections();
   expect(
     window.document.querySelector(`a[href="/en/collections/${id(50)}#find-subject-${subject.id}"]`),
   ).not.toBeNull();
   expect(window.document.querySelector('a[href="/en/@public-curator"]')?.textContent).toContain('Public curator');
   await observe('A', editable());
-  expect(host.querySelector('[data-subject-label-retry]')).toBeNull();
-  expect(host.querySelector('[data-subject-label-pending-origin]')?.textContent).toBe(
+  await openCollections();
+  await privateStep();
+  expect(document.querySelector('[data-subject-label-retry]')).toBeNull();
+  expect(document.querySelector('[data-subject-label-pending-origin]')?.textContent).toBe(
     m.library_subject_label_pending_origin(),
   );
   expect(labels).toHaveLength(1);
@@ -773,20 +789,20 @@ test('The mounted leaf partitions admission and return-address ABA reads and req
     reads[0]!.resolve(baseline());
     await tick();
   });
-  expect(host.textContent).toContain('A private label');
+  await expectPrivateLabel();
   await act(async () => {
     admit(admitted.filter((gate) => gate !== 'personal_library'));
     admit(admitted);
     await tick();
   });
-  expect(host.querySelector('[data-library-entry]')).toBeNull();
-  expect(host.textContent).toContain('A private label');
+  expect(host.textContent).not.toContain('A private state');
+  await expectPrivateLabel();
   expect(reads).toHaveLength(2);
   await act(async () => {
     reads[1]!.resolve(baseline());
     await tick();
   });
-  expect(host.querySelector('[data-library-entry]')).not.toBeNull();
+  expect(host.textContent).toContain('A private state');
   const address = `${canonical}/credits?node=cast&cursor=next`;
   await act(async () => {
     await router.navigate({ href: address });
@@ -798,12 +814,12 @@ test('The mounted leaf partitions admission and return-address ABA reads and req
     await tick();
   });
   expect(reads).toHaveLength(4);
-  expect(host.querySelector('[data-library-entry]')).toBeNull();
+  expect(host.textContent).not.toContain('A private state');
   await act(async () => {
     reads[3]!.resolve(baseline());
     await tick();
   });
-  expect(host.textContent).toContain('A private label');
+  await expectPrivateLabel();
   await act(async () => {
     reads[2]!.resolve({
       ...baseline(),
@@ -812,8 +828,8 @@ test('The mounted leaf partitions admission and return-address ABA reads and req
     });
     await tick();
   });
-  expect(host.textContent).not.toContain('Retired address');
-  expect(host.textContent).toContain('A private label');
+  expect(document.body.textContent).not.toContain('Retired address');
+  await expectPrivateLabel();
 });
 
 test('Subject label input explains native failures locally and preserves valid raw drafts through Create', async () => {
@@ -978,11 +994,14 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   };
   await act(async () => reads.at(-1)!.resolve(data));
   expect(host.textContent).toContain('A private state');
-  expect(host.textContent).toContain('A private label');
+  expect(host.textContent).not.toContain('A private label');
   expect(host.textContent).toContain(m.library_conflict());
-  expect(selectTrigger(host).disabled).toBe(true);
-  await submit('[data-subject-label-remove]');
   await openCollections();
+  expect(selectTrigger(document).disabled).toBe(true);
+  await privateStep();
+  expect(document.body.textContent).toContain('A private label');
+  await submit('[data-subject-label-remove]');
+  await privateStep();
   expect(window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.disabled).toBe(
     true,
   );
@@ -1001,7 +1020,8 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   );
   expect(entries).toHaveLength(0);
   expect(labels).toHaveLength(0);
-  await chooseSelect(selectTrigger(host), 'Finished reading');
+  if (!host.querySelector('[data-subject-label-access][aria-expanded="true"]')) await openCollections();
+  await chooseSelect(selectTrigger(document), 'Finished reading');
   expect(entries[0]!.csrf).toBe('arrived');
   expect(entries[0]!.data).toMatchObject({ expectedReader: 'A', expectedCredential: 'arrived' });
   await act(async () => entries[0]!.reject(new Error('write unknown')));

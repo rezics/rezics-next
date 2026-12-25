@@ -8515,6 +8515,7 @@
   "library_labels_filter": "Schlagwörter filtern",
   "library_labels_heading": "Schlagwörter",
   "library_labels_invalid_cursor": "Diese gespeicherte Seitenposition kann nicht verwendet werden. Beginne auf der ersten Seite.",
+  "library_labels_manage": "Schlagwörter verwalten",
   "library_labels_member_page_count": "Werke auf dieser Seite · {count}",
   "library_labels_member_scope": "Labelzugehörigkeit ist unabhängig von Bibliotheksstatus und Fortschritt.",
   "library_labels_name_guidance": "Namensregeln",
