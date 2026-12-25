@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { SidebarItemActions } from '../../shell/sidebar-controls';
-import { SubjectCover } from '../subject-row';
+import { Info } from 'lucide-react';
+import { followingVisual } from './visual';
 import type { FollowingRow } from './presentation';
 import { followingDestinationClick, type FollowingReturnFrontier } from './return-context';
 
@@ -29,7 +29,7 @@ export function FollowingReadingRow({
   inspect: (trigger: HTMLButtonElement) => void;
   controls: ReactNode;
 }) {
-  const { follow, title, actionTitle, targetKind, kind, destination } = row;
+  const { follow, title, actionTitle, kind, destination } = row;
   const collectionWithdrawn = destination?.kind === 'collection' && !canReadCollection;
   const href = suspended || collectionWithdrawn ? undefined : destination?.href;
   const admission = suspended
@@ -56,14 +56,16 @@ export function FollowingReadingRow({
         if (event.target instanceof Element && event.target.closest('a'))
           followingDestinationClick(event, current, frontier);
       }}
-      visual={follow.target?.cover ? <SubjectCover subject={follow.target} ratio="2:3" /> : undefined}
+      visual={followingVisual(follow.target)}
+      railPlacement="beside"
       metadata={
         <>
-          <span className="font-medium text-foreground/80">{targetKind}</span>
-          {row.handle && <bdi className="wrap-anywhere">{row.handle}</bdi>}
+          {row.handle ? <bdi className="wrap-anywhere">{row.handle}</bdi> : <span>{kind}</span>}
           {row.reference && <bdi className="font-mono wrap-anywhere">{row.reference}</bdi>}
-          {kind !== targetKind ? <span>{kind}</span> : null}
-          {follow.target && !suspended && (follow.reason === 'library' || follow.reason === 'membership') ? (
+          {follow.target &&
+          !follow.target.accountKind &&
+          !suspended &&
+          (follow.reason === 'library' || follow.reason === 'membership') ? (
             <span>{row.reason}</span>
           ) : null}
         </>
@@ -76,18 +78,12 @@ export function FollowingReadingRow({
         ) : undefined
       }
       actions={
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {controls}
-          {href &&
-          !disabled &&
-          follow.target &&
-          follow.target.id === follow.targetId &&
-          follow.targetType !== 'realm_category' ? (
-            <SidebarItemActions kind={follow.target.accountKind ?? follow.targetType} id={follow.targetId} />
-          ) : null}
+        <div className="flex min-w-0 flex-wrap items-center justify-end">
           <Button
             data-following-inspect=""
-            className="ui-control max-w-full whitespace-normal"
+            size="icon-sm"
+            title={m.following_reading_inspect()}
+            className="ui-touch-target text-muted-foreground"
             variant={selected ? 'secondary' : 'ghost'}
             disabled={disabled}
             aria-disabled={suspended || undefined}
@@ -96,8 +92,10 @@ export function FollowingReadingRow({
             aria-label={m.following_reading_inspect_target({ title: actionTitle })}
             onClick={(event) => inspect(event.currentTarget)}
           >
-            {m.following_reading_inspect()}
+            <Info aria-hidden />
+            <span className="sr-only">{m.following_reading_inspect()}</span>
           </Button>
+          {controls}
         </div>
       }
     />

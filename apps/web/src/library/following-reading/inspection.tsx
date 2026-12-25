@@ -1,8 +1,10 @@
+import { X } from 'lucide-react';
+import { SidebarItemActions } from '../../shell/sidebar-controls';
 import { ResourceDetails } from '../../resource-details';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { SubjectCover } from '../subject-row';
+import { followingVisual } from './visual';
 import type { FollowingSelection } from './current-selection';
 import {
   currentRealmDestination,
@@ -147,15 +149,9 @@ export function FollowingInspection({
       }}
     >
       <header className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-muted-foreground">{m.following_reading_inspection()}</p>
-          <Button className="ui-control" variant="ghost" onClick={close}>
-            {m.following_reading_close()}
-          </Button>
-        </div>
         <div className="flex min-w-0 items-start gap-4">
-          {follow.target?.cover ? <SubjectCover subject={follow.target} ratio="2:3" size="md" /> : null}
-          <div className="min-w-0 space-y-2">
+          {followingVisual(follow.target, true)}
+          <div className="min-w-0 flex-1 space-y-2">
             <h2
               ref={heading}
               tabIndex={-1}
@@ -166,7 +162,7 @@ export function FollowingInspection({
             >
               {title.text}
               {selection.row.handle && (
-                <bdi className="ms-2 text-sm font-normal text-muted-foreground">{selection.row.handle}</bdi>
+                <bdi className="mt-1 block text-sm font-normal text-muted-foreground">{selection.row.handle}</bdi>
               )}
               {selection.row.reference && (
                 <bdi className="ms-2 font-mono text-sm text-muted-foreground">{selection.row.reference}</bdi>
@@ -174,10 +170,54 @@ export function FollowingInspection({
             </h2>
             <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
               <span id="following-inspection-kind" className="font-medium">
-                {targetKind}
+                {kind}
               </span>
-              {kind !== targetKind ? <span>{kind}</span> : null}
+              <span>{reason}</span>
             </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-end">
+            <ResourceDetails label={m.following_reading_details()} locale={locale} className="text-sm">
+              <div className="min-w-0 space-y-5 pt-3">
+                <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
+                  <p>{targetKind}</p>
+                  <p>{m.following_reading_remove_meaning()}</p>
+                </div>
+                <dl className="min-w-0 space-y-4">
+                  <FollowingReference
+                    label={
+                      follow.targetType === 'realm'
+                        ? m.following_reading_realm_id()
+                        : follow.targetType === 'collection'
+                          ? m.following_reading_collection_id()
+                          : follow.targetType === 'zone'
+                            ? m.following_reading_zone_id()
+                            : follow.targetType === 'realm_category'
+                              ? m.library_follow_count_context_id_label()
+                              : m.following_reading_subject_id()
+                    }
+                    value={follow.targetId}
+                    current={selection.current}
+                  />
+                  {ready?.address ? (
+                    <FollowingReference
+                      label={m.following_reading_realm_address()}
+                      value={ready.address}
+                      current={realm.current}
+                    />
+                  ) : null}
+                </dl>
+              </div>
+            </ResourceDetails>
+            <Button
+              size="icon-sm"
+              className="ui-touch-target"
+              variant="ghost"
+              aria-label={m.following_reading_close()}
+              title={m.following_reading_close()}
+              onClick={close}
+            >
+              <X aria-hidden />
+            </Button>
           </div>
         </div>
       </header>
@@ -218,24 +258,29 @@ export function FollowingInspection({
       ) : null}
       <div className="space-y-3">
         {destination ? (
-          <a
-            className={buttonVariants({
-              variant: 'default',
-              className: 'ui-control',
-            })}
-            href={destination.href}
-            onClick={(event) => {
-              followingDestinationClick(
-                event,
-                () => selection.current() && (!isRealm || realm.current()),
-                returnFrontier,
-              );
-            }}
-          >
-            {destination.kind === 'realm'
-              ? m.following_reading_open_realm()
-              : m.following_reading_open({ title: ready?.title ?? selection.row.actionTitle })}
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              className={buttonVariants({
+                variant: 'default',
+                className: 'ui-control h-auto max-w-full whitespace-normal wrap-anywhere',
+              })}
+              href={destination.href}
+              onClick={(event) => {
+                followingDestinationClick(
+                  event,
+                  () => selection.current() && (!isRealm || realm.current()),
+                  returnFrontier,
+                );
+              }}
+            >
+              {destination.kind === 'realm'
+                ? m.following_reading_open_realm()
+                : m.following_reading_open({ title: ready?.title ?? selection.row.actionTitle })}
+            </a>
+            {follow.target && follow.target.id === follow.targetId && follow.targetType !== 'realm_category' && (
+              <SidebarItemActions kind={follow.target.accountKind ?? follow.targetType} id={follow.targetId} />
+            )}
+          </div>
         ) : follow.target && (!isRealm || ready) && !collectionWithdrawn ? (
           <p role="status" className="text-sm leading-relaxed">
             {m.following_reading_no_destination()}
@@ -281,41 +326,6 @@ export function FollowingInspection({
           </a>
         ) : null}
       </div>
-      <ResourceDetails label={m.following_reading_details()} locale={locale} className="text-sm">
-        <div className="min-w-0 space-y-5 pt-3">
-          <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
-            <p>{reason}</p>
-            <p>{m.following_reading_remove_meaning()}</p>
-          </div>
-          <dl className="min-w-0 space-y-4">
-            <FollowingReference
-              label={
-                follow.targetType === 'realm'
-                  ? m.following_reading_realm_id()
-                  : follow.targetType === 'collection'
-                    ? m.following_reading_collection_id()
-                    : follow.targetType === 'zone'
-                      ? m.following_reading_zone_id()
-                      : follow.targetType === 'realm_category'
-                        ? m.library_follow_count_context_id_label()
-                        : m.following_reading_subject_id()
-              }
-              value={follow.targetId}
-              current={selection.current}
-            />
-            {ready?.address ? (
-              <FollowingReference
-                label={m.following_reading_realm_address()}
-                value={ready.address}
-                current={realm.current}
-              />
-            ) : null}
-          </dl>
-        </div>
-      </ResourceDetails>
-      <Button className="ui-control" variant="outline" onClick={close}>
-        {m.following_reading_return_controls()}
-      </Button>
     </section>
   );
 }
