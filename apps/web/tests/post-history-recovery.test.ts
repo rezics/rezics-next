@@ -398,7 +398,7 @@ test('continuation handoff follows only its still-owned keyboard intent', async 
 
     await more.press('Enter');
     await pending(page);
-    await page.getByRole('heading', { name: m.thread_history_heading() }).click();
+    await page.getByRole('region', { name: m.thread_history_heading() }).click({ position: { x: 1, y: 1 } });
     await finish(page, { revisions: [], next: 'focused' });
     expect(await more.evaluate((button) => button === document.activeElement)).toBe(true);
     expect(await page.locator('[data-history-focus-boundary]').count()).toBe(0);

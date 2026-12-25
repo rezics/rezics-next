@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Copy } from 'lucide-react';
 import { ContentActionTrigger } from '@rezics/ui/content-actions';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -188,7 +189,20 @@ function CopyLink({ href, copyOnly = false, extraEntries = [], triggerRef }: Cop
   const title = revisionMenu ? m.post_references_revision_link() : m.thread_content_more_actions();
   return (
     <>
-      {revisionMenu ? <span id={linkLabelId}>{title}</span> : null}
+      {revisionMenu ? (
+        <Button
+          id={linkLabelId}
+          type="button"
+          className="ui-control text-start"
+          variant="outline"
+          disabled={result?.kind === 'pending'}
+          onClick={() => void copyLink()}
+        >
+          <Copy aria-hidden="true" className="size-4" />
+          {m.post_references_copy()}
+          <span className="sr-only">{title}</span>
+        </Button>
+      ) : null}
       <Menu
         title={title}
         closeOnNavigation
