@@ -18,6 +18,7 @@ const fixtures = {
   published: prepareManuscript('published'),
   release: prepareManuscript('release'),
   correction: prepareManuscript('correction'),
+  replaced: prepareManuscript('replaced'),
   endings: prepareManuscript('endings'),
   changed: prepareManuscript('changed-outline'),
 };
@@ -285,6 +286,27 @@ export const ChapterCorrection: Story = {
     for (const [name, value] of Object.entries(correctionAddress))
       await expect(address.searchParams.get(name)).toBe(value);
     await expect(await published.findByRole('link', { name: /The other bank/ })).toBeVisible();
+  },
+};
+
+export const WithdrawalReplaced: Story = {
+  name: 'Another device publishes during withdrawal recovery',
+  render: () => <ManuscriptPage scenario="replaced" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await click(canvas, m.studio_withdraw_review());
+    await userEvent.click(await canvas.findByRole('checkbox', { name: m.studio_withdraw_confirm() }));
+    await click(canvas, m.studio_withdraw_action());
+    await click(canvas, m.studio_workspace_retry());
+    const notice = await canvas.findByText(bookReleaseCopy[getLocale()].replaced);
+    await waitFor(() => expect(notice).toHaveFocus());
+    const result = within(notice.parentElement!);
+    const link = result.getByRole('link', { name: copy().openBook });
+    const destination = new URL(link.getAttribute('href')!, canvasElement.ownerDocument.baseURI);
+    for (const [name, value] of new URL(bookPath, destination).searchParams)
+      await expect(destination.searchParams.get(name)).toBe(value);
+    await expect(canvas.queryByText(m.studio_withdraw_done())).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.studio_workspace_retry() })).toBeNull();
   },
 };
 

@@ -151,6 +151,9 @@ async function fixture(visibility: 'draft' | 'published' = 'published', initial:
     currentUnavailable: (value: boolean) => {
       currentUnavailable = value;
     },
+    advance: () => {
+      live = { ...release, revision: { ...release.revision, revisionId: id(42) } };
+    },
     nullPointer: (value: boolean) => {
       nullPointer = value;
     },
@@ -289,6 +292,32 @@ test('missing owner pointer, failed current read and lost receipt remain uncerta
       expect(f.controller.snapshot().published?.revision).toBe(withdrawalId);
     } finally {
       clock.mockRestore();
+      f.disconnect();
+    }
+  }
+});
+
+test('a different current release settles a recovered receipt without claiming a current release or withdrawal', async () => {
+  for (const withdrawing of [true, false]) {
+    const f = await fixture();
+    try {
+      if (withdrawing) await f.controller.reviewWithdrawal();
+      else {
+        f.controller.toggleOccurrence(occurrenceId, true);
+        await f.controller.reviewPublication();
+      }
+      f.loseReceipt(true);
+      expect(await f.controller.publish()).toBe(false);
+      f.advance();
+      f.loseReceipt(false);
+      expect(await f.controller.retry()).toBe(false);
+      expect(f.controller.snapshot().issue?.replacedPublicationId).toBe(withdrawing ? withdrawalId : id(5));
+      expect(f.controller.snapshot().currentBookPublication).toBeNull();
+      expect(f.controller.snapshot().published).toBeNull();
+      expect(f.controller.hasUnresolvedCommand()).toBe(false);
+      expect(f.commands).toHaveLength(2);
+      expect(f.commands[0]).toEqual(f.commands[1]);
+    } finally {
       f.disconnect();
     }
   }

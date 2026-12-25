@@ -84,6 +84,8 @@ export type StudioFeedback =
   | 'withdrawn';
 export type StudioFailure = Readonly<{
   kind: 'denied' | 'unavailable' | 'stale' | 'block-stale' | 'withdrawn' | 'invalid' | 'uncertain';
+  /** A known Book receipt that no longer matches the owner's current release. */
+  replacedPublicationId?: string;
   /** Safe, user-facing native explanation; never an exception or transport response. */
   message: string;
 }>;

@@ -1213,7 +1213,10 @@ export class StudioController {
         if (!result.ok) {
           if (result.error.kind !== 'uncertain' && result.error.kind !== 'unavailable') {
             this.publishAttempt = null;
-            this.patch({ review: null });
+            this.patch({
+              review: null,
+              ...(result.error.replacedPublicationId ? { currentBookPublication: null } : {}),
+            });
           }
           return result;
         }

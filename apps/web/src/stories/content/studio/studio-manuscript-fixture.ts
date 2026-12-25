@@ -66,6 +66,7 @@ type Scenario =
   | 'saved'
   | 'endings'
   | 'release'
+  | 'replaced'
   | 'correction'
   | 'published'
   | 'changed-outline';
@@ -73,7 +74,7 @@ type Scenario =
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
-  const correction = scenario === 'correction';
+  const correction = scenario === 'correction' || scenario === 'replaced';
   let headRevisionId = id(72);
   let concurrentEdit = scenario === 'conflict';
   let interruptedPreview = scenario === 'conflict';
@@ -309,6 +310,8 @@ async function manuscriptResponses(scenario: Scenario) {
       const result = release(body.occurrenceIds);
       if (correction && key && !lostReceipt && publicationId) {
         lostReceipt = { key, revisionId: publicationId };
+        // Another device releases its selection before the first device recovers the receipt.
+        if (scenario === 'replaced') release([id(74)]);
         return Response.json({}, { status: 503 });
       }
       return result;
