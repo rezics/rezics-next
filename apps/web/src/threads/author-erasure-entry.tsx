@@ -2,8 +2,18 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { QueryClientContext } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useId } from 'react';
+import {
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useId,
+  type Ref,
+  type RefObject,
+} from 'react';
 import { m } from '../paraglide/messages.js';
 import { authorErasureAdmissionReads, type AuthorErasureAdmission } from './author-erasure-admission';
 import { authorErasureRequest, type ErasureEnqueue, type ErasureIntent } from './author-erasure';
@@ -55,8 +65,11 @@ async function readNative(threadId: string, isCurrent: () => boolean = () => tru
   return readThreadAuthorErasureAdmission({ data: { threadId } });
 }
 
+export type OpenAuthorErasure = (trigger: RefObject<HTMLButtonElement | null>) => void;
+
 /** Session revisions retire responses; the thread and actor retain the confirmed command intent. */
 export function AuthorErasureEntry(props: {
+  openRef: Ref<OpenAuthorErasure>;
   threadId: string;
   viewerId?: string | null;
   admission?: AuthorErasureAdmission;
@@ -75,6 +88,7 @@ export function AuthorErasureEntry(props: {
 }
 
 function AuthorErasureEntryVisit({
+  openRef,
   threadId,
   viewerId,
   admission: suppliedAdmission,
@@ -84,6 +98,7 @@ function AuthorErasureEntryVisit({
   source,
   revision,
 }: {
+  openRef: Ref<OpenAuthorErasure>;
   threadId: string;
   viewerId: string | null;
   admission?: AuthorErasureAdmission;
@@ -94,8 +109,7 @@ function AuthorErasureEntryVisit({
   revision: number;
 }) {
   const heading = useId();
-  const review = useId();
-  const action = useId();
+  const opener = useRef<RefObject<HTMLButtonElement | null> | null>(null);
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [pendingState, setPending] = useState(false);
@@ -210,6 +224,13 @@ function AuthorErasureEntryVisit({
     if (next) void refresh(true);
   }
 
+  useImperativeHandle(openRef, () => (trigger) => {
+    if (!isCurrent()) return;
+    opener.current = trigger;
+    if (open) document.getElementById(heading)?.focus();
+    else toggle(true);
+  });
+
   const allowed = admission.kind === 'current' && admission.mayErase;
   const checking = sessionReady && reads.current.checking();
   const unavailable = admission.kind === 'unavailable';
@@ -266,120 +287,105 @@ function AuthorErasureEntryVisit({
     }
   }
 
+  if (!open) return null;
   return (
     <section aria-label={m.author_erasure_action()} className="min-w-0 text-sm">
-      <Button
-        variant="ghost"
-        size="sm"
-        id={action}
-        className="ui-control-sm text-left"
-        aria-expanded={open}
-        aria-controls={open ? review : undefined}
-        onClick={() => toggle(!open)}
-        disabled={pending}
+      <ContentItemFrame
+        as="div"
+        data-slot="content-item-frame"
+        className="mt-3 min-w-0 max-w-2xl space-y-3 border-s-2 border-destructive ps-4 [overflow-wrap:anywhere]"
+        aria-labelledby={heading}
       >
-        <Trash2 aria-hidden="true" />
-        {m.author_erasure_action()}
-      </Button>
-      {open ? (
-        <ContentItemFrame
-          as="div"
-          id={review}
-          data-slot="content-item-frame"
-          className="mt-3 min-w-0 max-w-2xl space-y-3 border-s-2 border-destructive ps-4 [overflow-wrap:anywhere]"
-          aria-labelledby={heading}
-        >
-          <ContentItemHeading id={heading} tabIndex={-1} level={2} className="scroll-mt-24 text-lg font-semibold">
-            {m.author_erasure_confirm_title()}
-          </ContentItemHeading>
-          {allowed || request.current ? (
-            <>
-              <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_scope()}</p>
-              <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_irreversible()}</p>
-            </>
-          ) : null}
-          {checking ? (
-            <p role="status" className="text-muted-foreground">
-              {m.author_erasure_checking()}
-            </p>
-          ) : !allowed ? (
-            <p role="status" className="max-w-prose break-words leading-relaxed text-muted-foreground">
-              {unavailable
-                ? m.author_erasure_admission_unavailable()
-                : admission.kind === 'current'
-                  ? m.author_erasure_forbidden()
-                  : erasureRefusal(admission.kind)}
-            </p>
-          ) : null}
-          {result && result.kind !== 'accepted' ? (
-            <p role="alert" className="max-w-prose break-words leading-relaxed">
-              {erasureRefusal(result.kind)}
-            </p>
-          ) : null}
-          {accepted ? (
-            <a
-              className={buttonVariants({
-                variant: 'outline',
-                className: 'ui-control text-left',
-              })}
-              href={`/${browser.locale}/operations/${encodeURIComponent(result.operationId)}`}
-            >
-              {m.author_erasure_view_progress()}
-            </a>
-          ) : (
-            <>
+        <ContentItemHeading id={heading} tabIndex={-1} level={2} className="scroll-mt-24 text-lg font-semibold">
+          {m.author_erasure_confirm_title()}
+        </ContentItemHeading>
+        {allowed || request.current ? (
+          <>
+            <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_scope()}</p>
+            <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_irreversible()}</p>
+          </>
+        ) : null}
+        {checking ? (
+          <p role="status" className="text-muted-foreground">
+            {m.author_erasure_checking()}
+          </p>
+        ) : !allowed ? (
+          <p role="status" className="max-w-prose break-words leading-relaxed text-muted-foreground">
+            {unavailable
+              ? m.author_erasure_admission_unavailable()
+              : admission.kind === 'current'
+                ? m.author_erasure_forbidden()
+                : erasureRefusal(admission.kind)}
+          </p>
+        ) : null}
+        {result && result.kind !== 'accepted' ? (
+          <p role="alert" className="max-w-prose break-words leading-relaxed">
+            {erasureRefusal(result.kind)}
+          </p>
+        ) : null}
+        {accepted ? (
+          <a
+            className={buttonVariants({
+              variant: 'outline',
+              className: 'ui-control text-left',
+            })}
+            href={`/${browser.locale}/operations/${encodeURIComponent(result.operationId)}`}
+          >
+            {m.author_erasure_view_progress()}
+          </a>
+        ) : (
+          <>
+            {showConfirmation ? (
+              <label className="relative z-10 flex min-w-0 items-start gap-3 break-words leading-relaxed">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={confirmed}
+                  disabled={!allowed || pending || !!request.current}
+                  onCheckedChange={(checked) => setConfirmed(checked === true)}
+                />
+                {m.author_erasure_confirmation()}
+              </label>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
               {showConfirmation ? (
-                <label className="relative z-10 flex min-w-0 items-start gap-3 break-words leading-relaxed">
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={confirmed}
-                    disabled={!allowed || pending || !!request.current}
-                    onCheckedChange={(checked) => setConfirmed(checked === true)}
-                  />
-                  {m.author_erasure_confirmation()}
-                </label>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                {showConfirmation ? (
-                  <Button
-                    variant="destructive"
-                    className="ui-control text-left"
-                    disabled={!canSubmit || !confirmed || pending}
-                    onClick={submit}
-                  >
-                    {pending
-                      ? m.author_erasure_submitting()
-                      : result?.kind === 'uncertain'
-                        ? m.author_erasure_retry()
-                        : m.author_erasure_confirm()}
-                  </Button>
-                ) : null}
                 <Button
-                  variant="outline"
+                  variant="destructive"
                   className="ui-control text-left"
-                  disabled={pending}
-                  onClick={() => {
-                    document.getElementById(action)?.focus();
-                    toggle(false);
-                  }}
+                  disabled={!canSubmit || !confirmed || pending}
+                  onClick={submit}
                 >
-                  {m.author_erasure_close()}
+                  {pending
+                    ? m.author_erasure_submitting()
+                    : result?.kind === 'uncertain'
+                      ? m.author_erasure_retry()
+                      : m.author_erasure_confirm()}
                 </Button>
-                {!seeded && !retrying && !stopped ? (
-                  <Button
-                    variant={allowed ? 'ghost' : 'outline'}
-                    className="ui-control text-left"
-                    disabled={pending || checking || !sessionReady}
-                    onClick={() => void refresh()}
-                  >
-                    {m.author_erasure_check_again()}
-                  </Button>
-                ) : null}
-              </div>
-            </>
-          )}
-        </ContentItemFrame>
-      ) : null}
+              ) : null}
+              <Button
+                variant="outline"
+                className="ui-control text-left"
+                disabled={pending}
+                onClick={() => {
+                  opener.current?.current?.focus();
+                  toggle(false);
+                }}
+              >
+                {m.author_erasure_close()}
+              </Button>
+              {!seeded && !retrying && !stopped ? (
+                <Button
+                  variant={allowed ? 'ghost' : 'outline'}
+                  className="ui-control text-left"
+                  disabled={pending || checking || !sessionReady}
+                  onClick={() => void refresh()}
+                >
+                  {m.author_erasure_check_again()}
+                </Button>
+              ) : null}
+            </div>
+          </>
+        )}
+      </ContentItemFrame>
     </section>
   );
 }

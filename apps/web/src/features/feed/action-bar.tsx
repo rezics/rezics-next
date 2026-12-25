@@ -50,6 +50,7 @@ export type FeedActionBarProps = {
         guestReply?: { returnTo: string; target: string } | undefined;
       }
     | { href: string; public?: boolean; id?: string }
+    | { href: string | undefined; public: true; activity: ReactNode; id?: never }
     | undefined;
   /** The source has withheld reply, including a guest sign-in invitation. */
   replyUnavailable?: boolean;
@@ -142,6 +143,7 @@ function ActionVisit({
   const options = { locale: locale as Locale };
   const engagement = layout === 'engagement';
   const publicReply = reply && 'href' in reply && reply.public;
+  const discussion = reply && 'activity' in reply;
   const comment = layout === 'detail' && !!reply && !publicReply;
   const actionStyle = comment
     ? 'ui-control-sm px-2 text-xs font-semibold text-muted-foreground hover:text-foreground [&_svg]:size-4'
@@ -186,7 +188,13 @@ function ActionVisit({
         : exactReplyCount;
   const replyName =
     (reply && 'onReply' in reply ? reply.label : undefined) ??
-    (exactReplyDetail === undefined ? visibleReplyName : `${visibleReplyName} (${exactReplyDetail})`);
+    (discussion && exactReplyCount !== undefined
+      ? exactReplyDetail && replyCountIsLowerBound
+        ? exactReplyDetail
+        : m.board_thread_replies({ count: exactReplyCount }, options)
+      : exactReplyDetail === undefined
+        ? visibleReplyName
+        : `${visibleReplyName} (${exactReplyDetail})`);
   const replyContent = (
     <>
       <MessageCircleIcon aria-hidden />
@@ -302,12 +310,45 @@ function ActionVisit({
         ]
       : []),
   ];
+  const replyLink =
+    reply && 'href' in reply && reply.href ? (
+      <a
+        href={reply.href}
+        id={reply.id}
+        aria-label={replyName}
+        data-slot={publicReply ? 'community-activity' : 'feed-reply-action'}
+        aria-description={discussion ? m.rw_discussion_first_reply({}, options) : undefined}
+        title={discussion ? m.rw_discussion_first_reply({}, options) : undefined}
+        className={linkPill}
+        onClick={guardDestination}
+        onAuxClick={guardDestination}
+        onContextMenu={guardDestination}
+      >
+        {replyContent}
+      </a>
+    ) : null;
   const actions = (
     <div
       className={layout === 'row' ? 'flex min-w-0 max-w-full flex-wrap items-center gap-3' : 'contents'}
       data-slot="feed-secondary-actions"
     >
-      {!signedIn && reply && 'onReply' in reply && reply.guestReply && !replyUnavailable ? (
+      {discussion ? (
+        <div role="status" aria-atomic="true" className="contents">
+          {replyLink ?? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className={actionStyle}
+              data-slot="community-activity"
+              aria-label={replyName}
+              disabled
+            >
+              {replyContent}
+            </Button>
+          )}
+          {reply.activity}
+        </div>
+      ) : !signedIn && reply && 'onReply' in reply && reply.guestReply && !replyUnavailable ? (
         <AccountActionDialog
           action={{ label: replyName, target: reply.guestReply.target }}
           returnTo={reply.guestReply.returnTo}
@@ -327,7 +368,7 @@ function ActionVisit({
         />
       ) : !signedIn && reply && !replyUnavailable && !publicReply ? (
         <a
-          href={reply && 'href' in reply ? websiteSignInHref(reply.href) : signIn}
+          href={reply && 'href' in reply && reply.href ? websiteSignInHref(reply.href) : signIn}
           aria-label={replyName}
           data-slot="feed-reply-action"
           className={linkPill}
@@ -345,26 +386,15 @@ function ActionVisit({
           className={actionStyle}
           aria-label={replyName}
           data-slot="feed-reply-action"
-          disabled={reply.disabled}
+          disabled={replyUnavailable || reply.disabled}
           onClick={() => {
             if (current()) reply.onReply();
           }}
         >
           {replyContent}
         </Button>
-      ) : reply && 'href' in reply ? (
-        <a
-          href={reply.href}
-          id={reply.id}
-          aria-label={replyName}
-          data-slot={publicReply ? 'community-activity' : 'feed-reply-action'}
-          className={linkPill}
-          onClick={guardDestination}
-          onAuxClick={guardDestination}
-          onContextMenu={guardDestination}
-        >
-          {replyContent}
-        </a>
+      ) : replyLink ? (
+        replyLink
       ) : subjectTarget || engagement || layout === 'detail' ? null : (
         <Button
           variant="ghost"

@@ -3,7 +3,8 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useMemo, useState } from 'react';
 import { checkDocument } from '@rezics/document';
 import { DocumentBody } from '../../../document-body';
-import { OpeningPostReply, ReplyContext, ReplyParentReader, type ReplyParents } from '../../../threads/reply-context';
+import { FeedActionBar } from '../../../features/feed/action-bar';
+import { ReplyContext, ReplyParentReader, type ReplyParents } from '../../../threads/reply-context';
 import { readReplyParent } from '../../../threads/reads';
 import { useSession } from '../../../session/query';
 import { mountedReplyEditor } from './reply-editor-interaction';
@@ -11,6 +12,7 @@ import { ThreadReplyComposer } from '../../../threads/reply-context-composer';
 import type { ReplyCommand } from '../../../threads/reply-context-intent';
 import type { CreatedPost, WriteFailure } from '../../../threads/actions';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import recording from '../../../kernel/recorded/thread-owned-posts.json';
 
 const parent = recording.posts[0]!;
@@ -29,7 +31,13 @@ function Journey() {
     <div className="mx-auto max-w-3xl space-y-6 text-foreground">
       <div id={`post-${parent.id}`} className="space-y-3">
         {checkDocument(parent.body) ? <DocumentBody document={parent.body} /> : null}
-        <OpeningPostReply disabled={pending} onReply={() => select(parent.id)} />
+        <FeedActionBar
+          layout="detail"
+          locale={getLocale()}
+          signedIn
+          title={m.threads_untitled()}
+          reply={{ label: m.thread_reply_to_post(), disabled: pending, onReply: () => select(parent.id) }}
+        />
       </div>
       {sent ? <ReplyContext parentId={sent.parentId} parents={parents} /> : null}
       <ThreadReplyComposer

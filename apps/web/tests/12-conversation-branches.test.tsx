@@ -23,7 +23,8 @@ const { sessionQuery } = await import('../src/session/query');
 const { createReadingHistory } = await import('../src/shell/reading-history');
 const { ConversationBranches } = await import('../src/threads/conversation-branches');
 const { useConversationRowControls } = await import('../src/threads/conversation-visibility');
-const { OpeningPostReply, ReplyContext, ReplyParentReader } = await import('../src/threads/reply-context');
+const { FeedActionBar } = await import('../src/features/feed/action-bar');
+const { ReplyContext, ReplyParentReader } = await import('../src/threads/reply-context');
 const { ThreadReplyComposer } = await import('../src/threads/reply-context-composer');
 const { m } = await import('../src/paraglide/messages.js');
 const { threadLocation } = await import('../src/threads/thread-href');
@@ -70,10 +71,18 @@ function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<t
             <RowControls />
             <ReplyContext parentId={row.parentId} parents={parents} reader={reader} />
             <textarea aria-label={`Local draft ${row.index}`} defaultValue="" />
-            <OpeningPostReply
-              disabled={false}
-              onReply={() => setTarget((old) => ({ parentId: row.id, focusRequest: old.focusRequest + 1 }))}
-            />
+            {row.index > 0 ? (
+              <FeedActionBar
+                layout="detail"
+                locale={getLocale()}
+                signedIn
+                title={thread.title}
+                reply={{
+                  label: m.thread_reply_to_post(),
+                  onReply: () => setTarget((old) => ({ parentId: row.id, focusRequest: old.focusRequest + 1 })),
+                }}
+              />
+            ) : null}
           </li>
         )}
       />
@@ -157,6 +166,7 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   await act(async () => {
     path.dispatchEvent(new browser.Event('toggle') as unknown as Event);
   });
+  expect(path.querySelector(`a[href="#post-${id(4)}"]`)?.textContent).toBe(m.thread_branch_position({ position: 4 }));
   const follow = row(3).querySelector<HTMLAnchorElement>(`a[href="#post-${id(2)}"]`)!;
   follow.focus();
   await click(follow);

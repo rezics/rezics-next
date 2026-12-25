@@ -195,19 +195,10 @@ test('each post keeps its byline and actions while revision details stay in the 
   const column = html.indexOf('data-slot="thread-reading-column"');
   const header = html.indexOf('<header', column);
   const conversation = html.indexOf(`id="thread-${page.thread.id}"`);
-  const composer = html.indexOf(`aria-label="${m.thread_reply_label()}"`, conversation);
-  const actions = html.indexOf('data-slot="thread-actions"');
   expect(column).toBeGreaterThan(-1);
   expect(header).toBeGreaterThan(column);
   expect(conversation).toBeGreaterThan(header);
-  expect(composer).toBeGreaterThan(conversation);
-  expect(actions).toBeGreaterThan(composer);
-  expect(html.slice(0, conversation)).not.toContain(m.author_erasure_action());
-  const secondaryActions = html.slice(actions);
-  expect(secondaryActions).toContain(`aria-controls="thread-actions-${page.thread.id}"`);
-  expect(secondaryActions).toContain('aria-expanded="false"');
-  expect(secondaryActions).toMatch(/<div(?=[^>]*data-slot="collapsible-content")(?=[^>]*hidden="")[^>]*>/);
-  expect(secondaryActions).toContain(m.author_erasure_action());
+  expect(html).not.toContain(m.author_erasure_action());
 
   for (const post of page.posts.posts) {
     if (post.availability !== 'available') continue;
@@ -223,8 +214,10 @@ test('each post keeps its byline and actions while revision details stay in the 
     for (const text of documentText(post.body).split('\n').filter(Boolean)) expect(item).toContain(text);
     expect(item).not.toContain(`href="/en/posts/${post.id}/revisions/${post.revisionId}"`);
     expect(item).toContain(m.thread_reading_share());
-    expect(item).toContain(m.thread_reply_to_post());
-    if (post.id === first.id) expect(item).not.toContain('data-slot="community-activity"');
+    if (post.id === first.id) {
+      expect(item).toContain('data-slot="community-activity"');
+      expect(item).not.toContain(m.thread_reply_to_post());
+    } else expect(item).toContain(m.thread_reply_to_post());
     expect(item).not.toContain(`${m.thread_history_licence()}: ${post.licence}`);
     expect(item).not.toContain(m.thread_history_show());
     expect(item).not.toContain(m.exact_revision_heading());
@@ -255,23 +248,37 @@ test('native page activity stays independent of loaded replies across opening, c
       cursor,
     );
     const html = await render(page);
-    expect(html).toContain('Replies: 10,000+');
-    expect(html).toContain('At least 10,000 replies');
+    const document = renderedDocument(html);
+    const jumps = document.querySelectorAll('[data-slot="community-activity"]');
+    expect(jumps).toHaveLength(1);
+    const jump = jumps[0]!;
+    expect(jump.closest('[data-slot="feed-action-bar"]')).not.toBeNull();
+    expect(jump.closest('[data-slot="conversation-opening"]')).not.toBeNull();
+    expect(jump.textContent).toBe('10K+');
+    expect(jump.getAttribute('aria-label')).toBe('At least 10,000 replies');
+    expect(jump.getAttribute('href')).toMatch(/^#post-/);
     expect(html).toContain('<time dateTime="2026-11-04T00:00:00.000Z"');
-    const comments = html.indexOf('id="thread-posts-heading"');
-    expect(comments).toBeGreaterThan(html.indexOf('data-slot="post-conversation-actions"'));
-    expect(html.indexOf('data-slot="thread-activity"')).toBeGreaterThan(comments);
-    expect(await render(page, undefined, false)).not.toContain('Replies: 10,000+');
+    expect(await render(page, undefined, false)).not.toContain('10K+');
     page.composed!.viewer = { kind: 'account', id: page.thread.authorId };
-    expect(await render(page)).not.toContain('Replies: 10,000+');
+    expect(await render(page)).not.toContain('10K+');
   }
-  const zero = await render(
-    await readingPage({ state: 'current', cohort: 'public', count: { kind: 'exact', value: 0 }, lastActivityAt: null }),
-  );
-  expect(zero).toContain('Replies: 0');
+  const page = await readingPage({
+    state: 'current',
+    cohort: 'public',
+    count: { kind: 'exact', value: 0 },
+    lastActivityAt: null,
+  });
+  const zero = await render({ ...page, posts: { ...page.posts, posts: [page.posts.posts[0]!], next: null } });
+  const count = renderedDocument(zero).querySelector('button[data-slot="community-activity"]');
+  expect(count?.getAttribute('aria-label')).toBe('Replies: 0');
+  expect(count?.hasAttribute('disabled')).toBe(true);
+  expect(count?.textContent).toBe('0');
   expect(zero).not.toContain(m.board_thread_last_activity({ time: '' }));
   for (const activity of [{ state: 'withheld' }, { state: 'unavailable', retryable: true }] as const) {
     const html = await render(await readingPage(activity));
+    const jump = renderedDocument(html).querySelector('a[data-slot="community-activity"]');
+    expect(jump?.textContent).toBe('');
+    expect(jump?.getAttribute('href')).toMatch(/^#post-/);
     expect(html).toContain(m.board_thread_activity_unavailable());
     expect(html).toContain(m.thread_answer_refresh());
     expect(html).not.toContain('Replies: 0');

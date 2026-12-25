@@ -2,7 +2,7 @@ import { usePublicationSlowMode } from '../community/realm-community/publication
 import { SlowModePortProvider } from './slow-mode';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemHeading } from '@rezics/ui/content-item';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
+import type { MenuEntry } from '@rezics/ui/menu';
 import { reactionKinds } from '@rezics/ui/reactions';
 import { cn } from '@rezics/ui/utils';
 import { fromPlainText } from '@rezics/document';
@@ -22,7 +22,7 @@ import {
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { ChevronDownIcon } from 'lucide-react';
+import { Trash2Icon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { useContinuousReplies } from './continuous-replies';
 import { ThreadTailEntry } from './thread-tail-entry';
@@ -51,9 +51,9 @@ import { PreviewScope } from './subject-boards/preview-scope';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { ThreadReplyComposer } from './reply-context-composer';
 import { useReplyLock } from './reply-lock';
-import { AuthorErasureEntry } from './author-erasure-entry';
+import { AuthorErasureEntry, type OpenAuthorErasure } from './author-erasure-entry';
 import { authorErasureSessionIsReady, authorErasureSessionSource } from './author-erasure-lifetime';
-import { ThreadActivity } from './thread-activity/view';
+import { UnavailableOpeningActions, useThreadActivity } from './thread-activity/view';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import { mentionsForThreadPost } from './thread-page-context';
 import { AcceptedAnswerCard } from './accepted-answer-card';
@@ -267,7 +267,7 @@ export function ThreadReading({
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onPostIdsChange?: (ids: string[]) => void;
   onNextPage?: (href: string) => void;
-  authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
+  authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId' | 'viewerId' | 'openRef'>;
 }) {
   const location = useLocation();
   const visitRealm = useDiscussionRealmVisit();
@@ -878,6 +878,34 @@ export function ThreadReading({
     write
   ) : null;
 
+  const activity = useThreadActivity({
+    revision: pageCallbackRevision,
+    activity: page.conversationActivity,
+    replyAccess: replyProblem,
+    publication: page,
+    queryKey: activityQueryKey,
+    current: pageCurrent && observationMatches,
+    isCurrent: isPageCallbackCurrent,
+    onRetry: refreshPage,
+  });
+  const openErasure = useRef<OpenAuthorErasure>(null);
+  const openingMenu = useRef<HTMLButtonElement>(null);
+  const erasureEntry: MenuEntry | undefined = currentPersonal?.viewerId
+    ? {
+        type: 'destructive',
+        label: m.author_erasure_action(),
+        disabled: !authorErasureSessionIsReady(answerSession, currentPersonal.viewerId),
+        icon: <Trash2Icon />,
+        onSelect: () => {
+          if (isPageCallbackCurrent() && observation.snapshot() === sessionRevision) openErasure.current?.(openingMenu);
+        },
+      }
+    : undefined;
+  const openingActions = (firstAnchor?: string) => ({
+    ...activity(firstAnchor),
+    erasureEntry,
+    menuButton: openingMenu,
+  });
   const commentHeader = (firstAnchor?: string) => (
     <div
       ref={postsRegion}
@@ -890,22 +918,9 @@ export function ThreadReading({
       {replyLock.recovery ? (
         <div className="basis-full rounded-lg bg-muted/60 px-3 py-1 text-muted-foreground">{replyLock.recovery}</div>
       ) : null}
-      <ThreadActivity
-        key={pageCallbackRevision}
-        firstAnchor={firstAnchor}
-        activity={page.conversationActivity}
-        replyAccess={replyProblem}
-        publication={page}
-        queryKey={activityQueryKey}
-        current={pageCurrent && observationMatches}
-        isCurrent={isPageCallbackCurrent}
-        onRetry={() => {
-          // The new reading page replaces the activity control. Keep keyboard focus on its stable region.
-          const region = postsRegion.current;
-          if (region?.contains(region.ownerDocument.activeElement)) region.focus({ preventScroll: true });
-          return refreshPage();
-        }}
-      />
+      {!branches.byId.has(thread.firstPost.id) ? (
+        <UnavailableOpeningActions actions={openingActions(firstAnchor)} signedIn={session === 'signed-in'} />
+      ) : null}
     </div>
   );
 
@@ -1052,6 +1067,18 @@ export function ThreadReading({
       >
         <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-3">
           {renderHeader(displayTitle, page)}
+          {/* Retain confirmation and uncertain intent through menu closures and personal read gaps. */}
+          {composer.current?.viewerId ? (
+            <div className="empty:hidden" hidden={!currentPersonal?.viewerId} inert={!currentPersonal?.viewerId}>
+              <AuthorErasureEntry
+                key={`${thread.id}:${composer.current.viewerId}`}
+                openRef={openErasure}
+                threadId={thread.id}
+                viewerId={composer.current.viewerId}
+                {...authorErasure}
+              />
+            </div>
+          ) : null}
           {replyLock.panel}
           {pollReader ? (
             <CommunityPoll
@@ -1140,7 +1167,7 @@ export function ThreadReading({
                 isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
                 hash={location.hash}
                 listRef={postList}
-                renderPost={(row, parentInPath) => {
+                renderPost={(row, parentInPath, firstAnchor) => {
                   const post = posts.posts[row.index]!;
                   const source = stream.sources.get(post.id);
                   const part = source?.page ?? page;
@@ -1176,6 +1203,9 @@ export function ThreadReading({
                           : null;
                   return (
                     <Post
+                      openingActions={
+                        branches.byId.get(thread.firstPost.id) === row ? openingActions(firstAnchor) : undefined
+                      }
                       readerTools={firstPost && pageCurrent ? renderReaderTools?.(displayTitle, page) : undefined}
                       anchorId={row.anchorId}
                       pageIndex={row.index}
@@ -1228,7 +1258,7 @@ export function ThreadReading({
                       replyParentReader={parentReader}
                       replyPending={replyPending || !replyAvailable}
                       replyUnavailable={guestReplyBlocked || !pageCurrent || (session !== 'signed-in' && !guestReply)}
-                      guestReplyHref={guestReply && row.readable ? replyDestination(post.id) : undefined}
+                      guestReplyHref={!firstPost && guestReply && row.readable ? replyDestination(post.id) : undefined}
                       onReply={() => {
                         if (replyAvailable) selectReplyParent(post.id);
                       }}
@@ -1314,34 +1344,6 @@ export function ThreadReading({
             <p role="status" className="px-1 text-sm text-muted-foreground">
               {session === 'unavailable' ? m.thread_reading_participation_unavailable() : m.thread_reading_preparing()}
             </p>
-          ) : null}
-          {composer.current?.viewerId ? (
-            <div hidden={!currentPersonal?.viewerId} inert={!currentPersonal?.viewerId}>
-              <Collapsible data-slot="thread-actions" className="min-w-0 border-t border-border pt-3">
-                <CollapsibleTrigger
-                  aria-controls={`thread-actions-${thread.id}`}
-                  render={
-                    <Button
-                      className="ui-control-sm text-muted-foreground aria-expanded:[&_svg]:rotate-180"
-                      variant="ghost"
-                      size="sm"
-                    />
-                  }
-                >
-                  {m.thread_content_more_actions()}
-                  <ChevronDownIcon aria-hidden />
-                </CollapsibleTrigger>
-                {/* Closing secondary actions must retain the actor's confirmation and uncertain command intent. */}
-                <CollapsibleContent id={`thread-actions-${thread.id}`} keepMounted className="pt-2">
-                  <AuthorErasureEntry
-                    key={`${thread.id}:${composer.current.viewerId}`}
-                    threadId={thread.id}
-                    viewerId={currentPersonal?.viewerId ?? composer.current.viewerId}
-                    {...authorErasure}
-                  />
-                </CollapsibleContent>
-              </Collapsible>
-            </div>
           ) : null}
         </div>
         {summary && realm ? (

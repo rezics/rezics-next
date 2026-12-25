@@ -10,6 +10,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthors } from '../identity/read';
 import { Byline, fullDateTime } from './byline';
 import { useConversationRowControls } from './conversation-visibility';
+import { UnavailableOpeningActions, type OpeningActions } from './thread-activity/view';
 import { ExistingReviewNotice } from './write-prompts';
 import type { ThreadPost } from './reads';
 
@@ -21,6 +22,7 @@ export function RemovedPost({
   anchorId,
   itemRef,
   menuButton,
+  openingActions,
   minHeight,
   restoreError,
   existingReviewId,
@@ -38,6 +40,7 @@ export function RemovedPost({
   anchorId: string;
   itemRef: Ref<HTMLLIElement>;
   menuButton: Ref<HTMLButtonElement>;
+  openingActions?: OpeningActions | undefined;
   minHeight?: number | undefined;
   restoreError?: string | undefined;
   existingReviewId?: string | undefined;
@@ -97,6 +100,7 @@ export function RemovedPost({
               {m.thread_post_decision_link()}
             </a>
           ) : null}
+          {openingActions ? <UnavailableOpeningActions actions={openingActions} signedIn={!!viewerId} /> : null}
         </ContentItemFrame>
       </li>
     );
@@ -130,7 +134,7 @@ export function RemovedPost({
                 }),
             }}
           />
-          {owner && deleted && restorableUntil ? (
+          {!openingActions && owner && deleted && restorableUntil ? (
             <div className="absolute right-2 top-2">
               <Menu
                 title={m.thread_content_more_actions()}
@@ -151,16 +155,18 @@ export function RemovedPost({
             </div>
           ) : null}
         </div>
+        {openingActions ? (
+          <UnavailableOpeningActions
+            actions={openingActions}
+            signedIn={!!viewerId}
+            onCopyLink={owner && deleted && restorableUntil ? onCopyLink : undefined}
+          />
+        ) : null}
         {deadlineUnknown ? (
           <div className="mt-3 space-y-2 text-sm text-muted-foreground">
             <p>{m.thread_post_restore_deadline_unknown()}</p>
             {onRestore ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="ui-control-sm"
-                onClick={onRestore}
-              >
+              <Button variant="outline" size="sm" className="ui-control-sm" onClick={onRestore}>
                 {m.thread_post_restore()}
               </Button>
             ) : null}
@@ -171,12 +177,7 @@ export function RemovedPost({
             <p className="text-destructive">{restoreError}</p>
             {existingReviewId ? <ExistingReviewNotice reviewId={existingReviewId} /> : null}
             {onRefresh ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="ui-control-sm"
-                onClick={onRefresh}
-              >
+              <Button variant="outline" size="sm" className="ui-control-sm" onClick={onRefresh}>
                 {m.thread_post_refresh()}
               </Button>
             ) : null}

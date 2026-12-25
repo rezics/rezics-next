@@ -26,8 +26,10 @@ adapter. The native root owns the activity projection; the receiver introduces n
 field at a retained compatibility boundary is explicitly unavailable, never zero or a guessed total. Keep the existing
 transport, activity producer and browser observation owner.
 
-The reply toolbar wraps on small screens, uses a labelled refresh icon button, labels lower bounds in the active
-locale and provides the absolute UTC timestamp to screen readers. Existing Board activity messages cover these same meanings.
+The opening post's action bar links the public count to the first readable reply in the current order.
+With no readable destination it shows a disabled count. A withheld count still permits navigation to readable
+replies. Keep the same action and refresh controls on pages with a missing or removed opening. Screen readers
+receive the full localized count and absolute UTC timestamp.
 
 Keep one polite status region for the count and contribution time, refresh progress and unavailable state.
 While the reader refreshes, replace the previous facts with progress text. Keep the busy state on the button so
