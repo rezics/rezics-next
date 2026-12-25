@@ -18,6 +18,7 @@ export function VndbTargetSearch({
     <div className="space-y-2">
       <p className="text-sm text-muted-foreground">{m.library_vndb_target_help()}</p>
       <CopyEditionPicker
+        label={m.library_import_target()}
         value={picked}
         disabled={!!disabled}
         onChange={(subject) => {
@@ -25,9 +26,6 @@ export function VndbTargetSearch({
           onChange(subject);
         }}
       />
-      {value ? (
-        <p className="break-words">{m.library_vndb_target_selected({ title: value.title, id: value.id })}</p>
-      ) : null}
     </div>
   );
 }

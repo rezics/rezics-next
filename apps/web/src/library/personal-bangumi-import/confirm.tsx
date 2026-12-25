@@ -64,6 +64,9 @@ export function BangumiConfirmPage({
               onConsent={(consent) => onScoreConsent(row.ordinal, consent)}
             />
             <ImportDetails>
+              {row.scoreReview?.native.questionId ? (
+                <p>{m.library_bangumi_score_question_id({ id: row.scoreReview.native.questionId })}</p>
+              ) : null}
               <ImportSourceEvidence preview={row.sourcePreview} />
             </ImportDetails>
           </ImportBatchItem>

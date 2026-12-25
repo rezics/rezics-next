@@ -447,13 +447,13 @@ test('preview does not apply, explicit target replacement and exact uncertain re
   await click(m.library_bangumi_continue_confirm());
   expect(host.textContent).toContain(secondSubject);
   expect(host.textContent).toContain(
-    m.library_bangumi_score_confirm_set({ units: 8, question: questionId, revision: 7 }),
+    m.library_bangumi_score_confirm_set({ units: 8, question: 'Quality', revision: 7 }),
   );
   await clickLabel(m.library_import_source_privacy_confirm());
   await clickLabel(m.library_import_source_timestamps_confirm());
   await click(m.library_bangumi_confirm());
   expect(applies).toHaveLength(0);
-  await clickLabel(m.library_bangumi_score_consent_set({ units: 8, question: questionId }));
+  await clickLabel(m.library_bangumi_score_consent_set({ units: 8, question: 'Quality' }));
   await click(m.library_bangumi_confirm());
   expect(host.textContent).toContain(m.library_bangumi_uncertain());
   await click(m.library_bangumi_retry_command());

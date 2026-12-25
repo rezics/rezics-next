@@ -1,3 +1,4 @@
+import { ImportDetails } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type {
   BangumiEntryReadback,
@@ -112,7 +113,9 @@ export function BangumiScoreReviewPanel({
                   step: question.scale.step,
                 })}
               </p>
-              <p>{m.library_bangumi_score_question_id({ id: review.native.questionId })}</p>
+              <ImportDetails>
+                <p>{m.library_bangumi_score_question_id({ id: review.native.questionId })}</p>
+              </ImportDetails>
             </div>
           ) : (
             <p className="text-sm">{m.library_bangumi_score_question_unavailable({ id: review.native.questionId })}</p>
@@ -190,7 +193,8 @@ export function BangumiScoreConfirmation({
 }) {
   const review = row.scoreReview;
   const selection = review?.native.selection ?? { action: 'preserve' as const };
-  const questionId = review?.native.questionId ?? null;
+  const question =
+    review?.native.question?.label || review?.native.questionId || m.library_bangumi_score_question_missing();
   const revision = review?.native.question?.revision;
   const missingTarget = selection.action !== 'preserve' && !row.target;
   const missingQuestion = selection.action !== 'preserve' && !review?.native.question;
@@ -200,21 +204,21 @@ export function BangumiScoreConfirmation({
         <p className="h-auto [overflow-wrap:anywhere]">
           {m.library_bangumi_score_confirm_set({
             units: selection.units,
-            question: questionId ?? m.library_bangumi_score_question_missing(),
+            question,
             revision: revision ?? m.library_bangumi_score_question_missing(),
           })}
         </p>
       ) : selection.action === 'clear' ? (
         <p className="h-auto [overflow-wrap:anywhere]">
           {m.library_bangumi_score_confirm_clear({
-            question: questionId ?? m.library_bangumi_score_question_missing(),
+            question,
             revision: revision ?? m.library_bangumi_score_question_missing(),
           })}
         </p>
       ) : (
         <p className="h-auto [overflow-wrap:anywhere]">
           {m.library_bangumi_score_confirm_preserve({
-            question: questionId ?? m.library_bangumi_score_question_missing(),
+            question,
           })}
         </p>
       )}
@@ -240,8 +244,8 @@ export function BangumiScoreConfirmation({
           disabled={disabled}
           label={
             selection.action === 'set'
-              ? m.library_bangumi_score_consent_set({ units: selection.units, question: questionId ?? '' })
-              : m.library_bangumi_score_consent_clear({ question: questionId ?? '' })
+              ? m.library_bangumi_score_consent_set({ units: selection.units, question })
+              : m.library_bangumi_score_consent_clear({ question })
           }
           onToggle={onConsent}
         />

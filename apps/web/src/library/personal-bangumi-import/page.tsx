@@ -1,4 +1,4 @@
-import { PageContent } from '../../shell/page-content';
+import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from '../personal-list-import/cleanup';
 import { ImportPageReadRecovery } from '../personal-list-import/page-navigation';
@@ -160,7 +160,8 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
   }
 
   return (
-    <PageContent
+    <ImportPageContent
+      upload={snap.uploadId}
       className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6"
       onClickCapture={(event) => captureStageAction(event.target)}
     >
@@ -240,7 +241,13 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
         </div>
       ) : null}
       {snap.stage === 'confirm' ? (
-        <div ref={confirmFocus} tabIndex={-1} role="region" aria-label={m.library_import_confirm()}>
+        <div
+          ref={confirmFocus}
+          className="scroll-mt-20"
+          tabIndex={-1}
+          role="region"
+          aria-label={m.library_import_confirm()}
+        >
           <BangumiConfirmPage
             rows={snap.meta}
             busy={locked}
@@ -363,6 +370,6 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
           })
         }
       />
-    </PageContent>
+    </ImportPageContent>
   );
 }

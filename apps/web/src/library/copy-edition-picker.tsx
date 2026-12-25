@@ -44,15 +44,17 @@ export function CopyEditionPicker({
   value,
   disabled,
   platform = false,
+  label = platform ? m.library_copy_platform() : m.library_copy_edition(),
   onChange,
 }: {
   value: EntityPickerSubject | null;
   disabled: boolean;
   platform?: boolean;
+  label?: string;
   onChange: (subject: EntityPickerSubject | null) => void;
 }) {
   const hintId = useId();
-  const label = platform ? m.library_copy_platform() : m.library_copy_edition();
+
   const [text, setText] = useState('');
   const [results, setResults] = useState<Results>({ phase: 'idle', query: '', items: [] });
   const pending = useRef<{ timer?: ReturnType<typeof setTimeout>; controller?: AbortController }>({});
