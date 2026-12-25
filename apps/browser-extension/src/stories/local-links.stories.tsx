@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { LocalLinkForm } from '../../../browser/src/workspace/LocalEditor';
 import css from '../../../browser/src/workspace/style.css?inline';
 
-function LocalLink({ folder }: { folder: boolean }) {
+function LocalLink({ folder, concurrent = false }: { folder: boolean; concurrent?: boolean }) {
   const [open, edit] = useState(true);
   const [link, setLink] = useState({ name: 'Field notes', target: folder ? 'Spring' : 'spring.txt' });
   return (
@@ -21,8 +21,12 @@ function LocalLink({ folder }: { folder: boolean }) {
       {open && (
         <LocalLinkForm
           item={{ name: link.name, kind: folder ? 'directory' : 'file' }}
+          currentName={link.name}
           close={() => edit(false)}
-          select={async () => ({ name: folder ? 'Summer' : 'summer.txt' })}
+          select={async () => {
+            if (concurrent) setLink({ ...link, name: 'Shared notes' });
+            return { name: folder ? 'Summer' : 'summer.txt' };
+          }}
           save={async (name, selected) => setLink({ name, target: selected?.name ?? link.target })}
         />
       )}
@@ -62,5 +66,17 @@ export const MovedFolder: Story = {
     await userEvent.click(await editor.findByRole('button', { name: 'Replace link' }));
     await canvas.findByRole('heading', { name: 'Summer' });
     await expect(canvas.getByText('Field notes')).toBeVisible();
+  },
+};
+
+export const RenamedDuringSelection: Story = {
+  args: { folder: false, concurrent: true },
+  play: async ({ canvasElement, userEvent }) => {
+    const editor = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.click(editor.getByRole('button', { name: 'Choose file' }));
+    await editor.findByRole('button', { name: 'Use updated name' });
+    await expect(editor.getByRole('button', { name: 'Replace link' })).toBeDisabled();
+    await expect(editor.getByLabelText('Display name')).toHaveValue('Field notes');
+    await expect(editor.getByText('summer.txt')).toBeVisible();
   },
 };

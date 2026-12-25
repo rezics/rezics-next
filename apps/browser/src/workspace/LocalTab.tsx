@@ -5,7 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, FileText, Folder, FolderOpen, RefreshCw } from 'lucide-react';
 import { LocalEditor, canPick } from './LocalEditor';
-import { errorText, getHandle, type Local } from './library';
+import { errorText, getHandle, isLocal, useLibrary, type Local } from './library';
 
 type Entry = FileSystemHandleUnion;
 
@@ -183,8 +183,14 @@ function Reader({ entry, ...navigation }: Navigation & { entry: Entry }) {
 }
 
 export function LocalTab({ item: initial, spaceId }: { item?: Local; spaceId?: string }) {
-  const [item, setItem] = useState(initial);
-  const [editing, edit] = useState(false);
+  const [linked, setItem] = useState(initial);
+  const { library } = useLibrary();
+  const latest = library?.spaces.find((space) => space.id === spaceId)?.items.find((link) => link.id === linked?.id);
+  const item = latest && isLocal(latest) ? latest : linked;
+  const [editing, edit] = useState<Local>();
+  useEffect(() => {
+    if (item) document.title = item.name + ' · REZICS Browser';
+  }, [item]);
   const [path, setPath] = useState<Entry[]>([]);
   const [selected, setSelected] = useState<string>();
   const [temporary, setTemporary] = useState<File>();
@@ -274,8 +280,8 @@ export function LocalTab({ item: initial, spaceId }: { item?: Local; spaceId?: s
               Saved as <bdi>{item.name}</bdi>
             </small>
           )}
-          {spaceId && canPick(item) && (
-            <Button className="ui-control" variant="outline" onClick={() => edit(true)}>
+          {spaceId && latest && canPick(item) && (
+            <Button className="ui-control" variant="outline" onClick={() => edit(item)}>
               Edit saved link
             </Button>
           )}
@@ -283,11 +289,11 @@ export function LocalTab({ item: initial, spaceId }: { item?: Local; spaceId?: s
       )}
       {editing && item && spaceId && (
         <LocalEditor
-          item={item}
+          item={editing}
+          currentName={latest?.name}
           spaceId={spaceId}
-          close={() => edit(false)}
+          close={() => edit(undefined)}
           saved={(next, handle) => {
-            document.title = next.name + ' · REZICS Browser';
             setItem(next);
             if (!handle) return;
             history.replaceState(null, '', '#item=' + next.id);

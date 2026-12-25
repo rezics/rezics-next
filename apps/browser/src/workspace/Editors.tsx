@@ -132,6 +132,15 @@ export function Editors({ editor, space, close }: { editor: Editor; space: Works
   }
 
   const item = editor.item;
+  if (editor.kind === 'local')
+    return (
+      <LocalEditor
+        spaceId={space.id}
+        item={editor.item}
+        currentName={space.items.find((link) => link.id === editor.item.id)?.name}
+        close={close}
+      />
+    );
   const review = linkReview(space, item);
   if (editor.kind === 'remove')
     return (
@@ -161,8 +170,6 @@ export function Editors({ editor, space, close }: { editor: Editor; space: Works
           ))}
       </Dialog>
     );
-  if (editor.kind === 'local')
-    return <LocalEditor spaceId={space.id} item={editor.item} review={review} close={close} />;
   if (editor.kind === 'site')
     return (
       <Dialog

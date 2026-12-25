@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -15,28 +15,30 @@ export function LocalEditor({
   item,
   spaceId,
   close,
-  review,
+  currentName,
   saved,
 }: {
   item: Local;
   spaceId: string;
   close: () => void;
-  review?: ReactNode;
+  currentName: string | undefined;
   saved?: (next: Local, handle?: FileSystemHandleUnion) => void;
 }) {
   return (
     <LocalLinkForm
       item={item}
       close={close}
-      review={review}
+      currentName={currentName}
       select={canPick(item) ? () => pickLocal(item.kind === 'directory') : undefined}
       save={async (name, handle) => {
+        if (currentName === undefined) throw Error('This link was removed.');
+        const original = { ...item, name: currentName };
         if (handle) {
-          const next = await linkLocal(spaceId, handle, item, name);
+          const next = await linkLocal(spaceId, handle, original, name);
           saved?.(next, handle);
         } else {
           const next = { ...item, name };
-          await saveItem(spaceId, next, item);
+          await saveItem(spaceId, next, original);
           saved?.(next);
         }
       }}
@@ -47,19 +49,22 @@ export function LocalEditor({
 export function LocalLinkForm<T extends { name: string }>({
   item,
   close,
-  review,
+  currentName,
   select,
   save,
 }: {
   item: Pick<Local, 'kind' | 'name'>;
   close: () => void;
-  review?: ReactNode;
+  currentName: string | undefined;
   select?: () => Promise<T>;
   save: (name: string, selected?: T) => Promise<void>;
 }) {
   const [chosen, choose] = useState<T>();
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState('');
+  const [reviewed, review] = useState(item.name);
+  const [name, rename] = useState(item.name);
+  const stale = reviewed !== currentName;
   const folder = item.kind === 'directory';
   async function pick() {
     if (!select) return;
@@ -76,17 +81,40 @@ export function LocalLinkForm<T extends { name: string }>({
   return (
     <Dialog
       title={folder ? 'Edit folder link' : 'Edit file link'}
-      disabled={!!review || picking}
+      disabled={stale || picking || !name.trim()}
       label={chosen ? 'Replace link' : 'Save'}
       close={close}
       save={(data) => save(field(data, 'name'), chosen)}
     >
-      {review}
+      {stale && (
+        <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm" role="status">
+          {currentName === undefined ? (
+            <span>This link was removed or replaced. Return to Workspace files to see the current links.</span>
+          ) : (
+            <>
+              <span>
+                Renamed in another tab to <bdi className="font-semibold">{currentName}</bdi>.
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => {
+                  review(currentName);
+                  rename(currentName);
+                }}
+              >
+                Use updated name
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       <Label className="grid min-w-0 gap-2 leading-snug">
         Display name
-        <Input name="name" required maxLength={120} defaultValue={item.name} />
+        <Input name="name" required maxLength={120} value={name} onChange={(event) => rename(event.target.value)} />
       </Label>
-      {!review && select && (
+      {select && currentName !== undefined && (
         <div className="grid gap-2">
           <p>
             {chosen ? (
