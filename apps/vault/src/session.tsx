@@ -31,6 +31,7 @@ import { useWorkspaceLinks } from './browser-workspace-links';
 import { browserClient, updateVaultTitle } from './browser';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
+import { VaultProfile, useProfileDestination } from './vault-profile';
 import { EditorActivity } from './editor';
 import { LoginLibrary } from './login-library';
 import { AuthenticatorPage } from './authenticator-page';
@@ -41,7 +42,7 @@ import { WaitingForDevice, ContinueApproval } from './trusted';
 import { recovery as words } from './messages';
 import { EmergencyNotice } from './emergency';
 import { group } from './model';
-import { access, automatic, items, syncLabel, text, timeline } from './messages';
+import { access, automatic, items, text, timeline } from './messages';
 import type { BackupStatus, StartBackups } from './backups';
 
 export type Page = Filter | 'logins' | 'totp' | 'history' | 'access' | 'settings' | 'workspace';
@@ -51,6 +52,7 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
   const client = useClient();
   const { pending, error, run } = useTask();
   const field = useFieldError();
+  const identity = useProfileDestination('new-vault');
   const title = recover ? text.recoverUnsent : text.newVault;
   return (
     <Prompt title={title} description={recover ? text.recoverUnsentHelp : text.nameDetail} close={close}>
@@ -61,14 +63,19 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
           event.preventDefault();
           const name = String(new FormData(event.currentTarget).get('name')).trim();
           if (!recover && !name) return field.reject(event.currentTarget, 'name', text.missingName);
-          run(async () => done(await (recover ? client.recoverUnsent() : client.createVault(name))));
+          run(async () => {
+            identity.check();
+            done(await (recover ? client.recoverUnsent() : client.createVault(name)));
+          });
         }}
       >
+        {identity.destination}
+        {identity.review}
         {!recover && (
           <Field label={text.name} name="name" problem={field.problem('name')} onChange={field.clear} required />
         )}
         <Failure message={error} />
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || identity.blocked}>
           {title}
         </Button>
       </form>
@@ -178,23 +185,14 @@ function Manager({
       {!browserClient && isTauri() && active !== 'settings' && <UpdatePrompt target={vaultUpdates} />}
       <header className="border-b px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Brand />
+          <Brand compact />
           <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
             {!!state.unsent && (
               <Button variant="outline" onClick={() => setCreate('recover')}>
                 {text.recoverUnsent}
               </Button>
             )}
-            <span role="status" className="text-xs text-muted-foreground">
-              {state.transfer
-                ? (state.transfer.phase === 'download' ? text.download : text.upload) +
-                  ' · ' +
-                  (state.transfer.completed + 1).toLocaleString() +
-                  ' / ' +
-                  state.transfer.total.toLocaleString()
-                : syncLabel(state)}
-              {!state.transfer && state.pending > 0 && ' · ' + state.pending.toLocaleString()}
-            </span>
+            <VaultProfile state={state} settings={() => setPage('settings')} />
             {state.signedIn && (
               <Button
                 size="icon"

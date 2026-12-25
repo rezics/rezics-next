@@ -12,6 +12,29 @@ export default { title: 'Items/Logins', id: 'everyday', component: VaultPreview,
   typeof VaultPreview
 >;
 
+export const LocalProfile: Story = {
+  name: 'Offline profile identity',
+  args: { page: 'logins', scenario: 'localProfile' },
+};
+export const PausedProfile: Story = {
+  name: 'Another account signed in',
+  args: { page: 'logins', scenario: 'pausedProfile' },
+};
+
+export const PausedSave: Story = {
+  name: 'Review the original account before saving',
+  args: PausedProfile.args,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'New item' }));
+    const editor = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.click(
+      editor.getByRole('checkbox', { name: /Save to Vault profile Personal paired with sample-personal/ }),
+    );
+    await expect(editor.getByRole('button', { name: 'Save' })).toBeEnabled();
+  },
+};
+
 export const AllLogins: Story = {
   name: 'Logins across vaults',
   args: { scenario: 'loginLibrary', page: 'logins' },

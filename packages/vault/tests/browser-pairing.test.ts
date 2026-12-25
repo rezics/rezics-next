@@ -57,7 +57,14 @@ test('an account switch locks the paired browser and resuming the original sessi
     lock: async () => {},
   });
   let current: string | null = 'different';
-  const client = await connect(host, { server, current: async () => current });
+  let offline = false;
+  const client = await connect(host, {
+    server,
+    current: async () => {
+      if (offline) throw new TypeError('Offline');
+      return current;
+    },
+  });
   const requests: string[] = [];
   const network = spyOn(globalThis, 'fetch').mockImplementation((async (input) => {
     const path = new URL(String(input)).pathname;
@@ -78,6 +85,13 @@ test('an account switch locks the paired browser and resuming the original sessi
     current = null;
     await expect(client.person('recipient')).rejects.toThrow('Unlock Vault first.');
     expect(requests).toEqual([]);
+    offline = true;
+    await client.unlock('local fixture');
+    await expect(client.sync()).rejects.toThrow('Offline');
+    expect(client.snapshot()).toMatchObject({ locked: false, status: 'account-paused', pairedAccount: 'original' });
+    expect(requests).toEqual([]);
+    await client.lock();
+    offline = false;
     current = 'original';
     await expect(client.person('recipient')).rejects.toThrow('Unlock Vault first.');
     await client.unlock('local fixture');

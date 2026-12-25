@@ -19,6 +19,8 @@ export type Scenario =
   | 'studio'
   | 'similar'
   | 'siteAccounts'
+  | 'localProfile'
+  | 'pausedProfile'
   | 'loginLibrary'
   | 'loginDestinations'
   | 'damagedSites'
@@ -366,6 +368,8 @@ function codeVaults(scenario: Scenario) {
 function snapshot(state: State): Snapshot {
   return {
     ...state,
+    profileName: state.locked ? undefined : state.profileName,
+    pairedAccount: state.locked ? undefined : state.pairedAccount,
     vaults: state.locked
       ? []
       : state.vaults.map(({ history, heads, ...view }) => ({
@@ -378,6 +382,21 @@ function snapshot(state: State): Snapshot {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'localProfile' || scenario === 'pausedProfile') {
+    const paused = scenario === 'pausedProfile';
+    const local = initial('empty');
+    const personal = codeVaults('codes')[1]!;
+    return {
+      ...local,
+      vaults: [personal],
+      profileName: paused ? 'Personal' : undefined,
+      signedIn: paused,
+      server: paused ? 'https://vault-api.rezics.com' : undefined,
+      pairedAccount: paused ? 'sample-personal@example.invalid' : undefined,
+      lastSync: paused ? stamp(15) : undefined,
+      status: paused ? 'account-paused' : 'local',
+    };
+  }
   if (scenario === 'loginLibrary') {
     const [studio, personal] = codeVaults('codes');
     const club = codeVault(
@@ -642,6 +661,10 @@ export function previewClient(scenario: Scenario): Client {
     async forget() {
       publish(initial('new'));
     },
+    async nameProfile(id, expected, name) {
+      if (state.locked || id !== state.profileId || expected !== state.profileName) return unavailable();
+      publish({ profileName: name.trim() || undefined });
+    },
     async siteAllowed(site) {
       return !state.locked && state.siteExceptions !== null && !state.siteExceptions?.includes(site);
     },
@@ -730,7 +753,16 @@ export function previewClient(scenario: Scenario): Client {
       publish({ devices: state.devices.map((d) => (d.id === key ? { ...d, revoked: true } : d)) });
     },
     async disconnect() {
-      publish({ devices: [], server: undefined, signedIn: false, status: 'local', passwordChange: undefined });
+      publish({
+        locked: true,
+        lastSync: undefined,
+        devices: [],
+        server: undefined,
+        pairedAccount: undefined,
+        signedIn: false,
+        status: 'local',
+        passwordChange: undefined,
+      });
     },
     async resolvePassword() {
       publish({ passwordChange: undefined });

@@ -4,7 +4,8 @@ import { ChevronRight } from 'lucide-react';
 import type { Login } from './site-logins';
 import { useItemList } from './item-list';
 import { ItemAudience } from './item-audience';
-import { CancelPrompt, Prompt } from './ui';
+import { ProfileIdentity } from './vault-profile';
+import { CancelPrompt, Prompt, useClient } from './ui';
 import { access, items } from './messages';
 
 function Account({ login, review = false }: { login: Login; review?: boolean }) {
@@ -60,6 +61,7 @@ export function SiteLoginPicker({
   edit?: (login: Login, signal: AbortSignal) => void;
   fill?: (login: Login) => void;
 }) {
+  const client = useClient();
   const list = useItemList(5);
   const editing = useRef<AbortController | null>(null);
   useEffect(() => () => editing.current?.abort(), []);
@@ -94,6 +96,7 @@ export function SiteLoginPicker({
     >
       {selected ? (
         <div className="grid gap-4">
+          {fill && <ProfileIdentity state={client.snapshot()} />}
           <div tabIndex={-1} ref={focusReview} className="rounded-lg bg-muted p-3">
             <Account login={selected} review />
             {selected.readOnly && (

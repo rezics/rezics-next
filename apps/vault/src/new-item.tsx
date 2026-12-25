@@ -4,6 +4,7 @@ import type { State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Draft } from './editor';
 import { items } from './messages';
+import { ProfileIdentity } from './vault-profile';
 import { ItemAudience } from './item-audience';
 import { useItemList } from './item-list';
 import { itemAudience, writable } from './model';
@@ -134,6 +135,7 @@ export function NewItem({
           close={close}
         >
           <section className="grid gap-3">
+            <ProfileIdentity state={state} />
             {site && <p>Choose who can read this password.</p>}
             {current && !writable(current, profile) && (
               <p className="text-sm text-muted-foreground">

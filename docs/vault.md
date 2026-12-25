@@ -44,6 +44,21 @@ attachment bodies. Memory for browsing grows with current items and unresolved b
 values for selected versions and visible codes on demand. Locking discards the summaries and open
 views and invalidates outstanding reads.
 
+### Local profile identity
+
+Each installation has one local Vault profile. Show its short ID and any paired account when
+reviewing a login or choosing where to save. Provide the full ID in the unlocked profile menu.
+An optional nickname identifies this local copy only. Seal it under the local index key with its
+own context bound to the profile and device. Compare the prior value and manifest on writes.
+Exclude it from sync, portable backups, tab titles and the locked interface. An unreadable
+nickname falls back to the short ID and can be replaced or removed after unlocking.
+
+Changing the browser account cannot retarget local edits. When a client detects a mismatch,
+lock it and pause sync. Keep that warning through offline retries in the current session.
+After explicit local unlock, require confirmation of the paused destination before saving
+an item or creating a vault. Also require review if the profile details change during editing.
+Disconnect clears the pairing session and locks Vault while preserving the local nickname.
+
 ### Login library
 
 The bundled Browser manager opens **Logins** on its plain address. Standalone Vault keeps its

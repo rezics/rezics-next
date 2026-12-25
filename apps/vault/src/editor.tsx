@@ -21,6 +21,7 @@ import { access, codes, items, text } from './messages';
 import { blocked } from './site-exceptions';
 import { useSiteDuplicates } from './site-login-conflict';
 import type { Login } from './site-logins';
+import { useProfileDestination } from './vault-profile';
 import { ItemAudience } from './item-audience';
 
 export const EditorActivity = createContext<((open: boolean) => void) | null>(null);
@@ -200,6 +201,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const { pending, error, run, clearError } = useTask();
   const profile = client.snapshot().profileId!;
   const audience = itemAudience(view, profile, draft.item);
+  const identity = useProfileDestination(audience.key);
   const [chosen, setChosen] = useState(audience.key);
   const [confirmed, setConfirmed] = useState<string>();
   const review = useRef<HTMLSpanElement>(null);
@@ -283,7 +285,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
         spellCheck={false}
         onSubmit={(event) => {
           event.preventDefault();
-          if (importing || incomplete || needsReview) return;
+          if (importing || incomplete || needsReview || identity.blocked) return;
           if (duplicates.needsChoice) return duplicates.review();
           const trigger = document.activeElement;
           const data = new FormData(event.currentTarget);
@@ -303,6 +305,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             const attachment = file instanceof File && file.name ? file : undefined;
             if (content.kind === 'certificate') content.secret = certificatePem(content.secret);
             if (content.otp && (!content.localOtp || content.localOtp.seed !== undefined)) await client.otp(content);
+            identity.check();
             const state = client.snapshot();
             const latest = state.vaults.find((v) => v.directory.id === view.directory.id);
             if (!latest || state.locked || state.profileId !== profile || !writable(latest, profile, draft.item))
@@ -353,6 +356,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
           });
         }}
       >
+        {identity.destination}
         {site && (
           <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm">
             <p className="break-all font-semibold">
@@ -616,6 +620,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             required={kind === 'attachment' && !value.file}
           />
         </ExtraFields>
+        {identity.review}
         {readersChanged && (
           <div className="grid gap-2">
             {needsReview && <Failure message={chooseVault ? access.changeVault : access.changed} />}
@@ -640,7 +645,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
           draft={draft}
           audience={audience}
           reviewMatches={duplicates.needsChoice ? duplicates.review : undefined}
-          disabled={pending || importing || incomplete || needsReview}
+          disabled={pending || importing || incomplete || needsReview || identity.blocked}
           review={changed && !incomplete ? current.map((row) => rows?.get(row.id) ?? row) : undefined}
         />
       </form>

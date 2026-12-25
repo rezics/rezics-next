@@ -7,6 +7,19 @@ The same React manager runs in a browser, a browser extension and the Tauri shel
 has its own local profile and storage. The interface uses English labels and the device’s date and number formats.
 The source is licensed under AGPL-3.0-only.
 
+## Check which profile is open
+
+After unlocking, select the short profile ID above the sync status. Give it a nickname such as
+**Personal** to tell two installations apart. You can change or remove the nickname here.
+Only this installation keeps it. The full ID, paired account and sync server help you check the
+destination when two profiles have the same nickname or contain vaults with the same name.
+
+Changing REZICS accounts leaves the local Vault in place. To work with another local Vault, lock
+this one and open a different browser profile or installation. If Vault detects a different browser
+account, it locks and pauses sync. After unlocking locally, check the original paired account before
+saving. Local edits can reach that account when sync resumes. Disconnecting in **Settings** locks
+Vault and removes the sync connection. Your local nickname and items remain.
+
 ## Find a saved login
 
 In REZICS Browser, open **Vault passwords** from Workspace. On other clients, choose **Logins** in Vault.
