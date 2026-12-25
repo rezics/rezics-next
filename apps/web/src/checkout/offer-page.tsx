@@ -234,26 +234,34 @@ function OfferPurchase({
               </Alert>
             )}
             {currentExisting ? (
-              <Button
-                className="ui-control w-full text-center"
-                nativeButton={false}
-                render={
-                  <a
-                    onClick={(event) => {
-                      if (!origin.isCurrent()) event.preventDefault();
-                    }}
-                    href={localizeHref(
-                      currentExisting.code === 'benefit_already_owned' && currentExisting.entitlementId
-                        ? `/entitlements/${encodeURIComponent(currentExisting.entitlementId)}`
-                        : `/orders/${encodeURIComponent(currentExisting.orderId!)}`,
-                    )}
-                  />
-                }
+              <div
+                className="space-y-1"
+                onClickCapture={(event) => {
+                  if (!origin.isCurrent()) event.preventDefault();
+                }}
               >
-                {currentExisting.code === 'benefit_already_owned' && currentExisting.entitlementId
-                  ? m.offer_open_entitlement()
-                  : m.offer_open_order()}
-              </Button>
+                {currentExisting.entitlementId && (
+                  <Button
+                    className="ui-control w-full text-center"
+                    nativeButton={false}
+                    render={
+                      <a href={localizeHref(`/entitlements/${encodeURIComponent(currentExisting.entitlementId)}`)} />
+                    }
+                  >
+                    {m.offer_open_entitlement()}
+                  </Button>
+                )}
+                {currentExisting.orderId && (
+                  <Button
+                    className="ui-control w-full text-center"
+                    variant={currentExisting.entitlementId ? 'link' : 'default'}
+                    nativeButton={false}
+                    render={<a href={localizeHref(`/orders/${encodeURIComponent(currentExisting.orderId)}`)} />}
+                  >
+                    {m.offer_open_order()}
+                  </Button>
+                )}
+              </div>
             ) : phase === 'terms-changed' ? (
               <Button
                 type="button"

@@ -68,11 +68,13 @@ export function EntitlementPage({
   retry,
   history = {},
   onOpenReader,
+  viewerId,
 }: {
   page: BuyerEntitlementPage;
   locale: string;
   retry?: () => void;
   history?: PurchaseHistoryPosition | undefined;
+  viewerId?: string;
   onOpenReader?: (editionId: string, href: string) => boolean;
 }) {
   const header = {
@@ -134,7 +136,13 @@ export function EntitlementPage({
             : m.entitlements_dispute_consequence()}
         </p>
       )}
-      <BenefitReader benefit={benefit} active={hasActiveAccess(record)} locale={locale} onOpenReader={onOpenReader} />
+      <BenefitReader
+        viewerId={viewerId}
+        benefit={benefit}
+        active={hasActiveAccess(record)}
+        locale={locale}
+        onOpenReader={onOpenReader}
+      />
     </BuyerRecord>
   );
 }
