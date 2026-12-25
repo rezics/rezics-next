@@ -50,7 +50,12 @@
       const result = await fetch(url, refresh ? { ...options, cache: 'reload' } : { ...options, method: 'HEAD' });
       const type = url.endsWith('.css') ? /text\/css/i : /javascript/i;
       if (!result.ok || !type.test(result.headers.get('content-type'))) return false;
-      return !refresh || (await result.arrayBuffer()).byteLength > 0;
+      if (refresh) {
+        if (!(await result.arrayBuffer()).byteLength) return false;
+        // Keep a slow rollout moving across bounded attempts. This immutable response is now cached.
+        failed.delete(url);
+      }
+      return true;
     }
     // Keep concurrent probes bounded during a partial rollout.
     const urls = [...assets];
@@ -58,7 +63,7 @@
       const checks = await Promise.all(urls.slice(i, i + 8).map(availableAsset));
       if (!checks.every(Boolean)) return false;
     }
-    return current !== available || [...failed].every((url) => assets.has(url));
+    return current !== available || failed.size === 0;
   }
 
   let notice;
