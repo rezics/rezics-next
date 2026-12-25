@@ -1,3 +1,4 @@
+import { CorrectionEntry } from './correction-entry';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -252,6 +253,7 @@ function CharacterProfileLive({
     </Button>
   );
   const editing = !!(canCorrect && character && publicHref);
+  const guest = session === 'signed-out' && globalMutation;
   const description = pageText(character?.subject.descriptions, locale);
   const relationships = editing
     ? catalogueEntries.characterRelationships({ id: character.subject.id, label: label.text, locale, work })
@@ -264,7 +266,7 @@ function CharacterProfileLive({
       : undefined;
   return (
     <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 px-4 py-5 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
-      {editing ? (
+      {(editing || guest) && character && current && publicHref ? (
         <WorkIdentity
           summary={character?.summary}
           heading="h1"
@@ -357,13 +359,17 @@ function CharacterProfileLive({
         <EditorFailure reason="unavailable" locale={locale} />
       ) : (
         session !== 'signed-in' &&
+        (!id || session !== 'signed-out') &&
         (character || created || !transport.eligibility) && (
           <p role="status">
             {session === 'signed-out' ? m.catalogue_create_signed_out({}, o) : m.candidate_loading({}, o)}
           </p>
         )
       )}
-      {session === 'signed-out' && returnAfterSignIn && (
+      {guest && globalHref && character && (
+        <CorrectionEntry returnTo={returnAfterSignIn ?? globalHref} label={m.facts_title({}, o)} />
+      )}
+      {!id && session === 'signed-out' && returnAfterSignIn && (
         <a
           className={buttonVariants({ variant: 'outline', className: createActionClass })}
           href={`/auth/sign-in?return_to=${encodeURIComponent(returnAfterSignIn)}`}

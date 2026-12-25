@@ -150,7 +150,9 @@ async function fill(canvasElement: HTMLElement) {
   return canvas;
 }
 export const Route: Story = {
-  render: () => <PageStory visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry path="/catalogue/screen" />,
+  render: () => (
+    <PageStory visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry path="/catalogue/screen" />
+  ),
   parameters: {
     docs: {
       description: {
@@ -271,7 +273,7 @@ export const PublicEpisode: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const title = await canvas.findByRole('heading', { name: m.candidate_current() });
-    const link = within(title.closest('article')!).getByRole('link', { name: m.account_sign_in() });
+    const link = within(title.closest('article')!).getByRole('link', { name: m.facts_title() });
     await expect(new URL(link.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
       '/the-observatory/screen',
     );

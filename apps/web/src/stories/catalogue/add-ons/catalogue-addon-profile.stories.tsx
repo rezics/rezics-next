@@ -104,7 +104,11 @@ const meta = {
 } satisfies Meta<typeof Example>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const RouteEntry: Story = { render: () => <PageStory visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry path="/catalogue/addon" /> };
+export const RouteEntry: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry path="/catalogue/addon" />
+  ),
+};
 export const Create: Story = {};
 export const BaseWork: Story = { args: { work: true } };
 export const CurrentProfile: Story = { args: { existing: true } };
@@ -118,7 +122,7 @@ export const Created: Story = {
   args: { work: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', {name: m.addon_base_use()}));
+    await userEvent.click(await canvas.findByRole('button', { name: m.addon_base_use() }));
     await expect(await canvas.findByText(m.addon_base_draft_note())).toBeVisible();
     await create(canvasElement);
     const correction = await canvas.findByRole('link', { name: m.addon_correct() });
@@ -251,7 +255,7 @@ export const CurrentSignedOut: Story = {
     await expect(canvas.getByRole('heading', { name: m.candidate_current() })).toBeVisible();
     const signIn = within(
       canvas.getByRole('heading', { name: m.addon_base_current_title() }).closest('article')!,
-    ).getByRole('link', { name: m.account_sign_in() });
+    ).getByRole('link', { name: m.addon_base_workspace_title() });
     await expect(new URL(signIn.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
       `/addon?work=${addonWorkId}`,
     );

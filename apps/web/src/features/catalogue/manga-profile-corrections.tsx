@@ -1,3 +1,4 @@
+import { profileFieldTarget } from './correction-field-address';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { SubjectFieldIndex } from './subject-edit-layout';
 import { WorkIdentity } from './work-identity';
@@ -42,6 +43,7 @@ export type MangaCorrectionPorts = {
 };
 type ReviewAddress = { property: string; candidate: string; session?: string | undefined };
 type CorrectionProps = {
+  guestReturnTo?: string | undefined;
   read: MangaReady | undefined;
   locale: string;
   disabled: boolean;
@@ -62,7 +64,10 @@ export function MangaCorrections(props: CorrectionProps) {
   if (!original.current && subject && isMangaType(subject.type))
     original.current = { id: subject.id, type: subject.type };
   const visible =
-    !!subject && !props.disabled && subject.id === original.current?.id && subject.type === original.current?.type;
+    !!subject &&
+    (!props.disabled || !!props.guestReturnTo) &&
+    subject.id === original.current?.id &&
+    subject.type === original.current?.type;
   return (
     <AuthoringDepartureBoundary sessionBound={false} navigationContext={correctionAddress}>
       <CatalogueCurrentReading
@@ -76,7 +81,15 @@ export function MangaCorrections(props: CorrectionProps) {
   );
 }
 
-function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = async () => [] }: CorrectionProps) {
+function MangaCorrectionsLive({
+  read,
+  locale,
+  disabled,
+  guestReturnTo,
+  ports,
+  reload,
+  search = async () => [],
+}: CorrectionProps) {
   // Reading recovery keeps this holder; departure and caller retirement never do.
   const workspace = useCatalogueLifetime('manga-corrections');
   const readingActive = useCurrentReadingActive();
@@ -337,8 +350,12 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
                   ...(!disabled && ports && classifications.length
                     ? [{ id: section + '-classification', label: labels.classification }]
                     : []),
-                  ...(ports && relations ? [{ id: section + '-relations', label: m.relation_title({}, o) }] : []),
-                  ...(ports && groups.writing.length ? [{ id: section + '-writing', label: labels.writing }] : []),
+                  ...(!guestReturnTo && ports && relations
+                    ? [{ id: section + '-relations', label: m.relation_title({}, o) }]
+                    : []),
+                  ...(!guestReturnTo && ports && groups.writing.length
+                    ? [{ id: section + '-writing', label: labels.writing }]
+                    : []),
                 ]}
               />
             </div>
@@ -361,13 +378,14 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
             const rows = fields.map((property) =>
               correctionProperty(current.release, subject.type, property) ? (
                 <FactField
+                  guestTarget={guestReturnTo ? profileFieldTarget(guestReturnTo) : undefined}
                   key={property}
                   fieldId={fieldId(property)}
                   property={property}
                   read={current}
                   locale={locale}
                   href={href}
-                  busy={busy || disabled || !ports}
+                  busy={busy || (disabled && !guestReturnTo) || !ports}
                   canStage={drafts.length < factLimit}
                   draft={drafts.find((draft) => draft.property === property)}
                   onDiscard={discard}
@@ -378,7 +396,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
                   inspectionAvailability={inspection}
                   onReview={(address) => active() && setReviewing(address)}
                   onStage={(source) => {
-                    if (!active()) return;
+                    if (disabled || !active()) return;
                     const next = stageFact(current, property, source);
                     if (next)
                       draftLabels.current.set(property, pageText(current.release.properties[property]!.labels, locale));
@@ -496,7 +514,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
           review={ports.review}
         />
       )}
-      {ports && (
+      {!guestReturnTo && ports && (
         <div className="space-y-6">
           <section className="space-y-4" hidden={!relations}>
             {subject && relations && (

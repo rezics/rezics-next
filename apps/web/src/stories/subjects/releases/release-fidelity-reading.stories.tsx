@@ -10,7 +10,10 @@ import { candidateContext } from '../../../subject/candidates';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { bookEditions } from '../../../kernel/fixtures/book-showcase';
+import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
+import { subjectHref } from '../../../subject/subject-href';
+import { PageStory, PatternStory } from '../../page';
 
 type ReadingScenario = 'admitted' | 'detail-unavailable';
 
@@ -138,5 +141,32 @@ export const DetailUnavailable: Story = {
     await userEvent.click(repeated[0]!);
     await canvas.findByText(m.release_fidelity_detail_unavailable());
     await expect(canvasElement.querySelectorAll('[data-slot="release-related"] > ul > li')).toHaveLength(2);
+  },
+};
+
+export const CheckAnEdition: Story = {
+  render: () => {
+    const edition = bookEditions[1]!;
+    const href = subjectHref({ id: edition.id, label: edition.labels.en! }, getLocale()).href;
+    return (
+      <PageStory
+        prepareSessionOnEntry
+        visitor="Signed Out"
+        prepareFixture={prepareBookShowcase}
+        path={`${href}/release`}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const edition = bookEditions[1]!;
+    const canvas = within(canvasElement);
+    const href = subjectHref({ id: edition.id, label: edition.labels.en! }, getLocale()).href;
+    expect(await canvas.findByRole('link', { name: edition.labels.en! })).toHaveAttribute('href', href);
+    const action = canvas.getByRole('link', { name: m.release_fidelity_current_edit() });
+    const signIn = new URL(action.getAttribute('href')!, 'https://rezics.invalid');
+    const target = new URL(signIn.searchParams.get('return_to')!, signIn);
+    expect(target.pathname).toBe(`${href}/release`);
+    expect(target.searchParams.get('context')).toBe(candidateContext);
+    expect(canvas.queryByRole('form')).toBeNull();
   },
 };

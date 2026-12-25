@@ -1,3 +1,4 @@
+import { profileFieldTarget } from './correction-field-address';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { WorkFactScope, WorkIdentity, workLink } from './work-identity';
 import {
@@ -222,6 +223,7 @@ function StoryArcProfileLive({
     locale,
   }).href;
   const editable = session === 'signed-in' && readable;
+  const guest = session === 'signed-out' && !!arc;
   // Only the completed explicit keyboard attempt may orient a reader whose opener lost focus.
   useLayoutEffect(() => {
     const intent = recoveryFocus.current;
@@ -361,6 +363,7 @@ function StoryArcProfileLive({
         <p role="status">{m.catalogue_create_unavailable({}, o)}</p>
       ) : (
         session !== 'signed-in' &&
+        (!id || session !== 'signed-out') &&
         (!!id || !transport.creation.eligibility) && (
           <p role="status">
             {session === 'signed-out' ? m.catalogue_create_signed_out({}, o) : m.candidate_loading({}, o)}{' '}
@@ -479,25 +482,27 @@ function StoryArcProfileLive({
           )}
         </section>
         {privateRead?.arc && (
-          <CatalogueCurrentReading visible={editable} ready={editable} revision={selection}>
+          <CatalogueCurrentReading visible={editable || guest} ready={editable || guest} revision={selection}>
             <div className="min-w-0 space-y-6 [&>article]:p-0">
-              {editable && arc && classification?.ok && href && (
+              {(editable || guest) && arc && classification?.ok && href && (
                 <div className="space-y-2">
                   <h2 id={section + '-facts'} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
                     {m.facts_title({}, o)}
                   </h2>
-                  <WorkFactScope read={classification} locale={locale} href={href} />
+                  <WorkFactScope guest={guest} read={classification} locale={locale} href={href} />
                 </div>
               )}
               <SubjectFacts
                 embedded
-                key={privateRead.arc.subject.id}
+                key={JSON.stringify([privateRead.arc.subject.id, session])}
+                guestTarget={guest ? profileFieldTarget(signInAddress) : undefined}
+                onReload={guest ? reload : undefined}
                 initial={storyArcFacts(privateRead)}
                 locale={locale}
                 transport={facts(privateRead.arc.subject.id)}
                 review={(property, token) => review(privateRead.arc!.subject.id, property, token)}
               />
-              {classification?.ok && (
+              {!guest && classification?.ok && (
                 <AuthoringDepartureBoundary>
                   <StoryArcClassificationReview
                     key={privateRead.arc.subject.id}

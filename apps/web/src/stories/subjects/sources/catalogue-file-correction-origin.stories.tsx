@@ -229,9 +229,15 @@ export const SignedOutRoute: Story = {
   render: () => <PageStory visitor="Signed Out" path={`${subjectHref(animeSpecial, getLocale()).href}/file`} />,
   play: async ({ canvasElement }) => {
     const heading = await within(canvasElement).findByRole('heading', { name: m.catalogue_file_title(), level: 1 });
-    const link = await within(heading.closest('section')!).findByRole('link', { name: m.account_sign_in() });
+    const link = await within(heading.closest('section')!).findByRole('link', {
+      name: m.release_fidelity_current_edit(),
+    });
     await expect(new URL(link.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
       `${subjectHref(animeSpecial, getLocale()).href}/file`,
+    );
+    expect(within(heading.closest('section')!).getByRole('link', { name: animeSpecial.label })).toHaveAttribute(
+      'href',
+      subjectHref(animeSpecial, getLocale()).href,
     );
     await expect(canvasElement.querySelector('[data-slot="catalogue-file-profile"]')).toBeNull();
   },

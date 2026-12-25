@@ -1,3 +1,6 @@
+import { useCorrectionFieldReturn } from './correction-field-return';
+import { CorrectionEntry } from './correction-entry';
+import { correctionFieldId } from './correction-field-address';
 import { LANGUAGE_PROPERTY } from '../../subject/language';
 import { useCatalogueOutcomeFocus } from './catalogue-return-focus';
 import { creditLabel, roleFirst } from './credit-fields';
@@ -389,6 +392,7 @@ function FactDiscard({
 }
 
 function FactField({
+  guestTarget,
   fieldId,
   summaryId,
   reviewPath,
@@ -409,6 +413,7 @@ function FactField({
   focusReference,
   inspectionAvailability,
 }: {
+  guestTarget?: ((property: string, source: string | null) => string) | undefined;
   fieldId?: string | undefined;
   summaryId?: string | undefined;
   reviewPath?: ((draft: FactDraft) => ReactNode) | undefined;
@@ -471,6 +476,7 @@ function FactField({
         }
       : undefined;
   const row = useRef<HTMLElement>(null);
+  const returning = useCorrectionFieldReturn(row, property, visible && !guestTarget);
   const privateHeadingId = useId();
   const latestOpening = useRef({ read, property, locale, href, editorHref, draft, visible });
   latestOpening.current = { read, property, locale, href, editorHref, draft, visible };
@@ -529,21 +535,34 @@ function FactField({
   if (!visible) return null;
   const inlineEdit =
     !draft && !sourceUnavailable && (!selected.length || (choice.automatic && !definition.multivalued));
-  const editButton = (
-    <Button
-      type="button"
-      variant="outline"
-      className={factActionClassName}
-      disabled={!canEdit}
-      onClick={(event) => {
-        if (canEdit) stage(event, sourceSelected ? source : null);
-      }}
-    >
-      {m.facts_edit_field({}, o)}
-    </Button>
-  );
+  const editButton =
+    guestTarget && canEdit ? (
+      <CorrectionEntry
+        returnTo={guestTarget(property, sourceSelected ? source : null)}
+        label={m.facts_edit_field({}, o)}
+        className={factActionClassName}
+      />
+    ) : (
+      <Button
+        type="button"
+        variant="outline"
+        className={factActionClassName}
+        disabled={!canEdit}
+        onClick={(event) => {
+          if (canEdit) stage(event, sourceSelected ? source : null);
+        }}
+      >
+        {m.facts_edit_field({}, o)}
+      </Button>
+    );
   return (
-    <section ref={row} aria-label={label} className="min-w-0 [overflow-wrap:anywhere]">
+    <section
+      ref={row}
+      id={correctionFieldId(property)}
+      tabIndex={returning ? -1 : undefined}
+      aria-label={label}
+      className="min-w-0 scroll-mt-24 [overflow-wrap:anywhere]"
+    >
       <ContentItemFrame
         as="div"
         className={
@@ -638,17 +657,25 @@ function FactField({
               }
             >
               {editButton}
-              {(!!selected.length || sourceUnavailable) && definition.multivalued && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={factActionClassName}
-                  disabled={busy || !canStage}
-                  onClick={(event) => stage(event, null)}
-                >
-                  {m.facts_add_value({}, o)}
-                </Button>
-              )}
+              {(!!selected.length || sourceUnavailable) &&
+                definition.multivalued &&
+                (guestTarget ? (
+                  <CorrectionEntry
+                    returnTo={guestTarget(property, null)}
+                    label={m.facts_add_value({}, o)}
+                    className={factActionClassName}
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={factActionClassName}
+                    disabled={busy || !canStage}
+                    onClick={(event) => stage(event, null)}
+                  >
+                    {m.facts_add_value({}, o)}
+                  </Button>
+                ))}
             </div>
           </div>
         ) : (
@@ -861,6 +888,7 @@ function SubjectFactsWorkspace(props: Parameters<typeof SubjectFactsLive>[0]) {
 }
 
 function SubjectFactsLive({
+  guestTarget,
   initial,
   locale,
   transport,
@@ -876,6 +904,7 @@ function SubjectFactsLive({
   onReload,
 }: {
   initial: EditorRead;
+  guestTarget?: ((property: string, source: string | null) => string) | undefined;
   locale: string;
   transport: FactsTransport;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
@@ -1287,7 +1316,9 @@ function SubjectFactsLive({
         )}
       </div>
       {profileIntro}
-      {proposalAvailability === 'unavailable' && <p role="status">{m.correction_actions_unavailable({}, o)}</p>}
+      {!guestTarget && proposalAvailability === 'unavailable' && (
+        <p role="status">{m.correction_actions_unavailable({}, o)}</p>
+      )}
       {proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
     </>
   );
@@ -1480,6 +1511,7 @@ function SubjectFactsLive({
                   </ContentItemHeading>
                   {groups[group].map((property, index) => (
                     <FactField
+                      guestTarget={guestTarget}
                       key={property}
                       fieldId={ownsDrafts ? `${sectionId}-${group}-${index}` : undefined}
                       summaryId={ownsDrafts ? `${sectionId}-summary` : undefined}

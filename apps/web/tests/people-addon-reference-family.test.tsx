@@ -232,13 +232,12 @@ test('People credit and Addon base references share installed parts without chan
         await waitFor(() => expect(host.textContent).toContain(personTitle));
         expect(frame()).toBeNull();
         expect(host.querySelectorAll('form')).toHaveLength(session === 'signed-in' ? 1 : 0);
-        if (session !== 'signed-in')
+        if (session === 'signed-out') {
+          const action = within(host).getByRole('link', { name: m.facts_title() });
+          expect(decodeURIComponent(action.getAttribute('href')!)).toContain(`/subjects/${peoplePersonId}/`);
+        } else if (session !== 'signed-in')
           expect(readingText()).toContain(
-            session === 'signed-out'
-              ? m.catalogue_create_signed_out()
-              : session === 'unavailable'
-                ? m.catalogue_create_unavailable()
-                : m.catalogue_create_loading(),
+            session === 'unavailable' ? m.catalogue_create_unavailable() : m.catalogue_create_loading(),
           );
       }
 

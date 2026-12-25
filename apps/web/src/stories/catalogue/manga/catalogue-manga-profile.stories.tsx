@@ -22,11 +22,13 @@ import definitions from '../../../kernel/recorded/definitions-release.json';
 function MangaStory({
   correction = false,
   volume = false,
+  resumePages = false,
   signedOut = false,
 }: {
   scenario?: MangaScenario;
   correction?: boolean;
   volume?: boolean;
+  resumePages?: boolean;
   signedOut?: boolean;
   longIdentity?: boolean;
 }) {
@@ -41,7 +43,9 @@ function MangaStory({
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
       accountId={signedOut ? undefined : catalogueContributor}
       credentialMode={signedOut ? 'anonymous' : 'session'}
-      path={correction ? `${href}/manga` : '/catalogue/manga'}
+      path={
+        correction ? `${href}/manga${resumePages ? '#correction-field-schema:numberOfPages' : ''}` : '/catalogue/manga'
+      }
     />
   );
 }
@@ -398,7 +402,26 @@ export const CorrectionLongIdentity: Story = {
   args: { correction: true, volume: true, longIdentity: true },
   play: ({ canvasElement }) => inspectCorrectionIdentity(canvasElement, mangaVolumeId, 'schema:PublicationVolume'),
 };
-export const CorrectionSignedOut: Story = { args: { correction: true, signedOut: true } };
+export const CorrectionSignedOut: Story = {
+  args: { correction: true, signedOut: true, volume: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pages = within(await canvas.findByRole('region', { name: fieldName('schema:numberOfPages') }));
+    const action = pages.getByRole('link', { name: m.facts_edit_field() });
+    const signIn = new URL(action.getAttribute('href')!, 'https://rezics.invalid');
+    const destination = new URL(signIn.searchParams.get('return_to')!, signIn);
+    expect(destination.pathname).toContain(`/subjects/${mangaVolumeId}/`);
+    expect(destination.hash).toBe('#correction-field-schema:numberOfPages');
+  },
+};
+
+export const ContinueWithPageCount: Story = {
+  args: { correction: true, volume: true, resumePages: true },
+  play: async ({ canvasElement }) => {
+    const pages = await within(canvasElement).findByRole('region', { name: fieldName('schema:numberOfPages') });
+    await waitFor(() => expect(pages).toHaveFocus());
+  },
+};
 export const CorrectionLoading: Story = { args: { correction: true, scenario: 'loading' } };
 export const CorrectionUnavailable: Story = { args: { correction: true, scenario: 'unavailable' } };
 async function correctionFailure(canvasElement: HTMLElement, message: string) {

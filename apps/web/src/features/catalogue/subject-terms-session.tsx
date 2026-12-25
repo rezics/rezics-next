@@ -17,12 +17,14 @@ export const SubjectTermsSession = candidateSession(function SubjectTermsSession
   locale,
   returnToChanges,
   signInSearch,
+  returnLanguage,
   via,
 }: {
   id: string;
   locale: string;
   returnToChanges?: boolean;
   signInSearch?: string;
+  returnLanguage?: string | undefined;
   via?: string | undefined;
 }) {
   const work = useCatalogueLifetime(JSON.stringify([id, locale, signInSearch, returnToChanges, via]));
@@ -71,6 +73,7 @@ export const SubjectTermsSession = candidateSession(function SubjectTermsSession
       )}
       <SubjectTermsPage
         signInSearch={signInSearch}
+        returnLanguage={returnLanguage}
         id={id}
         locale={locale}
         session={state}

@@ -1,4 +1,4 @@
-import { websiteSignInHref } from '../../session/return-target';
+import { CorrectionEntry } from './correction-entry';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { SubjectTermsNavigationGuard } from './subject-terms-navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -145,6 +145,7 @@ function SubjectTermsPageLive({
   transport,
   typeLabels,
   signInSearch,
+  returnLanguage,
 }: {
   id: string;
   locale: string;
@@ -152,6 +153,7 @@ function SubjectTermsPageLive({
   transport: TermsTransport;
   typeLabels?: Record<string, string>;
   signInSearch?: string | undefined;
+  returnLanguage?: string | undefined;
 }) {
   const formId = useId();
   const domId = (part: string) => `${formId}-${part}`;
@@ -272,6 +274,13 @@ function SubjectTermsPageLive({
       : query.data?.state === 'ready'
         ? query.data.snapshot
         : undefined;
+  const restored = useRef(false);
+  if (base && !restored.current) {
+    restored.current = true;
+    if (returnLanguage && termFields.some((field) => Object.hasOwn(base.subject[field], returnLanguage))) {
+      setLanguage(returnLanguage);
+    }
+  }
   // A rejected resolution is still an edit against the comparison, never the original draft.
   const stale =
     failure?.reason === 'stale' ||
@@ -1007,6 +1016,13 @@ function SubjectTermsPageLive({
     { value: 'set', label: m.catalogue_terms_replace({}, options) },
     { value: 'remove', label: m.catalogue_terms_remove({}, options) },
   ] as const;
+  const guestReturnTo =
+    base &&
+    !saved &&
+    !base.profileHref &&
+    (session === 'signed-out' || (session === 'signed-in' && authority.viewer === 'signed-out'))
+      ? `${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}${language !== locale && /^[a-zA-Z0-9-]{1,64}$/.test(language) ? `#language-${language}` : ''}`
+      : undefined;
   const identity = base && !saved ? pickText(base.subject.labels, locale) : undefined;
   const typeLabel = base ? typeLabels?.[base.subject.type] : undefined;
   const errors = failure?.errors ?? [];
@@ -1156,35 +1172,11 @@ function SubjectTermsPageLive({
       )}
       {base && row && (
         <>
-          {session !== 'signed-in' && !base.profileHref && (
+          {session !== 'signed-in' && !base.profileHref && !guestReturnTo && (
             <p role="status">
-              {session === 'signed-out'
-                ? m.catalogue_terms_sign_in({}, options)
-                : session === 'unavailable'
-                  ? m.catalogue_create_unavailable({}, options)
-                  : m.catalogue_create_loading({}, options)}
-              {session === 'signed-out' && !base.profileHref && (
-                <>
-                  {' '}
-                  <a
-                    className={linkClassName}
-                    href={websiteSignInHref(`${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}`)}
-                  >
-                    {m.account_sign_in({}, options)}
-                  </a>
-                </>
-              )}
-            </p>
-          )}
-          {!saved && session === 'signed-in' && authority.viewer === 'signed-out' && !base.profileHref && (
-            <p role="status">
-              {m.catalogue_terms_sign_in({}, options)}{' '}
-              <a
-                className={linkClassName}
-                href={websiteSignInHref(`${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}`)}
-              >
-                {m.account_sign_in({}, options)}
-              </a>
+              {session === 'unavailable'
+                ? m.catalogue_create_unavailable({}, options)
+                : m.catalogue_create_loading({}, options)}
             </p>
           )}
           {!saved && base.profileHref && !correctionAllowed && (
@@ -1296,47 +1288,57 @@ function SubjectTermsPageLive({
                     </SelectContent>
                   </Select>
                 </Field>
-                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_fit-content(56%)] items-end gap-x-3 gap-y-2">
-                  <Field
-                    className="min-w-0 flex-1"
-                    data-invalid={languageError || undefined}
-                    data-disabled={locked || undefined}
-                  >
-                    <FieldLabel htmlFor={domId('new-language')}>
-                      {m.catalogue_terms_new_language({}, options)}
-                    </FieldLabel>
-                    <Input
-                      id={domId('new-language')}
-                      value={newLanguage}
-                      disabled={locked}
-                      maxLength={64}
-                      aria-invalid={languageError}
-                      aria-describedby={languageError ? domId('new-language-error') : domId('language-help')}
-                      onChange={(event) => {
-                        if (!canEditWorkspace()) return;
-                        setNewLanguage(event.target.value);
-                        setLanguageError(false);
-                      }}
+                {guestReturnTo ? (
+                  <div className="self-end">
+                    <CorrectionEntry
+                      returnTo={guestReturnTo}
+                      label={m.catalogue_terms_title({}, options)}
+                      className={actionClassName}
                     />
-                  </Field>
-                  <Button
-                    className={actionClassName}
-                    type="button"
-                    variant="outline"
-                    disabled={locked}
-                    onClick={(event) => reachLanguage(event, newLanguage, 'add')}
-                  >
-                    {m.catalogue_create_add_language({}, options)}
-                  </Button>
-                  {languageError && (
-                    <FieldError className="col-span-full" id={domId('new-language-error')}>
-                      {m.catalogue_terms_validation_language({}, options)}
-                    </FieldError>
-                  )}
-                  <FieldDescription className="col-span-full" id={domId('language-help')}>
-                    {m.catalogue_create_language_help({}, options)}
-                  </FieldDescription>
-                </div>
+                  </div>
+                ) : (
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_fit-content(56%)] items-end gap-x-3 gap-y-2">
+                    <Field
+                      className="min-w-0 flex-1"
+                      data-invalid={languageError || undefined}
+                      data-disabled={locked || undefined}
+                    >
+                      <FieldLabel htmlFor={domId('new-language')}>
+                        {m.catalogue_terms_new_language({}, options)}
+                      </FieldLabel>
+                      <Input
+                        id={domId('new-language')}
+                        value={newLanguage}
+                        disabled={locked}
+                        maxLength={64}
+                        aria-invalid={languageError}
+                        aria-describedby={languageError ? domId('new-language-error') : domId('language-help')}
+                        onChange={(event) => {
+                          if (!canEditWorkspace()) return;
+                          setNewLanguage(event.target.value);
+                          setLanguageError(false);
+                        }}
+                      />
+                    </Field>
+                    <Button
+                      className={actionClassName}
+                      type="button"
+                      variant="outline"
+                      disabled={locked}
+                      onClick={(event) => reachLanguage(event, newLanguage, 'add')}
+                    >
+                      {m.catalogue_create_add_language({}, options)}
+                    </Button>
+                    {languageError && (
+                      <FieldError className="col-span-full" id={domId('new-language-error')}>
+                        {m.catalogue_terms_validation_language({}, options)}
+                      </FieldError>
+                    )}
+                    <FieldDescription className="col-span-full" id={domId('language-help')}>
+                      {m.catalogue_create_language_help({}, options)}
+                    </FieldDescription>
+                  </div>
+                )}
               </FormFields>
               {!storedLanguage && <p role="status">{m.catalogue_terms_empty({}, options)}</p>}
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1345,7 +1347,8 @@ function SubjectTermsPageLive({
                   tabIndex={-1}
                   className="scroll-mt-24 text-xl font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                 >
-                  {m.creator_editions_draft({}, options)} · {languageName(language, locale) ?? language}
+                  {guestReturnTo ? m.candidate_current({}, options) : m.creator_editions_draft({}, options)} ·{' '}
+                  {languageName(language, locale) ?? language}
                   {languageName(language, locale) && (
                     <span className="ms-2 text-sm font-normal text-muted-foreground">{language}</span>
                   )}
@@ -1381,117 +1384,123 @@ function SubjectTermsPageLive({
                             </span>
                           </dd>
                         </dl>
-                        <FieldGroup>
-                          <Field data-invalid={invalid || undefined} data-disabled={locked || undefined}>
-                            <FieldLabel htmlFor={domId(`${field}-mode`)}>
-                              {m.catalogue_terms_action({}, options)}
-                            </FieldLabel>
-                            <Select
-                              disabled={locked}
-                              items={actions}
-                              value={row[field].mode}
-                              onValueChange={(mode) => {
-                                if (mode === 'keep' || mode === 'set' || mode === 'remove') update(field, { mode });
-                              }}
-                            >
-                              <SelectTrigger
-                                className={`${selectClassName} scroll-mt-32`}
-                                id={domId(`${field}-mode`)}
-                                aria-invalid={invalid}
-                                aria-describedby={errorId}
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectGroup>
-                                  {actions.map(({ value, label }) => (
-                                    <SelectItem key={value} data-value={value} value={value}>
-                                      {label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                          </Field>
-                          {row[field].mode === 'set' && (
+                        {!guestReturnTo && (
+                          <FieldGroup>
                             <Field data-invalid={invalid || undefined} data-disabled={locked || undefined}>
-                              <FieldLabel htmlFor={domId(field)}>{fieldLabel(field)}</FieldLabel>
-                              {field === 'aliases' ? (
-                                <Textarea
-                                  className="max-h-[min(50dvh,24rem)] min-w-0 scroll-mt-32 overflow-y-auto [overflow-wrap:anywhere] focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-                                  id={domId(field)}
-                                  lang={language}
-                                  value={row[field].value}
-                                  rows={3}
-                                  aria-invalid={invalid}
-                                  aria-describedby={[domId('aliases-help'), errorId].filter(Boolean).join(' ')}
-                                  onChange={(event) => update(field, { value: event.target.value })}
-                                />
-                              ) : (
-                                <Input
-                                  className="min-w-0 scroll-mt-32"
-                                  id={domId(field)}
-                                  lang={language}
-                                  value={row[field].value}
-                                  maxLength={250}
+                              <FieldLabel htmlFor={domId(`${field}-mode`)}>
+                                {m.catalogue_terms_action({}, options)}
+                              </FieldLabel>
+                              <Select
+                                disabled={locked}
+                                items={actions}
+                                value={row[field].mode}
+                                onValueChange={(mode) => {
+                                  if (mode === 'keep' || mode === 'set' || mode === 'remove') update(field, { mode });
+                                }}
+                              >
+                                <SelectTrigger
+                                  className={`${selectClassName} scroll-mt-32`}
+                                  id={domId(`${field}-mode`)}
                                   aria-invalid={invalid}
                                   aria-describedby={errorId}
-                                  onChange={(event) => update(field, { value: event.target.value })}
-                                />
-                              )}
-                              {field === 'aliases' && (
-                                <FieldDescription id={domId('aliases-help')}>
-                                  {m.catalogue_terms_alias_limits({}, options)}
-                                </FieldDescription>
-                              )}
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectGroup>
+                                    {actions.map(({ value, label }) => (
+                                      <SelectItem key={value} data-value={value} value={value}>
+                                        {label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
                             </Field>
-                          )}
-                          {invalid && <FieldError id={errorId} errors={messages.map((message) => ({ message }))} />}
-                        </FieldGroup>
+                            {row[field].mode === 'set' && (
+                              <Field data-invalid={invalid || undefined} data-disabled={locked || undefined}>
+                                <FieldLabel htmlFor={domId(field)}>{fieldLabel(field)}</FieldLabel>
+                                {field === 'aliases' ? (
+                                  <Textarea
+                                    className="max-h-[min(50dvh,24rem)] min-w-0 scroll-mt-32 overflow-y-auto [overflow-wrap:anywhere] focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                                    id={domId(field)}
+                                    lang={language}
+                                    value={row[field].value}
+                                    rows={3}
+                                    aria-invalid={invalid}
+                                    aria-describedby={[domId('aliases-help'), errorId].filter(Boolean).join(' ')}
+                                    onChange={(event) => update(field, { value: event.target.value })}
+                                  />
+                                ) : (
+                                  <Input
+                                    className="min-w-0 scroll-mt-32"
+                                    id={domId(field)}
+                                    lang={language}
+                                    value={row[field].value}
+                                    maxLength={250}
+                                    aria-invalid={invalid}
+                                    aria-describedby={errorId}
+                                    onChange={(event) => update(field, { value: event.target.value })}
+                                  />
+                                )}
+                                {field === 'aliases' && (
+                                  <FieldDescription id={domId('aliases-help')}>
+                                    {m.catalogue_terms_alias_limits({}, options)}
+                                  </FieldDescription>
+                                )}
+                              </Field>
+                            )}
+                            {invalid && <FieldError id={errorId} errors={messages.map((message) => ({ message }))} />}
+                          </FieldGroup>
+                        )}
                       </FormFields>
                     </FieldSet>
                   );
                 })}
               </FieldGroup>
-              <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    className={actionClassName}
-                    type="button"
-                    variant="ghost"
-                    disabled={locked || !canDiscard}
-                    aria-describedby={domId('discard-help')}
-                    onClick={(event) => requestLocalAction(false, event.currentTarget)}
-                  >
-                    {m.catalogue_terms_discard_language({ language }, options)}
-                  </Button>
-                  {canRemoveLanguage && (
-                    <Button
-                      className={actionClassName}
-                      type="button"
-                      variant="ghost"
-                      disabled={locked}
-                      aria-describedby={domId('discard-help')}
-                      onClick={(event) => requestLocalAction(true, event.currentTarget)}
-                    >
-                      {m.catalogue_create_remove_language({}, options)}
-                    </Button>
-                  )}
-                </div>
-                <p id={domId('discard-help')} className="text-sm text-muted-foreground">
-                  {m.catalogue_terms_discard_help({}, options)}
-                </p>
-              </div>
-              <TermsDraftReview
-                id={domId('unsaved')}
-                edits={edits}
-                language={language}
-                locale={locale}
-                busy={busy}
-                locked={locked}
-                fieldLabel={fieldLabel}
-                onReach={reachLanguage}
-              />
+              {!guestReturnTo && (
+                <>
+                  <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
+                    <div className="flex flex-wrap gap-3">
+                      <Button
+                        className={actionClassName}
+                        type="button"
+                        variant="ghost"
+                        disabled={locked || !canDiscard}
+                        aria-describedby={domId('discard-help')}
+                        onClick={(event) => requestLocalAction(false, event.currentTarget)}
+                      >
+                        {m.catalogue_terms_discard_language({ language }, options)}
+                      </Button>
+                      {canRemoveLanguage && (
+                        <Button
+                          className={actionClassName}
+                          type="button"
+                          variant="ghost"
+                          disabled={locked}
+                          aria-describedby={domId('discard-help')}
+                          onClick={(event) => requestLocalAction(true, event.currentTarget)}
+                        >
+                          {m.catalogue_create_remove_language({}, options)}
+                        </Button>
+                      )}
+                    </div>
+                    <p id={domId('discard-help')} className="text-sm text-muted-foreground">
+                      {m.catalogue_terms_discard_help({}, options)}
+                    </p>
+                  </div>
+                  <TermsDraftReview
+                    id={domId('unsaved')}
+                    edits={edits}
+                    language={language}
+                    locale={locale}
+                    busy={busy}
+                    locked={locked}
+                    fieldLabel={fieldLabel}
+                    onReach={reachLanguage}
+                  />
+                </>
+              )}
               {failure && (
                 <ContentItemFrame as="div" role="alert" className={frameClassName}>
                   <p>{failureText(failure.reason)}</p>
@@ -1641,28 +1650,30 @@ function SubjectTermsPageLive({
                   }}
                 />
               )}
-              <FormActions>
-                <Button
-                  className={actionClassName}
-                  type="submit"
-                  disabled={
-                    busy ||
-                    !!activeDecision ||
-                    session !== 'signed-in' ||
-                    !correctionAllowed ||
-                    (stale &&
-                      (comparison?.state !== 'ready' || !reviewCurrent || !hasTermsPatch(resolved?.patch ?? {})))
-                  }
-                >
-                  {busy
-                    ? m.correction_saving({}, options)
-                    : uncertain
-                      ? m.catalogue_create_retry({}, options)
-                      : comparison?.state === 'ready'
-                        ? m.catalogue_terms_confirm({}, options)
-                        : m.catalogue_terms_save({}, options)}
-                </Button>
-              </FormActions>
+              {!guestReturnTo && (
+                <FormActions>
+                  <Button
+                    className={actionClassName}
+                    type="submit"
+                    disabled={
+                      busy ||
+                      !!activeDecision ||
+                      session !== 'signed-in' ||
+                      !correctionAllowed ||
+                      (stale &&
+                        (comparison?.state !== 'ready' || !reviewCurrent || !hasTermsPatch(resolved?.patch ?? {})))
+                    }
+                  >
+                    {busy
+                      ? m.correction_saving({}, options)
+                      : uncertain
+                        ? m.catalogue_create_retry({}, options)
+                        : comparison?.state === 'ready'
+                          ? m.catalogue_terms_confirm({}, options)
+                          : m.catalogue_terms_save({}, options)}
+                  </Button>
+                </FormActions>
+              )}
             </form>
           )}
         </>

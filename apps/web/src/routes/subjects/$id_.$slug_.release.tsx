@@ -1,3 +1,4 @@
+import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -75,7 +76,20 @@ const canonicalRelease = createServerFn({ method: 'GET', strict: false })
     if (canonical.params.id !== data.id || canonical.params.slug !== data.slug)
       throw redirect(canonicalRedirect(`${canonical.href}/release`, data.search, data.hash));
     const { id, type } = current.data.subject;
-    if (!data.launcher || data.context !== candidateContext) return { id };
+    // Only an anonymous public reading may supply the guest heading.
+    const identity =
+      authorization || data.context !== candidateContext
+        ? undefined
+        : {
+            id,
+            href: canonical.href,
+            typeId: type,
+            summary: current.data.summary,
+            label:
+              pickText(current.data.subject.labels, data.locale).text ||
+              m.subject_value_unlabelled({}, { locale: data.locale as never }),
+          };
+    if (!data.launcher || data.context !== candidateContext) return { id, identity };
     const { kernelClient } = await import('../../kernel/client');
     const selected = await readProjectRelease(kernelClient(data.locale), id, data.launcher);
     const alternatives =
@@ -85,7 +99,13 @@ const canonicalRelease = createServerFn({ method: 'GET', strict: false })
             version,
           }))
         : [];
-    return { id, projectRelease: selected?.state === 'published' ? selected.data : undefined, alternatives, type };
+    return {
+      id,
+      identity,
+      projectRelease: selected?.state === 'published' ? selected.data : undefined,
+      alternatives,
+      type,
+    };
   });
 
 export const Route = createFileRoute('/subjects/$id_/$slug_/release')({
@@ -139,22 +159,25 @@ function ReleaseRoute() {
   const page = Route.useLoaderData();
   const locale = getLocale();
   return (
-    <ReleaseFidelitySession
-      id={page.id}
-      locale={locale}
-      acquisition={
-        'type' in page && page.type ? (
-          <ProjectRelease
-            data={page.projectRelease}
-            alternatives={page.alternatives ?? []}
-            context={{ subjectId: page.id, subjectType: page.type, locale }}
-          />
-        ) : undefined
-      }
-      context={context}
-      realm={realm}
-      returnTo={via}
-      initialReview={reviewProperty && candidate ? { property: reviewProperty, candidate } : undefined}
-    />
+    <SpecialistVisit>
+      <ReleaseFidelitySession
+        identity={'identity' in page ? page.identity : undefined}
+        id={page.id}
+        locale={locale}
+        acquisition={
+          'type' in page && page.type ? (
+            <ProjectRelease
+              data={page.projectRelease}
+              alternatives={page.alternatives ?? []}
+              context={{ subjectId: page.id, subjectType: page.type, locale }}
+            />
+          ) : undefined
+        }
+        context={context}
+        realm={realm}
+        returnTo={via}
+        initialReview={reviewProperty && candidate ? { property: reviewProperty, candidate } : undefined}
+      />
+    </SpecialistVisit>
   );
 }

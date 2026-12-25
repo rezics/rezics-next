@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
-import { SignInPrompt } from '../../threads/write-prompts';
+import { CorrectionEntry } from './correction-entry';
 
 const VisitAddress = createContext<string | undefined>(undefined);
 
@@ -12,10 +12,18 @@ export function SpecialistVisit({ children }: { children: ReactNode }) {
   return <VisitAddress.Provider value={address}>{children}</VisitAddress.Provider>;
 }
 
-export function SpecialistSignIn({ locale }: { locale: string }) {
-  const returnTo = useContext(VisitAddress);
+export function SpecialistSignIn({
+  locale,
+  label,
+  fallback,
+}: {
+  locale: string;
+  label?: string;
+  fallback?: string | undefined;
+}) {
+  const returnTo = useContext(VisitAddress) ?? fallback;
   return returnTo ? (
-    <SignInPrompt compact returnTo={returnTo} label={m.account_sign_in({}, { locale: locale as never })} />
+    <CorrectionEntry returnTo={returnTo} label={label ?? m.facts_title({}, { locale: locale as never })} />
   ) : null;
 }
 
