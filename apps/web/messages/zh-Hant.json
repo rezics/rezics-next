@@ -8407,6 +8407,7 @@
   "library_label_restore_expired": "復原期限已過。",
   "library_label_restore_occupied": "同名標籤已存在。",
   "library_label_restore_stale": "此標籤在刪除後已變更。",
+  "library_label_restored": "已復原 {name}",
   "library_label_retry_page": "重試此頁",
   "library_label_shelf_closed": "目前無法使用此書架。",
   "library_label_shelf_empty": "此標籤目前沒有作品。",

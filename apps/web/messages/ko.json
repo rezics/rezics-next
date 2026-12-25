@@ -8407,6 +8407,7 @@
   "library_label_restore_expired": "되돌리기 기간이 만료되었습니다.",
   "library_label_restore_occupied": "이제 다른 라벨이 이 이름을 사용합니다.",
   "library_label_restore_stale": "이 라벨은 삭제된 뒤에 변경되었습니다.",
+  "library_label_restored": "{name} 복원됨",
   "library_label_retry_page": "이 페이지 다시 시도",
   "library_label_shelf_closed": "지금은 이 선반을 사용할 수 없습니다.",
   "library_label_shelf_empty": "아직 이 라벨이 붙은 작품이 없습니다.",

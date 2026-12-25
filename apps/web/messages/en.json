@@ -8407,6 +8407,7 @@
   "library_label_restore_expired": "The undo period has ended.",
   "library_label_restore_occupied": "Another label now uses this name.",
   "library_label_restore_stale": "This label changed after it was deleted.",
+  "library_label_restored": "Restored {name}",
   "library_label_retry_page": "Retry this page",
   "library_label_shelf_closed": "This shelf isn’t available right now.",
   "library_label_shelf_empty": "No works have this label yet.",

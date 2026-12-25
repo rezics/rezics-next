@@ -8407,6 +8407,7 @@
   "library_label_restore_expired": "Die Frist zum Rückgängigmachen ist abgelaufen.",
   "library_label_restore_occupied": "Ein anderes Schlagwort verwendet diesen Namen jetzt.",
   "library_label_restore_stale": "Dieses Schlagwort wurde nach dem Löschen geändert.",
+  "library_label_restored": "{name} wiederhergestellt",
   "library_label_retry_page": "Diese Seite erneut versuchen",
   "library_label_shelf_closed": "Dieses Regal ist derzeit nicht verfügbar.",
   "library_label_shelf_empty": "Noch hat kein Werk dieses Schlagwort.",

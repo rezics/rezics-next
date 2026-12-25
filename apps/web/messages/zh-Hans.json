@@ -8407,6 +8407,7 @@
   "library_label_restore_expired": "撤销期限已过。",
   "library_label_restore_occupied": "同名标签已存在。",
   "library_label_restore_stale": "此标签在删除之后已更改。",
+  "library_label_restored": "已恢复 {name}",
   "library_label_retry_page": "重试此页面",
   "library_label_shelf_closed": "此书架目前不可用。",
   "library_label_shelf_empty": "此标签下还没有作品。",
