@@ -1435,6 +1435,7 @@ export function PageData({
   headerActions,
   bookLead,
   readingView,
+  reviewNode,
   reviewsHref,
   software,
   detailsHref,
@@ -1493,6 +1494,7 @@ export function PageData({
   contentLanguage?: string;
   /** Only Overview bounds fact previews; Details retains every admitted value. */
   readingView?: string;
+  reviewNode?: string | undefined;
   reviewsHref?: string | undefined;
   software?: SoftwareOverviewReading | undefined;
   detailLead?: Options['detailLead'];
@@ -1755,6 +1757,7 @@ export function PageData({
     spoilerShow: resolved.spoilerShow,
     details: resolved.details,
     ...(readingView ? { readingView } : {}),
+    reviewNode,
     reviewsHref,
     cover: resolved.cover,
     coverVia: resolved.coverVia,

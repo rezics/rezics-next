@@ -9,12 +9,11 @@ import { SubjectResourceLinks } from '../catalogue/subject-resource-links';
 import { SynopsisFootnoteOutlet } from './synopsis-footnotes';
 import { SynopsisSources, SynopsisSourcesProvider, useSynopsisSources } from './synopsis-sources';
 import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
-import { READING_REVIEW_PREVIEW_LIMIT } from './reading-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
 import { OverviewContext, viewHref } from './overview-context';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -127,6 +126,8 @@ export function pageRepresentation(context?: SelectedContext): PageRepresentatio
 export type OverviewValue = {
   locale: string;
   readingView?: string;
+  /** The first ReviewList, or the one requested for continuation. */
+  reviewNode?: string | undefined;
   hasSynopsis?: boolean;
   reviewsHref?: string | undefined;
   contentLanguage?: string;
@@ -1753,7 +1754,6 @@ function RatingSummaryBody(props: Record<string, unknown>) {
 const emptyCommunityAuthors = {};
 
 function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 'review' | 'discussion' }) {
-  const literaryOverview = useContext(ReadingDomainContext) === 'book';
   const state = useOverview(props.id);
   const node = String(props.id);
   const data = useSubjectCommunity(kind, node);
@@ -1799,9 +1799,6 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
           : {})}
         {...(value.currentHref !== undefined ? { currentHref: value.currentHref } : {})}
         paged={paged}
-        {...(!value.account && value.readingView === 'overview' && kind === 'review'
-          ? { previewLimit: literaryOverview ? LITERARY_REVIEW_PREVIEW_LIMIT : READING_REVIEW_PREVIEW_LIMIT }
-          : {})}
       />
     </div>
   );

@@ -95,7 +95,7 @@ import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } fr
 import { BookOverviewSimilar } from './book-overview-similar';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
-import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
+import { BookReviewCount, RatingsOnly } from './review-section';
 import { SubjectMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import {
@@ -138,7 +138,6 @@ import { SubjectDetailTabs, type DetailSelection } from './subject-detail-tabs';
 import { bookContentsChaptersFragment } from './subject-visit-return';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
-  BookReviewCount,
   SubjectCommunityContext,
   SubjectCommunityRefreshContext,
   SubjectCommunityVerificationContext,
@@ -1500,7 +1499,7 @@ export function SubjectPage({
           root={CompositionRoot}
         />
       ) : (
-        workVisit && <SubjectRatingsAndReviews {...workVisit} />
+        workVisit && <RatingsOnly {...workVisit} />
       )}
       {viewNavigation && (
         <ReadingCommunity
@@ -2657,6 +2656,7 @@ export function SubjectPage({
                     bookLead={bookLead}
                     locale={locale}
                     readingView={view}
+                    reviewNode={page.continuation?.node ?? (typeof reviewNode === 'string' ? reviewNode : undefined)}
                     reviewsHref={viewHref('reviews')}
                     software={software}
                     detailsHref={bookOverview ? undefined : viewHref('details')}
