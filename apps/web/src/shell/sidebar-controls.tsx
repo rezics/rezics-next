@@ -7,6 +7,7 @@ import { defaultSidebar, publicDirectory, sectionTitle, subscription, toggleKey 
 import type { SidebarSettings } from './sidebar-settings';
 
 export type SidebarController = {
+  feedSession?: object | undefined;
   settings: SidebarSettings;
   enabled: boolean;
   pending: boolean;

@@ -111,7 +111,18 @@ export function saveDefinition(settings: SidebarSettings, id: string, next?: Fee
   const index = feeds.findIndex((feed) => feed.id === id);
   if (index >= 0) feeds.splice(index, 1);
   if (next) feeds.splice(index < 0 ? feeds.length : index, 0, next);
-  return { ...settings, feeds };
+  const updated = { ...settings, feeds };
+  return next ? updated : removeFeedPreferences(updated, id, !isPreset(id));
+}
+
+export function removeFeedPreferences(settings: SidebarSettings, id: string, removeTab = true): SidebarSettings {
+  const next = { ...settings };
+  if (next.feedTuning) next.feedTuning = next.feedTuning.filter((rule) => rule.id !== id);
+  if (removeTab && next.feedTabs) {
+    next.feedTabs = next.feedTabs.filter((tab) => tab !== id);
+    if (!next.feedTabs.length) delete next.feedTabs;
+  }
+  return next;
 }
 
 export function feedPath(id: string): `/${string}` {

@@ -35,6 +35,8 @@ import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-em
 import type { HomeWorkLibraryProjection } from '../feed/home-work-library/contract';
 import { HomeBatch, type BatchBindings } from './home-feed-batch';
 import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
+import { useFeedTuning } from '../../feeds/use-tuning';
+import { feedCardKind, feedCardKindLabel, feedCardText } from '../feed/card-presentation';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
@@ -145,6 +147,7 @@ export function HomeFeed({
   locale,
   as: Root = 'main',
   stream = 'home',
+  tabId = stream,
   signedIn = false,
   signedOut = false,
   readerReady = false,
@@ -176,6 +179,7 @@ export function HomeFeed({
   locale: string;
   as?: 'main' | 'div' | undefined;
   stream?: FeedStream;
+  tabId?: string;
   signedIn?: boolean;
   signedOut?: boolean;
   readerReady?: boolean;
@@ -186,7 +190,7 @@ export function HomeFeed({
   refreshFailure?: FeedWindow['refreshFailure'];
   /** Explicit continuation may move focus only within the same selection. */
   input?: FeedInput;
-  onSelect?: (stream: FeedStream) => void;
+  onSelect?: (stream: FeedStream, tabId?: string) => void;
   filterSelections?: readonly HomeFeedFilterSummary[];
   selectedKind?: HomeKindChoice | undefined;
   onClearFilters?: (() => void) | undefined;
@@ -279,9 +283,9 @@ export function HomeFeed({
     if (!selection && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) return false;
     return !selection?.frontierUnavailable && selectionIdentity(selection?.input ?? { stream: 'home' }) === requestKey;
   };
-  const [orders, setOrders] = useState<Record<FeedStream, StreamOrder>>({ home: 'default', following: 'default' });
-  const selection = orders[stream];
-  const setOrder = (value: StreamOrder) => setOrders((current) => ({ ...current, [stream]: value }));
+  const [orders, setOrders] = useState<Record<string, StreamOrder>>({});
+  const selection = orders[tabId] ?? 'default';
+  const setOrder = (value: StreamOrder) => setOrders((current) => ({ ...current, [tabId]: value }));
   useLayoutEffect(() => {
     const region = boundary.current;
     const browser = region?.ownerDocument.defaultView;
@@ -354,6 +358,7 @@ export function HomeFeed({
       : (event.currentTarget.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]') ?? link);
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link: opener, key: item.id }))
       return;
+    if (link.dataset.contentItemLink === 'home-activity') tuning.learn(item);
     const neighbors = readingNeighbors(batch, browser);
     if ((batch.input.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
       returnReading.set(router, {
@@ -416,7 +421,7 @@ export function HomeFeed({
   const dated = batches.some(({ result }) => result.page.feedItems.some((item) => item.occurredAt !== null));
   const order = !dated && (selection === 'new' || selection === 'oldest') ? 'default' : selection;
   const omitted = paged ? undefined : bindings?.snapshot.omitted;
-  const groups = useMemo(() => {
+  const baseGroups = useMemo(() => {
     const seen = new Set(omitted);
     const collator = order === 'title' ? new Intl.Collator(locale, { numeric: true }) : null;
     return batches.map((batch) => {
@@ -431,6 +436,26 @@ export function HomeFeed({
       return { batch, items };
     });
   }, [batches, order, locale, omitted]);
+  const tuning = useFeedTuning({
+    id: tabId,
+    groups: baseGroups,
+    enabled: signedIn,
+    busy: stale || appending || !!bindings?.snapshot.refreshing,
+    home: onSelect ? { stream, select: (id) => onSelect(stream, id) } : undefined,
+    manual: order !== 'default',
+    onApply: () => setOrder('default'),
+    describe: (item: FeedItem) => {
+      const label = feedCardKindLabel(feedCardKind(item), locale);
+      return {
+        id: item.id,
+        title: homeFeedTitle(item, locale),
+        label,
+        group: item.source + ':' + item.key.kind,
+        detail: (feedCardText(item) ?? '').slice(0, 500),
+      };
+    },
+  });
+  const groups = tuning.groups;
   const items = groups.flatMap((group) => group.items);
   const next = page?.next;
   const refreshing = bindings?.snapshot.refreshing;
@@ -595,23 +620,26 @@ export function HomeFeed({
           pendingStream={background || (applied && applied.stream !== input?.stream) ? input?.stream : undefined}
           onSelect={onSelect}
           sort={
-            items.length > 1 && stream === 'following' ? (
-              <FollowingSort
-                batchLabel={batchLabel}
-                order={order === 'new' ? 'default' : order}
-                onChange={setOrder}
-                locale={options.locale}
-              />
-            ) : items.length > 1 ? (
-              <PageSort<StreamOrder>
-                scope={batchLabel}
-                compact
-                orders={dated ? ['default', 'new', 'oldest', 'title'] : ['default', 'title']}
-                order={order}
-                onChange={setOrder}
-                locale={options.locale}
-              />
-            ) : null
+            <>
+              {tuning.button}
+              {items.length > 1 && stream === 'following' && !tuning.active ? (
+                <FollowingSort
+                  batchLabel={batchLabel}
+                  order={order === 'new' ? 'default' : order}
+                  onChange={setOrder}
+                  locale={options.locale}
+                />
+              ) : items.length > 1 ? (
+                <PageSort<StreamOrder>
+                  scope={batchLabel}
+                  compact
+                  orders={dated ? ['default', 'new', 'oldest', 'title'] : ['default', 'title']}
+                  order={order}
+                  onChange={setOrder}
+                  locale={options.locale}
+                />
+              ) : null}
+            </>
           }
           hasFilters={hasFilters}
           open={filtersOpen}
@@ -683,6 +711,7 @@ export function HomeFeed({
           }}
           rows={groups.map(({ batch, items: group }) => (
             <HomeBatch
+              tuning={tuning.entry}
               key={requestIdentity(batch.input)}
               batch={batch}
               items={group}

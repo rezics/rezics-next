@@ -48,6 +48,8 @@ import {
   type FeedSource,
 } from './model';
 import { activityGroups, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
+import { useFeedTuning } from './use-tuning';
+import { homeFeedTabHref } from './navigation';
 import { useFeed, type ReadingOrigin } from './use-feed';
 
 const icons = {
@@ -66,7 +68,9 @@ function PinFeed({ feed }: { feed: FeedDefinition }) {
   const { busy, settings, save } = useContext(SidebarContext);
   if (!save) return null;
   const label = feed.pinned ? m.feeds_unpin() : m.feeds_pin();
-  const full = (settings.feeds?.length ?? 0) >= 32 && !settings.feeds?.some((item) => item.id === feed.id);
+  const full =
+    (settings.feeds?.length ?? 0) + (settings.feedMixes?.length ?? 0) >= 32 &&
+    !settings.feeds?.some((item) => item.id === feed.id);
   return (
     <Button
       type="button"
@@ -124,7 +128,7 @@ function Description({ feed, linkCollection }: { feed: FeedDefinition; linkColle
 }
 
 function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edit) => void }) {
-  const { save, busy } = useContext(SidebarContext);
+  const { save, busy, settings } = useContext(SidebarContext);
   const locale = getLocale();
   return (
     <>
@@ -143,6 +147,27 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
         )}
       </header>
       <p className="mt-2 text-sm text-muted-foreground">{m.feeds_intro()}</p>
+      {!!settings.feedMixes?.length && (
+        <section className="mt-6">
+          <h2 className="text-base font-semibold">{m.feeds_tune_mixes()}</h2>
+          <ul className="divide-y">
+            {settings.feedMixes.map((mix) => (
+              <li key={mix.id}>
+                <a
+                  href={homeFeedTabHref(locale, mix.id)}
+                  className="flex min-h-11 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
+                >
+                  <Rss aria-hidden className="size-4 shrink-0" />
+                  <bdi>{mix.title}</bdi>
+                  <span className="ms-auto shrink-0 text-sm font-normal text-muted-foreground">
+                    {mix.stream === 'home' ? m.feeds_tabs_for_you() : m.home_feed_following()}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {[false, true].map((builtin) => {
         const rows = feeds.filter((feed) => isPreset(feed.id) === builtin);
         return (
@@ -265,7 +290,7 @@ function Entry({ item, boundary }: { item: Activity; boundary: boolean }) {
 type FeedVisit = {
   key: string;
   scope: string;
-  order: ActivityOrder;
+  order: ActivityOrder | 'default';
   activity?: ReadingOrigin;
   sources?: ReadingOrigin;
   tab?: boolean;
@@ -293,13 +318,29 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     resume?.[tab],
   );
   const prior = resume?.scope === scope ? resume : undefined;
-  const [selection, setSelection] = useState<{ scope: string; order: ActivityOrder }>();
-  const order = selection?.scope === scope ? selection.order : (prior?.order ?? 'new');
+  const [selection, setSelection] = useState<{ scope: string; order: ActivityOrder | 'default' }>();
+  const order = selection?.scope === scope ? selection.order : (prior?.order ?? 'default');
   const locale = getLocale();
-  const groups = useMemo(
-    () => (data && !sources ? activityGroups(data, order, locale) : []),
+  const baseGroups = useMemo(
+    () => (data && !sources ? activityGroups(data, order === 'default' ? 'new' : order, locale) : []),
     [data, sources, order, locale],
   );
+  const tuning = useFeedTuning({
+    id: feed.id,
+    groups: baseGroups,
+    enabled: enabled && !sources && !unavailable,
+    busy: query.isFetching || stale,
+    manual: order !== 'default',
+    onApply: () => setSelection({ scope, order: 'default' }),
+    describe: (item: Activity) => ({
+      id: item.id,
+      title: item.title,
+      label: eventLabel(item.event),
+      group: item.source.id,
+      detail: [item.source.title, item.detail].filter(Boolean).join(' · ').slice(0, 500),
+    }),
+  });
+  const groups = tuning.groups;
   const entries = groups.flatMap((group) => group.items);
   const last = data?.pages.at(-1);
   const directory = last?.sources ?? [];
@@ -423,6 +464,8 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       if (data.pages[index + 1] && (rows.at(-1)?.getBoundingClientRect().bottom ?? Infinity) < window.innerHeight)
         origin.after = true;
     }
+    const opened = entries.find((item) => item.id === id && item.href === href);
+    if (opened) tuning.learn(opened);
     remember(key, origin);
     event.preventDefault();
     void router.navigate({ href });
@@ -475,11 +518,12 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           <TabsTrigger value="sources">{m.feeds_sources()}</TabsTrigger>
         </TabsList>
         <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {!sources && (entries.length > 1 || order !== 'new') && (
-            <PageSort<ActivityOrder>
+          {tuning.button}
+          {!sources && (entries.length > 1 || order !== 'default') && (
+            <PageSort<ActivityOrder | 'default'>
               scope={continuous ? m.home_feed_batch_sort() : m.sort_page()}
-              order={order}
-              orders={['new', 'oldest', 'title']}
+              order={!tuning.active && order === 'default' ? 'new' : order}
+              orders={tuning.active ? ['default', 'new', 'oldest', 'title'] : ['new', 'oldest', 'title']}
               onChange={(order) => setSelection({ scope, order })}
             />
           )}

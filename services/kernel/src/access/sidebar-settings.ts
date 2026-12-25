@@ -38,6 +38,24 @@ const feed = Type.Object(
   closed,
 );
 
+const feedId = Type.Union([uuid, literals(['home', 'following', ...sources] as const)]);
+const phrases = Type.Array(Type.String({ minLength: 1, maxLength: 48, pattern: '^[^\\u0000-\\u001f\\u007f]+$' }), {
+  maxItems: 8,
+  uniqueItems: true,
+});
+const tuning = Type.Object(
+  {
+    id: feedId,
+    more: phrases,
+    less: phrases,
+    keep: phrases,
+    variety: Type.Boolean(),
+    learning: literals(['off', 'private', 'shared'] as const),
+  },
+  closed,
+);
+const mix = Type.Object({ id: uuid, title, stream: literals(['home', 'following'] as const) }, closed);
+
 export const sidebarSettingsSchema = Type.Object(
   {
     sections: Type.Array(
@@ -58,6 +76,9 @@ export const sidebarSettingsSchema = Type.Object(
     hidden: keys,
     directories: Type.Object({ zone: Type.Optional(uuid), realm: Type.Optional(uuid) }, closed),
     feeds: Type.Optional(Type.Array(feed, { maxItems: 32 })),
+    feedMixes: Type.Optional(Type.Array(mix, { maxItems: 32 })),
+    feedTabs: Type.Optional(Type.Array(feedId, { minItems: 1, maxItems: 42, uniqueItems: true })),
+    feedTuning: Type.Optional(Type.Array(tuning, { maxItems: 42 })),
   },
   {
     ...closed,
@@ -90,6 +111,19 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     }
     if (unmatchedEvents.size) return false;
     feedIds.add(id);
+  }
+  if (feedIds.size + (value.feedMixes?.length ?? 0) > 32) return false;
+  for (const { id, title } of value.feedMixes ?? []) {
+    if (feedIds.has(id) || !validText(title) || !title.trim()) return false;
+    feedIds.add(id);
+  }
+  for (const id of ['home', 'following', ...sources]) feedIds.add(id);
+  if (value.feedTabs?.some((id) => !feedIds.has(id))) return false;
+  const tuned = new Set<string>();
+  for (const rule of value.feedTuning ?? []) {
+    if (!feedIds.has(rule.id) || tuned.has(rule.id)) return false;
+    tuned.add(rule.id);
+    if ([...rule.more, ...rule.less, ...rule.keep].some((term) => !validText(term) || !term.trim())) return false;
   }
   if (!value.favorites.every(validText) || !value.hidden.every(validText)) return false;
   return new TextEncoder().encode(JSON.stringify(value)).byteLength <= 48 * 1024;

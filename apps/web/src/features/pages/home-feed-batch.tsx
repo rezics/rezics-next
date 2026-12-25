@@ -34,6 +34,7 @@ export type BatchBindings = {
   read: (input: FeedInput, signal: AbortSignal) => Promise<HomeFeedResult>;
 };
 type BatchProps = {
+  tuning: (id: string) => import('@rezics/ui/menu').MenuEntry[];
   batch: FeedBatch;
   items: readonly FeedItem[];
   lead: FeedItem | undefined;
@@ -140,6 +141,7 @@ function BoundBatch(props: BatchProps & { bindings: BatchBindings }) {
 }
 
 function BatchRows({
+  tuning,
   batch,
   items,
   lead,
@@ -184,6 +186,7 @@ function BatchRows({
       },
       context: (
         <HomeFeedHeader
+          tuning={tuning(item.id)}
           item={item}
           locale={locale}
           signedIn={signedIn}

@@ -1,3 +1,4 @@
+import type { MenuEntry } from '@rezics/ui/menu';
 import { savedPostSource } from '../../favorites/post';
 import type { ReactNode } from 'react';
 import { Folders } from 'lucide-react';
@@ -47,12 +48,14 @@ function threadProps({ item, locale, signedIn, origin }: CardProps) {
 }
 
 export function HomeFeedHeader({
+  tuning = [],
   verification,
   sourceIsCurrent,
   ...props
 }: CardProps & {
   verification?: VerificationConfig | undefined;
   sourceIsCurrent?: () => boolean;
+  tuning?: MenuEntry[] | undefined;
 }) {
   const { item, locale, children } = props;
   const href = homeFeedDestination(item, locale);
@@ -73,6 +76,7 @@ export function HomeFeedHeader({
     <ThreadCardMenu
       key={thread.origin.key}
       {...thread}
+      extraEntries={tuning}
       contentTitle={contentTitle}
       details={feedReviewDetails(item, locale)}
       shareHref={href}
@@ -86,18 +90,19 @@ export function HomeFeedHeader({
       contentTitle={title}
       shareTitle={title}
       verification={kind === 'realm' || kind === 'subject' ? verification : undefined}
-      extraEntries={
-        collections?.state === 'ready' && collections.address.subject
+      extraEntries={[
+        ...tuning,
+        ...(collections?.state === 'ready' && collections.address.subject
           ? [
               {
-                type: 'link',
+                type: 'link' as const,
                 href: publicCollectionDirectoryHref(locale, collections.address),
                 label: m.rw_home_find_collections({}, { locale: locale as Locale }),
                 icon: <Folders />,
               },
             ]
-          : []
-      }
+          : []),
+      ]}
       {...currentSource}
     />
   );

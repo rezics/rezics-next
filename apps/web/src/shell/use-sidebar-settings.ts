@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { toast } from '@rezics/ui/toaster';
 import { m } from '../paraglide/messages.js';
 import type { useReaderCurrentOrigin } from '../session/reader';
@@ -13,6 +13,7 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
   const [writing, setWriting] = useState<string>();
   const inFlight = useRef<string | undefined>(undefined);
   const lifetime = origin.lifetime(0);
+  const feedSession = useMemo(() => (enabled && subject ? {} : undefined), [enabled, subject, lifetime]);
   const busy = writing === lifetime;
   const prefs = useQuery(
     {
@@ -81,6 +82,7 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
       : undefined;
   return {
     settings,
+    feedSession,
     enabled: current,
     busy,
     ...(save ? { save } : {}),

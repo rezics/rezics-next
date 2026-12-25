@@ -117,7 +117,7 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
   const [original] = useState(() => JSON.stringify(settings.feeds?.find((item) => item.id === feed.id)));
   const existing = settings.feeds?.find((item) => item.id === feed.id);
   const stale = mode === 'edit' && original !== JSON.stringify(existing);
-  const full = !existing && (settings.feeds?.length ?? 0) >= 32;
+  const full = !existing && (settings.feeds?.length ?? 0) + (settings.feedMixes?.length ?? 0) >= 32;
   const missing = sources.filter((kind) => !feedEventsBySource[kind].some((event) => events.includes(event)));
   const next = saveDefinition(settings, feed.id, {
     id: feed.id,

@@ -178,16 +178,18 @@ export function FeedCardVisual({ item, title }: { item: FeedItem; title: string 
 }
 
 /** The summary supplies plain text, not a document or permission to fetch one. */
-export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
+export function feedCardText(item: FeedItem) {
   const summary = item.summary;
-  const text =
-    'excerpt' in summary
-      ? summary.excerpt
-      : 'description' in summary
-        ? summary.description
-        : 'address' in summary && 'summary' in summary
-          ? summary.summary
-          : undefined;
+  return 'excerpt' in summary
+    ? summary.excerpt
+    : 'description' in summary
+      ? summary.description
+      : 'address' in summary && 'summary' in summary
+        ? summary.summary
+        : undefined;
+}
+export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
+  const text = feedCardText(item);
   if (!text) return null;
   const className = 'max-w-prose whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';
   if (item.destination.kind === 'thread' || item.destination.kind === 'post') {

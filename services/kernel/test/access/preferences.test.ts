@@ -138,7 +138,19 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     collectionSources: ['authors'],
     pinned: true,
   };
+  const mix = { id: Bun.randomUUIDv7(), title: 'Long reads', stream: 'home' as const };
+  const rule = {
+    id: mix.id,
+    more: ['history'],
+    less: ['anime'],
+    keep: ['production'],
+    variety: true,
+    learning: 'private' as const,
+  };
   const sidebar: SidebarSettings = {
+    feedTabs: [mix.id, 'home', 'following', feed.id, 'books'],
+    feedMixes: [mix],
+    feedTuning: [rule],
     sections: [section],
     favorites: ['home'],
     hidden: [],
@@ -149,6 +161,13 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   expect(saved.value).toEqual(shown({ version: 1, sidebar }));
   for (const change of [
     { sections: [section, { ...section, visible: false }] },
+    { feedTabs: [mix.id, mix.id] },
+    { feedTabs: [Bun.randomUUIDv7()] },
+    { feedMixes: [{ ...mix, id: feed.id }], feedTuning: [], feedTabs: [feed.id] },
+    { feedTuning: [{ ...rule, id: Bun.randomUUIDv7() }] },
+    { feedTuning: [rule, rule] },
+    { feedTuning: [{ ...rule, more: [' '] }] },
+    { feedTuning: [{ ...rule, more: ['x'.repeat(49)] }] },
     { feeds: [feed, { ...feed, pinned: false }] },
     { feeds: [{ ...feed, events: ['updates'] }] },
     { feeds: [{ ...feed, events: ['releases', 'posts'] }] },
@@ -707,7 +726,12 @@ test('record defaults merge independently and a display reset preserves them', a
     shelf: { layouts: null, sorts: null, gridSize: null, tableColumns: null },
   });
   expect(reset.value.shelf).toEqual({ recordAudiences: defaults });
-  for (const recordAudiences of [{ state: 'unlisted' }, { collection: 'unlisted' }, { vote: 'public' }, { favorite: 'public' }]) {
+  for (const recordAudiences of [
+    { state: 'unlisted' },
+    { collection: 'unlisted' },
+    { vote: 'public' },
+    { favorite: 'public' },
+  ]) {
     const denied = await call(accountId, bearer, { expectedVersion: reset.value.version, shelf: { recordAudiences } });
     expect(denied.response.status).toBe(400);
   }

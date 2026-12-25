@@ -388,7 +388,11 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
               setReset(true);
               setError(false);
               setExpanded(undefined);
-              setDraft(settings.feeds ? { ...defaultSidebar, feeds: settings.feeds } : defaultSidebar);
+              setDraft(
+                settings.feeds || settings.feedTabs || settings.feedMixes || settings.feedTuning
+                  ? { ...settings, ...defaultSidebar }
+                  : defaultSidebar,
+              );
             }}
           >
             {m.editor_preferences_reset()}
