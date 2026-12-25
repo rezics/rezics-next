@@ -6126,6 +6126,8 @@
   "library_manage_status": "管理狀態的可見範圍",
   "library_record_visibility": "誰能看到這筆紀錄？",
   "library_records": "紀錄可見範圍",
+  "library_records_subject_order": "依條目 ID 排序",
+  "library_records_missing": "此頁已找不到這筆紀錄或連結。",
   "library_records_help": "私密紀錄只有自己可見。在個人頁面顯示收藏集後，訪客可以看到公開紀錄。閱讀位置和私人筆記一律保密。",
   "library_rule_choices_updated": "選項已更新，草稿維持原樣。",
   "library_rule_empty_draft": "請先加入條件，再儲存搜尋。",

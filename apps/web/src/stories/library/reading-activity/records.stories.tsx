@@ -10,10 +10,10 @@ export default {
   id: 'pages-library-records',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
-function records(path: string, fail = false) {
+function records(path: string, fail = false, archive = false) {
   const prepareFixture = () => {
     const release = prepareStoryServerRequests();
-    const reset = prepareRecords(fail);
+    const reset = prepareRecords(fail, archive);
     return () => {
       reset();
       release();
@@ -30,6 +30,7 @@ function records(path: string, fail = false) {
   );
 }
 export const Owner: StoryObj = { render: records('') };
+export const TrackedArchive: StoryObj = { render: records('', false, true) };
 export const PublicProfile: StoryObj = {
   render: records('?accountId=' + profileId),
   play: async ({ canvasElement }) => {

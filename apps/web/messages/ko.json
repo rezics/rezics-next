@@ -6126,6 +6126,8 @@
   "library_manage_status": "상태 공개 범위 관리",
   "library_record_visibility": "이 기록을 볼 수 있는 사람",
   "library_records": "기록 공개 범위",
+  "library_records_subject_order": "항목 ID순",
+  "library_records_missing": "이 페이지에서 해당 기록이나 링크를 더 이상 이용할 수 없습니다.",
   "library_records_help": "비공개 기록은 나만 볼 수 있습니다. 프로필에 컬렉션을 표시하면 공개 기록이 보입니다. 읽던 위치와 메모는 공개되지 않습니다.",
   "library_rule_choices_updated": "선택 항목을 새로고쳤습니다. 초안은 그대로입니다.",
   "library_rule_empty_draft": "검색을 저장하려면 조건을 추가하세요.",

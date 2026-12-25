@@ -4,12 +4,12 @@ import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { readRelease } from '../subject/definitions';
+import { nameSubjectTypes, readRelease } from '../subject/definitions';
 import { libraryAnyStateLabel, libraryStateLabel, localizedLibraryLabel } from './profiles';
 import { libraryEntryStateWrite } from './shelf-params';
 import type { AudienceSelection } from './record-links';
 import type { RecordAudience } from './record-audience';
-import type { SubjectReference } from './subject-ref';
+import { subjectOf, type LibrarySubject } from './reads';
 
 export const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$(?![\s\S])/i;
 type RequestInput = {
@@ -22,7 +22,7 @@ type RequestInput = {
   cursor?: string;
 };
 export type RecordRow = {
-  subject: SubjectReference | null;
+  subject: LibrarySubject | null;
   subjectId: string;
   audience: RecordAudience;
   state: string | null;
@@ -84,13 +84,7 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
       )
         throw new Error('Mismatched Library audience');
       const item = row.subject;
-      const subject = item
-        ? {
-            id: item.id,
-            type: item.type,
-            label: typeof item.label === 'string' ? item.label : (item.label?.value ?? item.id),
-          }
-        : null;
+      const subject = subjectOf(item);
       return {
         subject,
         subjectId: row.subjectId,
@@ -105,6 +99,10 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
           : {}),
       };
     });
+    await nameSubjectTypes(
+      records.map((row) => row.subject),
+      locale,
+    );
     const states = new Map<string, string>();
     for (const profile of Object.values(release?.libraryProfiles ?? {})) {
       for (const state of profile.entryStateSet?.states ?? []) {

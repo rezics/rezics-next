@@ -6126,6 +6126,8 @@
   "library_manage_status": "管理状态可见范围",
   "library_record_visibility": "谁能看到这条记录？",
   "library_records": "记录可见范围",
+  "library_records_subject_order": "按条目 ID 排序",
+  "library_records_missing": "此页已找不到这条记录或链接。",
   "library_records_help": "私密记录仅自己可见。在个人主页开启展示收藏集后，访客可以看到公开记录。阅读位置和私人笔记始终保密。",
   "library_rule_choices_updated": "选项已刷新，草稿保持不变。",
   "library_rule_empty_draft": "请先添加条件，再保存搜索。",

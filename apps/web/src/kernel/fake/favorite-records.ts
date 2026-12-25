@@ -1,6 +1,13 @@
 import type { FakeRoute } from '../fake-modules';
 import { collection } from '../recorded/library-collection.json';
-import { reviewBooks, reviewMedia, reviewSummary, classicCatalogueBooks } from '../fixtures/collection-showcase';
+import {
+  reviewArchiveBook,
+  reviewArchiveBookById,
+  reviewBooks,
+  reviewMedia,
+  reviewSummary,
+  classicCatalogueBooks,
+} from '../fixtures/collection-showcase';
 import { thread } from '../recorded/thread.json';
 import { posts } from '../recorded/thread-posts.json';
 import definitions from '../recorded/definitions-release.json';
@@ -114,18 +121,43 @@ function readingList(locale: string) {
 type Link = (ReturnType<typeof readingList>[number] | ReturnType<typeof savedLinks>[number]) & { note?: string | null };
 let visit: Link[] | undefined;
 let language = 'en';
+const positions = new Map<string, { start: number; filter: string | null }>();
+let interruptNextRead = false;
+export function interruptRecordRead() {
+  interruptNextRead = true;
+}
+
 export function withholdSavedPost(postId: string) {
   for (const row of visit ?? []) {
     if (row.target && 'postId' in row.target && row.target.postId === postId) row.target = null;
   }
 }
 
-export function prepareSavedLinks(locale?: string) {
-  const rows = locale ? readingList(locale) : savedLinks();
+export function prepareSavedLinks(locale?: string, archive = false) {
+  const rows: Link[] = locale ? readingList(locale) : savedLinks();
+  positions.clear();
+  interruptNextRead = false;
+  if (archive) {
+    const start = Date.parse(rows[0]!.savedAt);
+    const recent = Array.from({ length: 180 }, (_, index) => {
+      const item = reviewArchiveBook(index);
+      return {
+        id: crypto.randomUUID(),
+        destination: { kind: 'favorites' },
+        target: { resourceKind: 'subject', resourceId: item.id, title: item.labels.en! },
+        audience: index % 3 === 0 ? 'public' : 'private',
+        savedAt: new Date(start + (180 - index) * 3600000).toISOString(),
+      };
+    });
+    rows.unshift(...recent);
+  }
   visit = rows;
   language = locale ?? 'en';
   return () => {
-    if (visit === rows) visit = undefined;
+    if (visit === rows) {
+      visit = undefined;
+      positions.clear();
+    }
   };
 }
 
@@ -138,7 +170,7 @@ export const routes: FakeRoute[] = [
       const ids = new URL(request.url).searchParams.get('ids')?.split(',') ?? [];
       const catalogue = [...reviewBooks, ...reviewMedia, ...classicCatalogueBooks];
       const previews = ids.flatMap((original) => {
-        const source = catalogue.find((entry) => entry.id === original);
+        const source = catalogue.find((entry) => entry.id === original) ?? reviewArchiveBookById(original);
         const item = source ? reviewSummary(source, language) : original === subject.id ? summary : null;
         if (!item) return [];
         const labels: Record<string, string> =
@@ -211,11 +243,20 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const filter = query.get('audience');
       const rows = visit.filter((row) => !filter || filter === row.audience);
-      const start = query.get('cursor') === 'later' ? 20 : 0;
+      const cursor = query.get('cursor');
+      const position = cursor ? positions.get(cursor) : { start: 0, filter };
+      if (!position || position.filter !== filter) return { status: 400 };
+      if (interruptNextRead) {
+        interruptNextRead = false;
+        return { status: 503 };
+      }
+      const { start } = position;
       const entries = rows
         .slice(start, start + 20)
         .map(({ id, target, audience, destination, savedAt }) => ({ id, target, audience, destination, savedAt }));
-      return { status: 200, entries, next: rows.length > start + 20 ? 'later' : null };
+      const next = rows.length > start + 20 ? crypto.randomUUID() : null;
+      if (next) positions.set(next, { start: start + 20, filter });
+      return { status: 200, entries, next };
     },
   },
   {

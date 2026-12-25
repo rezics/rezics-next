@@ -15,6 +15,23 @@ loads. An untouched suggestion alone never triggers a departure warning. Unliste
 an explicit choice. The Collection editor reads its actual visibility. Private copies and saved rules
 always start private.
 
+### Revisiting older records
+
+Tracked entries and Everything follow Subject ID order. Following and Favorites show newest saves
+first. Each list reads one native window at a time. Offer the next window only when the server
+returns a continuation, including on a sparse page. Number the positions reached in this visit and
+allow jumps back and forward between them. These numbers describe the visit. They give neither a
+total nor a stable offset in a changing list. Changing kind, audience, state, profile or reader starts
+a new visit. If a visibility change moves a record out of a filter, keep that filter, offer the new
+audience and forget subsequent positions.
+
+Opening an owner record in this tab keeps the observed cursors, position and exact source or destination
+in memory for the same live reader and history entry. Back must read that page again. Restore focus to
+the same record and link or report its absence. Never select its neighbour or retain a withdrawn title.
+Retry reads the requested position again. The first page is always reachable without a cursor. Keep
+private positions out of addresses and persistent storage. The public profile has no owner controls,
+save dates or private destinations.
+
 ## Finding a Like
 
 The Liked collection only lists Subjects. Its owner can open the complete list of Likes on Subjects,

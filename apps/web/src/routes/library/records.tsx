@@ -82,7 +82,7 @@ function RecordsPage() {
   const { kind, audience, accountId } = selection;
   const props = { audience, ...(accountId ? { accountId } : {}) };
   return (
-    <section className="mx-auto w-full min-w-0 max-w-4xl space-y-4">
+    <section data-record-view="" className="mx-auto w-full min-w-0 max-w-4xl scroll-mt-20 space-y-4">
       <PageHeading>{accountId ? m.library_public_records() : m.library_records()}</PageHeading>
       {accountId && kind !== 'ratings' && <ProfileLink accountId={accountId} />}
       <RecordKinds selection={selection} />
