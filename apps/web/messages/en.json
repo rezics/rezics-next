@@ -7536,6 +7536,7 @@
   "library_copy_inventory_unavailable": "The selected copy filters are temporarily unavailable. Your selection is kept. Reset the filters to browse your copies.",
   "library_copy_kind": "Kind",
   "library_copy_label_download": "Download copy label",
+  "library_copy_label_paste": "Enter the ID or paste one downloaded copy label.",
   "library_copy_less": "Less",
   "library_copy_loan_block": "Return or void the open loan before deleting or disposing of this copy.",
   "library_copy_loans": "Loans",

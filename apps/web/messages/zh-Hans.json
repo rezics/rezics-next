@@ -7536,6 +7536,7 @@
   "library_copy_inventory_unavailable": "所选的复本筛选暂时不可用。你的选择会保留。请重置筛选，以浏览你的复本。",
   "library_copy_kind": "类型",
   "library_copy_label_download": "下载藏本标签",
+  "library_copy_label_paste": "输入副本标识，或粘贴一张已下载的副本标签。",
   "library_copy_less": "收起",
   "library_copy_loan_block": "请先登记归还或作废借阅记录，再删除或处置这份复本。",
   "library_copy_loans": "借出",

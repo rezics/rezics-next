@@ -7536,6 +7536,7 @@
   "library_copy_inventory_unavailable": "Los filtros de ejemplares seleccionados no están disponibles temporalmente. Se conserva tu selección. Restablece los filtros para explorar tus ejemplares.",
   "library_copy_kind": "Tipo",
   "library_copy_label_download": "Descargar etiqueta del ejemplar",
+  "library_copy_label_paste": "Introduce el ID o pega una etiqueta de ejemplar descargada.",
   "library_copy_less": "Menos",
   "library_copy_loan_block": "Registra la devolución o anula el préstamo antes de eliminar o descartar este ejemplar.",
   "library_copy_loans": "Préstamos",

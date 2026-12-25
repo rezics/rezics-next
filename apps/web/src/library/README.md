@@ -516,7 +516,9 @@ Decision: Render every native context state separately; only available Work iden
 
 ## Reopen an exact Copy
 
-Owners can enter a Copy ID from a physical label in Copies or open an available holding from a Loans row.
+Owners can enter a Copy ID in Copies, paste a single downloaded label or open a holding from a Loans row.
+Pasting extracts the exact ID locally from a supported label and leaves navigation to explicit submission.
+The optional title never selects a holding.
 `/library/copies/$id` is a private localized destination. It requests the exact Copy through the existing
 `copy.get` FULL point read after current viewer admission. Opening and retrying the address require no inventory
 window or edition lookup. Missing and concealed point reads share the native permission outcome, and Loans

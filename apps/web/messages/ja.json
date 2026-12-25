@@ -7536,6 +7536,7 @@
   "library_copy_inventory_unavailable": "選択したコピーの絞り込みは一時的に利用できません。選択内容は保持されます。コピーを表示するには絞り込みをリセットしてください。",
   "library_copy_kind": "種類",
   "library_copy_label_download": "所蔵品ラベルをダウンロード",
+  "library_copy_label_paste": "ID を入力するか、ダウンロードしたコピーのラベルを 1 枚貼り付けてください。",
   "library_copy_less": "折りたたむ",
   "library_copy_loan_block": "このコピーを削除または処分する前に、返却を記録するか貸借記録を取り消してください。",
   "library_copy_loans": "貸出",
