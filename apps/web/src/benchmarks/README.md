@@ -17,6 +17,9 @@ use the unfiltered version.
 - **Tasks** shows the selected input, applicable revision and digest. Submit or run one case. The
   workspace refreshes the version while jobs are pending. A signed-in reader can rate a public
   Judgment revision once. Private Judgment versions collect predictions only.
+  Guests can choose public actions before signing in. A task link such as `#task-3-submit` identifies
+  the immutable task and requested form. The account determines available providers. No answer, rating
+  or ballot choice travels in the link or submits automatically.
 - In **Rankings**, open **Evidence** for one result or select **Compare** and choose a second result.
   Match the release, provider, origin, temperature and token limit of each selected result. The picker
   offers tasks with answers from both selections. When only one side appears, the workspace rereads

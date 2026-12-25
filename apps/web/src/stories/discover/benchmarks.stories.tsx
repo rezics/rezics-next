@@ -1,3 +1,4 @@
+import accounts from '../../kernel/recorded/accounts.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
@@ -101,4 +102,17 @@ export const LongRankings: Story = {
 
 export const LongIndex: Story = {
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={extended} />,
+};
+
+// The sign-in destination carries the immutable task and requested action only.
+export const ResumeTask: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
+      path={'/benchmarks?id=' + timetable + '#task-3-submit'}
+      prepareFixture={prepare}
+    />
+  ),
 };

@@ -1,3 +1,4 @@
+import { websiteSignInHref } from '../session/return-target';
 import { rankingPage, useRankingPages } from './ranking-pages';
 import {
   compareBenchmarks,
@@ -406,6 +407,8 @@ export function Directory({
     },
     [router, accountId, returned],
   );
+  const publish = href({ publish: '1', ...(query.subjectId ? { subjectId: query.subjectId } : {}) });
+  const create = '/' + locale + '/catalogue/new';
   const comparisonView = comparison.length > 0 && (
     <div ref={index} tabIndex={-1} className="min-w-0 scroll-mt-20 focus:outline-none">
       <CompareVersions
@@ -441,14 +444,13 @@ export function Directory({
           {!query.subjectId && (!initialComparison || comparison.length > 0) && (
             <h2 className={heading}>{m.benchmark_versions()}</h2>
           )}
-          {canPublish && (
-            <a
-              className={buttonVariants({ className: 'ui-control' })}
-              href={href({ publish: '1', ...(query.subjectId ? { subjectId: query.subjectId } : {}) })}
-            >
-              {m.benchmark_publish()}
-            </a>
-          )}
+          <a
+            className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+            href={canPublish ? publish : websiteSignInHref(publish)}
+            aria-description={canPublish ? undefined : m.account_sign_in()}
+          >
+            {m.benchmark_publish()}
+          </a>
           {!!comparison.length && !initialComparison && (
             <Button
               size="sm"
@@ -550,11 +552,13 @@ export function Directory({
           <a className={link} href={searchPageHref(locale, new URLSearchParams({ type: 'rezics:Benchmark' }))}>
             {m.benchmark_browse()}
           </a>
-          {canPublish && (
-            <a className={link} href={'/' + locale + '/catalogue/new'}>
-              {m.catalogue_create_title()}
-            </a>
-          )}
+          <a
+            className={link}
+            href={canPublish ? create : websiteSignInHref(create)}
+            aria-description={canPublish ? undefined : m.account_sign_in()}
+          >
+            {m.catalogue_create_title()}
+          </a>
         </div>
       </NativeDisclosure>
       {!selected && !initialComparison && (

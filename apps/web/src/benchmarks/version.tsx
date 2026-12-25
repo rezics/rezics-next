@@ -1,5 +1,6 @@
 import { usePairedPage, type EvidencePages } from './paired-page';
-import { useRouter } from '@tanstack/react-router';
+import { websiteSignInHref } from '../session/return-target';
+import { useLocation, useRouter } from '@tanstack/react-router';
 import { leaveVersion, versionReturn, type AnswerChoice, type VersionChoices } from './version-visit';
 import { ExportAnswers } from './conversation';
 import {
@@ -11,7 +12,7 @@ import {
 } from '@rezics/document/benchmarks';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { defaults, filterLabel, rankingRows, Rankings, type RankingOrder } from './rankings';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
@@ -62,7 +63,7 @@ function Task({ detail, index, labels }: Pick<Props, 'detail' | 'labels'> & { in
   );
 }
 
-function Rating({ detail, index, send, locked }: Actions & { index: number }) {
+function Rating({ detail, index, send, locked, signIn }: Actions & { index: number; signIn: string }) {
   const { myRating: mine, ratings } = detail.tasks[index]!;
   const n = ratings?.reduce((sum, value) => sum + value, 0) ?? 0;
   if (detail.mode !== 'judgment' || detail.visibility === 'private') return null;
@@ -90,9 +91,9 @@ function Rating({ detail, index, send, locked }: Actions & { index: number }) {
           {m.benchmark_vote_recorded()} · {mine} ★
         </p>
       ) : (
-        send && (
-          <div className={row}>
-            {[1, 2, 3, 4, 5].map((rating) => (
+        <div className={row}>
+          {[1, 2, 3, 4, 5].map((rating) =>
+            send ? (
               <Button
                 variant="outline"
                 className="ui-control"
@@ -102,9 +103,18 @@ function Rating({ detail, index, send, locked }: Actions & { index: number }) {
               >
                 {rating} ★
               </Button>
-            ))}
-          </div>
-        )
+            ) : (
+              <a
+                key={rating}
+                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                href={signIn}
+                aria-description={m.account_sign_in()}
+              >
+                {rating} ★
+              </a>
+            ),
+          )}
+        </div>
       )}
     </section>
   );
@@ -315,17 +325,27 @@ export function Version({
   function remember(choice: AnswerChoice) {
     setAnswers((previous) => new Map(previous).set(windowKey, choice));
   }
+  // A public task is immutable. A sign-in destination may identify it but never an answer or a vote.
+  const fragment = useLocation({ select: (location) => location.hash });
+  const requested = /^#?task-([1-9][0-9]?)(?:-(run|submit))?$/.exec(fragment);
+  const target = requested && Number(requested[1]) <= detail.taskCount ? Number(requested[1]) - 1 : undefined;
   const [initial] = useState(
-    arena && detail.battles.length
-      ? 'evidence'
-      : detail.rankings.length
-        ? 'rankings'
-        : detail.runs.length
-          ? 'evidence'
-          : 'tasks',
+    target !== undefined
+      ? 'tasks'
+      : arena && detail.battles.length
+        ? 'evidence'
+        : detail.rankings.length
+          ? 'rankings'
+          : detail.runs.length
+            ? 'evidence'
+            : 'tasks',
   );
   const panel = preferred ?? initial;
-  const [task, setTask] = useState(visit?.choices.task ?? 0);
+  const [task, setTask] = useState(visit?.choices.task ?? target ?? 0);
+  const taskAnchor = 'task-' + (task + 1);
+  const intent =
+    task === target && (requested?.[2] === 'run' || requested?.[2] === 'submit') ? requested[2] : undefined;
+  const taskAddress = href({ id: detail.id, ...(releaseId ? { releaseId } : {}) }) + '#' + taskAnchor;
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!visit || versionReturn(router, accountId) !== visit || !root.current) return;
@@ -560,7 +580,7 @@ export function Version({
           {pager}
         </TabsContent>
         <TabsContent value="tasks" keepMounted={visited.includes('tasks')} className="min-w-0">
-          <div className="grid min-w-0 gap-5">
+          <div id={intent ? taskAnchor + '-' + intent : taskAnchor} className="grid min-w-0 gap-5 scroll-mt-24">
             {detail.tasks.length > 1 && (
               <Select
                 label={m.benchmark_tasks()}
@@ -576,10 +596,11 @@ export function Version({
               </p>
             )}
             <Task detail={detail} index={task} labels={labels} />
-            <Rating detail={detail} index={task} send={send} locked={locked} />
-            {send && (
+            <Rating signIn={websiteSignInHref(taskAddress)} detail={detail} index={task} send={send} locked={locked} />
+            {send ? (
               <Participate
                 key={task}
+                intent={intent}
                 detail={detail}
                 task={task}
                 providers={providers}
@@ -594,6 +615,30 @@ export function Version({
                 }
                 locked={locked}
               />
+            ) : (
+              <section className="grid min-w-0 gap-4 border-t pt-5">
+                <h2 className={heading}>{m.benchmark_participate()}</h2>
+                <div className={row}>
+                  {detail.mode !== 'rubric' && (
+                    <a
+                      className={buttonVariants({ className: 'ui-control' })}
+                      href={websiteSignInHref(taskAddress + '-submit')}
+                      aria-description={m.account_sign_in()}
+                    >
+                      {m.benchmark_submit()}
+                    </a>
+                  )}
+                  {detail.mode !== 'reported' && (
+                    <a
+                      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                      href={websiteSignInHref(taskAddress + '-run')}
+                      aria-description={m.account_sign_in()}
+                    >
+                      {m.benchmark_run()}
+                    </a>
+                  )}
+                </div>
+              </section>
             )}
           </div>
         </TabsContent>
