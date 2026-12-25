@@ -67,6 +67,7 @@ async function expectSharedNote(occurrence: HTMLElement) {
   await expect(reading.getAllByText(duplicateNoteText, { exact: true })).toHaveLength(1);
   await expect(note.scrollHeight).toBeLessThanOrEqual(note.clientHeight + 1);
   await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth + 1);
+  await expect(note.clientWidth).toBeGreaterThan(occurrence.closest('[data-collection-members]')!.clientWidth / 2);
 }
 
 async function copyShare(detail: HTMLElement, click: (button: HTMLElement) => Promise<void>) {
@@ -114,6 +115,8 @@ export const ShareFromCollection: Story = {
     const detail = await within(second!).findByRole('region', { name: secondLabel });
     const note = within(detail).getByText(duplicateNoteText, { exact: true });
     await expect(note).toBeVisible();
+    const grid = second!.closest('[data-collection-members]')!;
+    await expect(note.clientWidth).toBeGreaterThan(Math.min(480, grid.clientWidth / 2));
     const copied = await copyShare(detail, (button) => userEvent.click(button));
     await expect(note).toBeVisible();
     const href = `${copied.pathname}${copied.search}${copied.hash}`;
@@ -164,6 +167,10 @@ export const ReadExactOccurrence: Story = {
     await expect(occurrence.closest('[data-collection-members]')).toHaveAttribute('data-collection-layout', 'list');
 
     const subject = within(occurrence).getByRole('link', { name: title });
+    const artwork = occurrence.querySelector<HTMLElement>('[data-slot="cover"]')!;
+    artwork.scrollIntoView({ block: 'center' });
+    const { x, y, width, height } = artwork.getBoundingClientRect();
+    await expect(artwork.ownerDocument.elementFromPoint(x + width / 2, y + height / 2)?.closest('a')).toBe(subject);
     const subjectAddress = new URL(subject.getAttribute('href')!, window.location.origin);
     await expect(subjectAddress.pathname).toContain(`/subjects/${original.subjectId}/`);
     await expect(subjectAddress.searchParams.get('via')).toBe(returnHref);
@@ -182,6 +189,7 @@ export const ReadExactOccurrence: Story = {
       await userEvent.keyboard('{Enter}');
     });
     await expect(copied.href).toBe(new URL(returnHref, window.location.origin).href);
+    await expect(within(detail).getByRole('button', { name: m.collection_reading_share_from_here() })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(opener).toHaveFocus();
     await expect(opener).toHaveAttribute('aria-expanded', 'false');

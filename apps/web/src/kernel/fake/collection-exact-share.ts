@@ -10,8 +10,8 @@ const duplicate = {
   ...original,
   id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9e6',
   note: [
-    'The second reading belongs to this occurrence. On a return to this story, listen for the change in the fox’s advice.',
-    'After the final scene, go back to the first meeting and compare what the narrator understands each time.',
+    'As a child, I wanted to know where the prince went. This time I kept thinking about the fox waiting for him at four.',
+    'After the last page, go back to the field of wheat. What does the fox get to keep when the prince leaves?',
   ].join('\n\n'),
 };
 

@@ -13,8 +13,10 @@ present.
 Decision: ordinary and dynamic Collection readers use the shared `MemberReadingItem` for compact list/grid
 reading and one explicitly opened `MemberReadingDetail` within its row or grid item. A row leads with the actual Type's
 proportional thumbnail, title and at most two supplied fact values in a bounded reading width. Grid summaries
-retain the same supplied context. Full notes, all comparison evidence and copy actions belong in the selected
-detail. Essential permission, unavailable and uncertain outcomes remain beside their actions outside the
+retain the same supplied context. A single visible member uses the reading width even in Grid. Details
+opens below the row of covers and contains the full note, comparison evidence and copy actions. The
+[exact shared visit](library-and-collections.md) shows the full note before Details instead.
+Essential permission, unavailable and uncertain outcomes remain beside their actions outside the
 CoverCard action row. Shared reading surfaces use whitespace and section dividers, without outlined content cards.
 
 Default to an ordered list. Name the owner's presentation Type or mixed choice beside visibility.

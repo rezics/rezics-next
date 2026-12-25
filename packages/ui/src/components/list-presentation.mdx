@@ -32,15 +32,15 @@ language remain part of the shared `Cover` renderer. Only facts already supplied
 `MemberListRow` adapts `ContentItem` for a supplied member in Library’s presentation preview. It keeps its
 semantic title, stretched primary link, decorative cover and independent metadata and trailing controls.
 
-`MemberReadingItem.detail` places the selected occurrence's supplied `MemberReadingDetail` after its compact
-list row or inside its grid card's normal content flow. Opening preserves focus and viewport.
+Pass `standalone` when one occurrence occupies the reading surface. Grid gives its cover more space than
+List. Both lay out the title beside the artwork. On an exact landing, pass the complete `note` once before
+the disclosure. It uses the available width below the cover on phones and sits beside it on wider screens.
 
-Keep the disclosure beneath the facts and note, with a chevron showing its open state.
-The list outlet occupies the row's full width after the summary and Inspect control. It is outside the clamped
-summary and above the stretched primary link, so full notes, facts and reference controls remain readable and
-independently hittable. The grid outlet follows Inspect inside the card content, including placeholder and
-unavailable members. Its height contributes to the grid row; subsequent items and continuation follow that row.
-Do not absolutely position detail, give it an inner scroll area or mount it after the entire member list.
+`MemberReadingItem.detail` keeps the selected `MemberReadingDetail` inside the occurrence after its opener,
+outside the clamped preview and above the stretched title link. In a `CoverGrid`, the cards share two rows
+using subgrid. Covers and controls stay in place while the detail uses the width beneath them, including
+for placeholder and unavailable members. Its height pushes later rows and continuation down in normal flow.
+Activating the expanded disclosure collapses it.
 
 The caller owns selection and supplies detail only to the selected occurrence. Exact native occurrence IDs are
 independent of Subject IDs: repeated Subjects can have separate notes, facts and return anchors. Omit
