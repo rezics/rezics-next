@@ -1,3 +1,4 @@
+import { appDecorator } from './app-journey';
 import { useMemo } from 'react';
 import { AuthPage, AuthShell } from '../../../frame';
 import { OwnedApplicationReview } from '../../../owned-application-review-view';
@@ -7,6 +8,7 @@ import type { InventorySource } from '../../../security-inventory-view';
 import { button, waitFor } from '../../support/auth-story';
 
 export default {
+  decorators: [appDecorator('/security')],
   title: 'Account/Connected Applications/Owned Applications',
   id: 'pages-account-owned-applications',
 };

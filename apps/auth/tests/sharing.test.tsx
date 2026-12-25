@@ -144,3 +144,23 @@ test('paging rejects another account, unknown permissions and over-disclosing gr
     { action: 'list' },
   ]);
 });
+
+test('an acknowledged change survives a failed refresh without showing the previous account or replaying', async () => {
+  const actions: string[] = [];
+  const transport: SharingTransport = async (request) => {
+    actions.push(request.action);
+    if (request.action === 'revoke') return { ok: true, body: { account_id, client_id, revision, claims: [] } };
+    if (actions.length === 3) return { ok: false, status: 503, body: null, retryAfter: null };
+    return { ok: true, body: actions.length === 1 ? page : { ...page, grants: [] } };
+  };
+  await render(<Sharing transport={transport} />);
+  await click(t.stopAll);
+  await click(t.confirm);
+  expect(text()).toContain(t.updated);
+  expect(text()).toContain(t.unavailable);
+  expect(text()).not.toContain(grant.name);
+  expect(text()).not.toContain(client_id);
+  await click(m.auth_inventory_reload());
+  expect(text()).toContain(t.empty);
+  expect(actions).toEqual(['list', 'revoke', 'list', 'list']);
+});
