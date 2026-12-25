@@ -233,6 +233,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
                 current.choose(draft.ordinal, { state: draft.state, skip: draft.skip, target: draft.target }),
               )
             }
+            onOffset={(offset) => void act((current) => current.movePage(offset - 1))}
             onNext={() => void act((current) => current.nextPage())}
             onPrevious={() => void act((current) => current.previousPage())}
             onFirst={() => void act((current) => current.firstPage())}

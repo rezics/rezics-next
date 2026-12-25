@@ -22,7 +22,7 @@ test('the finder keeps identical titles separate and only moves focus within the
     await act(async () => {
       root.render(
         <>
-          <ImportReviewJump key={page} rows={rows} listId="review" busy={busy} />
+          <ImportReviewJump key={page} offset={(page - 1) * 8} rows={rows} listId="review" busy={busy} />
           <ul id="review">
             {rows.map((row, index) => (
               <li key={index}>
@@ -69,6 +69,11 @@ test('the finder keeps identical titles separate and only moves focus within the
     await show(2);
     expect(find().value).toBe('');
     expect(host.querySelector('ol')).toBeNull();
+    await search('nocturne');
+    const second = host.querySelectorAll<HTMLButtonElement>('ol button')[1]!;
+    expect(second.textContent).toContain(m.rwimportjump_position({ position: 10 }));
+    second.click();
+    expect(document.activeElement).toBe(host.querySelectorAll('h3')[1]!);
   } finally {
     await act(async () => root.unmount());
     host.remove();

@@ -80,7 +80,11 @@ export function BangumiScoreReviewPanel({
   const current = review.native.currentVote;
   const validSelection = scoreSelectionFromDraft(draft, review, hasTarget);
   return (
-    <section className="min-w-0 space-y-3 border-t border-border pt-3" aria-label={m.library_bangumi_score_title()}>
+    <div
+      className="min-w-0 space-y-3 border-t border-border pt-3"
+      role="group"
+      aria-label={m.library_bangumi_score_title()}
+    >
       <h4 className="font-medium">{m.library_bangumi_score_title()}</h4>
       <p className="h-auto text-sm [overflow-wrap:anywhere]">
         {m.library_bangumi_score_source({
@@ -178,7 +182,7 @@ export function BangumiScoreReviewPanel({
       {draft.action === 'set' && question && hasTarget && !validSelection ? (
         <p className="text-sm text-muted-foreground">{m.library_bangumi_score_units_invalid()}</p>
       ) : null}
-    </section>
+    </div>
   );
 }
 

@@ -11,41 +11,44 @@ targets, released Library state and native scores require independent explicit c
 ### Locate a row during review
 
 [Find a title on this page](personal-list-import/review-jump.tsx) searches only the displayed title strings on
-the current review page of each provider. The result number is its position in this list, so two identical
-titles still have distinct destinations. Enter moves to the first match. A separate action finds the first
+the current review page of each provider. Each match shows its one-based row in the source. Two identical titles
+still have distinct destinations on a later page. Enter moves to the first match. A separate action finds the first
 row without a recorded choice on this page, independent of the search. A recorded choice can include skipping
 a row. It implies neither complete review of every field nor application. Neither jump hides other rows, changes
 drafts or issues a request. The page owner replaces the finder when its current window or admission changes.
 
 ### Review page navigation
 
-Decision: AniList, Bangumi and MAL keep eight observed predecessor coordinates plus the current coordinate in
-their existing page owners. Previous rereads the exact retained operand; First rereads native `-1` for AniList and
-Bangumi and `0` for MAL, including at the retained edge. Only a successful read changes the trail; a failed read
-keeps the displayed page and explicitly retries its requested coordinate. Movement reads one bounded page, stores
-no old page bodies, grants no score consent and sends no write. AniList/Bangumi retain their existing off-page
-review metadata; MAL confirms only the displayed page and retains its draft field choices for a later native reread.
-A returned page retires any absent or replaced review authority and consent, while acknowledged outcomes and exact
-uncertain write operands remain independent. Upload replacement, cancellation and reader retirement clear the trail
-and retire late reads, including independent score reads from a replaced upload. Wrapped navigation follows
-First, Previous, Next in keyboard order; each successful read focuses its page status, including a same-page retry.
-Failed movement leaves explicit retry and recovery controls. No prefetch or ordinal
-arithmetic supplies a predecessor.
+[Review pages](personal-list-import/page-navigation.tsx) use a single native read to reach an arbitrary
+page when the displayed rows, total and continuation agree with the source's fixed page size. An import
+with 157 VNDB rows can go straight to page 20, rows 153–157. The reader can jump again from either end
+of a long page. Page links never contain the file, review authority or decision data.
 
-Goodreads uses the same bounded coordinate history and reads the addressed page from its in-memory CSV through the
-generated native preview. A new page retires local review authority, and confirmation includes only its explicitly
+| Source | Rows per page | Request for zero-based start s |
+| --- | ---: | --- |
+| AniList | 20 | after = s − 1 |
+| Bangumi | 10 | after = s − 1 |
+| Goodreads | 8 | after = s − 1 |
+| MyAnimeList | 20 | after = s |
+| VNDB | 8 | offset = s |
+
+An irregular response or unaligned entry uses the provider's own navigation. AniList, Bangumi, Goodreads
+and MyAnimeList keep up to eight acknowledged predecessor coordinates for that case. Failed navigation
+keeps the displayed items and retries the exact read. A successful change focuses the page status. No jump
+grants consent or sends a write. Retire coordinates and late reads when the owner, upload or access changes.
+
+AniList and Bangumi retain their off-page review metadata. MyAnimeList confirms only the displayed page
+and retains draft fields for the next native read. A returned page retires missing or replaced review authority.
+VNDB counts distinct rows with recorded choices across visited pages. Returning to a saved skip or retain
+selects the corresponding action without selecting a new target or confirming a replacement.
+
+Goodreads rereads the requested page from the in-memory CSV through the native preview. A new page retires local review authority, and confirmation includes only its explicitly
 reviewed rows. Compare the bounded set of editions directly, including existing private status and exact IDs
 for identical labels. Switching editions clears the status and review. The native label stays authoritative
 when cover previews fail. Skip, retain and acknowledged results follow the current file by source row, including
 the exact retained or added edition and its status. While confirmation is
 uncertain, the visit offers only the frozen apply request for retry. The shared browser-observation lifecycle retires
 the file and unacknowledged choices on departure, credential change or locale change.
-
-Navigation design sources: this owner; the declared AniList/Bangumi controllers and all three page/review owners;
-their port contracts and installed native page adapters (`anilist({importId}).get`, `bangumi({uploadId}).get`,
-`mal({id}).get`); and the main checkout's `.reference/INDEX.md` provider entries. Focused provider tests and named
-navigation stories are delivered as source; execution and native/browser/keyboard/phone/theme/locale acceptance
-remain with the verifier.
 
 Decision: bind the generated `KernelClient.libraryImports.vndb` methods from the mounted native route. Eden's
 `libraryImports` surface is a function, so Web reads `vndb` by property access rather than an object/`in` check. A row

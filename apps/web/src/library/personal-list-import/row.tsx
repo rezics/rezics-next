@@ -10,6 +10,7 @@ import type { VndbScoreNotice } from './controller';
 import type { VndbBaseline, VndbReviewInput, VndbRow, VndbState } from './contract';
 import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { VndbEvidence } from './fields';
+import { reviewStatus } from './review-status';
 import { VndbScoreReview } from './score-review';
 import { VndbProgressReview } from './progress-review';
 import { VndbTargetSearch } from './target';
@@ -28,6 +29,14 @@ function labelFor(state: VndbState): string {
   );
 }
 
+function matchStatus(status: VndbRow['match']['status']): string {
+  if (status === 'matched') return m.library_bangumi_match_matched();
+  if (status === 'ambiguous') return m.library_bangumi_match_ambiguous();
+  if (status === 'unmatched') return m.library_bangumi_match_unmatched();
+  if (status === 'unsupported') return m.library_bangumi_result_unsupported();
+  return m.library_bangumi_match_unavailable();
+}
+
 export function VndbRowReview({
   row,
   busy,
@@ -44,7 +53,13 @@ export function VndbRowReview({
   const hasMinutes = !!row.fields.minutes && !!row.identifier;
   const notMappable = (row.kind === 'retained' && !hasMinutes) || row.match.status === 'unsupported';
   const [action, setAction] = useState<'state' | 'progress' | 'skip' | 'retain'>(
-    hasMinutes ? 'progress' : notMappable ? 'retain' : 'state',
+    row.decision?.action === 'skip' || row.decision?.action === 'retain'
+      ? row.decision.action
+      : hasMinutes
+        ? 'progress'
+        : notMappable
+          ? 'retain'
+          : 'state',
   );
   const [target, setTarget] = useState<EntityPickerSubject | null>(null);
   const [nativeChosen, setNativeChosen] = useState(false);
@@ -149,12 +164,17 @@ export function VndbRowReview({
       <header className="grid min-w-0 items-center gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">
-            VNDB {row.identifier?.value} · {m.library_vndb_match({ status: row.match.status })}
+            VNDB {row.identifier?.value} · {matchStatus(row.match.status)}
           </p>
           <h3 className="h-auto break-words text-lg font-semibold">{row.title || m.library_vndb_untitled()}</h3>
           {row.decision ? (
             <p className="text-sm" role="status">
-              {m.library_vndb_review_status({ status: row.decision.status })}
+              {m.library_vndb_review_status({
+                status:
+                  row.decision.action === 'retain' && row.decision.status === 'unsupported'
+                    ? m.library_vndb_kept_private()
+                    : reviewStatus(row.decision.status),
+              })}
             </p>
           ) : null}
         </div>
