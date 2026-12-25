@@ -1,4 +1,4 @@
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import type { Meta } from '@storybook/react-vite';
 import { exampleAttachment } from './fixture';
 import { VaultPreview, type Story } from './preview';
@@ -34,15 +34,16 @@ export const ReplaceFile: Story = {
     await userEvent.click(await editor.findByRole('button', { name: 'Clear selection' }));
     await expect(save).toBeDisabled();
     choose(editor.getByLabelText('Attach file'), original);
+    await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
     await userEvent.click(await canvas.findByRole('button', { name: 'Edit' }));
     const edit = within(await body.findByRole('dialog'));
     choose(edit.getByLabelText('Replace file'), replacement);
     await userEvent.click(await edit.findByRole('button', { name: 'Undo replacement' }));
-    await expect(edit.queryByText(replacement)).toBeNull();
-    await expect(edit.getByText(original)).toBeVisible();
+    await waitFor(() => expect(edit.queryByText(replacement)).toBeNull());
+    await waitFor(() => expect(edit.getByText(original)).toBeVisible());
     choose(edit.getByLabelText('Replace file'), replacement);
-    await expect(await edit.findByText(replacement)).toBeVisible();
+    await waitFor(() => expect(edit.getByText(replacement)).toBeVisible());
   },
 };
 
@@ -53,7 +54,7 @@ export const ExportFile: Story = {
     const { canvas, canvasElement, userEvent } = context;
     const editor = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
     await userEvent.click(editor.getByRole('button', { name: 'Save' }));
-    await expect(await canvas.findByText(replacement)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(replacement)).toBeVisible());
     const save = await canvas.findByRole('button', { name: 'Save decrypted file' });
     await expect(save).toHaveAccessibleDescription(/even when Vault is locked/);
   },
