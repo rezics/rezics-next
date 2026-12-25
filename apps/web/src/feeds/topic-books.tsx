@@ -337,6 +337,11 @@ export function TopicReader({ feed }: { feed: TopicFeed }) {
   const source =
     (page?.state === 'ready' && page.source) || (feed.zone ? m.feeds_topic_zone() : m.feeds_topic_catalogue());
   const ready = page?.state === 'ready' ? page : undefined;
+  // A saved alias must still be authorized on every read. Links use the current primary route.
+  const destination =
+    feed.zone && ready?.primaryRoute !== undefined
+      ? { ...feed, zone: { ...feed.zone, route: ready.primaryRoute } }
+      : feed;
   const stalled = ready?.next && (ready.next === position.cursor || position.trail.prior.includes(ready.next));
   return (
     <div
@@ -348,7 +353,7 @@ export function TopicReader({ feed }: { feed: TopicFeed }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
           {ready ? (
-            <a className="underline underline-offset-4" href={topicHref(feed, getLocale())} onClick={remember}>
+            <a className="underline underline-offset-4" href={topicHref(destination, getLocale())} onClick={remember}>
               {source}
             </a>
           ) : (
@@ -376,7 +381,7 @@ export function TopicReader({ feed }: { feed: TopicFeed }) {
       {ready && (
         <div aria-busy={busy}>
           {ready.books.length ? (
-            <Books books={ready.books} topic={feed} remember={remember} />
+            <Books books={ready.books} topic={destination} remember={remember} />
           ) : (
             <p role="status" className="text-muted-foreground">
               {ready.next || position.cursor ? m.concept_explore_page_empty() : m.feeds_topic_empty()}

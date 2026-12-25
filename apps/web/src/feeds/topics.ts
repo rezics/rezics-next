@@ -11,7 +11,7 @@ type Predicate = Omit<Interest, 'label'>;
 export type TopicQuery = Pick<TopicFeed, 'zone'> & { terms: Predicate[] };
 export type TopicBook = { id: string; title: string; language?: string; summary: SubjectSummary };
 export type TopicPage =
-  | { state: 'ready'; books: TopicBook[]; next: string | null; source?: string }
+  | { state: 'ready'; books: TopicBook[]; next: string | null; source?: string; primaryRoute?: string }
   | { state: 'preparing'; cursor?: string }
   | { state: 'restart' | 'unavailable' | 'denied' };
 

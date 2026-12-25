@@ -42,7 +42,9 @@ state. A sparse page with a continuation remains reachable.
 - [The reader](../apps/web/src/feeds/topic-read.ts) reopens the configured Zone, route, list
   and tab with those filters. It checks the admitted plan and page before displaying works.
   A suggestion also checks the host Zone revision. A saved feed follows the current revision.
-  A missing list, failed refinement or loss of access never triggers a Global lookup.
+  When the saved route is now an alias, the Zone must still admit that spelling. Links use
+  the returned primary route. A missing list, failed refinement or loss of access never
+  triggers a Global lookup.
 
 **Save as new feed** keeps the live query and a private title. Choose a Home tab and a sidebar
 pin independently. Reopening a feed reads current books and paginates in source order.

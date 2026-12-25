@@ -26,11 +26,13 @@ type Reader = {
 
 function zoneTopicPage(page: ReceivedZonePage, zone: TopicZone, terms: TopicQuery['terms'], locale: string): TopicPage {
   const unavailable = { state: 'unavailable' } as const;
+  const primaryRoute = page.template.key;
   if (
     page.zone.id !== zone.id ||
     page.template.scope !== 'route' ||
-    page.template.key !== zone.route ||
-    !page.zone.navigation.some(({ route }) => route === zone.route)
+    primaryRoute === null ||
+    (page.alias ?? primaryRoute) !== zone.route ||
+    !page.zone.navigation.some(({ route }) => route === primaryRoute)
   )
     return unavailable;
   const nodes = [...walkStructuralContent(platformRegistry, page.document.content)];
@@ -80,7 +82,7 @@ function zoneTopicPage(page: ReceivedZonePage, zone: TopicZone, terms: TopicQuer
   const source = [pickZoneName(page.zone, locale).text, pageText(list.props.title, locale).text]
     .filter(Boolean)
     .join(' · ');
-  return { state: 'ready', books, next: result.next, source };
+  return { state: 'ready', books, next: result.next, source, primaryRoute };
 }
 
 export async function readTopic(
