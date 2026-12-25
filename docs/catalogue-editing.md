@@ -85,8 +85,10 @@ and the [lighting kit example](../examples/assets/README.md#inspect-the-lighting
 A gallery video accepts an HTTPS watch URL, with optional caption, credit, position and spoiler level.
 A new image needs an existing Subject and a [sourced image import](../services/importer/README.md#propose-a-sourced-cover-or-gallery-image).
 Once selected, disclosed images can be picked again in the same Subject's facts editor as cover or gallery
-artwork. The picker uses the bounded Subject preview and keeps the image credit. A gallery proposal can add
-captions, order, screenshot purpose and spoiler level. Each correction still passes candidate review.
+artwork. The bounded Subject preview reserves a slot for the gallery statement being corrected. A proposal
+rechecks the selected media against current disclosed artwork on that Subject, including later images.
+A gallery proposal can change captions, order, screenshot purpose and spoiler level. The image credit and
+licence come from the selected media record. Each correction still passes candidate review.
 
 ### Creation regression matrix
 
