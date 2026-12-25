@@ -59,6 +59,11 @@ const books: Pick<HostedBookNative, 'readOwn'> & HostedDraftPointNative & Hosted
 };
 
 export function ManuscriptEditor(props: Props) {
+  const [generation, setGeneration] = useState(0);
+  return <EditorSession key={generation} {...props} reopen={() => setGeneration((previous) => previous + 1)} />;
+}
+
+function EditorSession(props: Props & { reopen: () => void }) {
   const { binding, selection, current } = props;
   const [visit, setVisit] = useState<ManuscriptEditorVisit>();
   useLayoutEffect(() => {
@@ -107,7 +112,7 @@ function BookLinks({ owner, locale, bookHref, created }: {
   );
 }
 
-function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, onBack }: Props & { visit: ManuscriptEditorVisit }) {
+function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, onBack, reopen }: Props & { visit: ManuscriptEditorVisit; reopen: () => void }) {
   const { locale } = binding;
   const options = { locale };
   const copy = manuscriptCopy[locale];
@@ -177,13 +182,18 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
     visit.dispose();
     onBack(stale || (placement ? Boolean(state.placementRevision) : state.acknowledged), saved?.revisionId);
   };
+  const afterDiscard = useRef<'leave' | 'reopen'>('leave');
+  const discard = () => {
+    if (afterDiscard.current === 'leave') leave();
+    else if (visit.isCurrent()) reopen();
+  };
   const departure = useAuthoringDeparture(
     () =>
       visit.isCurrent() &&
       (visit.snapshot().dirty || visit.snapshot().uploading || unresolved() || placementDirty),
     unresolved,
     id,
-    leave,
+    discard,
     visit.dispose,
     undefined,
     workbenchCopy[locale].departure,
@@ -205,8 +215,8 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       (reviewButton.current ?? back.current)?.focus();
     }
     if (phase === 'created' || phase === 'placed') completion.current?.focus();
-    if (phase === 'failed-read' || phase === 'uncertain') failure.current?.focus();
-  }, [phase]);
+    if (phase === 'failed-read' || phase === 'uncertain' || (phase === 'editing' && stale)) failure.current?.focus();
+  }, [phase, stale]);
   const hasBody = hasDocumentContent(working.body);
   function saveStatus() {
     if (phase === 'sending' && !review) return m.studio_workspace_saving({}, options);
@@ -280,7 +290,10 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             {m.studio_books_reopen({}, options)}
           </a>
         ) : (
-          <Button className="ui-control" type="button" variant="outline" ref={back} onClick={() => departure.requestDiscard(leave)}>
+          <Button className="ui-control" type="button" variant="outline" ref={back} onClick={() => {
+            afterDiscard.current = 'leave';
+            departure.requestDiscard(discard);
+          }}>
             {fromChapterList ? (
               <>
                 <ArrowLeft aria-hidden="true" />
@@ -354,7 +367,24 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           ) : null}
         </div>
       ) : null}
-      {recover ? <ManuscriptRecovery visit={visit} state={state} locale={locale} /> : null}
+      {recover ? (
+        <div ref={failure} tabIndex={-1} className="studio-stack scroll-mt-20 rounded-md focus-visible:outline-offset-4">
+          <ManuscriptRecovery visit={visit} state={state} locale={locale} />
+          {selection.kind === 'chapter' && selection.documentId && saved ? (
+            <Button
+              type="button"
+              className="ui-control w-fit"
+              disabled={uploading || snapshot === 'pending'}
+              onClick={() => {
+                afterDiscard.current = 'reopen';
+                departure.requestDiscard(discard);
+              }}
+            >
+              {m.studio_release_edit_draft({}, options)}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {editable ? (
         <form
           className="studio-stack"
