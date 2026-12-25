@@ -792,6 +792,14 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/reaction$/,
+    story: ({ request, match }) => {
+      if (!isClassicBookSubject(match?.[1])) return;
+      return request.headers.has('authorization') ? { status: 200, kind: null } : { status: 401, code: 'unauthorized' };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/community$/,
     story: ({ request, match }) => {
       const id = match?.[1];
