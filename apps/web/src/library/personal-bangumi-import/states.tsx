@@ -35,7 +35,7 @@ export function BangumiSignedOut() {
 export function BangumiUnavailable({ denied }: { denied?: boolean }) {
   return (
     <Shell>
-      <p role="status">{denied ? m.library_bangumi_denied() : m.library_bangumi_unavailable()}</p>
+      <p role="status">{denied ? m.library_import_denied() : m.library_bangumi_unavailable()}</p>
       <ImportReturn />
     </Shell>
   );
