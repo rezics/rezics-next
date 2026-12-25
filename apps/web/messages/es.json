@@ -8201,6 +8201,7 @@
   "library_history_first_use": "Aquí aparecen tus sesiones de lectura, visualización y escucha. Abre una sesión para añadir una nota privada.",
   "library_history_open_library": "Abrir biblioteca",
   "library_history_unavailable": "No está disponible lo que estos valores significaban antes. Se muestran los valores guardados sin cambios.",
+  "library_hosted_chapter_start": "Inicio del capítulo",
   "library_hosted_denied": "Esta sesión no permite acceder a tus capítulos guardados.",
   "library_hosted_empty": "Aún no hay capítulos guardados.",
   "library_hosted_empty_page": "No hay capítulos guardados en esta página.",

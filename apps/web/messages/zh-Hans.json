@@ -8201,6 +8201,7 @@
   "library_history_first_use": "阅读、观看和收听记录会显示在这里。打开记录即可添加私人笔记。",
   "library_history_open_library": "打开书架",
   "library_history_unavailable": "这些值先前的含义不可用。已存储的值按原样显示。",
+  "library_hosted_chapter_start": "章节开头",
   "library_hosted_denied": "当前会话无权查看已保存的章节。",
   "library_hosted_empty": "还没有保存的章节。",
   "library_hosted_empty_page": "此页没有已保存的章节。",
