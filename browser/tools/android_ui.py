@@ -63,7 +63,7 @@ def screen(xml):
 def activate_vault(adb, phase):
     """Act only on identified REZICS controls for the expected offline fixture."""
     menu = {"workspace": "REZICS Workspace", "manager": "REZICS Vault"}.get(phase)
-    host = "other.example.invalid" if phase == "other" else "login.example.invalid"
+    host = "other.example.invalid" if phase in ("other", "signup", "retry", "returning") else "login.example.invalid"
     toolbar = "extensions_menu_button"
     toggle = "extensions_menu_site_settings_toggle"
     reload_button = "extensions_menu_reload_button"

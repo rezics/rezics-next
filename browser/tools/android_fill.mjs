@@ -19,6 +19,9 @@ async function seed(home) {
   await dismissKeyboard(page)
   await onboard(page)
   assert.equal(await button(page, "Dismiss").count(), 0)
+  await click(page, "How to fill")
+  await dialog(page).getByText("Extensions", { exact: true }).waitFor()
+  await click(dialog(page), "Close")
   await click(page, "New item")
   const form = dialog(page)
   await field(form, "Title").fill(title)
@@ -68,6 +71,7 @@ async function exercise(context) {
   await home.waitForURL(workspace)
   await context.setOffline(true)
   let submissions = 0
+  let registering = false
   await context.route(/^https?:/, route => {
     const req = route.request()
     if (req.method() === "POST") submissions++
@@ -77,7 +81,10 @@ async function exercise(context) {
       body: '<meta name="viewport" content="width=device-width,initial-scale=1">' +
         '<form method="post" action="/session">' +
         '<label>Email<input type="email" autocomplete="username"></label>' +
-        '<label>Password<input type="password" autocomplete="current-password"></label>' +
+        (registering
+          ? '<label>Password<input type="password" autocomplete="new-password"></label>' +
+            '<label>Repeat<input type="password" autocomplete="new-password"></label>'
+          : '<label>Password<input type="password" autocomplete="current-password"></label>') +
         '<button>Sign in</button></form>'
     })
   })
@@ -86,9 +93,10 @@ async function exercise(context) {
   await seed(home)
   const login = await context.newPage()
   const username = login.locator("input[type=email]")
-  const password = login.locator("input[type=password]")
+  const password = field(login, "Password")
   async function empty() {
     assert.ok((await username.inputValue()) === "" && (await password.inputValue()) === "")
+    if (registering) assert.ok((await field(login, "Repeat").inputValue()) === "")
     assert.equal(submissions, 0)
   }
 
@@ -153,6 +161,53 @@ async function exercise(context) {
   assert.ok((await username.inputValue()) === account && (await password.inputValue()) === secret)
   assert.equal(login.url(), site)
   assert.equal(submissions, 0)
+  // Use the previously empty origin. Saving a login and reviewing it grant no fill.
+  registering = true
+  await activate(other, "signup")
+  await click(manager, "Add login for this site")
+  const editor = dialog(manager)
+  await field(editor, "Username or email").fill(account)
+  await click(editor, "Generate password")
+  await click(editor, "Save")
+  await click(manager, "Review sign-up")
+  await button(dialog(manager), "Fill sign-up form").waitFor()
+  await empty()
+  await click(dialog(manager), "Fill sign-up form")
+  await login.waitForFunction(() => document.querySelectorAll("input")[2].value.length > 0)
+  const generated = await password.inputValue()
+  assert.ok(generated && generated !== secret && (await username.inputValue()) === account)
+  assert.ok((await field(login, "Repeat").inputValue()) === generated)
+  assert.equal(submissions, 0)
+
+  // A site may reject the first password. Start a fresh request on an empty form.
+  await activate(other, "retry")
+  await click(manager, "Review login")
+  await click(dialog(manager), "Update password")
+  await editor.getByText(/Generator options/).click()
+  await editor.getByRole("combobox", { name: "Length" }).selectOption("16")
+  await field(editor, "Allowed symbols").fill("!")
+  await click(editor, "Generate password")
+  await click(editor, "Save password")
+  await click(manager, "Review sign-up")
+  await button(dialog(manager), "Fill sign-up form").waitFor()
+  await empty()
+  await click(dialog(manager), "Fill sign-up form")
+  await login.waitForFunction(() => document.querySelectorAll("input")[2].value.length > 0)
+  const replacement = await password.inputValue()
+  assert.ok(replacement !== generated && /^[A-Za-z0-9!]{16}$/.test(replacement) && replacement.includes("!"))
+  assert.ok((await field(login, "Repeat").inputValue()) === replacement)
+  assert.equal(submissions, 0)
+  await manager.close()
+  manager = undefined
+  registering = false
+  await activate(other, "returning")
+  await click(manager, "Review login")
+  assert.equal(await button(manager, "Review sign-up").count(), 0)
+  await empty()
+  await click(dialog(manager), "Fill login")
+  await login.waitForFunction(() => document.querySelector("input[type=password]").value.length > 0)
+  assert.ok((await username.inputValue()) === account && (await password.inputValue()) === replacement)
+  assert.equal(submissions, 0)
   await login.close()
   await click(manager, "Lock")
   await field(manager, "Master password").waitFor()
@@ -161,7 +216,7 @@ async function exercise(context) {
   await home.bringToFront()
 }
 
-const deadline = setTimeout(() => process.exit(1), 240000)
+const deadline = setTimeout(() => process.exit(1), 360000)
 try {
   const browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, {
     noDefaults: true, timeout: 20000

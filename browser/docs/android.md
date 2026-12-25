@@ -92,7 +92,7 @@ To choose a login for the current HTTPS document, open **Extensions → REZICS V
 from the puzzle button or use its pinned action. This explicit extension action grants
 temporary tab access and opens Vault's options page. [Review or choose a login](../../apps/vault/AUTOFILL.md#choose-between-matching-accounts) and confirm the fill.
 Opening **REZICS Vault** directly from the three-dot menu opens the manager without
-granting tab access.
+granting tab access. Choose **How to fill** next to **Logins** to find the website action.
 
 For the [assistant](agents.md#ask-about-open-pages), choose **Ask REZICS** from the browser menu,
 **Extensions → REZICS Workspace** or its pinned action. Each returns to the reader in
@@ -188,7 +188,14 @@ without replacing Authenticator, reloading the editor or adding tabs.
 The checker opens the locked manager from the toolbar on a different origin, blocks
 the matching site, then allows it and reloads. A second reload at the same address
 must cancel an outstanding confirmation. A fresh action must fill both fields only
-after confirmation and leave the form unsubmitted. The checker locks Vault and
+after confirmation and leave the form unsubmitted.
+
+On the initially unmatched origin, save a generated login, then review and fill a
+sign-up form with password confirmation. A new request exercises a replacement
+with different length and symbol rules. The form must stay empty until each
+confirmation. After closing the manager, reopen and unlock it from the site.
+Only the replacement must fill during ordinary sign-in. No form may submit.
+The checker locks Vault and
 returns to Workspace. The encrypted fixture remains in the disposable image.
 Discard it after inspection. The optional GitHub report covers startup only.
 
