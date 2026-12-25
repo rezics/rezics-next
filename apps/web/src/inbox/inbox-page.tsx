@@ -75,7 +75,7 @@ import {
 import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import { ConversationMute } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
-import { inboxNoticeSummary } from './notice-summary';
+import { inboxNoticeSummary, noticeDiscussionTitle } from './notice-summary';
 import { NoticeAcknowledgement } from './notice-acknowledgement';
 import { inboxNoticeDateFormat } from './notice-time';
 import { inboxNoticeDetailHref } from './inbox-notice-detail';
@@ -215,7 +215,7 @@ export function InboxRows({
         ref={listRef}
         data-inbox-rows=""
         aria-label={m.inbox_heading()}
-        className="mt-2 divide-y border-t"
+        className="mt-2 space-y-1 border-t pt-2"
         onClickCapture={(event: MouseEvent<HTMLOListElement>) => {
           const native = event.nativeEvent;
           if (
@@ -249,7 +249,7 @@ export function InboxRows({
           else onOpenNotice(noticeId);
         }}
       >
-        {renderInboxCatchUp(entries, (item, groupTitle) => {
+        {renderInboxCatchUp(entries, content.initials, (item, groupTitle) => {
           const current = triage?.noticeId === item.id;
           const conversationMute = renderConversationMute?.(item);
           const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
@@ -266,15 +266,21 @@ export function InboxRows({
             },
             content.initials,
           );
-          const text = hiddenLegacyItem
+          const summary = hiddenLegacyItem
             ? m.inbox_unavailable_item()
             : (inboxNoticeSummary(item) ?? item.text ?? m.inbox_unavailable_item());
-          const kind = supplementalKind(item, text);
+          const title = !hiddenLegacyItem && !groupTitle ? noticeDiscussionTitle(item) : undefined;
+          const text = title ?? summary;
+          const kind = title ? summary : supplementalKind(item, text);
           const reason =
             hasComposedDisclosure || item.threadId || item.watch ? inboxNoticeReason(item, !!href) : undefined;
           const readState = item.unread ? m.inbox_notice_unread() : m.inbox_notice_read();
           const date = exactDate.format(new Date(item.createdAt));
-          const context = hiddenLegacyItem ? undefined : (item.context ?? inboxTargetContext(item.target));
+          const context = hiddenLegacyItem
+            ? undefined
+            : title
+              ? item.target?.boardTitle
+              : (item.context ?? inboxTargetContext(item.target));
           const retryNotice = uncertainNoticeId === item.id;
           const noticePending = pendingNoticeId === item.id;
           const confirmed = confirmedNoticeId === item.id && !item.unread;
@@ -282,6 +288,7 @@ export function InboxRows({
           const chosenAction =
             onMarkSeen && (item.unread || retryNotice) ? (
               <NoticeAcknowledgement
+                compact
                 describedBy={titleId}
                 state={noticePending ? 'pending' : retryNotice ? 'retry' : 'ready'}
                 message={retryNotice ? acknowledgementFailureMessage(noticeFailure, 'notice') : undefined}
@@ -300,7 +307,6 @@ export function InboxRows({
           const visual = (
             <InboxNoticeActorVisual
               presentation={actor}
-              size="sm"
               avatarClassName="mt-0.5 shrink-0"
               fallbackClassName="mt-1 shrink-0 text-muted-foreground"
               notice={item}
@@ -314,13 +320,28 @@ export function InboxRows({
               data-unread={item.unread}
               data-kind={item.reportId ? 'report_outcome' : item.kind}
               data-actor-id={actor.actorId ?? undefined}
-              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-1 py-4 focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:py-5"
+              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-lg px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:py-3"
             >
-              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-2 sm:gap-x-3">
-                <div data-content-item-slot="visual" className="flex w-7 justify-center">
+              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 sm:gap-x-3 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start">
+                <div data-content-item-slot="visual" className="flex w-8 justify-center self-start">
                   {visual}
                 </div>
                 <div className="min-w-0 wrap-anywhere">
+                  <div data-content-item-slot="title">
+                    {href ? <ListRowLink id={titleId} href={href} aria-label={primaryLinkLabel} /> : null}
+                    <h2
+                      id={href ? undefined : titleId}
+                      className={`flex max-w-prose items-start text-base leading-snug wrap-anywhere ${item.unread ? 'font-semibold' : 'font-medium'}`}
+                    >
+                      <bdi className="min-w-0">{text}</bdi>
+                      {item.unread ? (
+                        <span
+                          aria-hidden="true"
+                          className="ms-2 mt-1.5 size-2 shrink-0 rounded-full bg-primary"
+                        />
+                      ) : null}
+                    </h2>
+                  </div>
                   <div
                     data-content-item-slot="metadata"
                     className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground"
@@ -350,22 +371,14 @@ export function InboxRows({
                       data-content-item-slot="state"
                       role={confirmed ? 'status' : undefined}
                       aria-hidden={href && !confirmed ? true : undefined}
-                      className="ms-auto flex min-w-0 items-center gap-1.5 text-xs"
+                      className="flex min-w-0 items-center gap-1.5 text-xs"
                     >
-                      {item.unread ? (
-                        <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                      ) : null}
-                      {confirmed ? m.inbox_notice_marked_seen() : readState}
+                      {confirmed ? (
+                        m.inbox_notice_marked_seen()
+                      ) : (
+                        <span className={href ? 'sr-only' : undefined}>{readState}</span>
+                      )}
                     </span>
-                  </div>
-                  <div data-content-item-slot="title">
-                    {href ? <ListRowLink href={href} aria-label={primaryLinkLabel} /> : null}
-                    <h2
-                      id={titleId}
-                      className={`mt-0.5 max-w-prose text-base leading-snug wrap-anywhere ${item.unread ? 'font-semibold' : 'font-medium'}`}
-                    >
-                      {text}
-                    </h2>
                   </div>
                   {context && context.trim() !== groupTitle && context !== text ? (
                     <p
@@ -377,10 +390,14 @@ export function InboxRows({
                     </p>
                   ) : null}
                 </div>
-                {chosenAction || conversationMute || reason || current || (noticeDetailHref && hasComposedDisclosure) ? (
+                {chosenAction ||
+                conversationMute ||
+                reason ||
+                current ||
+                (noticeDetailHref && hasComposedDisclosure) ? (
                   <ListRowControl
                     data-content-item-slot="actions"
-                    className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 text-sm sm:col-span-1 sm:col-start-2"
+                    className="col-start-2 flex w-fit min-w-0 max-w-full flex-wrap items-center gap-x-4 text-sm text-muted-foreground has-[details[open]]:max-sm:col-span-2 has-[details[open]]:max-sm:col-start-1 md:col-start-3 md:max-w-72 md:self-center md:has-[details[open]]:col-span-2 md:has-[details[open]]:col-start-2 md:has-[details[open]]:max-w-full"
                   >
                     {chosenAction}
                     {noticeDetailHref && hasComposedDisclosure ? (
@@ -393,46 +410,48 @@ export function InboxRows({
                         {m.inbox_notice_detail_link()}
                       </a>
                     ) : null}
-                    {current && triage ? (
-                      nextUnread ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="ui-control-sm"
-                          disabled={triage.busy}
-                          onClick={() => triage.jump(nextUnread.id)}
+                    <div className={current ? 'flex max-w-full flex-wrap items-center gap-x-4' : 'contents'}>
+                      {current && triage ? (
+                        nextUnread ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="ui-control-sm px-0 font-semibold text-foreground"
+                            disabled={triage.busy}
+                            onClick={() => triage.jump(nextUnread.id)}
+                          >
+                            <ArrowDown aria-hidden="true" />
+                            {m.rwtriage_next()}
+                          </Button>
+                        ) : (
+                          <span aria-hidden="true" className="py-3 text-muted-foreground wrap-anywhere">
+                            {endMessage}
+                          </span>
+                        )
+                      ) : null}
+                      {reason ? (
+                        <NativeDisclosure
+                          data-inbox-reason=""
+                          label={
+                            <>
+                              {reason.preference || conversationMute
+                                ? m.rw_messages_delivery()
+                                : m.inbox_notice_reason_heading()}
+                              <ChevronDown
+                                aria-hidden="true"
+                                className="size-4 shrink-0 group-open/disclosure:rotate-180"
+                              />
+                            </>
+                          }
+                          className="max-w-full text-muted-foreground open:w-full [&>summary]:inline-flex [&>summary]:min-h-11 [&>summary]:min-w-11 [&>summary]:items-center [&>summary]:gap-1"
                         >
-                          <ArrowDown aria-hidden="true" />
-                          {m.rwtriage_next()}
-                        </Button>
+                          <InboxNoticeReason reason={reason}>{conversationMute}</InboxNoticeReason>
+                        </NativeDisclosure>
                       ) : (
-                        <span aria-hidden="true" className="py-3 text-muted-foreground wrap-anywhere">
-                          {endMessage}
-                        </span>
-                      )
-                    ) : null}
-                    {reason ? (
-                      <NativeDisclosure
-                        data-inbox-reason=""
-                        label={
-                          <>
-                            {reason.preference || conversationMute
-                              ? m.rw_messages_delivery()
-                              : m.inbox_notice_reason_heading()}
-                            <ChevronDown
-                              aria-hidden="true"
-                              className="size-4 shrink-0 group-open/disclosure:rotate-180"
-                            />
-                          </>
-                        }
-                        className="max-w-full text-muted-foreground open:w-full [&>summary]:inline-flex [&>summary]:min-h-11 [&>summary]:min-w-11 [&>summary]:items-center [&>summary]:gap-1"
-                      >
-                        <InboxNoticeReason reason={reason}>{conversationMute}</InboxNoticeReason>
-                      </NativeDisclosure>
-                    ) : (
-                      conversationMute
-                    )}
+                        conversationMute
+                      )}
+                    </div>
                   </ListRowControl>
                 ) : null}
                 {item.id === returnNoticeId ? (
@@ -467,7 +486,7 @@ export function InboxPreferencesLink({
   const href = `/${getLocale()}/settings#notifications`;
   return (
     <a
-      className="ui-control inline-flex min-h-11 min-w-0 max-w-[55%] items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="ui-control inline-flex min-h-11 min-w-11 max-w-[55%] items-center justify-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       ref={ref}
       href={href}
       onClick={(event) => {
@@ -485,8 +504,8 @@ export function InboxPreferencesLink({
         onOpen(href);
       }}
     >
-      <Settings2 className="size-4 shrink-0" aria-hidden />
-      {m.inbox_notification_preferences()}
+      <Settings2 className="size-5 shrink-0 sm:size-4" aria-hidden />
+      <span className="max-sm:sr-only">{m.inbox_notification_preferences()}</span>
     </a>
   );
 }

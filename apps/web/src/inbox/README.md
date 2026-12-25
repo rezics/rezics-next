@@ -53,7 +53,10 @@ waits stay independent. A failed or zero summary does not hide the loaded page o
 
 Inbox list rows and notice details share the actor visual and use UTC for the exact event time. The list keeps its
 compact relative time and full accessible event time. Show the kind when it adds information to the actor and
-summary. A named system source needs no missing-account warning. Keep withheld identities anonymous.
+summary. For a generic reply, mention or watch event, lead with the admitted discussion title and
+pair the localized event with the actor. Keep specific owner summaries as headings. Place unread dots and
+group counts with the title. Use the first unread actor and summary for a collapsed conversation, falling
+back to the first member when all are read. A named system source needs no missing-account warning. Keep withheld identities anonymous.
 Notice Details, Back to Inbox and the admitted destination
 use keyboard-reachable links with 44 px targets.
 List and detail acknowledgement share the same 44 px control, reading, pending and retry labels, and announced wait.
@@ -120,7 +123,7 @@ label the last loaded notices as a current page.
 
 **Decision:** Inbox list and detail share one local actor presenter for available, withheld and system labels and
 identity fallbacks. The closed native actor includes an additive avatar summary with `avatarUrl: null`; presentation
-keeps owner labels and never treats a stored profile URL as admitted media.
+uses only an admitted variant for that actor, with account initials as fallback. Stored profile URLs are never used.
 
 **Decision:** Inbox decodes Content’s closed actor including that additive avatar summary, keeps presentation on owner
 labels, coalesces one count per viewer episode, and records installed `thread_watch` for phone and desktop return.

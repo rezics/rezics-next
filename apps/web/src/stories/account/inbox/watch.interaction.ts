@@ -11,7 +11,8 @@ export async function openWatchGroup(list: HTMLElement) {
   if (!group) throw new Error('Missing watched conversation disclosure');
   const preview = within(group).getByText(summary);
   await expect(preview).toBeVisible();
-  await expect(within(group).getByText(m.inbox_unread_count({ count: '2' }))).toBeVisible();
+  await expect(within(group).getByText('2')).toBeVisible();
+  await expect(group).toHaveTextContent(m.inbox_unread_count({ count: '2' }));
   await userEvent.click(group);
   await expect(preview).not.toBeVisible();
   const conversation = within(list).getByRole('list', { name: title });
