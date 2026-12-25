@@ -133,9 +133,22 @@ export const KeyboardReturn: Story = {
     destination.focus();
     await expect(destination).toHaveFocus();
     await expect(destination).toHaveAttribute('href', href);
+    const notice = destination.closest<HTMLElement>('[data-notice-id]')!;
+    await expect(notice).toHaveAttribute('data-actor-id', firstPost.authorId);
+    const identity = notice.querySelector('[data-notice-byline]')!;
+    await expect(identity).toHaveTextContent('Mira Okabe @mira');
+    const portrait = (element: Element) => {
+      const fallback = element.querySelector('[data-slot="avatar-fallback"]')!;
+      return [fallback.textContent, getComputedStyle(fallback).backgroundColor];
+    };
+    const sender = portrait(notice);
     await userEvent.keyboard('{Enter}');
     await view.findByRole('heading', { level: 1, name: title });
-    await waitFor(() => expect(canvasElement.querySelector(`#post-${firstPost.id}`)).toBeVisible(), { timeout: 8_000 });
+    const opening = () => canvasElement.querySelector<HTMLElement>(`#post-${firstPost.id}`)!;
+    await waitFor(() => expect(opening()).toBeVisible(), { timeout: 8_000 });
+    const profile = within(opening()).getByRole('link', { name: 'Mira Okabe @mira' });
+    await expect(profile).toHaveAttribute('href', `/${getLocale()}/@mira`);
+    await expect(portrait(profile)).toEqual(sender);
 
     window.history.back();
     await view.findByText(m.inbox_return_notice_restored());
@@ -143,6 +156,7 @@ export const KeyboardReturn: Story = {
     const row = within(returnedList).getByRole('listitem');
     await expect(unread()).toHaveAttribute('aria-pressed', 'true');
     await expect(within(row).getByRole('link', watchLink)).toHaveAttribute('href', href);
+    await expect(portrait(row)).toEqual(sender);
     await expect(within(row).getByRole('button', { name: m.inbox_notice_mark_seen() })).toHaveFocus();
   },
 };

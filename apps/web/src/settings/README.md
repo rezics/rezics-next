@@ -695,7 +695,8 @@ consulted; this behavior-preserving migration needs no new external product deci
 Settings receives Content behavior through the typed `SettingsContentPort` in `ports/content.ts`. Ordinary `/settings`
 route composition supplies `settingsContent` from `adapters/presentation.tsx`; existing server-function entrypoints bind
 the matching native adapter from `adapters/content.ts`. Settings readers and components do not import `media/kernel`,
-`threads/upload`, `threads/initials`, `threads/write-prompts` or `threads/thread-href`.
+`threads/upload`, `threads/write-prompts` or `threads/thread-href`. The presentation adapter binds initials
+from `@rezics/ui/avatar-initials`.
 
 The Profile avatar controller owns crop state, local preview, selection, upload stages and retry lifecycle. Content owns
 the native Media reservation, upload, resume and advice transport behind the public `threads/profile-avatar-upload.ts`

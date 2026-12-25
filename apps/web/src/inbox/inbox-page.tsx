@@ -73,7 +73,7 @@ import {
   type NativeInboxFailure,
   type ResolvedInboxPage,
 } from './inbox-read';
-import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
+import { InboxActorLabel, InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import { mutedDiscussionsHref } from './discussion-mute-actions';
 import { ConversationMute } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
@@ -332,7 +332,8 @@ export function InboxRows({
               </a>
             ) : null;
           const options = reason || details;
-          const primaryLinkLabel = [text, context, actor.label, kind, readState, date].filter(Boolean).join('. ');
+          const actorLabel = actor.handle ? `${actor.label} @${actor.handle}` : actor.label;
+          const primaryLinkLabel = [text, context, actorLabel, kind, readState, date].filter(Boolean).join('. ');
           const visual = (
             <InboxNoticeActorVisual
               presentation={actor}
@@ -384,18 +385,11 @@ export function InboxRows({
                     data-content-item-slot="metadata"
                     className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground"
                   >
-                    <span
-                      data-notice-byline="true"
-                      aria-hidden={href ? true : undefined}
-                      className="min-w-0 wrap-anywhere"
-                    >
-                      <bdi className="font-medium text-foreground">{actor.label}</bdi>
-                      {kind ? (
-                        <>
-                          <span aria-hidden="true"> · </span>
-                          <span>{kind}</span>
-                        </>
-                      ) : null}
+                    <span data-notice-byline="true" aria-hidden={href ? true : undefined} className="contents">
+                      <span className="min-w-0 wrap-anywhere">
+                        <InboxActorLabel actor={actor} />
+                      </span>
+                      {kind ? <span className="min-w-0 wrap-anywhere">{kind}</span> : null}
                     </span>
                     <span aria-hidden="true" className="text-xs">
                       <RelativeTime value={item.createdAt} locale={locale} timeZone="UTC" />

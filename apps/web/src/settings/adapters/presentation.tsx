@@ -1,5 +1,5 @@
 import { coverSrc } from '../../media/cover-src';
-import { initials } from '../../threads/initials';
+import { initials } from '@rezics/ui/avatar-initials';
 import { SignInPrompt } from '../../threads/write-prompts';
 import { settingsAvatarMedia, settingsMediaFailure, settingsThreadHref } from './content';
 import type { SettingsContentPort } from '../ports/content';

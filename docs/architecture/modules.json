@@ -1836,7 +1836,6 @@
         "apps/web/src/media/content-failure.ts",
         "apps/web/src/threads/byline-time.ts",
         "apps/web/src/threads/community-entry.ts",
-        "apps/web/src/threads/initials.ts",
         "apps/web/src/threads/post-command-lifetime.ts",
         "apps/web/src/threads/thread-reading-context.ts",
         "apps/web/src/threads/contract/contribution-actions.ts",
