@@ -11,6 +11,7 @@ import {
   decodeUnreadCount,
   detailNoticeId,
   InboxReadError,
+  isInboxKindFilter,
   isInboxSelection,
   isRecord,
   nativeFailure,
@@ -185,7 +186,7 @@ export const readInboxPage = createServerFn({ method: 'GET' })
     const selection = value.selection === undefined ? 'all' : value.selection;
     if (!isInboxSelection(selection)) throw new Error('Invalid inbox selection');
     const kind = value.kind;
-    if (kind !== undefined && kind !== 'mention') throw new Error('Invalid inbox notice kind');
+    if (kind !== undefined && !isInboxKindFilter(kind)) throw new Error('Invalid inbox notice kind');
     return {
       selection,
       ...(kind === undefined ? {} : { kind }),

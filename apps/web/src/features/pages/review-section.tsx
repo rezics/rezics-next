@@ -5,6 +5,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ReviewSummary, useReviewSummary } from '../../about-post';
 import { m } from '../../paraglide/messages.js';
+import { OwnRatingReviews } from '../../threads/own-rating-reviews';
 import { websiteSignInHref } from '../../session/return-target';
 import { formatCount } from '../count';
 import { SubjectRatingContext } from './book-ratings-authoring';
@@ -182,10 +183,19 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         publicRegion.next ||
         publicRegion.request?.cursor ||
         publicRegion.request?.reviewQuery));
-  const controls = hasList && (
+  const controls = (
     <>
-      <CommunityOrder visit={visit} title={title} />
-      <FollowedReviewFilter filter={following} locale={locale} />
+      {hasList && <CommunityOrder visit={visit} title={title} />}
+      {hasList && <FollowedReviewFilter filter={following} locale={locale} />}
+      {paged &&
+        primary &&
+        signedIn &&
+        reading.available &&
+        !updatingReading &&
+        publicRegion.state === 'ready' &&
+        publicRegion.context.subjectId === subject.id && (
+          <OwnRatingReviews key={reading.key} subjectId={subject.id} locale={locale} returnTo={returnTo} />
+        )}
     </>
   );
   const header = (

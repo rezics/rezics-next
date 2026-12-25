@@ -11,15 +11,14 @@ import {
 } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
-import { Toggle } from '@rezics/ui/shadcn/toggle';
+import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowDown, AtSign, Ellipsis, Info, Settings2 } from 'lucide-react';
+import { ArrowDown, AtSign, Ellipsis, Gavel, Info, Settings2, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
@@ -35,6 +34,7 @@ import { useInboxAmbient } from './adapters/ambient-view.tsx';
 import { InboxUnreadSummary } from './unread-badge';
 import { inboxCatchUpEntries, renderInboxCatchUp, revealInboxConversation } from './conversation-catch-up';
 import { inboxViewerCsrfToken, useInboxViewer, type InboxViewer } from './inbox-viewer';
+import { isInboxKindFilter } from './inbox-decode';
 import { InboxEntryState, retryInboxSession } from './inbox-entry-state';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -54,7 +54,9 @@ import {
 import {
   armInboxReturn,
   completeInboxReturn,
+  inboxLinkVisit,
   inboxReturnFor,
+  plainInboxVisit,
   restoreInboxRow,
   retireInboxReturn,
   subscribeInboxReturn,
@@ -75,7 +77,7 @@ import {
 } from './inbox-read';
 import { InboxActorLabel, InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import { mutedDiscussionsHref } from './discussion-mute-actions';
-import { ConversationMute } from './conversation-mute';
+import { ConversationMute, mutableConversation } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary, noticeDiscussionTitle } from './notice-summary';
 import { NoticeAcknowledgement } from './notice-acknowledgement';
@@ -127,23 +129,12 @@ function unreadNoticeFocus(intent: InboxPageIntent, event: MouseEvent<HTMLButton
 function supplementalKind(item: ResolvedInboxPage['items'][number], title: string) {
   const label = inboxKindLabel(item);
   if (item.kind === 'geo_subscription' || label === title) return null;
-  if (item.reportId && (title === m.inbox_notice_report_actioned() || title === m.inbox_notice_report_dismissed()))
-    return null;
+  if (item.kind === 'moderation_decision' && item.actor?.state === 'system' && item.actions?.open) return null;
   if (!item.watch && !item.reportId) {
     if (item.kind === 'reply' && title === m.inbox_notice_reply_summary()) return null;
     if (item.kind === 'mention' && title === m.inbox_notice_mention_summary()) return null;
   }
   return label;
-}
-
-function mutableConversation(item: ResolvedInboxPage['items'][number]): string | null {
-  if (item.kind === 'moderation_decision' || item.kind === 'geo_subscription' || item.target?.state !== 'available')
-    return null;
-  const open = item.actions?.open;
-  if (open?.kind === 'thread' && open.threadId === item.target.threadId) return open.threadId;
-  if (open?.kind === 'thread_post' && open.threadId === item.target.threadId && open.postId === item.target.postId)
-    return open.threadId;
-  return null;
 }
 
 function noticeDestination(
@@ -233,16 +224,7 @@ export function InboxRows({
         aria-label={m.inbox_heading()}
         className="mt-2 space-y-1 border-t pt-2"
         onClickCapture={(event: MouseEvent<HTMLOListElement>) => {
-          const native = event.nativeEvent;
-          if (
-            event.defaultPrevented ||
-            native.button !== 0 ||
-            native.altKey ||
-            native.ctrlKey ||
-            native.metaKey ||
-            native.shiftKey
-          )
-            return;
+          if (!plainInboxVisit(event)) return;
           const target = event.target;
           if (!(target instanceof Element)) return;
           const anchor = target.closest<HTMLAnchorElement>('a[href]');
@@ -512,20 +494,7 @@ export function InboxPreferencesLink({
       className="ui-control inline-flex min-h-11 min-w-11 max-w-[55%] items-center justify-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       ref={ref}
       href={href}
-      onClick={(event) => {
-        if (
-          !onOpen ||
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        )
-          return;
-        event.preventDefault();
-        onOpen(href);
-      }}
+      onClick={inboxLinkVisit(href, onOpen)}
     >
       <Settings2 className="size-5 shrink-0 sm:size-4" aria-hidden />
       <span className="max-sm:sr-only">{m.inbox_notification_preferences()}</span>
@@ -678,7 +647,7 @@ export function ViewerInboxPage({
   const noticeFocus = useRef<ReturnType<typeof unreadNoticeFocus>>(null);
   const [continuing, setContinuing] = useState(false);
   const [continuationMessage, setContinuationMessage] = useState('');
-  const [returnNoticeState, setReturnNoticeState] = useState<'found' | 'missing' | null>(null);
+  const [returnNoticeState, setReturnNoticeState] = useState<'found' | 'missing' | 'read' | null>(null);
   const [returnNoticeId, setReturnNoticeId] = useState<string | null>(null);
   const resolvedReturnId = useRef<string | null>(null);
   const returnDataUpdateCount = useRef<number | null>(null);
@@ -1043,7 +1012,7 @@ export function ViewerInboxPage({
       return;
     }
     returnDataUpdateCount.current = queryState.dataUpdateCount;
-    setReturnNoticeState(item ? 'found' : 'missing');
+    setReturnNoticeState(item ? 'found' : matchesAddress && completed.receipt.markedRead ? 'read' : 'missing');
     setReturnNoticeId(null);
     if (!completed.restoreFocus || !episodeOwnerCurrent() || !completed.receipt.owner.isCurrent()) return;
     const preferences = completed.receipt.source === 'preferences';
@@ -1532,12 +1501,15 @@ export function ViewerInboxPage({
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center' });
   };
-  const emptyPageTitle =
-    appliedSelection === 'unread'
-      ? m.inbox_triage_no_unread_loaded()
-      : appliedKind !== undefined || readable?.next || cursor !== undefined
-        ? m.inbox_triage_no_loaded()
-        : m.inbox_empty();
+  function emptyPageTitle() {
+    const unread = appliedSelection === 'unread';
+    if (readable?.next || cursor !== undefined)
+      return unread ? m.inbox_triage_no_unread_loaded() : m.inbox_triage_no_loaded();
+    if (appliedKind === 'moderation_decision')
+      return unread ? m.inbox_triage_no_unread_moderation() : m.inbox_triage_no_moderation();
+    if (appliedKind === 'mention') return unread ? m.inbox_triage_no_unread_mentions() : m.inbox_triage_no_mentions();
+    return unread ? m.inbox_triage_no_unread_loaded() : m.inbox_empty();
+  }
   const failure = showPageFailure ? (
     <section
       id={`${boundaryId}-failure`}
@@ -1720,6 +1692,10 @@ export function ViewerInboxPage({
         <p role="status" className="mt-4 text-sm text-muted-foreground">
           {m.inbox_return_notice_restored()}
         </p>
+      ) : returnNoticeState === 'read' ? (
+        <p role="status" className="mt-4 text-sm text-muted-foreground">
+          {m.inbox_notice_marked_seen()}
+        </p>
       ) : returnNoticeState === 'missing' ? (
         <section role="status" className="mt-4 flex min-w-0 flex-wrap items-center gap-3">
           <p className="min-w-0 text-sm text-muted-foreground">{m.inbox_return_notice_missing()}</p>
@@ -1786,16 +1762,30 @@ export function ViewerInboxPage({
                       {m.rw_messages_unread()}
                     </ToggleGroupItem>
                   </ToggleGroup>
-                  <Toggle
+                  <ToggleGroup
+                    aria-label={m.inbox_triage_filter_kind()}
                     variant="outline"
-                    pressed={appliedKind === 'mention'}
-                    aria-disabled={pageQuery.isFetching}
-                    className={choiceToggleClass}
-                    onPressedChange={(pressed) => chooseFilters(appliedSelection, pressed ? 'mention' : undefined)}
+                    className={`${choiceGroupClass} gap-1.5`}
+                    value={appliedKind ? [appliedKind] : []}
+                    onValueChange={([next]) => {
+                      if (next === undefined || isInboxKindFilter(next)) chooseFilters(appliedSelection, next);
+                    }}
                   >
-                    <AtSign aria-hidden="true" />
-                    {m.inbox_kind_mention()}
-                  </Toggle>
+                    <ToggleGroupItem value="mention" aria-disabled={pageQuery.isFetching} className={choiceItemClass}>
+                      {appliedKind === 'mention' ? <X aria-hidden="true" /> : <AtSign aria-hidden="true" />}
+                      {m.inbox_kind_mention()}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem
+                      value="moderation_decision"
+                      title={m.settings_notification_moderation_decision()}
+                      aria-description={m.settings_notification_moderation_decision()}
+                      aria-disabled={pageQuery.isFetching}
+                      className={choiceItemClass}
+                    >
+                      {appliedKind === 'moderation_decision' ? <X aria-hidden="true" /> : <Gavel aria-hidden="true" />}
+                      {m.inbox_triage_filter_moderation()}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   {triagePage && hasUnread ? (
@@ -1916,7 +1906,7 @@ export function ViewerInboxPage({
                   className="mt-6"
                   density="compact"
                   role="status"
-                  title={emptyPageTitle}
+                  title={emptyPageTitle()}
                   description={
                     readable.next ? (
                       <>

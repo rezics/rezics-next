@@ -43,7 +43,21 @@ writer.
 Subject community/reaction revisions and personal response epochs also retire in-stack; their existing adapters
 publish React notifications through this same observer without changing specialist admission or command custody.
 
-Decision: outage recovery retains only a bounded, query-free local return path in a short-lived HttpOnly login cookie; callback credentials and private query state are never replayed. An indeterminate private route offers explicit session retry and safe sign-in with that same bounded path. Neither action admits a private loader until a current signed-in observation succeeds.
+## Website sign-in
+
+The ordinary successful return keeps the requested action, including a specific post and `#reply`.
+Header sign-in and sign-up preserve that fragment and known Settings sections. A private Library title
+lookup stays in its original visit. Writing remains with the editor and its admitted account and target.
+Authentication never submits the draft. A matching denial goes home in the original locale so a guarded
+route cannot start another sign-in.
+
+Outage and password recovery use only a bounded local path without query or fragment. Browser callbacks
+can recover that path only when the request state matches the fingerprint in the selected HttpOnly hint.
+After the login selector expires, the same check applies to the longer-lived Website recovery hint.
+An invalid callback document keeps its refusal status and offers a fresh account choice. With no match,
+it offers only a localized home destination. A password reset deliberately starts a new request from the
+same browser’s ordinary recovery hint. Switching accounts or starting a device handoff drops that hint.
+Neither path replays credentials or grants private access.
 
 On a cold Settings document visit, the signed-out guard redirect becomes a private sign-in document at the
 requested address. The browser joins the original path and query with an allowlisted Settings anchor and opens
@@ -56,6 +70,8 @@ selected transaction only when its state and origin match and it is still live. 
 checks the binding and removes the record and alarm. On consumption, the callback clears only that login's
 transaction-specific recovery hint. The selector expires or is overwritten by the next sign-in, so a delayed
 callback response cannot erase a newer pending login.
+
+## Session consumers
 
 Decision: Recent Search mounts `RecentSearchBinding` beside the Library application boundary. That host supplies the session observer, storage event source, clock and native Recent transport; the Search application does not read `session/query` or `session/browser-state` for this operation.
 

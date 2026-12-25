@@ -242,6 +242,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
             actionAdvice: {
               dismiss: current.page.inspection.canDismiss,
               takeDown: current.page.inspection.canTakeDown,
+              restrictRevision: current.page.inspection.canRestrictRevision === true,
             },
             currentState: current.page.inspection.currentState,
             destination: current.page.inspection.destination,
@@ -290,7 +291,7 @@ export function WorkbenchCaseDetail({
   target: Parameters<typeof ReportReviewCard>[0]['target'];
   revision: ReportTargetValue | null;
   reportedRevisionState?: Parameters<typeof ReportReviewCard>[0]['reportedRevisionState'];
-  actionAdvice?: Readonly<{ dismiss: boolean; takeDown: boolean }>;
+  actionAdvice?: Parameters<typeof ReportReviewCard>[0]['actionAdvice'];
   currentState?: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable';
   destination?: Readonly<{ placeId: string; threadId: string }> | null;
   queueHref: string;

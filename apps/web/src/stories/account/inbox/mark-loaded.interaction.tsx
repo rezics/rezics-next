@@ -60,6 +60,7 @@ function createJourney() {
     loadPage: async function (query: InboxPageQuery): Promise<InboxPage> {
       this.reads.push(query.cursor);
       if (this.denied) return { signedIn: true, state: 'unavailable', failure: { status: 403, code: 'forbidden' } };
+      if (query.kind) return readyInboxPage([], null, storyAccountId(), query.selection, query.kind);
       if (query.cursor !== undefined && query.cursor !== continuation)
         throw new Error('Inbox paged without a deliberate action');
       const items =

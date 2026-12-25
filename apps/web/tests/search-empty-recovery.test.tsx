@@ -11,7 +11,9 @@ import {
   emptyRecoveryAlternativeHref,
 } from '../src/search/empty-recovery';
 import type { EmptyRecovery } from '../src/search/discovery';
-import { searchLoaderDeps, type SearchLoaderDeps } from '../src/search/search-params';
+import { bookIsbnLookupHref, bookZeroResultsHref } from '../src/search/book-zero-results';
+import { bookCatalogueSearchRequest } from '../src/search/search-request';
+import { discoverySearchHref, searchLoaderDeps, type SearchLoaderDeps } from '../src/search/search-params';
 import { SearchResultsRegion, type SearchResultsRegionProps } from '../src/search/search-regions/results';
 
 const { Window } = await import('happy-dom');
@@ -78,6 +80,46 @@ function stateFromHref(href: string): SearchLoaderDeps {
   }
   return searchLoaderDeps(values);
 }
+
+test('a shared Book miss reaches the public catalogue and can narrow to an Edition without losing the query', () => {
+  const book = { type: { in: ['schema:Book'] } };
+  const languages = ['zh-Hant', 'ja'];
+  const initial = searchLoaderDeps({ q: '白夜行', condition: JSON.stringify(book), language: languages });
+  const hrefFor = (next: SearchLoaderDeps) => discoverySearchHref('en', next);
+  const family = stateFromHref(bookZeroResultsHref(initial, hrefFor)!);
+  const common = { text: initial.query, descriptions: true, limit: 20, languages };
+  expect(bookCatalogueSearchRequest(initial, [])).toEqual({ ...common, filter: book });
+  expect(bookCatalogueSearchRequest(family, [])).toEqual({
+    ...common,
+    filter: { type: { in: ['schema:Book', 'schema:BookSeries', 'bf:Instance'] } },
+  });
+  expect(bookZeroResultsHref(family, hrefFor)).toBeUndefined();
+  const edition = { ...family, facets: { type: ['bf:Instance'] }, cursor: 'edition+/=' };
+  expect(bookCatalogueSearchRequest(edition, [])).toEqual({
+    ...common,
+    filter: { type: { in: ['bf:Instance'] } },
+    cursor: edition.cursor,
+  });
+  expect(bookCatalogueSearchRequest({ ...family, kinds: ['schema:Book'] }, [])).toBeNull();
+  expect(bookCatalogueSearchRequest({ ...family, condition: book }, [])).toBeNull();
+  expect(bookCatalogueSearchRequest({ ...family, facets: { type: ['schema:Book', 'schema:Person'] } }, [])).toBeNull();
+  expect(bookCatalogueSearchRequest(state, [])).toBeNull();
+});
+
+test('the Edition lookup accepts a whole public ISBN without exporting scoped or advanced text', () => {
+  const plain = searchLoaderDeps({ q: '0-8044-2957-X', language: 'fr' });
+  const edition = { ...plain, type: 'bf:Instance' };
+  const link = (request: SearchLoaderDeps) => bookIsbnLookupHref(request, 'fr');
+  expect(link(plain)).toBe('/fr/books?isbn=9780804429573');
+  expect(link(edition)).toBe(link(plain));
+  expect(link({ ...edition, query: '0-8044-2957-1' })).toBeUndefined();
+  expect(link({ ...edition, query: 'Title 0-8044-2957-X' })).toBeUndefined();
+  expect(link({ ...edition, cursor: 'other-page' })).toBeUndefined();
+  expect(link({ ...plain, resourceScope: { kind: 'realm', id: realm } })).toBeUndefined();
+  expect(link({ ...plain, syntax: 'advanced' })).toBeUndefined();
+  expect(link({ ...plain, type: 'schema:Movie' })).toBeUndefined();
+  expect(link({ ...edition, facets: { 'schema:genre': ['fiction'] } })).toBeUndefined();
+});
 
 test('explicit recovery links start a first page and preserve every predicate, scope, population and ordered language', () => {
   const links = emptyRecoveryActionLinks('en', state, actions, labels);

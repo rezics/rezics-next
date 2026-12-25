@@ -1,3 +1,4 @@
+import { inspectedEdition, prepareIsbnCorrection, editionContributor } from '../../../kernel/fake/book-identifiers';
 import { pickText } from '@rezics/composition';
 import { catalogueEditor } from '../../../features/catalogue/editor-lifetime';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -139,6 +140,24 @@ function bookCorrection() {
   const href = subjectHref({ id: book.id, label }, getLocale()).href;
   return { property, statement, label, href, path: `${href}/edit?${query}` };
 }
+
+export const CitedEdition: Story = {
+  render: () => {
+    const property = 'schema:datePublished';
+    const statement = inspectedEdition.statements[property]![0]!.id;
+    const href = subjectHref({ id: inspectedEdition.id, label: book.label }, getLocale()).href;
+    return (
+      <PageStory
+        visitor="Signed In"
+        prepareFixture={prepareIsbnCorrection}
+        accountId={editionContributor}
+        credentialMode="session"
+        path={href + '/edit?' + new URLSearchParams({ property, statement, returnTo: 'sources' })}
+        previewNewTabs
+      />
+    );
+  },
+};
 
 export const FromSources: Story = {
   render: () => (

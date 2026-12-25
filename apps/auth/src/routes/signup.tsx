@@ -3,9 +3,18 @@ import { PasskeyBootstrap } from '../passkey-bootstrap';
 import { authPostBounded } from '../api';
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { flushSync } from 'react-dom';
-import { AuthButton as Button } from '../button';
+import { AuthButton as Button, authLinkClass } from '../button';
 import { Field, FieldError } from '@rezics/ui/shadcn/field';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from 'react';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -21,6 +30,8 @@ import {
 } from '../signup';
 import { signIn, signInTarget } from '../sign-in';
 import { readRegistrationPage, type RegistrationPage } from '../registration-page';
+import { RecoverySignInNavigation, WebsiteExit } from '../recovery-link';
+import { recoveryEntryHref, websiteSignInRequest } from '../recovery-navigation';
 import { SignupReturnView } from '../signup-return-view';
 import { SignupReturnController, type SignupReturnState, type SignupReturnSummary } from '../signup-return';
 import { TurnstileWidget, type TurnstileHandle, type TurnstileStatus } from '../turnstile.tsx';
@@ -491,7 +502,26 @@ function SignupActivePageState({
     history.push(event.currentTarget.getAttribute('href')!);
   }
 
+  const { websiteOrigin } = useContext(RecoverySignInNavigation);
   if (page.kind === 'already-signed-in') {
+    if (websiteSignInRequest(journey.query, websiteOrigin)) {
+      return (
+        <AuthPage heading={m.auth_signup_heading()}>
+          {departure}
+          <AuthTask>
+            <AuthTaskSection>
+              <p role="status">{m.auth_signup_active_website()}</p>
+              <AuthActions>
+                <a className={authLinkClass('default')} href={`/login${journey.query}`} onClick={follow}>
+                  {m.auth_login_choose()}
+                </a>
+                <WebsiteExit query={journey.query} />
+              </AuthActions>
+            </AuthTaskSection>
+          </AuthTask>
+        </AuthPage>
+      );
+    }
     return (
       <AuthPage heading={m.auth_signup_heading()}>
         {departure}
@@ -586,14 +616,16 @@ function isCompletionPhase(
 }
 
 function SignupAuthLinks({ query, follow }: { query: string; follow: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+  const { websiteOrigin } = useContext(RecoverySignInNavigation);
   return (
     <AuthHelp aria-label={m.auth_signup_sign_in()}>
       <a href={`/login${query}`} onClick={follow}>
         {m.auth_signup_sign_in()}
       </a>
-      <a href={`/recovery${query}`} onClick={follow}>
+      <a href={recoveryEntryHref(query, websiteOrigin)} onClick={follow}>
         {m.auth_signup_recovery()}
       </a>
+      <WebsiteExit query={query} />
     </AuthHelp>
   );
 }
@@ -1093,6 +1125,7 @@ function SignupForm({
           <a href={`/login${query}`} onClick={follow}>
             {m.auth_signup_sign_in()}
           </a>
+          <WebsiteExit query={query} />
         </AuthHelp>
       ) : null}
     </>

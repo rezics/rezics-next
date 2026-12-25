@@ -51,6 +51,7 @@ import {
   reviewConcepts,
   showcaseThreadPage,
   withBookReviewAuthor,
+  ownReviewRoute,
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures, reviewQuestions } from './ratings';
 import { storyAccountId } from './identities';
@@ -606,16 +607,11 @@ function galleryPresentation(title: string) {
 }
 
 export const routes: FakeRoute[] = [
-  {
-    method: 'GET',
-    path: '/v1/accounts',
-    story: ({ request }) => {
-      // A game credit names a catalogue contributor, never the generic verified account recording.
-      const id = new URL(request.url).searchParams.get('agent');
-      const type = id && gameSubjectMap.get(id)?.type;
-      if (type === 'schema:Person' || type === 'schema:Organization') return { status: 200, accounts: [], next: null };
-    },
-  },
+  ownReviewRoute((id) => {
+    if (!gameVisit || !gameSubjectMap.has(id)) return;
+    if (id === game.id) return publishedReview ? [publishedReview] : [];
+    return threadCount('review', id) ? [threadAt('review', id, true, 0)] : [];
+  }),
   {
     method: 'POST',
     path: '/v1/viewerActions',

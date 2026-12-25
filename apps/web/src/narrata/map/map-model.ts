@@ -14,7 +14,8 @@ export interface NarrataMapNode {
   readonly y: number;
   readonly title: string;
   readonly status?: NarrataMapStatus;
-  readonly href?: string | undefined;
+  /** Null marks a chapter withheld by the reader. Other points can have no chapter at all. */
+  readonly href?: string | null | undefined;
   readonly enter?: { readonly cluster: number; readonly partition?: number } | null;
   readonly choices?: readonly NarrataMapChoice[] | undefined;
 }

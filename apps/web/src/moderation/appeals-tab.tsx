@@ -489,6 +489,7 @@ function AppealCard({
 }) {
   const id = useId();
   const identity = appealTarget(appeal);
+  const resolution = appeal.resolution !== undefined ? appeal.resolution : (appeal.decision.appeal ?? null);
   const targetKind =
     identity?.kind === 'post'
       ? m.reporter_status_post()
@@ -512,28 +513,27 @@ function AppealCard({
         <AppealEvidence
           appeal={appeal}
           currentTarget={
-            <blockquote className="min-w-0 border-s-2 ps-3 wrap-anywhere">
-              {moderationTargetContent(target)}
-            </blockquote>
+            <blockquote className="min-w-0 border-s-2 ps-3 wrap-anywhere">{moderationTargetContent(target)}</blockquote>
           }
         />
         <ModerationActionRegion title={m.moderation_appeal_review()}>
-          {appeal.decision.appeal ? (
+          {resolution ? (
             <p className="text-sm text-muted-foreground">
-              {m.moderation_queue_resolved_at()} <AppealDate value={appeal.decision.appeal.resolvedAt} />
+              {m.moderation_queue_resolved_at()} <AppealDate value={resolution.resolvedAt} />
             </p>
           ) : null}
           <AppealResolution
             appealId={appeal.id}
             mayResolve={mayResolve}
-            resolution={appeal.decision.appeal ?? null}
+            resolution={resolution}
             {...(onResolutionPending
               ? { onUnresolvedChange: (pending: boolean) => onResolutionPending(appeal.id, pending) }
               : {})}
             {...(isCurrent ? { isCurrent } : {})}
           />
         </ModerationActionRegion>
-        <ModerationReference label={m.moderation_workbench_case_reference()}
+        <ModerationReference
+          label={m.moderation_workbench_case_reference()}
           fields={[
             { label: m.moderation_case_details_appeal_id(), value: appeal.id },
             { label: m.moderation_case_details_decision_id(), value: appeal.decisionId },

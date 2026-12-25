@@ -7,6 +7,8 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
+import { storyWebsite, websiteQuery } from '../../support/website-entry';
+import { RecoverySignInNavigation } from '../../../recovery-link';
 import { Route } from '../../../routes/login';
 import { Route as RecoveryRoute } from '../../../routes/recovery';
 import { observeLocaleComponent } from '../../../locale-observation';
@@ -40,6 +42,7 @@ type Mode =
 // Presentation fixtures for the real route, not native/browser acceptance evidence.
 function Page({ mode }: { mode: Mode }) {
   const [installed, setInstalled] = useState(false);
+  const query = mode === 'saved' ? websiteQuery : '?return_to=%2Fsecurity';
   const router = useMemo(() => {
     const parent = createRootRoute({
       component: () => (
@@ -59,10 +62,10 @@ function Page({ mode }: { mode: Mode }) {
       component: observeLocaleComponent(RecoveryRoute.options.component!),
     });
     return createRouter({
-      history: createMemoryHistory({ initialEntries: ['/login?return_to=%2Fsecurity'] }),
+      history: createMemoryHistory({ initialEntries: ['/login' + query] }),
       routeTree: parent.addChildren([login, recovery]),
     });
-  }, []);
+  }, [query]);
   useLayoutEffect(() => {
     const original = globalThis.fetch;
     let reads = 0;
@@ -126,7 +129,7 @@ function Page({ mode }: { mode: Mode }) {
               viewer: current
                 ? { kind: 'signed-in', account_id: current.account_id, email: current.email }
                 : { kind: 'signed-out' },
-              continuation: { href: '/security', requires_sign_in: false },
+              continuation: { href: mode === 'saved' ? '/authorize' + query : '/security', requires_sign_in: false },
             },
             { headers: { 'X-Rezics-Account-Chooser': '1' } },
           );
@@ -168,8 +171,12 @@ function Page({ mode }: { mode: Mode }) {
     return () => {
       globalThis.fetch = original;
     };
-  }, [mode]);
-  return installed ? <RouterProvider router={router} /> : null;
+  }, [mode, query]);
+  return installed ? (
+    <RecoverySignInNavigation value={storyWebsite}>
+      <RouterProvider router={router} />
+    </RecoverySignInNavigation>
+  ) : null;
 }
 
 const switchAccount = async (canvas: HTMLElement) => {

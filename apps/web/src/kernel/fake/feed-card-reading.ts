@@ -29,7 +29,9 @@ export function cardReadingItems(page: FeedPage, long = false): FeedItem[] {
     },
     destination: { kind: 'thread', id, title },
   };
-  const post = conversationDiscussionReplies[0]!;
+  const post = conversationDiscussionReplies[1]!;
+  const parent = conversationDiscussionReplies.find((entry) => entry.id === post.parentId)!;
+  const { displayName: parentName, handle: parentHandle } = conversationAuthor(parent.authorId);
   const reply: FeedItem = {
     id: `activity:${post.id}`,
     source: 'following',
@@ -41,7 +43,19 @@ export function cardReadingItems(page: FeedPage, long = false): FeedItem[] {
       title,
       createdAt: post.createdAt,
       author: conversationAuthor(post.authorId),
-      parentContext: { kind: 'reply', parent: { state: 'withheld' } },
+      parentContext: {
+        kind: 'reply',
+        parent: {
+          state: 'available',
+          id: parent.id,
+          revisionId: parent.revisionId,
+          createdAt: parent.createdAt,
+          author: { id: parent.authorId, displayName: parentName, handle: parentHandle },
+          excerpt: documentText(parent.body),
+          language: 'en',
+          spoiler: false,
+        },
+      },
       excerpt: documentText(post.body),
     },
     destination: { kind: 'post', id: post.id, threadId: id, postId: post.id, title },

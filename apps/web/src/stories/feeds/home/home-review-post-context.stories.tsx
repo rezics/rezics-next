@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { HomeFeed } from '../../../features/pages/home-feed';
 import type { FeedItem, FeedPage } from '../../../features/pages/home-feed-read';
 import { m } from '../../../paraglide/messages.js';
@@ -16,7 +16,7 @@ type Scenario =
   | 'concealed-target'
   | 'concealed-parent'
   | 'replacement'
-  | 'discovery-fallback';
+  | 'missing-context';
 type Viewer = 'reader-a' | 'reader-b';
 
 const ids = {
@@ -110,7 +110,7 @@ function reviewThread(context?: ReviewContext): FeedItem {
 function preparedRows(scenario: Scenario, revision: number, viewer: Viewer): FeedItem[] {
   const context = nativeContext(revision);
   switch (scenario) {
-    case 'discovery-fallback':
+    case 'missing-context':
       return [reviewThread()];
     case 'citation-states':
       return [
@@ -161,10 +161,10 @@ function HomeReviewPostContext({ scenario }: { scenario: Scenario }) {
         next: null,
         asOf: '2026-11-04T10:01:00Z',
         sources: {
-          discovery: ['discovery-fallback', 'populated', 'concealed-parent'].includes(scenario)
+          discovery: ['missing-context', 'populated', 'concealed-parent'].includes(scenario)
             ? 'ready'
             : 'not_requested',
-          following: scenario === 'discovery-fallback' ? 'not_requested' : 'ready',
+          following: scenario === 'missing-context' ? 'not_requested' : 'ready',
           continue: 'not_requested',
         },
       } satisfies FeedPage,
@@ -230,6 +230,9 @@ export const PopulatedReviewPost: Story = {
     await expect(rows).toHaveLength(2);
     for (const row of rows) {
       await expect(within(row as HTMLElement).getByText('17/20')).toBeVisible();
+      await expect(
+        within(row as HTMLElement).getByText('How clearly does the ending connect to the opening?'),
+      ).toBeVisible();
       for (const selector of [
         '[data-content-item-slot="title"]',
         '[data-feed-card-review-context]',
@@ -246,7 +249,7 @@ export const PopulatedReviewPost: Story = {
       expect.stringContaining('/posts/' + ids.parent + '/revisions/' + ids.revision),
     );
     await expect(canvasElement).not.toHaveTextContent(ids.revision);
-    await expect(within(canvasElement).getByText(parentExcerpt).closest('[inert][aria-hidden="true"]')).not.toBeNull();
+    await expect(within(canvasElement).queryByText(parentExcerpt)).toBeNull();
   },
 };
 export const AbsentAndWithheldCitation: Story = { args: { scenario: 'citation-states' } };
@@ -265,7 +268,15 @@ export const ConcealedReviewAndParents: Story = {
     await expect(within(canvasElement).queryByText(parentExcerpt)).toBeNull();
   },
 };
-export const DiscoveryReviewFallback: Story = { args: { scenario: 'discovery-fallback' } };
+export const MissingReviewContext: Story = {
+  name: 'Older review without confirmed context',
+  args: { scenario: 'missing-context' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('link', { name: 'Reading the ending again' })).toBeVisible();
+    await expect(canvasElement).not.toHaveTextContent('Letters from B-612');
+    await expect(canvasElement.querySelector('[data-feed-review-citation]')).toBeNull();
+  },
+};
 export const PageAndViewerReplacement: Story = {
   args: { scenario: 'replacement' },
   play: async ({ canvasElement }) => {
@@ -280,19 +291,19 @@ export const PageAndViewerReplacement: Story = {
     await userEvent.click(reveal());
     await expect(within(parent()).getByText(parentExcerpt).closest('[inert]')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Replace page' }));
-    await expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-units', '6');
+    await waitFor(() => expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-units', '6'));
     await expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-question-revision', '10');
     await expect(reveal()).toBeEnabled();
-    await expect(within(parent()).getByText(parentExcerpt).closest('[inert][aria-hidden="true"]')).not.toBeNull();
+    await expect(within(parent()).queryByText(parentExcerpt)).toBeNull();
     await userEvent.click(reveal());
     await userEvent.click(canvas.getByRole('button', { name: 'Switch viewer' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-feed-review-citation="withheld"]')).toBeVisible());
     await expect(canvasElement.querySelector('[data-feed-card-reviewed-subject]')).toBeNull();
     await expect(canvasElement.querySelector('[data-question-id]')).toBeNull();
-    await expect(canvasElement.querySelector('[data-feed-review-citation="withheld"]')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Switch viewer' }));
-    await expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-units', '6');
+    await waitFor(() => expect(canvasElement.querySelector('[data-question-id]')).toHaveAttribute('data-units', '6'));
     await expect(reveal()).toBeEnabled();
-    await expect(within(parent()).getByText(parentExcerpt).closest('[inert][aria-hidden="true"]')).not.toBeNull();
+    await expect(within(parent()).queryByText(parentExcerpt)).toBeNull();
     await expect(canvasElement.querySelector('a a, a button, button a')).toBeNull();
   },
 };

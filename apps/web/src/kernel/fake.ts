@@ -522,6 +522,23 @@ async function selectRecording(
     }
     const withDeleted = pathname === '/v1/accounts' ? withDeletedOrganization(request, recordings.accounts) : undefined;
     if (withDeleted) return withDeleted;
+    if (pathname === '/v1/accounts' && new URL(request.url).searchParams.has('agent')) {
+      // An unrelated roster row must never redirect a catalogue credit to an account page.
+      const agent = new URL(request.url).searchParams.get('agent');
+      const accounts = Array.isArray(recordings.accounts?.accounts) ? recordings.accounts.accounts : [];
+      return {
+        status: 200,
+        accounts: accounts.filter(
+          (account) =>
+            agent &&
+            isRecord(account) &&
+            account.state === 'active' &&
+            isRecord(account.subject) &&
+            account.subject.id === agent,
+        ),
+        next: null,
+      };
+    }
     if (pathname === '/v1/accounts' && new URL(request.url).searchParams.has('handle')) {
       const handle = new URL(request.url).searchParams.get('handle')!;
       const accounts = Array.isArray(recordings.accounts?.accounts) ? recordings.accounts.accounts : [];

@@ -1,21 +1,21 @@
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { locales, localizeUrl, type Locale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import { cookie, LOGIN_COOKIE, loginReturnCookieName, validId } from '../../session/cookies.ts';
-import { websiteRecoverySignInPath } from '../../session/return-target';
+import { recoveryHintPath } from '../../session/login-recovery';
 import {
-  decodeRecoveryReturn,
-  DEPENDENCY_UNAVAILABLE_CODE,
-  recoveryReturnLocale,
-  safeRecoveryReturn,
-} from '../../session/unavailable';
+  websiteAccountSwitchHref,
+  websiteRecoverySignInPath,
+  websiteSignInHref,
+  websiteSignUpHref,
+} from '../../session/return-target';
+import { DEPENDENCY_UNAVAILABLE_CODE, recoveryReturnLocale, safeRecoveryReturn } from '../../session/unavailable';
 import { securityHeaders } from '../../security/headers.ts';
 import { isDocumentNavigation } from '../../security/document-navigation';
 import { createNonce } from '../../security/nonce.ts';
 import { preferencesBootstrap } from '../preferences-script';
 import { routeRetry, safeRetryAfter } from '../error-state';
-import { DependencyUnavailablePage } from './page';
+import { DependencyUnavailablePage, InterruptedSignInPage } from './page';
 
 type DocumentFailureIntent = 'sign-in' | 'callback' | 'command';
 const formRoutes = new Set(['/checkout', '/library/entry', ...locales.map((locale) => `/${locale}/settings`)]);
@@ -47,7 +47,7 @@ export function documentFailureIntent(request: Request): DocumentFailureIntent |
   return formRoutes.has(pathname) ? 'command' : undefined;
 }
 
-async function dependencyProblem(response: Response): Promise<{ retryable: boolean } | undefined> {
+async function documentProblem(response: Response, intent: DocumentFailureIntent) {
   if (response.status < 400 || response.status > 599) return undefined;
   if (response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/problem+json')
     return undefined;
@@ -58,11 +58,11 @@ async function dependencyProblem(response: Response): Promise<{ retryable: boole
       status?: unknown;
       retryable?: unknown;
     };
-    const valid =
-      body.type === `https://rezics.com/problems/${DEPENDENCY_UNAVAILABLE_CODE}` &&
-      body.code === DEPENDENCY_UNAVAILABLE_CODE &&
-      body.status === response.status;
-    return valid ? { retryable: body.retryable !== false } : undefined;
+    const invalidLogin = intent === 'callback' && response.status === 400 && body.code === 'invalid_request';
+    const code = invalidLogin ? 'invalid_request' : DEPENDENCY_UNAVAILABLE_CODE;
+    if (body.code !== code || body.type !== `https://rezics.com/problems/${code}` || body.status !== response.status)
+      return undefined;
+    return { invalidLogin, retryable: body.retryable !== false };
   } catch {
     return undefined;
   }
@@ -73,16 +73,13 @@ function localeFromPath(request: Request): Locale | undefined {
   return locales.find((locale) => locale === candidate);
 }
 
-function recoveryPath(request: Request, intent: DocumentFailureIntent): string | undefined {
+async function recoveryPath(request: Request, intent: DocumentFailureIntent): Promise<string | undefined> {
   const url = new URL(request.url);
   if (intent === 'sign-in') {
     const values = url.searchParams.getAll('return_to');
     return values.length === 1 ? safeRecoveryReturn(values[0], url.origin) : undefined;
   }
-  if (intent === 'callback') {
-    const id = cookie(request, LOGIN_COOKIE);
-    return validId(id) ? decodeRecoveryReturn(cookie(request, loginReturnCookieName(id)), url.origin) : undefined;
-  }
+  if (intent === 'callback') return recoveryHintPath(request);
   const referer = request.headers.get('referer');
   if (!referer) return undefined;
   try {
@@ -112,14 +109,10 @@ function documentMarkup(
   locale: Locale,
   stylesheet: string,
   nonce: string,
-  intent: DocumentFailureIntent,
-  retryHref: string | undefined,
-  returnHref: string | undefined,
-  retryDisabled: boolean,
+  heading: string,
+  content: ReactElement,
   retryDelay: number,
-  recovery: string | undefined,
 ): string {
-  const heading = m.dependency_unavailable_heading({}, { locale });
   return `<!doctype html>${renderToStaticMarkup(
     createElement(
       'html',
@@ -146,14 +139,7 @@ function documentMarkup(
         createElement(
           'main',
           { id: 'main-content', tabIndex: -1, className: 'mx-auto w-full max-w-6xl px-4 py-6 md:px-8' },
-          createElement(DependencyUnavailablePage, {
-            locale,
-            ...(retryHref ? { retryHref } : {}),
-            ...(returnHref ? { returnHref } : {}),
-            commandMayHaveCompleted: intent === 'command',
-            retryDisabled,
-            ...(recovery ? { recovery } : {}),
-          }),
+          content,
         ),
         // A parser-blocking script can only bind controls already present in the document.
         retryDelay > 0
@@ -189,11 +175,11 @@ export async function adaptUnavailableDocument(
 ): Promise<Response> {
   const intent = documentFailureIntent(request);
   if (!intent) return response;
-  const failure = await dependencyProblem(response);
+  const failure = await documentProblem(response, intent);
   if (!failure) return response;
 
   const url = new URL(request.url);
-  const returnPath = recoveryPath(request, intent);
+  const returnPath = await recoveryPath(request, intent);
   const locale = recoveryReturnLocale(returnPath) ?? localeFromPath(request) ?? (await options.fallbackLocale(request));
   const homePath = localizedPath(undefined, locale, url.origin);
   const localReturn = returnPath ? localizedPath(returnPath, locale, url.origin) : undefined;
@@ -207,9 +193,14 @@ export async function adaptUnavailableDocument(
     ...(retryAfter ? { headers: { 'retry-after': retryAfter } } : {}),
   });
   const resumingRecovery = intent === 'sign-in' && url.pathname + url.search === websiteRecoverySignInPath;
+  const chooseAccount = intent === 'callback' || url.searchParams.get('switch_account') === '1';
   const signInRetry = resumingRecovery
     ? websiteRecoverySignInPath
-    : `/auth/sign-in?return_to=${encodeURIComponent(returnTarget)}`;
+    : chooseAccount
+      ? websiteAccountSwitchHref(returnTarget)
+      : url.searchParams.get('screen') === 'signup'
+        ? websiteSignUpHref(returnTarget)
+        : websiteSignInHref(returnTarget);
   const retryHref = intent !== 'command' && policy.allowed && !policy.deferred ? signInRetry : undefined;
   const retryDelay = retryHref ? policy.delay : 0;
   const recovery = !policy.allowed
@@ -245,9 +236,22 @@ export async function adaptUnavailableDocument(
   csp.forEach((value, name) => headers.set(name, value));
   headers.set('x-robots-tag', 'noindex');
 
+  if (intent === 'callback') headers.set('referrer-policy', 'no-referrer');
+
+  const heading = failure.invalidLogin
+    ? m.account_sign_in_interrupted({}, { locale })
+    : m.dependency_unavailable_heading({}, { locale });
+  const content = failure.invalidLogin
+    ? createElement(InterruptedSignInPage, { locale, signInHref: signInRetry })
+    : createElement(DependencyUnavailablePage, {
+        locale,
+        ...(retryHref ? { retryHref } : {}),
+        ...(returnHref ? { returnHref } : {}),
+        commandMayHaveCompleted: intent === 'command',
+        retryDisabled: retryDelay > 0,
+        ...(recovery ? { recovery } : {}),
+      });
   const body =
-    request.method === 'HEAD'
-      ? null
-      : documentMarkup(locale, stylesheet, nonce, intent, retryHref, returnHref, retryDelay > 0, retryDelay, recovery);
+    request.method === 'HEAD' ? null : documentMarkup(locale, stylesheet, nonce, heading, content, retryDelay);
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }

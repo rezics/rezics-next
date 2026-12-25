@@ -7,6 +7,9 @@ import {
   storySessionCsrfToken,
   setStoryRequestContext,
 } from '../../../../.storybook/react-start';
+import { ExactRevisionView } from '../../../threads/exact-revision-view';
+import { ready } from '../../community/publishing-and-revisions/exact-revision/fixture';
+import type { ReportDraft } from '../../../report/draft';
 import { ResourceMoreActions } from '../../../report/content-actions';
 import { sessionQuery } from '../../../session/query';
 import { m } from '../../../paraglide/messages.js';
@@ -50,7 +53,7 @@ type HeldReport = {
 type StoryTransport = { scriptUrl: string; requests: HeldReport[] };
 let transport: StoryTransport | undefined;
 
-function ConnectedReportEntry() {
+function ConnectedReportEntry({ recorded = false }: { recorded?: boolean }) {
   const [client] = useState(() => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(sessionQuery.queryKey, {
@@ -65,21 +68,33 @@ function ConnectedReportEntry() {
 
   return (
     <QueryClientProvider client={client}>
-      <article className="mx-auto flex max-w-2xl flex-col gap-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="font-heading text-xl">A shared reading</h1>
-            <p className="text-muted-foreground text-sm">Mira · 12 min ago</p>
+      {recorded ? (
+        <ExactRevisionView
+          identity={{ postId: targetId, revisionId }}
+          page={{
+            ...ready,
+            revision: { ...ready.revision, id: targetId, revisionId },
+            thread: { ...ready.thread, differentHead: true },
+            verification: { sitekey: 'story-report-key', scriptUrl: transport.scriptUrl },
+          }}
+        />
+      ) : (
+        <article className="mx-auto flex max-w-2xl flex-col gap-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="font-heading text-xl">A shared reading</h1>
+              <p className="text-muted-foreground text-sm">Mira · 12 min ago</p>
+            </div>
+            <ResourceMoreActions
+              target={{ kind: 'post', id: targetId }}
+              shareTitle="A shared reading"
+              revisionId={revisionId}
+              verification={{ sitekey: 'story-report-key', scriptUrl: transport.scriptUrl }}
+            />
           </div>
-          <ResourceMoreActions
-            target={{ kind: 'post', id: targetId }}
-            shareTitle="A shared reading"
-            revisionId={revisionId}
-            verification={{ sitekey: 'story-report-key', scriptUrl: transport.scriptUrl }}
-          />
-        </div>
-        <p>Does anyone have the reading list for next month? I missed the last meeting.</p>
-      </article>
+          <p>Does anyone have the reading list for next month? I missed the last meeting.</p>
+        </article>
+      )}
     </QueryClientProvider>
   );
 }
@@ -89,7 +104,7 @@ const meta = {
   id: 'pages-community-report-entry',
   component: ConnectedReportEntry,
   parameters: { layout: 'padded', viewport: {} },
-  beforeEach: () => {
+  beforeEach: ({ args }) => {
     const release = prepareStoryServerRequests();
     const previousFetch = globalThis.fetch;
     const blob = new Blob([verificationSource], { type: 'text/javascript' });
@@ -106,6 +121,12 @@ const meta = {
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.origin === 'http://kernel.local' && url.pathname === '/v1/reports' && request.method === 'POST') {
+        if (args.recorded) {
+          const body = (await request.json()) as Pick<ReportDraft, 'target' | 'revisionId'>;
+          if (body.target.kind !== 'post' || body.target.id !== targetId || body.revisionId !== revisionId)
+            return new Response(null, { status: 422 });
+          return Response.json({ reportId }, { status: 201 });
+        }
         if (state.requests.length) {
           const original = state.requests[0]!.request.headers.get('idempotency-key');
           if (request.headers.get('idempotency-key') !== original) throw new Error('Retry changed the report');
@@ -128,6 +149,8 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const RecordedRevision: Story = { args: { recorded: true } };
 
 export const DeferredSubmission: Story = {
   tags: ['interaction'],

@@ -3,12 +3,24 @@ import { ChevronDown } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { DiscussionMuteActions, type MuteChoice } from './discussion-mute-actions';
+import type { InboxNotice } from './inbox-decode';
 import { forInboxViewer, type InboxViewer } from './inbox-viewer';
+
+export function mutableConversation(item: Pick<InboxNotice, 'kind' | 'target' | 'actions'>): string | null {
+  if (item.kind === 'moderation_decision' || item.kind === 'geo_subscription' || item.target?.state !== 'available')
+    return null;
+  const open = item.actions?.open;
+  if (open?.kind === 'thread' && open.threadId === item.target.threadId) return open.threadId;
+  if (open?.kind === 'thread_post' && open.threadId === item.target.threadId && open.postId === item.target.postId)
+    return open.threadId;
+  return null;
+}
 
 export type ConversationMuteOwner = Readonly<{
   viewer: InboxViewer;
   csrfToken: string;
   admission: object;
+  onOpen?: (href: string) => void;
   isCurrent(noticeId: string, threadId: string): boolean;
 }>;
 
@@ -111,6 +123,7 @@ function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
     <div className="min-w-0 max-w-prose space-y-2 text-sm wrap-anywhere">
       <DiscussionMuteActions
         choice={choice}
+        onOpen={owner.onOpen}
         request={(muted) => {
           if (visit.current) void request(visit.current, muted);
         }}

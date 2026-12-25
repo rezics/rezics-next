@@ -7,11 +7,12 @@ import { preferenceRetryDeadline, usePreferenceRetry } from '../settings/prefere
 import { useInboxAmbient } from './adapters/ambient-view';
 import { useInboxShell } from './adapters/shell';
 import { inboxAcknowledgementRecovery, type InboxAcknowledgementRecovery } from './inbox-acknowledgement-recovery';
+import { ConversationMute, mutableConversation } from './conversation-mute';
 import { InboxEntryState } from './inbox-entry-state';
 import { InboxNoticeBackLink, InboxNoticeDetailView } from './inbox-notice-detail';
 import { NoticeAcknowledgement } from './notice-acknowledgement';
 import { markInboxViewerNoticeSeen } from './inbox-query';
-import { canReturnFromNotice } from './inbox-return';
+import { canReturnFromNotice, confirmInboxDetailRead, plainInboxVisit } from './inbox-return';
 import {
   inboxSeenFailure,
   readInboxNoticeDetail,
@@ -73,6 +74,7 @@ function ViewerNoticeDetail({
   const shell = useInboxShell();
   const { id, now } = useInboxAmbient();
   const active = useRef(false);
+  const [muteExpanded, setMuteExpanded] = useState(false);
   const continuation = useRef<HTMLAnchorElement>(null);
   const recovery = useRef<InboxAcknowledgementRecovery<InboxNoticeSeenAttempt> | null>(null);
   const [write, setWrite] = useState<'idle' | 'pending' | 'failed' | 'confirmed' | 'withdrawn'>('idle');
@@ -112,17 +114,7 @@ function ViewerNoticeDetail({
   }, []);
 
   function backToOrigin(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey ||
-      !active.current ||
-      !canReturnFromNotice(router, noticeId, address)
-    )
-      return;
+    if (!plainInboxVisit(event) || !active.current || !canReturnFromNotice(router, noticeId, address)) return;
     event.preventDefault();
     router.history.back();
   }
@@ -188,6 +180,7 @@ function ViewerNoticeDetail({
       if (ownerCurrent() && inboxViewerCsrfToken(client, viewer) === csrfToken) {
         recovery.current = null;
         if (fromKeyboard && button.ownerDocument.activeElement === button) continuation.current?.focus();
+        confirmInboxDetailRead(router, noticeId, address);
         updateWrite('confirmed');
       }
     } catch (error) {
@@ -206,10 +199,42 @@ function ViewerNoticeDetail({
     }
   }
 
+  const threadId = mutableConversation(notice);
+  const isCurrent = (id: string, thread: string) => {
+    const current = client.getQueryState<InboxNoticeDetail>(queryKey);
+    return (
+      active.current &&
+      viewer.isCurrent() &&
+      inboxViewerCsrfToken(client, viewer) === csrfToken &&
+      currentWrite.current !== 'withdrawn' &&
+      current?.status === 'success' &&
+      current.fetchStatus === 'idle' &&
+      current.data === result &&
+      id === noticeId &&
+      thread === threadId
+    );
+  };
+  const open = (href: string) => {
+    if (active.current && viewer.isCurrent()) void router.navigate({ href });
+  };
   return (
     <InboxNoticeDetailView
       {...address}
       onBack={backToOrigin}
+      onOpen={open}
+      conversationMute={
+        csrfToken && threadId && !query.isFetching ? (
+          <ConversationMute
+            owner={{ viewer, csrfToken, admission: notice, isCurrent, onOpen: open }}
+            noticeId={noticeId}
+            threadId={threadId}
+            expanded={muteExpanded}
+            onToggle={() => {
+              if (isCurrent(noticeId, threadId)) setMuteExpanded(!muteExpanded);
+            }}
+          />
+        ) : null
+      }
       notice={notice}
       content={content}
       continuationRef={continuation}

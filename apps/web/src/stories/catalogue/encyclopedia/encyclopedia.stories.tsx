@@ -1,3 +1,5 @@
+import { inspectedEdition, prepareIsbnCorrection, editionContributor } from '../../../kernel/fake/book-identifiers';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { encyclopediaEntries } from '../../../kernel/fake/reference-showcase';
@@ -166,5 +168,62 @@ export const UnavailableSuggestions: Story = {
       expect(canvasElement.querySelector('main [data-search-page]')).toBeInTheDocument();
       expect(canvasElement.querySelector('[data-header-search] input[name="q"]')).toHaveValue(recording.query);
     });
+  },
+};
+
+function prepareIsbnVisit() {
+  const releaseSearch = lookupFixture();
+  const releaseRequests = prepareStoryServerRequests();
+  const releaseBooks = prepareIsbnCorrection();
+  return () => {
+    releaseBooks();
+    releaseRequests();
+    releaseSearch();
+  };
+}
+export const CompareEditions: Story = {
+  render: () => (
+    <PageStory
+      path="/catalogue"
+      visitor="Signed In"
+      accountId={editionContributor}
+      credentialMode="session"
+      prepareSessionOnEntry
+      prepareFixture={prepareIsbnVisit}
+      previewNewTabs
+    />
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const { input, main } = await directory(canvasElement);
+    await userEvent.click(input);
+    await userEvent.paste('https://openlibrary.org/isbn/9784991000027');
+    await userEvent.keyboard('{Enter}');
+    const rows = await main.findAllByRole('button', { name: (name) => name.startsWith(m.changes_current()) });
+    await expect(rows).toHaveLength(2);
+    for (const row of rows) await userEvent.click(row);
+    await waitFor(() =>
+      expect(main.getAllByRole('link', { name: (name) => name.startsWith(m.correction_title()) })).toHaveLength(2),
+    );
+    const links = main.getAllByRole('link', { name: (name) => name.startsWith(m.correction_title()) });
+    await expect(links[0]).toHaveAttribute('href', expect.stringContaining('/subjects/' + inspectedEdition.id + '/'));
+    await expect(links[1]!.getAttribute('href')).not.toEqual(links[0]!.getAttribute('href'));
+  },
+};
+export const ReaderWithIsbn: Story = {
+  render: () => (
+    <PageStory
+      path="/catalogue"
+      visitor="Signed Out"
+      prepareSessionOnEntry
+      prepareFixture={prepareIsbnVisit}
+      previewNewTabs
+    />
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const { input, main } = await directory(canvasElement);
+    await userEvent.type(input, '9784991000034{Enter}');
+    await expect(await main.findByText(m.wikidesk_isbn_partial())).toBeVisible();
+    await expect(main.getByRole('button', { name: m.sources_retry() })).toBeVisible();
+    await expect(canvasElement.querySelector('a[href*="/catalogue/publication"]')).toBeNull();
   },
 };

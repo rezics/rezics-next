@@ -82,7 +82,7 @@ test('signup unavailable return separates read retry, retained outcome and safe 
   const login = page.host.querySelector<HTMLAnchorElement>(`a[href="/login${query}"]`)!;
   expect(login.closest('nav')).not.toBeNull();
   expect(login.closest('[role="alert"]')).toBeNull();
-  expect(page.host.querySelector(`a[href="/recovery${query}"]`)).not.toBeNull();
+  expect(page.host.querySelector('a[href="/recovery"]')).not.toBeNull();
   await flush(() => retry.click());
   expect(retries).toBe(1);
   expect(acknowledgements).toBe(0);

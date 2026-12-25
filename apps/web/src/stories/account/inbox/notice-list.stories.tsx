@@ -49,6 +49,7 @@ function PaginationExample({ denied = false }: { denied?: boolean }) {
   const loadPage = useMemo(() => {
     let attempts = 0;
     return async (query: InboxPageQuery): Promise<InboxPage> => {
+      if (query.kind) return readInboxPage({ data: query });
       const cursor = query.cursor;
       if (cursor === secondCursor) {
         attempts++;
@@ -143,6 +144,7 @@ function EmptyFilterContinuationCase({ mode }: { mode: 'unread' | 'all-empty' })
     let continuationAttempts = 0;
     return async (query: InboxPageQuery): Promise<InboxPage> => {
       await Promise.resolve();
+      if (query.kind) return readInboxPage({ data: query });
       const cursor = query.cursor;
       setRequestedCursors((current) => [...current, cursor ?? null]);
       if (mode === 'unread' && cursor === unreadContinuationCursor && continuationAttempts++ === 0)

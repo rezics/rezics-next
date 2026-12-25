@@ -2,6 +2,9 @@ import type { NarrataMapChoiceStatus, NarrataMapStatus } from './map-model';
 
 export interface NarrataMapLabels {
   readonly back: string;
+  readonly browseMap: string;
+  readonly browseChapters: string;
+  readonly chapterUnavailable: string;
   readonly choices: string;
   readonly close: string;
   readonly drillDown: string;
@@ -27,6 +30,9 @@ export function narrataMapLabels(locale: string): NarrataMapLabels {
   const t = (en: string, zh: string, tw: string) => (locale === 'zh-Hans' ? zh : locale === 'zh-Hant' ? tw : en);
   return {
     back: t('Back to previous map', '返回上一级地图', '返回上一層地圖'),
+    browseMap: t('Browse map locations', '浏览地图地点', '瀏覽地圖地點'),
+    browseChapters: t('Browse chapters', '浏览章节', '瀏覽章節'),
+    chapterUnavailable: t('This chapter is unavailable.', '此章节暂不可用。', '目前無法閱讀此章節。'),
     choices: t('Choices', '选项', '選項'),
     close: t('Close details', '关闭详情', '關閉詳細資料'),
     drillDown: t('Open detailed map', '打开详细地图', '開啟詳細地圖'),

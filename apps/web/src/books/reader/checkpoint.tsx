@@ -13,6 +13,7 @@ import {
 } from './native-checkpoint';
 import {
   checkpointBody,
+  sameCheckpointPosition,
   type CheckpointCommand,
   type CheckpointView,
   type CheckpointWrite,
@@ -30,7 +31,7 @@ import {
   type CheckpointTransport,
 } from './checkpoint-intent';
 import type { BookPage } from './source';
-import { matchesResolvedCheckpoint, sameCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
+import { matchesResolvedCheckpoint, type CheckpointPosition } from './checkpoint-position';
 
 const nativeTransport: CheckpointTransport = {
   read: (request) => readNativeHostedCheckpoint(request),
@@ -69,6 +70,7 @@ export type HostedBookCheckpointProps = {
   position: CheckpointPosition;
   catalogueReturn?: BookCatalogueReturn | null | undefined;
   workReturn?: string | undefined;
+  onSaved?: (() => void) | undefined;
   /** Stories and acceptance use this component with installed native response shapes. */
   transport?: CheckpointTransport;
 };
@@ -85,6 +87,7 @@ export function HostedBookCheckpoint({
   position,
   catalogueReturn,
   workReturn,
+  onSaved,
   transport = nativeTransport,
 }: HostedBookCheckpointProps) {
   const [reading, setReading] = useState<Reading | null>(null);
@@ -228,6 +231,9 @@ export function HostedBookCheckpoint({
     if (!owning.current() || owning.write !== request) return;
     owning.write = null;
     if (result.state !== 'uncertain') owning.intent = null;
+    const confirmed = result.state === 'ready' && checkpointConfirmsIntent(intent, result.value);
+    const saved = confirmed && intent.request.data.command.kind === 'save';
+    if (saved) onSaved?.();
     setReading((previous) => {
       if (previous?.owner !== owning) return previous;
       if (result.state === 'denied') return { ...previous, observation: result, outcome: null };
@@ -237,11 +243,7 @@ export function HostedBookCheckpoint({
           observation: { ...result, csrfToken: intent.request.headers['X-CSRF-Token'] },
           outcome: {
             intent,
-            state: checkpointConfirmsIntent(intent, result.value)
-              ? intent.request.data.command.kind === 'save'
-                ? 'saved'
-                : 'cleared'
-              : 'changed',
+            state: saved ? 'saved' : confirmed ? 'cleared' : 'changed',
           },
         };
       }
@@ -359,7 +361,6 @@ export function HostedBookCheckpoint({
             catalogueReturn ?? null,
           ),
           sameChapter,
-          navigate,
           reveal: (keyboard: boolean) =>
             !comparison &&
             sameChapter &&
@@ -527,6 +528,7 @@ export function HostedBookCheckpoint({
       saved={value?.state === 'saved'}
       withheld={withheldResume !== null}
       resume={resume}
+      navigate={navigate}
       publicContentsHref={withheldResume?.publicContentsHref}
       busy={busy}
       blocked={blocked}

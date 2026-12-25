@@ -330,7 +330,8 @@ navigates to `/security`, or to the `return_to` path when it is on the fixed lis
 it is never forwarded to `/authorize` and never an absolute URL or another origin. Form success still uses this client
 validation and the native handler does not return a navigation target. The page-read continuation is a separate
 same-origin hint for an already signed-in visitor; the native authorization route checks the session again on use.
-Recovery links to `/recovery`; sign-up preserves the login query.
+Sign-up preserves the login query. Exit to REZICS home sends a denial only to the configured
+[Website callback](../web/src/session/README.md#website-sign-in).
 
 Where the browser has WebAuthn, login offers the passkey first. `src/passkeys.ts` starts the primary prompt using
 `@simplewebauthn/browser` and the shared bounded sign-in receiver. A "Sign in with a passkey" button asks `POST /signin/passkey/options`
@@ -365,7 +366,7 @@ Show the entered mailbox with the code field. A failed read can be retried witho
 The departure guard covers unfinished key recovery, including a pending challenge. Withdrawal of
 the key method or leaving the journey retires that work.
 
-Sign-in and step-up use the same recovery link. Only a recognized Website request carries the fixed
+Sign-in, sign-up and step-up share one [recovery destination](src/recovery-navigation.ts). Only a recognized Website request carries the fixed
 `continue=website` marker. Sign-in exits from that recovery journey use the configured Website to
 start a fresh transaction. All other exits use `/login`. Never pass credentials or a pending action
 from confirmation into recovery.
@@ -487,23 +488,21 @@ that POST is forwarded to AUTH_ORIGIN; GET /signup remains this page. Only an ad
 acknowledgement confirms creation; it sets no session. Creation and automatic sign-in are distinct stages: after acknowledgement the form and
 retained creation credentials are cleared, and the page signs in once with the captured email and exact password.
 On success it resumes with `signInTarget`. If sign-in fails or its response is uncertain, the created-account panel
-and sign-in/recovery links retain the original query; repairing sign-in uses the existing login page and never
-repeats creation. `src/sign-in.ts` supplies the shared sign-in result and validated destination helpers (there is no
-separate login-attempt helper in this base).
+keeps the original query on Sign in. [Recovery](#recovery) starts separately. Neither action repeats creation.
 The page starts with one no-store Auth registration read containing the current viewer, native field limits and
 available actions. `readRegistrationPage` owns one five-second private-read deadline from before configuration
 loading through server-function/BFF completion, even when transport ignores cancellation. Its optional caller signal
 retires browser ownership; an already aborted caller starts no work. Rejection, timeout or cancellation returns
 dependency unavailable, without retrying or cancelling native work. Each deliberate read has its own lifetime and
-no shared advice cache. An already signed-in viewer gets Continue through the existing safe `signInTarget` plus a Sign in
-link that replaces the active account; `return_to` remains navigation only. A failed read or missing Turnstile
+no shared advice cache. For an existing session on Website registration, Choose an account opens the
+sign-in chooser with the original request. Registration advice has no recognizable account label.
+Other sign-ups retain Continue through `signInTarget` and the Sign in link. A failed read or missing Turnstile
 configuration shows an unavailable state before the form. This read is advice only; `POST /signup` repeats native
 validation and verification.
 The read costs one existing Turnstile configuration read and one BFF/native `GET /registration-page`, with zero
 additional Auth or Kernel calls or commands; the native issuer keeps its own deadline, origin/cookie and no-store rules.
 The BFF admits issuer reads with the Auth or issuer Origin. Without Origin, only `Sec-Fetch-Site`
 `same-origin` or `none` admits a navigation; it forwards the Auth origin. Cross-site and foreign origins are refused.
-An already signed-in visitor continues with the current account and can choose Sign in to replace it.
 Nonblank handle/email, any password or confirmation, or a pending creation prompts Stay/Leave; Stay
 preserves input, validation and the same attempt, while confirmed creation releases the warning before sign-in.
 Reload/close warns only for that unfinished work; Leave clears in-memory details and retires browser continuations

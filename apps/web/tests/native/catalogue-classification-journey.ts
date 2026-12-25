@@ -180,6 +180,13 @@ export async function readClassificationResults(scope: Locator, selected: string
   const results = scope.getByRole('region', { name: 'Field results', exact: true });
   const fields = (name: string) =>
     results.getByRole('heading', { name, exact: true }).locator('..').getByRole('listitem');
-  await ui(fields('Selected')).toHaveText([selected]);
-  await ui(fields('Proposed, awaiting review')).toHaveText([proposed]);
+  for (const [group, label] of [
+    ['Selected', selected],
+    ['Submitted', proposed],
+  ] as const) {
+    const rows = fields(group);
+    await ui(rows).toHaveCount(1);
+    await ui(rows).toContainText(label);
+    await ui(rows.getByRole('link', { name: /Proposal status/ })).toHaveAttribute('href', /\/changes\?revision=\d+$/);
+  }
 }

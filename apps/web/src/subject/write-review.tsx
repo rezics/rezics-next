@@ -3,6 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ReviewCopyResult, ReviewWriting } from '../threads/local-writing-draft';
+import { ExistingReviewNotice } from '../threads/write-prompts';
 import { readSubjectPublicationPage } from '../threads/reads';
 import { readMyRealmsPageForReview } from '../community/realm-actions';
 import type { RealmLink } from '../community/realm-page-model';
@@ -28,7 +29,12 @@ type RealmReadState =
   | { state: 'failed'; cursor?: string; expired: boolean }
   | { state: 'ready'; realms: RealmLink[]; next: string | null; continued: boolean };
 type Destination = { id: string; name: string; href: string };
-type PlaceCheck = { destination: Destination; state: 'checking' | 'failed' | 'ready'; copy?: ReviewCopyResult };
+type PlaceCheck = {
+  destination: Destination;
+  state: 'checking' | 'failed' | 'ready' | 'existing';
+  existingId?: string;
+  copy?: ReviewCopyResult;
+};
 function WriteReviewVisitView({
   visit,
   onChoosing,
@@ -154,6 +160,10 @@ function WriteReviewVisitView({
         return;
       }
       const name = page.place.kind === 'realm' ? page.place.title : m.rating_population_source_global();
+      if (page.existingReview?.placeId === destination.id) {
+        show({ destination: { ...destination, name }, state: 'existing', existingId: page.existingReview.id });
+        return;
+      }
       show({ destination: { ...destination, name }, state: 'ready' });
     } catch {
       if (reviewEntryReadIsCurrent(ticket)) show({ destination, state: 'failed' });
@@ -235,6 +245,8 @@ function WriteReviewVisitView({
                 <p role="status">{m.thread_review_checking()}</p>
               ) : check.state === 'failed' ? (
                 <p role="alert">{m.thread_review_blocked()}</p>
+              ) : check.existingId ? (
+                <ExistingReviewNotice reviewId={check.existingId} returnTo={visit.target.returnTo} />
               ) : check.copy === 'saved' ? (
                 <p role="status">{m.thread_review_copy_saved({ place: check.destination.name })}</p>
               ) : check.copy ? (

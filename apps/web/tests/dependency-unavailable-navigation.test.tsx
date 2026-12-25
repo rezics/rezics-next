@@ -6,6 +6,7 @@ import { adaptUnavailableDocument, documentFailureIntent } from '../src/shell/de
 import { applyDependencyErrorComponents } from '../src/shell/dependency-recovery/route-error';
 import { ClosedErrorPage } from '../src/shell/closed';
 import { routeFailure } from '../src/shell/error-state';
+import { recoveryHint } from '../src/session/login-recovery';
 import { clearCookie, LOGIN_COOKIE, loginReturnCookieName } from '../src/session/cookies';
 import { SessionUnavailableError } from '../src/session/unavailable';
 
@@ -103,10 +104,12 @@ test('a consumed callback offers a fresh sign-in and never replays callback mate
   const current = 'a'.repeat(43);
   const hint = loginReturnCookieName(current);
   const previousHint = loginReturnCookieName('b'.repeat(43));
-  const request = new Request('https://site.example/auth/callback?code=single-use-code&state=one-use-state', {
+  const state = 'c'.repeat(43);
+  const currentHint = await recoveryHint(state, '/zh-Hant/library?token=cookie-secret', 'https://site.example');
+  const request = new Request(`https://site.example/auth/callback?code=single-use-code&state=${state}`, {
     headers: {
       ...documentHeaders,
-      cookie: `${previousHint}=%2Fja%2Fold; ${LOGIN_COOKIE}=${current}; ${hint}=${encodeURIComponent('/zh-Hant/library?token=cookie-secret')}`,
+      cookie: `${previousHint}=%2Fja%2Fold; ${LOGIN_COOKIE}=${current}; ${hint}=${currentHint}`,
     },
   });
   const source = unavailable(503);
@@ -118,11 +121,11 @@ test('a consumed callback offers a fresh sign-in and never replays callback mate
   expect(response.headers.get('content-language')).toBe('zh-Hant');
   expect(response.headers.getSetCookie()).toEqual([clearCookie(hint)]);
   expect(html).toContain('服務暫時無法使用');
-  expect(html).toContain('/auth/sign-in?return_to=%2Fzh-Hant%2Flibrary');
+  expect(html).toContain('/auth/sign-in?switch_account=1&amp;return_to=%2Fzh-Hant%2Flibrary');
   expect(html).toContain('href="/zh-Hant/library"');
   expect(html).not.toContain('/auth/callback');
   expect(html).not.toContain('single-use-code');
-  expect(html).not.toContain('one-use-state');
+  expect(html).not.toContain(state);
   expect(html).not.toContain('cookie-secret');
   expect(html).not.toContain('raw response text');
 });

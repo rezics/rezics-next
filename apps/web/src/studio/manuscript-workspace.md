@@ -65,8 +65,10 @@ If another session has saved a newer version, **Copy title and plain text** pres
 **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
 licence or Subject references. Paste the copy somewhere safe before closing the editor.
 
-After a save conflict in an existing chapter, **Edit latest draft** opens the current saved version of that
-same document. Choose **Stay** to keep the unsaved text or **Discard edit** to fetch the latest version.
+After a chapter save conflict, **Edit latest draft** opens the current saved version of the same document.
+This also works for a new chapter once the first save has been acknowledged, even when another
+session changes it before Studio can show the result. If you have unsaved edits, choose **Stay** to
+keep them or **Discard edit** to fetch the latest version.
 Review the latest text before applying your changes again. Reopening does not retry the failed save
 or update any outline pins.
 

@@ -8,8 +8,9 @@ type NativePage = NonNullable<
 /** Retain only the installed moderator list fields used by the bounded receiver. */
 export type HistoryEntry = Pick<
   NativePage['entries'][number],
-  'id' | 'targetId' | 'targetKind' | 'action' | 'statement' | 'decidedAt' | 'history'
->;
+  'id' | 'targetId' | 'targetKind' | 'action' | 'statement' | 'decidedAt' | 'history' | 'revisionId' | 'postRestriction'
+> &
+  Partial<Pick<NativePage['entries'][number], 'appeal'>>;
 type Result = { status: number; data?: unknown; error?: { value: unknown } | null; source?: string | null };
 export type HistorySource = {
   page: (
@@ -61,6 +62,19 @@ function decisionIdentity(value: unknown): value is HistoryEntry {
     typeof value['id'] === 'string' &&
     typeof value['targetId'] === 'string' &&
     ['board', 'thread', 'post'].includes(String(value['targetKind'])) &&
+    (value['revisionId'] === undefined
+      ? value['postRestriction'] === undefined
+      : value['targetKind'] === 'post' &&
+        typeof value['revisionId'] === 'string' &&
+        (value['postRestriction'] === 'hard' || value['postRestriction'] === 'public')) &&
+    (value['appeal'] == null ||
+      (record(value['appeal']) &&
+        typeof value['appeal'].id === 'string' &&
+        ['upheld', 'reversed', null].includes(value['appeal'].outcome as string | null) &&
+        (value['appeal'].statement === null || typeof value['appeal'].statement === 'string') &&
+        (value['appeal'].resolvedAt === null ||
+          (typeof value['appeal'].resolvedAt === 'string' &&
+            Number.isFinite(Date.parse(value['appeal'].resolvedAt)))))) &&
     value['action'] === 'takedown' &&
     typeof value['statement'] === 'string' &&
     [...value['statement']].length <= 1024 &&
@@ -164,7 +178,12 @@ export async function readWorkbenchHistory(
           exactValue(exact.data) &&
           exact.data.id === row.id &&
           exact.data.targetId === row.targetId &&
-          exact.data.targetKind === row.targetKind
+          exact.data.targetKind === row.targetKind &&
+          exact.data.revisionId === row.revisionId &&
+          exact.data.postRestriction === row.postRestriction &&
+          (!row.appeal ||
+            (row.appeal.id === exact.data.appeal?.id &&
+              (!row.appeal.outcome || row.appeal.outcome === exact.data.appeal?.outcome)))
         ) {
           sources.push(exact.source);
           selected = { state: 'ready', decision: exact.data };

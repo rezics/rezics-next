@@ -54,16 +54,6 @@ type PageReadInput = Parameters<KernelClient['pages']['$read']['post']>[0];
 
 export const routes: FakeRoute[] = [
   {
-    method: 'GET',
-    path: '/v1/accounts',
-    story: ({ request }) => {
-      // Canonical Person reads look up a verified account even when subject.account is null.
-      // Decline other selectors instead of letting this subject inherit the recorded Mira account.
-      if (new URL(request.url).searchParams.get('agent') !== unprofiledSubjectId) return;
-      return { status: 200, accounts: [], next: null };
-    },
-  },
-  {
     method: 'POST',
     path: '/v1/pages:read',
     story: async ({ request }) => {

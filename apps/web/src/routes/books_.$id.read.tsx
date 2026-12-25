@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
-import { HostedBookVisitView, hostedBookNavigationForRouter } from '../books/reader/route';
+import { HostedBookVisitView, hostedBookNavigationForRouter, hostedBookSessionSubject } from '../books/reader/route';
 import { solePublication } from '../books/reader/discovery';
 import { withBookCatalogueReturn } from '../books/reader/catalogue-navigation';
 import { bookWorkReturn, hostedBookHref, parseHostedBookSearch } from '../books/reader/address';
@@ -107,8 +107,8 @@ function BookReaderRoute() {
     client,
     visit.state === 'ready' ? visit.admission.viewer.kind : 'session',
   );
-  const reader = visit.state === 'ready' ? visit.admission.viewer : null;
-  const subjectId = visit.state === 'ready' ? visit.subjectId : undefined;
+  const subjectId = visit.state === 'ready' ? visit.subjectId : search.subject;
+  const viewer = hostedBookSessionSubject(visit);
   return (
     <>
       {!chapter && downloads}
@@ -118,9 +118,7 @@ function BookReaderRoute() {
         responseVersion={responseVersion}
         navigation={navigation}
         savedExit={
-          reader?.kind === 'session' && subjectId && client
-            ? savedChapterExit(router, client, locale, reader.subject, subjectId)
-            : undefined
+          viewer && subjectId && client ? savedChapterExit(router, client, locale, viewer, subjectId) : undefined
         }
         location={{ catalogueId: id, search }}
         locale={locale}
@@ -129,13 +127,13 @@ function BookReaderRoute() {
           await router.navigate({ href, replace: true, resetScroll: false });
         }}
         reload={reload}
-        {...(reader?.kind === 'session' && subjectId
+        {...(visit.state === 'ready' && viewer && subjectId
           ? {
               renderProgress: (page: BookChapterPage, isCurrent: () => boolean) => (
                 <HostedReaderProgress
-                  key={JSON.stringify([reader.subject, subjectId, page.address])}
+                  key={JSON.stringify([viewer, subjectId, page.address])}
                   page={page}
-                  viewer={reader.subject}
+                  viewer={viewer}
                   subjectId={subjectId}
                   locale={locale}
                   isCurrent={isCurrent}

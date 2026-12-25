@@ -19,8 +19,8 @@ import { FeedActionBar, type FeedActionBarProps } from './action-bar';
 import { homeFeedReaction, homeFeedReactionStatus, homeNativeReactionAdviceInstalled } from './home-feed-reaction';
 import { admittedFeedWorkId } from './home-work-library/contract';
 import { HomeWorkLibraryAction } from './home-work-library/view';
-import { feedCardByline } from './card-attribution';
-import { feedCardKindLabel, feedReviewDetails } from './card-presentation';
+import { feedPostByline } from './card-attribution';
+import { feedReviewDetails } from './card-presentation';
 import { FeedCardHeader, ThreadCardMenu, ThreadCardSave } from './thread-card-menu';
 
 /** Consume only the generated feed contract. No invented reaction fields and no per-row point reads. */
@@ -62,11 +62,8 @@ export function HomeFeedHeader({
   const currentSource = sourceIsCurrent ? { sourceIsCurrent } : {};
   const thread = threadProps(props);
   const title = thread?.title ?? homeFeedTitle(item, locale);
-  // A reply and its discussion can appear together with the same headline.
-  const byline = kind === 'post' ? feedCardByline(item, locale) : null;
-  const contentTitle = byline
-    ? [feedCardKindLabel('reply', locale), byline.name, byline.time?.text, title].filter(Boolean).join(' · ')
-    : title;
+  const byline = feedPostByline(item, locale);
+  const contentTitle = byline ? `${byline} · ${title}` : title;
   const workId = admittedFeedWorkId(item);
   const collections =
     item.source === 'discovery' && workId && item.key.id === workId

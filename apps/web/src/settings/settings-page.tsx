@@ -367,12 +367,13 @@ export function SettingsWatchesOwner({
     },
     [location.pathname, navigation, profileReturn],
   );
-  return (
-    <div className="space-y-6">
-      <WatchesSection io={io} initialReturn={localReturn.receipt} onVisitTarget={visitWatchTarget} />
-      <MutedDiscussionsSection io={mutedDiscussionsIO} />
-    </div>
+  // Keep both inventories mounted when the reader explicitly switches between the two anchors.
+  const mutedFirst = location.hash === 'muted-discussions';
+  const watches = (
+    <WatchesSection key="watches" io={io} initialReturn={localReturn.receipt} onVisitTarget={visitWatchTarget} />
   );
+  const muted = <MutedDiscussionsSection key="muted" io={mutedDiscussionsIO} requested={mutedFirst} />;
+  return <div className="space-y-6">{mutedFirst ? [muted, watches] : [watches, muted]}</div>;
 }
 
 function SettingsSections({

@@ -28,8 +28,10 @@ The entry does not imply that an available definition makes Search's production 
 The mounted header owns the title draft. Its chip shows the selected type and the expanded header
 offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
 submits the query and exact type to a separate tab. Without a mounted header the form exposes its own
-input and selector. Replacing the ready set resets the selection. ISBN lookup has its own disclosure
-after the browse links.
+input and selector. Replacing the ready set resets the selection. By default ISBN lookup follows the browse links. A reader coming
+from an ISBN search can open `/{locale}/books?isbn=…` with one valid ISBN-10 or ISBN-13. That visit opens
+the disclosure first and checks the normalized number through the same anonymous resolver. As on Back,
+the reader chooses the Edition even when only one matches.
 
 The installed Search recovery distinguishes a row-sparse page, whose native continuation remains usable, from an
 empty continuable page, which offers an explicit restart. That restart retains the admitted query, Type, filters and

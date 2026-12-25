@@ -59,6 +59,7 @@ import {
   type ProgressFailure,
   type ProgressFinishInput,
   type ProgressIndex,
+  type ProgressState,
   type ProgressMode,
   type ProgressStartInput,
 } from './progress-reads';
@@ -151,13 +152,19 @@ function ProgressReturnRecovery({
         {currentWorkId === selection.subjectId ? (
           <Link
             to="/library/progress"
-            search={{ ...search, subjectId: currentWorkId }}
+            search={search.state ? { subjectId: currentWorkId } : { ...search, subjectId: currentWorkId }}
             onClick={(event) => {
               if (current && !current()) event.preventDefault();
             }}
             className={buttonClass}
           >
-            {m.library_progress_restart()}
+            {search.state ? (
+              <>
+                {m.library_progress_discovery_exact_subject()} · {m.rwmultiresult_all()}
+              </>
+            ) : (
+              m.library_progress_restart()
+            )}
           </Link>
         ) : null}
       </nav>
@@ -828,7 +835,12 @@ function CurrentViewerProgressIndexContent({
           if (response.requested.cursor !== (readAddress.cursor ?? null))
             throw new Error('Progress review cursor mismatch');
           const fresh = { ...response, requested: { ...response.requested, cursor } };
-          if (!matches(fresh)) throw new Error('Progress review origin mismatch');
+          if (
+            !matches(fresh) ||
+            fresh.page.addressIssue ||
+            (fresh.page.viewerState && fresh.page.viewerState !== 'signed_in')
+          )
+            throw new Error('Progress review origin mismatch');
           return fresh.page.sessions.find((row) => row.id === id) ?? null;
         }}
       />
@@ -904,7 +916,12 @@ function ProgressIndexPageContent({
   const focusedReturn = useRef<string | null>(null);
   const focusedMovement = useRef<string | null>(null);
   const sessionsHeading = useRef<HTMLHeadingElement | null>(null);
-  const sessions = progressIndexSubjects(page.sessions);
+  // A finish response is authoritative for that occurrence only. Leave every other row and cursor alone.
+  const [departures, setDepartures] = useState<{ page: ProgressIndex; ids: string[]; state: ProgressState }>();
+  const departed = departures?.page === page ? departures : undefined;
+  const observedRows = progressIndexSubjects(page.sessions);
+  const sessions = departed ? observedRows.filter((row) => !departed.ids.includes(row.id)) : observedRows;
+  const receipt = departed ? observedRows.find((row) => row.id === departed.ids.at(-1)) : undefined;
   const [chosen, setChosen] = useState(() => {
     const subject = page.selectedSubject;
     return subject ? [pickerSubject(subject)] : [];
@@ -957,7 +974,8 @@ function ProgressIndexPageContent({
           (returnSelection.startedAt === undefined || session.startedAt === returnSelection.startedAt),
       )
     : undefined;
-  const missingReturnRow = !!returnSelection && !selectedReturnRow;
+  const missingReturnRow =
+    !!returnSelection && !selectedReturnRow && !departed?.ids.includes(returnSelection.sessionId);
 
   useEffect(() => {
     if (
@@ -1118,7 +1136,7 @@ function ProgressIndexPageContent({
       } catch {
         /* Invalid local paths remain ordinary navigation. */
       }
-      const row = sessions.find((session) => session.id === rowId);
+      const row = observedRows.find((session) => session.id === rowId);
       const context =
         row && authority?.isCurrent() !== false && authority?.rowCurrent(progressRowContext(row)) !== false
           ? progressReturnContextForPage(
@@ -1441,7 +1459,7 @@ function ProgressIndexPageContent({
                 to="/library/progress"
                 search={{ ...(filterSubjectId ? { subjectId: filterSubjectId } : {}), state: 'active' }}
                 state={{} as never}
-                className="ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                className="ui-control inline-flex items-center text-sm font-medium text-primary underline underline-offset-4"
               >
                 {m.library_insights_active()}
               </Link>
@@ -1461,6 +1479,29 @@ function ProgressIndexPageContent({
       }
       sessionContent={
         <>
+          {departed && receipt ? (
+            <div role="status" className="space-y-1 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                {receipt.subject ? (
+                  <LibraryTitle label={receipt.subject.label} locale={getLocale()} />
+                ) : (
+                  m.library_subject_unavailable()
+                )}
+                <span className="font-semibold">{stateLabel(departed.state)}</span>
+                {receipt.allowedActions?.open.allowed !== false ? (
+                  <Exposure operation="progress_session.read">
+                    <a
+                      className="ui-control inline-flex items-center underline underline-offset-4"
+                      href={`/${getLocale()}/library/progress/${encodeURIComponent(receipt.id)}`}
+                    >
+                      {m.library_progress_discovery_action_open()}
+                    </a>
+                  </Exposure>
+                ) : null}
+              </div>
+              {sessionIdentityMetadata(receipt)}
+            </div>
+          ) : null}
           {viewerState === 'unavailable' ? (
             <div className="space-y-3">
               <p role="status">{m.library_progress_unavailable()}</p>
@@ -1480,6 +1521,14 @@ function ProgressIndexPageContent({
                   sourcePage={page}
                   authority={authority}
                   reviewRow={reviewRow}
+                  refreshWindow={windowActions?.refresh}
+                  onDeparture={(state) =>
+                    setDepartures((prior) => ({
+                      page,
+                      ids: [...(prior?.page === page ? prior.ids : []), session.id],
+                      state,
+                    }))
+                  }
                   returnFocus={session === selectedReturnRow}
                 />
               ))}
@@ -1579,7 +1628,16 @@ function ProgressIndexPageContent({
           </Exposure>
         ) : null
       }
-      startOpen={!page.selectedSubject && !sessions.length && !cursor && !page.next}
+      startOpen={
+        viewerState === 'signed_in' &&
+        !page.subjectId &&
+        !page.state &&
+        !page.mode &&
+        !page.profileId &&
+        !sessions.length &&
+        !cursor &&
+        !page.next
+      }
       startContent={
         creatable ? (
           <Exposure operation="progress_session.create">
@@ -1755,6 +1813,8 @@ function SessionRow({
   sourcePage,
   authority,
   reviewRow,
+  refreshWindow,
+  onDeparture,
   returnFocus = false,
 }: {
   session: ProgressIndex['sessions'][number];
@@ -1762,6 +1822,8 @@ function SessionRow({
   sourcePage: ProgressIndex;
   authority?: ProgressAuthority | undefined;
   reviewRow?: ProgressRowReview | undefined;
+  refreshWindow?: ProgressWindowActions['refresh'];
+  onDeparture: (state: ProgressState) => void;
   returnFocus?: boolean | undefined;
 }) {
   const readable = useOperation('progress_session.read');
@@ -1921,6 +1983,14 @@ function SessionRow({
       }
       intent.current = null;
       confirmation.current = { value: null, token: {} };
+      if (
+        sourcePage.state &&
+        result.session.state !== sourcePage.state &&
+        result.session.revision >= session.revision
+      ) {
+        onDeparture(result.session.state);
+        return;
+      }
       setSession((current) =>
         result.session.id === current.id && result.session.revision >= current.revision
           ? applyProgressSnapshot(current, result.session)
@@ -1952,6 +2022,11 @@ function SessionRow({
     try {
       const fresh = await reviewRow(session.id);
       if (!isCurrent()) return;
+      // A successful read can omit a session another device moved out of the current filter.
+      if (!fresh && refreshWindow) {
+        refreshWindow(false);
+        return;
+      }
       if (!fresh || fresh.id !== session.id || fresh.revision < session.revision) {
         setError('unavailable');
         return;

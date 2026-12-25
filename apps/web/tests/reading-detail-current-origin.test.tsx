@@ -377,7 +377,7 @@ describe('Complete progress detail and published log owner episodes preserves cu
       expect(amount.value).toBe('0');
       await h.session('A', 'rotated-credential');
       await h.show(detail('A', address, 12));
-      await h.click(m.library_progress_confirm_correction());
+      await h.click(m.library_progress_measures_retry());
       expect(writes[1]!.data).toEqual(first.data);
       expect(writes[1]!.headers).toEqual({ 'x-csrf-token': 'A-csrf' });
       expect(first.data).toMatchObject({ revision: 7, amount: '0', idempotencyKey: initial.progress.idempotencyKey });
@@ -399,7 +399,7 @@ describe('Complete progress detail and published log owner episodes preserves cu
       try {
         await h.record();
         await settle(() => writes[0]!.work.reject(new Error('unknown outcome')));
-        const retry = h.button(m.library_progress_confirm_correction());
+        const retry = h.button(m.library_progress_measures_retry());
         expect(retry.disabled).toBe(false);
         await act(async () => {
           const key = h.scoped();
@@ -602,15 +602,15 @@ test('sparse completed-unit recording retains the exact batch, revision and key 
     total: null,
     amount: null,
     inputRules: { step: '1', total: 'forbidden' },
-    units: ['part/2', 'part/9'],
+    units: ['part:2', 'part:9'],
   });
   const h = await mount('progress', initial);
   try {
-    expect(h.host.textContent).toContain('part/2');
-    expect(h.host.textContent).toContain('part/9');
-    expect(h.host.textContent).not.toContain('part/3');
+    expect(h.host.textContent).toContain('part:2');
+    expect(h.host.textContent).toContain('part:9');
+    expect(h.host.textContent).not.toContain('part:3');
     await h.click(m.library_progress_update());
-    await h.fill(m.library_progress_add_units(), 'part/10\npart/42');
+    await h.fill(m.library_progress_add_units(), 'part:10\npart:42');
     await h.click(m.library_progress_add_units());
     await h.click(m.library_progress_confirm_correction());
     const first = writes[0]!;
@@ -618,7 +618,7 @@ test('sparse completed-unit recording retains the exact batch, revision and key 
       sessionId: address.id,
       revision: 7,
       idempotencyKey: initial.progress.idempotencyKey,
-      add: ['part/10', 'part/42'],
+      add: ['part:10', 'part:42'],
     });
     pauseExposure = true;
     await h.session('A', 'units-rotated-credential');
@@ -626,9 +626,9 @@ test('sparse completed-unit recording retains the exact batch, revision and key 
     pauseExposure = false;
     await settle(() => exposures.at(-1)!.resolve({ data: { admitted: ['reading_progress'] } }));
     const batch = h.body.getByLabelText(m.library_progress_add_units()) as HTMLTextAreaElement;
-    expect(batch.value).toBe('part/10\npart/42');
+    expect(batch.value).toBe('part:10\npart:42');
     expect(batch.closest('fieldset')!.disabled).toBe(true);
-    await h.click(m.library_progress_confirm_correction());
+    await h.click(m.library_progress_measures_retry());
     expect(writes[1]!.data).toEqual(first.data);
     expect(writes[1]!.headers).toEqual({ 'x-csrf-token': 'A-csrf' });
   } finally {

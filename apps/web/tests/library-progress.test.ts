@@ -332,6 +332,13 @@ test(
       await page.getByRole('textbox', { name: 'Remove units', exact: true }).fill(batch.join('\n'));
       await page.getByRole('button', { name: 'Remove units', exact: true }).click();
       await page.getByRole('button', { name: 'Confirm progress correction', exact: true }).click();
+      // The rejected add draft remains open after the independently reviewed removal.
+      const addDraft = page.getByRole('textbox', { name: 'Add units', exact: true });
+      await page.locator('[role="dialog"] fieldset:enabled textarea').first().waitFor();
+      expect(await addDraft.inputValue()).toContain('ep-101');
+      await addDraft.fill('');
+      expect(await page.getByRole('textbox', { name: 'Remove units', exact: true }).inputValue()).toBe('');
+      await page.keyboard.press('Escape');
       await units.getByText('No units have been completed yet.', { exact: true }).waitFor();
       expect(await units.getByText('ep-001', { exact: true }).count()).toBe(0);
       const removed = writesFor(`/${current}:record`);

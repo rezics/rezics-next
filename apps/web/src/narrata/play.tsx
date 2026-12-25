@@ -108,8 +108,8 @@ function NarrataStory({
   const artifact = view && mapReady && view.execution === reader.opened.execution ? view.artifact_id : undefined;
   const cursor = view?.cursor;
   const choices = useMemo(
-    () => (artifact && cursor ? confirmedChoices(api, artifact, cursor) : undefined),
-    [api, artifact, cursor],
+    () => (artifact && cursor ? confirmedChoices(api, artifact, cursor, language) : undefined),
+    [api, artifact, cursor, language],
   );
   return (
     <>
@@ -141,7 +141,7 @@ function NarrataStory({
           ) : null
         }
         full={
-          reader.opened.fullGraph && view ? (
+          view && reader.hasFullGraph(view.artifact_id) ? (
             <Suspense fallback={<p role="status">{copy.loadingMap}</p>}>
               <FullGraph
                 key={JSON.stringify([view.artifact_id, language])}

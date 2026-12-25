@@ -6,7 +6,7 @@ import { AppShell } from '../../../shell/shell';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { PageStory, PatternStory } from '../../page';
 import { reporterStatusViewports } from '../reports/fixtures';
-import { decisionNow, openDecision, pendingDecision } from './fixtures';
+import { decisionNow, openDecision, pendingDecision, restoredVersion } from './fixtures';
 import * as pattern from './recipient-decision-region.stories';
 
 // Fixture-derived illustration, not native evidence: long reasons/references exercise wrapping while the target stays withheld.
@@ -65,6 +65,9 @@ export const Open: Story = {
   },
 };
 export const Pending: Story = { ...pattern.Pending };
+export const ReversedVersion: Story = {
+  args: { page: restoredVersion, onRefresh: async () => restoredVersion },
+};
 export const Reversed: Story = { ...pattern.Reversed };
 export const Upheld: Story = { ...pattern.Upheld };
 export const Expired: Story = { ...pattern.Expired };

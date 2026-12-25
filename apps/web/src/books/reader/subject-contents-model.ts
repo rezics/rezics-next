@@ -1,6 +1,8 @@
 import type { KernelClient } from '@rezics/client';
 import { bodySearch, hostedBookHref } from './address';
-import type { HostedDiscoveryPage } from './discovery';
+import { readHostedDiscovery, solePublication, type HostedDiscoveryPage } from './discovery';
+import { readHostedCheckpoint } from './checkpoint-api';
+import { hostedCheckpointHref } from '../../library/hosted-checkpoint-source';
 import { createHostedCatalogueApi, type HostedOccurrence, type HostedPage, type HostedRead } from './native-api';
 import type { Locale } from '../../paraglide/runtime.js';
 
@@ -103,4 +105,35 @@ export function hostedSubjectChapterHref(
     subject: subjectId,
     ...(workReturn ? { workReturn } : {}),
   });
+}
+
+/** A readable saved release can outlive its outline or belong to a later discovery page. */
+export async function resolveSubjectBookAction(
+  client: KernelClient,
+  authorization: string | null,
+  subjectId: string,
+  locale: Locale,
+  signal: AbortSignal,
+) {
+  const checkpoint = authorization
+    ? await readHostedCheckpoint(client, authorization, subjectId, signal).catch(() => null)
+    : null;
+  const saved = checkpoint?.state === 'ready' && checkpoint.value.state === 'saved' ? checkpoint.value : null;
+  if (saved?.resume.availability === 'available') {
+    return { chapter: hostedCheckpointHref({ ...saved.address, subjectId }, locale, hostedBookHref), resume: true };
+  }
+  const found = await readHostedDiscovery(client, authorization, subjectId, undefined, signal);
+  if (found.state !== 'ready') return null;
+  const { items, nextCursor } = found.value;
+  const choose = { chapter: null, resume: false };
+  if (!items.some((item) => item.sourceRevisionId)) return nextCursor ? choose : null;
+  if (saved) return choose;
+  const catalogue = solePublication(found.value);
+  if (!catalogue) return choose;
+  const root = await readHostedSubjectBranch(client, authorization, catalogue, null, null, signal);
+  if (root.state !== 'ready') return choose;
+  const first = root.value.items.find((row) => row.availability === 'available');
+  if (!first) return root.value.nextCursor ? choose : null;
+  if (first.kind !== 'chapter') return choose;
+  return { chapter: hostedSubjectChapterHref(subjectId, catalogue, first, null, locale), resume: false };
 }

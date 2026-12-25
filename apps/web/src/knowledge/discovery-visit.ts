@@ -1,4 +1,4 @@
-import { knowledgeId } from './public-read';
+import { knowledgeId, type KnowledgePublicDocument } from './public-read';
 import type { KnowledgeDiscoveryPage, KnowledgeDiscoveryRead, KnowledgeDiscoveryRequest } from './discovery';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 
@@ -24,11 +24,23 @@ export type KnowledgeDiscoverySnapshot = Readonly<{
 }>;
 export type KnowledgeDiscoveryReader = (request: KnowledgeDiscoveryRequest) => Promise<KnowledgeDiscoveryRead>;
 
+/** Keep a validated Subject visit on navigation only. Copied citations stay independent of the visit. */
+export function knowledgeVisitHref(href: string, returnTo: string | undefined): string {
+  if (!returnTo) return href;
+  const url = new URL(href, 'https://rezics.invalid');
+  url.searchParams.set('returnTo', returnTo);
+  return `${url.pathname}${url.search}`;
+}
+
 function privateLocator(value: string): boolean {
   return /\/knowledge\/notebooks\//.test(value) || /[?&#](?:credential|authorization|token)=/i.test(value);
 }
 
-function parseReturnUrl(value: unknown, locale: string): { href: string; subjectId: string } | null {
+export function knowledgeDiscoveryVisit(
+  value: unknown,
+  locale: string,
+  publication?: Pick<KnowledgePublicDocument, 'subjectId' | 'subjectIds'>,
+): { href: string; subjectId: string } | null {
   if (typeof value !== 'string' || value.length < 1 || value.length > KNOWLEDGE_DISCOVERY_RETURN_MAXIMUM) return null;
   if (value.includes('\\') || value.includes('//') || privateLocator(value)) return null;
   let url: URL;
@@ -40,6 +52,7 @@ function parseReturnUrl(value: unknown, locale: string): { href: string; subject
   if (url.origin !== 'https://rezics.invalid' || url.username || url.password) return null;
   const match = subjectVisit.exec(url.pathname);
   if (!match || match[1] !== locale || !match[2]) return null;
+  if (publication && publication.subjectId !== match[2] && !publication.subjectIds.includes(match[2])) return null;
   const search = [...url.searchParams.keys()];
   if (new Set(search).size !== search.length) return null;
   if (search.some((key) => /^(authorization|credential|token|access_token)$/i.test(key))) return null;
@@ -48,7 +61,7 @@ function parseReturnUrl(value: unknown, locale: string): { href: string; subject
 
 /** Same-origin Subject visit path for the current locale, before the published document's subject is known. */
 export function parseKnowledgeDiscoveryReturnPath(value: unknown, locale: string): string | null {
-  return parseReturnUrl(value, locale)?.href ?? null;
+  return knowledgeDiscoveryVisit(value, locale)?.href ?? null;
 }
 
 /**
@@ -56,7 +69,7 @@ export function parseKnowledgeDiscoveryReturnPath(value: unknown, locale: string
  * the public reader address.
  */
 export function parseKnowledgeDiscoveryReturn(value: unknown, locale: string, subjectId: string): string | null {
-  const parsed = parseReturnUrl(value, locale);
+  const parsed = knowledgeDiscoveryVisit(value, locale);
   const id = knowledgeId(subjectId);
   return parsed && id && parsed.subjectId === id ? parsed.href : null;
 }

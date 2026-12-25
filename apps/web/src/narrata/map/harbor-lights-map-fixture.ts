@@ -342,7 +342,7 @@ function publicChapter(
     ...point,
     title: localizedStormText(title, locale),
     status: options.boundary ? 'boundary' : ending ? 'ending' : options.revealed ? 'visited' : 'chapter',
-    ...(accessible && { href: `#chapter-${id}` }),
+    href: accessible ? `#chapter-${id}` : null,
     ...(choices?.length && { choices }),
   };
 }

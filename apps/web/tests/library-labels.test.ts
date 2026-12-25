@@ -417,7 +417,7 @@ test('the unprofiled label story loads the same complete subject and localized t
 
 test('the unprofiled subject stays on its catalogue route rather than inheriting the recorded Mira account', async () => {
   const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
-  const { unprofiledSubjectId, routes } = await import('../src/kernel/fake/library-unprofiled-subject');
+  const { unprofiledSubjectId } = await import('../src/kernel/fake/library-unprofiled-subject');
   const { loadSubject } = await import('../src/subject/load-subject');
   const { loadSubjectPage } = await import('../src/features/pages/subject');
   const client = createKernelClient('https://kernel.example.test', { fetch: createStoryRecordedKernelFetch() });
@@ -428,15 +428,6 @@ test('the unprofiled subject stays on its catalogue route rather than inheriting
   expect(canonical.value.read.account).toBeNull();
   expect((await client.accounts.get({ query: { agent: unprofiledSubjectId } })).data?.accounts).toEqual([]);
   expect((await client.accounts.get({ query: { handle: 'mira' } })).data?.accounts[0]?.handle).toBe('mira');
-  const accountRoute = routes.find((route) => route.path === '/v1/accounts')!;
-  expect(
-    await accountRoute.story?.({
-      request: new Request('https://kernel.example.test/v1/accounts?agent=another-subject'),
-      recordings: {},
-      match: null,
-    }),
-  ).toBeUndefined();
-
   const loaded = await loadSubjectPage(client, unprofiledSubjectId);
   expect(loaded.kind).toBe('page');
   if (loaded.kind !== 'page') throw new Error('Unprofiled page is missing');

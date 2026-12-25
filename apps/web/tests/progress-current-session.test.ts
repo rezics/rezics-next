@@ -322,6 +322,12 @@ test('healthy current and explicit-header Progress retain restrictive GETs, boun
     'Bearer current-viewer',
     idempotencyKey,
   ]);
+  const both = { revision: 17, add: ['part:10'], remove: ['part:8'] };
+  const correctionKey = crypto.randomUUID();
+  expect(
+    await recordProgress(client, unsafe, env, { sessionId, idempotencyKey: correctionKey, ...both }),
+  ).toMatchObject({ ok: true });
+  expectedWrites.push([`/v1/progressSessions/${sessionId}:record`, both, 'Bearer current-viewer', correctionKey]);
   for (const action of ['complete', 'abandon'] as const) {
     const finishKey = crypto.randomUUID();
     expect(
@@ -356,6 +362,12 @@ test('healthy current and explicit-header Progress retain restrictive GETs, boun
     ),
   ).toEqual(expectedWrites.map(([path, body, authorization, key]) => [path, body, authorization, JSON.stringify(key)]));
   const beforeInvalid = calls.length;
+  for (const add of [['part:8'], Array.from({ length: 100 }, (_, n) => `part~${n}`)]) {
+    expect(await recordProgress(client, unsafe, env, { sessionId, idempotencyKey, ...both, add })).toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
+  }
   expect(
     await recordProgress(client, unsafe, env, {
       sessionId,

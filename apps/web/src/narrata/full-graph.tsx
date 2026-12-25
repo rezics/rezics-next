@@ -1,4 +1,5 @@
 import { createGraphController, type GraphScreen } from '@rezics/narrata/graph';
+import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
 import type { NarrataLanguage } from './book';
@@ -29,32 +30,39 @@ export default function NarrataFullGraph({
 }) {
   const [view, setView] = useState<View>();
   const [headings, setHeadings] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const [attempt, setAttempt] = useState(0);
   const [issue, setIssue] = useState<'error' | 'limit'>();
   const [choices, setChoices] = useState<{ frame: GraphScreen; byNode: ReadonlyMap<string, NarrataMapChoice[]> }>();
   const active = useRef<Controller | null>(null);
   useEffect(() => {
     let live = true;
+    setIssue(undefined);
     let dispose = () => {};
     void (async () => {
-      const files = v.parse(graphDescription, await api.graph(artifact));
+      const files = v.parse(graphDescription, await api.graph(artifact, language));
       if (!live) return;
       if (files.artifact_id !== artifact) throw new Error('Graph does not match the reader artifact');
-      const links = new Map<string, string>();
+      let links = new Map<string, string>();
       const controller = createGraphController({
         indexId: files.index_object_id,
         labels: files.labels.map((label) => ({ cluster: label.cluster.slice(8), objectId: label.object_id })),
-        fetchObject: (id) => api.graphObject(artifact, id),
+        fetchObject: (id) => api.graphObject(artifact, id, language),
         overviewTitleLimit: 32,
         maxNodes: 1500,
         maxEdges: 5000,
         resolver: {
           async resolve(request) {
+            const frameLinks = links;
             const result = await api.content(artifact, language, request.items);
+            // Stop superseded batches before they can supply addresses to another projection.
+            if (!live || frameLinks !== links) throw new Error('Map navigation changed');
             return result.map((value, index) => {
               if (value.status === 'document') return { status: 'unavailable' };
               const content = request.items[index]?.content;
-              if (value.status === 'ok' && value.href && content && 'key' in content)
-                links.set(JSON.stringify([content.provider, content.key]), value.href);
+              if (content && 'key' in content && content.provider === narrataProvider) {
+                if (value.status === 'ok' && value.href) frameLinks.set(content.key, value.href);
+                else frameLinks.delete(content.key);
+              }
               return value;
             });
           },
@@ -64,8 +72,9 @@ export default function NarrataFullGraph({
       const unsubscribe = controller.subscribe(() => {
         if (!live) return;
         const state = controller.getSnapshot();
-        if (state.phase === 'ready' && state.screen)
-          setView({ controller, screen: state.screen, links: new Map(links), choiceRefs: files.choicesByNode });
+        if (state.phase === 'loading') links = new Map();
+        if (state.phase === 'ready' && state.screen && !state.error && !state.limited)
+          setView({ controller, screen: state.screen, links, choiceRefs: files.choicesByNode });
         setIssue(state.limited ? 'limit' : state.error || state.phase === 'error' ? 'error' : undefined);
       });
       dispose = () => {
@@ -81,7 +90,7 @@ export default function NarrataFullGraph({
       active.current = null;
       dispose();
     };
-  }, [api, artifact, language]);
+  }, [api, artifact, language, attempt]);
 
   const frame = view?.screen;
   const choiceRefs = view?.choiceRefs;
@@ -122,23 +131,33 @@ export default function NarrataFullGraph({
 
   if (!view || view.controller !== active.current)
     return (
-      <p role={issue ? 'alert' : 'status'}>
-        {issue === 'limit' ? copy.graphLimit : issue ? copy.mapUnavailable : copy.loadingMap}
-      </p>
+      <div className="grid justify-items-start gap-2" role={issue ? 'alert' : 'status'}>
+        <p>{issue === 'limit' ? copy.graphLimit : issue ? copy.mapUnavailable : copy.loadingMap}</p>
+        {issue === 'error' && (
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            {copy.messages.retry}
+          </Button>
+        )}
+      </div>
     );
 
   const { screen, controller, links } = view;
   const nodes: NarrataMapNode[] = screen.nodes.map((node, i) => {
     const type = screen.level === 'work' ? 'group' : screen.level === 'cluster' ? 'section' : 'chapter';
     const fallback = screen.level === 'work' ? copy.group : screen.level === 'cluster' ? copy.section : copy.chapter;
+    const key = !node.enter && node.content?.provider === narrataProvider ? node.content.key : undefined;
     return {
       id: node.id,
       x: node.x,
       y: node.y,
       title: node.label === `〔${node.id}〕` ? `${fallback} ${i + 1}` : node.label,
       status: node.ghost ? 'boundary' : type,
-      href:
-        node.content && !node.enter ? links.get(JSON.stringify([node.content.provider, node.content.key])) : undefined,
+      href: key?.startsWith('chapter.') ? (links.get(key) ?? null) : undefined,
       enter: node.enter,
       choices: choices?.frame === screen ? choices.byNode.get(node.id) : undefined,
     };
@@ -153,7 +172,14 @@ export default function NarrataFullGraph({
         coordinates="publication"
         labels={copy.mapLabels}
         scope={`${artifact}/${screen.level}/${screen.cluster}/${screen.partition}`}
-        onBack={screen.level === 'work' ? undefined : () => void controller.back()}
+        onBack={
+          screen.level === 'work'
+            ? undefined
+            : () =>
+                void (screen.level === 'node' && screen.cluster !== null
+                  ? controller.enterCluster(screen.cluster)
+                  : controller.showWork())
+        }
         onDrillDown={({ enter, title }) => {
           if (!enter) return;
           // A GraphScreen has coordinates but no title. Keep the admitted label from its parent.

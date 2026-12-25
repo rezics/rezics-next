@@ -4,14 +4,21 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
+import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
-import { submittedReason } from '../report/submission';
+import { reportTargetKind, submittedReason } from '../report/submission';
 import { reportDecisionReason } from './actions';
+import { RevisionScope } from './revision-scope';
 import { createReportReviewAction, type ReportQueueAction, type ReportReviewResult } from './reports-view-action';
 import type { Report, ReportTargetValue, ResolvedReportTarget } from './reports-read';
 import type { ReportsBulkAction } from './reports-bulk-action';
-import { moderationTargetContent, reportedContent, reviewedModerationRevision } from './target-content';
+import {
+  canReviewReportedPost,
+  moderationTargetContent,
+  reportedContent,
+  reviewedModerationRevision,
+} from './target-content';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
 import {
@@ -23,7 +30,11 @@ import {
   moderationControl,
 } from './presentation';
 
-type Confirmation = { action: 'dismiss' } | { action: 'take-down'; reason: string };
+type Restriction = 'public' | 'hard';
+type Confirmation =
+  | { action: 'dismiss' }
+  | { action: 'take-down'; reason: string }
+  | { action: 'restrict-revision'; mode: Restriction; revisionId: string; reason: string };
 type SettlementFocus = { generation: unknown; confirmation?: Confirmation; cancel: () => void };
 function keyboardSource(event: { detail: number; currentTarget: HTMLButtonElement }) {
   return event.detail === 0 ? event.currentTarget : null;
@@ -54,7 +65,7 @@ export function ReportReviewCard({
   continuation?: ReactNode;
   intentOwner?: ReportsBulkAction;
   bulkBlocked?: boolean;
-  actionAdvice?: Readonly<{ dismiss: boolean; takeDown: boolean }>;
+  actionAdvice?: Readonly<{ dismiss: boolean; takeDown: boolean; restrictRevision?: boolean }>;
   reportedRevisionState?: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable' | null;
   report: Report;
   target: ResolvedReportTarget | undefined;
@@ -76,6 +87,14 @@ export function ReportReviewCard({
     (targetType === 'post' || targetType === 'thread') && expectedRevisionId
       ? { targetKind: targetType, expectedRevisionId }
       : null;
+  const restrictable =
+    actionAdvice?.restrictRevision === true &&
+    actionAdvice.takeDown &&
+    reportedRevisionState === 'available' &&
+    !!takeDownTarget &&
+    canReviewReportedPost(report, revision);
+  const [selection, setSelection] = useState<Restriction | 'whole' | null>(null);
+  const choice = restrictable ? selection : 'whole';
   const [reason, setReason] = useState('');
   const currentOwner = useRef(intentOwner);
   currentOwner.current = intentOwner;
@@ -148,9 +167,11 @@ export function ReportReviewCard({
         ? m.moderation_dismissed()
         : report.outcome === 'withdrawn'
           ? m.reporter_status_withdrawn()
-          : confirmed
-            ? m.moderation_queue_takedown_confirmed()
-            : m.moderation_queue_open();
+          : confirmed?.action === 'restrict-revision'
+            ? m.modversion_restricted()
+            : confirmed
+              ? m.moderation_queue_takedown_confirmed()
+              : m.moderation_queue_open();
 
   // Exact cases require explicit action advice and keep the admitted evidence open.
   const inspection = currentContext !== undefined;
@@ -162,14 +183,23 @@ export function ReportReviewCard({
       confirmed ||
       report.outcome ||
       failure ||
-      ((!takeDownTarget || takenDown) && action === 'take-down') ||
+      ((!takeDownTarget || takenDown || !choice) && action === 'take-down') ||
       ((inspection || actionAdvice !== undefined) && !actionAdvice?.[action === 'dismiss' ? 'dismiss' : 'takeDown'])
     )
       return;
     setMessage('');
     let confirmation: Confirmation;
     try {
-      confirmation = action === 'dismiss' ? { action } : { action, reason: reportDecisionReason(reason) };
+      if (action === 'dismiss') confirmation = { action };
+      else if (choice === 'whole') confirmation = { action, reason: reportDecisionReason(reason) };
+      else if (choice && restrictable && report.revisionId)
+        confirmation = {
+          action: 'restrict-revision',
+          mode: choice,
+          revisionId: report.revisionId,
+          reason: reportDecisionReason(reason),
+        };
+      else return;
     } catch {
       setMessage(m.moderation_queue_reason_invalid());
       return;
@@ -177,15 +207,17 @@ export function ReportReviewCard({
     const intent =
       confirmation.action === 'dismiss'
         ? { action: confirmation.action, reportId: report.id }
-        : takeDownTarget
-          ? {
-              action: confirmation.action,
-              reportId: report.id,
-              ...takeDownTarget,
-              targetId: report.target.id,
-              reason: confirmation.reason,
-            }
-          : null;
+        : confirmation.action === 'restrict-revision'
+          ? { ...confirmation, reportId: report.id, targetId: report.target.id }
+          : takeDownTarget
+            ? {
+                action: confirmation.action,
+                reportId: report.id,
+                ...takeDownTarget,
+                targetId: report.target.id,
+                reason: confirmation.reason,
+              }
+            : null;
     if (!intent) return;
     if (intentOwner && !intentOwner.claimIndividual(report.id)) return;
     const focus = beginSettlement(source);
@@ -211,7 +243,8 @@ export function ReportReviewCard({
     if (focus && settlementFocus.current === focus) focus.confirmation = confirmation;
     setConfirmed(confirmation);
     if (confirmation.action === 'take-down') onTakenDown();
-    if (!onConfirmed?.() && onRefresh) void refreshReceipt(onRefresh);
+    // Restriction receipts outlive the first, possibly still pending, report projection.
+    if (!onConfirmed?.() && onRefresh && confirmation.action !== 'restrict-revision') void refreshReceipt(onRefresh);
   }
 
   const canRetryRead = () => intentOwner?.canRetryRead(report.id) ?? false;
@@ -244,11 +277,7 @@ export function ReportReviewCard({
     setPending(true);
     setMessage('');
     try {
-      finish(
-        await reviewAction.retry(onAction),
-        input.action === 'dismiss' ? { action: 'dismiss' } : { action: 'take-down', reason: input.reason },
-        focus,
-      );
+      finish(await reviewAction.retry(onAction), input, focus);
     } finally {
       setPending(false);
     }
@@ -297,6 +326,7 @@ export function ReportReviewCard({
     : targetType !== 'realm' || actionAdvice?.dismiss;
   const showTakedownReason = contentTarget && (!inspection || (takeDownTarget && actionAdvice?.takeDown));
   const showComparison = contentTarget || (targetType === 'board' && target?.value);
+  const restrictedCurrent = confirmed?.action === 'restrict-revision' && confirmed.revisionId === expectedRevisionId;
   const comparison = showComparison ? (
     <div
       className={`grid min-w-0 border-t ${inspection ? 'gap-3 pt-3 sm:gap-6 sm:pt-5' : 'gap-6 pt-5'} ${hasRevision ? 'lg:grid-cols-2' : ''}`}
@@ -306,7 +336,9 @@ export function ReportReviewCard({
           <ContentItemHeading id={`${id}-revision`} level={3} className="text-sm font-semibold">
             {m.moderation_reported_revision_label()}
           </ContentItemHeading>
-          {reportedRevisionState && reportedRevisionState !== 'available' ? (
+          {confirmed?.action === 'restrict-revision' ? (
+            <p className="text-sm">{m.modversion_restricted()}</p>
+          ) : reportedRevisionState && reportedRevisionState !== 'available' ? (
             <p role="status" className="text-sm text-muted-foreground">
               {reportedRevisionState === 'taken-down'
                 ? m.moderation_target_taken_down()
@@ -327,12 +359,14 @@ export function ReportReviewCard({
         <ContentItemHeading id={`${id}-current`} level={3} className="text-sm font-semibold">
           {m.moderation_current_target_label()}
         </ContentItemHeading>
-        {target?.value || !currentContext ? (
+        {restrictedCurrent ? (
+          <p className="text-sm">{m.modversion_restricted()}</p>
+        ) : target?.value || !currentContext ? (
           <div className="min-w-0 border-s-2 ps-3 text-sm leading-7 wrap-anywhere">
             {moderationTargetContent(target)}
           </div>
         ) : null}
-        {currentContext}
+        {restrictedCurrent ? null : currentContext}
       </section>
     </div>
   ) : null;
@@ -398,7 +432,6 @@ export function ReportReviewCard({
         )
       ) : null}
       {comparison}
-      {coordination}
       {report.outcome || confirmed ? (
         <ModerationActionRegion title={m.decision_current_outcome()}>
           <div
@@ -420,13 +453,34 @@ export function ReportReviewCard({
                 </time>
               </p>
             ) : null}
-            {confirmed?.action === 'take-down' ? (
+            {confirmed?.action === 'restrict-revision' ? (
+              <RevisionScope decision={{ revisionId: confirmed.revisionId, postRestriction: confirmed.mode }} />
+            ) : null}
+            {confirmed && confirmed.action !== 'dismiss' ? (
               <>
                 <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{confirmed.reason}</p>
                 <p className="text-muted-foreground">{m.moderation_queue_projection_pending()}</p>
               </>
             ) : null}
           </div>
+          {confirmed?.action === 'restrict-revision' && onRefresh && !failedRead ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={moderationControl}
+              disabled={readBlocked()}
+              onClick={async () => {
+                setPending(true);
+                try {
+                  await refreshReceipt(onRefresh);
+                } finally {
+                  setPending(false);
+                }
+              }}
+            >
+              {m.moderation_queue_refresh()}
+            </Button>
+          ) : null}
           {confirmed && failedRead && intentOwner?.generation() === failedRead.generation ? (
             <div className="space-y-2 text-sm" aria-busy={pending}>
               {pending ? (
@@ -462,7 +516,7 @@ export function ReportReviewCard({
             }}
           >
             <ModerationActionTarget
-              kind={targetKind}
+              kind={reportTargetKind(targetType)}
               id={report.target.id}
               reference={{ label: m.moderation_queue_details_report_id(), value: report.id }}
             />
@@ -473,11 +527,38 @@ export function ReportReviewCard({
                 onClick={(event) => void act('dismiss', keyboardSource(event))}
               />
             ) : null}
-            {takeDownTarget && showTakedownReason ? (
+            {restrictable && showTakedownReason ? (
+              <RadioGroup
+                aria-label={m.moderation_action_target()}
+                value={choice ?? ''}
+                disabled={blocked}
+                className="gap-1"
+                onValueChange={(value) => {
+                  if (!blocked && (value === 'whole' || value === 'public' || value === 'hard')) {
+                    setSelection(value);
+                    reviewAction.changed();
+                  }
+                }}
+              >
+                {(['public', 'hard', 'whole'] as const).map((mode) => (
+                  <Field key={mode} orientation="horizontal" className="min-h-11">
+                    <RadioGroupItem id={id + mode} value={mode} />
+                    <FieldLabel className="min-h-11 cursor-pointer" htmlFor={id + mode}>
+                      {mode === 'whole'
+                        ? m.modversion_whole()
+                        : mode === 'public'
+                          ? m.modversion_public()
+                          : m.modversion_hard()}
+                    </FieldLabel>
+                  </Field>
+                ))}
+              </RadioGroup>
+            ) : null}
+            {takeDownTarget && showTakedownReason && choice ? (
               <p className="text-sm text-muted-foreground">
-                {m.rw_casework_current_revision()}{' '}
+                {choice === 'whole' ? m.rw_casework_current_revision() : m.moderation_reported_revision_label()}{' '}
                 <code dir="ltr" className="select-text break-all">
-                  {takeDownTarget.expectedRevisionId}
+                  {choice === 'whole' ? takeDownTarget.expectedRevisionId : report.revisionId}
                 </code>
               </p>
             ) : null}
@@ -500,7 +581,9 @@ export function ReportReviewCard({
                     reviewAction.changed();
                   }}
                 />
-                <FieldDescription id={`${id}-hint`}>{m.moderation_queue_reason_hint()}</FieldDescription>
+                <FieldDescription id={`${id}-hint`}>
+                  {restrictable ? m.modversion_reason() : m.moderation_queue_reason_hint()}
+                </FieldDescription>
               </Field>
             ) : null}
             {takenDown ? (
@@ -511,12 +594,18 @@ export function ReportReviewCard({
                 type="submit"
                 variant="destructive"
                 className={moderationControl}
-                disabled={!takeDownTarget || blocked || takenDown || actionAdvice?.takeDown === false}
+                disabled={!takeDownTarget || !choice || blocked || takenDown || actionAdvice?.takeDown === false}
                 onClick={(event) => {
                   submitSource.current = keyboardSource(event);
                 }}
               >
-                {m.moderation_take_down()}
+                {choice === 'whole'
+                  ? restrictable
+                    ? m.modversion_whole()
+                    : m.moderation_take_down()
+                  : choice
+                    ? m.modversion_apply()
+                    : m.modversion_choose()}
               </Button>
             ) : null}
             {pending ? (
@@ -528,7 +617,11 @@ export function ReportReviewCard({
               <div role="alert" className="space-y-3 border-l-2 border-border pl-3 text-sm">
                 {failure === 'uncertain' && reviewAction.input ? (
                   <p className="font-medium">
-                    {reviewAction.input.action === 'dismiss' ? m.moderation_dismiss() : m.moderation_take_down()}
+                    {reviewAction.input.action === 'dismiss'
+                      ? m.moderation_dismiss()
+                      : reviewAction.input.action === 'restrict-revision'
+                        ? m.modversion_apply()
+                        : m.moderation_take_down()}
                   </p>
                 ) : null}
                 <p>{failureMessage}</p>
@@ -574,6 +667,7 @@ export function ReportReviewCard({
           </form>
         </ReviewPanel>
       ) : null}
+      {coordination}
       <ModerationReference
         label={m.moderation_queue_details_reference()}
         fields={[

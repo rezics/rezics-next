@@ -53,8 +53,23 @@ export function reviewedModerationRevision(target: ModerationTarget): string | n
   )
     return null;
   const post = target.kind === 'thread' ? availablePost(object(current.firstPost)) : availablePost(current);
-  if (!post || (target.kind === 'thread' && post.threadId !== current.id) || !isReporterStatusId(post.revisionId))
-    return null;
+  if (!post || (target.kind === 'thread' && post.threadId !== current.id)) return null;
+  return readableRevision(post);
+}
+
+export function canReviewReportedPost(report: Report, revision: ReportTargetValue | null | undefined) {
+  const post = availablePost(object(revision));
+  return (
+    report.target.kind === 'post' &&
+    !!report.revisionId &&
+    !!post &&
+    post.id === report.target.id &&
+    readableRevision(post) === report.revisionId
+  );
+}
+
+function readableRevision(post: Record<string, unknown>): string | null {
+  if (!isReporterStatusId(post.revisionId)) return null;
   try {
     if (typeof post.body !== 'string') parseDocument(post.body);
     return post.revisionId;

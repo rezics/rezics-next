@@ -125,6 +125,23 @@ test('missing native advice, missing source and a replaced exact identity admit 
   expect(exactReads).toBe(1);
 });
 
+test('a newer appeal result can replace a pending summary but a stale or different version cannot override a reversal', async () => {
+  const restriction = { revisionId: 'original-version', postRestriction: 'public' };
+  const pending = { id: 'appeal-one', outcome: null, statement: null, resolvedAt: null };
+  const reversed = { ...pending, outcome: 'reversed', statement: 'Reviewed again', resolvedAt: entry.decidedAt };
+  const read = (row: unknown, selected: unknown) => readWorkbenchHistory({
+    page: async () => ({ status: 200, source: 'history', data: { ...page, entries: [row] } }),
+    exact: async () => ({ status: 200, source: 'exact', data: selected }),
+  }, search);
+  const summary = { ...entry, ...restriction, appeal: reversed };
+  const latest = { ...receipt, ...restriction, appeal: reversed };
+  expect((await read({ ...summary, appeal: pending }, latest)).selected?.state).toBe('ready');
+  for (const replacement of [{ appeal: pending }, { revisionId: 'newer-version' }, { postRestriction: 'hard' }]) {
+    const result = await read(summary, { ...latest, ...replacement });
+    expect(result.selected?.state).toBe('unavailable');
+  }
+});
+
 test('moderator history separates retained empty reasons, retired reasons and unavailable target advice', () => {
   const entries = [
     { ...entry, statement: '' },

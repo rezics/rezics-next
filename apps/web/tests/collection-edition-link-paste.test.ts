@@ -91,7 +91,11 @@ test('Website reads the native revision header and can replay the same guarded a
   const input = { ...command, revision: 7 };
   expect(await addCollectionMemberRecord(client, write(), {}, input)).toEqual({ ok: false, reason: 'unavailable' });
   expect(await addCollectionMemberRecord(client, write(), {}, input)).toEqual({ ok: true, id: memberId, revision: 9 });
-  expect(await addCollectionMemberRecord(client, write(), {}, command)).toEqual({ ok: true, id: memberId });
+  expect(await addCollectionMemberRecord(client, write(), {}, command)).toEqual({ ok: false, reason: 'invalid' });
+  expect(await addCollectionMemberRecord(client, write(), {}, { ...command, expectedVisibility: 'private' })).toEqual({
+    ok: true,
+    id: memberId,
+  });
   for (const request of requests.slice(0, 2)) {
     expect(request.url).toBe(`https://kernel.example.test/v1/collections/${collectionId}/members`);
     expect(request.method).toBe('POST');
@@ -101,6 +105,7 @@ test('Website reads the native revision header and can replay the same guarded a
     expect(await request.json()).toEqual({ subjectId: edition });
   }
   expect(requests[2]!.headers.get('if-match')).toBeNull();
+  expect(await requests[2]!.json()).toEqual({ subjectId: edition, expectedVisibility: 'private' });
 });
 
 test('a conditional response without an exact revision or with unknown effects stays uncertain', async () => {

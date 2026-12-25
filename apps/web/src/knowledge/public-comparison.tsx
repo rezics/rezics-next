@@ -1,3 +1,4 @@
+import { knowledgeVisitHref } from './discovery-visit';
 import { documentTextOutsideSpoilers, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -83,6 +84,7 @@ export function PrivateSourceComparison({
 
 export function PublicComparison({
   selected,
+  subjectReturn,
   locale,
   blockId,
   inspectedDigest,
@@ -90,6 +92,7 @@ export function PublicComparison({
   onSourceLost,
 }: {
   selected: KnowledgePublicDocument | KnowledgePublicProvenance;
+  subjectReturn?: string | undefined;
   locale: string;
   blockId: string | undefined;
   inspectedDigest?: string;
@@ -235,7 +238,7 @@ export function PublicComparison({
                 <div className="min-w-0 space-y-2" key={i}>
                   <h3 className="font-medium">{i === 0 ? m.knowledge_exact_kind() : m.knowledge_live_kind()}</h3>
                   <a
-                    href={href}
+                    href={knowledgeVisitHref(href, subjectReturn)}
                     className={knowledgeLink}
                     {...(fromEditor ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                   >

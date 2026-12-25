@@ -13,6 +13,7 @@ import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, communityCurrentEntry, communityThreadPage, type communityThread } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, reviewQuestions } from './ratings';
+import { storyAccountId } from './identities';
 
 type Example = {
   title: string;
@@ -445,8 +446,10 @@ export function workThreadReadingPage(
   return page;
 }
 
-export function withBookReviewAuthor(thread: Thread, index: number): Thread {
-  const person = people[index % people.length]!;
+export function withBookReviewAuthor(thread: Thread, index: number, own = false): Thread {
+  // Repeating display names in long lists must not give the signed-in writer multiple live reviews.
+  const slot = index % people.length;
+  const person = thread.kind === 'review' && !own && slot === 0 ? people[1]! : people[slot]!;
   const identity = { handle: person.handle, displayName: person.displayName, avatar: null };
   const current = { state: 'current' as const, identity };
   return {
@@ -456,6 +459,31 @@ export function withBookReviewAuthor(thread: Thread, index: number): Thread {
     ...(thread.card?.state === 'current'
       ? { card: { ...thread.card, authors: { thread: current, openingPost: current } } }
       : {}),
+  };
+}
+
+export function ownReviewRoute(read: (work: string) => readonly Thread[] | undefined): FakeRoute {
+  return {
+    method: 'GET',
+    path: /^\/v1\/accounts\/([^/]+)\/threads$/,
+    story: ({ request, match }) => {
+      const query = new URL(request.url).searchParams;
+      const work = query.get('reviewSubjectId');
+      if (!work || query.get('kind') !== 'review') return;
+      const rows = read(work);
+      if (!rows) return;
+      const author = storyAccountId();
+      if (match?.[1] !== author || !request.headers.has('authorization')) return { status: 404 };
+      const place = query.get('reviewPlaceId');
+      const threads = rows.filter(
+        (row) =>
+          row.kind === 'review' &&
+          row.authorId === author &&
+          row.subjectIds[0] === work &&
+          (!place || row.placeId === place),
+      );
+      return { status: 200, threads, next: null };
+    },
   };
 }
 

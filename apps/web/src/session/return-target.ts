@@ -20,9 +20,21 @@ export const settingsReturnSections: readonly string[] = [
 export const websiteRecoverySignInPath = '/auth/sign-in?resume_recovery=1';
 
 // A sign-in or account switch can land in another Library. Keep the private lookup in this visit.
-function sessionDestination(target: string) {
+export function sessionDestination(target: string) {
   const url = new URL(target, 'https://rezics.invalid');
   return /(?:^|\/)library\/?$/.test(url.pathname) && url.searchParams.has('titlePrefix') ? url.pathname : target;
+}
+
+/** The header can reopen a particular reply. Other fragments can include private handoff data. */
+export function websiteEntryReturn(href: string): string {
+  const start = href.indexOf('#');
+  if (start < 0) return href;
+  const address = href.slice(0, start);
+  const fragment = href.slice(start);
+  const path = address.split('?', 1)[0]!;
+  if (fragment === '#reply' && /^\/[^/]+\/threads\/[^/]+(?:\/[^/]+)?\/?$/.test(path)) return href;
+  if (/^\/[^/]+\/settings\/?$/.test(path) && settingsReturnSections.includes(fragment)) return href;
+  return address;
 }
 
 export function websiteSignInHref(destination: string): string {

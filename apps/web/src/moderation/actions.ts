@@ -72,6 +72,7 @@ export async function submitModerationAppealResolution(
 
 export type ReportActionInput = { reportId: string; idempotencyKey: string } & (
   | { action: 'dismiss' }
+  | { action: 'restrict-revision'; targetId: string; revisionId: string; mode: 'public' | 'hard'; reason: string }
   | ({ action: 'take-down' } & TakeDownInput)
 );
 
@@ -85,8 +86,17 @@ export async function sendModerationReportAction(
     const result = await client.reports({ id: data.reportId }).$dismiss.post({}, { headers });
     return reportActionResult(result.status, result.error?.value, result.response);
   }
-  const command =
-    data.targetKind === 'thread' ? client.threads : client.posts;
+  if (data.action === 'restrict-revision') {
+    const result = await client
+      .posts({ id: data.targetId })
+      .$restrictRevision.post(
+        { revisionId: data.revisionId, mode: data.mode, reason: reportDecisionReason(data.reason) },
+        { headers },
+      );
+    if (!result.error && !result.data?.securityRevision) return { ok: false, state: 'uncertain' };
+    return reportActionResult(result.status, result.error?.value, result.response);
+  }
+  const command = data.targetKind === 'thread' ? client.threads : client.posts;
   const result = await command({ id: data.targetId }).$takeDown.post(takeDownBody(data), { headers });
   return reportActionResult(result.status, result.error?.value, result.response);
 }
@@ -124,6 +134,25 @@ export const actionOnReport = createServerFn({ method: 'POST' })
     if (!input || typeof input !== 'object') throw new Error('Invalid moderation action');
     const value = input as Record<string, unknown>;
     if (typeof value.reportId !== 'string' || value.reportId.length > 128) throw new Error('Invalid moderation action');
+    if (value.action === 'restrict-revision') {
+      if (
+        !isReporterStatusId(value.reportId) ||
+        !isReporterStatusId(value.targetId) ||
+        !isReporterStatusId(value.revisionId) ||
+        (value.mode !== 'public' && value.mode !== 'hard') ||
+        typeof value.reason !== 'string'
+      )
+        throw new Error('Invalid revision restriction');
+      return {
+        action: value.action,
+        reportId: value.reportId,
+        targetId: value.targetId,
+        revisionId: value.revisionId,
+        mode: value.mode,
+        reason: reportDecisionReason(value.reason),
+        idempotencyKey: validateModerationKey(value.idempotencyKey),
+      };
+    }
     if (value.action !== 'dismiss' && value.action !== 'take-down') throw new Error('Invalid moderation action');
     if (
       value.action === 'take-down' &&

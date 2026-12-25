@@ -12,6 +12,7 @@ export type ProgressInterfaceScenario =
   | 'unknown'
   | 'failure'
   | 'conflict'
+  | 'anotherDevice'
   | 'readInterrupted';
 export const progressInterfaceSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000001901';
 export const progressInterfaceSessionId = '0192f3a0-6c1e-7b2a-9d4e-000000001902';
@@ -30,7 +31,10 @@ type NativeMeasure = NonNullable<NativeProgressSession['measures']>[number] & {
   presentation: NativeProgressPresentation;
 };
 type Session = Omit<NativeProgressSession, 'measures'> & { measures: NativeMeasure[] };
-type ChangeIntent = { amount: string; measureId?: string } | { clear: true; measureId?: string };
+type ChangeIntent =
+  | { action: 'complete' | 'abandon' }
+  | { amount: string; measureId?: string }
+  | { clear: true; measureId?: string };
 type Change = { id: string; revision: number; createdAt: string; intent: ChangeIntent };
 const chapter = presentation('chapter', '24');
 const volume = presentation('volume', '6');
@@ -173,6 +177,34 @@ function savedResponse(session: Session, request: Request): KernelRecording {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/progressSessionDiscovery',
+    story: ({ request }) => {
+      if (!state) return;
+      const query = new URL(request.url).searchParams;
+      const sessions = [state.session, earlierSession(state.session)].filter(
+        (session) =>
+          (!query.has('state') || session.state === query.get('state')) &&
+          (!query.has('subjectId') || session.subjectId === query.get('subjectId')) &&
+          (!query.has('mode') || session.mode === query.get('mode')) &&
+          !query.has('profileId'),
+      );
+      return {
+        status: 200,
+        viewerState: 'signed_in',
+        next: null,
+        progressSessions: sessions.map((session) => {
+          const read = { allowed: true, reason: null };
+          const write = session.state === 'active' ? read : { allowed: false, reason: 'session_not_active' };
+          return {
+            ...localized(session, request),
+            allowedActions: { open: read, edit: write, complete: write, abandon: write },
+          };
+        }),
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/progressSessions',
     story: ({ request }) => {
       if (!state || new URL(request.url).searchParams.get('subjectId') !== progressInterfaceSubjectId) return;
@@ -194,7 +226,12 @@ export const routes: FakeRoute[] = [
       if (match?.[1] === earlierSessionId) return savedResponse(earlierSession(state.session), request);
       if (match?.[1] !== progressInterfaceSessionId) return;
       state.reads += 1;
-      if (state.scenario === 'readInterrupted' && state.reads === 2) return { status: 503, code: 'unavailable' };
+      if (
+        (state.scenario === 'readInterrupted' ||
+          (state.scenario === 'anotherDevice' && state.session.revision === 4)) &&
+        state.reads === 2
+      )
+        return { status: 503, code: 'unavailable' };
       // The next explicit current read represents a save from another device. No timer or producer call runs.
       if (state.scenario === 'refresh' && state.reads === 2 && state.session.revision === 3) {
         state.session = {
@@ -242,17 +279,35 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'POST',
-    path: `/v1/progressSessions/${progressInterfaceSessionId}:record`,
-    story: async ({ request }) => {
+    path: new RegExp(`^/v1/progressSessions/${progressInterfaceSessionId}:(record|complete|abandon)$`),
+    story: async ({ match, request }) => {
       const current = state;
-      if (!current) return;
-      const body = await request.text();
+      const action = match?.[1];
+      if (!current || !action) return;
+      const payload = await request.text();
+      const body = action + ':' + payload;
       const replayKey = request.headers.get('idempotency-key')!;
       const replay = current.replays.get(replayKey);
       if (replay) {
         return replay.body === body ? structuredClone(replay.response) : { status: 409, code: 'idempotency_conflict' };
       }
-      const data = JSON.parse(body) as { revision: number; measureId?: string; amount?: string; clear?: true };
+      const data = JSON.parse(payload) as { revision: number; measureId?: string; amount?: string; clear?: true };
+      if (current.scenario === 'anotherDevice' && current.session.revision === 3) {
+        current.session = {
+          ...current.session,
+          revision: 4,
+          amount: '11',
+          measures: current.session.measures.map((measure) =>
+            measure.unit === 'chapter' ? { ...measure, amount: '11' } : measure,
+          ),
+        };
+        current.changes.unshift({
+          id: current.session.id + ':4',
+          revision: 4,
+          createdAt: '2026-11-14T09:29:00.000Z',
+          intent: { measureId: 'chapter', amount: '11' },
+        });
+      }
       // Another device changes volumes after the first chapter command, before the second write.
       if (current.scenario === 'conflict' && current.session.revision === 4 && data.measureId === 'volume') {
         current.session = {
@@ -270,20 +325,33 @@ export const routes: FakeRoute[] = [
         });
       }
       if (data.revision !== current.session.revision) return { status: 409, code: 'conflict' };
-      const unit = data.measureId ?? current.session.unit;
-      const amount = data.clear ? null : data.amount!;
-      current.session = {
-        ...current.session,
-        revision: current.session.revision + 1,
-        amount: unit === current.session.unit ? amount : current.session.amount,
-        measures: current.session.measures.map((measure) => (measure.unit === unit ? { ...measure, amount } : measure)),
-      };
-      current.changes.unshift({
-        id: `${current.session.id}:${current.session.revision}`,
-        revision: current.session.revision,
-        createdAt: '2026-11-14T09:30:00.000Z',
-        intent: data.clear ? { measureId: unit, clear: true } : { measureId: unit, amount: amount! },
-      });
+      const revision = current.session.revision + 1;
+      const createdAt = '2026-11-14T09:30:00.000Z';
+      let intent: ChangeIntent;
+      if (action === 'complete' || action === 'abandon') {
+        current.session = {
+          ...current.session,
+          revision,
+          state: action === 'complete' ? 'completed' : 'abandoned',
+          completedAt: action === 'complete' ? createdAt : null,
+        };
+        intent = { action };
+      } else {
+        const unit = data.measureId ?? current.session.unit;
+        const amount = data.clear ? null : data.amount!;
+        const clearAll = data.clear && data.measureId === undefined;
+        current.session = {
+          ...current.session,
+          revision,
+          amount: unit === current.session.unit ? amount : current.session.amount,
+          measures: current.session.measures.map((measure) =>
+            clearAll || measure.unit === unit ? { ...measure, amount } : measure,
+          ),
+        };
+        const target = data.measureId === undefined ? {} : { measureId: data.measureId };
+        intent = data.clear ? { ...target, clear: true } : { ...target, amount: amount! };
+      }
+      current.changes.unshift({ id: `${current.session.id}:${revision}`, revision, createdAt, intent });
       const response = savedResponse(current.session, request);
       current.replays.set(replayKey, { body, response });
       if (current.scenario === 'failure' && !current.responseLost) {
