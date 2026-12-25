@@ -46,6 +46,12 @@ const SavedPreview = lazy(() => import('./preview'));
 const actionButtonClass = 'ui-control text-start';
 const noHydrationSubscription = () => () => {};
 
+function audience(visibility: Visibility) {
+  if (visibility === 'private') return m.zone_editor_visibility_private();
+  if (visibility === 'unlisted') return m.zone_editor_visibility_unlisted();
+  return m.zone_editor_visibility_public();
+}
+
 function pageChangeSummary({ saved, draft }: { saved: ZoneConfiguration; draft: ZoneConfiguration }) {
   const previous = new Map(saved.pages.map(({ route, document }) => [route, document]));
   const current = new Set(draft.pages.map(({ route }) => route));
@@ -1070,10 +1076,15 @@ export function ZoneConfigurationEditor({
                       </SharedSelect.SelectContent>
                     </SharedSelect.Select>
                   </Field>
+                  {loaded.permissions.publish && (
+                    <p id="zone-audience" role="status" className="text-sm text-muted-foreground">
+                      {audience(visibility)}
+                    </p>
+                  )}
                   <Button
                     className={actionButtonClass}
                     variant="outline"
-                    aria-describedby={loaded.permissions.publish ? 'zone-live-note' : undefined}
+                    aria-describedby={loaded.permissions.publish ? 'zone-live-note zone-audience' : undefined}
                     disabled={
                       disabled ||
                       !writeEnabled ||
@@ -1149,10 +1160,16 @@ export function ZoneConfigurationEditor({
                   </h3>
                   <p className="text-sm text-muted-foreground wrap-anywhere select-text">{href}</p>
                   <p id="zone-reader-note" className="mt-1 text-sm text-muted-foreground">
-                    {m.guide_new_tab()}
+                    {audience(saved.zone.visibility)} {m.guide_new_tab()}
                   </p>
                 </div>
-                <Button className={actionButtonClass} variant="outline" disabled={!enabled} onClick={() => void copy()}>
+                <Button
+                  className={actionButtonClass}
+                  variant="outline"
+                  aria-describedby="zone-reader-note"
+                  disabled={!enabled}
+                  onClick={() => void copy()}
+                >
                   {m.zone_editor_copy()}
                 </Button>
                 {copied && (

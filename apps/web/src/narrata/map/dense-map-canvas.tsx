@@ -315,6 +315,22 @@ function drawGroups(
   context.globalAlpha = 1;
 }
 
+// Repeated section prefixes often fill a whole line. Keep room for the passage name.
+function cardLines(context: CanvasRenderingContext2D, title: string, width: number, rows: number) {
+  const lines: string[] = [];
+  let rest = title;
+  while (lines.length < rows - 1 && context.measureText(rest).width > width) {
+    const prefix = shortened(context, rest, width).slice(0, -1);
+    if (!prefix) break;
+    const space = prefix.lastIndexOf(' ');
+    const cut = space > prefix.length / 2 ? space : prefix.length;
+    lines.push(rest.slice(0, cut));
+    rest = rest.slice(cut).trimStart();
+  }
+  lines.push(shortened(context, rest, width));
+  return lines;
+}
+
 function drawNodes(
   context: CanvasRenderingContext2D,
   scene: Scene,
@@ -364,7 +380,11 @@ function drawNodes(
     context.arc(sx - halfWidth + 11, sy, 2.8, 0, 2 * Math.PI);
     context.fill();
     context.fillStyle = colors.ink;
-    context.fillText(shortened(context, node.title, halfWidth * 2 - 25), sx - halfWidth + 18, sy + fontSize * 0.35);
+    const lineHeight = fontSize * 1.25;
+    const rows = Math.min(3, Math.floor((halfHeight * 2 - 10) / lineHeight));
+    const lines = cardLines(context, node.title, halfWidth * 2 - 25, rows);
+    const first = sy + fontSize * 0.35 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach((line, i) => context.fillText(line, sx - halfWidth + 18, first + i * lineHeight));
   }
   if (!showCards) {
     for (const key of ['plain', 'visited', 'ending'] as const) {
@@ -472,7 +492,7 @@ function startCanvas(
   function center(id: string) {
     const node = scene.byId.get(id);
     if (!node) return;
-    camera.scale = Math.max(camera.scale, 0.72);
+    camera.scale = Math.max(camera.scale, 1);
     camera.x = camera.width / 2 - node.x * camera.scale;
     camera.y = camera.height / 2 - node.y * camera.scale;
     invalidate();
@@ -570,6 +590,18 @@ function startCanvas(
   canvas.addEventListener('pointerleave', leave);
   resize();
   return {
+    update(next: Scene) {
+      if (scene === next) return;
+      const sameLayout =
+        scene.byId.size === next.byId.size &&
+        Array.from(next.byId).every(([id, point]) => {
+          const previous = scene.byId.get(id);
+          return previous?.x === point.x && previous.y === point.y;
+        });
+      scene = next;
+      if (sameLayout) invalidate();
+      else fitView();
+    },
     fitView,
     center,
     zoomIn: () => zoomCentered(1.25),
@@ -597,19 +629,23 @@ export function DenseMapCanvas(props: DenseMapCanvasProps) {
   const { nodes, connections, positions, groups = noGroups, active, label, controllerRef } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const runtime = useRef<ReturnType<typeof startCanvas>>(null);
-  const latest = useRef(props);
-  latest.current = props;
+
   const scene = useMemo(() => sceneFor(nodes, connections, positions, groups), [nodes, connections, positions, groups]);
+  const latest = useRef({ props, scene });
+  useLayoutEffect(() => {
+    latest.current = { props, scene };
+    runtime.current?.update(scene);
+  }, [props, scene]);
   useLayoutEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const running = startCanvas(element, scene, () => latest.current);
+    const running = startCanvas(element, latest.current.scene, () => latest.current.props);
     runtime.current = running;
     return () => {
       running?.close();
       runtime.current = null;
     };
-  }, [scene]);
+  }, []);
   useLayoutEffect(() => runtime.current?.invalidate(), [active]);
   useImperativeHandle(
     controllerRef,
