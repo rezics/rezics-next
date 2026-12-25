@@ -53,7 +53,7 @@ function EditorOverview() {
           Open a shared editor example for writing, reading or adjusting editor preferences.
         </p>
       </header>
-      <nav aria-label="Editor examples" className="grid gap-6 sm:grid-cols-3">
+      <nav data-catalogue-links="" aria-label="Editor examples" className="grid gap-6 sm:grid-cols-3">
         {examples.map(({ heading, items }) => (
           <section key={heading} className="flex min-w-0 flex-col gap-3">
             <h2 className="text-lg font-semibold">{heading}</h2>

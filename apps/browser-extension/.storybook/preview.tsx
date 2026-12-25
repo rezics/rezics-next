@@ -1,3 +1,4 @@
+import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import { LocaleProvider } from '@rezics/ui/locale';
 import type { Preview } from '@storybook/react-vite';
 import { useLayoutEffect, type ReactNode } from 'react';
@@ -27,6 +28,7 @@ function Canvas({ dark, locale, children }: { dark: boolean; locale: string; chi
 }
 
 const preview: Preview = {
+  beforeAll: catalogueLinks,
   ...toolbar,
   parameters: {
     layout: 'fullscreen',

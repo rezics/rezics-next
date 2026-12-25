@@ -1,5 +1,4 @@
 import './overview.css';
-import { keepToolbar } from './overview-links';
 import { Meta } from '@storybook/addon-docs/blocks';
 import { BuildMetadata } from './build-metadata';
 
@@ -9,7 +8,7 @@ import { BuildMetadata } from './build-metadata';
 
 Choose a task. Change the language in the toolbar. Use Back to return here.
 
-<nav onClick={keepToolbar} className="catalogue-directory" aria-label="Catalogue examples">
+<nav className="catalogue-directory" aria-label="Catalogue examples">
   <div className="catalogue-labels" aria-hidden="true">
     <span>Catalogue</span>
     <span>Start here</span>
@@ -58,7 +57,7 @@ Reset **Tag filters** if an example is missing.
 
 ## Explore by task
 
-<nav onClick={keepToolbar} className="catalogue-groups" aria-label="Explore by task">
+<nav className="catalogue-groups" aria-label="Explore by task">
   <div>
     <h3>Find a book</h3>
     <a href="/?path=/story/pages-discovery-home--signed-in" target="_parent">Web home</a>
@@ -137,7 +136,7 @@ Reset **Tag filters** if an example is missing.
 
 ## Shared components
 
-<nav onClick={keepToolbar} className="catalogue-groups" aria-label="Shared components">
+<nav className="catalogue-groups" aria-label="Shared components">
   <div>
     <h3>Build a page</h3>
     <a href="/?path=/story/ui_actions-button--default" target="_parent">Button</a>
@@ -191,7 +190,7 @@ The [coverage map](https://github.com/rezics/rezics-next/blob/dev/docs/developme
    **Locale** and **Theme** in the same toolbar.
 2. For a page, start from the named fixture and use the page's controls to walk the flow. For a UI component,
    open the **Docs** entry for usage examples. Stories with an authored snippet, such as the
-   <a onClick={keepToolbar} href="/?path=/story/pages-subjects-subject--signed-in" target="_parent">signed-in subject page</a>,
+   <a href="/?path=/story/pages-subjects-subject--signed-in" target="_parent">signed-in subject page</a>,
    expose a **Code** panel. **Measure** and **Outline** inspect layout in the canvas.
 3. Copy the manager URL after setting the globals. Include the state you want reviewed and the build commit
    below when sharing a published story. The URL preserves the story, toolbar globals and serializable Controls
