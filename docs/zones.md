@@ -292,7 +292,11 @@ each page shows. These labels describe the starting outline. Opening saved pages
 and an independent reader check. Changing starters keeps authored names and translations. Duplicating an
 owned layout keeps its source revision and starts with empty names, without a starter choice.
 
-Creation copies the selected `packages/definitions/presentation/*/zone.json` into an ordinary create
+Simple page starts with an empty Home, no mounts and no saved scopes. Owners can write a plain title
+and text directly on an empty or simple page. These fields edit ordinary Heading and Text blocks. Other
+layouts and multilingual blocks use the composition editor.
+
+For catalogue starters, creation copies the selected `packages/definitions/presentation/*/zone.json` into an ordinary create
 command, retaining its pages and saved scopes, empty mounts and private visibility. The owner authors a primary
 name in a selected supported language; translations are optional and are never filled from starter labels. No label translation, source data or grants are synthesized. Later releases never instantiate
 or rewrite the saved site. A confirmed create navigates to its returned ID's configuration destination;

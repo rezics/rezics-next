@@ -448,7 +448,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   )}
                 </div>
                 <FieldDescription id={`${starterId}-zone-starter-help`} className="text-sm leading-relaxed">
-                  {m.zones_create_starter_help({}, options)}
+                  {selectedStarter?.id === 'simple' ? m.zones_create_simple_help({}, options) : m.zones_create_starter_help({}, options)}
                 </FieldDescription>
               </section>
             ) : null}

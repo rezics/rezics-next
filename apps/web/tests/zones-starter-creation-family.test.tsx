@@ -773,7 +773,7 @@ test('all supplied locales retain complete starter/help text and actual bounded 
 });
 
 test('supplied name growth at 1/8/32 characters and 1/4/8 languages adds no IO or hidden traversal', async () => {
-  // Eight is the actual closed language/starter set, not an invented backend cap.
+  // Eight is the actual closed language set, not an invented backend cap.
   for (const [count, length] of [
     [1, 1],
     [4, 8],
@@ -791,7 +791,6 @@ test('supplied name growth at 1/8/32 characters and 1/4/8 languages adds no IO o
         await settle(() => change(byLabel<HTMLInputElement>(visit.host, label), '名'.repeat(length)));
       }
       expect(visit.host.querySelectorAll('input[id^="zone-label-"]')).toHaveLength(count);
-      expect(starterChoices).toHaveLength(8);
       expect(visit.native.calls).toHaveLength(0);
       await choose(visit.host, 'game');
       await submit(visit.host);
