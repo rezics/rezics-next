@@ -281,6 +281,23 @@ export const ReaderUnavailable: Story = {
   },
 };
 export const Correction: Story = { args: { correction: true } };
+export const CheckARecipe: Story = {
+  args: { correction: true, signedOut: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole('heading', { name: fieldName('schema:recipeIngredient') });
+    const row = within(heading.closest('section')!);
+    const link = row.getByRole('link', { name: m.recipe_correct() });
+    const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    const target = new URL(signIn.searchParams.get('return_to')!, signIn);
+    expect(target.searchParams.get('property')).toBe('schema:recipeIngredient');
+    expect(target.searchParams.get('holder')).toBe(recipeId);
+    expect(target.searchParams.get('statement')).toBe(
+      link.closest('[data-recipe-current-statement]')!.getAttribute('data-recipe-current-statement'),
+    );
+    expect(canvas.queryByRole('textbox')).toBeNull();
+  },
+};
 export const ExactCurrentValue: Story = {
   args: { correction: true },
   play: async ({ canvasElement }) => {
@@ -289,16 +306,16 @@ export const ExactCurrentValue: Story = {
     const current = within(heading.closest('section')!);
     await expect(current.getByText('200 g lentils')).toBeVisible();
     const references = current.getByText(m.correction_references(), { selector: 'summary' });
-    references.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(references);
     await expect(references.closest('details')).toHaveAttribute('open', '');
-    await expect(current.getByText('https://cook.example/my-lentil-soup')).toBeVisible();
+    await waitFor(() => expect(current.getByText('https://cook.example/my-lentil-soup')).toBeVisible());
     await userEvent.click(current.getByRole('button', { name: m.recipe_correct() }));
     const replacement = canvas.getAllByRole('heading', { name: fieldName('schema:recipeIngredient') }).at(-1)!;
     const field = within(replacement.closest('section')!);
     await expect(field.getByRole('textbox', { name: m.correction_value() })).toHaveValue('200 g lentils');
     await expect(current.getByRole('button', { name: m.recipe_correct() })).toBeDisabled();
     for (const title of [m.recipe_review_current(), m.recipe_review_statement()]) {
+      await userEvent.click(canvas.getByText(m.thread_inspect_sections(), { selector: 'summary' }));
       canvas.getByRole('button', { name: title }).focus();
       await userEvent.keyboard('{Enter}');
       await expect(canvas.getByRole('heading', { level: 2, name: title })).toHaveFocus();

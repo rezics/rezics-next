@@ -1,3 +1,4 @@
+import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { PageContent } from '../../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportFileField } from '../../features/import-review/file-field';
@@ -27,7 +28,7 @@ import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/
 import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS } from './limits';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsRow } from './native';
 import { useGoodreadsPort } from './port';
-import { GoodreadsReviewRow, type GoodreadsChoice, type GoodreadsDisposition } from './row';
+import { GoodreadsReviewRow, ReviewedEdition, type GoodreadsChoice, type GoodreadsDisposition } from './row';
 
 type Reviewed = {
   ordinal: number;
@@ -356,7 +357,14 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       setDispositions((current) => {
         const next = new Map(current);
         for (const item of result.value.rows) {
-          if (item.outcome === 'applied') next.set(item.ordinal, 'applied');
+          const choice = confirmation.items.find((review) => review.ordinal === item.ordinal);
+          if (item.outcome === 'applied' && choice)
+            next.set(item.ordinal, {
+              kind: 'applied',
+              targetId: choice.targetId,
+              edition: choice.edition,
+              state: choice.state,
+            });
         }
         return next;
       });
@@ -383,7 +391,11 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         : undefined;
   const position = positions.position();
   return (
-    <PageContent className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6" aria-busy={busy}>
+    <ImportPageContent
+      upload={page ? String(revision) : null}
+      className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6"
+      aria-busy={busy}
+    >
       <header className="space-y-4">
         <PageHeading>{m.library_goodreads_title()}</PageHeading>
         <ImportJourney stage={stage} allowSourceChange={!busy} help={m.library_goodreads_private_help()} />
@@ -445,7 +457,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               const disposition = dispositions.get(row.ordinal);
               return {
                 title: row.title || m.library_goodreads_untitled(),
-                reviewed: reviews.has(row.ordinal) || disposition === 'skipped' || disposition === 'retained',
+                reviewed: reviews.has(row.ordinal) || !!disposition,
               };
             })}
           />
@@ -497,10 +509,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           <ImportBatchList>
             {confirmation.items.map((item) => (
               <ImportBatchItem key={item.ordinal} title={item.title}>
-                <p>
-                  {item.edition} · {item.state}
-                </p>
-                <p className="text-sm text-muted-foreground">{m.library_goodreads_edition_id({ id: item.targetId })}</p>
+                <ReviewedEdition item={item} />
               </ImportBatchItem>
             ))}
           </ImportBatchList>
@@ -538,9 +547,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               const outcome = outcomes.find((row) => row.ordinal === item.ordinal);
               return (
                 <ImportBatchItem key={item.ordinal} title={item.title}>
-                  <p>
-                    {item.edition} · {item.state}
-                  </p>
+                  <ReviewedEdition item={item} />
                   <p>{outcome?.outcome === 'applied' ? m.library_goodreads_applied() : m.library_goodreads_stale()}</p>
                 </ImportBatchItem>
               );
@@ -581,6 +588,6 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           ) : null}
         </footer>
       ) : null}
-    </PageContent>
+    </ImportPageContent>
   );
 }

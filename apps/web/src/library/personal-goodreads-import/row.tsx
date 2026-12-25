@@ -1,3 +1,7 @@
+import { ArrowUpRightIcon } from 'lucide-react';
+import { ImportTarget, useCatalogueTarget } from '../personal-list-import/catalogue-target';
+import { ImportDetails } from '../personal-list-import/presentation';
+import { SubjectCover, rowRatio } from '../subject-row';
 import { useId, useState, type ReactNode } from 'react';
 import { ImportAction as Button } from '../../features/import-review/controls';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -14,10 +18,25 @@ export type GoodreadsChoice = {
   stateLabel: string;
 };
 
-export type GoodreadsDisposition = 'skipped' | 'retained' | 'applied';
+type Edition = { targetId: string; edition: string; state: string };
+export type GoodreadsDisposition = { kind: 'skipped' } | ({ kind: 'retained' | 'applied' } & Edition);
+
+export function ReviewedEdition({ item }: { item: Edition }) {
+  return (
+    <div className="min-w-0 space-y-1">
+      <ImportTarget target={item.targetId} edition={item.edition} />
+      <p className="text-sm">
+        {m.library_goodreads_state()} · {item.state}
+      </p>
+      <ImportDetails>
+        <p>{m.library_goodreads_edition_id({ id: item.targetId })}</p>
+      </ImportDetails>
+    </div>
+  );
+}
 
 export function dispositionLabel(disposition: GoodreadsDisposition) {
-  switch (disposition) {
+  switch (disposition.kind) {
     case 'applied':
       return m.library_goodreads_applied();
     case 'retained':
@@ -27,9 +46,64 @@ export function dispositionLabel(disposition: GoodreadsDisposition) {
   }
 }
 
-function optionLabel(candidate: GoodreadsCandidate, candidates: GoodreadsCandidate[]): string {
-  const sameTitle = candidates.some((item) => item.id !== candidate.id && item.label === candidate.label);
-  return sameTitle ? `${candidate.label} (${candidate.id})` : candidate.label;
+function editionLabel(item: GoodreadsCandidate, duplicate: boolean) {
+  return duplicate ? `${item.label} (${item.id})` : item.label;
+}
+
+function EditionOption({
+  item,
+  name,
+  duplicate,
+  checked,
+  disabled,
+  onChange,
+}: {
+  item: GoodreadsCandidate;
+  name: string;
+  duplicate: boolean;
+  checked: boolean;
+  disabled: boolean;
+  onChange: () => void;
+}) {
+  const { root, subject } = useCatalogueTarget(item.id);
+  const label = editionLabel(item, duplicate);
+  const existing = item.states.find((state) => state.id === item.existingState)?.label ?? item.existingState;
+  return (
+    <div
+      ref={root}
+      className="flex min-w-0 items-center gap-2 rounded-md border px-3 has-checked:border-primary has-checked:bg-muted/40"
+    >
+      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
+        <input
+          className="size-4 shrink-0 accent-primary"
+          type="radio"
+          name={name}
+          value={item.id}
+          aria-label={label}
+          checked={checked}
+          disabled={disabled}
+          onChange={onChange}
+        />
+        {subject ? <SubjectCover subject={subject} size="xs" ratio={rowRatio([subject])} /> : null}
+        <span className="grid min-w-0 gap-1 text-start">
+          <bdi className="font-medium">{item.label}</bdi>
+          {duplicate ? <bdi className="text-xs text-muted-foreground">{item.id}</bdi> : null}
+          {existing ? (
+            <span className="text-sm text-muted-foreground">{m.library_goodreads_existing({ state: existing })}</span>
+          ) : null}
+        </span>
+      </label>
+      <a
+        className="ui-control inline-flex shrink-0 items-center justify-center rounded-md px-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+        href={subjectHref(item, getLocale()).href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={m.content_edition_details() + ' · ' + label + ' · ' + m.books_catalogue_new_tab()}
+      >
+        <ArrowUpRightIcon aria-hidden className="size-4" />
+      </a>
+    </div>
+  );
 }
 
 export function GoodreadsReviewRow({
@@ -49,7 +123,7 @@ export function GoodreadsReviewRow({
   feedback: ReactNode;
   onEdit: () => void;
   onChoose: (choice: GoodreadsChoice) => void;
-  onDisposition: (value: Exclude<GoodreadsDisposition, 'applied'> | null) => void;
+  onDisposition: (value: GoodreadsDisposition | null) => void;
 }) {
   const [targetId, setTargetId] = useState('');
   const [stateId, setStateId] = useState('');
@@ -59,6 +133,8 @@ export function GoodreadsReviewRow({
   const state = candidate?.states.find((item) => item.id === stateId);
   const existingState = candidate?.existingState ?? null;
   const existingLabel = candidate?.states.find((item) => item.id === existingState)?.label ?? existingState;
+  const duplicateLabel = (item: GoodreadsCandidate) =>
+    row.candidates.some((other) => other.id !== item.id && other.label === item.label);
   const matchNotice = {
     exact: null,
     multiple: m.library_goodreads_multiple(),
@@ -84,13 +160,14 @@ export function GoodreadsReviewRow({
         {row.exclusiveShelf ? (
           <p className="text-sm text-muted-foreground">{m.library_goodreads_shelf({ shelf: row.exclusiveShelf })}</p>
         ) : null}
-        {matchNotice ? <p className="pt-1 text-sm font-medium">{matchNotice}</p> : null}
+        {matchNotice && !disposition ? <p className="pt-1 text-sm font-medium">{matchNotice}</p> : null}
       </div>
       <div className="min-w-0 space-y-3">
         {disposition ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-2">
+            {disposition.kind !== 'skipped' ? <ReviewedEdition item={disposition} /> : null}
             <p role="status">{dispositionLabel(disposition)}</p>
-            {disposition !== 'applied' ? (
+            {disposition.kind !== 'applied' ? (
               <Button type="button" variant="outline" disabled={busy} onClick={() => onDisposition(null)}>
                 {m.library_goodreads_undo_choice()}
               </Button>
@@ -99,30 +176,25 @@ export function GoodreadsReviewRow({
         ) : (
           <>
             {row.candidates.length ? (
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                <div className="grid min-w-0 gap-1 text-sm">
-                  <label htmlFor={id + '-edition'}>{m.library_goodreads_edition()}</label>
-                  <NativeSelect
-                    id={id + '-edition'}
-                    className="w-full min-w-0 max-w-full"
-                    disabled={busy}
-                    value={targetId}
-                    onChange={(event) => {
-                      onEdit();
-                      setTargetId(event.currentTarget.value);
-                      setStateId('');
-                    }}
-                  >
-                    <NativeSelectOption value="" disabled>
-                      {m.library_goodreads_choose_edition()}
-                    </NativeSelectOption>
-                    {row.candidates.map((item) => (
-                      <NativeSelectOption key={item.id} value={item.id}>
-                        {optionLabel(item, row.candidates)}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </div>
+              <div className="grid min-w-0 gap-3">
+                <fieldset className="grid min-w-0 gap-2 text-sm">
+                  <legend className="mb-2">{m.library_goodreads_choose_edition()}</legend>
+                  {row.candidates.map((item) => (
+                    <EditionOption
+                      key={item.id}
+                      name={id + '-edition'}
+                      item={item}
+                      duplicate={duplicateLabel(item)}
+                      checked={item.id === targetId}
+                      disabled={busy}
+                      onChange={() => {
+                        onEdit();
+                        setTargetId(item.id);
+                        setStateId('');
+                      }}
+                    />
+                  ))}
+                </fieldset>
                 {candidate && rowToken && existingState === null ? (
                   <div className="grid min-w-0 gap-1 text-sm">
                     <label htmlFor={id + '-state'}>{m.library_goodreads_state()}</label>
@@ -147,26 +219,24 @@ export function GoodreadsReviewRow({
                     </NativeSelect>
                   </div>
                 ) : null}
-                {candidate ? (
-                  <div className="min-w-0 text-sm sm:col-span-2">
-                    <p className="text-muted-foreground">{m.library_goodreads_edition_id({ id: candidate.id })}</p>
-                    <a
-                      className="underline underline-offset-4"
-                      href={subjectHref(candidate, getLocale()).href}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {m.content_edition_details()}
-                    </a>
-                  </div>
-                ) : null}
               </div>
             ) : null}
             {feedback}
-            {existingLabel ? <p className="text-sm">{m.library_goodreads_existing({ state: existingLabel })}</p> : null}
             <div className="flex flex-wrap items-center gap-2">
-              {existingState ? (
-                <Button type="button" variant="outline" disabled={busy} onClick={() => onDisposition('retained')}>
+              {candidate && existingLabel ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    onDisposition({
+                      kind: 'retained',
+                      targetId: candidate.id,
+                      edition: editionLabel(candidate, duplicateLabel(candidate)),
+                      state: existingLabel,
+                    })
+                  }
+                >
                   {m.library_goodreads_keep_existing()}
                 </Button>
               ) : null}
@@ -179,7 +249,7 @@ export function GoodreadsReviewRow({
                       rowToken,
                       targetId: candidate.id,
                       state: state.id,
-                      editionLabel: candidate.label,
+                      editionLabel: editionLabel(candidate, duplicateLabel(candidate)),
                       stateLabel: state.label,
                     })
                   }
@@ -187,7 +257,7 @@ export function GoodreadsReviewRow({
                   {reviewed ? m.library_goodreads_reviewed() : m.library_goodreads_review_choice()}
                 </Button>
               ) : null}
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => onDisposition('skipped')}>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => onDisposition({ kind: 'skipped' })}>
                 {m.library_goodreads_skip()}
               </Button>
             </div>

@@ -752,8 +752,11 @@ function GameCorrection({
           </div>
         ) : (
           <div role="status" className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
-            {session === 'signed-out' ? m.relation_sign_in({}, o) : m.catalogue_create_loading({}, o)}
-            {session === 'signed-out' && <SpecialistSignIn locale={locale} />}
+            {session === 'signed-out' ? (
+              <SpecialistSignIn locale={locale} fallback={`${canonical}/game`} label={m.game_profile_facts({}, o)} />
+            ) : (
+              m.catalogue_create_loading({}, o)
+            )}
           </div>
         ))
       ) : (

@@ -2,7 +2,7 @@ import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { useMemo } from 'react';
-import { useRouter } from '@tanstack/react-router';
+import { useLocation, useRouter } from '@tanstack/react-router';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
@@ -10,7 +10,12 @@ import { createCatalogueAlbum, loadAlbumProfile } from './album-profile-actions'
 import { AlbumProfile, type AlbumEditors } from './album-profile-view';
 import { useCatalogueTargetSearch } from './relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
-import { readCorrection, readCorrectionReview, confirmCorrection } from './statement-editor-actions';
+import {
+  readPublicCorrection,
+  readCorrection,
+  readCorrectionReview,
+  confirmCorrection,
+} from './statement-editor-actions';
 import { submitFactCorrection } from './subject-facts-actions';
 import type { AlbumTransport } from './album-profile';
 
@@ -27,15 +32,19 @@ function AlbumProfileSessionLive({
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
   const router = useRouter();
+  const address = useLocation({ select: (location) => location.publicHref });
   const search = useCatalogueTargetSearch(locale);
   const transport = useMemo<AlbumTransport>(
     () => ({
       load: async () => {
         if (!id || !currentVisit) return loadAlbumProfile({ data: id });
-        const correction = await readCorrection({
-          data: editorRequest({ id }, editorWork),
-          headers: csrfHeaders(),
-        });
+        const correction =
+          state === 'signed-out'
+            ? await readPublicCorrection({ data: { id } })
+            : await readCorrection({
+                data: editorRequest({ id }, editorWork),
+                headers: csrfHeaders(),
+              });
         return correction.ok
           ? { ok: true, release: correction.release, public: correction.public, correction }
           : correction;
@@ -44,14 +53,17 @@ function AlbumProfileSessionLive({
       read: (data: string) => readCreatedCatalogueSubject({ data }),
       eligibility: () => readCatalogueCreateEligibility(),
     }),
-    [id, currentVisit, editorWork],
+    [id, currentVisit, editorWork, state],
   );
   const editors = useMemo<AlbumEditors | undefined>(
     () =>
       id
         ? {
             facts: {
-              read: () => readCorrection({ data: editorRequest({ id }, editorWork), headers: csrfHeaders() }),
+              read: () =>
+                state === 'signed-out'
+                  ? readPublicCorrection({ data: { id } })
+                  : readCorrection({ data: editorRequest({ id }, editorWork), headers: csrfHeaders() }),
               propose: (data) =>
                 submitFactCorrection({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
             },
@@ -89,10 +101,11 @@ function AlbumProfileSessionLive({
             onSelected: () => router.invalidate(),
           }
         : undefined,
-    [id, router, editorWork],
+    [id, router, editorWork, state],
   );
   return (
     <AlbumProfile
+      address={address}
       {...(id ? { id } : {})}
       locale={locale}
       session={state}

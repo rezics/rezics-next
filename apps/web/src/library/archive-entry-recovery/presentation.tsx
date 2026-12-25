@@ -1,3 +1,4 @@
+import { ImportTarget } from '../personal-list-import/catalogue-target';
 import { formatJournalDate, type ProgressSessionJournalDate } from '@rezics/progress';
 import { m } from '../../paraglide/messages.js';
 import { EvidenceDetails, progressStateLabel } from '../archive-progress-recovery/review';
@@ -277,6 +278,7 @@ export function ArchiveChoiceSummary({
         {row ? recordTitle(row) : m.library_archive_present_item({ number: choice.ordinal })}
       </p>
       {row ? <ArchiveRecordSummary row={row} /> : null}
+      {choice.kind !== 'label' ? <ImportTarget target={choice.subjectId} /> : null}
       {choice.kind === 'entry' ? (
         <>
           <p>

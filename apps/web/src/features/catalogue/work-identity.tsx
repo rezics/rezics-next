@@ -84,15 +84,25 @@ export function WorkIdentity({
 }
 
 /** Embedded fact editors retain the proposal decision and released field guide of their full-page form. */
-export function WorkFactScope({ read, locale, href }: { read: FactsCurrent; locale: string; href: string }) {
+export function WorkFactScope({
+  read,
+  locale,
+  href,
+  guest = false,
+}: {
+  read: FactsCurrent;
+  locale: string;
+  href: string;
+  guest?: boolean;
+}) {
   const o = { locale: locales.find((value) => value === locale) ?? 'en' };
   const permission = correctionProposalAvailability(read.actions);
   return (
     <div className="min-w-0 space-y-2 text-sm">
       <p className="max-w-prose text-muted-foreground">{m.correction_global({}, o)}</p>
       <DefinitionGuideLink locale={locale} address={{ type: read.public.subject.type, returnTo: href + '/edit' }} />
-      {permission === 'unavailable' && <p role="status">{m.correction_actions_unavailable({}, o)}</p>}
-      {permission === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
+      {!guest && permission === 'unavailable' && <p role="status">{m.correction_actions_unavailable({}, o)}</p>}
+      {!guest && permission === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
     </div>
   );
 }

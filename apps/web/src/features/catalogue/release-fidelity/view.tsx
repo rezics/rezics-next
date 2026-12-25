@@ -1,3 +1,4 @@
+import { CorrectionSubject } from '../correction-subject';
 import { CorrectionContext } from '../correction-context';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -8,7 +9,7 @@ import { useMemo, useId, useEffect, useLayoutEffect, useRef, useState, type Mous
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
+import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ResourceIdentifier } from '../../../resource-identifier';
@@ -815,35 +816,40 @@ function ReleaseFidelityLive({
           >
             <div hidden={!readable} className="flex min-w-0 flex-col gap-6">
               <header className="min-w-0 space-y-2">
-                <p className="flex flex-wrap items-center gap-x-3 text-sm font-medium text-muted-foreground">
-                  <span
-                    lang={
-                      pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).lang ?? undefined
-                    }
-                  >
-                    {pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).text ||
-                      m.release_fidelity_title({}, o)}
-                  </span>
-                </p>
-                <h1
-                  ref={heading}
-                  tabIndex={-1}
-                  lang={title.lang ?? undefined}
-                  className="min-w-0 font-serif text-2xl font-semibold leading-tight wrap-anywhere sm:text-3xl"
-                >
-                  {subjectDestination ? (
-                    <ContentItemTitleLink
-                      stretch={false}
-                      href={subjectDestination}
-                      className="ui-touch-target inline-flex max-w-full items-center gap-1 hover:underline"
+                {subjectDestination ? (
+                  <CorrectionSubject
+                    heading="h1"
+                    headingRef={heading}
+                    identity={{
+                      id: read.public.subject.id,
+                      typeId: read.public.subject.type,
+                      summary: read.public.summary,
+                      label: title.text || m.subject_value_unlabelled({}, o),
+                      lang: title.lang ?? undefined,
+                      href: subjectDestination,
+                      type:
+                        pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).text ||
+                        m.release_fidelity_title({}, o),
+                      typeLang:
+                        pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).lang ?? undefined,
+                    }}
+                  />
+                ) : (
+                  <>
+                    <p className="text-sm text-muted-foreground">
+                      {pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).text ||
+                        m.release_fidelity_title({}, o)}
+                    </p>
+                    <h1
+                      ref={heading}
+                      tabIndex={-1}
+                      lang={title.lang ?? undefined}
+                      className="min-w-0 text-xl font-semibold leading-tight wrap-anywhere sm:text-2xl"
                     >
-                      <span className="min-w-0">{title.text || m.subject_value_unlabelled({}, o)}</span>
-                      <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-                    </ContentItemTitleLink>
-                  ) : (
-                    title.text || m.subject_value_unlabelled({}, o)
-                  )}
-                </h1>
+                      {title.text || m.subject_value_unlabelled({}, o)}
+                    </h1>
+                  </>
+                )}
               </header>
               {readable && acquisition}
               {readable &&

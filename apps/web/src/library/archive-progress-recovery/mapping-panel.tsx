@@ -12,13 +12,11 @@ import { ProgressRecoveryJourney, type Snapshot } from './controller';
 import type { ReviewInput } from './native';
 import { EvidenceDetails, progressModeLabel } from './review';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
+import { SubjectDestination } from '../subject-destination';
 
 type Journey = ProgressRecoveryJourney<ProgressChoices>;
 type View = Snapshot<ProgressChoices>;
 const action = 'ui-control';
-const uuid = '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}';
-
 export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }) {
   const profilePairSelectId = useId();
   const additionalMeasureSelectId = useId();
@@ -105,20 +103,19 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
           void journey.mapSubject(subject);
         }}
       >
-        <label className="block space-y-2">
-          <span>{m.library_archive_progress_subject()}</span>
-          <Input
-            className="w-full"
-            required
-            pattern={uuid}
-            value={subject}
-            disabled={locked}
-            onChange={(event) => {
-              setSubject(event.target.value);
-              changed();
-            }}
-          />
-        </label>
+        <SubjectDestination
+          required
+          disabled={locked}
+          value={subject}
+          label={m.library_archive_progress_subject()}
+          onChange={(next) => {
+            setSubject(next);
+            setPair('');
+            setAdditional({});
+            setIds([]);
+            journey.invalidateMapping();
+          }}
+        />
         <Button type="submit" variant="outline" className={action} disabled={locked}>
           {m.library_archive_progress_profile()}
         </Button>

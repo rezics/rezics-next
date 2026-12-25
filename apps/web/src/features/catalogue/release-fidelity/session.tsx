@@ -1,3 +1,5 @@
+import { CorrectionSubject, type CorrectionSubjectIdentity } from '../correction-subject';
+import { SpecialistSignIn, specialistPage, specialistLink } from '../specialist-profile';
 import { candidateSession } from '../../../subject/candidate-lifetime';
 import { editorRequest } from '../editor-request';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -18,6 +20,7 @@ export const ReleaseFidelitySession = candidateSession(ReleaseFidelitySessionLiv
 
 function ReleaseFidelitySessionLive({
   id,
+  identity,
   locale,
   context,
   realm,
@@ -26,6 +29,7 @@ function ReleaseFidelitySessionLive({
   acquisition,
 }: {
   id: string;
+  identity?: CorrectionSubjectIdentity | undefined;
   locale: string;
   context?: string | undefined;
   realm?: string | undefined;
@@ -39,14 +43,31 @@ function ReleaseFidelitySessionLive({
   const selectedContext = context ?? candidateContext;
   if (realm || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedContext))
     return <p role="status">{m.relation_context({}, { locale: locale as never })}</p>;
-  if (state !== 'signed-in')
+  if (state !== 'signed-in') {
+    const o = { locale: locale as never };
     return (
-      <p role="status">
-        {state === 'signed-out'
-          ? m.catalogue_create_signed_out({}, { locale: locale as never })
-          : m.candidate_loading({}, { locale: locale as never })}
-      </p>
+      <article className={specialistPage}>
+        {identity && identity.id === id ? (
+          <CorrectionSubject heading="h1" identity={{ ...identity, type: m.release_fidelity_title({}, o) }} />
+        ) : (
+          <h1 className="text-xl font-semibold">{m.release_fidelity_title({}, o)}</h1>
+        )}
+        {state === 'signed-out' ? (
+          <SpecialistSignIn
+            locale={locale}
+            label={initialReview ? m.candidate_entry({}, o) : m.release_fidelity_current_edit({}, o)}
+          />
+        ) : (
+          <p role="status">{state === 'unavailable' ? m.candidate_unavailable({}, o) : m.candidate_loading({}, o)}</p>
+        )}
+        {returnTo && (
+          <a className={specialistLink} href={returnTo}>
+            {m.release_fidelity_return({}, o)}
+          </a>
+        )}
+      </article>
     );
+  }
   return (
     <ReleaseFidelityPage
       id={id}

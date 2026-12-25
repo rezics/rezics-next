@@ -101,6 +101,13 @@ supply artwork. Keep inspection details separate from the name, and keep the nam
 proposal. In a mixed form, show current facts before unfilled fields. Keep any stronger edition or
 identifier ordering and never reorder a field because someone opened a draft.
 
+A signed-out reader can check the same published subject, current value and citations before choosing
+the usual correction action. Link that action to sign-in in its normal place. Read public evidence without
+viewer advice or a private draft. Keep scoped public visits intact. For direct edits, carry the exact field
+and selected statement. Bare profile routes can instead restore a public field by fragment after the fields
+load, unless the reader has moved on. A fragment is only for orientation. Recheck authority and the current
+value in the returned session before opening a proposal. Never submit from the return address.
+
 The field chooser searches localized names and property codes only within the admitted form. Choosing a
 result opens its enclosing disclosure and focuses its heading without replacing the route. A manga volume
 leads with existing publication facts. Inspect membership and creator evidence separately.

@@ -281,6 +281,13 @@ function AddonProfileLive({
                         {m.addon_origin_return({}, o)}
                       </a>
                     )}
+                    {session === 'signed-out' && visible && (
+                      <SpecialistSignIn
+                        locale={locale}
+                        label={m.addon_base_workspace_title({}, o)}
+                        fallback={`${subjectHref({ id: read.public.subject.id, label: label.text }, locale).href}/addon${read.workId ? `?work=${read.workId}` : ''}`}
+                      />
+                    )}
                     {session === 'signed-in' && (
                       <WorkSections
                         compact
@@ -458,15 +465,8 @@ function AddonProfileLive({
           </div>
         </CatalogueCurrentReading>
       )}
-      {id && session !== 'signed-in' && (
-        <div role="status" className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
-          {session === 'signed-out'
-            ? m.catalogue_create_signed_out({}, o)
-            : session === 'unavailable'
-              ? m.correction_unavailable({}, o)
-              : m.candidate_loading({}, o)}
-          {session === 'signed-out' && <SpecialistSignIn locale={locale} />}
-        </div>
+      {id && session !== 'signed-in' && session !== 'signed-out' && (
+        <p role="status">{session === 'unavailable' ? m.correction_unavailable({}, o) : m.candidate_loading({}, o)}</p>
       )}
       {(!visible || !read?.public) && reloadFields}
     </article>
