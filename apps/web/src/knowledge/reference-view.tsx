@@ -37,7 +37,7 @@ type InspectionContext = {
 type ReferenceWorkspace = {
   sourceKey: string;
   context: InspectionContext;
-  result: ReferenceInspection | { state: 'loading' };
+  result: ReferenceInspection | { state: 'loading' } | null;
 };
 
 /** The native source manifest is the disclosure authority. No target metadata is inferred or cached here. */
@@ -253,6 +253,13 @@ export function KnowledgeReferenceList({
       current.current.context === context
     );
   }
+  function changeNotebook(value: string) {
+    setNotebookId(value);
+    // Changing the destination retires even a pending result. Retyping an old ID is not a read.
+    current.current.generation++;
+    current.current.context = null;
+    setWorkspace((previous) => previous && { ...previous, result: null });
+  }
   async function read(item: KnowledgeReference, privateNotebook: string | null) {
     if (!current.current.active || current.current.key !== key || !item.target || item.target.kind === 'subject')
       return;
@@ -420,7 +427,7 @@ export function KnowledgeReferenceList({
           <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-2">
             <span className="text-sm font-medium">
               {(places || privateTargets) && `[${references.findIndex((item) => item.id === reference.id) + 1}] `}
-              {activeWorkspace?.context.notebookId == null ? copy.publicMode : copy.privateMode}
+              {!result ? copy.inspect : activeWorkspace?.context.notebookId == null ? copy.publicMode : copy.privateMode}
             </span>
             <Button type="button" variant="outline" className={referenceControl} onClick={close}>
               {copy.close}
@@ -439,14 +446,17 @@ export function KnowledgeReferenceList({
                 className={referenceInput}
                 value={notebookId}
                 maxLength={36}
-                onChange={(event) => setNotebookId(event.currentTarget.value)}
+                onChange={(event) => changeNotebook(event.currentTarget.value)}
               />
               <div className="flex flex-wrap gap-3">
                 <Button
                   type="button"
                   variant="outline"
                   className={referenceControl}
-                  onClick={() => void read(reference, null)}
+                  onClick={() => {
+                    setNotebookId('');
+                    void read(reference, null);
+                  }}
                 >
                   {copy.publicMode}
                 </Button>
