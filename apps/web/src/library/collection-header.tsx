@@ -78,49 +78,51 @@ export function CollectionHeader({
   return (
     <header
       data-slot="collection-hero"
-      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-2 py-1 sm:gap-x-7 sm:gap-y-3 sm:py-3"
+      className={`grid min-w-0 items-start gap-x-4 gap-y-2 py-1 sm:gap-x-7 sm:gap-y-3 sm:py-3 ${cover ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-1'}`}
     >
-      <div
-        className={`relative isolate w-16 shrink-0 sm:row-span-3 sm:w-28 ${companions.length ? 'me-5 mt-2 sm:me-14' : ''}`}
-        data-collection-cover-source={coverSource}
-      >
-        {companions.map((subject, index) => (
-          <div
-            key={subject.id}
-            aria-hidden
-            inert
-            className={
-              index === 0
-                ? 'absolute inset-x-0 top-0 -z-10 translate-x-2 rotate-6 rtl:-translate-x-2 rtl:-rotate-6 sm:translate-x-5 sm:rtl:-translate-x-5'
-                : 'absolute inset-x-0 top-0 -z-20 translate-x-4 rotate-12 rtl:-translate-x-4 rtl:-rotate-12 sm:translate-x-10 sm:rtl:-translate-x-10'
-            }
-          >
-            <Cover
-              subject={{ id: subject.id, title: '', types: [subject.type] }}
-              cover={subject.cover}
-              src={coverSrc}
-              size="fill"
-              decorative
-              ratio={ratio}
-            />
-          </div>
-        ))}
-        <SubjectPageCover
-          subject={{ id, title, types: [] }}
-          cover={cover ?? null}
-          size="fill"
-          src={coverSrc}
-          title={title}
-          locale={getLocale()}
-          suitability={defaultReader.suitability}
-          labels={{ withheld: m.thread_cover_withheld(), reveal: m.thread_cover_reveal() }}
-          via={m.thread_cover_via()}
-          openLabel={m.subject_cover_open({ title })}
-          closeLabel={m.subject_cover_close()}
-          decorative
-          ratio={ratio}
-        />
-      </div>
+      {cover && (
+        <div
+          className={`relative isolate w-16 shrink-0 sm:row-span-3 sm:w-28 ${companions.length ? 'me-5 mt-2 sm:me-14' : ''}`}
+          data-collection-cover-source={coverSource}
+        >
+          {companions.map((subject, index) => (
+            <div
+              key={subject.id}
+              aria-hidden
+              inert
+              className={
+                index === 0
+                  ? 'absolute inset-x-0 top-0 -z-10 translate-x-2 rotate-6 rtl:-translate-x-2 rtl:-rotate-6 sm:translate-x-5 sm:rtl:-translate-x-5'
+                  : 'absolute inset-x-0 top-0 -z-20 translate-x-4 rotate-12 rtl:-translate-x-4 rtl:-rotate-12 sm:translate-x-10 sm:rtl:-translate-x-10'
+              }
+            >
+              <Cover
+                subject={{ id: subject.id, title: '', types: [subject.type] }}
+                cover={subject.cover}
+                src={coverSrc}
+                size="fill"
+                decorative
+                ratio={ratio}
+              />
+            </div>
+          ))}
+          <SubjectPageCover
+            subject={{ id, title, types: [] }}
+            cover={cover ?? null}
+            size="fill"
+            src={coverSrc}
+            title={title}
+            locale={getLocale()}
+            suitability={defaultReader.suitability}
+            labels={{ withheld: m.thread_cover_withheld(), reveal: m.thread_cover_reveal() }}
+            via={m.thread_cover_via()}
+            openLabel={m.subject_cover_open({ title })}
+            closeLabel={m.subject_cover_close()}
+            decorative
+            ratio={ratio}
+          />
+        </div>
+      )}
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex min-w-0 items-center justify-between gap-1">
           <MetaLine
@@ -168,7 +170,7 @@ export function CollectionHeader({
         </div>
       </div>
       {description || attribution ? (
-        <div className="col-span-full min-w-0 max-w-prose space-y-2 sm:col-start-2">
+        <div className={`col-span-full min-w-0 max-w-prose space-y-2 ${cover ? 'sm:col-start-2' : ''}`}>
           {description ? (
             <CollectionDescriptionReader
               className="[&_p]:text-foreground sm:[&_p]:text-base"
@@ -181,7 +183,7 @@ export function CollectionHeader({
       {actions ? (
         <div
           data-slot="collection-actions"
-          className="col-span-full flex min-w-0 flex-wrap items-center gap-2 empty:hidden sm:col-start-2"
+          className={`col-span-full flex min-w-0 flex-wrap items-center gap-2 empty:hidden ${cover ? 'sm:col-start-2' : ''}`}
         >
           {actions}
         </div>

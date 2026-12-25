@@ -22,7 +22,12 @@ import subjectRecording from '../../../kernel/recorded/subject.json';
 import definitionsRecording from '../../../kernel/recorded/definitions-release.json';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { resetCollectionStatus } from '../../../kernel/fake/collection-status';
-import { collectionStoryMembers, collectionStoryPaths } from '../../../kernel/fake/collection-stories';
+import {
+  collectionStoryMembers,
+  collectionStoryPaths,
+  finalReadingId,
+  readingTitle,
+} from '../../../kernel/fake/collection-stories';
 import {
   collectionLongNotesSparse,
   setCollectionStoryMode,
@@ -52,14 +57,14 @@ type Story = StoryObj<typeof meta>;
 const variants = {
   CuratorPublicMany: {
     id: collectionStoryPaths.curatorPublicMany,
-    title: 'A curator’s reading shelf',
+    title: readingTitle,
     visitor: 'Signed In',
   },
   ReaderPublicMany: {
     id: collectionStoryPaths.readerPublicMany,
-    title: 'A reader’s reading shelf',
+    title: readingTitle,
     visitor: 'Signed Out',
-    memberCount: 4,
+    memberCount: 5,
   },
   CuratorPrivateEmpty: {
     id: collectionStoryPaths.curatorPrivateEmpty,
@@ -113,14 +118,15 @@ async function collectionReadyWithHover(context: { canvasElement: HTMLElement })
   if (member) await userEvent.hover(member);
 }
 
-async function bookRowFactsReady(context: { canvasElement: HTMLElement }) {
+async function bookRowFactsReady(context: { canvasElement: HTMLElement }, bookShelf = false) {
   const locale = getLocale();
   const released = pickText(definitionsRecording.release.types['schema:Book'].labels, locale);
   const type = displayTypeLabel(released.text, released.lang ?? locale);
   for (const member of collectionStoryMembers) {
     const link = await within(context.canvasElement).findByRole('link', { name: member.subject.label.value });
     const row = link.closest('[data-slot="list-row"], [data-slot="collection-member-card"]')!;
-    await expect(within(row as HTMLElement).getByText(type, { exact: true })).toBeVisible();
+    if (bookShelf) await expect(within(row as HTMLElement).queryByText(type, { exact: true })).toBeNull();
+    else await expect(within(row as HTMLElement).getByText(type, { exact: true })).toBeVisible();
     const details = row.querySelector('[data-slot="member-list-row-facts"]');
     await expect(details).toBeVisible();
     const author = member.facts['schema:author']![0]!;
@@ -315,9 +321,9 @@ export const CuratorPublicMany: Story = {
   play: async (context) => {
     await variantReady(context, variants.CuratorPublicMany.title);
     await expect(
-      await within(context.canvasElement).findByText(m.library_collection_item_count({ count: 4 }), { exact: true }),
+      await within(context.canvasElement).findByText(m.library_collection_item_count({ count: 5 }), { exact: true }),
     ).toBeVisible();
-    await bookRowFactsReady(context);
+    await bookRowFactsReady(context, true);
   },
 };
 export const GridLayout: Story = {
@@ -355,7 +361,9 @@ export const PageOrderAndReturn: Story = {
       `/${getLocale()}/library/collections?cursor=reading-club&layout=rows`,
     );
     const original = rows().map((row) => row.id);
-    await expect(original).toHaveLength(variants.ReaderPublicMany.memberCount);
+    await expect(original).toHaveLength(collectionStoryMembers.length);
+    const reading = canvas.getByRole('region', { name: m.library_collection_members() });
+    await expect(reading.querySelectorAll('[data-collection-occurrence-availability]')).toHaveLength(original.length);
     const next = () => canvas.getByRole('link', { name: m.library_collection_more() });
     const continuation = next().getAttribute('href')!;
     const params = new URL(continuation, 'https://rezics.invalid').searchParams;
@@ -373,7 +381,7 @@ export const PageOrderAndReturn: Story = {
     const jump = canvas.getByRole('button', { name: m.rwshelfspot_page_links() });
     jump.focus();
     await userEvent.keyboard('{Enter}');
-    const navigation = canvas.getByRole('navigation', { name: m.library_collection_members() });
+    const navigation = canvas.getByRole('navigation', { name: m.rwshelfspot_page_links() });
     await expect(navigation).toHaveFocus();
     await expect(navigation).toHaveAccessibleDescription(
       `${variants.ReaderPublicMany.title} · ${m.library_collection_position_first()}`,
@@ -389,7 +397,7 @@ export const PageOrderAndReturn: Story = {
     ).toHaveFocus();
     await expect(rows()[0]).toHaveTextContent('Kokoro');
     const input = await canvas.findByRole('searchbox');
-    await userEvent.type(input, '1{Enter}');
+    await userEvent.type(input, '#1{Enter}');
     const body = within(context.canvasElement.ownerDocument.body);
     const dialog = await body.findByRole('dialog', { name: m.rw_collections_jump() });
     await userEvent.click(within(dialog).getByRole('button', { name: /^1\s/ }));
@@ -447,7 +455,7 @@ export const OwnerMenu: Story = {
   },
 };
 
-const countOccurrence = `collection-member-${collectionStoryMembers[0]!.id}`;
+const countOccurrence = `collection-member-${finalReadingId}`;
 const countOrigin = `/collections/${variants.CuratorPublicMany.id}?cursor=next-page&layout=grid#${countOccurrence}`;
 let countHistory: PageStoryContext['router']['history'] | undefined;
 
@@ -627,7 +635,7 @@ export const AnotherReader: Story = {
   render: () => <PageStory visitor="Signed In" path={`/collections/${variants.ReaderPublicMany.id}`} />,
   play: async (context) => {
     await variantReady(context, variants.ReaderPublicMany.title);
-    await bookRowFactsReady(context);
+    await bookRowFactsReady(context, true);
     const canvas = within(context.canvasElement);
     const trigger = canvas.getByRole('button', { name: m.library_collection_actions() });
     await userEvent.click(trigger);

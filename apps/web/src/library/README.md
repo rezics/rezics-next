@@ -116,7 +116,8 @@ retires pending reads permanently, including A/B/A and equal successful observat
 
 Put the Collection label, known extent and kind with the heading. Keep the curator, visibility and date
 together. On the unfiltered opening page a member-sourced cover can show the next two distinct, admitted
-covers behind it. The selected cover alone owns the viewer. The curator’s description and ordered notes
+covers behind it. The selected cover alone owns the viewer. Without a supplied cover the title leads
+on its own. Do not substitute a member image or a second copy of the title. The curator’s description and ordered notes
 explain why the works belong together.
 
 A visitor can choose Follow and sign in for the named collection. Keep the reading address through that
@@ -163,7 +164,10 @@ the first members page while preserving layout and accepted filters. Preparing, 
 have their own status and recovery. An owned collection window filled with saved queries shows those queries
 through the owner directory.
 
-On a multi-item reading page with a first or next page link, **Page links** moves focus to the members navigation.
+Expose one named Items region. Keep the original position on each work. On the unsorted, unfiltered
+opening page the scope explanation is for assistive technology. Show it when order, page or filters change.
+On a multi-item reading page with a first or next page link, the **Page links** keyboard shortcut appears
+on focus and moves focus to the page navigation.
 Its accessible description gives the title and position scope. Tab reaches the existing links
 first, then **Back to list controls** returns to the first enabled reading control. Neither jump changes the address,
 selection, item return, sort or filter. Empty pages keep their existing recovery links without a skip control.

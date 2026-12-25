@@ -4,6 +4,7 @@ import memberPage from '../recorded/library-collection-members.json';
 import subject from '../recorded/subject.json';
 import agentPage from '../recorded/agent-page.json';
 import fixtures from '../fixtures.json';
+import type { ReviewItem } from '../fixtures/collection-showcase';
 import type { CollectionMember } from '../../library/reads';
 
 const recordedCollectionId = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2';
@@ -55,6 +56,33 @@ export const collectionStoryMembers = memberPage.members.map((member) => ({
   facts: memberFacts[member.subject.id]!,
 }));
 
+// The Little Prince has its own recorded page. Supply the other three books only at their
+// exact Subject destinations, leaving catalogue search and personal Library reads untouched.
+export function collectionBookDestination(id: string): ReviewItem | undefined {
+  const book = collectionStoryMembers.find((member) => member.subjectId === id);
+  if (!book || id === subject.subject.id) return;
+  const art = book.subject.cover;
+  const author = book.facts['schema:author']?.[0];
+  const published = book.facts['schema:datePublished']?.[0];
+  if (author?.kind !== 'item' || !author.labels.en) return;
+  return {
+    id,
+    type: 'schema:Book',
+    labels: { en: book.subject.label.value },
+    description: author.labels.en,
+    ...(published?.kind === 'time' && { year: published.year }),
+    cover: art && {
+      ...art,
+      variants: art.variants.flatMap((variant) =>
+        variant.format === 'avif' || variant.format === 'webp'
+          ? [{ format: variant.format, width: variant.width }]
+          : [],
+      ),
+    },
+    color: art?.placeholder.color ?? '',
+  };
+}
+
 export const collectionStoryPaths = {
   curatorPublicMany: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba3',
   readerPublicMany: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba4',
@@ -62,6 +90,9 @@ export const collectionStoryPaths = {
   readerPrivate: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba6',
   curatorPublicOnePage: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba7',
 } as const;
+
+export const finalReadingId = '01a17a3b-6e78-73b5-9efd-f4cc070cc9e9';
+export const readingTitle = 'Four books about distance';
 
 type Variant = {
   title: string;
@@ -76,10 +107,10 @@ const variants = new Map<string, Variant>([
   [
     collectionStoryPaths.curatorPublicMany,
     {
-      title: 'A curator’s reading shelf',
+      title: readingTitle,
       visibility: 'public',
       owner: true,
-      memberCount: 4,
+      memberCount: 5,
       memberLimit: 4,
       next: 'next-page',
     },
@@ -87,10 +118,10 @@ const variants = new Map<string, Variant>([
   [
     collectionStoryPaths.readerPublicMany,
     {
-      title: 'A reader’s reading shelf',
+      title: readingTitle,
       visibility: 'public',
       owner: false,
-      memberCount: 4,
+      memberCount: 5,
       memberLimit: 4,
       next: 'next-page',
     },
@@ -159,16 +190,49 @@ function variantRecording(
         title: variant.title,
         visibility: variant.visibility,
         memberCount: variant.memberCount,
+        ...(variant.next && {
+          description:
+            'From a tiny planet to a crowded train, four ways to miss someone. Read the first book again after the last letter.',
+          presentationKind: 'schema:Book',
+          presentationKindSource: 'owner',
+          coverSource: 'member',
+          cover: structuredClone(subject.summary.cover),
+        }),
       },
     };
   }
   const source = illustratedMembers(recordings['library-collection-members']);
   const sourceMembers = Array.isArray(source?.members) ? source.members : [];
+  if (variant.next) {
+    const [snow, genji, prince, kokoro] = structuredClone(collectionStoryMembers);
+    if (snow && genji && prince && kokoro) {
+      const continued = new URL(request.url).searchParams.get('cursor') === variant.next;
+      return {
+        ...source,
+        status: 200,
+        members: continued
+          ? [
+              {
+                ...prince,
+                id: finalReadingId,
+                note: 'Back to the fox. This time, linger over the colour of the wheat.',
+              },
+            ]
+          : [
+              prince,
+              { ...snow, note: 'Watch the reflection in the train window before the snow comes into view.' },
+              { ...genji, note: 'Keep track of the poems that travel between rooms.' },
+              kokoro,
+            ],
+        next: continued ? null : variant.next,
+      };
+    }
+  }
   return {
     ...source,
     status: 200,
     members: sourceMembers.slice(0, variant.memberLimit),
-    next: variant.next,
+    next: null,
   };
 }
 

@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import {
   Cover,
@@ -138,7 +139,7 @@ export function MemberReadingItem({
       aria-controls={detailId}
       data-collection-detail-opener
       size="sm"
-      className="ui-control-sm justify-start px-0 text-left"
+      className="ui-control-sm justify-start gap-1 px-0 text-start text-muted-foreground aria-expanded:text-foreground hover:text-foreground"
       onClick={(event) => onInspect(event.currentTarget)}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && expanded && onClose && !event.defaultPrevented) {
@@ -148,6 +149,7 @@ export function MemberReadingItem({
       }}
     >
       {inspectLabel}
+      <ChevronDownIcon aria-hidden className={cn('size-4', expanded && 'rotate-180')} />
     </Button>
   );
   const identity = {
@@ -198,7 +200,7 @@ export function MemberReadingItem({
   return (
     <ListRow
       {...identity}
-      className="@container/content-item scroll-my-20 max-w-4xl min-w-0 py-3 [overflow-wrap:anywhere] sm:py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="scroll-my-20 max-w-4xl min-w-0 py-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <div data-slot="member-reading-summary" className="flex min-w-0 items-start gap-3 sm:gap-4">
         {href && (
@@ -212,14 +214,14 @@ export function MemberReadingItem({
               data-slot="member-list-row-cover"
               className={cn(
                 'shrink-0',
-                presentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : 'w-[72px] sm:w-24',
+                presentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : 'w-[72px] sm:w-[84px]',
               )}
             >
               <Cover {...cover} size="fill" decorative />
             </div>
           </div>
         )}
-        <div className="min-w-0 flex-1 @min-[40rem]/content-item:grid @min-[40rem]/content-item:grid-cols-[minmax(0,1fr)_fit-content(40%)] @min-[40rem]/content-item:items-start @min-[40rem]/content-item:gap-x-4">
+        <div className="min-w-0 flex-1">
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               <ContentItemHeading
@@ -239,7 +241,7 @@ export function MemberReadingItem({
             <div
               data-content-item-slot="metadata"
               className={cn(
-                'mt-2 min-w-0 text-[13px] leading-snug text-muted-foreground sm:text-sm',
+                'mt-1 min-w-0 text-[13px] leading-snug text-muted-foreground sm:text-sm',
                 independentControlsClassName,
               )}
             >
@@ -251,10 +253,7 @@ export function MemberReadingItem({
               </div>
             )}
           </div>
-          <ListRowControl
-            data-content-item-slot="actions"
-            className="mt-3 flex min-w-0 flex-wrap items-center gap-2 @min-[40rem]/content-item:col-start-2 @min-[40rem]/content-item:row-start-1 @min-[40rem]/content-item:mt-0 @min-[40rem]/content-item:justify-end"
-          >
+          <ListRowControl data-content-item-slot="actions" className="mt-1 flex w-fit max-w-full">
             {opener}
           </ListRowControl>
         </div>
@@ -303,7 +302,12 @@ export function MemberReadingDetail({
         <h3 id={titleId} className="min-w-0 text-lg font-semibold">
           {title}
         </h3>
-        <Button type="button" variant="ghost" className="ui-touch-target h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere" onClick={close}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="ui-touch-target h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+          onClick={close}
+        >
           {closeLabel}
         </Button>
       </div>
