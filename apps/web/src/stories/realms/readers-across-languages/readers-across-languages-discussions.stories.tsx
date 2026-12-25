@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { interfaceRealmId, newestRealmDiscussions } from '../../../kernel/fake/realm-home-interface';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import {
+  interfaceRealmId,
+  newestRealmDiscussions,
+  participationAccountId,
+  prepareRealmParticipationFixture,
+} from '../../../kernel/fake/realm-home-interface';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { threadLocation } from '../../../threads/thread-href';
@@ -42,6 +48,35 @@ export const Newest: Story = {
       'href',
       threadLocation(getLocale(), fourth, undefined, undefined, undefined, `/${getLocale()}${path}`),
     );
+  },
+};
+
+export const Member: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={path}
+      accountId={participationAccountId}
+      prepareFixture={() => {
+        const release = prepareStoryServerRequests();
+        const leave = prepareRealmParticipationFixture(true);
+        return () => {
+          leave();
+          release();
+        };
+      }}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('link', { name: fourth.title })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: m.board_start_thread() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/${getLocale()}/discussions/new/${interfaceRealmId}`),
+    );
+    await expect(await canvas.findByRole('button', { name: m.realm_follow_discussion_notifications() })).toBeEnabled();
   },
 };
 

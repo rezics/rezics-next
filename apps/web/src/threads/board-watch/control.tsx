@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { WatchGuidance, WatchRequest } from '../thread-watch-guidance';
-import { SignInPrompt } from '../write-prompts';
+import { WatchAction, WatchGuidance, WatchRequest } from '../thread-watch-guidance';
 import type { BoardOpeningReactionOrigin } from '../board-opening';
 import type { BoardWatchNative } from './contract';
 import { BoardWatchVisit, type BoardWatchView, type BoardWatchVisitBinding } from './visit';
@@ -15,14 +14,14 @@ export type BoardWatchSession = Readonly<{
 
 export type BoardWatchControlProps = Readonly<{
   boardId: string;
+  placeTitle?: string | undefined;
   returnTo: string;
   session: BoardWatchSession;
   authority: Pick<BoardOpeningReactionOrigin, 'key' | 'isCurrent'>;
   native: BoardWatchNative;
 }>;
 
-const actionClass =
-  'ui-control-sm shrink text-start leading-snug';
+const actionClass = 'ui-control-sm shrink text-start leading-snug';
 
 function phaseMessage(view: BoardWatchView): string {
   if (view.command === 'sending') return m.board_watch_sending();
@@ -108,17 +107,16 @@ function SignedInBoardWatchControl({
       <p role="status" aria-live="polite" aria-atomic="true">
         {phaseMessage(view)}
       </p>
-      {view.command === 'acknowledged' ? (
+      {view.command === 'acknowledged' &&
+      (!view.page ||
+        view.page.viewer.revision !== view.acknowledgement?.revision ||
+        view.page.viewer.watching !== view.acknowledgement?.watching) ? (
         <p role="status" aria-live="polite">
           {m.board_watch_command_acknowledged()}
         </p>
       ) : null}
       {readOnly ? <p role="status">{m.board_watch_read_only()}</p> : null}
-      {canAct ? (
-        <Button type="button" size="sm" className={actionClass} onClick={visit.begin}>
-          {view.page?.viewer.watching ? m.board_watch_stop() : m.board_watch_start()}
-        </Button>
-      ) : null}
+      {canAct ? <WatchAction scope="publication" watching={!!view.page?.viewer.watching} begin={visit.begin} /> : null}
       {!busy && typeof view.retryWatching === 'boolean' ? (
         <WatchRequest action={view.retryWatching ? m.board_watch_start() : m.board_watch_stop()} />
       ) : null}
@@ -152,7 +150,17 @@ function SignedInBoardWatchControl({
 
 export function BoardWatchControl(props: BoardWatchControlProps) {
   if (props.session.state === 'signed-out')
-    return <SignInPrompt returnTo={props.returnTo} label={m.board_watch_sign_in()} compact />;
+    return (
+      <div className="flex min-w-0 max-w-full flex-col items-start gap-1 text-sm" data-slot="board-watch-control">
+        <WatchAction
+          scope="publication"
+          target={props.placeTitle ?? m.realm_follow_discussion_notifications()}
+          returnTo={props.returnTo}
+          current={props.authority.isCurrent}
+        />
+        <WatchGuidance scope="publication" />
+      </div>
+    );
   if (
     props.session.state !== 'signed-in' ||
     typeof props.session.subject !== 'string' ||

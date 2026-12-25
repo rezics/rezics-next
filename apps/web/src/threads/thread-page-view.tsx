@@ -1,3 +1,4 @@
+import { WatchPopover } from './discussion-watch-entry';
 import { publicationReturnForPlace } from './publication-return';
 import { ThreadPublicationPin } from '../community/realm-community/publication-controls';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
@@ -5,7 +6,7 @@ import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
 import { RemovedPost } from './post-removed';
 import { OpeningPostReply, ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
 import { ReviewThemePicker, type ThemeChoice } from './review-theme-picker';
-import { draftFetch, InlinePostEditor, SignInPrompt } from './composer';
+import { draftFetch, InlinePostEditor } from './composer';
 import { erasePost, restorePost as restorePostAction, revisePost, type WriteFailure } from './actions';
 import type { ThreadSubject } from './subjects';
 import type { VoteCitation } from './post-writes';
@@ -149,15 +150,15 @@ function readingDestinations({
   return { publication, origin, directoryReturn, subjectReturn };
 }
 
-export function ThreadReaderTools(props: ReadingContextProps & { watch: ReactNode }) {
-  const { page, title, watch, publicationReturnCurrent = true } = props;
+function ThreadReaderTools(props: ReadingContextProps & { mute: ReactNode }) {
+  const { page, title, mute, publicationReturnCurrent = true } = props;
   const { origin, directoryReturn, subjectReturn } = readingDestinations(props);
   return (
     <div
       data-slot="thread-reader-actions"
       className="flex min-w-0 flex-wrap items-center gap-3 [overflow-wrap:anywhere]"
     >
-      {watch}
+      {mute}
       {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
         <FavoriteButton />
       ) : null}
@@ -188,7 +189,9 @@ export function ThreadReaderTools(props: ReadingContextProps & { watch: ReactNod
   );
 }
 
-export function ThreadReadingHeader(props: ReadingContextProps & { isCurrent?: () => boolean }) {
+export function ThreadReadingHeader(
+  props: ReadingContextProps & { isCurrent?: () => boolean; notifications?: ReactNode },
+) {
   const { page, title, publicationReturnCurrent = true, isCurrent } = props;
   const { publication, origin, directoryReturn, subjectReturn } = readingDestinations(props);
   return (
@@ -207,19 +210,22 @@ export function ThreadReadingHeader(props: ReadingContextProps & { isCurrent?: (
           kind={page.thread.kind}
           question={page.thread.firstPost.availability === 'available' && page.thread.question === true}
         />
-        {publicationReturnCurrent && publication && page.thread.firstPost.availability === 'available' ? (
+        {page.thread.firstPost.availability === 'available' ? (
           <div
             data-slot="thread-pin-actions"
             className="ms-auto flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
           >
-            <ThreadPublicationPin
-              placeId={publication.id}
-              kind={page.thread.kind}
-              threadId={page.thread.id}
-              sourceRevisionId={page.thread.firstPost.revisionId}
-              title={title ?? m.threads_untitled()}
-              {...(isCurrent ? { isCurrent } : {})}
-            />
+            {props.notifications}
+            {publicationReturnCurrent && publication ? (
+              <ThreadPublicationPin
+                placeId={publication.id}
+                kind={page.thread.kind}
+                threadId={page.thread.id}
+                sourceRevisionId={page.thread.firstPost.revisionId}
+                title={title ?? m.threads_untitled()}
+                {...(isCurrent ? { isCurrent } : {})}
+              />
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -762,9 +768,6 @@ export function ThreadPage() {
             activityQueryKey={activeAdmission.queryKey}
             readerSubject={subject}
             Post={ThreadReadingPost}
-            signedOut={
-              <SignInPrompt compact returnTo={`${returnTo.split('#')[0]}#reply`} label={m.threads_sign_in_to_reply()} />
-            }
             personal={personal}
             replyReadPending={routeLoading || personalQuery.isFetching}
             session={session}
@@ -782,23 +785,16 @@ export function ThreadPage() {
                 placeReturn={placeReturn}
                 pollReturn={pollReturn}
                 publicationReturn={search.subjectReturn}
-                isCurrent={isCallbackCurrent}
-                publicationReturnCurrent={!currentPageUnavailable}
-              />
-            )}
-            renderReaderTools={(title, visiblePage) => (
-              <ThreadReaderTools
-                page={visiblePage}
-                title={title}
-                placeReturn={placeReturn}
-                pollReturn={pollReturn}
-                publicationReturn={search.subjectReturn}
-                publicationReturnCurrent={!currentPageUnavailable}
-                watch={
-                  <>
+                notifications={
+                  <WatchPopover
+                    // A refresh replaces private Watch authority without dismissing the reader's panel.
+                    key={JSON.stringify([loadedPage.callerAdmission.id, session, subject])}
+                    title={m.thread_reply_notifications()}
+                    current={isCallbackCurrent}
+                  >
                     <ThreadWatch
-                      key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
                       threadId={visiblePage.thread.id}
+                      title={title ?? m.threads_untitled()}
                       session={session}
                       sessionKnown={session !== 'unknown'}
                       viewerId={subject ?? undefined}
@@ -819,13 +815,37 @@ export function ThreadPage() {
                               : {}),
                           }
                         : {})}
-                      returnTo={returnTo}
+                      returnTo={threadLocation(
+                        locale,
+                        { id, title },
+                        cursor,
+                        post,
+                        undefined,
+                        placeReturn,
+                        pollReturn,
+                        search.subjectReturn,
+                      )}
                       isCurrent={isCallbackCurrent}
                       refreshAdvice={async () => {
                         await refreshThreadPage();
                       }}
                     />
-                    {session === 'signed-in' &&
+                  </WatchPopover>
+                }
+                isCurrent={isCallbackCurrent}
+                publicationReturnCurrent={!currentPageUnavailable}
+              />
+            )}
+            renderReaderTools={(title, visiblePage) =>
+              session === 'signed-in' ? (
+                <ThreadReaderTools
+                  page={visiblePage}
+                  title={title}
+                  placeReturn={placeReturn}
+                  pollReturn={pollReturn}
+                  publicationReturn={search.subjectReturn}
+                  publicationReturnCurrent={!currentPageUnavailable}
+                  mute={
                     subject &&
                     binding.current &&
                     !currentPageUnavailable &&
@@ -840,11 +860,11 @@ export function ThreadPage() {
                         viewerId={subject}
                         isCurrent={isCallbackCurrent}
                       />
-                    ) : null}
-                  </>
-                }
-              />
-            )}
+                    ) : null
+                  }
+                />
+              ) : null
+            }
             onMutation={refreshThreadQueries}
             onPageRefresh={(reason) => refreshThreadPage(false, reason)}
             onPostIdsChange={receivePostIds}
@@ -902,6 +922,7 @@ export function ThreadReadingPost({
   replyParentReader,
   replyPending,
   replyUnavailable = false,
+  guestReplyHref,
   onQuoteReply,
   onReply,
   acceptedAnswerAction,
@@ -945,6 +966,7 @@ export function ThreadReadingPost({
   replyParentReader?: ReplyParentReader | undefined;
   replyPending: boolean;
   replyUnavailable?: boolean;
+  guestReplyHref?: string | undefined;
   onQuoteReply?: ReplyQuoteReceiver | undefined;
   onReply: () => void;
   acceptedAnswerAction?: ReactNode;
@@ -1383,6 +1405,18 @@ export function ThreadReadingPost({
   }
 
   const author = authorId === undefined ? undefined : authors?.[authorId];
+  const guestReply = guestReplyHref
+    ? {
+        returnTo: guestReplyHref,
+        target: [
+          target.kind === 'post' ? m.thread_branch_position({ position: pageIndex + 1 }) : null,
+          author && author.id === authorId && author.state !== 'deleted' ? author.displayName : null,
+          threadTitle ?? m.threads_untitled(),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }
+    : undefined;
   return (
     <PostReadingFrame
       anchorId={anchorId}
@@ -1510,7 +1544,12 @@ export function ThreadReadingPost({
               reply={
                 target.kind === 'thread'
                   ? undefined
-                  : { onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }
+                  : {
+                      onReply,
+                      disabled: replyPending || !personalReady,
+                      label: m.thread_reply_to_post(),
+                      guestReply,
+                    }
               }
               overflow={
                 editing || translating === lifetime ? (
@@ -1557,8 +1596,9 @@ export function ThreadReadingPost({
                 )
               }
             >
-              {target.kind === 'thread' && signedIn && !editing ? (
+              {target.kind === 'thread' && (signedIn || guestReplyHref) && !editing ? (
                 <OpeningPostReply
+                  guestReply={guestReply}
                   disabled={replyPending || !personalReady}
                   onReply={() => {
                     if (current()) onReply();

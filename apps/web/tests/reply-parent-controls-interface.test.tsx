@@ -237,7 +237,6 @@ test('reply parent controls keep independent associations, private failures and 
             readerSubject={viewerId}
             readAuthority={authority}
             Post={ThreadReadingPost}
-            signedOut={null}
             returnTo="/"
             renderHeader={() => null}
             onMutation={async () => {}}

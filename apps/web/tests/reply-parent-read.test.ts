@@ -132,7 +132,6 @@ test('Default thread reading identifies a currently disclosed parent and explici
           session: 'signed-in',
           Post: CapturePost,
           returnTo: '/',
-          signedOut: null,
           renderHeader: () => null,
           onMutation: async () => {},
           onPageRefresh: async () => source,

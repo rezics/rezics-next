@@ -202,7 +202,13 @@ function RealmWindow({ realmId, search }: RealmList) {
             {heading}
           </PageHeading>
           {page.state === 'ready' ? (
-            <DiscussionActions placeId={realmId} returnTo={returnHref} current={resultCurrent} ready />
+            <DiscussionActions
+              placeId={realmId}
+              placeTitle={page.realmTitle}
+              returnTo={returnHref}
+              current={resultCurrent}
+              ready
+            />
           ) : null}
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 empty:hidden [&>details[open]]:order-last [&>details[open]]:basis-full">
@@ -346,7 +352,9 @@ function RealmWindow({ realmId, search }: RealmList) {
                     }
                     preview={
                       thread.excerpt && thread.excerpt.trim() !== thread.title?.trim() ? (
-                        <p className="line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-1">{thread.excerpt}</p>
+                        <p className="line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-1">
+                          {thread.excerpt}
+                        </p>
                       ) : undefined
                     }
                   />

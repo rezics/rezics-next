@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,10 +10,9 @@ import {
   readNativeThreadWatch,
   setNativeThreadWatch,
 } from '../../../threads/thread-watch-native';
-import { ThreadReaderTools } from '../../../threads/thread-page-view';
-import type { ThreadReadingPage } from '../../../threads/thread-reading';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { threadLocation } from '../../../threads/thread-href';
 import recordedThread from '../../../kernel/recorded/thread.json';
-import recordedPosts from '../../../kernel/recorded/thread-posts.json';
 
 type Example =
   | 'not-watching'
@@ -28,16 +26,7 @@ type Example =
   | 'anonymous'
   | 'session-replacement';
 
-const page = {
-  thread: { ...recordedThread.thread, placeId: PAGE_GLOBAL_CONTEXT },
-  posts: recordedPosts,
-  subjects: [],
-  provenanceSubjects: [],
-  authors: {},
-  mentions: {},
-  verification: { sitekey: '', scriptUrl: '' },
-  now: '2026-10-24T00:00:00Z',
-} as ThreadReadingPage;
+const { thread } = recordedThread;
 
 /** Prepared wire responses pass through the installed generated client and the production outcome mapping. */
 function connectedExample(example: Example) {
@@ -94,28 +83,23 @@ function ThreadWatchPageStory({ example }: { example: Example }) {
   return (
     <QueryClientProvider client={model.client}>
       <main className="mx-auto max-w-3xl space-y-5 p-4">
-        <ThreadReaderTools
-          page={page}
-          title={page.thread.title}
-          watch={
-            <ThreadWatch
-              threadId={page.thread.id}
-              session={model.anonymous ? 'signed-out' : 'signed-in'}
-              sessionKnown
-              viewerId={model.anonymous ? undefined : 'reader-example'}
-              sessionStamp={seeded ? `story-admission:${sourceRevision}` : 'story-admission'}
-              admitted
-              readAuthority={seeded ? authority : model}
-              returnTo={`/threads/${page.thread.id}/letters-from-b-612`}
-              native={model.native}
-              {...(seeded ? { initialWatching: seededWatching, refreshAdvice } : {})}
-            />
-          }
-        />
-        <article className="space-y-3">
-          <h2 className="text-lg font-medium">Opening post</h2>
-          <p>The conversation stays readable while your private watch setting is checked or recovered.</p>
-        </article>
+        <h1 className="text-xl font-semibold">{thread.title}</h1>
+        <section className="space-y-2">
+          <h2 className="font-medium">{m.thread_reply_notifications()}</h2>
+          <ThreadWatch
+            threadId={thread.id}
+            title={thread.title}
+            session={model.anonymous ? 'signed-out' : 'signed-in'}
+            sessionKnown
+            viewerId={model.anonymous ? undefined : 'reader-example'}
+            sessionStamp={seeded ? `story-admission:${sourceRevision}` : 'story-admission'}
+            admitted
+            readAuthority={seeded ? authority : model}
+            returnTo={threadLocation(getLocale(), thread)}
+            native={model.native}
+            {...(seeded ? { initialWatching: seededWatching, refreshAdvice } : {})}
+          />
+        </section>
       </main>
     </QueryClientProvider>
   );
@@ -129,7 +113,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Discussion controls and browser-session examples use prepared GET {watching} and PUT/DELETE 204 responses through the generated client. Native execution is verified separately.',
+          'Reply notifications and browser-session examples use prepared GET {watching} and PUT/DELETE 204 responses through the generated client. Native execution is verified separately.',
       },
     },
   },
@@ -225,6 +209,8 @@ export const AccessLost: Story = {
 export const AnonymousReader: Story = {
   args: { example: 'anonymous' },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText(m.thread_watch_anonymous());
+    const control = await within(canvasElement).findByRole('button', { name: m.thread_watch_watch() });
+    await expect(control).toBeEnabled();
+    await expect(within(canvasElement).queryByText(m.thread_watch_not_watching())).toBeNull();
   },
 };

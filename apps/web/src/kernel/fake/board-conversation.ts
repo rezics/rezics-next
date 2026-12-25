@@ -33,17 +33,13 @@ const source = { epoch: 2, position: '18' };
 export const discussionAuthors = {
   mira: { id: id(20), displayName: 'Mira Okabe', handle: 'mira', avatar: null },
   jonas: { id: id(21), displayName: 'Jonas Lind', handle: 'jonas', avatar: null },
+  ana: { id: id(22), displayName: 'Ana María Torres de la Vega', handle: 'careful_reader', avatar: null },
 };
 const authors = [
   { id: discussionReaderId, displayName: 'Casey Reader', handle: 'casey', avatar: null },
   discussionAuthors.mira,
   discussionAuthors.jonas,
-  {
-    id: id(22),
-    displayName: 'A reader with a long name who keeps detailed notes',
-    handle: 'careful_reader',
-    avatar: null,
-  },
+  discussionAuthors.ana,
 ];
 export function conversationAuthor(id: string) {
   const { displayName, handle } = authors.find((author) => author.id === id)!;
@@ -300,7 +296,7 @@ function largeBoardThread(index: number): Thread {
   const date = new Date(Date.UTC(2026, 10, 30, 12) - index * 2 * 60 * 60_000).toISOString();
   const value = thread(
     threadIndexStart + index,
-    index % 17 === 16 ? null : `${subject} · ${index + 1}`,
+    index % 17 === 16 ? null : index < boardTopics.length ? subject : `${subject} · ${index + 1}`,
     index % 4 === 2
       ? 'We paired each passage with notes from the reading group. The translators make different choices about where a sentence ends.\n\n' +
           'Which version sounds more natural when you read it aloud?'
@@ -684,6 +680,13 @@ export const routes: FakeRoute[] = [
       if (question) {
         const postId = match?.[2];
         return question.firstPost.id === postId || publicQuestionReplies(question).some(({ id }) => id === postId)
+          ? { status: 200, cursor: null }
+          : { status: 404, code: 'not_found' };
+      }
+      if (match?.[1] === conversationDiscussion.id) {
+        const postId = match[2];
+        return conversationDiscussion.firstPost.id === postId ||
+          conversationDiscussionReplies.some(({ id }) => id === postId)
           ? { status: 200, cursor: null }
           : { status: 404, code: 'not_found' };
       }

@@ -228,7 +228,7 @@ test('after a command conflict, inspection replaces the stale notice with curren
   expect(commands[1]?.idempotencyKey).not.toBe(commands[0]?.idempotencyKey);
 });
 
-test('signed-out readers get a safe realm discussion return and make no private request', async () => {
+test('signed-out readers can choose Watch without a private request or a guessed state', async () => {
   let reads = 0;
   const native: BoardWatchNative = {
     async read() {
@@ -242,8 +242,9 @@ test('signed-out readers get a safe realm discussion return and make no private 
   render({ ...baseline, session: { state: 'signed-out', subject: null, csrfToken: null }, native });
   await settle();
   expect(reads).toBe(0);
-  const link = [...host.querySelectorAll('a')].find((item) => item.textContent === m.board_watch_sign_in());
-  expect(link?.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(baseline.returnTo)}`);
+  expect(button(m.board_watch_start())).toBeDefined();
+  expect(button(m.board_watch_stop())).toBeUndefined();
+  expect(host.textContent).not.toContain(m.board_watch_current_not_watching());
 });
 
 test('retiring a realm discussion visit rejects its late watch receipt and keeps the replacement authority', async () => {

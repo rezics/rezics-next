@@ -41,7 +41,7 @@ const watch: BoardWatchNative = {
 export function RealmDiscussionWatch({
   placeId,
   ...props
-}: Pick<BoardWatchControlProps, 'returnTo' | 'session' | 'authority'> & { placeId: string }) {
+}: Pick<BoardWatchControlProps, 'returnTo' | 'session' | 'authority' | 'placeTitle'> & { placeId: string }) {
   return <BoardWatchControl {...props} boardId={placeId} native={watch} />;
 }
 

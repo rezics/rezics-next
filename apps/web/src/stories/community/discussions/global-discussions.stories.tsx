@@ -7,6 +7,7 @@ import {
   conversationDiscussion,
   conversationLong,
   conversationUntitled,
+  discussionAuthors,
   largeConversationThread,
   otherAuthorsQuestionThread,
   questionThread,
@@ -28,7 +29,7 @@ const second = [questionThread, conversationUntitled];
 const authors = [
   [conversationDiscussion.authorId, 'Mira Okabe', 'mira'],
   [conversationLong.authorId, 'Jonas Lind', 'jonas'],
-  [largeConversationThread.authorId, 'A reader with a long name who keeps detailed notes', 'careful_reader'],
+  [largeConversationThread.authorId, discussionAuthors.ana.displayName, discussionAuthors.ana.handle],
   [questionThread.authorId, 'Casey Reader', 'casey'],
 ].map(([id, displayName, handle]) => ({ id, displayName, handle, state: 'active', kind: 'actor', automated: false }));
 
@@ -220,13 +221,33 @@ export const GuestStartInteraction: Story = {
   play: async ({ canvasElement }) => {
     const start = await within(canvasElement).findByRole('button', { name: m.board_start_thread() });
     await userEvent.click(start);
-    const dialog = await screen.findByRole('dialog', { name: m.account_action_dialog_title() });
+    const dialog = await screen.findByRole('dialog', { name: m.board_start_thread() });
     await expect(within(dialog).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
       'href',
       expect.stringContaining(encodeURIComponent(`/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}`)),
     );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(start).toHaveFocus());
+  },
+};
+
+export const GuestWatchInteraction: Story = {
+  tags: ['interaction'],
+  args: { path: '/discussions?sort=hot' },
+  play: async ({ canvasElement }) => {
+    const bell = await within(canvasElement).findByRole('button', { name: m.realm_follow_discussion_notifications() });
+    await userEvent.click(bell);
+    const watch = await screen.findByRole('button', { name: m.board_watch_start() });
+    await userEvent.click(watch);
+    const dialog = await screen.findByRole('dialog', { name: m.board_watch_start() });
+    const login = within(dialog).getByRole('link', { name: m.account_sign_in() });
+    await expect(new URL(login.getAttribute('href')!, window.location.href).searchParams.get('return_to')).toBe(
+      `/${getLocale()}/discussions?sort=hot`,
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(watch).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(bell).toHaveFocus());
   },
 };
 

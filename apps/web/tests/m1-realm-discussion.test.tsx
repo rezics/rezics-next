@@ -32,7 +32,6 @@ const { loadRealmPage } = await import('../src/community/realm-page-model');
 const { readThreadPage } = await import('../src/threads/reads');
 const { ThreadReading } = await import('../src/threads/thread-reading');
 const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/threads/thread-page-view');
-const { SignInPrompt } = await import('../src/threads/composer');
 const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -129,10 +128,6 @@ test('a Realm discussion opens the selected conversation and returns to the same
         session: 'signed-out',
         readerSubject: null,
         returnTo: `/en/threads/${threadPage.thread.id}`,
-        signedOut: createElement(SignInPrompt, {
-          returnTo: `/en/threads/${threadPage.thread.id}`,
-          label: m.threads_sign_in_to_reply(),
-        }),
         renderHeader: (title, current) =>
           createElement(ThreadReadingHeader, { page: current, title, placeReturn: origin }),
         onMutation: async () => {},
@@ -141,7 +136,7 @@ test('a Realm discussion opens the selected conversation and returns to the same
       `/en/threads/${threadPage.thread.id}`,
     );
     expect(reading).toContain(m.thread_posts_heading());
-    expect(reading).toContain(m.threads_sign_in_to_reply());
+    expect(reading).toContain(m.thread_reply_placeholder());
     expect(reading).toContain(`href="${origin}"`);
     for (const post of threadPage.posts.posts) {
       if (post.availability !== 'available') continue;
