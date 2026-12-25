@@ -301,7 +301,7 @@ async function touchCollection(
   time: string,
   transactionId: string,
   structural = false,
-): Promise<void> {
+): Promise<number> {
   const updated = await tx.query<{ revision: number }>(
     `UPDATE library.collection
         SET updated_at = $1::timestamptz, transaction_id = $2::uuid,
@@ -311,11 +311,18 @@ async function touchCollection(
     [time, transactionId, route, collectionId, Number(structural)],
   );
   if (updated.rows.length !== 1) throw notFound();
+  return updated.rows[0]!.revision;
 }
 
-async function activeCollection(tx: CommandTransaction, route: number, collectionId: string): Promise<Collection> {
+async function activeCollection(
+  tx: CommandTransaction,
+  route: number,
+  collectionId: string,
+  expectedRevision?: number,
+): Promise<Collection> {
   const current = await readCollection(tx, route, collectionId);
   if (!current || current.state !== 'active') throw notFound();
+  if (expectedRevision !== undefined && current.revision !== expectedRevision) throw new ProblemError('conflict');
   return current;
 }
 
@@ -1251,7 +1258,8 @@ export function createCollectionCommands(config: {
     memberId: string,
     move: { after?: string | null },
     requestKey: string,
-  ): Promise<CommandOutcome<CollectionMember>> {
+    expectedRevision?: number,
+  ): Promise<CommandOutcome<CollectionMember & { collectionRevision?: number }>> {
     collectionRoute(memberId);
     const position = positionOf(move.after);
     const route = collectionRoute(collectionId);
@@ -1263,9 +1271,14 @@ export function createCollectionCommands(config: {
           'collection:update',
           'library.collection.member.move',
           requestKey,
-          { collectionId, memberId, ...(move.after === undefined ? {} : { after: move.after }) },
+          {
+            collectionId,
+            memberId,
+            ...(move.after === undefined ? {} : { after: move.after }),
+            ...(expectedRevision === undefined ? {} : { expectedRevision: revisionOf(expectedRevision) }),
+          },
           async (tx, command) => {
-            await activeCollection(tx, route, collectionId);
+            await activeCollection(tx, route, collectionId, expectedRevision);
             const placed = await placeInCollection(tx, route, collectionId, position, memberId, true);
             if (placed.respace.length > 0) {
               await tx.query('SET CONSTRAINTS library.collection_member_ordinal_key DEFERRED');
@@ -1274,8 +1287,18 @@ export function createCollectionCommands(config: {
             }
             const value = await moveMemberRow(tx, route, collectionId, memberId, placed.ordinalKey, command);
             if (!value) throw notFound();
-            await touchCollection(tx, route, collectionId, command.time, command.transactionId, true);
-            return { value, events: [memberEvent(collectionId, value.id, value.subjectId)] };
+            const collectionRevision = await touchCollection(
+              tx,
+              route,
+              collectionId,
+              command.time,
+              command.transactionId,
+              true,
+            );
+            return {
+              value: expectedRevision === undefined ? value : { ...value, collectionRevision },
+              events: [memberEvent(collectionId, value.id, value.subjectId)],
+            };
           },
         ),
       (dispatch) => withCollectionOrderDeclaration('edit', dispatch),
@@ -1288,6 +1311,7 @@ export function createCollectionCommands(config: {
     memberId: string,
     change: { note: string | null },
     requestKey: string,
+    expectedRevision?: number,
   ): Promise<CommandOutcome<CollectionMember>> {
     collectionRoute(memberId);
     const note = optionalText(change.note, NOTE_LIMIT);
@@ -1298,9 +1322,14 @@ export function createCollectionCommands(config: {
       'collection:update',
       'library.collection.member.note',
       requestKey,
-      { collectionId, memberId, note },
+      {
+        collectionId,
+        memberId,
+        note,
+        ...(expectedRevision === undefined ? {} : { expectedRevision: revisionOf(expectedRevision) }),
+      },
       async (tx, command) => {
-        await activeCollection(tx, route, collectionId);
+        await activeCollection(tx, route, collectionId, expectedRevision);
         const value = await updateMemberNoteRow(tx, route, collectionId, memberId, note, command);
         if (!value) throw notFound();
         await touchCollection(tx, route, collectionId, command.time, command.transactionId);

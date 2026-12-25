@@ -9,6 +9,7 @@ import {
   knowledgePublicationId,
   knowledgePublicationText,
   knowledgeRevisionId,
+  knowledgeSharedSubjectId,
   knowledgeSourceSha256,
   knowledgeTitle,
 } from './knowledge-document-fixtures';
@@ -60,6 +61,32 @@ export const SignInToExactPublication: Story = {
     await expect(target.pathname).toBe('/auth/sign-in');
     await expect(target.searchParams.getAll('return_to')).toEqual([`/${getLocale()}${exactPath}`]);
     await expect(live.reads).toContainEqual({ revisionId: null, authorized: false, status: 200 });
+  },
+};
+
+const sharedVisit = () => `/${getLocale()}/subjects/${knowledgeSharedSubjectId}/the-last-ferry`;
+const associated = knowledgePublicDocumentFixture();
+
+export const FromAnotherSubject: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={`${exactPath}&returnTo=${encodeURIComponent(sharedVisit())}`}
+      prepareFixture={associated.prepare}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const main = within(await canvas.findByRole('main'));
+    await expect(await main.findByRole('link', { name: m.knowledge_discovery_return() })).toHaveAttribute(
+      'href',
+      sharedVisit(),
+    );
+    const note = await main.findByRole<HTMLAnchorElement>('link', { name: m.knowledge_reference_note() });
+    const target = new URL(new URL(note.href).searchParams.get('return_to')!, window.location.origin);
+    await expect(target.pathname).toBe(`/${getLocale()}/knowledge/new`);
+    await expect(target.searchParams.get('subjectId')).toBe(knowledgeSharedSubjectId);
+    await expect(target.searchParams.get('citation')).toBe(`/${getLocale()}${exactPath}`);
+    await expect(associated.reads).toContainEqual({ revisionId: knowledgeRevisionId, authorized: false, status: 200 });
   },
 };
 

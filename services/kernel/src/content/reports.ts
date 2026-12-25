@@ -1076,7 +1076,7 @@ export async function readReportTargetInspection(
   dependencies: ReportDependencies,
   report: ReportView,
   context: ReadContext,
-): Promise<Readonly<{ current: ReportTargetInspection; reportedRevision: ReportTargetInspection }>> {
+): Promise<Readonly<{ current: ReportTargetInspection; reportedRevision: ReportTargetInspection; unrestrictedPostRevision?: boolean }>> {
   const target = report.target;
   const notAvailable: ReportTargetInspection = { state: 'unavailable', value: null, destination: null };
   if (target.kind === 'manuscript') {
@@ -1109,6 +1109,7 @@ export async function readReportTargetInspection(
     clock: dependencies.clock,
   };
   let reportedRevision: ReportTargetInspection = notAvailable;
+  let unrestrictedPostRevision = false;
   if (report.revisionId && (target.kind === 'thread' || target.kind === 'post')) {
     const metadata = await snapshot(dependencies, report.revisionId, context.deadline, (client) =>
       readInspectionRevision.run(client, {
@@ -1127,6 +1128,8 @@ export async function readReportTargetInspection(
         report.revisionId,
       );
       const post = result.value;
+      unrestrictedPostRevision = target.kind === 'post' && metadata.value.unrestricted === true &&
+        post?.availability === 'available' && post.id === target.id && post.revisionId === report.revisionId;
       reportedRevision = {
         state:
           post?.availability === 'available' ? 'available' : post?.availability === 'erased' ? 'erased' : 'unavailable',
@@ -1174,7 +1177,7 @@ export async function readReportTargetInspection(
     current = { ...notAvailable, state: availability === 'available' ? 'available' : 'unavailable' };
   }
 
-  return { current, reportedRevision };
+  return { current, reportedRevision, unrestrictedPostRevision };
 }
 
 /** Dismissal can settle an independently readable report after its target is

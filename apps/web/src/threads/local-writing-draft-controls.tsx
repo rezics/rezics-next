@@ -9,6 +9,7 @@ import {
   BrowserWritingStore,
   LocalWritingDraft,
   prepareWriting,
+  type SavedWriting,
   type WritingPayload,
   type WritingScope,
 } from './local-writing-draft';
@@ -17,17 +18,15 @@ const action = 'ui-control text-left leading-snug';
 const date = (value: number) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(value);
 
-/** Only the existing admitted editor supplies authority; this hook adds no read or network autosave. */
-export function useLocalWritingDraft(input: {
+type WritingVisit = {
   actor: string | null;
   scope: WritingScope | null;
   current: () => boolean;
-  signal: AbortSignal;
+  signal?: AbortSignal;
   admitted: boolean;
-  title: string;
-  body: DocumentSnapshot;
-  suspended: boolean;
-}) {
+};
+
+function useWritingRecovery<T extends WritingVisit>(input: T) {
   const latest = useRef(input);
   latest.current = input;
   const scopeKey = JSON.stringify([input.actor, input.scope]);
@@ -39,7 +38,7 @@ export function useLocalWritingDraft(input: {
       return;
     }
     const owner = new AbortController();
-    const signal = AbortSignal.any([owner.signal, input.signal]);
+    const signal = input.signal ? AbortSignal.any([owner.signal, input.signal]) : owner.signal;
     const draft = new LocalWritingDraft(
       () => new BrowserWritingStore(window.localStorage),
       input.actor,
@@ -65,6 +64,19 @@ export function useLocalWritingDraft(input: {
     };
   }, [scopeKey, input.signal, input.admitted, generation]);
   const draft = bound?.key === scopeKey && input.admitted && input.current() ? bound.draft : null;
+  return { latest, draft, setGeneration };
+}
+
+/** Only the admitted editor can enable browser saving. */
+export function useLocalWritingDraft(
+  input: WritingVisit & {
+    signal: AbortSignal;
+    title: string;
+    body: DocumentSnapshot;
+    suspended: boolean;
+  },
+) {
+  const { latest, draft, setGeneration } = useWritingRecovery(input);
   const read = () => prepareWriting(latest.current.title, latest.current.body);
   useLayoutEffect(() => {
     if (!draft) return;
@@ -91,6 +103,50 @@ function useRedaction(host: RefObject<HTMLDivElement | null>, draft: LocalWritin
     if (draft.signal.aborted) redact();
     return () => draft.signal.removeEventListener('abort', redact);
   }, [draft, host]);
+}
+
+function SavedWritingText({ preview }: { preview: SavedWriting }) {
+  return (
+    <>
+      <p>{m.thread_draft_dated({ date: date(preview.updated) })}</p>
+      {preview.state === 'unknown' ? (
+        <p role="alert">{m.thread_draft_unknown()}</p>
+      ) : (
+        <pre
+          data-private-writing
+          className="max-h-48 min-w-0 select-text overflow-y-auto whitespace-pre-wrap font-sans [overflow-wrap:anywhere]"
+        >
+          {[preview.payload.title, preview.payload.text].filter(Boolean).join('\n\n')}
+        </pre>
+      )}
+      {preview.payload.attachmentRepair ? <p>{m.thread_draft_attachments()}</p> : null}
+    </>
+  );
+}
+
+/** A publication on another device can occupy this place while the browser still holds unsent writing. */
+export function LocalWritingPreview(visit: WritingVisit) {
+  const { draft } = useWritingRecovery(visit);
+  return draft ? <ReadOnlyPreview draft={draft} /> : null;
+}
+
+function ReadOnlyPreview({ draft }: { draft: LocalWritingDraft }) {
+  const { preview, issue } = useSyncExternalStore(draft.subscribe, draft.snapshot, draft.snapshot);
+  const host = useRef<HTMLDivElement>(null);
+  useRedaction(host, draft);
+  if (issue) return <p role="status">{m.own_drafts_browser_unavailable()}</p>;
+  if (!preview) return null;
+  return (
+    <div ref={host} className="mt-2 w-full min-w-0 text-sm">
+      <details className="space-y-2">
+        <NativeDisclosureSummary className="min-h-10 cursor-pointer font-medium underline underline-offset-4">
+          {m.own_drafts_browser_source()}
+        </NativeDisclosureSummary>
+        <SavedWritingText preview={preview} />
+        {preview.state === 'unsent' && <p>{m.thread_draft_export_hint()}</p>}
+      </details>
+    </div>
+  );
 }
 
 export function LocalWritingDraftControls({
@@ -177,18 +233,7 @@ export function LocalWritingDraftControls({
       {(publication ? state.pending : blocked) ? <p role="status">{m.thread_draft_unknown()}</p> : null}
       {preview ? (
         <section className="min-w-0 space-y-2" aria-label={m.thread_draft_preview()}>
-          <p>{m.thread_draft_dated({ date: date(preview.updated) })}</p>
-          {preview.state === 'unknown' ? (
-            <p role="alert">{m.thread_draft_unknown()}</p>
-          ) : (
-            <pre
-              data-private-writing
-              className="max-h-48 min-w-0 overflow-y-auto whitespace-pre-wrap font-sans [overflow-wrap:anywhere]"
-            >
-              {[preview.payload.title, preview.payload.text].filter(Boolean).join('\n\n')}
-            </pre>
-          )}
-          {preview.payload.attachmentRepair ? <p>{m.thread_draft_attachments()}</p> : null}
+          <SavedWritingText preview={preview} />
           {confirmRestore ? <p role="alert">{m.thread_draft_replace_live()}</p> : null}
           <div className="flex min-w-0 flex-wrap gap-2">
             <Button type="button" className={action} disabled={!canRestore} onClick={restore}>

@@ -15,6 +15,13 @@ admission, before receipt access. Retention timestamp bind ceilings use PostgreS
 29-byte timestamp observed at the failing command. Retained cleanup remains bounded, child-first, and on its original
 transaction and Pool.
 
+The Collection editor binds each note and move to the last confirmed parent revision with a quoted
+`If-Match`. Check it inside the member command after receipt lookup. A stale save cannot attach a private
+note after another editor publishes, or move an occurrence against a newly arranged list. A guarded move
+returns its actual `Library-Collection-Revision` even on replay. A respace can advance it more than once.
+Unconditional placements keep their existing identity. Ordinary adds send the reviewed `expectedVisibility`
+and can still append after unrelated additions. Pasted Edition links keep their stricter private revision check.
+
 `collection-command-work.ts` owns mechanical accounting and deadline helpers without importing command support.
 Metadata history and retention bounds use that leaf. Episode storage no longer imports the begin-command adapter,
 Source custody or builtin materialization. Rule admission uses composed Access admission, active release and owner

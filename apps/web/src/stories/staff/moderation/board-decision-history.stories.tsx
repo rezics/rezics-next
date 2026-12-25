@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-router';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
+import { restoredVersion } from '../../moderation/decisions/fixtures';
 import { queueViewports } from './fixtures';
 import { createWorkbenchLoader } from '../../../moderation/workbench-queue/route-loader';
 import { WorkbenchRoutePage } from '../../../moderation/workbench-queue/route-page';
@@ -64,7 +65,9 @@ function HistoryStory({ page: supplied, search }: { page: HistoryRead; search: W
           return response({
             viewer: { kind: 'board-moderator' },
             entries:
-              cursor === null ? supplied.entries.map((row) => ({ ...row, appeal: null, appealDeadline: null })) : [],
+              cursor === null
+                ? supplied.entries.map((row) => ({ ...row, appeal: row.appeal ?? null, appealDeadline: null }))
+                : [],
             nextCursor: cursor === null ? supplied.next : null,
           });
         }
@@ -72,11 +75,11 @@ function HistoryStory({ page: supplied, search }: { page: HistoryRead; search: W
         if (selected)
           return response({
             ...selected,
-            appeal: null,
+            appeal: selected.appeal ?? null,
             appealDeadline: null,
             viewer: {
               affectedAuthor: false,
-              observedAt: selected.decidedAt,
+              observedAt: selected.appeal?.resolvedAt ?? selected.decidedAt,
               appeal: { state: 'unavailable', reason: 'not_affected_author' },
             },
             targetContext: { state: 'concealed' },
@@ -187,7 +190,25 @@ export const Populated: Story = {
     await waitFor(() => expect(canvasElement.querySelector('#workbench-queue-reports')).toHaveFocus());
   },
 };
-export const InitialPage: Story = {};
+export const InitialPage: Story = {
+  args: {
+    page: {
+      ...page,
+      entries: [
+        {
+          ...entry,
+          id: restoredVersion.decision.id,
+          targetId: restoredVersion.decision.targetId,
+          revisionId: restoredVersion.decision.revisionId,
+          postRestriction: restoredVersion.decision.postRestriction,
+          decidedAt: restoredVersion.decision.decidedAt,
+          statement: restoredVersion.decision.statement,
+          appeal: restoredVersion.decision.appeal,
+        },
+      ],
+    },
+  },
+};
 export const Withheld: Story = {
   args: {
     page: {

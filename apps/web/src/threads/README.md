@@ -63,6 +63,13 @@ limit and each custom question's scale. Author edits keep the published value se
 **Check current answer** compares that citation to a private read. A newer answer can replace the
 citation only by explicit choice and reaches readers only after the author saves the revision.
 
+On the Reviews page, **Your reviews** finds the author's work across publication places independently of
+public filters. **My ratings** narrows that selection to citations of the original question. Both show the
+publication place and the rating as written. The composer checks [the same selection](../../../../services/kernel/src/content/README.md#public-author-contribution-context)
+for the chosen place before starting or copying a draft. An occupied place offers the existing review
+and the option to change destination. Keep any unsent browser copy available for reading at its original
+place without opening a second publisher. Only the publication command can settle a concurrent submission.
+
 An existing review conflict with an admitted ID replaces the publication buttons with the link to the
 existing review. Open it in another tab with the validated return address so the draft remains available.
 Closing the notice resumes writing. A successful publication opens its Thread with the original reading
@@ -172,7 +179,7 @@ Existing [review-context stories](../stories/community/threads/thread-review-con
 
 ## Discussion titles
 
-The author's existing Edit action includes the title on a published discussion opening. Save sends a changed
+The author's Edit action includes the title on a published discussion or review opening. Save sends a changed
 title with the exact opening revision. A stale write keeps the local edit until the author deliberately replaces
 it with the current version. Acknowledged title changes reread the Thread through the existing reader, then
 replace the current address using the admitted title and the same Thread ID. Old slugs continue through that

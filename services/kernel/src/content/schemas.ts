@@ -310,7 +310,10 @@ export const ReportResponseSchema = t.Object(
               },
               closed,
             ),
-            viewer: t.Object({ canDismiss: t.Boolean(), canTakeDown: t.Boolean() }, closed),
+            viewer: t.Object(
+              { canDismiss: t.Boolean(), canTakeDown: t.Boolean(), canRestrictRevision: t.Optional(t.Literal(true)) },
+              closed,
+            ),
             notes: t.Optional(TriageNotesSchema),
             relatedCases: t.Optional(
               t.Array(
@@ -1835,6 +1838,8 @@ export const AuthorPostsQuerySchema = t.Object(
 export const AuthorThreadsQuerySchema = t.Object(
   {
     ...AuthorPostsQuerySchema.properties,
+    reviewSubjectId: t.Optional(ContentIdSchema),
+    reviewPlaceId: t.Optional(ContentIdSchema),
     kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
   },
   closed,

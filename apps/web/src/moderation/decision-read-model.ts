@@ -12,10 +12,19 @@ export function decisionReadFailure(error: unknown): Exclude<DecisionReadState, 
   return isPlatformClosedError(error) ? 'platform-closed' : isNotFound(error) ? 'closed' : 'unavailable';
 }
 
-export type DecisionIdentity = Pick<ModerationDecision, 'id' | 'targetKind' | 'targetId' | 'revisionId'>;
+export type DecisionIdentity = Pick<
+  ModerationDecision,
+  'id' | 'targetKind' | 'targetId' | 'revisionId' | 'postRestriction'
+>;
 
 export function sameDecision(a: DecisionIdentity, b: DecisionIdentity): boolean {
-  return a.id === b.id && a.targetId === b.targetId && a.targetKind === b.targetKind && a.revisionId === b.revisionId;
+  return (
+    a.id === b.id &&
+    a.targetId === b.targetId &&
+    a.targetKind === b.targetKind &&
+    a.revisionId === b.revisionId &&
+    a.postRestriction === b.postRestriction
+  );
 }
 
 /** A current native source replacement belongs to a new private visit. */

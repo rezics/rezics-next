@@ -180,7 +180,13 @@ class MutedDiscussionsInventory {
   }
 }
 
-export function MutedDiscussionsSection({ io = nativeIO }: { io?: MutedDiscussionsIO | undefined }) {
+export function MutedDiscussionsSection({
+  io = nativeIO,
+  requested = false,
+}: {
+  io?: MutedDiscussionsIO | undefined;
+  requested?: boolean;
+}) {
   const owner = useSettingsSessionOwner(undefined);
   const ambient = useSettingsAmbient();
   const controller = useMemo(
@@ -188,7 +194,7 @@ export function MutedDiscussionsSection({ io = nativeIO }: { io?: MutedDiscussio
     [ambient.timer, io, owner],
   );
   if (!controller || !owner?.subject || owner.snapshot()) return null;
-  return <OwnedMutedDiscussions controller={controller} canClear={!!owner.token} />;
+  return <OwnedMutedDiscussions controller={controller} canClear={!!owner.token} requested={requested} />;
 }
 
 function mutedTitle(title: string) {
@@ -293,7 +299,15 @@ function MutedTitleFinder({
   );
 }
 
-function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDiscussionsInventory; canClear: boolean }) {
+function OwnedMutedDiscussions({
+  controller,
+  canClear,
+  requested,
+}: {
+  controller: MutedDiscussionsInventory;
+  canClear: boolean;
+  requested: boolean;
+}) {
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const heading = useRef<HTMLHeadingElement>(null);
   const refresh = useRef<HTMLButtonElement>(null);
@@ -302,6 +316,9 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
   const returnTo = useRef<MutedDiscussionsInventory | null>(null);
   useLayoutEffect(controller.mount, [controller]);
   useSettingsDisposal(controller.retire);
+  useLayoutEffect(() => {
+    if (requested && controller.snapshot().kind === 'closed') void controller.first();
+  }, [controller, requested]);
   useLayoutEffect(() => {
     const request = returnTo.current;
     if (!request || state.kind === 'clearing' || state.kind === 'loading') return;
@@ -337,7 +354,12 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
     event.stopPropagation();
   };
   return (
-    <ContentSection role="region" aria-labelledby="settings-muted-discussions-heading">
+    <ContentSection
+      id="muted-discussions"
+      className="scroll-mt-20"
+      role="region"
+      aria-labelledby="settings-muted-discussions-heading"
+    >
       <ContentSectionHeader>
         <ContentSectionTitle>
           <h2 ref={heading} id="settings-muted-discussions-heading" tabIndex={-1}>

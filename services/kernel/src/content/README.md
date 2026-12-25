@@ -310,6 +310,14 @@ require admission to that Realm. Each candidate uses its native thread’s curre
 continuation binds the Realm alongside the author, reader and contribution kind. A bounded page can contain no
 matches and still carry a continuation. Omitting the Realm retains the original public profile traversal.
 
+For an author's own review of a work, use `author_threads.list` with `kind=review` and `reviewSubjectId`.
+Only the signed-in author can use this private selection. An optional `reviewPlaceId` selects the exact
+Global or Realm slot and accepts no cursor. Without it, the live reviews of that work use a bounded
+creation-time and thread-ID descending seek across places, with the work bound into the continuation.
+The ordinary profile `order` and `realmId` selectors do not apply. The author-home index supplies candidates.
+The same current thread, opening, context and final disclosure checks apply before returning any review.
+A missing row grants no right to publish. The live-slot uniqueness check on create remains decisive.
+
 Decision: author source snapshots use one deadline-bound connection lifetime; expired or uncertain reads discard the
 client, while rollback stays bounded by the original deadline and preserves the primary error.
 
@@ -1386,14 +1394,16 @@ owned item; it never advances the bulk marker. The inbox is private to its accou
 for list, count and either seen action. The GET list returns newest first, using an immutable notice ordering to break
 time ties. `limit` is 1–50, default 20. `selection` is `all` or `unread`, default `all`. Unread seeks the recipient home
 index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget. Optional
-`kind=mention` seeks the recipient's ordered Mention index before applying the candidate cap. Both selections still
-apply current disclosure to every result. The opaque list cursor (`src/tokens/list-cursor.ts`) binds the account,
+`kind=mention` or `kind=moderation_decision` seeks the matching ordered recipient index before the candidate cap.
+Moderation includes the recipient's report outcomes, author decisions and appeal outcomes. Access to a receipt
+is independent of access to its original target. Both selections still apply current disclosure to every result.
+The opaque list cursor (`src/tokens/list-cursor.ts`) binds the account,
 selection, requested kind when present, limit, current client and authentication epoch. It contains the last raw
 candidate examined, so retrying an unavailable source repeats the same page. Changing either filter starts without
 a cursor. An account replacement cannot reuse its old cursor.
 
 The page returns the current viewer, applied selection, applied kind when requested and owner-admitted actions.
-Bulk `markSeen.through` is a displayed notice identity. An unread continuation omits this global action. Any Mention
+Bulk `markSeen.through` is a displayed notice identity. An unread continuation omits this global action. Any kind-filtered
 page offers only individual acknowledgement because a global through mark could include other kinds.
 
 `GET` and `PUT /v1/accounts/{accountId}/notification-mutes/{threadId}` read and set the signed-in account's
@@ -1819,6 +1829,27 @@ inbox supplies the decision link. Its author can read the decision even though t
 the statement and appeal deadline, but not the decider identity. An unrelated account receives 404. A takedown
 marks the target's open reports `actioned`; a moderator can instead mark an open report `dismissed`. A report
 receives at most one outcome and one outcome notice. A later takedown does not replace an already dismissed outcome.
+
+### Reports about one Post revision
+
+For a pending Post report, exact inspection offers `canRestrictRevision` only with current takedown advice
+and a readable, matching revision without a live restriction. The moderator can restrict that version through
+`posts/{id}:restrictRevision`. A public restriction leaves independent read grants in force. A hard restriction
+also blocks those readers. The command checks authority and the exact Post and revision under the Post lock.
+A whole-Post takedown still uses the separately reviewed current revision.
+
+An exact restriction marks only matching Post reports submitted by decision time as `actioned`. It leaves reports without a
+revision, reports of other versions and Thread reports open. The committed effect uses the existing bounded
+target pages and per-decision checkpoint. A delayed Post projection reads one submitted reference and seeks the
+newest whole-Post and matching revision decision separately through `post_report_decisions`. The report home
+rechecks applicability before settlement. A reversal leaves this historical disposition intact.
+
+The affected author's receipt, moderator history and appeal review carry the original `revisionId` and
+`postRestriction` mode through reversal. The existing source queries join one retained restriction by routed
+decision key. These fields describe the original decision only. The current Post and any individual version
+remain subject to independent disclosure.
+
+### Exact decision reads
 
 Decision: a source change during an exact read retires that read; reopen the same decision ID to observe the current appeal or placement.
 

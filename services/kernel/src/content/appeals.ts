@@ -340,6 +340,8 @@ function sameAppealReference(left: AppealSourceRow, right: AppealSourceRow): boo
     left.appellant_account_id === right.appellant_account_id &&
     left.target_kind === right.target_kind &&
     left.target_id === right.target_id &&
+    left.revision_id === right.revision_id &&
+    left.post_restriction === right.post_restriction &&
     left.board_id === right.board_id &&
     left.thread_id === right.thread_id
   );
@@ -379,6 +381,8 @@ function projectAppeal(
     createdAt: new Date(row.created_at).toISOString(),
     decision: {
       statement: row.decision_statement,
+      ...(row.revision_id ? { revisionId: row.revision_id } : {}),
+      ...(row.post_restriction ? { postRestriction: row.post_restriction as 'public' | 'hard' } : {}),
       target: { kind: row.target_kind, id: row.target_id },
     },
     targetContext: linkedTargetContext(row, targetContext),

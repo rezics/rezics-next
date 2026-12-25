@@ -1094,9 +1094,18 @@ export function ThreadReading({
                           ? { subjectId: thread.subjectIds[0]!, placeId: thread.placeId }
                           : undefined
                       }
-                      discussionTitle={
-                        firstPost && thread.kind === 'discussion' && thread.visibility === 'published'
+                      openingTitle={
+                        firstPost &&
+                        (thread.visibility === 'published' ||
+                          (thread.kind === 'review' && thread.visibility === 'protected'))
                           ? (thread.title ?? undefined)
+                          : undefined
+                      }
+                      reviewPlace={
+                        firstPost && thread.kind === 'review'
+                          ? page.publicationPlace?.kind === 'global'
+                            ? m.review_rating_global()
+                            : (page.realm?.title ?? m.review_rating_board_realm())
                           : undefined
                       }
                     />

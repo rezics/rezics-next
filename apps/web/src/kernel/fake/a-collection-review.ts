@@ -260,6 +260,7 @@ const editVisit: NonNullable<FakeRoute['story']> = async ({ request, match }) =>
   const memberId = match?.[1];
   let result: KernelRecording;
   if (memberId) {
+    if (request.headers.get('if-match') !== `"${metadata.revision}"`) return { status: 409, code: 'conflict' };
     const row = rows.find((row) => row.id === memberId);
     if (!row) return { status: 404, code: 'not_found' };
     if (request.method === 'PATCH') row.note = typeof body.note === 'string' ? body.note : null;
@@ -274,10 +275,15 @@ const editVisit: NonNullable<FakeRoute['story']> = async ({ request, match }) =>
       if (body.after && !position) return invalid;
       rest.splice(position, 0, row);
       visit.rows = rest;
+      metadata.revision++;
     }
-    metadata.revision++;
-    result = { status: 200, member: row };
+    result = {
+      status: 200,
+      member: row,
+      ...(request.method === 'POST' ? { headers: { 'Library-Collection-Revision': String(metadata.revision) } } : {}),
+    };
   } else if (request.method === 'POST') {
+    if (body.expectedVisibility !== metadata.visibility) return { status: 409, code: 'conflict' };
     const item = typeof body.subjectId === 'string' && reviewItemMap.get(body.subjectId);
     if (!item) return invalid;
     const member = reviewMember(

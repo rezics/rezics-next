@@ -13,6 +13,8 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { KnowledgeReferenceBody, KnowledgeReuseProvenance } from './reference-view';
 import { m } from '../paraglide/messages.js';
+import { bookSubjectPageSize } from '../books/book-subjects-read';
+import { useSubjectLabels } from '../subject/public-labels';
 import { subjectHref } from '../subject/subject-href';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { KnowledgePrivateHead } from './private-knowledge';
@@ -64,6 +66,52 @@ export type KnowledgePublicationOperations = Readonly<{
 const control = knowledgeControl;
 const link = knowledgeLink;
 
+function PublicationSubjectLinks({ ids, locale }: { ids: string[]; locale: string }) {
+  const labels = useSubjectLabels(ids);
+  return ids.map((id) => {
+    const label = labels.get(id);
+    return (
+      <li key={id}>
+        <a
+          className={`${link} ${control}`}
+          href={subjectHref({ id, label: label ?? '' }, locale).href}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <bdi>{label ?? id}</bdi>
+        </a>
+      </li>
+    );
+  });
+}
+
+/** The preview owns membership. Public labels are optional, fetched four at a time. */
+function PublicationSubjects({ ids, locale }: { ids: string[]; locale: string }) {
+  const [pages, setPages] = useState(1);
+  const options = { locale: locale as never };
+  return (
+    <div className="min-w-0 border-t border-border pt-3 text-sm">
+      <p className="font-medium">
+        {m.knowledge_publication_subjects({}, options)} ({ids.length})
+      </p>
+      <ul className="flex min-w-0 flex-wrap gap-x-4">
+        {Array.from({ length: pages }, (_, page) => (
+          <PublicationSubjectLinks
+            key={page}
+            ids={ids.slice(page * bookSubjectPageSize, (page + 1) * bookSubjectPageSize)}
+            locale={locale}
+          />
+        ))}
+      </ul>
+      {pages * bookSubjectPageSize < ids.length && (
+        <Button type="button" variant="outline" className={control} onClick={() => setPages(pages + 1)}>
+          {m.disclosure_show_more({}, options)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** This panel receives saved observations only; the editor draft is deliberately absent from its interface. */
 export function KnowledgePublicationPanel({
   head,
@@ -94,8 +142,8 @@ export function KnowledgePublicationPanel({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const savedSourceRef = useRef<HTMLParagraphElement>(null);
   const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
-  const commandResultRef = useRef<HTMLParagraphElement>(null);
-  const readResultRef = useRef<HTMLParagraphElement>(null);
+  // Keep one keyboard target through a lost response, its replay and the separate readback.
+  const feedbackRef = useRef<HTMLDivElement>(null);
   const active = useRef(true);
   const commandBusy = useRef(false);
   const readSequence = useRef(0);
@@ -246,9 +294,7 @@ export function KnowledgePublicationPanel({
           ? isVisibleFocusTarget(request.returnTo)
             ? request.returnTo
             : headingRef.current
-          : request.kind === 'command'
-            ? (commandResultRef.current ?? readResultRef.current)
-            : (readResultRef.current ?? savedSourceRef.current);
+          : (feedbackRef.current ?? savedSourceRef.current);
     (isVisibleFocusTarget(target) ? target : headingRef.current)?.focus();
   });
 
@@ -543,12 +589,15 @@ export function KnowledgePublicationPanel({
     }
   }
 
+  const withdrawing = intent?.revisionId === null;
   const failureText = (failure: string, preview = false) => {
     switch (failure) {
       case 'conflict':
         return m.knowledge_publication_conflict({}, options);
       case 'uncertain':
-        return m.knowledge_publication_uncertain({}, options);
+        return withdrawing
+          ? m.knowledge_publication_withdraw_uncertain({}, options)
+          : m.knowledge_publication_uncertain({}, options);
       case 'not-found':
         return m.knowledge_private_not_found({}, options);
       case 'denied':
@@ -557,7 +606,9 @@ export function KnowledgePublicationPanel({
       case 'preparing':
         return m.knowledge_private_preparing({}, options);
       default:
-        return m.knowledge_publication_unavailable({}, options);
+        return withdrawing
+          ? m.knowledge_publication_withdraw_unavailable({}, options)
+          : m.knowledge_publication_unavailable({}, options);
     }
   };
   const canReview = admission === 'available' && !blocked && !unresolved && !reading && !needsRead;
@@ -566,7 +617,9 @@ export function KnowledgePublicationPanel({
   const failure = !['idle', 'pending', 'acknowledged'].includes(state);
   const commandMessage =
     state === 'pending'
-      ? m.knowledge_publication_pending({}, options)
+      ? withdrawing
+        ? m.knowledge_publication_withdraw_pending({}, options)
+        : m.knowledge_publication_pending({}, options)
       : failure
         ? failureText(state)
         : currentReceipt
@@ -577,15 +630,17 @@ export function KnowledgePublicationPanel({
   const readMessage =
     readState === 'preparing'
       ? m.knowledge_private_readback({}, options)
-      : readState === 'observed' && currentReceipt
+      : readState === 'observed' && currentReceipt?.publicationId
         ? m.knowledge_publication_observed({}, options)
         : readState === 'changed'
           ? m.knowledge_publication_changed({}, options)
           : readState === 'unchanged'
             ? m.knowledge_publication_unchanged({}, options)
-            : ['unavailable', 'not-found', 'denied'].includes(readState)
-              ? failureText(readState)
-              : null;
+            : readState === 'unavailable'
+              ? m.knowledge_publication_check_failed({}, options)
+              : ['not-found', 'denied'].includes(readState)
+                ? failureText(readState)
+                : null;
   const readFailed = ['unavailable', 'not-found', 'denied'].includes(readState);
   return (
     <section
@@ -615,25 +670,15 @@ export function KnowledgePublicationPanel({
       >
         {head.title}
       </p>
-      {commandMessage ? (
-        <p
-          ref={commandResultRef}
+      {commandMessage || readMessage ? (
+        <div
+          ref={feedbackRef}
           tabIndex={-1}
-          role={failure ? 'alert' : 'status'}
-          className="text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="space-y-2 text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          {commandMessage}
-        </p>
-      ) : null}
-      {readMessage ? (
-        <p
-          ref={readResultRef}
-          tabIndex={-1}
-          role={readFailed ? 'alert' : 'status'}
-          className="text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {readMessage}
-        </p>
+          {commandMessage && <p role={failure ? 'alert' : 'status'}>{commandMessage}</p>}
+          {readMessage && <p role={readFailed ? 'alert' : 'status'}>{readMessage}</p>}
+        </div>
       ) : null}
       {publishedId !== null && publishedRevisionId === null ? (
         <p className="text-sm font-medium">{m.knowledge_workspace_publication_selected({}, options)}</p>
@@ -671,6 +716,16 @@ export function KnowledgePublicationPanel({
       ) : null}
       {intent ? (
         <div className="min-w-0 space-y-3">
+          <Button
+            type="button"
+            className={control}
+            disabled={state === 'pending' || reading || blocked || admission !== 'available'}
+            onClick={(event) => void submit(true, event)}
+          >
+            {withdrawing
+              ? m.knowledge_publication_withdraw_replay({}, options)
+              : m.knowledge_publication_replay({}, options)}
+          </Button>
           <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
             <div className="grid min-w-0 gap-4 sm:grid-cols-2">
               <PublicationIdentity label={m.knowledge_private_document_id({}, options)} value={intent.documentId} />
@@ -685,20 +740,6 @@ export function KnowledgePublicationPanel({
               <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={intent.revisionId ?? '—'} />
             </div>
           </KnowledgeDetails>
-          <p className="text-sm">
-            {intent.revisionId === null
-              ? m.knowledge_publication_withdraw_review({}, options)
-              : m.knowledge_publication_review({}, options)}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            disabled={state === 'pending' || reading || blocked || admission !== 'available'}
-            onClick={(event) => void submit(true, event)}
-          >
-            {m.knowledge_publication_replay({}, options)}
-          </Button>
         </div>
       ) : null}
       <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
@@ -714,7 +755,7 @@ export function KnowledgePublicationPanel({
       <div className="flex min-w-0 flex-wrap gap-3">
         <Button
           type="button"
-          variant={currentReview ? 'outline' : 'default'}
+          variant={currentReview || unresolved ? 'outline' : 'default'}
           className={control}
           disabled={!canReview || previewAdmission !== 'available' || currentPreview === 'loading'}
           onClick={(event) => void begin('publish', event)}
@@ -809,17 +850,7 @@ export function KnowledgePublicationPanel({
                 <KnowledgeValue label={m.knowledge_private_language({}, options)} value={reviewDocument.language ?? '—'} />
                 <KnowledgeValue label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
               </dl>
-              <KnowledgeDetails label={`${m.knowledge_private_subject({}, options)} (${reviewSubjects.length})`}>
-                <ul className="min-w-0 space-y-1">
-                  {reviewSubjects.map((id) => (
-                    <li key={id}>
-                      <a className={link} href={subjectHref({ id, label: '' }, locale).href} target="_blank" rel="noreferrer">
-                        {id}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </KnowledgeDetails>
+              <PublicationSubjects key={currentReview.intent.idempotencyKey} ids={reviewSubjects} locale={locale} />
             </div>
           )}
           <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>

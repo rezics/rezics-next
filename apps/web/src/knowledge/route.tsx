@@ -18,7 +18,7 @@ import {
   type KnowledgeReadState,
 } from './public-read';
 import { KnowledgeDiscoveryReturnLink } from './discovery-panel';
-import { parseKnowledgeDiscoveryReturn, parseKnowledgeDiscoveryReturnPath } from './discovery-visit';
+import { knowledgeDiscoveryVisit, knowledgeVisitHref, parseKnowledgeDiscoveryReturnPath } from './discovery-visit';
 import { knowledgeDocumentRequest } from './document-request';
 
 export { knowledgeDocumentRequest, knowledgeDocumentSearch } from './document-request';
@@ -178,10 +178,12 @@ export function KnowledgeDocumentCaller({
     retireVisit(visit);
     onRetry();
   };
-  const subjectReturn =
-    page.state === 'ready'
-      ? parseKnowledgeDiscoveryReturn(returnTo, request.locale, page.document.subjectId)
-      : parseKnowledgeDiscoveryReturnPath(returnTo, request.locale);
+  const discovery = knowledgeDiscoveryVisit(
+    returnTo,
+    request.locale,
+    page.state === 'ready' ? page.document : undefined,
+  );
+  const subjectReturn = discovery?.href;
 
   return (
     <>
@@ -190,9 +192,13 @@ export function KnowledgeDocumentCaller({
       <KnowledgeDocumentPage
         request={request}
         page={page}
-        hasSubjectReturn={!!subjectReturn}
+        subjectReturn={subjectReturn}
         noteAction={(subjectId, citation) => (
-          <KnowledgeSubjectNoteAction subjectId={subjectId} locale={request.locale} citation={citation} />
+          <KnowledgeSubjectNoteAction
+            subjectId={discovery?.subjectId ?? subjectId}
+            locale={request.locale}
+            citation={citation}
+          />
         )}
         onRetry={retry}
         onSourceLost={() => {
@@ -227,9 +233,7 @@ export function KnowledgeDocumentCaller({
               }}
               lifetime={document.publicationId}
               locale={request.locale}
-              signInReturn={
-                subjectReturn ? `${exactAddress}&returnTo=${encodeURIComponent(subjectReturn)}` : exactAddress
-              }
+              signInReturn={knowledgeVisitHref(exactAddress, subjectReturn)}
               onSourceLost={onSourceLost}
             />
           );

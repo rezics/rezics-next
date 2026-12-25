@@ -175,7 +175,7 @@ type BoundaryMove = {
     context: string;
     title: string;
     placement: 'start' | 'end';
-    data: Readonly<{ collectionId: string; memberId: string; after?: null; idempotencyKey: string }>;
+    data: Readonly<{ collectionId: string; memberId: string; revision: number; after?: null; idempotencyKey: string }>;
   }>;
   phase: 'pending' | 'unknown' | 'refused' | 'confirmed' | 'done';
   reading: boolean;
@@ -223,6 +223,10 @@ type CollectionSaveRunView = {
   outcomes: readonly CollectionSaveStepOutcome[];
   receipt?: { snapshot: string; needsRead: boolean };
 };
+
+function widensAudience(before: CollectionVisibility | null, after: CollectionVisibility) {
+  return (before === 'private' && after !== 'private') || (before === 'unlisted' && after === 'public');
+}
 
 function collectionSnapshot(page: EditableCollectionPage) {
   return JSON.stringify([
@@ -497,9 +501,7 @@ function CollectionPageLifetime({
   });
   // The metadata command precedes single removals and note edits. Never widen the audience
   // of still-visible items or notes in a partially completed save.
-  const widening =
-    (draftPage.visibility === 'private' && visibility !== 'private') ||
-    (draftPage.visibility === 'unlisted' && visibility === 'public');
+  const widening = widensAudience(draftPage.visibility, visibility);
   const separateSharing = widening && (savePlan.operations.length > 0 || transfer !== null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const returnToSave = useRef(false);
@@ -694,7 +696,11 @@ function CollectionPageLifetime({
     if (!confirmedSave) resetEditor(page);
   }, [snapshot]);
 
-  async function reloadCollection(purpose: 'read' | 'editor' | 'saved' = 'read') {
+  function publicRouteChanged(source: EditableCollectionPage) {
+    return navigateReading && source.visibility && !!publicExportPage !== (source.visibility !== 'private');
+  }
+
+  async function reloadCollection(purpose: 'read' | 'editor' | 'saved' = 'read', addedId?: string) {
     if (!isCurrent()) return;
     const refreshed = await refreshPage();
     if (!isCurrent()) return;
@@ -712,6 +718,15 @@ function CollectionPageLifetime({
     }
     queryClient.setQueryData(queryKey, refreshed);
     if (!isCurrent()) return;
+    // Crossing a concealed 404 replaces the route, including its local confirmation. Carry only
+    // the new occurrence locator through that transition, never the note or an older duplicate.
+    if (addedId && publicRouteChanged(refreshed)) {
+      const target = locateAddition(refreshed, addedId);
+      if (target) {
+        await router.navigate({ href: target.href, replace: true });
+        return;
+      }
+    }
     await router.invalidate();
     return isCurrent() ? refreshed : undefined;
   }
@@ -877,6 +892,7 @@ function CollectionPageLifetime({
       data: Object.freeze({
         collectionId: page.id,
         memberId,
+        revision: draftPage.revision,
         ...(placement === 'start' ? { after: null } : {}),
         idempotencyKey: crypto.randomUUID(),
       }),
@@ -1048,7 +1064,11 @@ function CollectionPageLifetime({
     setMembers(rebased.members);
     setTitle(metadataConfirmed ? basis.title : run.title);
     setDescription(metadataConfirmed ? (basis.description ?? '') : run.description);
-    setVisibility(metadataConfirmed ? (basis.visibility ?? 'private') : run.visibility);
+    // A remaining note was written for the reviewed audience. Never carry it into a wider one by default.
+    const keepAudience =
+      remaining.some(({ operation }) => operation.kind === 'note') &&
+      widensAudience(run.visibility, basis.visibility ?? 'private');
+    setVisibility(metadataConfirmed && !keepAudience ? (basis.visibility ?? 'private') : run.visibility);
     setKind(
       metadataConfirmed
         ? basis.presentationKindSource === 'owner'
@@ -1169,12 +1189,11 @@ function CollectionPageLifetime({
     }
 
     const memberOperation = step.operation.operation;
-    const base = { collectionId: run.page.id };
+    if (run.currentRevision === undefined) throw new Error('Missing Collection revision');
+    const base = { collectionId: run.page.id, memberId: memberOperation.memberId, revision: run.currentRevision };
+    const key = fingerprintKey([run.page.id, memberOperation, run.currentRevision]);
     if (memberOperation.kind === 'remove') {
-      if (run.currentRevision === undefined) throw new Error('Missing Collection revision');
-      const body = { ...base, memberId: memberOperation.memberId, revision: run.currentRevision };
-      const key = fingerprintKey([run.page.id, memberOperation, run.currentRevision]);
-      const data = { ...body, idempotencyKey: key };
+      const data = { ...base, idempotencyKey: key };
       return {
         operation,
         key,
@@ -1184,9 +1203,7 @@ function CollectionPageLifetime({
       };
     }
     if (memberOperation.kind === 'move') {
-      const body = { ...base, memberId: memberOperation.memberId, after: memberOperation.after };
-      const key = fingerprintKey([run.page.id, memberOperation, run.currentRevision]);
-      const data = { ...body, idempotencyKey: key };
+      const data = { ...base, after: memberOperation.after, idempotencyKey: key };
       return {
         operation,
         key,
@@ -1195,9 +1212,7 @@ function CollectionPageLifetime({
         send: () => run.send.moveCollectionMember({ data, headers: requestHeaders }),
       };
     }
-    const body = { ...base, memberId: memberOperation.memberId, note: memberOperation.note };
-    const key = fingerprintKey([run.page.id, memberOperation, run.currentRevision]);
-    const data = { ...body, idempotencyKey: key };
+    const data = { ...base, note: memberOperation.note, idempotencyKey: key };
     return {
       operation,
       key,
@@ -1262,7 +1277,7 @@ function CollectionPageLifetime({
       revision !== undefined &&
       (step.kind === 'metadata' ||
         step.kind === 'remove-batch' ||
-        (step.kind === 'member' && step.operation.operation.kind === 'remove'))
+        (step.kind === 'member' && step.operation.operation.kind !== 'note'))
     )
       run.currentRevision = revision;
     if (step.kind === 'transfer' && 'destinationRevision' in result) {
@@ -1776,15 +1791,16 @@ function CollectionPageLifetime({
     return href + origin + (target?.hash ?? '');
   }
 
-  const addition = !editing && !adding && ownerCurrent && added?.snapshot === snapshot ? added : undefined;
-  const addedTarget = addition && collectionFindTarget(`#find-member-${addition.id}`);
-  const addedHere = addition && readMembers.some((row) => row.id === addition.id && row.subject);
   // Appends can land beyond this window. Follow the next admitted cursor or restart outside a filter.
-  const addedCursor = addedHere
-    ? cursor
-    : !collectionPageIsFiltered(page, search)
-      ? (page.next ?? undefined)
-      : undefined;
+  function locateAddition(source: EditableCollectionPage, id: string) {
+    const target = collectionFindTarget(`#find-member-${id}`);
+    if (!target) return;
+    const here = source.members.some((member) => member.id === id && member.subject);
+    const next = here ? cursor : collectionPageIsFiltered(source, search) ? undefined : (source.next ?? undefined);
+    return { id: target.id, here, href: readingAddress(layout, next, !here, target) };
+  }
+  const addition = !editing && !adding && ownerCurrent && added?.snapshot === snapshot ? added : undefined;
+  const addedTarget = addition && locateAddition(page, addition.id);
 
   function plainClick(event: MouseEvent<HTMLAnchorElement>) {
     return (
@@ -2169,12 +2185,12 @@ function CollectionPageLifetime({
             </p>
             {addedTarget ? (
               <a
-                href={readingAddress(layout, addedCursor, !addedHere, addedTarget)}
+                href={addedTarget.href}
                 className="ui-control inline-flex items-center gap-2 font-medium underline underline-offset-4"
                 onClick={(event) => {
                   if (!plainClick(event)) return;
                   const row = article.current?.querySelector<HTMLElement>(`#collection-member-${addedTarget.id}`);
-                  if (!addedHere || !row) return openPage(event);
+                  if (!addedTarget.here || !row) return openPage(event);
                   if (find) openPage(event);
                   else event.preventDefault();
                   row.focus({ preventScroll: true });
@@ -2187,19 +2203,31 @@ function CollectionPageLifetime({
             ) : null}
           </div>
         ) : null}
-        {adding ? (
+        {adding && page.visibility ? (
           <CollectionAddMembers
             key={page.id}
             collectionId={page.id}
-            pasteAllowed={page.visibility === 'private'}
+            title={page.title}
+            visibility={page.visibility}
+            onReview={async () => {
+              // Refresh this viewer's read only. Replacing an anonymous 404 with a public loader
+              // (or the reverse) remounts the route and would discard the note before review.
+              const refreshed = await refreshPage();
+              if (refreshed.id !== page.id || !refreshed.visibility || !isCurrent('collection_member.create'))
+                throw new Error('Collection is no longer editable');
+              queryClient.setQueryData(queryKey, refreshed);
+              return refreshed.visibility;
+            }}
             isCurrent={() => isCurrent('collection_member.create')}
             onAdded={async (item) => {
-              const refreshed = await reloadCollection();
+              const refreshed = await reloadCollection('read', item?.id);
               if (item && refreshed && isCurrent('collection_member.create'))
                 setAdded({ ...item, snapshot: collectionSnapshot(refreshed) });
             }}
             onClose={() => {
-              if (isCurrent()) setAdding(false);
+              if (!isCurrent()) return;
+              setAdding(false);
+              if (publicRouteChanged(page)) void router.invalidate();
             }}
           />
         ) : null}
@@ -2303,6 +2331,7 @@ function CollectionPageLifetime({
         <CollectionAuthoringWorkspace
           editing={editing && ownerCurrent}
           title={draftPage.title}
+          shared={visibility !== 'private'}
           selectionSize={selectedIds.size}
           leaveDisabled={pending || conflict || draftFrozen}
           onLeave={cancelEditing}
@@ -3056,7 +3085,7 @@ function CollectionPageLifetime({
         {!editing ? (
           <CollectionExport
             page={page}
-            {...(publicExportPage ? { publicPage: publicExportPage } : {})}
+            {...(publicExportPage && visibleVisibility !== 'private' ? { publicPage: publicExportPage } : {})}
             context={{ origin: collectionPublicOrigin(), locale: getLocale() }}
             laterPage={cursor !== undefined}
           />

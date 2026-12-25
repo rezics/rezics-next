@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
+import { restoredVersion } from '../../moderation/decisions/fixtures';
 import { queueViewports } from './fixtures';
 import { openModerationTasks } from './workspace';
 import { m } from '../../../paraglide/messages.js';
@@ -142,8 +143,8 @@ export const LaterWindowCaseReturn: Story = {
 
 // Selected native inspection is supplied independently of the pending queue window.
 const selectedAppeal: Appeal = {
-  id: '0192f3a0-6c1e-7b2a-9d4e-000000000911',
-  decisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000912',
+  id: restoredVersion.decision.appeal.id,
+  decisionId: restoredVersion.decision.id,
   appellantId: 'private-fixture-appellant',
   appellantIdentity: {
     state: 'available',
@@ -152,12 +153,14 @@ const selectedAppeal: Appeal = {
     handle: 'river',
     automated: false,
   },
-  createdAt: '2026-11-02T08:30:00.000Z',
+  createdAt: '2026-10-18T08:30:00.000Z',
   statement:
     'The contact details are the organization’s public event enquiry address. Please review the original context.',
   decision: {
-    statement: 'The reported revision appeared to disclose a private contact address.',
-    target: { kind: 'post', id: 'original-reported-post' },
+    statement: restoredVersion.decision.statement,
+    target: { kind: 'post', id: restoredVersion.decision.targetId },
+    revisionId: restoredVersion.decision.revisionId,
+    postRestriction: restoredVersion.decision.postRestriction,
   },
   targetContext: { state: 'concealed' },
   resolution: null,
@@ -230,7 +233,7 @@ export const SelectedAppeal: Story = {
     await expect(within(decision).getByText(selectedAppeal.decision.statement)).toBeVisible();
     const target = view.getByRole('region', { name: m.moderation_current_target_label() });
     await expect(within(target).getByText(m.moderation_appeal_context_concealed())).toBeVisible();
-    await expect(view.getByText('original-reported-post', { exact: true })).toBeVisible();
+    await expect(view.getByText(selectedAppeal.decision.target!.id, { exact: true })).toBeVisible();
     await expect(view.getByRole('button', { name: m.moderation_appeal_uphold_action() })).toBeVisible();
     await expect(view.getByRole('button', { name: m.moderation_appeal_reverse_action() })).toBeVisible();
     const back = view.getByRole('link', { name: m.moderation_workbench_history_return() });

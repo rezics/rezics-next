@@ -13,6 +13,8 @@ export type AuthorPageInput = {
 };
 export type AuthorThreadPageInput = AuthorPageInput & {
     kind?: AuthorThreadKind;
+    reviewSubjectId?: string;
+    reviewPlaceId?: string;
 };
 export type AuthorPostEntry = Extract<ItemView, {
     availability: 'available';

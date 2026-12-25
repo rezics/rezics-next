@@ -30,7 +30,7 @@ export type InboxDependencies = Readonly<{
 export const INBOX_SELECTIONS = ['all', 'unread'] as const;
 export type InboxSelection = (typeof INBOX_SELECTIONS)[number];
 export const DEFAULT_INBOX_SELECTION: InboxSelection = 'all';
-export type InboxKindFilter = Extract<NoticeCandidate['kind'], 'mention'>;
+export type InboxKindFilter = Extract<NoticeCandidate['kind'], 'mention' | 'moderation_decision'>;
 const LIST_CURSOR_EPOCH = 2;
 const MARK_SEEN_METHOD = 'POST' as const;
 
@@ -215,7 +215,8 @@ export async function listNoticeInbox(
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 50) throw new RangeError('Invalid limit');
   const selection = inboxSelection(input.selection);
   const kind = input.kind;
-  if (kind !== undefined && kind !== 'mention') throw new RangeError('Invalid notice kind filter');
+  if (kind !== undefined && kind !== 'mention' && kind !== 'moderation_decision')
+    throw new RangeError('Invalid notice kind filter');
   const actor = readerActor(visit, accountId);
   await assertCurrentInboxViewer(visit, accountId);
   const binding = {
@@ -251,7 +252,13 @@ export async function listNoticeInbox(
       seek = `AND (n.created_at,n.notice_id) < ($${values.length - 1}::timestamptz,$${values.length}::uuid)`;
     }
     const unreadSeek = selection === 'unread' ? `AND ${unreadSql()}` : '';
-    const kindSeek = kind === 'mention' ? "AND n.kind='mention'" : '';
+    // Keep each predicate literal so the matching recipient index is usable even with a generic plan.
+    const kindSeek =
+      kind === 'mention'
+        ? "AND n.kind='mention'"
+        : kind === 'moderation_decision'
+          ? "AND n.kind='moderation_decision'"
+          : '';
     values.push(candidateLimit);
     const result = await client.query(
       `SELECT n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,

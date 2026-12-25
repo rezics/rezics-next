@@ -136,33 +136,35 @@ test('editing an opening sends one conditional revision and keeps the title out 
 test('a stale edit can offer the current title only when it belongs to the exact replacement opening', async () => {
   const revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000301';
   const replacement = { ...opening, revisionId };
-  for (const firstPost of [opening, replacement]) {
-    responses.push(
-      Response.json({ code: 'precondition_failed' }, { status: 412 }),
-      Response.json({ post: opening }, { headers: { etag: JSON.stringify(revisionId) } }),
-      Response.json({ thread: { ...thread, firstPost } }),
-    );
-    const result = await revisePost({
-      data: {
-        postId: opening.id,
-        revisionId: opening.revisionId,
-        idempotencyKey: key,
-        title: draft.title,
-        body,
-        readCurrentDiscussionTitle: true,
-      },
-    });
-    expect(result).toEqual({
-      ok: false,
-      reason: 'stale',
-      currentPost: replacement,
-      ...(firstPost === replacement ? { currentTitle: thread.title } : {}),
-    });
-    expect(calls.every((request) => request.headers.get('authorization') === 'Bearer member')).toBe(true);
-    expect(calls.splice(0).map((request) => [request.method, new URL(request.url).pathname])).toEqual([
-      ['POST', `/v1/posts/${opening.id}/revisions`],
-      ['GET', `/v1/posts/${opening.id}`],
-      ['GET', `/v1/threads/${thread.id}`],
-    ]);
+  for (const kind of ['discussion', 'review'] as const) {
+    for (const firstPost of [opening, replacement]) {
+      responses.push(
+        Response.json({ code: 'precondition_failed' }, { status: 412 }),
+        Response.json({ post: opening }, { headers: { etag: JSON.stringify(revisionId) } }),
+        Response.json({ thread: { ...thread, kind, firstPost } }),
+      );
+      const result = await revisePost({
+        data: {
+          postId: opening.id,
+          revisionId: opening.revisionId,
+          idempotencyKey: key,
+          title: draft.title,
+          body,
+          readCurrentOpeningTitle: kind,
+        },
+      });
+      expect(result).toEqual({
+        ok: false,
+        reason: 'stale',
+        currentPost: replacement,
+        ...(firstPost === replacement ? { currentTitle: thread.title } : {}),
+      });
+      expect(calls.every((request) => request.headers.get('authorization') === 'Bearer member')).toBe(true);
+      expect(calls.splice(0).map((request) => [request.method, new URL(request.url).pathname])).toEqual([
+        ['POST', `/v1/posts/${opening.id}/revisions`],
+        ['GET', `/v1/posts/${opening.id}`],
+        ['GET', `/v1/threads/${thread.id}`],
+      ]);
+    }
   }
 });

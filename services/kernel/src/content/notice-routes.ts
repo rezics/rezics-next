@@ -45,6 +45,7 @@ const noticeParams = t.Object({ accountId: t.String(), noticeId: t.String() }, {
 const muteParams = t.Object({ accountId: t.String(), threadId: t.String() }, { additionalProperties: false });
 const muteState = t.Object({ muted: t.Boolean() }, { additionalProperties: false });
 const muteId = t.String({ format: 'uuid' });
+const inboxKind = t.Optional(t.Union([t.Literal('mention'), t.Literal('moderation_decision')]));
 function mutePage() {
   return memoizedValue(mutePage, () =>
     t.Object(
@@ -330,7 +331,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
             cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
             selection: t.Optional(t.Union([t.Literal('all'), t.Literal('unread')])),
-            kind: t.Optional(t.Literal('mention')),
+            kind: inboxKind,
           },
           { additionalProperties: false },
         ),
@@ -342,7 +343,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
                 next: t.Union([t.String(), t.Null()]),
                 viewer: t.Object({ accountId: t.String() }, { additionalProperties: false }),
                 selection: t.Union([t.Literal('all'), t.Literal('unread')]),
-                kind: t.Optional(t.Literal('mention')),
+                kind: inboxKind,
                 actions: t.Object(
                   {
                     markSeen: t.Union([

@@ -1,3 +1,4 @@
+import { knowledgeVisitHref } from './discovery-visit';
 import { PassagePreview } from './passage-preview';
 import { focusPassage } from './scroll-to-passage';
 import { PublicComparison } from './public-comparison';
@@ -27,7 +28,7 @@ import {
 export type KnowledgeDocumentPageProps = {
   request: KnowledgeReadRequest;
   page: KnowledgeReadState;
-  hasSubjectReturn?: boolean;
+  subjectReturn?: string | undefined;
   onRetry?: () => void;
   onSourceLost?: () => void;
   retrying?: boolean;
@@ -67,12 +68,14 @@ function controlClass(extra = '') {
 function KnowledgeCitation({
   href,
   block = false,
+  subjectReturn,
   noteAction,
   origin,
   clipboard,
 }: {
   href: string;
   block?: boolean;
+  subjectReturn?: string | undefined;
   noteAction?: ((citation: string) => ReactNode) | undefined;
   origin?: string | undefined;
   clipboard?: KnowledgeCitationClipboard | null | undefined;
@@ -108,7 +111,7 @@ function KnowledgeCitation({
   return (
     <section className="min-w-0 space-y-3" aria-labelledby={statusId}>
       <div className="flex flex-wrap items-center gap-3">
-        <a id={statusId} href={href} className={knowledgeLink}>
+        <a id={statusId} href={knowledgeVisitHref(href, subjectReturn)} className={knowledgeLink}>
           {label}
         </a>
         <Button type="button" variant="outline" className={controlClass()} onClick={() => void copy()}>
@@ -147,12 +150,14 @@ function KnowledgeCitation({
 
 function BlockCitation({
   region,
+  subjectReturn,
   noteAction,
   document,
   locale,
   clipboard,
 }: {
   region: RefObject<HTMLDivElement | null>;
+  subjectReturn?: string | undefined;
   noteAction?: ((citation: string) => ReactNode) | undefined;
   document: KnowledgePublicDocument;
   locale: string;
@@ -193,6 +198,7 @@ function BlockCitation({
           {blockId ? (
             <KnowledgeCitation
               key={blockId}
+              subjectReturn={subjectReturn}
               noteAction={noteAction}
               block
               href={knowledgeExactHref(locale, document.documentId, document.revisionId, {
@@ -218,7 +224,7 @@ function BlockCitation({
 export function KnowledgeDocumentPage({
   request,
   page,
-  hasSubjectReturn,
+  subjectReturn,
   onRetry,
   onSourceLost,
   retrying = false,
@@ -250,8 +256,8 @@ export function KnowledgeDocumentPage({
       setMissingPassage(!focusPassage(region, blockId));
     }
   }, [blockId, document, preparing]);
-  const subject = document && !hasSubjectReturn ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
-  const liveHref = knowledgeLiveHref(locale, request.documentId);
+  const subject = document && !subjectReturn ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
+  const liveHref = knowledgeVisitHref(knowledgeLiveHref(locale, request.documentId), subjectReturn);
   const exactHref = document
     ? knowledgeExactHref(locale, document.documentId, document.revisionId, {
         sha256: document.sourceSha256,
@@ -370,6 +376,7 @@ export function KnowledgeDocumentPage({
             <PublicComparison
               key={JSON.stringify([exactHref, document.sha256])}
               selected={document}
+              subjectReturn={subjectReturn}
               locale={locale}
               blockId={blockId}
               read={(pinned) =>
@@ -386,10 +393,17 @@ export function KnowledgeDocumentPage({
             />
           )}
           <div className="min-w-0 border-t border-border pt-6">
-            <KnowledgeCitation noteAction={cite} href={exactHref} origin={origin} clipboard={clipboard} />
+            <KnowledgeCitation
+              subjectReturn={subjectReturn}
+              noteAction={cite}
+              href={exactHref}
+              origin={origin}
+              clipboard={clipboard}
+            />
             <BlockCitation
               key={JSON.stringify([exactHref, document.publicationId, document.sourceSha256, document.sha256])}
               region={body}
+              subjectReturn={subjectReturn}
               noteAction={cite}
               document={document}
               locale={locale}

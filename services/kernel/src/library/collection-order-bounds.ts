@@ -619,8 +619,8 @@ function memberResult() {
 function memberResultBytes() {
   return memoizedValue(memberResultBytes, () => jsonSize(memberResult()));
 }
-function addResultBytes() {
-  return memoizedValue(addResultBytes, () => jsonSize({ ...memberResult(), collectionRevision: 2_147_483_647 }));
+function revisionedMemberBytes() {
+  return memoizedValue(revisionedMemberBytes, () => jsonSize({ ...memberResult(), collectionRevision: 2_147_483_647 }));
 }
 const memberEventBytes = jsonSize({
   type: 'com.rezics.library.collection.member.changed.v1',
@@ -635,8 +635,9 @@ const httpAddBytes = jsonSize({
   after: uuid,
   position: 'after',
   privateCollectionRevision: 2_147_483_647,
+  expectedVisibility: 'unlisted',
 });
-const httpMoveBytes = jsonSize({ collectionId: uuid, memberId: uuid, after: uuid });
+const httpMoveBytes = jsonSize({ collectionId: uuid, memberId: uuid, after: uuid, expectedRevision: 2_147_483_647 });
 const httpBeginBytes = jsonSize({
   collectionId: uuid,
   originalKind: COLLECTION_ORDER_COMMAND_KINDS.add,
@@ -1022,7 +1023,7 @@ const addRespace = (count: number) => sumBounds(deferredConstraint(), respaceRew
 function addSuccessDirect() {
   return memoizedValue(addSuccessDirect, () =>
     sumBounds(
-      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, addResultBytes(), memberEventBytes, true),
+      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, revisionedMemberBytes(), memberEventBytes, true),
       subjectDisclosure(),
       addPlacementDirect(),
       addInsert(),
@@ -1033,7 +1034,7 @@ function addSuccessDirect() {
 function addSuccessRespace() {
   return memoizedValue(addSuccessRespace, () =>
     sumBounds(
-      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, addResultBytes(), memberEventBytes, true),
+      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, revisionedMemberBytes(), memberEventBytes, true),
       subjectDisclosure(),
       addPlacementWindow(),
       addRespace(ORDER_WINDOW_SIZE - 2),
@@ -1049,7 +1050,7 @@ function addFailed() {
       accessPreparation(),
       actorControls(),
       currentAuthorization(true),
-      receiptLookup(addResultBytes()),
+      receiptLookup(revisionedMemberBytes()),
       subjectDisclosure(),
       addPlacementFailed(),
       rollbackControl(),
@@ -1065,10 +1066,10 @@ function addReplay() {
       accessPreparation(),
       actorControls(),
       currentAuthorization(true),
-      receiptLookup(addResultBytes()),
+      receiptLookup(revisionedMemberBytes()),
       commitControl(),
       commandHistoryAbsence(COLLECTION_ORDER_COMMAND_KINDS.add),
-      dimensions({ bytes: httpAddBytes + addResultBytes() }),
+      dimensions({ bytes: httpAddBytes + revisionedMemberBytes() }),
     ),
   );
 }
@@ -1097,7 +1098,13 @@ function moveWrite() {
 function moveSuccessDirect() {
   return memoizedValue(moveSuccessDirect, () =>
     sumBounds(
-      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.move, httpMoveBytes, memberResultBytes(), memberEventBytes, true),
+      actorEnvelope(
+        COLLECTION_ORDER_COMMAND_KINDS.move,
+        httpMoveBytes,
+        revisionedMemberBytes(),
+        memberEventBytes,
+        true,
+      ),
       movePlacementDirect(),
       moveWrite(),
     ),
@@ -1106,7 +1113,13 @@ function moveSuccessDirect() {
 function moveSuccessRespace() {
   return memoizedValue(moveSuccessRespace, () =>
     sumBounds(
-      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.move, httpMoveBytes, memberResultBytes(), memberEventBytes, true),
+      actorEnvelope(
+        COLLECTION_ORDER_COMMAND_KINDS.move,
+        httpMoveBytes,
+        revisionedMemberBytes(),
+        memberEventBytes,
+        true,
+      ),
       movePlacementWindow(),
       addRespace(ORDER_WINDOW_SIZE - 2),
       moveWrite(),
@@ -1120,7 +1133,7 @@ function moveFailed() {
       accessPreparation(),
       actorControls(),
       currentAuthorization(true),
-      receiptLookup(memberResultBytes()),
+      receiptLookup(revisionedMemberBytes()),
       movePlacementFailed(),
       rollbackControl(),
       commandHistoryAbsence(COLLECTION_ORDER_COMMAND_KINDS.move),
@@ -1135,10 +1148,10 @@ function moveReplay() {
       accessPreparation(),
       actorControls(),
       currentAuthorization(true),
-      receiptLookup(memberResultBytes()),
+      receiptLookup(revisionedMemberBytes()),
       commitControl(),
       commandHistoryAbsence(COLLECTION_ORDER_COMMAND_KINDS.move),
-      dimensions({ bytes: httpMoveBytes + memberResultBytes() }),
+      dimensions({ bytes: httpMoveBytes + revisionedMemberBytes() }),
     ),
   );
 }

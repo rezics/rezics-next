@@ -3,6 +3,8 @@ import {
   knowledgeDocumentId,
   knowledgePublicDto,
   knowledgeRevisionId,
+  knowledgeSharedSubjectId,
+  knowledgeSubjectId,
 } from '../../stories/content/knowledge/knowledge-document-fixtures';
 import type { FakeRoute } from '../fake-modules';
 
@@ -29,7 +31,7 @@ async function publishedDocument() {
   const bytes = Uint8Array.from(atob(canonicalBytes), (code) => code.charCodeAt(0));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return knowledgePublicDto({ canonicalBytes, sha256 });
+  return knowledgePublicDto({ canonicalBytes, sha256, subjectIds: [knowledgeSubjectId, knowledgeSharedSubjectId] });
 }
 
 const headers = { 'cache-control': 'private, no-store' };

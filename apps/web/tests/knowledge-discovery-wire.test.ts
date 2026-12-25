@@ -10,6 +10,7 @@ import {
 } from '../src/knowledge/discovery';
 import {
   knowledgeDiscoverySearch,
+  knowledgeDiscoveryVisit,
   parseKnowledgeDiscoveryReturn,
   parseKnowledgeDiscoveryReturnPath,
 } from '../src/knowledge/discovery-visit';
@@ -18,6 +19,7 @@ import {
   knowledgeLicence,
   knowledgePublicationId,
   knowledgeRevisionId,
+  knowledgeSharedSubjectId,
   knowledgeSubjectId,
   knowledgeTitle,
 } from '../src/stories/content/knowledge/knowledge-document-fixtures';
@@ -86,7 +88,7 @@ test('generated discovery reads one bounded public page with native order, title
   expect(calls[1]!.headers.get('authorization')).toBe('Bearer viewer');
   expect(knowledgeDiscoveryWire(null)).toEqual({ limit: 20 });
   expect(knowledgeDiscoveryExactHref('en', row, visitHref)).toBe(
-    `/en/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeRevisionId}&returnTo=${encodeURIComponent(visitHref)}`,
+    `/en/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeRevisionId}&sha256=${row.sha256}&publicationId=${knowledgePublicationId}&returnTo=${encodeURIComponent(visitHref)}`,
   );
   expect(JSON.stringify(first)).not.toContain('author');
   expect(JSON.stringify(first)).not.toContain('canonicalBytes');
@@ -133,6 +135,12 @@ test('HTTP input refuses malformed identities, oversize pages, invented authors 
   ])
     expect(admitKnowledgeDiscovery(200, body, request).state).toBe('unavailable');
   expect(parseKnowledgeDiscoveryReturn(visitHref, 'en', knowledgeSubjectId)).toBe(visitHref);
+  const associated = { subjectId: knowledgeSharedSubjectId, subjectIds: [knowledgeSubjectId] };
+  expect(knowledgeDiscoveryVisit(visitHref, 'en', associated)).toEqual({
+    href: visitHref,
+    subjectId: knowledgeSubjectId,
+  });
+  expect(knowledgeDiscoveryVisit(visitHref, 'en', { ...associated, subjectIds: [] })).toBeNull();
   expect(parseKnowledgeDiscoveryReturn(`https://evil.test${visitHref}`, 'en', knowledgeSubjectId)).toBeNull();
   expect(
     parseKnowledgeDiscoveryReturn(

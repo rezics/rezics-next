@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Copy } from 'lucide-react';
 import { ContentActionTrigger } from '@rezics/ui/content-actions';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -76,6 +76,7 @@ function trackCopyInteraction() {
 type CopyLinkProps = {
   href: string;
   copyOnly?: boolean;
+  renderMenu?: (entries: MenuEntry[]) => ReactNode;
   extraEntries?: readonly MenuEntry[];
   triggerRef?: RefObject<HTMLButtonElement | null>;
 };
@@ -85,7 +86,7 @@ export function CopyDiscussionLink(props: CopyLinkProps) {
   return <CopyLink key={props.href} {...props} />;
 }
 
-function CopyLink({ href, copyOnly = false, extraEntries = [], triggerRef }: CopyLinkProps) {
+function CopyLink({ href, copyOnly = false, renderMenu, extraEntries = [], triggerRef }: CopyLinkProps) {
   const fieldId = useId();
   const linkLabelId = useId();
   const statusId = useId();
@@ -186,6 +187,19 @@ function CopyLink({ href, copyOnly = false, extraEntries = [], triggerRef }: Cop
     trigger.current?.focus();
   }
 
+  const entries: MenuEntry[] = [
+    ...(!copyOnly ? [{ type: 'link' as const, label: m.board_feed_open_thread(), href }] : []),
+    {
+      type: 'item',
+      label: m.thread_content_copy_link(),
+      disabled: result?.kind === 'pending',
+      onSelect: () => void copyLink(),
+    },
+    ...(revisionMenu
+      ? [{ type: 'item' as const, label: m.post_references_select(), onSelect: () => void copyLink(true) }]
+      : []),
+    ...(extraEntries.length ? [{ type: 'separator' as const }, ...extraEntries] : []),
+  ];
   const title = revisionMenu ? m.post_references_revision_link() : m.thread_content_more_actions();
   return (
     <>
@@ -203,31 +217,23 @@ function CopyLink({ href, copyOnly = false, extraEntries = [], triggerRef }: Cop
           <span className="sr-only">{title}</span>
         </Button>
       ) : null}
-      <Menu
-        title={title}
-        closeOnNavigation
-        trigger={
-          <ContentActionTrigger
-            ref={trigger}
-            size="icon"
-            aria-label={m.thread_content_more_actions()}
-            aria-describedby={revisionMenu ? linkLabelId : undefined}
-          />
-        }
-        entries={[
-          ...(!copyOnly ? [{ type: 'link' as const, label: m.board_feed_open_thread(), href }] : []),
-          {
-            type: 'item',
-            label: m.thread_content_copy_link(),
-            disabled: result?.kind === 'pending',
-            onSelect: () => void copyLink(),
-          },
-          ...(revisionMenu
-            ? [{ type: 'item' as const, label: m.post_references_select(), onSelect: () => void copyLink(true) }]
-            : []),
-          ...(extraEntries.length ? [{ type: 'separator' as const }, ...extraEntries] : []),
-        ]}
-      />
+      {renderMenu ? (
+        renderMenu(entries)
+      ) : (
+        <Menu
+          title={title}
+          closeOnNavigation
+          trigger={
+            <ContentActionTrigger
+              ref={trigger}
+              size="icon"
+              aria-label={m.thread_content_more_actions()}
+              aria-describedby={revisionMenu ? linkLabelId : undefined}
+            />
+          }
+          entries={entries}
+        />
+      )}
       {result ? (
         <div className="min-w-0 max-w-full space-y-2 text-sm">
           {result.kind === 'manual' && !result.failed ? null : (

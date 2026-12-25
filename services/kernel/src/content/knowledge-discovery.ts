@@ -15,6 +15,10 @@ export type KnowledgeDiscoveryCandidate = Readonly<{
   publishedAt: string;
 }>;
 
+/** Receiving only. Each Subject gets its own nomination, never the other Subject IDs. */
+export type KnowledgeDiscoverySelection = Omit<KnowledgeDiscoveryCandidate, 'subjectId'> &
+  Readonly<{ subjectIds: readonly string[] }>;
+
 /** Navigation for the exact admitted selection; no private container, author, body or reference list. */
 export type KnowledgeDiscoverySummary = KnowledgeDiscoveryCandidate &
   Readonly<{
@@ -35,7 +39,7 @@ export type KnowledgeDiscoverySource = Readonly<{
     documentId: string,
     publicationId: string,
     context: KnowledgeDiscoveryContext,
-  ): Promise<KnowledgeDiscoveryCandidate | null>;
+  ): Promise<KnowledgeDiscoverySelection | null>;
   current(
     candidate: KnowledgeDiscoveryCandidate,
     context: KnowledgeDiscoveryContext,
@@ -53,18 +57,19 @@ export function createKnowledgeDiscoverySource(
     );
     return result.value;
   };
-  const identity = (row: NonNullable<Awaited<ReturnType<typeof read>>>): KnowledgeDiscoveryCandidate => ({
-    subjectId: row.subject_id,
+  type Publication = NonNullable<Awaited<ReturnType<typeof read>>>;
+  const subjectsOf = (row: Publication) => knowledgeSubjectTargets(row.subject_id, row.subject_ids as string[]);
+  const identity = (row: Publication) => ({
     documentId: row.document_id,
     publicationId: row.publication_id,
     revisionId: row.revision_id,
     publishedAt: row.published_at!,
   });
-  const matches = (candidate: KnowledgeDiscoveryCandidate, row: NonNullable<Awaited<ReturnType<typeof read>>>) =>
+  const matches = (candidate: KnowledgeDiscoveryCandidate, row: Publication) =>
     candidate.documentId === row.document_id &&
     candidate.publicationId === row.publication_id &&
     candidate.revisionId === row.revision_id &&
-    candidate.subjectId === row.subject_id &&
+    subjectsOf(row).includes(candidate.subjectId) &&
     candidate.publishedAt === row.published_at;
   return {
     async subject(subjectId, context) {
@@ -76,13 +81,12 @@ export function createKnowledgeDiscoverySource(
     },
     async selected(documentId, publicationId, context) {
       const row = await read(documentId, context);
-      return row?.publication_id === publicationId ? identity(row) : null;
+      return row?.publication_id === publicationId ? { ...identity(row), subjectIds: subjectsOf(row) } : null;
     },
     async current(candidate, context) {
       const initial = await read(candidate.documentId, context);
       if (!initial || !matches(candidate, initial)) return { status: 'ready', value: null };
-      const subjects = knowledgeSubjectTargets(initial.subject_id, initial.subject_ids as string[]);
-      const visible = await prepareKnowledgeSubjectDisclosure(deps, subjects, {
+      const visible = await prepareKnowledgeSubjectDisclosure(deps, subjectsOf(initial), {
         actor: { kind: 'anonymous' },
         deadline: context.deadline,
       });
@@ -94,6 +98,7 @@ export function createKnowledgeDiscoverySource(
         status: 'ready',
         value: {
           ...identity(final),
+          subjectId: candidate.subjectId,
           title: final.title,
           language: final.language,
           licence: final.licence,

@@ -306,7 +306,9 @@ function CollectionContentLifetime({
     'preparing' in page
       ? null
       : [
-          page.visibility,
+          // The audience can change during a review. Only losing the private metadata or native
+          // authority retires the same viewer's draft, as in useCollectionCurrentAdmission.
+          page.visibility !== null,
           page.viewerActions?.state,
           page.viewerActions?.state === 'ready'
             ? page.viewerActions.actions.map(({ action, operations }) => [action, [...operations].sort()]).sort()

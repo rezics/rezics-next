@@ -15,7 +15,7 @@ export type InboxDependencies = Readonly<{
 export declare const INBOX_SELECTIONS: readonly ['all', 'unread'];
 export type InboxSelection = (typeof INBOX_SELECTIONS)[number];
 export declare const DEFAULT_INBOX_SELECTION: InboxSelection;
-export type InboxKindFilter = Extract<NoticeCandidate['kind'], 'mention'>;
+export type InboxKindFilter = Extract<NoticeCandidate['kind'], 'mention' | 'moderation_decision'>;
 export type InboxItem = Readonly<{
     id: string;
     kind: NoticeCandidate['kind'];

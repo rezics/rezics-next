@@ -48,6 +48,7 @@ test('Phone and desktop users can navigate directly to every available settings 
   for (const section of sections) {
     expect(selectedSettingsSection(sections, section.id, true)).toBe(section);
   }
+  expect(selectedSettingsSection(sections, 'muted-discussions', false).id).toBe('watches');
   expect(selectedSettingsSection(sections, '', true).id).toBe('account');
   expect(selectedSettingsSection(sections, 'unknown', false).id).toBe('reading');
   expect(html).not.toContain('role="tab"');

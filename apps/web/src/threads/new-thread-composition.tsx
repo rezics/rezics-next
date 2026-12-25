@@ -1,6 +1,6 @@
 import { serializeDocument } from '@rezics/document';
 import { Cover } from '@rezics/ui/cover';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { coverSrc } from '../media/cover-src';
@@ -27,6 +27,8 @@ import { ReviewRatingSelection } from './review-rating-selection';
 import { ReviewRating } from './review-rating';
 import { STANDARD_QUESTION_ID } from './review-vote';
 import { citationScore } from './review-rating-display';
+import { WrittenRating } from './own-rating-reviews';
+import { LocalWritingPreview } from './local-writing-draft-controls';
 import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination, SubjectPublicationPageResult } from './new-thread-read';
@@ -76,6 +78,7 @@ type NewThreadCompositionProps = {
   presetSubject?: string;
   presetSubjectTitle?: string;
   reviewArtwork?: SubjectPublicationPageResult['subject']['artwork'];
+  existingReview?: SubjectPublicationPageResult['existingReview'];
   publication: ThreadPublication;
   publicationLabel?: string;
   credentialMode?: 'anonymous' | 'session' | undefined;
@@ -107,6 +110,7 @@ function NewThreadEditor({
   presetSubject,
   presetSubjectTitle,
   reviewArtwork,
+  existingReview,
   subjectRoot,
   publication,
   publicationLabel,
@@ -123,6 +127,7 @@ function NewThreadEditor({
     presetSubject: presetSubject ?? null,
     presetSubjectTitle: presetSubjectTitle ?? null,
     reviewArtwork,
+    existingReview,
     subjectRoot,
     returnTo,
   }));
@@ -250,7 +255,14 @@ function NewThreadEditor({
   if (!initiallyAdmitted || (!bound && !lifetime.retainsDraft()))
     return <p role="status">{m.thread_authoring_session_changed()}</p>;
 
-  const heading = review ? m.thread_review_write() : question ? m.thread_question_write() : m.thread_new_heading();
+  const existing = bound && review && origin.existingReview?.placeId === placeId ? origin.existingReview : undefined;
+  const heading = existing
+    ? m.thread_review_yours()
+    : review
+      ? m.thread_review_write()
+      : question
+        ? m.thread_question_write()
+        : m.thread_new_heading();
   const place = bound ? (origin.label ?? m.own_drafts_board_unavailable()) : m.own_drafts_board_unavailable();
   const community = visibleDestination?.community;
   const realm = community?.state === 'available' ? community : null;
@@ -424,7 +436,7 @@ function NewThreadEditor({
                   {realm?.name === place && !realmReturn ? realmLink : place}
                   {review && editable && !ratingPending && bound && origin.subjectRoot && (
                     <ReviewDestination
-                      writing={reviewWriting}
+                      writing={existing ? undefined : reviewWriting}
                       onChoosing={setChoosingPlace}
                       subjectId={origin.subjectRoot}
                       subjectTitle={subjectTitle}
@@ -442,9 +454,10 @@ function NewThreadEditor({
                 </div>
               ) : null}
             </dl>
-            {review && admitted && bound && subjectId && (
+            {review && !existing && admitted && bound && subjectId && lifetime.accountId && (
               <ReviewRatingSelection
                 key={searchScope}
+                expectedReader={lifetime.accountId}
                 subjectId={subjectId}
                 {...(board.realmId ? { realmId: board.realmId } : {})}
                 standard={
@@ -482,147 +495,182 @@ function NewThreadEditor({
           >
             {hasRules ? <aside className="min-w-0 lg:col-start-2 lg:row-start-1">{rules}</aside> : null}
             <div className="min-w-0 lg:col-start-1 lg:row-start-1" inert={!current}>
-              <SlowModePortProvider port={slowModePort}>
-                <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
-                  initialKey={origin.idempotencyKey}
-                  titleRequired
-                  renderTitleSuggestions={
-                    !review && editable && admitted
-                      ? (title, focusTitle) => (
-                          <RelatedDiscussions
-                            placeId={placeId}
-                            title={title}
-                            subjectIds={discussionTargets}
-                            focusTitle={focusTitle}
-                          />
-                        )
-                      : undefined
-                  }
-                  opening={{
-                    review,
-                    reviewReturn: review ? origin.returnTo : undefined,
-                    reviewWriting: review ? reviewWriting : undefined,
-                    reviewReminder: submissionContext && 'kind' in submissionContext && bound && !choosingPlace && (
-                      <ReviewReminder place={place} target={destinationHeading} review={submissionContext} />
-                    ),
-                    reviewScope:
-                      !review && !question && editable && admitted && discussionTargets.length === 1
-                        ? { subjectId: discussionTargets[0]!, placeId }
-                        : undefined,
-                    options,
-                    draftChoice,
-                    delivery,
-                    retainedDraft: !bound,
-                    context: !bound
-                      ? heading
-                      : [
-                          delivery,
-                          heading,
-                          place,
-                          origin.subjectRoot ? subjectTitle : null,
-                          ...reviewTags.map(({ name }) => name),
-                          ...discussionSubjects.map(({ title }) => title),
-                        ]
-                          .filter(Boolean)
-                          .join(' · '),
-                    recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
-                    admitted,
-                    hasPollDraft: pollDraft !== null,
-                    accountDraft,
-                  }}
-                  allowEmptyBody={!review && poll !== null}
-                  canSubmit={admitted && !choosingPlace && !ratingPending && (pollDraft === null || poll !== null)}
-                  openingScope={publicationScope}
-                  openingImages={!review}
-                  slowModeScopeKey={JSON.stringify([
-                    'new-thread',
-                    origin.destination,
-                    origin.purpose,
-                    subjectId,
-                    getLocale(),
-                    credentialMode,
-                  ])}
-                  {...(credentialMode === undefined ? {} : { slowModeCredentialMode: credentialMode })}
-                  slowModeSource={slowModeSource}
-                  submissionContext={submissionContext}
-                  onIntentLockChange={handleIntentLockChange}
-                  onSubmit={async ({
-                    title,
-                    body,
-                    idempotencyKey: key,
-                    mediaIds,
-                    submissionContext: originalContext,
-                  }) => {
-                    if (!lifetime.isCurrent(ticket) || !originalContext)
-                      return { ok: false as const, reason: 'unavailable' as const };
-                    const draft =
-                      'visibility' in originalContext && originalContext.visibility === 'draft'
-                        ? originalContext
-                        : null;
-                    if (Boolean(draft) !== accountDraft || (draft && (review || pollDraft !== null || draft.poll)))
-                      return { ok: false as const, reason: 'unavailable' as const };
-                    const result = await startThread({
-                      data: {
-                        title,
-                        body,
-                        idempotencyKey: key,
-                        ...originalContext,
-                        ...(mediaIds.length > 0 ? { mediaIds } : {}),
-                      },
-                      headers: { 'X-CSRF-Token': lifetime.csrfToken },
-                      fetch: draftFetch(body),
-                    });
-                    if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
-                    if (result.ok && draft) {
-                      const thread = result.thread;
-                      const post = thread.firstPost;
-                      const subjects = draft.subjectId
-                        ? [draft.subjectId, ...draft.subjectIds.filter((id) => id !== draft.subjectId)]
-                        : draft.subjectIds;
-                      if (
-                        thread.visibility !== 'draft' ||
-                        thread.availability !== 'available' ||
-                        thread.publishedAt !== undefined ||
-                        thread.kind !== 'discussion' ||
-                        thread.authorId !== lifetime.accountId ||
-                        thread.placeId !== draft.placeId ||
-                        thread.question !== draft.question ||
-                        thread.title !== title ||
-                        JSON.stringify(thread.subjectIds) !== JSON.stringify(subjects) ||
-                        post.availability !== 'available' ||
-                        post.visibility !== 'draft' ||
-                        post.authorId !== lifetime.accountId ||
-                        post.threadId !== thread.id ||
-                        JSON.stringify(post.mediaIds) !== JSON.stringify(mediaIds) ||
-                        serializeDocument(post.body) !== serializeDocument(body)
-                      )
-                        return { ok: false as const, reason: 'unavailable' as const };
-                    } else if (result.ok) {
-                      document.cookie = `rezics_draft_key=${result.thread.id}.${key}; Path=/; Max-Age=120; SameSite=Lax`;
+              {existing ? (
+                <div className="flex min-w-0 flex-col items-start gap-2 border-t pt-4">
+                  <p>{m.thread_review_duplicate()}</p>
+                  {existing.title && (
+                    <h2 className="text-lg font-semibold" dir="auto">
+                      {existing.title}
+                    </h2>
+                  )}
+                  <WrittenRating review={existing} locale={getLocale()} />
+                  <a
+                    className={buttonVariants({
+                      className: 'ui-control mt-1 h-auto min-h-11 max-w-full whitespace-normal',
+                    })}
+                    href={threadLocation(
+                      getLocale(),
+                      existing,
+                      undefined,
+                      undefined,
+                      undefined,
+                      origin.returnTo,
+                      undefined,
+                      origin.returnTo,
+                    )}
+                  >
+                    {m.thread_review_existing()}
+                  </a>
+                  <LocalWritingPreview
+                    actor={lifetime.accountId}
+                    scope={publicationWritingScope(origin.publication, [])}
+                    admitted={admitted}
+                    current={() => lifetime.isCurrent(ticket, false)}
+                  />
+                </div>
+              ) : (
+                <SlowModePortProvider port={slowModePort}>
+                  <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
+                    initialKey={origin.idempotencyKey}
+                    titleRequired
+                    renderTitleSuggestions={
+                      !review && editable && admitted
+                        ? (title, focusTitle) => (
+                            <RelatedDiscussions
+                              placeId={placeId}
+                              title={title}
+                              subjectIds={discussionTargets}
+                              focusTitle={focusTitle}
+                            />
+                          )
+                        : undefined
                     }
-                    return result.ok ? { ok: true as const, value: result.thread } : result;
-                  }}
-                  onSuccess={(thread) => {
-                    if (!lifetime.isCurrent(ticket)) return;
-                    if (accountDraft) {
-                      window.location.assign(`/${getLocale()}/drafts`);
-                      return;
-                    }
-                    window.location.assign(
-                      threadLocation(
-                        getLocale(),
-                        thread,
-                        undefined,
-                        undefined,
-                        undefined,
-                        origin.returnTo,
-                        undefined,
-                        origin.returnTo,
+                    opening={{
+                      review,
+                      reviewReturn: review ? origin.returnTo : undefined,
+                      reviewWriting: review ? reviewWriting : undefined,
+                      reviewReminder: submissionContext && 'kind' in submissionContext && bound && !choosingPlace && (
+                        <ReviewReminder place={place} target={destinationHeading} review={submissionContext} />
                       ),
-                    );
-                  }}
-                />
-              </SlowModePortProvider>
+                      reviewScope:
+                        !review && !question && editable && admitted && discussionTargets.length === 1
+                          ? { subjectId: discussionTargets[0]!, placeId }
+                          : undefined,
+                      options,
+                      draftChoice,
+                      delivery,
+                      retainedDraft: !bound,
+                      context: !bound
+                        ? heading
+                        : [
+                            delivery,
+                            heading,
+                            place,
+                            origin.subjectRoot ? subjectTitle : null,
+                            ...reviewTags.map(({ name }) => name),
+                            ...discussionSubjects.map(({ title }) => title),
+                          ]
+                            .filter(Boolean)
+                            .join(' · '),
+                      recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
+                      admitted,
+                      hasPollDraft: pollDraft !== null,
+                      accountDraft,
+                    }}
+                    allowEmptyBody={!review && poll !== null}
+                    canSubmit={admitted && !choosingPlace && !ratingPending && (pollDraft === null || poll !== null)}
+                    openingScope={publicationScope}
+                    openingImages={!review}
+                    slowModeScopeKey={JSON.stringify([
+                      'new-thread',
+                      origin.destination,
+                      origin.purpose,
+                      subjectId,
+                      getLocale(),
+                      credentialMode,
+                    ])}
+                    {...(credentialMode === undefined ? {} : { slowModeCredentialMode: credentialMode })}
+                    slowModeSource={slowModeSource}
+                    submissionContext={submissionContext}
+                    onIntentLockChange={handleIntentLockChange}
+                    onSubmit={async ({
+                      title,
+                      body,
+                      idempotencyKey: key,
+                      mediaIds,
+                      submissionContext: originalContext,
+                    }) => {
+                      if (!lifetime.isCurrent(ticket) || !originalContext)
+                        return { ok: false as const, reason: 'unavailable' as const };
+                      const draft =
+                        'visibility' in originalContext && originalContext.visibility === 'draft'
+                          ? originalContext
+                          : null;
+                      if (Boolean(draft) !== accountDraft || (draft && (review || pollDraft !== null || draft.poll)))
+                        return { ok: false as const, reason: 'unavailable' as const };
+                      const result = await startThread({
+                        data: {
+                          title,
+                          body,
+                          idempotencyKey: key,
+                          ...originalContext,
+                          ...(mediaIds.length > 0 ? { mediaIds } : {}),
+                        },
+                        headers: { 'X-CSRF-Token': lifetime.csrfToken },
+                        fetch: draftFetch(body),
+                      });
+                      if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
+                      if (result.ok && draft) {
+                        const thread = result.thread;
+                        const post = thread.firstPost;
+                        const subjects = draft.subjectId
+                          ? [draft.subjectId, ...draft.subjectIds.filter((id) => id !== draft.subjectId)]
+                          : draft.subjectIds;
+                        if (
+                          thread.visibility !== 'draft' ||
+                          thread.availability !== 'available' ||
+                          thread.publishedAt !== undefined ||
+                          thread.kind !== 'discussion' ||
+                          thread.authorId !== lifetime.accountId ||
+                          thread.placeId !== draft.placeId ||
+                          thread.question !== draft.question ||
+                          thread.title !== title ||
+                          JSON.stringify(thread.subjectIds) !== JSON.stringify(subjects) ||
+                          post.availability !== 'available' ||
+                          post.visibility !== 'draft' ||
+                          post.authorId !== lifetime.accountId ||
+                          post.threadId !== thread.id ||
+                          JSON.stringify(post.mediaIds) !== JSON.stringify(mediaIds) ||
+                          serializeDocument(post.body) !== serializeDocument(body)
+                        )
+                          return { ok: false as const, reason: 'unavailable' as const };
+                      } else if (result.ok) {
+                        document.cookie = `rezics_draft_key=${result.thread.id}.${key}; Path=/; Max-Age=120; SameSite=Lax`;
+                      }
+                      return result.ok ? { ok: true as const, value: result.thread } : result;
+                    }}
+                    onSuccess={(thread) => {
+                      if (!lifetime.isCurrent(ticket)) return;
+                      if (accountDraft) {
+                        window.location.assign(`/${getLocale()}/drafts`);
+                        return;
+                      }
+                      window.location.assign(
+                        threadLocation(
+                          getLocale(),
+                          thread,
+                          undefined,
+                          undefined,
+                          undefined,
+                          origin.returnTo,
+                          undefined,
+                          origin.returnTo,
+                        ),
+                      );
+                    }}
+                  />
+                </SlowModePortProvider>
+              )}
             </div>
           </div>
         </article>

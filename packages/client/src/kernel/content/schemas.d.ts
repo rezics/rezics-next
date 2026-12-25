@@ -179,6 +179,7 @@ export declare const ReportResponseSchema: import("typebox").TObject<{
         viewer: Readonly<{
             canDismiss: boolean;
             canTakeDown: boolean;
+            canRestrictRevision?: true;
         }>;
         notes?: import("./report-triage-schemas.ts").TriageNotes;
         relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
@@ -2894,6 +2895,8 @@ export declare const AuthorThreadsQuerySchema: import("typebox").TObject<{
     realmId: import("typebox").TOptional<import("typebox").TString>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
+    reviewSubjectId: import("typebox").TOptional<import("typebox").TString>;
+    reviewPlaceId: import("typebox").TOptional<import("typebox").TString>;
     kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
 }>;
 export declare function AuthorThreadsResponseSchema(): import("typebox").TObject<{

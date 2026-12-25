@@ -39,6 +39,7 @@ export type KnowledgePublicDocument = {
   revisionId: string;
   publicationId: string;
   subjectId: string;
+  subjectIds: readonly string[];
   title: string;
   language: string | null;
   licence: string;
@@ -307,6 +308,7 @@ export function admitKnowledgePublicResponse(
       revisionId,
       publicationId,
       subjectId,
+      subjectIds,
       title,
       language,
       licence,

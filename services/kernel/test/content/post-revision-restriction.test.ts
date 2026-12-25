@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { createThread, revisePost } from '../../src/content/commands.ts';
+import { readModerationDecision } from '../../src/content/moderation-decisions.ts';
 import { createAppeal, resolveAppeal } from '../../src/content/appeals.ts';
 import { restrictPostRevision } from '../../src/content/moderation.ts';
 import { listPostRevisionHeaders } from '../../src/content/post-history-metadata.ts';
@@ -105,13 +106,18 @@ async function reverse(value: Awaited<ReturnType<typeof post>>, revisionId: stri
   );
   const reviewer = (await f.context(f.principal)).actor;
   await f.grant(reviewer.accountId, 'moderation:takedown', resource(value.itemId));
-  return resolveAppeal(
+  const restored = await resolveAppeal(
     { pool: f.pool, access: f.access, clock: () => new Date() },
     reviewer,
     appeal.value.id,
     { outcome: 'reverse', statement: 'The exact revision is restored' },
     commandContext(),
   );
+  const receipt = await readModerationDecision(reads(), decision.decision_id, readContext(author));
+  expect(receipt?.value).toMatchObject({
+    targetId: value.itemId, revisionId, appeal: { id: appeal.value.id, outcome: 'reversed' },
+  });
+  return restored;
 }
 
 test('public-only and hard restrictions are exact, revalidated across Post history and reversed under appeal authority', async () => {

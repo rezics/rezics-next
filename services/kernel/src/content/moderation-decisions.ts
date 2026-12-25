@@ -29,6 +29,7 @@ export const ModerationDecisionSchema = t.Object(
     id: t.String(),
     targetKind: t.Union([t.Literal('board'), t.Literal('thread'), t.Literal('post'), t.Literal('manuscript')]),
     revisionId: t.Optional(t.String()),
+    postRestriction: t.Optional(t.Union([t.Literal('public'), t.Literal('hard')])),
     targetId: t.String(),
     action: t.Literal('takedown'),
     statement: t.String(),
@@ -66,7 +67,8 @@ function decisionValue(decision: DecisionSource, resolverPresent: boolean) {
     id: decision.decision_id,
     targetKind: decision.target_kind as 'board' | 'thread' | 'post' | 'manuscript',
     targetId: decision.target_id,
-    ...(decision.manuscript_revision_id ? { revisionId: decision.manuscript_revision_id } : {}),
+    ...(decision.revision_id ? { revisionId: decision.revision_id } : {}),
+    ...(decision.post_restriction ? { postRestriction: decision.post_restriction as 'public' | 'hard' } : {}),
     action: 'takedown' as const,
     statement: decision.statement,
     decidedAt: decidedAt.toISOString(),
@@ -220,6 +222,7 @@ export async function readModerationDecisionForAuthor(
     current.value.targetKind !== expected.targetKind ||
     current.value.targetId !== expected.targetId ||
     current.value.revisionId !== expected.revisionId ||
+    current.value.postRestriction !== expected.postRestriction ||
     current.value.action !== expected.action ||
     current.value.statement !== expected.statement ||
     current.value.decidedAt !== expected.decidedAt ||

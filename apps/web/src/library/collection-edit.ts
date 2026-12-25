@@ -17,6 +17,7 @@ import {
   unfollowCollectionRecord,
   updateCollectionRecord,
   updateMemberNoteRecord,
+  visibilityOf,
   type CollectionWriteResult,
 } from './collection-records';
 
@@ -88,6 +89,9 @@ function validateUpdate(input: unknown) {
 
 function validateAddMember(input: unknown) {
   const value = record(input);
+  const expectedVisibility = visibilityOf(value.expectedVisibility);
+  if (value.revision === undefined ? !expectedVisibility : value.expectedVisibility !== undefined)
+    throw new Error('Invalid collection destination');
   const note = value.note;
   if (note !== null && note !== undefined && (typeof note !== 'string' || note.length > 20_000))
     throw new Error('Invalid collection input');
@@ -96,7 +100,7 @@ function validateAddMember(input: unknown) {
     subjectId: identifier(value, 'subjectId'),
     note: (typeof note === 'string' ? note : null) as string | null,
     idempotencyKey: text(value, 'idempotencyKey'),
-    ...(value.revision === undefined ? {} : { revision: revision(value) }),
+    ...(expectedVisibility ? { expectedVisibility } : { revision: revision(value) }),
   };
 }
 
@@ -111,7 +115,9 @@ function validateDelete(input: unknown) {
 
 function validateMove(input: unknown) {
   const value = record(input);
-  if (Object.keys(value).some((key) => !['collectionId', 'memberId', 'after', 'idempotencyKey'].includes(key)))
+  if (
+    Object.keys(value).some((key) => !['collectionId', 'memberId', 'revision', 'after', 'idempotencyKey'].includes(key))
+  )
     throw new Error('Invalid collection input');
   const after = value.after;
   if (
@@ -124,6 +130,7 @@ function validateMove(input: unknown) {
   return {
     collectionId: identifier(value, 'collectionId'),
     memberId: identifier(value, 'memberId'),
+    revision: revision(value),
     ...(after === undefined ? {} : { after: after as string | null }),
     idempotencyKey: text(value, 'idempotencyKey'),
   };
@@ -136,6 +143,7 @@ function validateNote(input: unknown) {
   return {
     collectionId: identifier(value, 'collectionId'),
     memberId: identifier(value, 'memberId'),
+    revision: revision(value),
     note: note as string | null,
     idempotencyKey: text(value, 'idempotencyKey'),
   };

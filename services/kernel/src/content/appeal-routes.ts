@@ -89,6 +89,8 @@ const appealReviewProperties = {
   decision: t.Object(
     {
       statement: t.String(),
+      revisionId: t.Optional(t.String()),
+      postRestriction: t.Optional(t.Union([t.Literal('public'), t.Literal('hard')])),
       target: t.Object(
         {
           kind: t.Union([t.Literal('board'), t.Literal('thread'), t.Literal('post'), t.Literal('manuscript')]),

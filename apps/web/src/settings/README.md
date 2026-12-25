@@ -494,7 +494,9 @@ Keep the existing thread watch toggle on the thread page.
 
 ## Muted discussions
 
-The signed-in viewer can open Muted discussions in `/settings#watches`. Showing the inventory makes one private,
+The signed-in viewer can open Muted discussions in `/settings#watches`. An explicit link to
+`/settings#muted-discussions` brings this inventory to the top of the same section and opens it directly.
+Showing the inventory makes one private,
 no-store request for up to 20 rows. Each page replaces the previous page. Next and Previous use the current account's
 opaque cursors in memory. Refresh rereads the requested page and an expired cursor offers a return to the first page.
 Available discussions use the current localized thread route. A withheld row receives a generic label and the mute

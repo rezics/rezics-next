@@ -29,6 +29,7 @@ function useDirectory(source: 'realms' | 'questions', realmId: string, enabled: 
 }
 
 type Props = {
+  expectedReader: string;
   subjectId: string;
   realmId?: string;
   value: readonly VoteCitation[];
@@ -174,6 +175,7 @@ export function ReviewRatingSelection(props: Props) {
                 <CitationCheck
                   key={JSON.stringify([props.subjectId, vote.units, vote.revision])}
                   subjectId={props.subjectId}
+                  expectedReader={props.expectedReader}
                   selected={vote}
                   onReplace={select}
                 />
@@ -236,11 +238,13 @@ export function ReviewRatingSelection(props: Props) {
 }
 
 function CitationCheck({
+  expectedReader,
   subjectId,
   selected,
   onReplace,
 }: {
   subjectId: string;
+  expectedReader: string;
   selected: VoteCitation;
   onReplace: (vote: VoteCitation, question: ReviewRatingQuestionChoice) => void;
 }) {
@@ -253,7 +257,7 @@ function CitationCheck({
     const signal = abort.signal;
     void Promise.all([
       readReviewRatingQuestion({ data: { questionId }, signal }),
-      readCurrentReviewVote({ data: { subjectId, questionId }, signal }),
+      readCurrentReviewVote({ data: { expectedReader, subjectId, questionId }, signal }),
     ]).then(
       ([question, vote]) => {
         if (signal.aborted) return;
@@ -264,7 +268,7 @@ function CitationCheck({
       },
     );
     return () => abort.abort();
-  }, [open, subjectId, questionId]);
+  }, [open, expectedReader, subjectId, questionId]);
 
   const vote = result?.vote;
   const score = vote && citationScore(vote, result?.question, getLocale());
@@ -288,7 +292,10 @@ function CitationCheck({
             <p>{m.library_my_ratings_review_failed()}</p>
           ) : !vote ? (
             <p>{m.library_my_ratings_review_missing()}</p>
-          ) : vote.units === selected.units && vote.revision === selected.revision ? (
+          ) : vote.revision < selected.revision ||
+            (vote.revision === selected.revision && vote.units !== selected.units) ? (
+            <p>{m.library_my_ratings_review_failed()}</p>
+          ) : vote.revision === selected.revision ? (
             <>
               <p>{m.review_rating_matches()}</p>
               {score && questionId !== STANDARD_QUESTION_ID && <p>{m.review_rating_saved({ value: score })}</p>}
@@ -320,6 +327,7 @@ function CitationCheck({
 }
 
 function QuestionSelection({
+  expectedReader,
   subjectId,
   realm,
   value,
@@ -346,7 +354,7 @@ function QuestionSelection({
     if (!choice || disabled || selected) return;
     const abort = new AbortController();
     setRead(undefined);
-    void readCurrentReviewVote({ data: { subjectId, questionId: choice.id }, signal: abort.signal })
+    void readCurrentReviewVote({ data: { expectedReader, subjectId, questionId: choice.id }, signal: abort.signal })
       .then((vote) => {
         if (abort.signal.aborted) return;
         setRead({
@@ -359,7 +367,7 @@ function QuestionSelection({
         if (!abort.signal.aborted) setRead({ id: choice.id, vote: null, failed: true });
       });
     return () => abort.abort();
-  }, [choice?.id, subjectId, disabled, attempt, selected?.revision]);
+  }, [choice?.id, expectedReader, subjectId, disabled, attempt, selected?.revision]);
   const question = choice?.scale
     ? {
         id: choice.id,

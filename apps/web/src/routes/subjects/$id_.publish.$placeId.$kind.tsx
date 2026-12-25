@@ -70,7 +70,8 @@ function SubjectPublicationUnavailable() {
 }
 
 function SubjectPublicationComposer() {
-  const { subject, place, publication, destination, idempotencyKey, readerAdmission } = Route.useLoaderData();
+  const { subject, place, publication, destination, idempotencyKey, readerAdmission, existingReview } =
+    Route.useLoaderData();
   const { returnTo } = Route.useSearch();
   const { credentialMode } = Route.useRouteContext();
   const locale = getLocale();
@@ -101,6 +102,7 @@ function SubjectPublicationComposer() {
       returnTo={returnHref}
       presetSubject={subject.id}
       presetSubjectTitle={label}
+      existingReview={existingReview}
       {...(subject.artwork ? { reviewArtwork: subject.artwork } : {})}
     />
   );

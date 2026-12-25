@@ -526,11 +526,9 @@ test('reopening a withdrawn reply notice retires its source and keeps Back on th
 
 test('Inbox search keeps only a bounded cursor under recognized filters', () => {
   const cursor = 'x'.repeat(MAX_INBOX_CURSOR_LENGTH);
-  expect(inboxPageSearch({ selection: 'unread', kind: 'mention', cursor })).toEqual({
-    selection: 'unread',
-    kind: 'mention',
-    cursor,
-  });
+  for (const kind of ['mention', 'moderation_decision']) {
+    expect(inboxPageSearch({ selection: 'unread', kind, cursor })).toEqual({ selection: 'unread', kind, cursor });
+  }
   expect(inboxPageSearch({ selection: 'unread', kind: 'mention', cursor: `${cursor}x` })).toEqual({
     selection: 'unread',
     kind: 'mention',
