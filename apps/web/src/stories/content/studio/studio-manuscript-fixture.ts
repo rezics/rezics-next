@@ -6,6 +6,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { ownDraftStoryIds } from '../../../kernel/fake/own-drafts';
 import {
+  hostedDraftPointUpdate,
   hostedPublish,
   hostedRootAppend,
   sameHostedTarget,
@@ -228,6 +229,21 @@ async function manuscriptResponses(scenario: Scenario) {
       )
         return stale();
       return release(body.occurrenceIds);
+    }
+    if (method === 'POST' && pathname === `${catalogue}:updateDraftPoint`) {
+      const { expectedRevisionId, occurrenceId, title, target } = v.parse(hostedDraftPointUpdate, await request.json());
+      const index = items.findIndex((item) => item.occurrenceId === occurrenceId);
+      const item = items[index];
+      if (
+        expectedRevisionId !== headRevisionId ||
+        !item || item.kind !== 'chapter' || item.availability !== 'available' ||
+        !target || !('documentId' in target) || !('documentId' in item.target) ||
+        item.target.documentId !== target.documentId ||
+        !versions.get(target.documentId)?.some((view) => sameHostedTarget(view, target))
+      ) return stale();
+      items[index] = { ...item, target, title };
+      headRevisionId = id(++sequence);
+      return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (method === 'POST' && pathname === `${catalogue}:appendRootChapter`) {
       const body = v.parse(hostedRootAppend, await request.json());
