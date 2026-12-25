@@ -93,17 +93,20 @@ async function numberedCheckpoint(subjectId: string, index: number): Promise<Sav
   };
 }
 
-export function prepareReadingShelf(labelsUnavailable = false) {
+export function prepareReadingShelf(labelsUnavailable = false, size: 'short' | 'paged' = 'paged') {
   const release = prepareNumberedChapters();
-  const ids = [
-    mangaCatalogueStress.id,
-    volume(1).id,
-    chamber.id,
-    harborBook.id,
-    withheld,
-    missing,
-    ...Array.from({ length: 17 }, (_, i) => volume(i + 5).id),
-  ];
+  const ids =
+    size === 'short'
+      ? [volume(1).id, chamber.id, harborBook.id]
+      : [
+          mangaCatalogueStress.id,
+          volume(1).id,
+          chamber.id,
+          harborBook.id,
+          withheld,
+          missing,
+          ...Array.from({ length: 17 }, (_, i) => volume(i + 5).id),
+        ];
   const chapters = new Map(
     ids.map((id, index) => [id, id === harborBook.id ? earlierCheckpoint() : numberedCheckpoint(id, index)]),
   );

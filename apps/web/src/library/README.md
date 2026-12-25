@@ -227,7 +227,9 @@ focus returns to the same action if available or to the first enabled action. Un
 stale reads focus the newest-page action. Pointer activation leaves natural browser focus. Moving focus away or
 replacing the reader, authorization, locale or route visit cancels the pending handoff.
 
-Available metadata supplies chapter titles. Withheld rows cross the BFF boundary as an unavailable indicator
+Available metadata supplies chapter titles. Show the local save time in Continue and for missing work labels
+in the preview. The timestamp identifies a save, never a publication date or the current release. Only the
+reader has the independent head observation to label an earlier publication. Withheld rows cross the BFF boundary as an unavailable indicator
 alone, without an identity, timestamp, title, address or open action. Available links use the hosted reader's
 public `hostedBookHref` with the exact saved Subject,
 Catalogue, publication revision, occurrence and saved language. The mounted reader independently rechecks access.
@@ -240,8 +242,10 @@ Contents at the parent part. A first passage save can populate Saved chapters wh
 Opening the Library or continuing a chapter never starts a Progress session.
 For Back from a chapter, keep one return page in router memory. Reuse the cursor and predecessors only
 for the original history entry, locale, client and reader observation. Reread the page under current
-admission. The shell can then restore focus and viewport position to the exact chapter link if still
-present and the reader has not moved focus elsewhere.
+admission on every return. Keep its latest successful window across repeat traversal. The shell can then
+restore focus and viewport position to the same work's freshly admitted checkpoint if still present and the
+reader has not moved focus elsewhere. A replacement can change the address and order. Never reuse the old
+chapter link or infer a match by title.
 [Timing and rejection criteria](../../../../docs/development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
 
 A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)

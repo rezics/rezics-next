@@ -33,6 +33,7 @@ import type {
   BookPage,
 } from '../../../books/reader/source';
 import { m } from '../../../paraglide/messages.js';
+import { languageName } from '../../../subject/language';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/app-shell';
 import { PatternStory } from '../../page';
@@ -717,7 +718,9 @@ export const IndependentToolRecovery: Story = {
     await canvas.findByRole('heading', { level: 1, name: 'Les volets de l’observatoire' });
     const translation = canvas.getByRole('article');
     await expect(translation).toHaveAttribute('lang', 'fr');
-    await expect(await summaryFor(canvasElement, m.book_reader_language_heading())).toHaveTextContent('fr');
+    await expect(await summaryFor(canvasElement, m.book_reader_language_heading())).toHaveTextContent(
+      languageName('fr', getLocale()) ?? 'fr',
+    );
     await expect(translation).toHaveTextContent('Un trait de lumière a traversé le carnet.');
   },
 };
