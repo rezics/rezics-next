@@ -11,6 +11,7 @@
   },
   "pages": [
     {
+      "id": "c92160b5-e7ba-4b6a-af50-b1b383d6b720",
       "route": "",
       "document": {
         "root": {
@@ -96,6 +97,7 @@
       }
     },
     {
+      "id": "cb34bce3-08ac-40b1-810c-514b45940953",
       "route": "films",
       "document": {
         "root": {
@@ -162,6 +164,7 @@
       }
     },
     {
+      "id": "1904aef4-2917-4ebc-a42b-27af4e63be50",
       "route": "releases",
       "document": {
         "root": {
@@ -247,6 +250,7 @@
       }
     },
     {
+      "id": "b2945aa9-683c-4cd5-8607-b1f4220e56be",
       "route": "series",
       "document": {
         "root": {

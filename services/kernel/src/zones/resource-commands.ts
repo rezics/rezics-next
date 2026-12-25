@@ -106,9 +106,6 @@ function validateConfiguration(
   const violations = validateZoneConfiguration(platformRegistry, configuration, {
     filters: new Set(Object.keys(release.release.filters ?? {})),
   });
-  const reserved = configuration.pages.flatMap((page, index) =>
-    page.route.split('/')[0] === 'subjects' ? [{ pointer: `/pages/${index}/route`, code: 'invalid' as const }] : [],
-  );
   const geographic = violations.length
     ? []
     : configuration.pages.flatMap(({ document }, index) => {
@@ -119,7 +116,7 @@ function validateConfiguration(
           ? [{ pointer: `/pages/${index}/document`, code: 'invalid' as const }]
           : [];
       });
-  const errors = [...violations, ...reserved, ...geographic];
+  const errors = [...violations, ...geographic];
   if (!errors.length) return;
   if (
     options.duplicate &&
