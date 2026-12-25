@@ -80,11 +80,14 @@ export function conditions({ settings }: Model) {
   );
 }
 
-export function Identity({ model, labels }: { model: Model; labels: Labels }) {
+export function Identity({ model, labels, position }: { model: Model; labels: Labels; position?: number }) {
   const { releaseId, origin, provider } = model;
   return (
-    <div className="grid min-w-0 gap-1 text-sm whitespace-normal [&>a]:font-semibold [&>a]:text-base">
-      <SubjectLink id={releaseId} labels={labels} fallback={releaseId} />
+    <div className="grid min-w-0 gap-1 text-sm whitespace-normal">
+      <div className="flex min-w-0 items-center gap-2 [&>a]:font-semibold [&>a]:text-base [&>a]:min-w-0">
+        {position && <span className="text-muted-foreground tabular-nums">#{position}</span>}
+        <SubjectLink id={releaseId} labels={labels} fallback={releaseId} />
+      </div>
       <p>
         <bdi>{provider}</bdi> · {originName(origin)}
       </p>

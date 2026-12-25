@@ -262,7 +262,7 @@ export function useResultSelection(cohort: string | undefined, saved: VersionCho
   const [filters, change] = useState(saved?.filters ?? defaults);
   const [selected, select] = useState<string[]>(saved?.selected ?? (cohort ? [cohort] : []));
   const [sort, order] = useState<RankingOrder>(saved?.order ?? 'score');
-  const [page, setPage] = useState(saved?.page ?? 0);
+  const [anchor, locate] = useState(saved ? saved.anchor : cohort);
   const [pages, setPages] = useState<EvidencePages>(() => saved?.pages ?? new Map());
   const [answers, setAnswers] = useState(() => saved?.answers ?? new Map<string, AnswerChoice>());
   return {
@@ -274,8 +274,8 @@ export function useResultSelection(cohort: string | undefined, saved: VersionCho
     select,
     sort,
     order,
-    page,
-    setPage,
+    anchor,
+    locate,
     answers,
     setAnswers,
     pages,
@@ -311,7 +311,7 @@ export function Version({
 }) {
   const arena = detail.mode === 'arena';
   const router = useRouter();
-  const { preferred, setPanel, filters, selected, sort, order, page, setPage, answers, setAnswers } = selection;
+  const { preferred, setPanel, filters, selected, sort, order, anchor, locate, answers, setAnswers } = selection;
   function select(next: string[]) {
     if (selected.length !== next.length || selected.some((key, i) => key !== next[i])) {
       setAnswers(new Map());
@@ -348,6 +348,12 @@ export function Version({
     task === target && (requested?.[2] === 'run' || requested?.[2] === 'submit') ? requested[2] : undefined;
   const taskAddress = href({ id: detail.id, ...(releaseId ? { releaseId } : {}) }) + '#' + taskAnchor;
   const root = useRef<HTMLDivElement>(null);
+  function rankingNode(key: string | undefined) {
+    if (!root.current || !key) return;
+    return Array.from(root.current.querySelectorAll<HTMLElement>('[data-ranking-key]')).find(
+      (node) => node.dataset.rankingKey === key,
+    );
+  }
   useLayoutEffect(() => {
     if (!visit || versionReturn(router, accountId) !== visit || !root.current) return;
     const document = root.current.ownerDocument;
@@ -356,7 +362,9 @@ export function Version({
       (node) => node.dataset.answerId === visit.run,
     );
     const target =
-      answer?.querySelector('a') ?? root.current.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      answer?.querySelector('a') ??
+      rankingNode(visit.ranking)?.querySelector('a') ??
+      root.current.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center' });
   }, [visit, router, accountId]);
@@ -411,7 +419,11 @@ export function Version({
     if (focus.current !== panel) return;
     focus.current = null;
     const target =
-      panel === 'evidence' ? landing.current : opener.current?.isConnected ? opener.current : rankingTab.current;
+      panel === 'evidence'
+        ? landing.current
+        : opener.current?.isConnected
+          ? opener.current
+          : (rankingNode(anchor)?.querySelector('button') ?? rankingTab.current);
     if (target?.isConnected) {
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: panel === 'evidence' ? 'start' : 'center' });
@@ -445,7 +457,7 @@ export function Version({
           filters,
           selected,
           order: sort,
-          page,
+          anchor,
           task,
           answers,
           pages: selection.pages,
@@ -533,18 +545,22 @@ export function Version({
           <Rankings
             sort={sort}
             order={order}
-            page={page}
-            setPage={setPage}
+            anchor={anchor}
+            locate={locate}
             detail={detail}
             filtered={rows}
             filters={filters}
             change={(next) => {
               change(next);
-              select([]);
+              const remaining = rankingRows(detail, releaseId, next);
+              const kept = selected.filter((key) => remaining.some((item) => cohortKey(item) === key));
+              select(kept);
+              locate(anchor && kept.includes(anchor) ? anchor : kept[0]);
             }}
             selected={selected}
             select={select}
             inspect={(keys, button) => {
+              locate(keys.at(-1));
               opener.current = button;
               focus.current = 'evidence';
               select(keys);

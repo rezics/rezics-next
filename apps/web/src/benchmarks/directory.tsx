@@ -1,6 +1,6 @@
-import { RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react';
 import { websiteSignInHref } from '../session/return-target';
-import { rankingPage, useRankingPages } from './ranking-pages';
+import { pageBand, pageBody, useRankingPages } from './ranking-pages';
 import {
   compareBenchmarks,
   cohortKey,
@@ -34,17 +34,28 @@ type Scope = {
   releaseId: string | undefined;
   open: Open;
   restore: (link: HTMLAnchorElement | null) => void;
-  opener: string | undefined;
+  anchor: string | undefined;
+  showVersions: () => void;
+  locate: (key: string | undefined) => void;
 };
 function series(item: BenchmarkPage['items'][number]) {
   return JSON.stringify([item.subjectId, item.publisher, item.mode]);
 }
 
-function Index({ selection, releaseId, open, restore, opener }: Scope & { selection: Comparison[] }) {
+function Index({
+  selection,
+  releaseId,
+  open,
+  restore,
+  anchor,
+  locate,
+  showVersions,
+  shared,
+}: Scope & { selection: Comparison[]; shared: boolean }) {
+  const Direction = shared ? ArrowDown : ArrowUp;
   const rows = compareBenchmarks(selection).filter((model) => !releaseId || model.releaseId === releaseId);
-  const [page, setPage] = useState(() => rankingPage(rows.findIndex((row) => opener?.endsWith('-' + cohortKey(row)))));
   const byVersion = selection.map(({ detail }) => new Map(detail.rankings.map((item) => [cohortKey(item), item])));
-  const { visible, status, controls } = useRankingPages(rows, page, setPage);
+  const { start, offset, visible, status, controls } = useRankingPages(rows, anchor, locate, m.benchmark_index());
   const labels = useSubjectLabels([...new Set(visible.map((model) => model.releaseId))]);
   const matrix = selection.length <= 3;
   const tracks =
@@ -57,117 +68,140 @@ function Index({ selection, releaseId, open, restore, opener }: Scope & { select
         <p className={help}>{m.benchmark_mixed()}</p>
       )}
       {rows.some((model) => model.score === null) && <p className={help}>{m.benchmark_incomplete()}</p>}
-      {status()}
-      {matrix && (
-        <div className={'hidden @3xl:grid gap-4 text-sm items-end ' + tracks}>
-          <span>{m.conversation_release()}</span>
-          <span>{m.benchmark_index()}</span>
-          {selection.map(({ detail, weight }) => (
-            <div key={detail.id}>
-              <strong>
-                {detail.title} · {detail.version}
-              </strong>
-              <p className={help}>
-                {detail.publisher} · ×{weight}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-      <ul className="divide-y border-y tabular-nums" aria-label={m.benchmark_index()}>
-        {visible.map((model) => {
-          const key = cohortKey(model);
-          return (
-            <li
-              key={key}
-              className={
-                'grid min-w-0 content-start grid-cols-[1fr_auto] gap-x-4 gap-y-2 py-3 ' + (matrix ? tracks : '')
-              }
-            >
-              <Identity model={model} labels={labels} />
-              <div className={'text-right ' + (matrix ? '@3xl:text-left' : '')}>
-                <span className={help + (matrix ? ' @3xl:sr-only' : '')}>{m.benchmark_index()}</span>
-                <p className="text-xl font-semibold">{number(model.score, 6)}</p>
-                <p className={help}>
-                  {m.benchmark_complete_versions()} {model.versions} / {selection.length}
-                </p>
+      <div ref={start} className={pageBody}>
+        {(status || matrix) && (
+          <div
+            className={
+              (status ? pageBand : 'hidden @3xl:grid pb-2') +
+              ' gap-4 text-sm items-center ' +
+              (matrix ? '@3xl:grid ' + tracks : '')
+            }
+          >
+            {status ? (
+              <div className="flex flex-wrap items-center gap-x-2 justify-between @3xl:justify-start">
+                {status}
+                <Button variant="ghost" size="sm" onClick={showVersions}>
+                  {m.benchmark_versions()}
+                  <Direction aria-hidden />
+                </Button>
               </div>
-              <ol className={'col-span-full divide-y ' + (matrix ? '@3xl:contents @3xl:divide-y-0' : '')}>
-                {selection.map(({ detail, weight }, i) => {
-                  const item = byVersion[i]?.get(key);
-                  const previous = byVersion[i - 1]?.get(key);
-                  const prior = selection[i - 1]?.detail;
-                  const delta =
-                    prior &&
-                    item?.score != null &&
-                    previous?.score != null &&
-                    item.tasks === detail.taskCount &&
-                    previous.tasks === prior.taskCount &&
-                    series(prior) === series(detail)
-                      ? item.score - previous.score
-                      : null;
-                  if (!item)
+            ) : (
+              <span>{m.conversation_release()}</span>
+            )}
+            {matrix && (
+              <>
+                <span className="hidden @3xl:block">{m.benchmark_index()}</span>
+                {selection.map(({ detail, weight }) => (
+                  <div key={detail.id} className="hidden @3xl:block min-w-0 wrap-anywhere">
+                    <strong>
+                      {detail.title} · {detail.version}
+                    </strong>
+                    <p className={help}>
+                      {detail.publisher} · ×{weight}
+                    </p>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+        <ul className={'divide-y border-b tabular-nums ' + (status ? '' : 'border-t')} aria-label={m.benchmark_index()}>
+          {visible.map((model, position) => {
+            const key = cohortKey(model);
+            return (
+              <li
+                key={key}
+                data-index-key={key}
+                className={
+                  'grid min-w-0 focus-within:bg-muted/55 content-start grid-cols-[1fr_auto] gap-x-4 gap-y-2 py-3 ' +
+                  (matrix ? tracks : '')
+                }
+              >
+                <Identity model={model} labels={labels} position={offset + position + 1} />
+                <div className={'text-right ' + (matrix ? '@3xl:text-left' : '')}>
+                  <span className={help + (matrix ? ' @3xl:sr-only' : '')}>{m.benchmark_index()}</span>
+                  <p className="text-xl font-semibold">{number(model.score, 6)}</p>
+                  <p className={help}>
+                    {m.benchmark_complete_versions()} {model.versions} / {selection.length}
+                  </p>
+                </div>
+                <ol className={'col-span-full divide-y ' + (matrix ? '@3xl:contents @3xl:divide-y-0' : '')}>
+                  {selection.map(({ detail, weight }, i) => {
+                    const item = byVersion[i]?.get(key);
+                    const previous = byVersion[i - 1]?.get(key);
+                    const prior = selection[i - 1]?.detail;
+                    const delta =
+                      prior &&
+                      item?.score != null &&
+                      previous?.score != null &&
+                      item.tasks === detail.taskCount &&
+                      previous.tasks === prior.taskCount &&
+                      series(prior) === series(detail)
+                        ? item.score - previous.score
+                        : null;
+                    if (!item)
+                      return (
+                        <li key={detail.id} className="py-1 text-sm">
+                          <span className={matrix ? '@3xl:sr-only' : undefined}>{title(detail)} · </span>—
+                        </li>
+                      );
                     return (
-                      <li key={detail.id} className="py-1 text-sm">
-                        <span className={matrix ? '@3xl:sr-only' : undefined}>{title(detail)} · </span>—
-                      </li>
-                    );
-                  return (
-                    <li key={detail.id} className="min-w-0 py-1">
-                      <a
-                        href={href({
-                          id: detail.id,
-                          ...(detail.mode === 'arena' ? {} : { releaseId: model.releaseId }),
-                        })}
-                        ref={restore}
-                        data-history-return-key={'index-' + detail.id + '-' + key}
-                        data-cohort={detail.mode !== 'arena' ? key : undefined}
-                        onClick={open}
-                        className={
-                          'ui-touch-target grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-1 text-sm font-medium ' +
-                          (matrix ? '@3xl:block' : '')
-                        }
-                      >
-                        <span className={matrix ? '@3xl:sr-only' : undefined}>
-                          {detail.title} · {detail.version}
-                          <span className="block text-muted-foreground">
-                            {detail.publisher} · ×{weight}
-                          </span>
-                          <span className="sr-only">
-                            {' '}
-                            · {labels.get(model.releaseId) ?? model.releaseId} · {model.provider} ·{' '}
-                            {originName(model.origin)} · {conditions(model)} ·{' '}
-                          </span>
-                        </span>
-                        <span
+                      <li key={detail.id} className="min-w-0 py-1">
+                        <a
+                          href={href({
+                            id: detail.id,
+                            ...(detail.mode === 'arena' ? {} : { releaseId: model.releaseId }),
+                          })}
+                          ref={restore}
+                          data-history-return-key={'index-' + detail.id + '-' + key}
+                          data-cohort={detail.mode !== 'arena' ? key : undefined}
+                          onClick={open}
                           className={
-                            'text-right text-base font-semibold underline decoration-muted-foreground/50 underline-offset-4 ' +
-                            (matrix ? '@3xl:text-left' : '')
+                            'ui-touch-target grid w-full focus:outline-2 focus:outline-ring grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-1 text-sm font-medium ' +
+                            (matrix ? '@3xl:block' : '')
                           }
                         >
-                          {number(item?.score, 6)}{' '}
-                          {delta != null && delta !== 0 && (
-                            <span className={help + ' block font-normal ' + (matrix ? '@3xl:inline' : '')}>
-                              ({delta > 0 ? '+' : ''}
-                              {number(delta, 6)})
+                          <span className={matrix ? '@3xl:sr-only' : undefined}>
+                            {detail.title} · {detail.version}
+                            <span className="block text-muted-foreground">
+                              {detail.publisher} · ×{weight}
                             </span>
-                          )}
-                        </span>
-                      </a>
-                      <Summary item={item} total={detail.taskCount} />
-                      {item?.costUsd != null && (
-                        <span className={help}>
-                          {m.benchmark_cost()} {number(item.costUsd, 8)}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            </li>
-          );
-        })}
-      </ul>
+                            <span className="sr-only">
+                              {' '}
+                              · {labels.get(model.releaseId) ?? model.releaseId} · {model.provider} ·{' '}
+                              {originName(model.origin)} · {conditions(model)} ·{' '}
+                            </span>
+                          </span>
+                          <span
+                            className={
+                              'text-right text-base font-semibold underline decoration-muted-foreground/50 underline-offset-4 ' +
+                              (matrix ? '@3xl:text-left' : '')
+                            }
+                          >
+                            {number(item?.score, 6)}{' '}
+                            {delta != null && delta !== 0 && (
+                              <span className={help + ' block font-normal ' + (matrix ? '@3xl:inline' : '')}>
+                                ({delta > 0 ? '+' : ''}
+                                {number(delta, 6)})
+                              </span>
+                            )}
+                          </span>
+                        </a>
+                        <Summary item={item} total={detail.taskCount} />
+                        {item?.costUsd != null && (
+                          <span className={help}>
+                            {m.benchmark_cost()} {number(item.costUsd, 8)}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
       {controls}
     </>
   );
@@ -219,9 +253,13 @@ function CompareVersions({
   open,
   restore,
   opener,
+  anchor,
+  locate,
+  showVersions,
   shared,
   onReady,
 }: Scope & {
+  opener: string | undefined;
   onReady: () => void;
   shared: boolean;
   selected: Selection[];
@@ -339,7 +377,18 @@ function CompareVersions({
           )}
         </div>
       </NativeDisclosure>
-      {complete && <Index restore={restore} opener={opener} selection={selection} releaseId={releaseId} open={open} />}
+      {complete && (
+        <Index
+          anchor={anchor}
+          locate={locate}
+          shared={shared}
+          showVersions={showVersions}
+          restore={restore}
+          selection={selection}
+          releaseId={releaseId}
+          open={open}
+        />
+      )}
     </section>
   );
 }
@@ -386,6 +435,10 @@ export function Directory({
     if (group) group.push(item);
     else groups.set(key, [item]);
   }
+  const showVersions = useCallback(() => {
+    pageStart.current?.focus({ preventScroll: true });
+    pageStart.current?.scrollIntoView({ block: 'start' });
+  }, [pageStart]);
   const preset = useMemo(
     () => ({
       list: {
@@ -394,16 +447,30 @@ export function Directory({
         scopeLabel: m.benchmark_versions(),
         query: term,
         maxLength: 160,
-        onSubmit: setTerm,
+        onSubmit: (query: string) => {
+          setTerm(query);
+          if (query) requestAnimationFrame(showVersions);
+        },
       },
     }),
-    [term],
+    [term, showVersions],
   );
   const inHeader = useRegisterHeaderSearchPreset(preset);
-  const open: Open = (event) => openVersion(router, event, accountId, { history, query: term, selected: comparison });
+  const [anchor, locate] = useState(returned?.indexAnchor);
+  const open: Open = (event) =>
+    openVersion(router, event, accountId, {
+      history,
+      query: term,
+      selected: comparison,
+      indexAnchor: event.currentTarget.closest<HTMLElement>('[data-index-key]')?.dataset.indexKey ?? anchor,
+    });
   const index = useRef<HTMLDivElement>(null);
   const showResults = useRef<HTMLButtonElement | null>(null);
+  // A shared index loads above the directory. Wait until it has occupied its space
+  // before restoring the version link's viewport position.
+  const [waitingForIndex, setWaitingForIndex] = useState(!!initialComparison && !!returned?.selected.length);
   function showComparison() {
+    if (waitingForIndex) setWaitingForIndex(false);
     const trigger = showResults.current;
     if (!trigger) return;
     showResults.current = null;
@@ -414,7 +481,7 @@ export function Directory({
   }
   const restore = useCallback(
     (node: HTMLAnchorElement | null) => {
-      if (!node || !returned || node.dataset.historyReturnKey !== returned.opener) return;
+      if (waitingForIndex || !node || !returned || node.dataset.historyReturnKey !== returned.opener) return;
       const owner = accountId ?? undefined;
       if (!restoreHistoryReturnFocus(router, 'benchmark-versions', node, owner, () => node)) return;
       // Forward can reopen the score without clicking. Only rearm a freshly admitted, focused row.
@@ -427,7 +494,7 @@ export function Directory({
           rememberHistoryReturnTarget(router, 'benchmark-versions', returned.opener, owner, node);
       });
     },
-    [router, accountId, returned],
+    [router, accountId, returned, waitingForIndex],
   );
   const publish = href({ publish: '1', ...(query.subjectId ? { subjectId: query.subjectId } : {}) });
   const create = '/' + locale + '/catalogue/new';
@@ -435,9 +502,12 @@ export function Directory({
     <div ref={index} tabIndex={-1} className="min-w-0 scroll-mt-20 focus:outline-none">
       <CompareVersions
         onReady={showComparison}
+        showVersions={showVersions}
         shared={!!initialComparison}
         restore={restore}
         opener={returned?.opener}
+        anchor={anchor}
+        locate={locate}
         selected={comparison}
         accountId={accountId}
         update={(next) => {
@@ -591,7 +661,7 @@ export function Directory({
                               ...(query.releaseId && item.mode !== 'arena' ? { releaseId: query.releaseId } : {}),
                             })}
                             aria-describedby={'info-' + item.id}
-                            className="min-w-0 underline underline-offset-4 decoration-muted-foreground/40 hover:decoration-current after:absolute after:inset-0 after:z-[1] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+                            className="min-w-0 underline underline-offset-4 decoration-muted-foreground/40 hover:decoration-current after:absolute after:inset-0 after:z-[1] focus:outline-none focus:after:outline-2 focus:after:outline-ring"
                           >
                             <span className="sr-only">{item.title} · </span>
                             {item.version}
