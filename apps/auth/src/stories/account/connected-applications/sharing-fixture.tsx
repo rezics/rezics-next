@@ -5,7 +5,7 @@ import type { InventoryPage, GrantedConsent } from '../../../security-inventory'
 import { initial } from '../security/fixtures';
 import { AuthStory, storyAccount } from '../../support/auth-story';
 
-export type SharingScenario = 'readback' | 'grants' | 'empty' | 'stale' | 'sameName' | 'connected';
+export type SharingScenario = 'lostReply' | 'readback' | 'grants' | 'empty' | 'stale' | 'sameName' | 'connected';
 
 const bookClubs = ['app-322d80a7-e56a-4090-a028-f9376eb1983f', 'app-b927cca5-d169-4d8d-b421-e797e6d44c1c'] as const;
 
@@ -65,6 +65,7 @@ export function sharingFixture(scenario: SharingScenario) {
       if (grant.client_id !== client_id) return [grant];
       return retain.length ? [{ ...grant, claims: retain, revision: crypto.randomUUID() }] : [];
     });
+    if (scenario === 'lostReply') return { ok: false, status: 503, body: null, retryAfter: null };
     return { ok: true, body: { account_id, client_id, revision, claims: retain } };
   };
   const rows: GrantedConsent[] = bookClubs.map((client_id) => ({
