@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
+import { cn } from '../utils.ts';
 import { EllipsisIcon, MinusIcon, PlusIcon } from 'lucide-react';
 import { Button } from '../shadcn/button.tsx';
 import { Menu, type MenuEntry } from './menu.tsx';
@@ -83,12 +84,12 @@ export function ShelfListRow({
   return (
     <ContentItem
       forceOverlay={forceOverlay}
-      className="items-center"
+      className="items-start sm:items-center"
       href={href}
       title={title}
       {...(titleLang !== undefined ? { titleLang } : {})}
       visual={
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           {selectable && (
             <ListRowControl>
               <Field orientation="horizontal" className="ui-touch-target w-auto justify-center">
@@ -103,14 +104,19 @@ export function ShelfListRow({
             </ListRowControl>
           )}
           {/* Let the row receive artwork taps while keeping reveal, preview and credit controls independent. */}
-          <div className="pointer-events-none w-[72px] shrink-0 sm:w-24 [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+          <div
+            className={cn(
+              'pointer-events-none shrink-0 sm:w-24 [&_a]:pointer-events-auto [&_button]:pointer-events-auto',
+              selectable ? 'w-12' : 'w-[72px]',
+            )}
+          >
             <Cover {...cover} size="fill" decorative />
           </div>
         </div>
       }
       metadata={meta}
       state={
-        hasStatus || progress != null || stepper != null || hasDate ? (
+        hasStatus || progress != null || hasDate ? (
           <div
             data-slot="shelf-list-row-state"
             className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground"
@@ -120,36 +126,9 @@ export function ShelfListRow({
                 {chip}
               </div>
             )}
-            {hasStatus && progress != null && (
-              <span data-slot="shelf-list-row-separator" aria-hidden="true" className="sm:hidden">
-                ·
-              </span>
-            )}
             {progress != null && (
               <div data-slot="shelf-list-row-progress" className="w-24 min-w-0 max-w-full text-xs">
                 <ProgressRow {...progress} />
-              </div>
-            )}
-            {stepper != null && (
-              <div data-slot="shelf-list-row-stepper" className="flex max-w-full flex-wrap">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="ui-touch-target"
-                  aria-label={stepper.decreaseLabel}
-                  onClick={() => stepper.onStep(-1)}
-                >
-                  <MinusIcon aria-hidden />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="ui-touch-target"
-                  aria-label={stepper.increaseLabel}
-                  onClick={() => stepper.onStep(1)}
-                >
-                  <PlusIcon aria-hidden />
-                </Button>
               </div>
             )}
             {hasDate && (
@@ -160,6 +139,30 @@ export function ShelfListRow({
                 {date}
               </span>
             )}
+          </div>
+        ) : undefined
+      }
+      actions={
+        stepper != null ? (
+          <div data-slot="shelf-list-row-stepper" className="flex max-w-full flex-wrap">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="ui-touch-target"
+              aria-label={stepper.decreaseLabel}
+              onClick={() => stepper.onStep(-1)}
+            >
+              <MinusIcon aria-hidden />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="ui-touch-target"
+              aria-label={stepper.increaseLabel}
+              onClick={() => stepper.onStep(1)}
+            >
+              <PlusIcon aria-hidden />
+            </Button>
           </div>
         ) : undefined
       }

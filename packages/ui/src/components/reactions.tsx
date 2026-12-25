@@ -70,7 +70,7 @@ export const reactionLabels: ReactionLabels = {
   react: 'React',
   reactions: 'Reactions',
   choose: 'Choose a reaction',
-  failed: 'The reaction change failed.',
+  failed: 'Could not save your reaction. Try again.',
 };
 
 const reactionIcons: Record<ReactionKind, LucideIcon> = {
@@ -427,6 +427,13 @@ export const Reactions = (props: ReactionsProps) => {
     voteKinds.every((kind) => kinds.includes(kind));
   const pill = props.presentation === 'vote';
   const hasPickerKinds = kinds.some((kind) => !votes || !isVoteArrow(kind));
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const showInPicker = pickerOpen && hasPickerKinds && !props.inlineKinds && !readOnly && !signedOut;
+  const error = failure !== null && (
+    <p aria-label={failure} className="basis-full text-foreground text-sm" role="status">
+      {failure}
+    </p>
+  );
   const pickerSize = votes ? 'icon-sm' : 'sm';
   const pickerClass = votes ? 'ui-touch-target' : 'ui-control-sm';
   const pickerLabel = votes ? (
@@ -586,6 +593,7 @@ export const Reactions = (props: ReactionsProps) => {
       ) : (
         <Menu
           title={labels.choose}
+          onOpenChange={setPickerOpen}
           trigger={
             <Button className={pickerClass} disabled={selectionDisabled} size={pickerSize} variant="outline">
               {pickerLabel}
@@ -620,15 +628,12 @@ export const Reactions = (props: ReactionsProps) => {
                   </Button>
                 );
               })}
+              {showInPicker && error}
             </div>
           }
         />
       )}
-      {failure !== null && (
-        <p aria-label={failure} className="basis-full text-foreground text-sm" role="status">
-          {failure}
-        </p>
-      )}
+      {!showInPicker && error}
     </div>
   );
 };
