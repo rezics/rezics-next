@@ -1,6 +1,6 @@
 import { createWorkspaceTab } from './tabMembership';
 import { changed, openItem } from './library';
-import { edit, readLibrary, workspace, type Item } from './store';
+import { edit, readLibrary, workspace, type Item, type Site } from './store';
 
 export type ResearchNote = {
   id: string;
@@ -31,12 +31,31 @@ export async function saveNote(
   spaceId: string,
   draft: Pick<ResearchNote, 'name' | 'body' | 'references'>,
   original?: ResearchNote,
+  review?: { sources: Site[]; signal: AbortSignal },
 ) {
   const name = draft.name.trim();
   if (!name) throw new Error('Enter a note title.');
   const id = original?.id ?? crypto.randomUUID();
   await edit((data) => {
     const space = workspace(data, spaceId);
+    // Answer reviews refer to the exact saved sites shown in the dialog.
+    // A different tab can edit the URL without changing the saved link ID.
+    if (review) {
+      review.signal.throwIfAborted();
+      if (data.current !== spaceId) throw new Error('Return to the workspace where you reviewed the answer.');
+      if (
+        review.sources.length !== draft.references.length ||
+        review.sources.some(
+          (site, i) =>
+            site.id !== draft.references[i] ||
+            changed(
+              site,
+              space.items.find((item) => item.id === site.id),
+            ),
+        )
+      )
+        throw new Error('A saved source changed. Close the review and choose references again.');
+    }
     const notes = (space.notes ??= []);
     const index = original ? checkRevision(notes, original) : notes.length;
     // Existing broken references remain visible until explicitly detached. Never substitute by name.

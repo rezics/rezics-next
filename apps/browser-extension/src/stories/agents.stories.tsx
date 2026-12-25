@@ -234,7 +234,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Agents in the workspace. Inspect the ferry request, take over and resume to see the updated departure. The other requests stay pending. For the reader, choose Summer catalogue, preview and find models. This preview simulates tabs, permissions, MCP and local answers. Saving reviewed links needs the installed browser.',
+          'Open Agents in the workspace. Inspect the ferry request, take over and resume to see the updated departure. The other requests stay pending. Preview Summer catalogue, find models and send the question to the simulated reader. Save the answer as a note with the existing Reading list reference. This preview simulates tabs, permissions, MCP and local answers. Saving reviewed links needs the installed browser.',
       },
     },
   },
@@ -270,5 +270,20 @@ export const ReadingRoom: Story = {
     const question = canvas.getByRole('textbox', { name: 'Question 1' });
     await userEvent.clear(question);
     await userEvent.type(question, 'When is the last day to register?');
+  },
+};
+
+export const AnswerToNote: Story = {
+  args: { requests: false },
+  play: async (context) => {
+    await ReadingRoom.play!(context);
+    const { canvas, canvasElement, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: 'Preview text' }));
+    await canvas.findByText('Review excerpt');
+    await userEvent.click(canvas.getByRole('button', { name: 'Find models' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Send to reading-room' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save as note' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Title' }), 'Summer reading registration');
   },
 };

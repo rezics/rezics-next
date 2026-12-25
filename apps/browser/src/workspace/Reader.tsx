@@ -14,7 +14,8 @@ import { saveSources } from './store';
 import { nativeMessaging } from '../native';
 import { Dialog } from './common';
 import { GrantedSites } from './GrantedSites';
-import { Answer } from './Answer';
+import { Answer, AnswerNote } from './Answer';
+import { openNote, saveNote } from './note-library';
 import { Drafts, type Source } from './ReaderDrafts';
 
 function reference(tab?: chrome.tabs.Tab): Source {
@@ -67,6 +68,9 @@ export function Reader({
   const [partial, setPartial] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [reviewingNote, reviewNote] = useState(false);
+  const [savedNote, setSavedNote] = useState<string>();
+  const note = space.notes?.find((item) => item.id === savedNote);
   const approval = useRef<AbortController | undefined>(undefined);
   const [failure, fail] = useState('');
   const [busy, status] = useState('');
@@ -82,6 +86,8 @@ export function Reader({
 
   function clearConversation() {
     setHistory([]);
+    reviewNote(false);
+    setSavedNote(undefined);
     setFollowUp('');
     setPartial('');
   }
@@ -269,6 +275,7 @@ export function Reader({
           setPartial,
         );
         signal.throwIfAborted();
+        setSavedNote(undefined);
         setHistory([...history, { questions: next, answer: text }]);
         setFollowUp('');
       } finally {
@@ -530,7 +537,17 @@ export function Reader({
         )}
         {excerpts && reply && (
           <>
-            <Answer history={history} model={model} sources={excerpts} />
+            <Answer
+              history={history}
+              model={model}
+              sources={excerpts}
+              busy={!!busy}
+              saved={!!note}
+              onNote={() => {
+                if (note) void openNote(space.id, note.id).catch((error) => fail(errorText(error)));
+                else reviewNote(true);
+              }}
+            />
             {more ? (
               <>
                 <Label className="grid min-w-0 gap-2 leading-snug">
@@ -621,6 +638,25 @@ export function Reader({
           </pre>
         )}
       </form>
+      {reviewingNote && reply && excerpts && (
+        <AnswerNote
+          space={space}
+          text={reply.answer}
+          urls={excerpts.map((excerpt) => excerpt.url)}
+          close={() => reviewNote(false)}
+          save={async (name, body, sources) => {
+            const signal = approval.current?.signal;
+            if (!signal) throw new Error('Review the answer again.');
+            const id = await saveNote(
+              space.id,
+              { name, body, references: sources.map((source) => source.id) },
+              undefined,
+              { sources, signal },
+            );
+            if (!signal.aborted) setSavedNote(id);
+          }}
+        />
+      )}
       {access && (
         <Dialog title="Review site access" close={access.cancel} save={access.request} label="Continue">
           <p>

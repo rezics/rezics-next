@@ -137,6 +137,21 @@ and keep the preview. **Clear answer**, a source change or a revoked permission 
 both. The browser keeps this history in memory. Saved workflows contain only the
 initial questions.
 
+### Keep an answer as a research note
+
+Choose **Save as note** beneath a completed answer. Enter a title and edit the note text.
+Only the current answer supplies the starting text. Check it for quotes or personal details
+before saving. The reader adds no page excerpts, questions or earlier replies.
+
+Check any references you want to attach. Only matching sites already saved in this workspace
+are offered. If a saved link changes during review, deselect it or reopen the review.
+**Cancel** leaves the conversation intact and creates no note.
+
+**Save note** keeps the title, text and selected references as plain text in this browser
+profile. Anyone using the profile can read them. **Open note** opens the result in its own
+tab. Find it later in **Knowledge** (**Notes** on narrow screens). Clearing the answer leaves
+the saved note in place.
+
 ### Keep source links
 
 After previewing a page, choose **Save sources**. You can do this without a model.
