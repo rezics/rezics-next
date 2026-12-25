@@ -8208,6 +8208,7 @@
   "library_history_first_use": "Vos sessions de lecture, de visionnage et d’écoute apparaissent ici. Ouvrez une session pour ajouter une note privée.",
   "library_history_open_library": "Ouvrir la bibliothèque",
   "library_history_unavailable": "Ce que ces valeurs signifiaient auparavant est indisponible. Les valeurs enregistrées sont affichées sans modification.",
+  "library_hosted_chapter_start": "Début du chapitre",
   "library_hosted_denied": "Cette session ne permet pas d’accéder à vos chapitres enregistrés.",
   "library_hosted_empty": "Aucun chapitre enregistré pour le moment.",
   "library_hosted_empty_page": "Aucun chapitre enregistré sur cette page.",

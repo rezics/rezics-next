@@ -8208,6 +8208,7 @@
   "library_history_first_use": "読書、視聴、リスニングの履歴がここに表示されます。記録を開くと非公開のメモを追加できます。",
   "library_history_open_library": "ライブラリを開く",
   "library_history_unavailable": "これらの値が以前に意味していた内容は利用できません。保存された値をそのまま表示しています。",
+  "library_hosted_chapter_start": "章の冒頭",
   "library_hosted_denied": "このセッションでは保存した章にアクセスできません。",
   "library_hosted_empty": "保存した章はまだありません。",
   "library_hosted_empty_page": "このページに保存した章はありません。",

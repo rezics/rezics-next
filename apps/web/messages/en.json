@@ -8208,6 +8208,7 @@
   "library_history_first_use": "Reading, watching and listening sessions appear here. Open a session to add a private note.",
   "library_history_open_library": "Open Library",
   "library_history_unavailable": "What these values meant earlier is unavailable. Stored values are shown unchanged.",
+  "library_hosted_chapter_start": "Chapter start",
   "library_hosted_denied": "This session can’t access your saved chapters.",
   "library_hosted_empty": "No saved chapters yet.",
   "library_hosted_empty_page": "No saved chapters on this page.",
