@@ -4,12 +4,17 @@ import { managementOperationProfile } from '@rezics/auth-contract';
 import { VAULT_WEB_CLIENT_ID, WEBSITE_CLIENT_ID, type PublicJwks } from '../src/index.ts';
 import { createWebsiteIssuer, mediaActions, audience, scopes, type WebsiteIssuer } from './support/website-issuer.ts';
 
+const labels = new Map<string, { name: string; preferred_username: string }>();
 let available = true;
 let f: WebsiteIssuer;
 beforeAll(async () => {
   f = await createWebsiteIssuer({
     max: 1,
     siteActions: mediaActions,
+    async readChooserProfiles() {
+      // Include unrelated labels so disclosure must be limited to admitted sessions.
+      return labels;
+    },
     beforeRead() {
       if (!available) throw new Error('Unavailable');
     },
@@ -443,6 +448,10 @@ test('Vault exchanges its own code for an account identity without Website or AP
 test('the chooser swaps retained logins without issuing sessions or reviving a revoked selection', async () => {
   const alice = await f.login();
   const bob = await f.login();
+  const east = { name: 'Alex Chen', preferred_username: 'alex-east' };
+  const west = { name: 'Alex Chen', preferred_username: 'alex-west' };
+  labels.set(alice.id, east);
+  labels.set(bob.id, west);
   const choose = (cookie: string, action: string, current?: string, target?: string) =>
     fetch(f.issuer + '/signin/accounts', {
       method: 'POST',
@@ -456,6 +465,8 @@ test('the chooser swaps retained logins without issuing sessions or reviving a r
       .join('; ');
   const first = await (await choose(alice.cookie, 'list')).json();
   expect(first.account).toBe(alice.id);
+  expect(first.profile).toEqual(east);
+  expect(first.others).toEqual([]);
   const retained = await choose(alice.cookie, 'add', first.current);
   expect(retained.status).toBe(200);
   const saved = retained.headers
@@ -465,7 +476,10 @@ test('the chooser swaps retained logins without issuing sessions or reviving a r
   const switched = bob.cookie + '; ' + saved;
   const list = await (await choose(switched, 'list')).json();
   expect(list.account).toBe(bob.id);
-  expect(list.others).toEqual([{ account_id: alice.id, email: alice.id + '@example.test', id: first.current }]);
+  expect(list.profile).toEqual(west);
+  expect(list.others).toEqual([
+    { account_id: alice.id, email: alice.id + '@example.test', id: first.current, profile: east },
+  ]);
   expect((await choose(switched, 'select', first.current, first.current)).status).toBe(409);
   const selected = await choose(switched, 'select', list.current, first.current);
   expect(selected.status).toBe(200);
@@ -473,7 +487,8 @@ test('the chooser swaps retained logins without issuing sessions or reviving a r
   expect(await (await choose(active, 'list')).json()).toEqual({
     current: first.current,
     account: alice.id,
-    others: [{ id: list.current, account_id: bob.id, email: bob.id + '@example.test' }],
+    profile: east,
+    others: [{ id: list.current, account_id: bob.id, profile: west, email: bob.id + '@example.test' }],
   });
   expect((await choose(active, 'forget', first.current, list.current)).status).toBe(200);
   expect((await choose(active, 'select', first.current, list.current)).status).toBe(409);

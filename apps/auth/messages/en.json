@@ -468,7 +468,7 @@
   "auth_login_reviewed": "This is the current session. Continue with this account, or use a different one.",
   "auth_login_sign_in_required": "Sign in again to continue.",
   "auth_login_signup": "Create an account",
-  "auth_login_add_account": "Add an account",
+  "auth_login_add_account": "Add another account",
   "auth_login_add_help": "Keep this account signed in on this browser. Only do this on a device you trust.",
   "auth_login_switch_account": "Use a different account",
   "auth_login_switch_saved": "Switch",

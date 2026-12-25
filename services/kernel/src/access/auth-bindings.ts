@@ -5,6 +5,7 @@ import { systemClock } from '../clock.ts';
 import type { Access } from '../request/access.ts';
 import { throwAccessUnavailable } from './unavailable.ts';
 import type {
+  ConnectProfile,
   AuthErasureProofPorts,
   AuthReceivingClosurePorts,
   AuthErasureLivePorts,
@@ -24,7 +25,7 @@ import type {
 } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import { routeOf } from '../route/route.ts';
-import { readAccount, type Account } from './account-data.ts';
+import { readAccount, readPublicIdentityObservations, type Account } from './account-data.ts';
 import type { createLifecycleInternals, LifecycleFenceReceipt } from './lifecycle.ts';
 import type { OperatorOpening } from './operator.ts';
 import registrationRead from './auth-bindings-read.sql';
@@ -361,6 +362,22 @@ export function createAuthBindings(
     async confirmBarrier(input) {
       if (!config.confirmBarrier) throw new AuthBindingUnavailableError('confirmBarrier');
       return config.confirmBarrier(input);
+    },
+    async readChooserProfiles(ids) {
+      const labels = new Map<string, ConnectProfile>();
+      if (!ids.length || ids.length > 5) return labels;
+      for (const row of await readPublicIdentityObservations(pool, ids)) {
+        if (
+          row.state === 'active' &&
+          row.nativeState === 'active' &&
+          row.kind === 'actor' &&
+          !row.authnFenced &&
+          !row.automated
+        ) {
+          labels.set(row.id, { name: row.displayName, preferred_username: row.handle });
+        }
+      }
+      return labels;
     },
     async readConnectProfile(id) {
       const row = await account(id);

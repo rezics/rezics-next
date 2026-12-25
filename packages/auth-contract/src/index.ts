@@ -286,6 +286,10 @@ interface SharedAccessPorts
   readOriginalLifecycleResult?: import('./native-lifecycle-results.ts').OriginalLifecycleResultPort['readOriginalLifecycleResult'];
   /** Sign-in may expose a suspended human's state privately for a refusal after credential verification. */
   readAccount(accountId: string, purpose?: 'signin'): Promise<AccessAccount | null>;
+  /** Private chooser labels for already admitted interactive browser sessions. Display only. */
+  readChooserProfiles?(
+    accountIds: readonly string[],
+  ): Promise<ReadonlyMap<string, import('./developer.ts').ConnectProfile>>;
   /** Explicit Connect profile review only. Never return native authority or private profile fields. */
   readConnectProfile?(accountId: string): Promise<import('./developer.ts').ConnectProfile | null>;
   /** A deliberate preview through the signed-in human's exact first-party Library point read. */
