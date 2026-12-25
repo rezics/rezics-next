@@ -692,3 +692,29 @@ export const SameCursorRetry: Story = {
 };
 
 export const Ambiguous: Story = { render: () => FollowingStory('ambiguous') };
+
+export const Namesakes: Story = {
+  name: 'Inspect a Collection named after a Realm',
+  render: () => FollowingStory('namesakes'),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_following_heading);
+    const canvas = within(context.canvasElement);
+    const collection = await canvas.findByText(m.library_following_kind_collection(), { exact: true });
+    await expect(collection.closest('button')).toBeNull();
+    const row = collection.closest('li')!;
+    const title = within(row).getByRole('heading').textContent!;
+    const name = m.following_reading_inspect_target({
+      title: [m.library_following_kind_collection(), title, '…' + followingStoryCollectionId.slice(-6)].join(' · '),
+    });
+    const inspect = canvas.getByRole('button', { name });
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const panel = await canvas.findByRole('dialog');
+    await expect(within(panel).getByRole('link')).toHaveAttribute(
+      'href',
+      within(row).getByRole('link').getAttribute('href'),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(inspect).toHaveFocus());
+  },
+};

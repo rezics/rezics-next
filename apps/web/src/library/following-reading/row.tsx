@@ -31,6 +31,7 @@ export function FollowingReadingRow({
 }) {
   const { follow, title, actionTitle, kind, destination } = row;
   const kindId = useId();
+  const inspectTitle = row.reference ? kind + ' · ' + actionTitle : actionTitle;
   const collectionWithdrawn = destination?.kind === 'collection' && !canReadCollection;
   const href = suspended || collectionWithdrawn ? undefined : destination?.href;
   const admission = suspended
@@ -61,29 +62,25 @@ export function FollowingReadingRow({
       railPlacement="beside"
       metadata={
         <>
-          <Button
-            data-following-inspect=""
-            size="sm"
-            title={m.following_reading_inspect()}
-            className="-my-1 h-auto min-h-8 gap-1 px-0 text-inherit hover:underline"
-            variant={selected ? 'secondary' : 'ghost'}
-            disabled={disabled}
-            aria-disabled={suspended || undefined}
-            aria-expanded={selected}
-            aria-describedby={row.handle ? undefined : kindId}
-            aria-controls={selected ? 'following-inspection' : undefined}
-            aria-label={m.following_reading_inspect_target({ title: actionTitle })}
-            onClick={(event) => inspect(event.currentTarget)}
-          >
-            {row.handle ? (
-              <bdi className="whitespace-normal wrap-anywhere">{row.handle}</bdi>
-            ) : (
-              <span id={kindId} className="whitespace-normal">
-                {kind}
-              </span>
-            )}
-            <Info className="size-3.5" aria-hidden />
-          </Button>
+          <span className="inline-flex items-center">
+            {row.handle ? <bdi className="min-w-0 wrap-anywhere">{row.handle}</bdi> : <span id={kindId}>{kind}</span>}
+            <Button
+              data-following-inspect=""
+              size="icon-sm"
+              title={m.following_reading_inspect()}
+              className="-my-1 text-muted-foreground"
+              variant={selected ? 'secondary' : 'ghost'}
+              disabled={disabled}
+              aria-disabled={suspended || undefined}
+              aria-expanded={selected}
+              aria-describedby={row.handle || row.reference ? undefined : kindId}
+              aria-controls={selected ? 'following-inspection' : undefined}
+              aria-label={m.following_reading_inspect_target({ title: inspectTitle })}
+              onClick={(event) => inspect(event.currentTarget)}
+            >
+              <Info className="size-4" aria-hidden />
+            </Button>
+          </span>
           {row.reference && <bdi className="font-mono wrap-anywhere">{row.reference}</bdi>}
           {follow.target &&
           !follow.target.accountKind &&
