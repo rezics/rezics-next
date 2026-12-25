@@ -1,3 +1,4 @@
+import { readPageAuthors } from '../identity/read';
 import { kernelClient, requestLocale } from '../kernel/client';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectOf, type LibrarySubject } from '../library/reads';
@@ -26,7 +27,7 @@ export async function savedSubjects(ids: string[], signal: AbortSignal, authoriz
   return subjects;
 }
 
-export async function presentSavedSubjects(
+export async function presentSavedTargets(
   entries: readonly { target: FavoriteTarget | { resourceKind: 'realm_category' } | null }[],
   signal: AbortSignal,
   authorization?: string,
@@ -34,11 +35,32 @@ export async function presentSavedSubjects(
   const targets = entries.flatMap(({ target }) =>
     target && 'resourceKind' in target && target.resourceKind === 'subject' ? [target] : [],
   );
-  const subjects = await savedSubjects(
-    targets.map((target) => target.resourceId),
-    signal,
-    authorization,
+  const posts = entries.flatMap(({ target }) =>
+    authorization && target && 'threadId' in target && target.postId && target.post
+      ? [{ target, authorId: target.post.authorId }]
+      : [],
   );
+  const [subjects, authors] = await Promise.all([
+    savedSubjects(
+      targets.map((target) => target.resourceId),
+      signal,
+      authorization,
+    ),
+    posts.length
+      ? readPageAuthors(
+          kernelClient(requestLocale() ?? getLocale(), authorization),
+          posts.map(({ authorId }) => authorId),
+          signal,
+        )
+      : null,
+  ]);
+  for (const { target, authorId } of posts) {
+    const author = authors?.[authorId];
+    if (author && author.state !== 'deleted') {
+      const { id, handle, displayName, avatar } = author;
+      target.author = { id, handle, displayName, avatar: avatar ?? null };
+    }
+  }
   for (const target of targets) {
     const subject = subjects.get(target.resourceId);
     if (subject) target.subject = subject;

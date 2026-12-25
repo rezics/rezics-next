@@ -1,3 +1,4 @@
+import { savedDiscussionCopies } from './favorite-defaults';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { isEnabledContentVote, type KernelClient, type ReadingPageResponse } from '@rezics/client';
 import { documentText, fromMarkdown, fromPlainText, type DocumentSnapshot } from '@rezics/document';
@@ -766,11 +767,45 @@ export const routes: FakeRoute[] = [
   ),
   {
     method: 'GET',
+    path: '/v1/contentFavorites',
+    story: ({ request }) => {
+      const copies = savedDiscussionCopies(conversationDiscussion.id);
+      if (!copies || !request.headers.has('authorization') || storyAccountId() !== discussionReaderId) return;
+      const collectionId = new URL(request.url).searchParams.get('collectionId');
+      const entries = copies.reverse().flatMap(([key, copy]) => {
+        const [postId, destination] = key.split(':');
+        if (destination !== (collectionId ?? '')) return [];
+        const post = [conversationDiscussion.firstPost, ...conversationDiscussionReplies].find(
+          (row) => row.id === postId,
+        );
+        const target = {
+          threadId: conversationDiscussion.id,
+          title: conversationDiscussion.title,
+          postId: postId || null,
+          ...(post
+            ? { post: { authorId: post.authorId, createdAt: post.createdAt, isReply: post.parentId !== null } }
+            : {}),
+        };
+        const savedAt = '2026-11-08T15:41:20.000Z';
+        return [{ ...copy, target: postId && !post ? null : target, createdAt: savedAt, updatedAt: savedAt }];
+      });
+      return { status: 200, ...(collectionId ? { collectionId } : {}), entries, nextCursor: null };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/accounts',
     story: ({ request }) => {
       if (storyAccountId() !== discussionReaderId) return;
       const query = new URL(request.url).searchParams;
       const ids = query.get('ids');
+      if (ids && savedDiscussionCopies(conversationDiscussion.id)) {
+        const requested = new Set(ids.split(','));
+        const accounts = authors
+          .filter(({ id }) => requested.has(id))
+          .map((author) => ({ ...author, state: 'active', kind: 'actor', automated: false, operatorId: null }));
+        if (accounts.length) return { status: 200, accounts, next: null };
+      }
       if (position && ids && profiles.some((profile) => profile.id === ids))
         return { status: 200, accounts: profiles.filter((profile) => profile.id === ids) };
       const handle = query.get('handle');

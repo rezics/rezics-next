@@ -1,3 +1,4 @@
+import { postAuthorName } from './post';
 import {
   useEffect,
   useId,
@@ -151,7 +152,12 @@ export function FavoritesList({
           ? 'post'
           : 'discussion';
     if (filters.kind !== 'all' && filters.kind !== kind) return false;
-    return !needle || fold(target?.title ?? '').includes(needle) || fold(note ?? '').includes(needle);
+    return (
+      !needle ||
+      fold(target?.title ?? '').includes(needle) ||
+      fold(postAuthorName(target?.author) ?? '').includes(needle) ||
+      fold(note ?? '').includes(needle)
+    );
   });
   const error = failed ? (
     <p role="alert" className="text-sm text-destructive">
@@ -621,7 +627,7 @@ function FavoriteRow({
           identity={identity}
           onVisit={onVisit}
           detail={
-            identity.saved ? null : (
+            identity.saved || identity.post ? null : (
               <time className="tabular-nums" dateTime={entry.createdAt}>
                 {dateFormat.format(new Date(entry.createdAt))}
                 {!manual && ' UTC'}

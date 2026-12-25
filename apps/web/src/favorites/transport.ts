@@ -2,7 +2,7 @@ import { contentFavorites } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { presentSavedSubjects } from './subject';
+import { presentSavedTargets } from './subject';
 import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../moderation/private-reader-origin';
@@ -85,7 +85,7 @@ export const readFavorites = createServerFn({ method: 'GET' })
           )
         )
           return failure(result.status);
-        await presentSavedSubjects(page.entries, options.fetch.signal, options.headers.authorization);
+        await presentSavedTargets(page.entries, options.fetch.signal, options.headers.authorization);
         return { kind: 'list', readerOrigin, page };
       }
       const scope = data.copies ? { copies: data.copies } : {};

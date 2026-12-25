@@ -4603,7 +4603,7 @@
   "favorites_filter_discussions": "ディスカッション",
   "favorites_filter_kind": "保存した項目",
   "favorites_filter_none": "このページに該当する項目はありません。",
-  "favorites_filter_note": "タイトルまたは自分用メモ",
+  "favorites_filter_note": "タイトル、投稿者、または自分用メモ",
   "favorites_filter_page": "このページを絞り込む",
   "favorites_filter_posts": "投稿",
   "favorites_finish_edit": "ページを離れたり一覧を変更したりする前に、メモを保存するか編集をキャンセルしてください。",

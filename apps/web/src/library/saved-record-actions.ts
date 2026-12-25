@@ -1,5 +1,5 @@
 import type { FavoriteTarget } from '../favorites/contract';
-import { presentSavedSubjects } from '../favorites/subject';
+import { presentSavedTargets } from '../favorites/subject';
 import { contentFavorites } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -79,7 +79,14 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
       let target: SavedTarget | null = null;
       const item = row.target;
       if (item && 'threadId' in item) {
-        target = { threadId: item.threadId, postId: item.postId, title: item.title };
+        target = {
+          threadId: item.threadId,
+          postId: item.postId,
+          title: item.title,
+          ...(!publicView && data.kind === 'favorites' && item.postId && 'post' in item && item.post
+            ? { post: item.post }
+            : {}),
+        };
       } else if (item) {
         const { resourceKind, resourceId, title } = item;
         if (resourceKind === 'realm_category' && 'realmId' in item && item.realmId && item.category)
@@ -114,7 +121,7 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
       }
     }
     if (data.kind === 'favorites')
-      await presentSavedSubjects(entries, request.signal, publicView ? undefined : (authorization ?? undefined));
+      await presentSavedTargets(entries, request.signal, publicView ? undefined : (authorization ?? undefined));
     return { entries, next: result.data.next };
   });
 

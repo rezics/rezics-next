@@ -23,6 +23,22 @@ type BoardBylineAuthor = Readonly<{
 }>;
 type BylineAuthor = PageAuthor | BoardBylineAuthor;
 
+export function BylinePortrait({ author, size }: { author: BylineAuthor | undefined; size: 'default' | 'sm' | 'lg' }) {
+  const handle = isMentionHandle(author?.handle) ? author.handle : null;
+  const unknown = author?.state === 'deleted' || (!author?.displayName && !handle);
+  // Only a summary supplied by the existing identity batch can supply an image. Never read a profile per row.
+  const avatar = !unknown && author && 'avatar' in author ? author.avatar : null;
+  const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 48) ?? avatar?.variants[0];
+  return (
+    <Avatar aria-hidden="true" size={size}>
+      {avatar && variant ? (
+        <AvatarImage src={coverSrc(avatar.media, variant.format, variant.width)} alt="" loading="lazy" />
+      ) : null}
+      <AvatarFallback>{unknown ? '?' : initials(author?.displayName ?? handle ?? '')}</AvatarFallback>
+    </Avatar>
+  );
+}
+
 const personLink =
   'ui-touch-target inline-flex max-w-full items-center gap-2.5 rounded-sm align-middle font-medium text-foreground text-start whitespace-normal [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -61,18 +77,8 @@ export function Byline({
   const handle = showAuthor && !deleted && author && isMentionHandle(author.handle) ? author.handle : null;
   const unknown = showAuthor && !deleted && !author?.displayName && !handle;
   const person = handle ? accountHref(locale, handle) : null;
-  // Only a summary supplied by the existing identity batch can supply an image. Never read a profile per row.
-  const avatar = showAuthor && !deleted && !unknown && author && 'avatar' in author ? author.avatar : null;
-  const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 48) ?? avatar?.variants[0];
   const name = handle ? author?.displayName || `@${handle}` : '';
-  const portrait = (avatarSize: 'default' | 'sm' | 'lg') => (
-    <Avatar aria-hidden="true" size={avatarSize}>
-      {avatar && variant ? (
-        <AvatarImage src={coverSrc(avatar.media, variant.format, variant.width)} alt="" loading="lazy" />
-      ) : null}
-      <AvatarFallback>{deleted || unknown ? '?' : initials(author?.displayName ?? handle ?? '')}</AvatarFallback>
-    </Avatar>
-  );
+  const portrait = (size: 'default' | 'sm' | 'lg') => <BylinePortrait author={author} size={size} />;
 
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
