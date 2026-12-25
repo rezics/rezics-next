@@ -3,7 +3,15 @@ import { documentVersion, subjectExtension, type SubjectMap } from '@rezics/docu
 import { prepareWriting } from '../local-writing-draft';
 import { admitWriting, exportWriting } from '../portable-writing';
 import { revisionDocumentImageIds } from '../exact-revision-media';
-import { linkedMapView, mapChecks, markerHref, searchMarkers, toggleKey, visibleMarkers } from './map-reading';
+import {
+  linkedMapView,
+  mapChecks,
+  markerGroups,
+  markerHref,
+  searchMarkers,
+  toggleKey,
+  visibleMarkers,
+} from './map-reading';
 import { mapInput, readInput } from './model';
 
 const subjectId = '11111111-1111-4111-8111-111111111111';
@@ -35,6 +43,14 @@ test('search matches a current Subject title, alias and note', () => {
     expect(searchMarkers(map.markers, term, () => 'Mira')).toEqual([map.markers[0]!]);
   }
   expect(searchMarkers(map.markers, 'Mira', () => undefined)).toEqual([]);
+});
+
+test('the selected station anchors a group until zoom separates its two entrances', () => {
+  const [station] = visibleMarkers(map, new Set(['day']));
+  const tram = { ...station!, key: 'tram', points: [{ x: 1020, y: 80 }] };
+  const entrances = [station!, tram];
+  expect(markerGroups(entrances, 'tram', 320, 200)).toEqual([[tram, station]]);
+  expect(markerGroups(entrances, 'tram', 640, 400)).toEqual([[tram], [station]]);
 });
 
 test('links to overlapping pins use the exact revision and occurrence without revealing the layer', () => {

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AtlasReader } from '../../../atlas/reader';
 import { AtlasSourcePreview } from '../../../atlas/sources';
 import { m } from '../../../paraglide/messages.js';
@@ -34,15 +34,19 @@ type Story = StoryObj<typeof meta>;
 export const LastTrain: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    const bay = within(await page.findByRole('region', { name: town.title }));
-    await userEvent.click(await bay.findByRole('button', { name: 'Old Town' }));
+    // Session admission can replace the initial drawing before its image becomes ready.
+    const pin = await waitFor(
+      () => within(page.getByRole('region', { name: town.title })).getByRole('button', { name: 'Old Town' }),
+      { timeout: 6500 },
+    );
+    await userEvent.click(pin);
     const checkbox = () => page.getByRole('checkbox', { name: m.subject_map_visited() });
     const checked = (checkbox() as HTMLInputElement).checked;
     if (!checked) await userEvent.click(checkbox());
     await userEvent.click(page.getByRole('button', { name: 'Old Town · Platform 6' }));
     const floor = within(await page.findByRole('region', { name: station.title }));
     await expect(floor.queryByRole('button', { name: 'The missing driver' })).toBeNull();
-    await userEvent.click(await floor.findByRole('button', { name: 'Main entrance' }));
+    await userEvent.click(await floor.findByRole('button', { name: 'Main entrance' }, { timeout: 6500 }));
     await expect(checkbox()).toBeChecked();
     if (!checked) await userEvent.click(checkbox());
     await userEvent.click(page.getByRole('button', { name: m.atlas_reader_back() }));
@@ -53,7 +57,8 @@ export const WithdrawnSource: Story = {
   args: { unavailable: true },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(await page.findByText(m.atlas_reader_unavailable())).toBeVisible();
+    await waitFor(() => expect(page.getByText(m.atlas_reader_unavailable())).toBeVisible());
+    await expect(page.getByRole('button', { name: m.document_image_retry() })).toBeEnabled();
     await expect(page.queryByText('Main entrance')).toBeNull();
   },
 };
@@ -64,4 +69,102 @@ export const Explore: Story = {
       <AtlasJourney unavailable={unavailable} atlas={atlas} drawings={drawings} />
     </PatternStory>
   ),
+};
+
+// Several entrances share a stop name, and the tram and rail entrances nearly coincide.
+const stops: [string, number, number][] = [
+  ['West library', 1690, 4100],
+  ['Quarry', 1400, 2300],
+  ['West garden', 1840, 2680],
+  ['Radio tower', 5380, 2020],
+  ['Lime Street', 2390, 4720],
+  ['South bank', 3600, 7110],
+  ['Dock gate', 3250, 6550],
+  ['Clock tower', 6600, 3770],
+  ['Waterworks', 3470, 1240],
+  ['East library', 8890, 2660],
+  ['Rain garden', 8710, 6110],
+  ['Windmill', 9130, 5590],
+  ['Dry dock', 2430, 6780],
+  ['Ferry ticket office', 3820, 7350],
+  ['First market', 6440, 4260],
+  ['Old Town', 6100, 4960],
+  ['Second market', 7290, 3960],
+  ['Glass factory', 8190, 1530],
+  ['North bridge', 4110, 2330],
+  ['West viaduct', 1140, 5840],
+];
+const district = {
+  ...town,
+  markers: [
+    ...town.markers,
+    ...stops.map(([label, x, y], i) => ({
+      key: 'stop-' + i,
+      layer: 'stops',
+      shape: 'point' as const,
+      label,
+      points: [{ x, y }],
+      ...(label === 'Old Town' ? { note: 'The market tram stop on the east side of the tracks.' } : {}),
+    })),
+  ],
+};
+const crossings = {
+  ...atlas,
+  id: '0193f000-0000-7000-8000-000000000199',
+  title: 'Lantern Bay at midnight',
+  description: 'Find the platform at Old Town before the market gates close.',
+};
+const routes = [{ ...drawings[0]!, map: district }, drawings[1]!];
+
+export const FindTheTransfer: Story = {
+  render: ({ unavailable }) => (
+    <PatternStory visitor="Signed Out" path={'/atlases/' + crossings.id}>
+      <AtlasJourney atlas={crossings} drawings={routes} unavailable={unavailable} guest />
+    </PatternStory>
+  ),
+};
+
+export const PublicDirectory: Story = {
+  render: ({ unavailable }) => (
+    <PatternStory visitor="Signed Out" path="/atlases">
+      <AtlasJourney atlas={crossings} drawings={routes} unavailable={unavailable} guest />
+    </PatternStory>
+  ),
+};
+
+export const TransferReturn: Story = {
+  ...PublicDirectory,
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    const main = within(await screen.findByRole('main'));
+    await userEvent.click(await main.findByRole('button', { name: m.board_directory_next() }));
+    const opening = await main.findByRole('link', { name: crossings.title });
+    opening.focus();
+    await userEvent.keyboard('{Enter}');
+    const find = await main.findByRole('searchbox', { name: m.subject_map_find_place() });
+    await userEvent.type(find, 'platform 6');
+    const markers = within(main.getByRole('group', { name: m.subject_map_markers() }));
+    const transfer = markers.getByRole('button', { name: /^Old Town/ });
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(transfer).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await main.findByRole('button', { name: m.subject_map_locate() }, { timeout: 6500 }));
+    const portal = main.getByRole('button', { name: 'Old Town · Platform 6' });
+    portal.focus();
+    await userEvent.keyboard('{Enter}');
+    await main.findByRole('region', { name: station.title });
+    await expect(main.queryByText('The missing driver')).toBeNull();
+    const back = main.getByRole('button', { name: m.atlas_reader_back() });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await main.findByRole('button', { name: 'Old Town · Platform 6' });
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(main.getByRole('searchbox', { name: m.subject_map_find_place() })).toHaveValue('platform 6');
+    await expect(await main.findByText('200%')).toBeVisible();
+    const directory = main.getByRole('link', { name: m.atlas_gallery_title() });
+    await expect(directory.getAttribute('href')).toContain('cursor=more');
+    await userEvent.click(directory);
+    const link = await main.findByRole('link', { name: crossings.title });
+    await waitFor(() => expect(link).toHaveFocus());
+  },
 };

@@ -20,6 +20,7 @@ type Time = { at: number; branch: string | undefined };
 export type Visit = Time &
   Omit<MapView, 'layers'> & {
     step: number;
+    enteredVia?: string | undefined;
     sheet: string;
     event: string | undefined;
     // The address is a request. Only a reader action can turn on a native spoiler layer.

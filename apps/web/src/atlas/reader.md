@@ -5,18 +5,24 @@ calendar, marker list and exploration tools together. Choose a child in **Explor
 picker to move between levels or follow the arrow on a marker to a linked sheet. A breadcrumb returns
 to the last visit to that ancestor. **Back** retraces the actual route, including portals and event jumps.
 The last 64 visits retain date, branch, layers, marker search, selection, visited filter, zoom and center.
-Returning to a different drawing requests its exact Post again.
+Returning to a different drawing requests its exact Post again. When the same portal remains available,
+Back returns focus to that portal. A new gesture during the read takes precedence.
 
-Use the calendar slider or enter an integer date. Each sheet and marker binding has its own inclusive
+Use **Find a place** on the active drawing. For example, a search for a platform name can find the
+station that leads to it, even if several stations share a name. The arrow identifies the destination
+when its name is visible. **Locate** brings the selection into view. **Source post** opens the exact
+Post revision in another tab so the atlas stays open.
+
+Open **Timeline** to use the calendar slider or enter an integer date. Each sheet and marker binding has its own inclusive
 display interval and optional branch. Every ancestor must also be present on that branch and date.
-A branchless item applies to all branches available to its parent. **Timeline and atlas
-search** finds visible sheets and authored events. It searches event notes and dates too. Events are
+A branchless item applies to all branches available to its parent. The timeline search finds
+visible sheets and authored events. It searches event notes and dates too. Events are
 ordered by date, then author order. Undated events follow in author order and use the reader's current
 date for both eligibility and navigation. An event has to be visible now and its destination has to exist on
 the selected branch at the effective date. Opening it selects that date, sheet and marker, clears marker
 search and shows the event note and current Subject. **Events here** traces a selected marker back to
-its events. Searching the [Post map](../threads/subject-boards/maps.md) uses only that drawing's
-disclosed markers, their notes and current Subject names.
+its events. The [Post map](../threads/subject-boards/maps.md) search also includes disclosed marker
+names, notes and current Subject names on that drawing.
 
 ## What opens
 

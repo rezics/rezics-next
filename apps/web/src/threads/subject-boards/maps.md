@@ -13,8 +13,13 @@ writing and local recovery retain the layout and discard the upload. Reattach a 
 
 ## Reading
 
-The map and searchable list share one result set and selection. Use the list for overlapping pins,
-keyboard navigation and when the image cannot load. Select a marker to read the author's note, see a
+The map and searchable list share one result set and selection. A numbered pin groups nearby
+markers at the current zoom. Open the number to choose a place from that group. **Locate** centers
+and enlarges the selected place. **Layers** shows which categories are visible.
+
+Use **Find a place** even when the image cannot load. Down Arrow moves into the results. Use the
+arrow keys to move between places and Enter to select. Enter in search selects a single match
+directly. Close the details to return to the selected row. Select a marker to read the author's note, see a
 current Subject preview and follow its ordinary link. Only visible layers can request Subject previews.
 Unavailable Subjects have no link. Retry failed lookups without losing the view. Attribution follows
 the loaded image. Only the Post's admitted attachment can supply the base image.

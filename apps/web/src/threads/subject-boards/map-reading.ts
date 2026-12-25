@@ -1,4 +1,4 @@
-import type { MapMarker, SubjectMap } from '@rezics/document';
+import { mapExtent, type MapMarker, type SubjectMap } from '@rezics/document';
 import type { ExactRevisionIdentity } from '../exact-revision';
 import { exactRevisionHref } from '../exact-revision-href';
 
@@ -62,13 +62,18 @@ export function searchMarkers(
   query: string,
   title: (id: string) => string | undefined,
   notes?: ReadonlyMap<string, string>,
+  destination?: (marker: MapMarker) => string | undefined,
 ) {
   const match = fold(query.trim());
   if (!match) return markers;
   return markers.filter((marker) =>
-    [marker.label, marker.note, marker.subjectId && title(marker.subjectId), notes?.get(marker.key)].some(
-      (value) => value && fold(value).includes(match),
-    ),
+    [
+      marker.label,
+      marker.note,
+      marker.subjectId && title(marker.subjectId),
+      notes?.get(marker.key),
+      destination?.(marker),
+    ].some((value) => value && fold(value).includes(match)),
   );
 }
 
@@ -85,4 +90,25 @@ export function linkedMapView(source: MapSource, map: SubjectMap, hash: string):
   const item = map.markers[Number(ordinal) - 1];
   if (!item) return;
   return { ...initialMapView(map), selection: item.key };
+}
+
+// Keep a selected marker at its exact point. Group only disclosed hits whose touch
+// targets would overlap at this zoom. The list keeps the author's order.
+export function markerGroups(markers: readonly MapMarker[], selected: string | null, width: number, height: number) {
+  const groups: MapMarker[][] = [];
+  const active = markers.find((item) => item.key === selected);
+  if (active) groups.push([active]);
+  for (const marker of markers) {
+    if (marker === active) continue;
+    const point = marker.points[0]!;
+    const cluster = groups.find((group) => {
+      const anchor = group[0]!.points[0]!;
+      return (
+        Math.abs(anchor.x - point.x) * width < 44 * mapExtent && Math.abs(anchor.y - point.y) * height < 44 * mapExtent
+      );
+    });
+    if (cluster) cluster.push(marker);
+    else groups.push([marker]);
+  }
+  return groups;
 }
