@@ -1,7 +1,13 @@
 export { acquireSource, type AcquiredSource, type AcquisitionOptions, type SourceInput } from './acquire.ts';
 export { submitImageProposal, type ImageProposal, type ImageProposalResult } from './image.ts';
 export { OnDemandInputError } from './input.ts';
-export { lookupEditionsByIsbn, type IsbnLookupOptions, type IsbnLookupResult } from './lookup.ts';
+export {
+  inspectSubject,
+  readProposalStatus,
+  lookupEditionsByIsbn,
+  type IsbnLookupOptions,
+  type IsbnLookupResult,
+} from './lookup.ts';
 export {
   prepareCitedProposal,
   submitCitedProposal,

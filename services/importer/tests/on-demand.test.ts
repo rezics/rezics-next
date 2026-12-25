@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   acquireSource,
   lookupEditionsByIsbn,
+  readProposalStatus,
   prepareCitedProposal,
   submitCitedProposal,
   submitImageProposal,
@@ -137,6 +138,40 @@ test('reports native refusal and availability without exposing response details 
   await expect(
     submitCitedProposal({ ...proposal, citation: sourceUrl }, { apiOrigin, token, fetch: fetcher }),
   ).rejects.toThrow('exact citation');
+});
+
+test('a receipt follows only its own proposal and never infers public selection from acceptance', async () => {
+  const receipt = { kind: 'proposed-awaiting-review', subjectId: edition, revision: 3, candidate };
+  const decision = { head: 1, revision: 5, verdict: 'accept' };
+  const change = {
+    kind: 'candidate',
+    context: '00000000-0000-8000-8000-000000000000',
+    candidate,
+    property: statement.property.id,
+    reading: { decision, selected: false, rank: null },
+  };
+  const options = {
+    apiOrigin,
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      expect(request.url).toBe(`${apiOrigin}/v1/subjects/${edition}/revisions/3`);
+      expect(request.headers.has('authorization')).toBe(false);
+      return Response.json({
+        subject: edition,
+        revision: { revision: 3, kind: 'propose', release: 'current' },
+        change,
+      });
+    }) as typeof fetch,
+  };
+  expect(await readProposalStatus(receipt, options)).toMatchObject({
+    kind: 'proposal-status',
+    candidate,
+    decision,
+    selected: false,
+    rank: null,
+  });
+  change.candidate = alternative;
+  expect(await readProposalStatus(receipt, options)).toEqual({ kind: 'unavailable' });
 });
 
 test('the CLI prepares and sends a local record through the ordinary API, and needs no token to acquire or prepare', async () => {

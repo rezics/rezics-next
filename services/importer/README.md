@@ -9,12 +9,20 @@ Use `@rezics/importer/on-demand` in a workspace script, or run the on-demand CLI
 ```sh
 bun services/importer/src/on-demand/cli.ts acquire --url https://publisher.example/works/novel
 bun services/importer/src/on-demand/cli.ts lookup --api https://api.rezics.example --isbn 9780140328721
+bun services/importer/src/on-demand/cli.ts inspect --api https://api.rezics.example --subject <rezics-subject-uuid>
 bun services/importer/src/on-demand/cli.ts prepare --subject <rezics-subject-uuid> \
   --statement <statement.json> --cite https://publisher.example/works/novel --key <idempotency-key>
-bun services/importer/src/on-demand/cli.ts submit --api https://api.rezics.example --proposal <proposal.json>
+bun services/importer/src/on-demand/cli.ts submit --api https://api.rezics.example --proposal <proposal.json> >receipt.json
+bun services/importer/src/on-demand/cli.ts status --api https://api.rezics.example --receipt receipt.json
 ```
 
-Inspect the acquisition before constructing the native statement. Save the `prepare` JSON output, then pass that file to `submit`. Set `REZICS_IMPORTER_TOKEN` in the caller's environment for authenticated operations. The caller selects the exact Subject UUID. ISBN lookup can offer existing Edition candidates. Other records can use a Subject selected by the caller after an ordinary catalogue search or read. The proposal includes a grouped `schema:url` reference and retains the caller's key. A successful response identifies a pending candidate. Use the same prepared artifact, API origin and caller if delivery is uncertain. Editors can inspect the candidate under ordinary policy and separately accept and select it.
+Inspect the acquisition before constructing the native statement. Save the `prepare` JSON output, then pass that file to `submit`. Set `REZICS_IMPORTER_TOKEN` in the caller's environment for authenticated operations. The caller selects the exact Subject UUID. ISBN lookup offers Edition candidates. Compare the records with `inspect` before choosing, especially when titles coincide. Check the ISBN, work and publication details against the source. A partial list cannot rule out another match. If the identity moves, repeat the lookup. Other records can use a Subject selected by the caller after an ordinary catalogue search or read. The proposal includes a grouped `schema:url` reference and retains the caller's key. A successful response identifies the proposal at submission. Keep that receipt for follow-up. Use the same prepared artifact, API origin and caller if delivery is uncertain. Editors can inspect the candidate under ordinary policy and separately accept and select it.
+
+Use `status` with a saved statement or image receipt and the same API origin. It reads the exact proposal
+revision, verifies the Subject and candidate, and returns the current Global decision, selection and rank.
+An accepted proposal may still be unselected. An unavailable read gives no verdict. Compare the public
+statement ID with the receipt candidate using `inspect` when checking publication. Both reads are anonymous
+and do not retransmit the proposal or contact the external source.
 
 Source update reports are independent of candidate submission. An authorized contributor can use `POST /v1/subjects/:id/source-updates` to report the date displayed at an external evidence URL. A later contributor can read the reports with `GET` and decide whether to propose a change. The [Source contract](../kernel/src/semantic/README.md) owns the report. Scheduled retrieval and synchronization belong to an independent Task Hub when adopted.
 
