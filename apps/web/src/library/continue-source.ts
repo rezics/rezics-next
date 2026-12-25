@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedProblem } from '../session/reading-policy';
 import type { SubjectSummary } from '../media/summary';
+import type { NativeProgressPresentation } from './progress-reads';
 import type { ProgressLabelInput } from './progress-label';
 
 export const CONTINUE_LIMIT = 6;
@@ -32,23 +33,32 @@ export type ContinueSource = (
   signal?: AbortSignal,
 ) => Promise<ContinueResult>;
 
-export function continueProgress(session: (ProgressLabelInput & { id: string }) | null): ContinueProgress | null {
-  return session
-    ? {
-        sessionId: session.id,
-        mode: session.mode,
-        unit: session.unit,
-        ...(session.unitLabel === undefined ? {} : { unitLabel: session.unitLabel }),
-        ...(session.unitLabelLanguage === undefined ? {} : { unitLabelLanguage: session.unitLabelLanguage }),
-        ...(session.unitCountForms === undefined ? {} : { unitCountForms: session.unitCountForms }),
-        ...(session.dimension === undefined ? {} : { dimension: session.dimension }),
-        amount: session.amount,
-        total: session.total,
-        completedUnitCount: session.completedUnitCount,
-        locator: session.locator,
-        ...(session.position === undefined ? {} : { position: session.position }),
-      }
-    : null;
+type ContinueSessionInput = ProgressLabelInput & {
+  id: string;
+  presentation?: NativeProgressPresentation;
+  measures?: readonly { unit: string; presentation?: NativeProgressPresentation }[];
+};
+
+export function continueProgress(session: ContinueSessionInput | null): ContinueProgress | null {
+  if (!session) return null;
+  // Keep the primary amount. An unavailable meaning must never inherit a label from another measure.
+  const meaning =
+    session.presentation ?? session.measures?.find((measure) => measure.unit === session.unit)?.presentation;
+  const fields: Partial<ProgressLabelInput> = !meaning ? session : meaning.meaning === 'known' ? meaning : {};
+  return {
+    sessionId: session.id,
+    mode: session.mode,
+    unit: session.unit,
+    ...(fields.unitLabel === undefined ? {} : { unitLabel: fields.unitLabel }),
+    ...(fields.unitLabelLanguage === undefined ? {} : { unitLabelLanguage: fields.unitLabelLanguage }),
+    ...(fields.unitCountForms === undefined ? {} : { unitCountForms: fields.unitCountForms }),
+    ...(fields.dimension === undefined ? {} : { dimension: fields.dimension }),
+    amount: session.amount,
+    total: session.total,
+    completedUnitCount: session.completedUnitCount,
+    locator: session.locator,
+    ...(session.position === undefined ? {} : { position: session.position }),
+  };
 }
 
 /** No automatic polling of an unavailable producer; preparation may get two bounded retries. */

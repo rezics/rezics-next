@@ -1,3 +1,4 @@
+import { recordedProgressPresentation } from './library-progress-labels';
 import { emptyProgressJournal } from './empty-progress-journal';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -498,13 +499,17 @@ export function animeProgressSession(id = anime.id, locale = 'en') {
     subject: { ...summary, label: summary.label.value },
     versionSubject: null,
     presentation: {
-      meaning: 'known',
-      unitLabel: 'episode',
-      unitLabelLanguage: 'en',
-      unitCountForms: { one: 'episode', other: 'episodes' },
+      ...recordedProgressPresentation(
+        'scalar_amount',
+        'episode',
+        locale,
+        {
+          state: 'supported',
+          inputRules: { min: '0', step: '1', total: 'optional' },
+        },
+        'anime.series',
+      ),
       dimension: 'episode',
-      structure: 'unverified',
-      recording: { state: 'supported', inputRules: { min: '0', step: '1', total: 'optional' } },
     },
   };
 }

@@ -20,8 +20,9 @@ const readLibraryContinuePage = createServerFn({ method: 'GET' })
     setResponseHeader('Cache-Control', 'private, no-store');
     if (data.malformed) return { state: 'unavailable', reason: 'invalid-address' } as const;
     const { env } = await import('cloudflare:workers');
-    const { kernelClient } = await import('../kernel/client');
-    return loadContinueState(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+    const { kernelClient, requestLocale } = await import('../kernel/client');
+    const request = getRequest();
+    return loadContinueState(kernelClient(requestLocale(request)), request, env as Partial<SessionEnv>, data);
   });
 
 /** Shared private result for Library and its reachable Continue destination. */

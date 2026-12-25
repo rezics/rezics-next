@@ -118,10 +118,10 @@ async function presentProgressIndex(page: ProgressIndex, locale: string): Promis
     page.staleContinuation
   )
     return page;
-  await nameSubjectTypes([
-    page.selectedSubject,
-    ...page.sessions.flatMap((session) => [session.subject, session.versionSubject]),
-  ]);
+  await nameSubjectTypes(
+    [page.selectedSubject, ...page.sessions.flatMap((session) => [session.subject, session.versionSubject])],
+    locale,
+  );
   if (page.selectedSubject) {
     try {
       const release = await readRelease();
@@ -214,8 +214,9 @@ export const readProgressSession = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<ProgressSessionPage> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    const page = await loadProgressSession(kernelClient(), request, env as Partial<SessionEnv>, data);
-    if (page.signedIn) await nameSubjectTypes([page.session.subject, page.session.versionSubject]);
+    const locale = requestLocale(request) ?? 'en';
+    const page = await loadProgressSession(kernelClient(locale), request, env as Partial<SessionEnv>, data);
+    if (page.signedIn) await nameSubjectTypes([page.session.subject, page.session.versionSubject], locale);
     return page;
   });
 
