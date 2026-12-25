@@ -39,7 +39,7 @@ const page = (lifetime = 60000): ModerationDirectoryPage => ({
   next: 'native-next',
   items: [
     {
-      scope: { kind: 'board', id: 'direct' },
+      scope: { kind: 'publication', id: 'direct' },
       label: 'Native label',
       parent: null,
       queues: ['reports'],
@@ -88,7 +88,7 @@ test('sparse continuation uses its native frontier, failure retries that page an
   await act(() => root!.render(<WorkbenchView page={sparse} onSearch={(next) => selected.push(next)} />));
   expect(element.textContent).toContain(m.moderation_directory_empty_next());
   await act(() =>
-    [...element.querySelectorAll('button')].find((b) => b.textContent === m.threads_next_page())!.click(),
+    [...element.querySelectorAll('button')].find((b) => b.textContent === m.moderation_directory_more())!.click(),
   );
   expect(selected[0]?.directoryCursor).toBe('native-next');
   const input = selected.pop()!;

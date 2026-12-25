@@ -115,7 +115,9 @@ test('coverage, permission and sparse continuation stay distinct; retry retains 
   const next: unknown[] = [];
   const host = await mount({ ...directory(), items: [] }, (value) => next.push(value));
   expect(host.textContent).not.toContain(m.moderation_directory_empty());
-  await act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === m.threads_next_page())!.click());
+  await act(() =>
+    [...host.querySelectorAll('button')].find((b) => b.textContent === m.moderation_directory_more())!.click(),
+  );
   expect(next).toEqual([expect.objectContaining({ directoryCursor: 'sealed-frontier' })]);
   const continued = workbenchSearch({ directoryCursor: 'sealed-frontier' });
   expect(workbenchReadKey(continued)).not.toBe(workbenchReadKey(search));
@@ -139,12 +141,13 @@ test('denied and expired directory advice cannot open scopes; absent binding nev
   expect((await readWorkbench(unbound, search)).directory?.state).toBe('unavailable');
 });
 
-test('consumer bounds reject oversized, duplicate and unsupported advice and drop private fields', () => {
+test('consumer collapses identical places but rejects conflicting or oversized advice', () => {
   const page = directory();
   if (page.state !== 'ready') throw new Error('fixture');
+  expect(moderationDirectoryPage({ ...page, items: [page.items[0], page.items[0]] }).items).toHaveLength(1);
   for (const invalid of [
     { ...page, items: Array(21).fill(page.items[0]) },
-    { ...page, items: [page.items[0], page.items[0]] },
+    { ...page, items: [page.items[0], { ...page.items[0], viewer: { open: 'denied' } }] },
     { ...page, items: [{ ...page.items[0], label: 'x'.repeat(1025) }] },
     { ...page, items: [{ ...page.items[0], scope: { kind: 'catalogue' } }] },
     { ...page, source: '' },
@@ -159,6 +162,30 @@ test('consumer bounds reject oversized, duplicate and unsupported advice and dro
   const result = moderationDirectoryPage({ ...page, reporter: 'private', count: 99 });
   expect(result).not.toHaveProperty('reporter');
   expect(result).not.toHaveProperty('count');
+});
+
+test('overlap cannot retain permission after the same place returns with closed advice', async () => {
+  const { directoryList, continueDirectory, rows } = await import('../src/moderation/workbench-queue/directory-list');
+  const page = directory();
+  if (page.state !== 'ready') throw new Error('fixture');
+  const calls: string[] = [];
+  const result = await continueDirectory(
+    directoryList(page, undefined),
+    async (cursor) => {
+      calls.push(cursor);
+      if (cursor === 'sealed-frontier') return { ...page, next: 'changed' };
+      return {
+        ...page,
+        source: 'changed-advice',
+        items: page.items.map((item) => ({ ...item, viewer: { open: 'denied' as const } })),
+        next: null,
+      };
+    },
+    new AbortController().signal,
+    () => true,
+  );
+  expect(calls).toEqual(['sealed-frontier', 'changed']);
+  expect([...rows(result!.windows).values()].map(({ entry }) => entry.viewer.open)).toEqual(['denied']);
 });
 
 test('private continuation recovery keeps the frontier, restores keyboard focus and retires on session replacement', async () => {

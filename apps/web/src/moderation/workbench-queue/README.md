@@ -31,11 +31,23 @@ survive queue filters, task changes, pagination, exact report inspection and cas
 or confer access. An explicit directory restart clears the frontier; a failed continuation retries it unchanged.
 Catalogue offers reports and resolved queues only. Subject inspection stays with the existing catalogue owner.
 
-One replacing page is admitted per private visit. Sparse empty pages with a native `next` retain continuation;
-complete empty, preparing coverage, denied advice, unavailable authority, expiry and continuation failure remain
-separate states. Expiry removes labels and controls at the exclusive native horizon and requires deliberate restart.
-A changed native source during recovery requires restart. Directory failure never clears an independently admitted
-exact queue. Case return uses only validated local operands and keeps report, target, decision and appeal IDs distinct.
+An empty first directory page with a continuation advances automatically. Each continuation batch follows
+up to three native reads, stopping on new or changed scopes, exhaustion, failure, repetition of a recent
+cursor or expiry. The moderator can continue or restart from the beginning. The local filter checks only
+loaded names, parent names and place IDs. It never triggers reads. Each visible task captures the cursor
+of the page that supplied it, independently of later batches.
+
+Keep the five latest contributing pages and twenty recent cursors for the mounted list. Within one page,
+collapse identical scopes and reject contradictory advice. Across pages, replace repeated scopes with
+the latest complete observation. Keep the earliest exclusive horizon. A page digest includes its own
+items and horizon. Compare it only on replacement of the same page. A failed read clears the list.
+Retryable failure retains its exact input. Denial clears every task and repeated cursors require a fresh start.
+Directory failure never clears an independently admitted exact queue.
+
+In the same session revision and locale, one selected label can identify the admitted queue and its case
+until the directory horizon. It lives only in memory and never authorizes actions. Return reads the selected
+directory page again. Focus the same scope and task when still admitted. Preserve a visible place reference
+for the returning scope and for names shared by several scopes. Keep report, target, decision and appeal IDs distinct.
 
 The first report for each exact target on an admitted Board or Realm queue page offers a related-case read.
 Opening it rereads the same queue window to admit the selected report and requests related summaries during its exact
@@ -76,7 +88,7 @@ six-character `review` kind and ten-character triage filter. This excludes JavaS
 No queue rows, action advice, credentials, command drafts or predecessor list enters URLs, shared hydration or
 persistent storage.
 
-One native page read of at most 20 rows backs each explicit Next, Previous, current-window Refresh, First or Retry.
+For selected queues, one native page read of at most 20 rows backs each explicit Next, Previous, current-window Refresh, First or Retry.
 Case inspection performs its existing one exact report read; returning performs one captured queue read before current
 controls reappear. History keeps its existing independent reads. There is no prefetch, refill, cursor scan or per-row
 read. Replacing any page retires its prior selection and advice, including an equal replacement.

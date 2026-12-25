@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { WorkbenchCaseDetail } from '../../../moderation/workbench-case';
+import {
+  parseWorkbenchCaseSearch,
+  workbenchCaseQueueHref,
+  workbenchCaseFromPage,
+  type WorkbenchCaseSearch,
+} from '../../../moderation/workbench-case/read-model';
+import { localizeHref } from '../../../paraglide/runtime.js';
 import { WorkbenchPage } from '../../../moderation/workbench-queue/page';
 import { WorkbenchPreparing } from '../../../moderation/workbench-queue/view';
 import { prepareWorkbenchRead, readWorkbenchPage, type WorkbenchRead } from '../../../moderation/workbench-queue/read';
@@ -16,11 +24,101 @@ import { PatternStory } from '../../page';
 import { moderationQueueFixture, postReport, queueViewports, resolvedQueueFixture } from './fixtures';
 import { openModerationTasks } from './workspace';
 
-type Mode = 'ready' | 'empty' | 'preparing' | 'unavailable' | 'denied' | 'stale' | 'sparse' | 'loading' | 'closed';
+type Mode =
+  | 'repeated'
+  | 'revoked'
+  | 'long'
+  | 'ready'
+  | 'empty'
+  | 'preparing'
+  | 'unavailable'
+  | 'denied'
+  | 'stale'
+  | 'sparse'
+  | 'loading'
+  | 'closed';
 const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
-const longLabel = 'A discussion place with a long title that wraps without hiding its queue choices — '
-  .repeat(5)
-  .trim();
+const longLabel =
+  'Translating the classics · A reading circle for parallel editions, historical annotations and unabridged translations';
+const names = [
+  'The Quiet Novel Club',
+  'Coastal Atlas',
+  'Letters from Kyoto',
+  'First editions',
+  'Reading in translation',
+  'North Coast Sketchbooks',
+  'The Cartographers',
+  'Night Train',
+  'Winter Reading',
+  'Paper & Ink',
+  'Science fiction in translation',
+  'Library volunteers',
+  'Slow reading',
+  'Environmental history',
+  'Rare books',
+  'Margins',
+  'Bookbinding',
+  'Mystery readers',
+  'Open shelves',
+  'Night Train',
+  'City histories',
+  'Field journals',
+  'Poetry exchange',
+  'Maps and manuscripts',
+];
+function directoryPage(mode: Mode, cursor?: string): ModerationDirectoryPage {
+  if (mode === 'preparing' || mode === 'unavailable' || mode === 'denied' || mode === 'stale')
+    return { state: mode, items: [], next: null };
+  if (mode === 'revoked' && cursor) return { state: 'denied', items: [], next: null };
+  const sparse = mode === 'sparse' && !cursor;
+  const later = cursor === 'autumn-places';
+  const repeated = cursor === 'overlap';
+  const labels =
+    mode === 'closed' || mode === 'long'
+      ? [longLabel]
+      : later
+        ? names.slice(19)
+        : repeated
+          ? names.slice(17, 19)
+          : names.slice(0, 19);
+  const items: Extract<ModerationDirectoryPage, { state: 'ready' }>['items'] = [];
+  if (!sparse && mode !== 'empty') {
+    if (!cursor)
+      items.push({
+        scope: { kind: 'catalogue' },
+        label: 'Catalogue',
+        parent: null,
+        queues: ['reports', 'resolved'],
+        viewer: { open: mode === 'closed' ? 'unavailable' : 'permitted' },
+      });
+    labels.forEach((label, i) => {
+      const id = placeId.slice(0, -3) + String(100 + i + (later ? 19 : repeated ? 17 : 0));
+      items.push({
+        scope: { kind: 'publication', id },
+        label,
+        parent: { id, label },
+        queues: ['reports', 'appeals', 'resolved'],
+        viewer: { open: mode === 'closed' ? 'denied' : 'permitted' },
+      });
+    });
+  }
+  return {
+    state: 'ready',
+    source: 'directory-' + (cursor ?? 'start'),
+    validUntil: new Date(Date.now() + 150000).toISOString(),
+    next:
+      mode === 'long' || mode === 'closed' || mode === 'empty' || later
+        ? null
+        : mode === 'repeated'
+          ? 'cycle'
+          : sparse
+            ? 'first-places'
+            : repeated
+              ? 'autumn-places'
+              : 'overlap',
+    items,
+  };
+}
 
 /** The served prepare/read/page composition through installed client transport fixtures. */
 function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode; continuation?: boolean }) {
@@ -33,47 +131,27 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
     });
     return client;
   }, []);
-  const [search, setSearch] = useState(() =>
-    workbenchSearch(continuation ? { directoryCursor: 'original-frontier' } : {}),
-  );
+  const [search, setSearch] = useState(() => workbenchSearch(continuation ? { directoryCursor: 'autumn-places' } : {}));
+  const [inspection, inspect] = useState<{ id: string; search: WorkbenchCaseSearch }>();
   const [page, setPage] = useState<WorkbenchRead>();
+  const failed = useRef(false);
   const [revision, retry] = useState(0);
   const read = useCallback(
     async (input: WorkbenchSearch, signal?: AbortSignal): Promise<WorkbenchRead> => {
-      const directory: ModerationDirectoryPage =
-        mode === 'preparing' || mode === 'unavailable' || mode === 'denied' || mode === 'stale'
-          ? { state: mode, items: [], next: null }
-          : {
-              state: 'ready',
-              source: 'illustrative-native-source',
-              validUntil: new Date(Date.now() + 180000).toISOString(),
-              next: mode === 'sparse' ? 'native-opaque-frontier' : null,
-              items:
-                mode === 'empty' || mode === 'sparse'
-                  ? []
-                  : [
-                      {
-                        scope: { kind: 'publication', id: placeId },
-                        label: longLabel,
-                        parent: { id: 'parent-realm', label: 'A currently disclosed parent Realm with a long name' },
-                        queues: ['reports', 'appeals', 'resolved'],
-                        viewer: { open: mode === 'closed' ? 'denied' : 'permitted' },
-                      },
-                      {
-                        scope: { kind: 'catalogue' },
-                        label: 'Global catalogue',
-                        parent: null,
-                        queues: ['reports', 'resolved'],
-                        viewer: { open: mode === 'closed' ? 'unavailable' : 'permitted' },
-                      },
-                    ],
-            };
+      const inputPlace = input.place;
       const native = createKernelClient('https://illustrative-kernel.invalid', {
         fetch: (async (input, init) => {
           const { pathname: path, searchParams } = new URL(new Request(input, init).url);
-          if (path === '/v1/me/moderation-directory') return Response.json(directory);
-          if (path === `/v1/publication-places/${placeId}/appeals`) return Response.json({ appeals: [], next: null });
-          if (path === `/v1/publication-places/${placeId}/reports`) {
+          if (path === '/v1/me/moderation-directory') {
+            if (continuation && !failed.current && searchParams.get('cursor') === 'autumn-places') {
+              failed.current = true;
+              return Response.json({ state: 'unavailable', items: [], next: null });
+            }
+            return Response.json(directoryPage(mode, searchParams.get('cursor') ?? undefined));
+          }
+          if (path === `/v1/publication-places/${inputPlace}/appeals`)
+            return Response.json({ appeals: [], next: null });
+          if (path === `/v1/publication-places/${inputPlace}/reports`) {
             const fixture = searchParams.get('status') === 'resolved' ? resolvedQueueFixture : moderationQueueFixture;
             const targetKind = searchParams.get('targetKind');
             const reports = fixture.reports.filter(({ target }) => targetKind === 'all' || target.kind === targetKind);
@@ -94,7 +172,7 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
         signal,
       );
     },
-    [mode],
+    [mode, continuation],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -107,14 +185,46 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
     );
     return () => controller.abort();
   }, [cache, search, read, revision]);
+  const detail = inspection
+    ? workbenchCaseFromPage(
+        { state: 'ready', ...(search.queue === 'resolved' ? resolvedQueueFixture : moderationQueueFixture) },
+        inspection.id,
+      )
+    : null;
   return (
     <QueryClientProvider client={cache}>
-      {page && mode !== 'loading' ? (
+      {detail?.state === 'ready' && inspection && search.place ? (
+        <WorkbenchCaseDetail
+          search={inspection.search}
+          report={detail.report}
+          boardId={search.place}
+          target={detail.target}
+          revision={detail.revision}
+          actionAdvice={{ dismiss: false, takeDown: false }}
+          queueHref={localizeHref(workbenchCaseQueueHref(inspection.search))}
+          onReturnQueue={() => {
+            setPage(undefined);
+            inspect(undefined);
+            retry((value) => value + 1);
+          }}
+          isCurrent={() => true}
+          register={() => () => {}}
+          onAction={async () => ({ ok: false, state: 'forbidden' })}
+        />
+      ) : page && mode !== 'loading' ? (
         <WorkbenchPage
           key={page.generation}
           page={page}
           search={search}
           onSearch={setSearch}
+          onOpenCase={(item, href) => {
+            const parsed = parseWorkbenchCaseSearch(
+              Object.fromEntries(new URL(href, window.location.origin).searchParams),
+            );
+            if (parsed && parsed.boardId === search.place && page.cases.some((row) => row.id === item.id))
+              inspect({ id: item.id, search: parsed });
+          }}
+          onAction={async () => ({ ok: false, state: 'forbidden' })}
           onRetry={() => retry((value) => value + 1)}
           read={read}
         />
@@ -154,6 +264,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const KeyboardAndLongLabels: Story = {
+  args: { mode: 'long' },
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -177,7 +288,7 @@ export const KeyboardAndLongLabels: Story = {
     const reports = { name: m.moderation_workbench_queue_reports() };
     const appeals = { name: m.moderation_workbench_queue_appeals() };
     await expect(view.getByRole('heading', { ...reports, level: 1 })).toBeVisible();
-    await expect(view.getByText(placeId)).toBeVisible();
+    await expect(view.getByText(longLabel)).toBeVisible();
     const tasks = await openModerationTasks(canvasElement);
     await expect(tasks.getByRole('link', reports)).toHaveAttribute('aria-current', 'page');
     await userEvent.click(tasks.getByRole('link', appeals));
@@ -193,6 +304,8 @@ export const KeyboardAndLongLabels: Story = {
     await expect(await view.findByRole('link', { name: label })).toBeVisible();
   },
 };
+export const RepeatedCursor: Story = { args: { mode: 'repeated' } };
+export const LostAccess: Story = { args: { mode: 'revoked' } };
 export const Loading: Story = { args: { mode: 'loading' } };
 export const SparseContinuation: Story = { args: { mode: 'sparse' } };
 export const Unavailable: Story = { args: { mode: 'unavailable' } };
@@ -208,5 +321,5 @@ export const ClosedAdvice: Story = {
 };
 export const Empty: Story = { args: { mode: 'empty' } };
 export const Preparing: Story = { args: { mode: 'preparing' } };
-export const FailedContinuation: Story = { args: { mode: 'unavailable', continuation: true } };
+export const FailedContinuation: Story = { args: { continuation: true } };
 export const ModerationDirectory: Story = { name: 'Default' };
