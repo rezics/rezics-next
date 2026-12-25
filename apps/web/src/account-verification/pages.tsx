@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
-import { ArrowUpRight, BadgeCheck, ChevronDown, ChevronLeft } from 'lucide-react';
+import { ApplicationEvidence, Evidence } from './evidence';
+import { BadgeCheck, ChevronDown, ChevronLeft } from 'lucide-react';
 import { verificationHref, reviewHref } from './links';
 import { PageHeading } from '../shell/page-heading';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -96,14 +97,6 @@ function AccountReference({ account }: { account: Identity | null }) {
     <Tombstone shape="row" labels={{ unavailable: m.av_profile_unavailable() }} />
   );
 }
-function safeProof(url: string) {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed : null;
-  } catch {
-    return null;
-  }
-}
 function requestState(request: AgentVerificationRequest) {
   return {
     pending: m.av_pending,
@@ -138,45 +131,6 @@ function RequestDetails({ request }: { request: AgentVerificationRequest }) {
         </time>
       </p>
     </>
-  );
-}
-
-function Evidence({ request }: { request: AgentVerificationRequest }) {
-  return (
-    <div className="space-y-4">
-      <p className="max-w-prose leading-7 whitespace-pre-wrap break-words">{request.statement}</p>
-      {request.links.length ? (
-        <ul className="space-y-2" aria-label={m.av_proof_links()}>
-          {request.links.map((link, index) => {
-            const proof = safeProof(link.url);
-            return (
-              <li key={`${index}-${link.url}`}>
-                {proof ? (
-                  <a
-                    href={proof.href}
-                    className={`${linkClass} gap-2`}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow ugc"
-                  >
-                    <span className="min-w-0">
-                      <bdi>{link.label}</bdi>
-                      <bdi dir="ltr" className="block text-sm font-normal text-muted-foreground">
-                        {proof.host}
-                      </bdi>
-                    </span>
-                    <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
-                  </a>
-                ) : (
-                  <bdi>{link.label}</bdi>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground">{m.av_no_links()}</p>
-      )}
-    </div>
   );
 }
 
@@ -472,6 +426,10 @@ function AccountVerificationPageViewContent({
     operations = [],
   } = value ?? {};
   const request = latest.state === 'ready' ? latest.value : null;
+  const publishedSubject =
+    publication.state === 'verified' && publication.subject.id === request?.catalogueSubjectId
+      ? publication.subject
+      : null;
   const actions: Operation['action'][] = [];
   // These controls express native results, never a role name or an inferred public profile grant.
   if (request?.state === 'pending' && operations.includes('account.withdraw_verification')) actions.push('withdraw');
@@ -479,6 +437,7 @@ function AccountVerificationPageViewContent({
     if (latest.state === 'ready' && operations.includes('account.release_verification')) actions.push('release');
     if (reviewer && operations.includes('account.revoke_verification')) actions.push('revoke');
   }
+  const requestedLabel = value?.requestedLabel ?? publishedSubject?.label;
   const detailedState = request?.state === 'approving' || request?.state === 'failed';
   const authorized = !!viewerId && actions.length > 0;
   const operation = useOperationAttempt(
@@ -542,9 +501,7 @@ function AccountVerificationPageViewContent({
                   {publication.state === 'unverified' ? m.av_not_verified() : m.av_public_unavailable()}
                 </p>
               )}
-              {request?.state === 'approved' && publication.state !== 'verified' && (
-                <p role="status">{m.av_publication_pending()}</p>
-              )}
+              {request?.state === 'approved' && !publishedSubject && <p role="status">{m.av_publication_pending()}</p>}
             </ContentSectionBody>
           </ContentSection>
           <ContentSection>
@@ -567,25 +524,21 @@ function AccountVerificationPageViewContent({
                   <VerificationLink
                     className={linkClass}
                     href={
-                      subjectHref({ id: request.catalogueSubjectId, label: request.catalogueSubjectId }, getLocale())
-                        .href
+                      subjectHref(
+                        { id: request.catalogueSubjectId, label: requestedLabel ?? request.catalogueSubjectId },
+                        getLocale(),
+                      ).href
                     }
                   >
-                    {m.av_requested_subject()}
+                    {requestedLabel ?? m.av_requested_subject()}
                   </VerificationLink>
                   <RequestDetails request={request} />
-                  <details key={request.id} className="group space-y-3">
-                    <NativeDisclosureSummary className="ui-control flex cursor-pointer items-center gap-2 py-2.5 font-medium">
-                      <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
-                      {m.settings_verification_statement()} · {m.av_proof_links()} ({request.links.length})
-                    </NativeDisclosureSummary>
-                    <Evidence request={request} />
-                  </details>
+                  <ApplicationEvidence request={request} />
                 </>
               ) : (
                 <p>{m.av_no_application()}</p>
               )}
-              {latest.state === 'ready' && (
+              {latest.state === 'ready' && viewerId === accountId && (
                 <VerificationLink className={linkClass} href={`/${getLocale()}/settings`} hash="verification">
                   {m.av_applicant_settings()}
                 </VerificationLink>

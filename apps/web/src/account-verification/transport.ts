@@ -22,6 +22,7 @@ export type AccountPage = {
   account: Identity | null;
   latest: ReadState<AgentVerificationRequest | null>;
   publication: Publication;
+  requestedLabel?: string | null;
   reviewer: boolean;
   operations: string[];
 };
@@ -171,7 +172,9 @@ async function readSubject(client: KernelClient, authorization: string, id: stri
       caller,
     );
     const subject = result.data?.subject;
-    return subject ? { id, name: Object.values(subject.labels)[0] ?? id } : null;
+    if (!subject || subject.id !== id) return null;
+    const name = Object.values(subject.labels).find((label) => label?.trim() && label !== id);
+    return name ? { id, name } : null;
   } catch {
     return null;
   }
@@ -188,6 +191,8 @@ export async function readLatest(
       (signal) => client.accounts({ accountId }).verification.get({ headers: { authorization }, fetch: { signal } }),
       caller,
     );
+    if (result.data?.verificationRequest && result.data.verificationRequest.accountId !== accountId)
+      return { state: 'unavailable' };
     return result.data && !result.error
       ? { state: 'ready', value: result.data.verificationRequest }
       : failure(result.status, result.error);
@@ -251,11 +256,20 @@ export async function readAccount(
     }
     return { state: 'unavailable' };
   };
-  const [publication, reviewer] = await Promise.all([
+  const subjectId = latest.state === 'ready' && latest.value?.catalogueSubjectId;
+  const [publication, reviewer, requested] = await Promise.all([
     publicationRead(),
     readReviewer(client, authorization, discovery, caller),
+    subjectId ? readSubject(client, authorization, subjectId, caller) : null,
   ]);
-  return { account, latest, publication, reviewer, operations: discovery.state === 'ready' ? discovery.value : [] };
+  return {
+    account,
+    latest,
+    publication,
+    reviewer,
+    requestedLabel: requested?.name ?? null,
+    operations: discovery.state === 'ready' ? discovery.value : [],
+  };
 }
 
 export function validOperation(value: unknown): value is Operation {

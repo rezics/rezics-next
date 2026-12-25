@@ -383,7 +383,8 @@ export class VerificationSubjectSearch {
     this.enabled = enabled;
     this.episode++;
     if (!enabled) this.clear();
-    else this.update(this.state);
+    // The first input handler must capture the new episode even when the query is still empty.
+    else this.update({ ...this.state });
   }
   currentEpisode = () => this.episode;
   edit = (value: string, episode = this.episode) => {

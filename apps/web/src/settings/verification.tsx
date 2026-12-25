@@ -1,7 +1,19 @@
+import { ChevronRight } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { ApplicationEvidence } from '../account-verification/evidence';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -62,8 +74,7 @@ import {
   useSettingsDisposal,
 } from './settings-session-owner';
 
-const verificationActionClassName =
-  'ui-control w-full sm:w-auto';
+const verificationActionClassName = 'ui-control w-full sm:w-auto';
 const verificationSummaryClassName = 'ui-control cursor-pointer content-center py-1';
 
 function VerificationEvidence({ statement, links }: Pick<VerificationInput, 'statement' | 'links'>) {
@@ -190,30 +201,42 @@ function VerificationState({
         {m.settings_verification_approving({ subject: subjectLabel(subjectTitle, verification.catalogueSubjectId) })}
       </p>
     );
+  const label = subjectLabel(subjectTitle, verification.catalogueSubjectId);
+  const subject = (
+    <a
+      className="text-primary underline underline-offset-4"
+      href={subjectHref({ id: verification.catalogueSubjectId, label }, locale).href}
+    >
+      {label}
+    </a>
+  );
   if (verification.state === 'approved')
     return (
       <p>
-        {m.settings_verification_verified()}{' '}
-        <a
-          className="underline"
-          href={
-            subjectHref(
-              {
-                id: verification.catalogueSubjectId,
-                label: subjectLabel(subjectTitle, verification.catalogueSubjectId),
-              },
-              getLocale(),
-            ).href
-          }
-        >
-          {m.settings_verification_view_agent()}
-        </a>
+        <strong className="font-medium">{m.av_approved()}</strong> · {subject}
       </p>
     );
   if (verification.state === 'rejected')
-    return <p>{m.settings_verification_rejected({ reason: verification.reason ?? '' })}</p>;
-  if (verification.state === 'withdrawn') return <p>{m.settings_verification_withdrawn()}</p>;
-  if (verification.state === 'failed') return <p>{m.settings_verification_failed()}</p>;
+    return (
+      <div className="space-y-1">
+        {subject}
+        <p>{m.settings_verification_rejected({ reason: verification.reason ?? '' })}</p>
+      </div>
+    );
+  if (verification.state === 'withdrawn')
+    return (
+      <div>
+        {subject}
+        <p>{m.settings_verification_withdrawn()}</p>
+      </div>
+    );
+  if (verification.state === 'failed')
+    return (
+      <div>
+        {subject}
+        <p>{m.settings_verification_failed()}</p>
+      </div>
+    );
   return null;
 }
 
@@ -340,7 +363,22 @@ function ViewerVerification({ accountId, csrfToken }: { accountId: string; csrfT
   useEffect(() => {
     void controller.reload();
   }, [controller]);
-  return <VerificationCard controller={controller} csrfToken={csrfToken} />;
+  return (
+    <VerificationCard
+      controller={controller}
+      csrfToken={csrfToken}
+      publicIdentityLink={
+        <Link
+          to="/accounts/$accountId/verification"
+          params={{ accountId }}
+          preload={false}
+          className="ui-control inline-flex items-center gap-1 font-medium text-primary"
+        >
+          {m.av_public_identity()} <ChevronRight aria-hidden="true" className="size-4" />
+        </Link>
+      }
+    />
+  );
 }
 
 type VerificationDraft = {
@@ -354,7 +392,9 @@ export function VerificationCard({
   controller,
   csrfToken,
   initialDraft,
+  publicIdentityLink,
 }: {
+  publicIdentityLink?: ReactNode;
   controller: VerificationRecovery;
   csrfToken: string | null;
   initialDraft?: VerificationDraft | undefined;
@@ -364,7 +404,7 @@ export function VerificationCard({
   const [selected, setSelected] = useState<VerificationDraft['selected']>(initialDraft?.selected ?? null);
   const [statement, setStatement] = useState(initialDraft?.statement ?? '');
   const [links, setLinks] = useState<VerificationLinkRow[]>(() =>
-    (initialDraft?.links ?? [{ label: '', url: '' }]).map((link, key) => ({ ...link, key })),
+    (initialDraft?.links ?? []).map((link, key) => ({ ...link, key })),
   );
   const form = useRef<HTMLFormElement>(null);
   const [showValidation, setShowValidation] = useState(false);
@@ -504,9 +544,10 @@ export function VerificationCard({
     statement,
     links: populated.map(({ label, url }) => ({ label, url })),
   };
+  const hasChanges = verificationNeedsNavigationDecision(state, draft, acknowledged);
   useSettingsNavigationDraft(
     'verification',
-    isCurrent() && verificationNeedsNavigationDecision(state, draft, acknowledged),
+    isCurrent() && hasChanges,
     () => isCurrent() && verificationNeedsNavigationDecision(controller.snapshot(), draft, acknowledged),
     controller,
   );
@@ -618,7 +659,7 @@ export function VerificationCard({
         <ContentSectionTitle>
           <h2>{m.settings_verification_heading()}</h2>
         </ContentSectionTitle>
-        <ContentSectionDescription>{m.settings_verification_intro()}</ContentSectionDescription>
+        {canRequest && <ContentSectionDescription>{m.settings_verification_intro()}</ContentSectionDescription>}
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-4">
         <div
@@ -633,13 +674,16 @@ export function VerificationCard({
           {state.phase === 'loading' || state.readStatus === 'reading' ? (
             <p>{m.settings_verification_loading()}</p>
           ) : state.readStatus === 'success' && !verification ? (
-            <p>{m.settings_verification_read_empty()}</p>
+            <p className={canRequest ? 'sr-only' : undefined}>{m.settings_verification_read_empty()}</p>
           ) : (
             <VerificationState verification={verification} subjectTitle={subjectTitle} />
           )}
         </div>
         {verification && state.readStatus === 'success' ? (
-          <VerificationEvidence statement={verification.statement} links={verification.links} />
+          <>
+            {verification.state === 'approved' && publicIdentityLink}
+            <ApplicationEvidence request={verification} />
+          </>
         ) : null}
         {state.phase === 'sending' ? <p role="status">{m.settings_saving()}</p> : null}
         {state.readStatus === 'error' ? (
@@ -672,6 +716,8 @@ export function VerificationCard({
         {canRequest || hasDraft ? (
           <form
             ref={form}
+            // Keep the owner-bound selection alive when an unchanged submission is displayed as a receipt.
+            hidden={!!verification && !canRequest && !pending && !hasChanges}
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
@@ -707,7 +753,7 @@ export function VerificationCard({
                 </AlertDescription>
               </Alert>
             ) : null}
-            <FieldGroup>
+            <FieldGroup className="gap-4">
               <VerificationSubjectChooser
                 owner={verificationCapability.ownerKey(controller.accountId, csrfToken)}
                 selected={selected}
@@ -724,6 +770,7 @@ export function VerificationCard({
                 <Textarea
                   id={`${id}-statement`}
                   value={statement}
+                  placeholder={m.settings_verification_statement_hint()}
                   aria-invalid={errors.has(`${id}-statement`)}
                   aria-describedby={`${id}-statement-count${errors.has(`${id}-statement`) ? ` ${id}-statement-error` : ''}`}
                   onChange={(event) => setStatement(event.target.value)}
@@ -788,7 +835,7 @@ export function VerificationCard({
               id={`${id}-verification-withdraw`}
               onClick={openConfirmation}
             >
-              {m.settings_verification_withdraw()}
+              {m.av_withdraw()}
             </Button>
           )
         ) : null}
@@ -886,14 +933,16 @@ export function VerificationCard({
             </AlertDescription>
           </Alert>
         ) : null}
-        {state.phase === 'review' ? <p role="status">{m.settings_verification_draft_preserved()}</p> : null}
+        {state.phase === 'review' && hasChanges && hasDraft ? (
+          <p role="status">{m.settings_verification_draft_preserved()}</p>
+        ) : null}
         {state.failure && state.readStatus !== 'error' ? <CommandDetails failure={state.failure} /> : null}
         {commandWaiting && !state.attempt ? <p role="status">{m.settings_retry_wait()}</p> : null}
         {readWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
         <Button
           type="button"
-          variant="outline"
-          className={verificationActionClassName}
+          variant="ghost"
+          className="ui-control text-muted-foreground"
           id={`${id}-verification-read-current`}
           disabled={pending || readWaiting}
           onClick={() => void recover('read-current', () => controller.reload())}

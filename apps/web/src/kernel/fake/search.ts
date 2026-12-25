@@ -1,3 +1,4 @@
+import { demoAgentSubjects } from '../agent-fixtures';
 import type { KernelClient } from '@rezics/client';
 import defaultFixtures from '../fixtures.json' with { type: 'json' };
 import type { Fixtures, KernelRecording } from '../fake.ts';
@@ -204,7 +205,8 @@ async function suggestionStory(
   if (languages.length === 0 || query.length === 0) return undefined;
   const source = recordings.search;
   if (!source || !Array.isArray(source.subjects)) return undefined;
-  const subjects = source.subjects.filter(
+  // The recorded search page only has books. Suggestions also serve the person and organization picker.
+  const subjects = [...source.subjects, ...demoAgentSubjects].filter(
     (subject) =>
       isRecord(subject) &&
       typeof subject.id === 'string' &&
@@ -222,7 +224,7 @@ async function suggestionStory(
         id: subject.id,
         type: subject.type,
         labels: subject.labels,
-        summary: subject.summary ?? null,
+        summary: 'summary' in subject ? (subject.summary ?? null) : null,
       })),
       as_of: source.as_of ?? '2026-10-27T00:00:00Z',
     },
