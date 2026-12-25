@@ -77,7 +77,9 @@ export const readFavorites = createServerFn({ method: 'GET' })
           result.data &&
           result.data.collectionId === data.collectionId &&
           Array.isArray(result.data.entries) &&
-          result.data.entries.every((entry) => isFavoriteNote(entry.note))
+          result.data.entries.every(
+            (entry) => (entry.audience === 'public' || entry.audience === 'private') && isFavoriteNote(entry.note),
+          )
           ? { kind: 'list', readerOrigin, page: result.data }
           : failure(result.status);
       }

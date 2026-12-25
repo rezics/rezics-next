@@ -14,6 +14,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 const entries: FavoriteEntry[] = [
   {
     id: 'favorite-discussion',
+    audience: 'public',
     note: null,
     createdAt: '2026-11-17T01:00:00.000Z',
     updatedAt: '2026-11-17T01:00:00.000Z',
@@ -21,6 +22,7 @@ const entries: FavoriteEntry[] = [
   },
   {
     id: 'favorite-post',
+    audience: 'private',
     note: 'Return to the translation discussion.',
     createdAt: '2026-11-18T01:00:00.000Z',
     updatedAt: '2026-11-18T01:00:00.000Z',
@@ -28,6 +30,7 @@ const entries: FavoriteEntry[] = [
   },
   {
     id: 'favorite-hidden',
+    audience: 'private',
     note: 'Review my notes next week.',
     createdAt: '2026-11-16T01:00:00.000Z',
     updatedAt: '2026-11-16T01:00:00.000Z',
