@@ -24,6 +24,13 @@ reader paths retires chapter/contents coordinates while preserving the independe
 reader route removes its session, page and route subscriptions and Router entry, so returning starts empty. Frozen
 release, occurrence, contents return and Back/Forward rereads keep their existing meaning.
 
+Opening a saved chapter in the same tab makes the reader exit return to its Library shelf or saved list.
+It crosses only that work’s uninterrupted reader visit, including chapter turns. Tools keeps the work link.
+The Library window and opener live in memory for that exact browser history entry and session. Back or
+Forward rereads the current rows before restoring the same work, even if a new save changed its chapter.
+A changed account, unrelated destination or direct opening has no such exit. No private cursor or return
+address travels with a chapter link.
+
 Existing [reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) cover `MultipleContentsPages`,
 `NestedLevelReturn`, `FailedPreviousRetry` and `RetiredReading`; these states need no additional variants for entry
 composition changes. The production route and subscription retirement witnesses remain in

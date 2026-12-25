@@ -3,7 +3,14 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import type { SearchResourceScope } from '../advanced-scope';
 import type { SearchScope } from './types';
+
+export function searchResourceScopeName(scope: SearchResourceScope): string {
+  const kind = scope.kind === 'realm' ? m.realm_resource_label() : m.library_following_kind_collection();
+  return `${kind} ${shortenIdentifier(scope.id)}`;
+}
 
 export function SearchChip({
   label,
@@ -19,7 +26,7 @@ export function SearchChip({
   children?: ReactNode;
 }) {
   return (
-    <span className="inline-flex h-7 min-w-0 max-w-40 shrink items-center gap-1 rounded-full bg-secondary ps-2 pe-0.5 text-xs text-secondary-foreground">
+    <span className="inline-flex h-7 min-w-0 max-w-40 has-[[data-slot=avatar]]:max-w-56 shrink items-center gap-1 rounded-full bg-secondary ps-2 pe-0.5 text-xs text-secondary-foreground">
       {children}
       <span title={label} className="truncate">
         {label}

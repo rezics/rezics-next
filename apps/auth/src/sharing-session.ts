@@ -16,8 +16,15 @@ import type { ConsentReviewOperation } from './security-inventory';
 
 type Position = (string | undefined)[];
 const first: Position = [undefined];
-type Ready = SharingPage & { kind: 'ready'; position: Position; updated: boolean };
-type View = Ready | { kind: 'loading' | 'stale' | 'unconfirmed' | 'signedOut' | 'denied' | 'unavailable' };
+type Ready = SharingPage & {
+  kind: 'ready';
+  position: Position;
+  updated: Pick<SharingGrant, 'client_id' | 'name'> | null;
+};
+type View =
+  | Ready
+  | { kind: 'unavailable'; acknowledged: boolean }
+  | { kind: 'loading' | 'stale' | 'unconfirmed' | 'signedOut' | 'denied' };
 const loading = { kind: 'loading' } as const;
 
 export function useSharing(
@@ -40,6 +47,9 @@ export function useSharing(
       if (!visible.current || active.current || (operation && !operation.isCurrent())) return;
       const controller = new AbortController();
       active.current = controller;
+      const changed = change
+        ? accepted.current?.grants.find((grant) => grant.client_id === change.client_id)
+        : undefined;
       accepted.current = null;
       initiator.current = manual ? document.activeElement : null;
       setView(loading);
@@ -67,11 +77,16 @@ export function useSharing(
       if (active.current !== controller || signal.aborted) return;
       active.current = null;
       if (typeof page === 'string') {
-        setView({ kind: page });
+        setView(page === 'unavailable' ? { kind: page, acknowledged: !!change } : { kind: page });
       } else if (account && account !== page.account_id) {
         setView({ kind: 'stale' });
       } else {
-        const ready: Ready = { ...page, kind: 'ready', position, updated: !!change };
+        const ready: Ready = {
+          ...page,
+          kind: 'ready',
+          position,
+          updated: changed ? { client_id: changed.client_id, name: changed.name } : null,
+        };
         accepted.current = ready;
         setView(ready);
       }

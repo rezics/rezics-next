@@ -4,7 +4,7 @@ export const shellFollowingQueryKey = (subject: string | null) => ['shell-commun
 
 /** Refresh only the acting viewer's existing private readers after a confirmed write. */
 export function refreshFollowing(client: QueryClient, subject: string, removedRow: boolean) {
-  // Following already applies its confirmed removal locally, preserving its current
+  // Following applies removals and private re-follows locally, preserving its current
   // cursor and other uncertain row actions. Never walk another page to fill the gap.
   // Target-page controls instead refresh any mounted Following reader.
   const following = { queryKey: ['mine-following', subject] };

@@ -114,6 +114,12 @@ export const SavedChapterReturn: Story = {
     const restored = await (await books()).findByRole('link', options);
     await expect(restored).toHaveAttribute('href', href);
     await waitFor(() => expect(restored).toHaveFocus());
+    canvasElement.ownerDocument.defaultView!.history.forward();
+    await expect(await canvas.findByRole('article')).toBeVisible();
+    await userEvent.click(await canvas.findByRole('link', { name: m.library_hosted_return() }));
+    const returned = await (await books()).findByRole('link', options);
+    await expect(returned).toHaveAttribute('href', href);
+    await waitFor(() => expect(returned).toHaveFocus());
     await userEvent.click((await books()).getByRole('button', { name: m.library_continue_previous_window() }));
     await expect(
       await (await books()).findByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ }),

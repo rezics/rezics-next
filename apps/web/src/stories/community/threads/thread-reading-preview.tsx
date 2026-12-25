@@ -11,7 +11,9 @@ import { SignInPrompt } from '../../../threads/composer';
 import { AppShell, ErrorPage, NotFoundPage } from '../../../shell/shell';
 import { PendingPage, pendingLayout } from '../../../shell/pending';
 import { m } from '../../../paraglide/messages.js';
-import { threadHref } from '../../../threads/thread-href';
+import { threadHref, threadLocation } from '../../../threads/thread-href';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { discussionReaderId } from '../../../kernel/fake/thread-reading-page';
 import { PatternStory } from '../../page';
 import { deletedOrganizationThreadId } from '../../../kernel/fake';
 import thread from '../../../kernel/recorded/thread.json';
@@ -67,10 +69,13 @@ function readingThread(state: ReadingState) {
 function Connected({ state }: { state: ReadingState }) {
   const source = readingThread(state);
   const id = source.id;
-  const returnTo = threadHref(source);
+  const returnTo = threadLocation(getLocale(), source);
   const queryClient = useQueryClient();
-  const { state: session } = useSession();
-  const pageQuery = useQuery(threadPageQuery(id, undefined, 'anonymous'));
+  const { state: session, subject } = useSession();
+  const pageQuery = useQuery({
+    ...threadPageQuery(id, undefined, session === 'signed-in' ? 'session' : 'anonymous'),
+    enabled: session !== 'unknown',
+  });
   const loaded = pageQuery.data && !('redirect' in pageQuery.data) ? pageQuery.data : undefined;
   const [postIds, setPostIds] = useState<string[]>([]);
   const personalQuery = useQuery({
@@ -131,10 +136,12 @@ function Connected({ state }: { state: ReadingState }) {
       page={page}
       Post={ThreadReadingPost}
       personal={personalQuery.data}
+      readerSubject={subject}
+      replyReadPending={personalQuery.isFetching}
       session={session}
       returnTo={returnTo}
       renderHeader={(title) => <ThreadReadingHeader page={page} title={title} />}
-      signedOut={<SignInPrompt returnTo={returnTo} label={m.threads_sign_in_to_reply()} />}
+      signedOut={<SignInPrompt compact returnTo={returnTo + '#reply'} label={m.threads_sign_in_to_reply()} />}
       onPostIdsChange={setPostIds}
       onMutation={async () => {
         await queryClient.invalidateQueries();
@@ -171,8 +178,13 @@ export function ThreadReadingPreview({
     ) : (
       <Connected state={state} />
     );
+  const member = state === 'own' || state === 'restorable' ? owned.thread.authorId : discussionReaderId;
   return (
-    <PatternStory visitor={visitor} path={threadHref(readingThread(state))}>
+    <PatternStory
+      visitor={visitor}
+      accountId={visitor === 'Signed In' ? member : undefined}
+      path={threadHref(readingThread(state))}
+    >
       <AuthoringDepartureProvider>
         {shell ? <AppShell>{content}</AppShell> : <div className="p-3 md:p-6">{content}</div>}
       </AuthoringDepartureProvider>

@@ -31,7 +31,7 @@ import {
 
 function noticeText(notice: BangumiJourneySnapshot['notice']): string | null {
   if (!notice) return null;
-  if (notice.kind === 'unknown') return m.library_bangumi_uncertain();
+  if (notice.kind === 'unknown') return m.library_import_uncertain();
   if (notice.kind === 'too-large') return m.library_bangumi_too_large();
   if (notice.kind === 'empty') return m.library_bangumi_invalid_empty();
   return bangumiFailureLabel(notice.kind, 'detail' in notice ? notice.detail : undefined);
@@ -168,7 +168,9 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
       <ImportJourney stage={visibleStage} allowSourceChange={!locked && !snap.uploadId} />
       {noticeText(snap.notice) ? (
         <p role="status" aria-live="polite">
-          {noticeText(snap.notice)}
+          {snap.cleanupPending && snap.notice?.kind === 'not-found'
+            ? m.library_import_cleanup_missing()
+            : noticeText(snap.notice)}
         </p>
       ) : null}
       {snap.notice?.kind === 'unknown' && !snap.cleanupPending ? (
@@ -182,6 +184,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
       <ImportCleanupReceipts count={snap.cleanupReceipts.length} />
       {snap.cleanupPending ? (
         <ImportCleanupRecovery
+          provider="Bangumi"
           busy={snap.busy}
           replacementPending={snap.replacementPending}
           onRetry={() => void act((current) => current.retryUnknown())}

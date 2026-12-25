@@ -232,3 +232,14 @@ current filter, verify it against the same own-edge transaction before claiming 
 row alone says nothing about that change. A replacement follow cannot confirm its predecessor.
 The shared Follow command sender captures the expected signed-in reader with the original credential,
 target, direction, audience and key. Session preparation must still match that reader on replay.
+
+## Correcting a removal
+
+A successful Unfollow leaves an in-place receipt for that visit. The removed row no longer counts,
+opens, offers Inspect or contributes to cross-Realm reading. If its destination was available, use
+Follow · Private to follow it again. This starts a fresh explicit follow with its own key. It does
+not recover membership, resume an implied source or inherit a public default. The server checks
+current target access again. A lost response keeps the same private command for retry.
+
+A concealed or withdrawn destination never offers this shortcut. The receipt keeps the reference
+that distinguished the removed row. Refresh, page and viewer changes discard the local view.

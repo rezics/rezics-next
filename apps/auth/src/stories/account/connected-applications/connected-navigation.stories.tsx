@@ -1,3 +1,4 @@
+import { appDecorator } from './app-journey';
 import { useMemo, type ReactNode } from 'react';
 import { SecurityPage } from '../../../routes/security';
 import type { AccountIdentitySource } from '../../../account-identity';
@@ -8,6 +9,7 @@ import { m } from '../../../paraglide/messages.js';
 import { AuthStory, storyAccount, button, waitFor } from '../../support/auth-story';
 
 export default {
+  decorators: [appDecorator('/security')],
   title: 'Account/Connected Applications/Browse Connected Apps',
   id: 'pages-account-connected-application-navigation',
 };

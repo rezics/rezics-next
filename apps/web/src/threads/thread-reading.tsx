@@ -230,6 +230,7 @@ export function ThreadReading({
   preserveHistoryOnConnect = false,
   activityQueryKey,
   personal,
+  replyReadPending = false,
   session,
   readerSubject,
   returnTo,
@@ -254,6 +255,7 @@ export function ThreadReading({
   Post: typeof ThreadReadingPost;
   signedOut: ReactNode;
   personal: ThreadReadingPersonal | undefined;
+  replyReadPending?: boolean;
   session: SessionState | 'unknown';
   readerSubject?: string | null | undefined;
   returnTo: string;
@@ -527,9 +529,13 @@ export function ThreadReading({
   }, []);
   // A private query can temporarily have no data when its post IDs change. Keep the local draft and intent mounted,
   // but expose no participation controls until current personal data is available again.
-  const composer = useRef<{ viewerId: string | null; initialKey: string } | null>(null);
+  const composer = useRef<{ viewerId: string | null; initialKey: string; started: boolean } | null>(null);
   if (currentPersonal && (!composer.current || composer.current.viewerId !== currentPersonal.viewerId)) {
-    composer.current = { viewerId: currentPersonal.viewerId, initialKey: currentPersonal.idempotencyKey };
+    composer.current = {
+      viewerId: currentPersonal.viewerId,
+      initialKey: currentPersonal.idempotencyKey,
+      started: false,
+    };
   }
   const summary = realm?.summary?.trim();
   useEffect(() => {
@@ -769,6 +775,21 @@ export function ThreadReading({
     ) : null;
   const quoteReplyRef = useRef<ReplyQuoteReceiver | null>(null);
   const canFocusReply = replyReaderReady && replyAvailable && !replyPending;
+  // A settled public fallback is not a pending private read. Never infer membership or a lock
+  // from missing reply advice. A retained editor still owns its draft and any unresolved send.
+  if (composer.current && replyReaderReady && replyAvailable) composer.current.started = true;
+  const replyProblem =
+    pageCurrent &&
+    session === 'signed-in' &&
+    !replyReadPending &&
+    !replyPending &&
+    !replyLock.blocked &&
+    !replyLock.recheckingDenial &&
+    (!replyReaderReady || !replyAdvised)
+      ? observationMatches && pageDenied
+        ? 'denied'
+        : 'unavailable'
+      : undefined;
   const focusedReplyLocation = useRef<typeof location | undefined>(undefined);
   useEffect(() => {
     if (location.hash.replace(/^#/, '') !== 'reply') {
@@ -801,6 +822,7 @@ export function ThreadReading({
         key={pageCallbackRevision}
         firstAnchor={firstAnchor}
         activity={page.conversationActivity}
+        replyAccess={replyProblem}
         publication={page}
         queryKey={activityQueryKey}
         current={pageCurrent && observationMatches}
@@ -1123,7 +1145,7 @@ export function ThreadReading({
               <CopyDiscussionLink href={sentReply.share} copyOnly />
             </div>
           ) : null}
-          {composer.current ? (
+          {composer.current?.started ? (
             <section
               id="reply"
               aria-busy={replyRefresh !== undefined}
@@ -1210,11 +1232,14 @@ export function ThreadReading({
               </SlowModePortProvider>
             </section>
           ) : null}
-          {currentPersonal || guestReplyBlocked || session === 'signed-out' ? null : (
+          {pageCurrent &&
+          !currentPersonal &&
+          !guestReplyBlocked &&
+          (session === 'unavailable' || session === 'unknown' || (session === 'signed-in' && replyReadPending)) ? (
             <p role="status" className="px-1 text-sm text-muted-foreground">
               {session === 'unavailable' ? m.thread_reading_participation_unavailable() : m.thread_reading_preparing()}
             </p>
-          )}
+          ) : null}
           {composer.current?.viewerId ? (
             <div hidden={!currentPersonal?.viewerId} inert={!currentPersonal?.viewerId}>
               <Collapsible data-slot="thread-actions" className="min-w-0 border-t border-border pt-3">

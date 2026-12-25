@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
+import type { SavedChapterExit } from '../../library/hosted-checkpoint-return';
 import { websiteSignInHref } from '../../session/return-target';
 import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
@@ -233,6 +234,7 @@ export function hostedBookNavigationForRouter(
 }
 
 export type HostedBookVisitViewProps = {
+  savedExit?: SavedChapterExit | undefined;
   visit: HostedBookVisit;
   responseVersion?: number;
   chapterDownloads?: ReactNode;
@@ -307,6 +309,7 @@ function useAdmittedVisit(
 /** One production visit, using the retained native source and document reader. No body cache in the router. */
 export function HostedBookVisitView({
   visit: prepared,
+  savedExit,
   chapterDownloads,
   responseVersion,
   locale,
@@ -730,6 +733,11 @@ export function HostedBookVisitView({
       className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
       data-book-reader-tools
     >
+      {savedExit && workHref ? (
+        <a className={action} href={workHref}>
+          {m.publication_back({}, options)}
+        </a>
+      ) : null}
       {openingHref ? (
         <a
           className={action}
@@ -794,7 +802,22 @@ export function HostedBookVisitView({
     <div className="min-w-0">
       <NativeHostedBookReader
         exit={
-          workReturnLink || catalogueReturnLink ? (
+          savedExit && viewer.kind === 'session' ? (
+            <a
+              className={linkClass}
+              href={localizeHref(savedExit.preview ? '/library' : '/library/continue', { locale })}
+              onClick={(event) => {
+                if (!ordinaryActivation(event)) return;
+                event.preventDefault();
+                if (session.snapshot() === openingGeneration) savedExit.go();
+              }}
+            >
+              <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+              <span className={exitLabel}>
+                {savedExit.preview ? m.library_hosted_return_shelf({}, options) : m.library_hosted_return({}, options)}
+              </span>
+            </a>
+          ) : workReturnLink || catalogueReturnLink ? (
             <nav
               aria-label={
                 catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : m.publication_back({}, options)

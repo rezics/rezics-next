@@ -26,17 +26,17 @@ import { VndbWorkspace } from './vndb-workspace';
 
 function noticeText(notice: VndbNotice): string | null {
   if (!notice) return null;
-  if (notice.kind === 'unknown') return m.library_bangumi_uncertain();
+  if (notice.kind === 'unknown') return m.library_import_uncertain();
   if (notice.kind === 'file-too-large') return m.library_vndb_bounds();
   if (notice.kind === 'file-read') return m.library_vndb_file_read_error();
   if (notice.kind === 'admission') return m.library_vndb_admission_error({ code: notice.code ?? 'HTTP 400' });
   if (notice.kind === 'wire-too-large') return m.library_vndb_wire_error({ code: notice.code ?? 'HTTP 413' });
-  if (notice.kind === 'denied') return m.library_bangumi_denied();
-  if (notice.kind === 'not-found') return m.library_bangumi_missing_upload();
-  if (notice.kind === 'conflict') return m.library_bangumi_conflict_upload();
-  if (notice.kind === 'idempotency') return m.library_bangumi_idempotency();
+  if (notice.kind === 'denied') return m.library_import_denied();
+  if (notice.kind === 'not-found') return m.library_import_missing_upload();
+  if (notice.kind === 'conflict') return m.library_import_conflict_upload();
+  if (notice.kind === 'idempotency') return m.library_import_idempotency();
   if (notice.kind === 'rejected') return m.library_vndb_rejected({ status: notice.status, code: notice.code ?? '' });
-  return m.library_bangumi_unavailable();
+  return m.library_vndb_unavailable();
 }
 
 function download(content: string, filename: string, type: string) {
@@ -203,7 +203,10 @@ function VndbImportSession({
   const locked = snap.busy || !!snap.retryCommand || snap.cleanupPending;
   useLoadingFeedback(snap.busy);
   const showSourceRetry = snap.notice?.kind === 'unknown' && snap.notice.command.kind === 'source';
-  const notice = noticeText(snap.notice);
+  const notice =
+    snap.cleanupPending && snap.notice?.kind === 'not-found'
+      ? m.library_import_cleanup_missing()
+      : noticeText(snap.notice);
   const hasRecovery =
     !!notice ||
     (!!snap.retryCommand && !snap.cleanupPending) ||
@@ -238,6 +241,7 @@ function VndbImportSession({
                 <ImportCleanupReceipts count={snap.cleanupReceipts.length} />
                 {snap.cleanupPending ? (
                   <ImportCleanupRecovery
+                    provider="VNDB"
                     busy={snap.busy}
                     replacementPending={snap.replacementPending}
                     onRetry={() => void act((current) => current.retryUnknown(), 'stage')}

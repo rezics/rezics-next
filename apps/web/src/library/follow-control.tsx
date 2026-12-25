@@ -32,6 +32,8 @@ export type FollowControlProps = {
   /** When the caller already owns a dialog, render the shared choices there. */
   dismissPanel?: (() => void) | undefined;
   allowPublic?: boolean;
+  /** A receipt is part of the same Following window as the preceding removal. */
+  refollow?: boolean;
   targetId: string;
   initial: FollowState;
   canFollow: boolean;
@@ -131,6 +133,7 @@ function FollowControlState({
   panelTarget,
   dismissPanel,
   allowPublic = true,
+  refollow = false,
   targetId,
   initial,
   canFollow,
@@ -251,7 +254,7 @@ function FollowControlState({
     if (!committed.current || !conflict.current || intent.current !== input) return;
     intent.reject(input);
     conflict.current = false;
-    if (!input.following) reportRemovalUnsettled(false);
+    reportRemovalUnsettled(false);
     setFailure(null);
     setCurrent(edge);
     setRemoved(false);
@@ -291,7 +294,7 @@ function FollowControlState({
     )
       return;
     const input = intent.begin(targetId, next, idempotencyKey, audience);
-    if (!next) reportRemovalUnsettled(true);
+    if (!next || refollow) reportRemovalUnsettled(true);
     const running = {
       input,
       isCurrent: live.isCurrent,
@@ -314,7 +317,7 @@ function FollowControlState({
     try {
       if (result.ok) {
         intent.confirm(input);
-        if (!input.following) reportRemovalUnsettled(false);
+        reportRemovalUnsettled(false);
         // Reconcile through the originating reader when a GET was replaced during this command.
         const onAccepted =
           committed.current?.readLifetime === running.readLifetime
@@ -328,6 +331,11 @@ function FollowControlState({
         }
         if (!onAccepted) (committed.current?.onChange ?? running.onChange)?.(result.following);
       } else {
+        if (refollow && result.reason !== 'unavailable') {
+          // Definitive rejection must not trap the reader on a page after target access is lost.
+          reportRemovalUnsettled(false);
+          if (result.reason !== 'conflict') intent.reject(input);
+        }
         conflict.current = result.reason === 'conflict';
         if (conflict.current) intent.markConflicted(input);
         if (unavailableOnUnknownWrite && result.reason === 'unavailable') {

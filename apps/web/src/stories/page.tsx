@@ -318,14 +318,16 @@ export function PageStory({
 export function PatternStory({
   children,
   visitor = 'Signed Out',
+  accountId,
   path = '/',
 }: {
   children: React.ReactNode;
   visitor?: 'Signed In' | 'Signed Out';
+  accountId?: string | undefined;
   path?: string;
 }) {
   const entry = localizedEntry(path);
-  setStoryRequestContext({ visitor, url: entry });
+  setStoryRequestContext({ visitor, accountId, url: entry });
   const { router, queryClient } = useMemo(() => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
     const router = createRouter({
@@ -337,7 +339,7 @@ export function PatternStory({
       rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
     });
     return { router, queryClient };
-  }, [entry]);
+  }, [entry, visitor, accountId]);
   return (
     <PatternChildren.Provider value={children}>
       <QueryClientProvider client={queryClient}>

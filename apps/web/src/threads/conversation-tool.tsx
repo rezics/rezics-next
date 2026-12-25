@@ -37,8 +37,7 @@ export function ConversationTool({
       }}
     >
       <NativeDisclosureSummary
-        aria-label={label}
-        aria-description={position === undefined ? undefined : `#${position}`}
+        aria-label={position === undefined ? label : `#${position} ${label}`}
         title={label}
         className="inline-flex min-h-9 min-w-9 gap-1 px-1 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground group-open/tool:bg-muted group-open/tool:text-foreground"
       >

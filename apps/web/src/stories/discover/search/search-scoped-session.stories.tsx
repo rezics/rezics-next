@@ -49,7 +49,7 @@ export const CollectionMembershipWithGlobalRating: Story = {
   ),
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
-    await expect(await within(canvasElement).findByText('Mira Reading Room')).toBeVisible();
+    await expect(await within(canvasElement).findByRole('heading', { name: 'Mira Reading Room' })).toBeVisible();
     const more = within(canvasElement).queryByRole('link', { name: m.search_window_next() });
     if (more)
       await expect(new URL(more.getAttribute('href')!, 'https://example.test').searchParams.get('filter')).toBe(

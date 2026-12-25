@@ -72,9 +72,9 @@ test('the localized phone trigger names its visible query or scope and exposes s
       state = reduceHeaderSearchState(state, { type: 'open-phone' });
       const query = `Prince "the fox" & reader's book`;
       state = reduceHeaderSearchState(state, { type: 'query', query });
-      check(query);
+      check(`${scope.name} · ${query}`);
       state = reduceHeaderSearchState(state, { type: 'escape' });
-      check(query, false);
+      check(`${scope.name} · ${query}`, false);
       state = reduceHeaderSearchState(state, { type: 'query', query: '' });
       check(m.header_search_in_scope({ scope: scope.name }));
       state = reduceHeaderSearchState(state, { type: 'remove-scope' });

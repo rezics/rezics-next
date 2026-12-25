@@ -41,12 +41,15 @@ async function populatedReading({ canvasElement }: { canvasElement: HTMLElement 
   const labels = subject.subject.labels as Record<string, string>;
   await canvas.findByRole('link', { name: labels[getLocale()] ?? labels.en! });
   await canvas.findByRole('heading', { level: 2, name: 'Flight notes' });
-  const note = await canvas.findByText('Watch the baobabs');
-  const asteroid = await canvas.findByRole('link', { name: 'The asteroid' });
-  const items = await canvas.findAllByRole('listitem');
-  await expect(items.some((item) => item.contains(note))).toBe(true);
-  await expect(items.some((item) => item.contains(asteroid))).toBe(true);
-  await expect(await canvas.findByRole('button', { name: m.thread_reveal_spoiler() })).toBeVisible();
+  // Hydrating the member visit can replace the public document between the two reads.
+  await waitFor(() => {
+    const rows = canvas.getAllByRole('listitem');
+    const note = canvas.getByText('Watch the baobabs');
+    const asteroid = canvas.getByRole('link', { name: 'The asteroid' });
+    expect(rows.some((item) => item.contains(note))).toBe(true);
+    expect(rows.some((item) => item.contains(asteroid))).toBe(true);
+    expect(canvas.getByRole('button', { name: m.thread_reveal_spoiler() })).toBeVisible();
+  });
   return canvas;
 }
 
@@ -72,9 +75,7 @@ export const LongDocument: Story = {
       const heading = canvas.getByRole('heading', { name: label, level: 2 });
       await userEvent.click(canvas.getByRole('button', { name: m.post_sections_title() }));
       const outline = await screen.findByRole('navigation', { name: m.post_sections_title() });
-      await userEvent.click(
-        within(outline).getByRole('button', { name: m.post_sections_entry({ level: 2, label }) }),
-      );
+      await userEvent.click(within(outline).getByRole('button', { name: m.post_sections_entry({ level: 2, label }) }));
       await waitFor(() => expect(heading).toHaveFocus());
       if (label === 'Notes') {
         await userEvent.tab();
@@ -89,7 +90,11 @@ export const SignedOut: Story = {
   args: { visitor: 'Signed Out' },
   play: async (context) => {
     const canvas = await populatedReading(context);
-    await expect(await canvas.findByRole('link', { name: m.threads_sign_in_to_reply() })).toBeVisible();
+    const invite = await canvas.findByRole('link', { name: m.threads_sign_in_to_reply() });
+    await expect(invite).toBeVisible();
+    const destination = new URL(invite.getAttribute('href')!, window.location.href).searchParams.get('return_to');
+    await expect(destination).toContain('/' + thread.thread.id + '/');
+    await expect(destination).toMatch(/#reply$/);
     await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
   },
 };
@@ -98,7 +103,7 @@ export const ExistingReplyRelationship: Story = {
   args: { state: 'existing-reply', visitor: 'Signed Out' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const parent = await canvas.findByRole('link', { name: m.thread_reply_parent() });
+    const parent = await canvas.findByRole('link', { name: (name) => name.startsWith(m.thread_reply_parent()) });
     await expect(parent).toBeVisible();
     await expect(parent).toHaveAttribute('href', `#post-${owned.thread.firstPost.id}`);
     await expect(canvasElement.querySelector(`#post-${owned.thread.firstPost.id}`)).toBeVisible();

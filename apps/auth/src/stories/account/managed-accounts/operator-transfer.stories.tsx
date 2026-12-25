@@ -1,3 +1,4 @@
+import { appDecorator } from '../connected-applications/app-journey';
 import { preparePrivateAuthStoryRequest } from '../../support/private-auth-request';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { OperatorTransferPage } from '../../../routes/operators.transfer';
@@ -198,6 +199,7 @@ async function hierarchy(canvas: HTMLElement, selector: string) {
   }
 }
 export const IndependentForms = {
+  decorators: [appDecorator('/operators/transfer', session.accountId)],
   render: () => page(undefined, 'ready'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await hierarchy(canvasElement, '#transfer-subject');

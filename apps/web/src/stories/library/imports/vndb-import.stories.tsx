@@ -88,6 +88,7 @@ type Scenario =
   | 'library'
   | 'signed-out'
   | 'cleanup-unknown'
+  | 'cleanup-missing'
   | 'cleanup-unavailable';
 function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
   const [readerVersion, setReaderVersion] = useState(0);
@@ -135,8 +136,9 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
         return { kind: 'cancelled' };
       },
       async delete(command) {
-        if (firstCleanup && (scenario === 'cleanup-unknown' || scenario === 'cleanup-unavailable')) {
+        if (firstCleanup && scenario.startsWith('cleanup-')) {
           firstCleanup = false;
+          if (scenario === 'cleanup-missing') return { kind: 'not-found', status: 404 };
           return scenario === 'cleanup-unknown' ? { kind: 'unknown', command } : { kind: 'unavailable', status: 503 };
         }
         return { kind: 'deleted' };
@@ -319,5 +321,6 @@ async function inspectCurrentLibrary(canvasElement: HTMLElement) {
 }
 export const OtherViewer: Story = { args: { scenario: 'signed-out' } };
 
+export const ReplacementCleanupMissing: Story = { args: { scenario: 'cleanup-missing' } };
 export const ReplacementCleanupUnknown: Story = { args: { scenario: 'cleanup-unknown' } };
 export const ReplacementCleanupUnavailable: Story = { args: { scenario: 'cleanup-unavailable' } };

@@ -370,7 +370,7 @@ export const ExpiredPage: Story = {
     );
     await userEvent.click(canvas.getByRole('button', { name: m.library_bangumi_upload() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.library_bangumi_next_page() }));
-    await expect(await canvas.findByText(m.library_bangumi_missing_upload())).toBeVisible();
+    await expect(await canvas.findByText(m.library_import_missing_upload())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.library_bangumi_continue_confirm() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_import_page_retry() })).toBeNull();
     await expect(canvas.getByLabelText(m.library_bangumi_file_label())).toBeEnabled();

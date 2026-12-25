@@ -205,12 +205,26 @@ async function suggestionStory(
   if (languages.length === 0 || query.length === 0) return undefined;
   const source = recordings.search;
   if (!source || !Array.isArray(source.subjects)) return undefined;
+  const raw = url.searchParams.get('filter');
+  let filter: unknown;
+  if (raw) {
+    try {
+      filter = JSON.parse(raw);
+    } catch {
+      return { status: 400, code: 'invalid_request' };
+    }
+  }
+  const clauses = isRecord(filter) && Array.isArray(filter.and) ? filter.and : [filter];
+  const types = clauses.flatMap((clause) =>
+    isRecord(clause) && isRecord(clause.type) && Array.isArray(clause.type.in) ? [clause.type.in] : [],
+  );
   // The recorded search page only has books. Suggestions also serve the person and organization picker.
   const subjects = [...source.subjects, ...demoAgentSubjects].filter(
     (subject) =>
       isRecord(subject) &&
       typeof subject.id === 'string' &&
       typeof subject.type === 'string' &&
+      types.every((allowed) => allowed.includes(subject.type)) &&
       isRecord(subject.labels) &&
       Object.values(subject.labels).some(
         (label) => typeof label === 'string' && label.toLocaleLowerCase().includes(query),

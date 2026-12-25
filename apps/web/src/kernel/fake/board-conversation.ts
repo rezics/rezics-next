@@ -5,12 +5,12 @@ import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
 import { bookFollowRoutes } from './book-follows';
 import { storyAccountId } from './identities';
-import { authoredReadingPage } from './thread-reading-page';
+import { authoredReadingPage, prepareDiscussionControls, discussionReaderId } from './thread-reading-page';
 import recordedSubject from '../recorded/subject.json';
 
 /** Authored examples for the mounted routes. Counts and advice describe these fixtures only. */
 const id = (value: number) => `0193c100-0000-7000-8000-${String(value).padStart(12, '0')}`;
-export const discussionReaderId = id(25);
+export { discussionReaderId };
 export const missingDiscussionId = id(92);
 export const conversationBoardId = id(1);
 export const largeConversationBoardId = id(2);
@@ -413,6 +413,12 @@ function withVotes<T extends SuppliedReactions & { id: string }>(item: T, viewer
   return { ...item, reactions, viewerReaction: viewer ? (readers.get(viewer) ?? null) : null };
 }
 let concluded = false;
+let replyAccess: 'interrupted' | 'denied' | undefined;
+
+export function prepareReplyAccess(state: 'interrupted' | 'denied') {
+  replyAccess = state;
+  return resetConversationExamples;
+}
 
 export function concludeDiscussion() {
   concluded = true;
@@ -428,6 +434,7 @@ export function resetConversationExamples() {
   votes.clear();
   follows.clear();
   concluded = false;
+  replyAccess = undefined;
 }
 
 function suppliedQuestionReplies(value: Thread): AvailablePost[] {
@@ -471,6 +478,14 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
     : request.headers.has('authorization')
       ? storyAccountId()
       : undefined;
+  // Return one public response instead of the requested member page. A deliberate reload
+  // must acquire current advice from the ordinary participant fixture.
+  if (viewerId === discussionReaderId && value.id === conversationDiscussion.id && replyAccess === 'interrupted') {
+    replyAccess = undefined;
+    const anonymous = new Request(request);
+    anonymous.headers.delete('authorization');
+    return readingPage(value, anonymous);
+  }
   const signedIn = viewerId !== undefined;
   const cursor = new URL(request.url).searchParams.get('cursor');
   const replies = isQuestion
@@ -500,7 +515,6 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
     isQuestion ? questionAuthors : authors,
   );
   page.query.cursor = cursor;
-  page.viewer = viewerId ? { kind: 'account', id: viewerId } : { kind: 'anonymous' };
   page.replies.next = largeThread
     ? pageCursor('replies', end, total)
     : value.id === conversationDiscussion.id && cursor === null
@@ -522,37 +536,11 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
               ? createdAt
               : null,
         };
-  const operationState: 'available' | 'sign_in_required' = signedIn ? 'available' : 'sign_in_required';
-  page.actions = {
-    state: 'current',
-    retryable: false,
-    reply: { state: concluded && value.id === conversationDiscussion.id ? 'denied' : operationState },
-    references: [value.firstPost, ...page.replies.items].map((item, index) => ({
-      type: index === 0 ? 'content.thread' : 'content.post',
-      id: index === 0 ? value.id : item.id,
-      ...(item.availability === 'available' ? { sourceRevisionId: item.revisionId } : {}),
-      state: 'current',
-      operations: [
-        {
-          operationId: `${index === 0 ? 'thread' : 'post'}.set_reaction`,
-          action: 'reaction:set',
-          state: operationState,
-        },
-        {
-          operationId: `${index === 0 ? 'thread' : 'post'}.clear_reaction`,
-          action: 'reaction:clear',
-          state: operationState,
-        },
-        ...(index === 0
-          ? [
-              { operationId: 'thread.watch', action: 'thread:watch', state: operationState },
-              { operationId: 'thread.unwatch', action: 'thread:watch', state: operationState },
-            ]
-          : []),
-      ],
-    })),
-  };
-  page.currentness.actions = 'current';
+  prepareDiscussionControls(
+    page,
+    viewerId,
+    (concluded || replyAccess === 'denied') && value.id === conversationDiscussion.id,
+  );
   if (isQuestion && viewerId === value.firstPost.authorId) {
     page.actions.references.push({
       type: 'content.post',
@@ -572,17 +560,6 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
       ? { state: 'unavailable', retryable: true }
       : { state: 'current', watching: watching.has(value.id) };
   page.currentness.watch = page.watch.state;
-  page.slowMode = {
-    state: 'current',
-    intervalSeconds: 0,
-    retryAt: null,
-    nextEligibleAt: null,
-    canChange: false,
-    exempt: false,
-    admissionState: 'ready',
-    retryAfterSeconds: 0,
-  };
-  page.currentness.slowMode = 'current';
   if (value.kind === 'review')
     page.reviewContext = {
       source: {

@@ -122,6 +122,29 @@ test('typed Book prefixes retain their exact type and refuse an unsupported cont
   expect(calls).toHaveLength(1);
 });
 
+test('a quick type narrows a scoped prefix without losing exclusions or switching to a global read', async () => {
+  const calls: URL[] = [];
+  globalThis.fetch = (async (input) => {
+    calls.push(new URL(input instanceof Request ? input.url : String(input), 'https://rezics.test'));
+    return Response.json(result);
+  }) as typeof fetch;
+  const read = (type: string) =>
+    loadScopedHeaderSuggestions(
+      'The',
+      'en',
+      new AbortController().signal,
+      scope,
+      searchFormFields({ filter, type, language: ['ja', 'en'] }),
+    );
+  await read('schema:Person');
+  expect(JSON.parse(calls[0]!.searchParams.get('filter')!)).toEqual({
+    and: [...JSON.parse(filter).and, { type: { in: ['schema:Person'] } }],
+  });
+  expect(calls[0]!.searchParams.getAll('language')).toEqual(['ja', 'en']);
+  await expect(read('schema:ComicSeries')).rejects.toMatchObject({ problem: { status: 422 } });
+  expect(calls).toHaveLength(1);
+});
+
 test('the cookie-backed suggestions BFF preserves filter fields and sends a private no-store page', async () => {
   const request = new Request(
     `https://rezics.test/api/search/suggestions?q=The&locale=en&filter=${encodeURIComponent(filter)}&language=ja&language=en`,
