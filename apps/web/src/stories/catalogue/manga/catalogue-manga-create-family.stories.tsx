@@ -1,13 +1,12 @@
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
-import { PageStory, PatternStory } from '../../page';
+import { PageStory } from '../../page';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
-import { relationTargetSearch } from '../../../features/catalogue/relation-editor-search';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
-import { mangaGroupLabels, MangaProfileEditor } from '../../../features/catalogue/manga-profile-view';
+import { mangaGroupLabels } from '../../../features/catalogue/manga-profile-view';
 import {
   selectMangaStory,
   clearMangaStory,
@@ -46,7 +45,7 @@ function MangaCreationStory({
   );
 }
 const meta = {
-  title: 'Catalogue/Manga/Create a Series or Volume',
+  title: 'Catalogue/Manga/Manga Creation',
   id: 'pages-catalogue-manga-creation-family',
   component: MangaCreationStory,
   args: { direction: 'ltr' },
@@ -226,22 +225,77 @@ async function fillSeries(canvasElement: HTMLElement) {
   await expect(canvas.getByText(m.manga_grain_help())).toBeVisible();
   return label;
 }
-// Use the connected editor with the fixture's identity search and create authority.
+export const NewSeries: Story = {
+  name: 'Manga series with a publication language',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await fireEvent.change(await enabled(await canvas.findByRole('textbox', { name: m.catalogue_create_language() })), {
+      target: { value: 'en' },
+    });
+    await fireEvent.change(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), {
+      target: { value: mangaExample().labels.en },
+    });
+    await fireEvent.change(canvas.getByRole('textbox', { name: m.catalogue_create_description() }), {
+      target: { value: 'Nao maps the stars on folded paper.' },
+    });
+    const language = await add(canvasElement, groups().publication, 'schema:inLanguage');
+    await replace(language.getByRole('textbox', { name: m.correction_value() }), 'ja');
+    canvasElement.querySelector<HTMLElement>(':focus')?.blur();
+    canvasElement.scrollIntoView();
+  },
+};
+
+async function startVolume(canvasElement: HTMLElement, longLabels = false) {
+  const canvas = within(canvasElement);
+  if (longLabels) await terms(canvasElement);
+  else {
+    await canvas.findByText(m.guide_type_help());
+    await replace(canvas.getByRole('textbox', { name: m.catalogue_create_language() }), 'en');
+    await replace(
+      canvas.getByRole('textbox', { name: m.catalogue_create_description() }),
+      'Nao follows a star to the south tower.',
+    );
+  }
+  await chooseSelectValue(
+    await enabled(canvas.getByRole('combobox', { name: m.manga_grain() })),
+    'schema:PublicationVolume',
+  );
+  const title = pickText(mangaExample(true).labels, longLabels ? getLocale() : 'en').text;
+  await replace(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[0]!, title);
+  await userEvent.click(await enabled(canvas.getByRole('button', { name: m.identity_intake_search() })));
+  await userEvent.click(await canvas.findByRole('button', { name: m.identity_intake_continue() }));
+  const work = await add(canvasElement, groups().membership, 'wdt:P179');
+  const target = await enabled(work.getByRole('combobox', { name: name('wdt:P179') }));
+  await userEvent.type(target, 'Paper');
+  await within(canvasElement.ownerDocument.body).findByRole('option', { name: /The Paper Observatory|紙の天文台/ });
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  const qualifier = work.getByRole('combobox', { name: m.correction_add_qualifier() });
+  const qualifierLabel = [...canvasElement.querySelectorAll<HTMLLabelElement>('label')].find(
+    (label) => label.htmlFor === qualifier.id,
+  )!;
+  await checkLabel(qualifierLabel, qualifier);
+  await chooseSelectValue(qualifier, 'schema:position');
+  await userEvent.tab();
+  await expect(work.getByRole('button', { name: m.relation_add_qualifier() })).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  await replace(work.getByRole('textbox', { name: m.correction_value() }), '2');
+  await expect(work.getByRole('heading', { name: name('schema:position'), level: 4 })).toBeVisible();
+  return title;
+}
+
+const volumeDraft: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
+  await startVolume(canvasElement, args.longLabels);
+  canvasElement.querySelector<HTMLElement>(':focus')?.blur();
+  canvasElement.scrollIntoView();
+};
+
+export const NumberedVolume: Story = {
+  name: 'Second volume of The Paper Observatory',
+  play: volumeDraft,
+};
+
 export const CompleteSeries: Story = {
   name: 'Check for an existing manga series',
-  render: ({ direction }) => (
-    <PatternStory visitor="Signed In" path="/catalogue/manga">
-      <div dir={direction}>
-        <MangaProfileEditor
-          locale={getLocale()}
-          session="signed-in"
-          transport={fixture.transport}
-          identityIntake={fixture.identityIntake}
-          search={(text, signal) => relationTargetSearch(text, signal, getLocale())}
-        />
-      </div>
-    </PatternStory>
-  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const label = await canvas.findByRole('textbox', { name: m.catalogue_create_label() });
@@ -250,7 +304,7 @@ export const CompleteSeries: Story = {
   },
 };
 export const ChooseVolume: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const series = 'schema:ComicSeries';
@@ -280,41 +334,10 @@ export const ChooseVolume: Story = {
 };
 
 export const CompleteVolume: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    if (args.longLabels) await terms(canvasElement);
-    else {
-      await canvas.findByText(m.guide_type_help());
-      await replace(canvas.getByRole('textbox', { name: m.catalogue_create_language() }), 'en');
-      await replace(
-        canvas.getByRole('textbox', { name: m.catalogue_create_description() }),
-        'Nao traces a missing constellation to the observatory’s south tower.',
-      );
-    }
-    await chooseSelectValue(
-      await enabled(canvas.getByRole('combobox', { name: m.manga_grain() })),
-      'schema:PublicationVolume',
-    );
-    const title = pickText(mangaExample(true).labels, args.longLabels ? getLocale() : 'en').text;
-    await replace(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[0]!, title);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.identity_intake_search() })));
-    await userEvent.click(await canvas.findByRole('button', { name: m.identity_intake_continue() }));
-    const work = await add(canvasElement, groups().membership, 'wdt:P179');
-    const target = await enabled(work.getByRole('combobox', { name: name('wdt:P179') }));
-    await userEvent.type(target, 'Paper');
-    await within(canvasElement.ownerDocument.body).findByRole('option', { name: /The Paper Observatory|紙の天文台/ });
-    await userEvent.keyboard('{ArrowDown}{Enter}');
-    const qualifier = work.getByRole('combobox', { name: m.correction_add_qualifier() });
-    const qualifierLabel = [...canvasElement.querySelectorAll<HTMLLabelElement>('label')].find(
-      (label) => label.htmlFor === qualifier.id,
-    )!;
-    await checkLabel(qualifierLabel, qualifier);
-    await chooseSelectValue(qualifier, 'schema:position');
-    await userEvent.tab();
-    await expect(work.getByRole('button', { name: m.relation_add_qualifier() })).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await replace(work.getByRole('textbox', { name: m.correction_value() }), '2');
-    await expect(work.getByRole('heading', { name: name('schema:position'), level: 4 })).toBeVisible();
+    const title = await startVolume(canvasElement, args.longLabels);
     const pages = await add(canvasElement, groups().publication, 'schema:numberOfPages');
     await replace(pages.getByRole('textbox', { name: m.correction_amount() }), '+192');
     await chooseSelectValue(pages.getByRole('combobox', { name: m.correction_unit() }), '1');
@@ -360,8 +383,8 @@ export const CompleteVolume: Story = {
   },
 };
 export const VolumeLongLabels: Story = {
-  ...CompleteVolume,
   name: 'Volume with long field names and aliases',
+  play: volumeDraft,
   args: { longLabels: true },
 };
 export const SeriesRTL: Story = {
@@ -370,11 +393,24 @@ export const SeriesRTL: Story = {
   args: { direction: 'rtl' },
 };
 export const VolumeRTL: Story = {
-  ...CompleteVolume,
-  args: { ...CompleteVolume.args, direction: 'rtl' },
+  name: 'Numbered volume, RTL',
+  play: volumeDraft,
+  args: { direction: 'rtl' },
+};
+
+export const CompleteVolumeLongLabels: Story = {
+  tags: ['!dev', 'interaction'],
+  play: CompleteVolume.play!,
+  args: { longLabels: true },
+};
+export const CompleteVolumeRTL: Story = {
+  tags: ['!dev', 'interaction'],
+  play: CompleteVolume.play!,
+  args: { direction: 'rtl' },
 };
 
 export const UncertainReplay: Story = {
+  tags: ['!dev', 'interaction'],
   args: { scenario: 'uncertain' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -391,6 +427,7 @@ export const UncertainReplay: Story = {
   },
 };
 export const StaleFieldRemoval: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await fillSeries(canvasElement);
@@ -479,6 +516,7 @@ export const Unavailable: Story = { args: { scenario: 'unavailable' } };
 export const SignedOut: Story = { args: { signedOut: true } };
 
 export const RetiredCreation: Story = {
+  tags: ['!dev', 'interaction'],
   args: { retirement: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

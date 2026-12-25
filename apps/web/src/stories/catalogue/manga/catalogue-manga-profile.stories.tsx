@@ -64,7 +64,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual private routes with declared native request examples. Use locale, theme and viewport globals. Native acceptance and Web captures are pending. Terms writes retain the existing adapter’s unavailable state; classification proposals are not yet offered by the shared relation editor.',
+          'Review an existing manga series or volume, including page counts, series membership and unavailable entries.',
       },
     },
   },
@@ -235,6 +235,7 @@ async function reviewAndCreate(canvas: ReturnType<typeof within>) {
 }
 
 export const CreateSeries: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     await fillSeries(canvasElement);
     const canvas = within(canvasElement);
@@ -248,6 +249,7 @@ export const CreateSeries: Story = {
   },
 };
 export const CreateVolume: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await chooseSelectValue(
@@ -404,7 +406,6 @@ export const Unavailable: Story = { args: { scenario: 'unavailable' } };
 export const Empty: Story = { args: { scenario: 'empty' } };
 export const SignedOut: Story = { args: { signedOut: true } };
 
-// UNRUN: real route composition, extended only through the existing declared response fixture.
 export const CorrectionLongIdentity: Story = {
   args: { correction: true, volume: true, longIdentity: true },
   play: ({ canvasElement }) => inspectCorrectionIdentity(canvasElement, mangaVolumeId, 'schema:PublicationVolume'),
