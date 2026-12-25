@@ -36,7 +36,6 @@ export const Contents: Story = {
 export const MangaChaptersAndVolumes: Story = {
   name: 'Interaction · chapter and volume identity',
   tags: ['!dev', 'interaction'],
-  parameters: { __id: 'pages-book-catalogue-stress--manga-chapters-and-volumes' },
   render: () => <CatalogueStory series={mangaCatalogueStress} />,
   play: async (context) => {
     await atView(context, 'contents');

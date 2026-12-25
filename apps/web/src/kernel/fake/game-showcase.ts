@@ -19,6 +19,7 @@ import type { SubjectPageData } from '../../features/pages/page-model';
 import {
   game,
   gameSparse,
+  gameAddon,
   gameId,
   gameDefinitions,
   gameDigest,
@@ -60,6 +61,7 @@ const showcasePlan = createShowcaseSubjectPlan(gameDefinitions, gameDigest);
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 export type GameShowcaseState =
   | 'rich'
+  | 'small-community'
   | 'sparse'
   | 'release-failure'
   | 'release-withheld'
@@ -174,6 +176,7 @@ function threadCount(kind: GameThreadKind, subjectId: string) {
   const type = gameSubjectMap.get(subjectId)?.type;
   if (!type || !['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'].includes(type) || subjectId === gameSparse.id)
     return 0;
+  if (scenario === 'small-community' && subjectId === game.id && kind === 'review') return 4;
   return subjectId === game.id ? (kind === 'review' ? 128 : discussionTitles.length) : 1;
 }
 
@@ -190,7 +193,9 @@ function threadAt(
       ? (gameReviewTitles[index] ?? `${gameReviewTitles[reviewIndex(index)]} · Player ${index + 1}`)
       : discussionTitles[index]!
     : kind === 'review'
-      ? `Playing ${item.labels.en}`
+      ? subjectId === gameAddon.id
+        ? 'The night shift suits Tariq'
+        : `Playing ${item.labels.en}`
       : `Questions about ${item.labels.en}`;
   const identity = gameThreadBase(subjectId, kind);
   const base = communityThread(kind, false, { id: subjectId, label: item.labels.en! });
@@ -219,13 +224,18 @@ function threadAt(
         kind === 'review'
           ? primary
             ? reviewBodies[reviewIndex(index)]!
-            : `This review concerns ${item.labels.en}, not every release of the work. ${item.descriptions.en} The quiet exploration and careful sound design are the highlights of this synthetic playthrough.`
+            : subjectId === gameAddon.id
+              ? 'I kept the ferry at the last stop a little longer each night to hear Tariq talk to the deckhand. I wish the winter route had one more crossing.'
+              : `I played ${item.labels.en} with headphones. I could tell which pier I was approaching by the sound of the rigging before I saw a light through the fog.`
           : `${title} Please name your exact release and language when comparing versions. Keep story spoilers marked so new players can join the conversation.`,
         'blocks',
       ),
       sha256: 'a'.repeat(64),
       availability: 'available',
-      voteCitation: kind === 'review' ? { questionId: QUESTION, units: reviewUnits(index), revision: 1 } : null,
+      voteCitation:
+        kind === 'review' && subjectId !== gameAddon.id
+          ? { questionId: QUESTION, units: reviewUnits(index), revision: 1 }
+          : null,
     },
     reactions: { like: 12 + index, insightful: 3 + index },
     viewerReaction: member ? 'like' : null,

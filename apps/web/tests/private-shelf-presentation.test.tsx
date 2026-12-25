@@ -128,7 +128,7 @@ test('title preparation and unavailable reads remain source-local and preserve t
   const original = request('?type=schema%3ABook&state=planned&orderBy=title&direction=asc');
   fixture.select('preparing');
   expect(fixture.entries(original)!.code).toBe('dependency_unavailable');
-  const prepare = fixture.routes.find((route) => route.method === 'POST')!;
+  const prepare = fixture.routes.find((route) => route.path === '/v1/libraryShelfTitlePreparation')!;
   await prepare.story!({
     request: new Request('https://kernel.test/v1/libraryShelfTitlePreparation', { method: 'POST' }),
     recordings: {},

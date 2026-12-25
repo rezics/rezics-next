@@ -90,6 +90,7 @@ export function WorkRatingDistribution({
       slot="work-rating-distribution"
       className="flex-[1_1_32rem]"
       label={m.subject_ratings_distribution({}, options)}
+      actionLabel={m.review_rating_find_links({}, options)}
       countLabel={m.subject_ratings_bucket_count({}, options)}
       linkFor={
         question.id === QUESTION && starFilter

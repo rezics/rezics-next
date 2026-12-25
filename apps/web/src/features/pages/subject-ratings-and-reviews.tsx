@@ -15,12 +15,14 @@ export function SubjectRatingsAndReviews({
   invitation,
   ratings,
   linkedReviewPlace,
+  reviewCount,
   children,
 }: {
   subjectId: string;
   locale: string;
   invitation?: ReactNode;
   ratings?: ReactNode;
+  reviewCount?: string | undefined;
   linkedReviewPlace?: string | undefined;
   children?: ReactNode;
 }) {
@@ -57,6 +59,7 @@ export function SubjectRatingsAndReviews({
             realm={realm}
             reviewsHref={page?.reviewsHref}
             underReviewHeading={showHeading}
+            reviewCount={reviewCount}
             linkedReviewPlace={linkedReviewPlace}
           />
         </RatingControlContext>
