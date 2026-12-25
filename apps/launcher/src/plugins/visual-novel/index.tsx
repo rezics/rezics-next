@@ -86,19 +86,23 @@ function VisualNovelSettingsPanel({
   running,
   refresh,
   selectPanel,
+  resolveLaunchIssue,
 }: {
+  resolveLaunchIssue: (kind: 'executable') => Promise<void>;
   selectPanel: (panel: string, focusId: string) => void;
   api: SettingsApi;
   instance: Instance;
   running: boolean;
   refresh: () => void;
 }) {
-  const id = useId();
+  const id = 'vn-game-settings';
   const launch = useContext(LaunchPresetContext);
   const remote = useVisualNovelSettings(api, instance.id);
   return (
     <section className="stack" aria-labelledby={id}>
-      <h2 id={id}>Visual novel settings</h2>
+      <h2 id={id} tabIndex={-1}>
+        Visual novel settings
+      </h2>
       {remote.pending && !remote.data && <Pending>Loading game settings…</Pending>}
       <Failure error={remote.error} retry={remote.reload} />
       {!remote.pending && !remote.error && remote.data?.metadata?.version && (
@@ -114,7 +118,8 @@ function VisualNovelSettingsPanel({
           settings={remote.data}
           openPresets={() => selectPanel('presets', 'vn-launch-presets')}
           running={running}
-          refresh={() => {
+          refresh={(locationChanged) => {
+            if (locationChanged) void resolveLaunchIssue('executable');
             launch?.read.reload();
             remote.reload();
             refresh();
@@ -142,7 +147,7 @@ function VisualNovelForm({
   settings: VisualNovelSettings;
   openPresets: () => void;
   running: boolean;
-  refresh: () => void;
+  refresh: (locationChanged: boolean) => void;
 }) {
   const launch = useContext(LaunchPresetContext);
   const fields = useId();
@@ -191,6 +196,7 @@ function VisualNovelForm({
     event.preventDefault();
     if (locked || !draft) return;
     void action.run(async () => {
+      let locationChanged = false;
       try {
         await api.updateVisualNovelSettings(
           instance,
@@ -201,10 +207,11 @@ function VisualNovelForm({
           },
           draft.revision,
         );
+        locationChanged = patch.executable !== undefined || patch.workingDirectory !== undefined;
         setDraft(undefined);
         setSaved(true);
       } finally {
-        refresh();
+        refresh(locationChanged);
       }
     });
   }

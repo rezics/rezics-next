@@ -220,7 +220,14 @@ test('a changed binary blocks Play without silently launching a different editio
   expect((await launcher.readVisualNovelPresets(id)).presets[0]!.issue).toBeTruthy();
   await expect(launcher.launch(id)).rejects.toThrow();
   expect(await launcher.currentSession()).toBeNull();
-  expect(JSON.stringify(await launcher.readLaunchReport(id))).not.toContain('sensitive-fixture');
+  const report = await launcher.readLaunchReport(id);
+  expect(report).toMatchObject({
+    state: 'failed',
+    exitCode: null,
+    issue: { kind: 'executable', action: 'presets' },
+    visualNovelSetup: { presetId: active.active, outputSuppressed: false },
+  });
+  expect(JSON.stringify(report)).not.toContain('sensitive-fixture');
   expect(await launcher.launchDiagnosticText(id)).not.toContain('sensitive-fixture');
   const repaired = await launcher.editVisualNovelPresets(
     id,

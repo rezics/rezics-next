@@ -25,6 +25,7 @@ const recoveryPanels: Record<
   Exclude<LaunchIssue['action'], 'none'>,
   { panel: string; label: string; focus: string }
 > = {
+  presets: { panel: 'presets', label: 'Review presets', focus: 'vn-launch-presets' },
   account: { panel: 'overview', label: 'Open Minecraft accounts', focus: 'minecraft-account' },
   settings: { panel: 'settings', label: 'Open instance settings', focus: 'minecraft-settings-heading' },
   mods: { panel: 'mods', label: 'Open mods', focus: 'minecraft-mods-target' },
@@ -53,16 +54,14 @@ function AttemptSetup({ setup }: { setup: NonNullable<NovelSetup> }) {
 }
 
 function recoveryPanel(instance: Instance, action: LaunchIssue['action'] | undefined, setup?: NovelSetup) {
-  if (instance.kind === 'visual-novel' && setup && (!action || action === 'none' || action === 'settings')) {
-    return setup.presetId
-      ? { panel: 'presets', label: 'Review presets', focus: 'vn-launch-presets' }
-      : { panel: 'settings', label: 'Review settings', focus: 'game-panel-settings' };
+  if (instance.kind === 'visual-novel') {
+    const destination = action && action !== 'none' ? action : setup && (setup.presetId ? 'presets' : 'settings');
+    if (destination === 'presets') return recoveryPanels.presets;
+    if (destination === 'settings') return { panel: 'settings', label: 'Review settings', focus: 'vn-game-settings' };
   }
-  if (!action || action === 'none') return;
+  if (!action || action === 'none' || action === 'presets') return;
   if (action === 'open-source-repair') return instance.openSource ? recoveryPanels[action] : undefined;
   if (action === 'saves' || instance.kind === 'minecraft') return recoveryPanels[action];
-  if (instance.kind === 'visual-novel' && action === 'settings')
-    return { ...recoveryPanels.settings, focus: 'game-panel-settings' };
 }
 
 const issueLabel: Record<LaunchIssue['kind'], string> = {
@@ -227,6 +226,12 @@ function LaunchDiagnostics({
   const issue = data?.issue;
   const [latest, previous] = data?.terminalSummaries ?? [];
   const setup = instance.kind === 'visual-novel' ? data?.visualNovelSetup : undefined;
+  const notStarted =
+    data?.state === 'failed' &&
+    issue?.kind === 'executable' &&
+    data.exitCode === null &&
+    data.signal === null &&
+    !data.output;
   const recovery = recoveryPanel(instance, issue?.action, data?.state === 'failed' ? setup : undefined);
 
   return (
@@ -294,6 +299,9 @@ function LaunchDiagnostics({
               )}
             </div>
           )}
+          {notStarted && (
+            <p className="text-sm text-muted-foreground">The game did not start. No exit code was recorded.</p>
+          )}
           <Failure error={issue?.summary ?? data.error} />
           {issue && data.error && data.error !== issue.summary && (
             <p className="wrap-anywhere text-sm text-muted-foreground">{data.error}</p>
@@ -326,7 +334,7 @@ function LaunchDiagnostics({
               )}
             </section>
           )}
-          {setup?.outputSuppressed ? (
+          {notStarted ? null : setup?.outputSuppressed ? (
             <p className="text-sm text-muted-foreground">
               Launcher skipped output capture because the game could print its launch arguments.
             </p>

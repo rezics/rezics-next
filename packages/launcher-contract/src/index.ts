@@ -559,7 +559,7 @@ export type LaunchIssue = {
     | 'open-source-game'
     | 'crash'
     | 'unknown';
-  action: 'account' | 'settings' | 'mods' | 'packs' | 'repair' | 'open-source-repair' | 'saves' | 'none';
+  action: 'account' | 'settings' | 'presets' | 'mods' | 'packs' | 'repair' | 'open-source-repair' | 'saves' | 'none';
   summary: string;
 };
 
