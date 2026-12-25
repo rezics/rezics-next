@@ -4579,6 +4579,8 @@
   "facts_uncertain": "送信結果は不明です。再試行すると、同じ変更がもう一度送信されます。",
   "facts_unchanged": "変更なし。提案は送信されません。",
   "favorites_choose_destination": "リンクの保存先を選んでください。",
+  "favorites_copy_links": "リンクをコピー（{count} 件）",
+  "favorites_select": "選択",
   "favorites_subject_reference": "保存しても本棚やコレクションの項目は変わりません。",
   "favorites_action_failed": "変更を確認できませんでした。もう一度お試しください。",
   "favorites_add_note": "メモを追加",

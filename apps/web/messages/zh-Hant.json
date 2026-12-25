@@ -4579,6 +4579,8 @@
   "facts_uncertain": "是否送達並不確定。重試會再次送出相同的變更。",
   "facts_unchanged": "未變更；不會傳送提案。",
   "favorites_choose_destination": "請選擇連結的收藏位置。",
+  "favorites_copy_links": "複製連結（{count}）",
+  "favorites_select": "選取",
   "favorites_subject_reference": "收藏連結不會更改書架狀態或收藏集裡的項目。",
   "favorites_action_failed": "無法確認變更，請再試一次。",
   "favorites_add_note": "新增備註",

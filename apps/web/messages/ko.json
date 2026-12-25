@@ -4579,6 +4579,8 @@
   "facts_uncertain": "전달 여부가 불확실합니다. 다시 시도하면 같은 변경을 다시 보냅니다.",
   "facts_unchanged": "변경 없음. 제안을 보내지 않습니다.",
   "favorites_choose_destination": "링크를 저장할 위치를 선택하세요.",
+  "favorites_copy_links": "링크 복사({count}개)",
+  "favorites_select": "선택",
   "favorites_subject_reference": "저장해도 서재 상태나 컬렉션 항목은 바뀌지 않습니다.",
   "favorites_action_failed": "변경을 확인할 수 없습니다. 다시 시도해 주세요.",
   "favorites_add_note": "메모 추가",

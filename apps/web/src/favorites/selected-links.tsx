@@ -50,17 +50,24 @@ export function SelectedFavoriteLinks({
       <Button
         type="button"
         variant="outline"
-        className="ui-control"
+        className="ui-control max-sm:px-2"
+        title={label}
         disabled={result === 'pending'}
         onClick={() => void copy()}
       >
-        {label}
+        {count === total ? m.favorites_copy_links({ count }) : label}
       </Button>
       {result === 'copied' && <p role="status">{m.favorites_links_copied({ count })}</p>}
       {result === 'manual' && (
         <div className="w-full space-y-1">
           <p role="alert">{m.favorites_links_manual()}</p>
-          <Textarea readOnly aria-label={label} value={links()} onFocus={(event) => event.currentTarget.select()} />
+          <Textarea
+            className="max-h-32 overflow-auto"
+            readOnly
+            aria-label={label}
+            value={links()}
+            onFocus={(event) => event.currentTarget.select()}
+          />
         </div>
       )}
     </>

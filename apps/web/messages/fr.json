@@ -4579,6 +4579,8 @@
   "facts_uncertain": "La transmission est incertaine. Réessayer envoie de nouveau le même changement.",
   "facts_unchanged": "Inchangé ; aucune proposition ne sera envoyée.",
   "favorites_choose_destination": "Choisissez où enregistrer ce lien.",
+  "favorites_copy_links": "Copier les liens ({count})",
+  "favorites_select": "Sélectionner",
   "favorites_subject_reference": "Votre étagère et les éléments de la collection restent inchangés.",
   "favorites_action_failed": "La modification n’a pas pu être confirmée. Réessayez.",
   "favorites_add_note": "Ajouter une note",
