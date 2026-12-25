@@ -8758,6 +8758,29 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         pinned?: boolean;
                                         stream: "following" | "home";
                                     }[];
+                                    interests?: {
+                                        property: "schema:genre" | "schema:keywords";
+                                        scheme: string;
+                                        concept: string;
+                                        label: string;
+                                    }[];
+                                    topicFeeds?: {
+                                        id: string;
+                                        title: string;
+                                        pinned: boolean;
+                                        terms: {
+                                            property: "schema:genre" | "schema:keywords";
+                                            scheme: string;
+                                            concept: string;
+                                            label: string;
+                                        }[];
+                                        zone?: {
+                                            id: string;
+                                            route: string;
+                                            node: string;
+                                            group?: string;
+                                        };
+                                    }[];
                                     feedTabs?: string[];
                                     feedTuning?: {
                                         id: string;
@@ -8991,6 +9014,29 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     pinned?: boolean;
                                     stream: "following" | "home";
                                 }[];
+                                interests?: {
+                                    property: "schema:genre" | "schema:keywords";
+                                    scheme: string;
+                                    concept: string;
+                                    label: string;
+                                }[];
+                                topicFeeds?: {
+                                    id: string;
+                                    title: string;
+                                    pinned: boolean;
+                                    terms: {
+                                        property: "schema:genre" | "schema:keywords";
+                                        scheme: string;
+                                        concept: string;
+                                        label: string;
+                                    }[];
+                                    zone?: {
+                                        id: string;
+                                        route: string;
+                                        node: string;
+                                        group?: string;
+                                    };
+                                }[];
                                 feedTabs?: string[];
                                 feedTuning?: {
                                     id: string;
@@ -9070,6 +9116,29 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         title: string;
                                         pinned?: boolean;
                                         stream: "following" | "home";
+                                    }[];
+                                    interests?: {
+                                        property: "schema:genre" | "schema:keywords";
+                                        scheme: string;
+                                        concept: string;
+                                        label: string;
+                                    }[];
+                                    topicFeeds?: {
+                                        id: string;
+                                        title: string;
+                                        pinned: boolean;
+                                        terms: {
+                                            property: "schema:genre" | "schema:keywords";
+                                            scheme: string;
+                                            concept: string;
+                                            label: string;
+                                        }[];
+                                        zone?: {
+                                            id: string;
+                                            route: string;
+                                            node: string;
+                                            group?: string;
+                                        };
                                     }[];
                                     feedTabs?: string[];
                                     feedTuning?: {

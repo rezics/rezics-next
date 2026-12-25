@@ -3590,12 +3590,20 @@ records. Each record has its own revision and uses dedicated application permiss
     event must have a selected source. [`feedEventsBySource`](sidebar-settings.ts) defines these pairs.
     A Collection filter requires both a `collectionId` UUID and a nonempty `collectionSources` subset
     of the selected Subject sources. Realms and Collections keep their usual scope.
-  - Named Home or Following variants in `feedMixes` share the 32-definition limit with `feeds`.
-    Each has a distinct UUID, a title and an optional sidebar pin. `feedTabs` lists visible IDs in order with the default first.
-    `feedTuning` stores one rule per chosen ID with `more`, `less`, `keep`, `variety` and a learning mode.
+  - Optional `interests` holds up to 16 distinct Book terms. A term identifies a property
+    (`schema:keywords` or `schema:genre`), a `scheme` UUID and a `concept` UUID. The private `label`
+    is trimmed, nonempty plain text up to 120 characters. Relabelling a term preserves its identity.
+  - Each entry in `topicFeeds` has a UUID, a title, a `pinned` flag and one or two distinct `terms`.
+    Queries cover all Books unless `zone` selects a list by Zone UUID (`id`), configured `route`
+    (empty for the root), list `node` and optional tab `group`. A source can have only one feed for
+    the same set of terms, in either order. A saved location grants no access to the list or its Books.
+  - Named Home or Following variants in `feedMixes` have a UUID, a title and an optional sidebar pin.
+    Across `feeds`, `feedMixes` and `topicFeeds`, up to 32 definitions can be saved and all IDs must be distinct.
+    `feedTabs` lists visible IDs in order with the default first, including any topic feeds.
+  - `feedTuning` stores one rule per chosen ID with `more`, `less`, `keep`, `variety` and a learning mode.
     An optional `pause` records phrases to demote until an absolute time in Unix milliseconds.
     Each list holds up to eight phrases of at most 48 characters. The two native streams, eight presets,
-    saved definitions and mixes are the only valid references. The browser owns
+    saved `feeds` and mixes are the only valid tuning targets. The browser owns
     [tuning and session history](../../../../docs/feeds.md#how-ranking-works-today).
   - The [shared validator](sidebar-settings.ts) caps the layout at 48 KiB of compact UTF-8 JSON.
     The database allows 64 KiB for PostgreSQL's JSONB text representation including separator spaces.
