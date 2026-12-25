@@ -314,11 +314,11 @@ test('directory links preserve exact selection, cursor, native form and independ
         `${directoryHref('en')}/new`,
         directoryHref('en', { query: input.query }),
         directoryHref('en', { query: input.query, deleted: true }),
-        detailHref('en', fixtureId),
-        directoryHref('en', { ...input, cursor: 'next+/==' }),
         directoryHref('en', { ...input, cursor: undefined }),
+        directoryHref('en', { ...input, cursor: 'next+/==' }),
+        detailHref('en', fixtureId),
       ]);
-      const list = article.querySelector('ul')!;
+      const list = article.querySelector('ul[aria-label]')!;
       expect(list.children).toHaveLength(1);
       expect(list.firstElementChild!.tagName).toBe('LI');
       expect(list.querySelector('li li')).toBeNull();
@@ -326,10 +326,10 @@ test('directory links preserve exact selection, cursor, native form and independ
       expect(heading.lang).toBe('ja');
       expect(list.querySelector('time')?.getAttribute('datetime')).toBe(rows.value.contexts[0]!.purgeAfter);
       expect(list.querySelector('a')!.getAttribute('aria-labelledby')).toBe(heading.id);
-      const restart = links.at(-1)!;
-      links.at(-2)!.focus();
+      const next = article.querySelector('a[rel=next]');
+      article.querySelector<HTMLAnchorElement>('nav[data-slot="pagination"] a:not([rel])')!.focus();
       await act(async () => userEvent.tab());
-      expect(window.document.activeElement).toBe(restart);
+      expect(window.document.activeElement).toBe(next);
       expect(article.querySelector('nav [aria-current="page"]')!.textContent).toBe(m.ctxw_deleted({}, o));
     }
     await panel.render(
@@ -337,7 +337,7 @@ test('directory links preserve exact selection, cursor, native form and independ
     );
     expect(visibleText(panel.host)).toContain(m.ctxw_stale({}, o));
     expect(visibleText(panel.host)).not.toContain(m.ctxw_no_matches({}, o));
-    for (const kind of ['signed-out', 'denied', 'missing', 'unavailable', 'stale'] as const) {
+    for (const kind of ['signed-out', 'denied', 'missing', 'unavailable'] as const) {
       await panel.render(
         <ContextDirectoryView locale="en" input={input} data={{ ...data, page: { kind } }} reload={reload} />,
       );
@@ -695,7 +695,7 @@ test('directory admits three exact windows, retains predecessors on failed Previ
     admit('next', 'terminal');
     await show('terminal', null);
     expect(visibleText(panel.host)).toContain(m.ctxw_empty_final_page({}, o));
-    expect(navigation.previous).toEqual({ cursor: 'second+/=' });
+    expect(navigation.trail).toEqual({ page: 3, prior: [undefined, 'second+/='] });
     navigation.stage('previous', 'second+/=');
     navigation.request('second+/=');
     // A reload still bound to the accepted terminal address cannot steal a staged backward movement.
@@ -711,24 +711,28 @@ test('directory admits three exact windows, retains predecessors on failed Previ
       />,
     );
     expect(visibleText(panel.host)).toContain(m.ctxw_stale({}, o));
-    expect(navigation.previous).toEqual({ cursor: 'second+/=' });
+    expect(navigation.trail).toEqual({ page: 3, prior: [undefined, 'second+/='] });
     navigation.accept('second+/=', navigation.request('second+/=')); // Ordinary reload cannot commit the failed movement.
-    expect(navigation.previous).toEqual({ cursor: 'second+/=' });
+    expect(navigation.trail).toEqual({ page: 3, prior: [undefined, 'second+/='] });
     navigation.retry('second+/=');
     navigation.accept('second+/=', navigation.request('second+/='));
-    expect(navigation.previous).toEqual({ cursor: undefined });
+    expect(navigation.trail).toEqual({ page: 2, prior: [undefined] });
     admit('previous', undefined);
     await show(undefined, 'second+/=');
-    expect(navigation.previous).toBeUndefined();
+    expect(navigation.trail.prior).toHaveLength(0);
     expect(panel.host.querySelector(`a[href="${detailHref('en', fixtureId)}"]`)).not.toBeNull();
     for (let index = 0; index < 12; index++) admit('next', String(index));
-    for (let index = 10; index >= 3; index--) {
-      expect(navigation.previous).toEqual({ cursor: String(index) });
+    expect(navigation.trail.page).toBe(13);
+    // Jump over a retained predecessor, then continue from the newly admitted address.
+    admit('previous', '9');
+    expect(navigation.trail.page).toBe(11);
+    for (let index = 8; index >= 3; index--) {
+      expect(navigation.trail.prior.at(-1)).toBe(String(index));
       admit('previous', String(index));
     }
-    expect(navigation.previous).toBeUndefined();
+    expect(navigation.trail.prior).toHaveLength(0);
     admit('first', undefined);
-    expect(navigation.previous).toBeUndefined();
+    expect(navigation.trail.prior).toHaveLength(0);
     navigation.dispose();
   } finally {
     await panel.dispose();

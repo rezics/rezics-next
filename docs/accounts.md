@@ -197,6 +197,9 @@ failure returns unknown, preserving readable inventory and localized recovery.
 Each directory, roster and responsibility list has its own position. Show the current number by its heading,
 the first page, nearby visited destinations and the next page when offered. Repeat the controls below long
 lists. Direct links with an unknown position use relative actions. Omit terminal or repeated continuations.
+Share [visited positions](../apps/web/src/search/visited-pages.ts) and their
+[controls](../apps/web/src/search/visited-page-navigation.tsx) with Editorial Contexts. Management still
+owns each list’s addresses, reader checks, pending movement, permissions and focus.
 Use the shared header to find a visible name, handle or admitted organization ID on the loaded page.
 A single match moves to its row. Preserve separate matches for different roles. Keep an inline finder for
 large directories without a mounted header. Text stays local and clears with the admitted page.

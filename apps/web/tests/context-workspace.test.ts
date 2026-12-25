@@ -402,7 +402,8 @@ test('Context summaries expose supplied multilingual headings and exact navigati
     expect(link.getAttribute('href')).toBe(detailHref('en', fixtureId));
     expect(link.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(item.textContent).toContain(m.ctxw_community({}, o));
-    expect(item.textContent).toContain(m.ctxw_deleted({}, o));
+    expect(item.textContent).toContain(m.ctxw_purge_after({}, o));
+    expect(item.querySelector('time')?.getAttribute('datetime')).toBe(entry.value.contexts[0].purgeAfter);
     const destinations = [...document.querySelectorAll('a')].map((anchor) => anchor.getAttribute('href'));
     expect(destinations).toContain(directoryHref('en', { ...input, cursor: 'next+/==' }));
     expect(destinations).toContain(directoryHref('en', { ...input, cursor: undefined }));
@@ -411,20 +412,20 @@ test('Context summaries expose supplied multilingual headings and exact navigati
 
     for (const kind of ['denied', 'unavailable', 'stale'] as const) {
       render({ ...supplied, page: { kind } });
-      expect(document.querySelector('ul')).toBeNull();
+      expect(document.querySelector('ul[aria-label]')).toBeNull();
       expect(document.querySelector('[role="alert"]')).not.toBeNull();
       expect(document.body.textContent).not.toContain(title);
     }
     render(null);
     expect(document.querySelector('[role="status"]')?.textContent).toBe(m.ctxw_loading({}, o));
-    expect(document.querySelector('ul')).toBeNull();
+    expect(document.querySelector('ul[aria-label]')).toBeNull();
     const empty = { ...supplied, page: { kind: 'ready' as const, value: { contexts: [], next: null } } };
     render(empty, directoryInput({}));
     expect(document.body.textContent).toContain(m.ctxw_empty({}, o));
-    expect(document.querySelector('ul')).toBeNull();
+    expect(document.querySelector('ul[aria-label]')).toBeNull();
     render(empty, directoryInput({ query: '旅' }));
     expect(document.body.textContent).toContain(m.ctxw_no_matches({}, o));
-    expect(document.querySelector('ul')).toBeNull();
+    expect(document.querySelector('ul[aria-label]')).toBeNull();
     for (const cursor of [undefined, 'previous+/==']) {
       for (const next of [null, 'next+/==']) {
         for (const query of [undefined, '旅 & Readers']) {
@@ -440,19 +441,16 @@ test('Context summaries expose supplied multilingual headings and exact navigati
                   : m.ctxw_empty({}, o);
             expect(document.querySelector('[data-slot="empty-title"]')?.textContent).toBe(title);
             const links = [...document.querySelectorAll('a')];
-            for (const [label, destination] of [
-              [m.ctxw_next({}, o), next ? directoryHref('en', { ...selection, cursor: next }) : null],
-              [
-                m.library_collections_first_page({}, o),
-                cursor ? directoryHref('en', { ...selection, cursor: undefined }) : null,
-              ],
-            ]) {
-              expect(links.find((link) => link.textContent === label)?.getAttribute('href') ?? null).toBe(destination);
-            }
+            expect(document.querySelector('nav a[rel="next"]')?.getAttribute('href') ?? null).toBe(
+              next ? directoryHref('en', { ...selection, cursor: next }) : null,
+            );
+            expect(document.querySelector('[data-slot="pagination"] a:not([rel])')?.getAttribute('href') ?? null).toBe(
+              cursor ? directoryHref('en', { ...selection, cursor: undefined }) : null,
+            );
             expect(links.some((link) => link.getAttribute('href') === `${directoryHref('en')}/new`)).toBe(
               admits(empty.creation, 'create'),
             );
-            expect(document.querySelector('ul')).toBeNull();
+            expect(document.querySelector('ul[aria-label]')).toBeNull();
           }
         }
       }

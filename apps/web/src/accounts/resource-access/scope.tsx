@@ -36,7 +36,7 @@ export function AccessScope({
               ? m.exposure_title()
               : m.managed_back();
   return (
-    <header className="min-w-0 space-y-3">
+    <header className="min-w-0 space-y-2">
       {!embedded && (
         <>
           <a
@@ -58,7 +58,7 @@ export function AccessScope({
       {page && (
         <section aria-label={m.access_resource()} className="min-w-0 space-y-1 wrap-anywhere">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3">
               <h2 className="text-lg font-semibold">{resourceName(page)}</h2>
               {page.resource.id !== PAGE_GLOBAL_CONTEXT && (
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">

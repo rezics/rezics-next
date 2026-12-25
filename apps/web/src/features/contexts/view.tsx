@@ -30,6 +30,8 @@ import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
 import { subjectViewHref } from '../../subject/subject-href';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { PageMove } from '../../search/visited-pages';
 import type { DirectoryWindowNavigation } from './directory-window-navigation';
 import {
   directoryReturn,
@@ -305,27 +307,28 @@ export function ContextDirectoryView({
   const directory = directoryHref(locale, input);
   useLayoutEffect(() => {
     if (!live() || !data || !heading.current) return;
-    if (data.page.kind === 'ready') navigation?.handoff(heading.current);
-    else navigation?.failed();
+    if (data.page.kind !== 'ready') {
+      navigation?.failed();
+      return;
+    }
+    navigation?.handoff(heading.current);
     if (router && directoryScope) restoreDirectoryRow(router, directoryScope, directory, heading.current);
   }, [data, live, navigation, router, directoryScope, directory]);
-  const move =
-    (direction: 'next' | 'previous' | 'first', cursor: string | undefined) =>
-    (event: React.MouseEvent<HTMLAnchorElement>) => {
-      if (!live()) {
-        event.preventDefault();
-        return;
-      }
-      if (!router || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const move = (event: React.MouseEvent<HTMLAnchorElement>, cursor: string | undefined, direction: PageMove) => {
+    if (!live()) {
       event.preventDefault();
-      navigation?.stage(direction, cursor, event.detail === 0 ? event.currentTarget : undefined);
-      void router.navigate({ href: directoryHref(locale, { ...input, cursor }) });
-    };
+      return;
+    }
+    if (!router || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigation?.stage(direction, cursor, event.detail === 0 ? event.currentTarget : undefined);
+    void router.navigate({ href: directoryHref(locale, { ...input, cursor }) });
+  };
   const searchId = useId();
   const page = data?.page;
   const inHeader = useRegisterHeaderSearchPreset(
     useMemo(() => {
-      if (!router || (page?.kind !== 'ready' && page?.kind !== 'stale')) return null;
+      if (!router || (page?.kind !== 'ready' && page?.kind !== 'stale' && page?.kind !== 'unavailable')) return null;
       return {
         isCurrent: live,
         list: {
@@ -340,6 +343,21 @@ export function ContextDirectoryView({
       };
     }, [router, page?.kind, live, locale, input.query, input.deleted]),
   );
+  const trail = navigation?.target ? undefined : navigation?.trail;
+  const href = (cursor: string | undefined) => directoryHref(locale, { ...input, cursor });
+  const pages = (footer = false) =>
+    page?.kind === 'ready' && (
+      <VisitedPageNavigation
+        locale={locale}
+        section={m.ctxw_title({}, o)}
+        current={input.cursor}
+        offered={page.value.next}
+        trail={trail}
+        footer={footer}
+        href={href}
+        onMove={move}
+      />
+    );
   const canCreate = data && admits(data.creation, 'create');
   const emptyTitle =
     page?.kind === 'ready' && page.value.next
@@ -390,21 +408,26 @@ export function ContextDirectoryView({
       </header>
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
         <nav aria-label={m.ctxw_views({}, o)} className="inline-flex max-w-full flex-wrap gap-2">
-          <a
+          <ShellPathLink
+            path="/my/contexts"
             className={cn(buttonVariants({ variant: input.deleted ? 'ghost' : 'secondary' }), actionClassName)}
+            search={input.query ? { query: input.query } : {}}
             aria-current={!input.deleted ? 'page' : undefined}
             href={directoryHref(locale, { query: input.query })}
           >
             {m.ctxw_active({}, o)}
-          </a>
-          <a
+          </ShellPathLink>
+          <ShellPathLink
+            path="/my/contexts"
             className={cn(buttonVariants({ variant: input.deleted ? 'secondary' : 'ghost' }), actionClassName)}
+            search={{ ...(input.query ? { query: input.query } : {}), deleted: 'true' }}
             aria-current={input.deleted ? 'page' : undefined}
             href={directoryHref(locale, { query: input.query, deleted: true })}
           >
             {m.ctxw_deleted({}, o)}
-          </a>
+          </ShellPathLink>
         </nav>
+        {pages()}
         {!inHeader && (
           <form
             action={directoryHref(locale)}
@@ -442,20 +465,31 @@ export function ContextDirectoryView({
       ) : page.kind !== 'ready' ? (
         <>
           <ContextFeedback failure={page} locale={locale} />
-          {page.kind !== 'stale' && (
-            <Button
-              className={actionClassName}
-              variant="outline"
-              onClick={(event) => {
-                if (live()) {
-                  navigation?.retry(input.cursor, event.detail === 0 ? event.currentTarget : undefined);
-                  void reload();
-                }
-              }}
-            >
-              {m.prq_retry_page({}, o)}
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {page.kind !== 'stale' && (
+              <Button
+                className={actionClassName}
+                variant="secondary"
+                onClick={(event) => {
+                  if (live()) {
+                    navigation?.retry(input.cursor, event.detail === 0 ? event.currentTarget : undefined);
+                    void reload();
+                  }
+                }}
+              >
+                {m.prq_retry_page({}, o)}
+              </Button>
+            )}
+            {input.cursor && (
+              <a
+                className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
+                href={href(undefined)}
+                onClick={(event) => move(event, undefined, 'first')}
+              >
+                {m.library_collections_first_page({}, o)}
+              </a>
+            )}
+          </div>
         </>
       ) : page.value.contexts.length === 0 ? (
         <Empty>
@@ -463,18 +497,21 @@ export function ContextDirectoryView({
             <EmptyTitle>{emptyTitle}</EmptyTitle>
           </EmptyHeader>
           {input.query ? (
-            <a
+            <ShellPathLink
+              path="/my/contexts"
+              search={input.deleted ? { deleted: 'true' } : {}}
               href={directoryHref(locale, { deleted: input.deleted })}
               className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
             >
               {m.library_labels_address_clear({}, o)}
-            </a>
+            </ShellPathLink>
           ) : null}
         </Empty>
       ) : (
         <ul aria-label={m.ctxw_title({}, o)} className="divide-y divide-border border-y border-border">
           {page.value.contexts.map((entry) => {
             const title = pickText(entry.labels, locale);
+            const kind = entry.kind === 'global' ? m.ctxw_global({}, o) : m.ctxw_community({}, o);
             const KindIcon = entry.kind === 'global' ? Globe2 : Users;
             return (
               <ContentItem
@@ -486,61 +523,35 @@ export function ContextDirectoryView({
                 onClick={(event: React.MouseEvent<HTMLLIElement>) => {
                   if (!live()) event.preventDefault();
                   else if (router && directoryScope)
-                    openDirectoryContext(event, router, directoryScope, directory, locale, entry.id);
+                    openDirectoryContext(event, router, directoryScope, directory, locale, entry.id, trail);
                 }}
-                className="px-1 [&_[data-content-item-slot=trailing]]:pointer-events-none"
-                visual={<KindIcon aria-hidden="true" className="mt-1 size-5 text-muted-foreground" />}
-                railPlacement="beside"
-                trailing={
-                  <ChevronRight aria-hidden="true" className="mt-1 size-4 text-muted-foreground rtl:rotate-180" />
+                className="min-h-12 items-center px-1 py-3 sm:py-3 [&_[data-content-item-slot=trailing]]:pointer-events-none"
+                visual={
+                  <span title={kind}>
+                    <KindIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+                    {entry.kind !== 'global' && <span className="sr-only">{kind}</span>}
+                  </span>
                 }
+                railPlacement="beside"
+                trailing={entry.kind === 'global' && <span className="text-sm text-muted-foreground">{kind}</span>}
                 metadata={
-                  <>
-                    <span>{entry.kind === 'global' ? m.ctxw_global({}, o) : m.ctxw_community({}, o)}</span>
-                    {entry.state === 'deleted' && !entry.purgeAfter ? <span>{m.ctxw_deleted({}, o)}</span> : null}
-                    {entry.state === 'deleted' && entry.purgeAfter ? (
-                      <span>
-                        {m.ctxw_purge_after({}, o)} <ServerDate value={entry.purgeAfter} locale={locale} />
-                      </span>
-                    ) : null}
-                  </>
+                  entry.state === 'deleted' && (
+                    <>
+                      {!entry.purgeAfter ? <span>{m.ctxw_deleted({}, o)}</span> : null}
+                      {entry.purgeAfter ? (
+                        <span>
+                          {m.ctxw_purge_after({}, o)} <ServerDate value={entry.purgeAfter} locale={locale} />
+                        </span>
+                      ) : null}
+                    </>
+                  )
                 }
               />
             );
           })}
         </ul>
       )}
-      {navigation?.previous || (page?.kind === 'ready' && page.value.next) || input.cursor ? (
-        <nav aria-label={m.ctxw_title({}, o)} className="flex flex-wrap gap-2">
-          {navigation?.previous ? (
-            <a
-              className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
-              href={directoryHref(locale, { ...input, cursor: navigation.previous.cursor })}
-              onClick={move('previous', navigation.previous.cursor)}
-            >
-              {m.library_collections_previous({}, o)}
-            </a>
-          ) : null}
-          {page?.kind === 'ready' && page.value.next ? (
-            <a
-              className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
-              href={directoryHref(locale, { ...input, cursor: page.value.next })}
-              onClick={move('next', page.value.next)}
-            >
-              {m.ctxw_next({}, o)}
-            </a>
-          ) : null}
-          {input.cursor ? (
-            <a
-              className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
-              href={directoryHref(locale, { ...input, cursor: undefined })}
-              onClick={move('first', undefined)}
-            >
-              {m.library_collections_first_page({}, o)}
-            </a>
-          ) : null}
-        </nav>
-      ) : null}
+      {page?.kind === 'ready' && page.value.contexts.length > 5 && pages(true)}
     </article>
   );
 }

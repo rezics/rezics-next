@@ -52,13 +52,28 @@ export function SubjectPassage({
     const measure = () => {
       if (!element.clientWidth) return;
       const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
-      if (lineHeight > 0) setClipped(element.scrollHeight > lines * lineHeight + 1);
+      if (!(lineHeight > 0)) return;
+      // Only offer to expand if some words would be missing from the compact preview.
+      // Keep the original paragraph breaks when the whole passage fits.
+      if (fits) element.style.whiteSpace = 'normal';
+      const overflow = element.scrollHeight > lines * lineHeight + 1;
+      if (fits) element.style.removeProperty('white-space');
+      setClipped(overflow);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
+    // Changing the disclosure replaces the observed paragraph. Defer that work until
+    // the browser has finished delivering the current resize notifications.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [book, lines, excerpt.text, excerpt.complete, fits]);
   if (excerpt.complete && (!book || !excerpt.text)) return children;
   const previewText = excerpt.text ? (
@@ -68,7 +83,7 @@ export function SubjectPassage({
       className={cn(
         'leading-7 wrap-anywhere',
         // A blank paragraph separator must not become the entire last line of a clamped preview.
-        (!book || excerpt.complete) && 'whitespace-pre-wrap',
+        (!book || fits) && 'whitespace-pre-wrap',
         !book && 'text-pretty',
         book && !fits && (biography ? 'line-clamp-3' : 'line-clamp-5'),
         book && !fits && '[mask-image:linear-gradient(to_bottom,black_calc(100%-1.6rem),transparent)]',

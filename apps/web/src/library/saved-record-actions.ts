@@ -120,8 +120,7 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
         entries.push({ target, id: row.id, audience: row.audience, ...(transactionId ? { transactionId } : {}) });
       }
     }
-    if (data.kind === 'favorites')
-      await presentSavedTargets(entries, request.signal, publicView ? undefined : (authorization ?? undefined));
+    await presentSavedTargets(entries, request.signal, publicView ? undefined : (authorization ?? undefined));
     return { entries, next: result.data.next };
   });
 

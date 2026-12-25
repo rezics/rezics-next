@@ -305,7 +305,9 @@ The one ordinary signed-in preferences read still gates spoilers. Neither cost d
 Personal `/{locale}/my/contexts/new` and catalogue `/{locale}/contexts/new` create a named Context through the
 existing native `POST /v1/contexts` body `{labels, settings?}`. No-setting creation remains the explicit default.
 A released policy is chosen from the current active definition only: one owned immutable release snapshot, at most
-256 setting IDs and 64 defaults each, with local filter/paging. The create body sends a settings ID, never a
+256 setting IDs and 64 defaults each. Both pickers filter the full snapshot in release order and offer direct
+numbered jumps among pages of eight choices. Filtering starts at page one. Keep the selected ID visible even
+outside the current page or filter. The create body sends a settings ID, never a
 release digest. Review shows the exact names, chosen ID, previewed release and each inherit/suppress default with
 its property label or stable ID. A Context interpretation does not replace the global selection, publish a source
 fact, confer moderator grants or turn a suppressed inherited value into a deleted statement.

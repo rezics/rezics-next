@@ -1,9 +1,8 @@
-import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useFavoritesReader } from '../favorites/current';
 import { SavedItem, savedIdentity, SavedItemVisual } from '../favorites/saved-item';
-import { useRecordVisit } from './record-visit';
+import { RecordNavigation, useRecordPages } from './record-pages';
 import { favoriteHref } from '../favorites/destination';
 import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
@@ -13,7 +12,7 @@ import { useSession } from '../session/query';
 import { followReferences } from './follow-references';
 import { readFollowVisibility } from './follow-visibility-server';
 import { LibrarySignInLink } from './page-status';
-import { recordHref, recordKindLabel } from './record-links';
+import { ChangedRecordLink, recordHref, recordKindLabel } from './record-links';
 import { RecordVisibility, useRecordReturn } from './record-visibility';
 import { audienceLabel, type RecordAudience } from './record-audience';
 import { changeSavedAudience, readSavedRecords, type SavedTarget, type SavedDestination } from './saved-record-actions';
@@ -54,19 +53,20 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const reader = useFavoritesReader();
   const session = useSession();
   const publicView = accountId !== undefined;
+  const order = kind === 'favorites' ? m.favorites_order_newest() : m.library_sort_newest();
   const canEdit = useOperationAdmission(
     kind === 'following' ? 'follow.audience' : 'content_favorite.update',
     undefined,
     true,
   );
   const canVerify = useOperationAdmission('follow.get', undefined, true);
-  const { pages, setPages, remember, returnTo } = useRecordVisit();
   const flight = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [outcome, setOutcome] = useState<
-    { audience: RecordAudience; label?: string | undefined; observed: number } | 'failed' | null
-  >(null);
-  const cursor = pages.at(-1);
+  const [outcome, setOutcome] = useState<{ id: string; audience: RecordAudience; observed: number } | 'failed' | null>(
+    null,
+  );
+  const position = useRecordPages(() => setOutcome(null));
+  const { cursor } = position;
   const query = useQuery({
     queryKey: ['saved-records', getLocale(), reader?.id, kind, accountId, audience, cursor],
     enabled: !!reader || (publicView && session.state === 'signed-out'),
@@ -85,7 +85,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const busy = saving || query.isFetching;
 
   const focus = useRecordReturn(busy);
-  async function change(id: string, next: RecordAudience, transactionId?: string, label?: string) {
+  async function change(id: string, next: RecordAudience, transactionId?: string) {
     if (publicView || flight.current || !reader?.csrfToken || !reader.current() || busy || canEdit !== 'available')
       return;
     focus.remember(id);
@@ -119,10 +119,8 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
       const confirmed = actual
         ? actual.transactionId === transactionId && actual.audience === next
         : kind === 'favorites' && saved && audience !== 'all';
-      // A recheck can withdraw the saved source even when changing the audience succeeded.
-      // Never keep a former byline or title through a later disclosure.
-      const receipt = kind === 'favorites' && listed && !listed.target ? m.favorites_content_unavailable() : label;
-      setOutcome(confirmed ? { audience: next, label: receipt, observed: latest.dataUpdatedAt } : 'failed');
+      if (audience !== 'all' && !listed) position.discardLaterPages();
+      setOutcome(confirmed ? { id, audience: next, observed: latest.dataUpdatedAt } : 'failed');
     } finally {
       flight.current = false;
       setSaving(false);
@@ -133,16 +131,8 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     return <LibrarySignInLink pathname={recordHref(getLocale(), { kind, audience })} />;
   if (session.state === 'unavailable' || query.isError)
     return (
-      <div ref={focus.restore} tabIndex={-1} role="alert" className="flex flex-wrap items-center gap-2">
-        {m.error_message()}
-        <Button
-          variant="outline"
-          className="ui-control"
-          disabled={busy}
-          onClick={() => (cursor ? setPages([]) : void query.refetch())}
-        >
-          {cursor ? m.footprint_first() : m.status_retry()}
-        </Button>
+      <div ref={focus.restore} tabIndex={-1} className="space-y-3">
+        <RecordNavigation position={position} order={order} disabled={busy} retry={() => void query.refetch()} />
       </div>
     );
   if (!query.data || query.isFetching || (!publicView && !reader?.current()))
@@ -155,56 +145,39 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
           entries.map(({ id }, index) => ({ id, name: links[index]?.title ?? m.favorites_content_unavailable() })),
         )
       : [];
-  const favorites =
-    kind === 'favorites'
-      ? entries.map(({ target, id, savedAt }) => ({
-          id,
-          savedAt,
-          target: target && 'resourceKind' in target && target.resourceKind === 'realm_category' ? null : target,
-        }))
-      : [];
-  function restore(region: HTMLDivElement | null) {
-    focus.restore(region);
-    const row = returnTo.current;
-    if (!region || !row || busy) return;
-    returnTo.current = null;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.id !== 'main-content') return;
-    const index = entries.findIndex((entry) => entry.id === row.id);
-    const list = region.querySelectorAll('li');
-    const current = list.item(index < 0 ? Math.min(row.index, list.length - 1) : index);
-    const link =
-      ((row.destination && current?.querySelector<HTMLElement>('[data-saved-destination]')) ||
-        current?.querySelector<HTMLElement>('[data-saved-source],button[data-record-id]:enabled')) ??
-      region;
-    link.focus({ preventScroll: true });
-    link.scrollIntoView({ block: 'nearest' });
-  }
-  const savedDates = entries.map(({ destination, savedAt }) =>
-    destination === null && savedAt
-      ? new Date(savedAt).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
-      : null,
+  const items = entries.map(({ target, id, savedAt }) => ({
+    id,
+    savedAt,
+    target: target && 'resourceKind' in target && target.resourceKind === 'realm_category' ? null : target,
+  }));
+  const savedDates = entries.map(({ savedAt }) =>
+    savedAt ? new Date(savedAt).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : null,
   );
+  // The fresh disclosure owns the receipt. A former title or byline can have been withdrawn.
+  const result = outcome && outcome !== 'failed' && outcome.observed === query.dataUpdatedAt ? outcome : null;
   return (
-    <div ref={restore} tabIndex={-1} className="min-w-0 space-y-3" aria-busy={busy}>
+    <div
+      ref={(region) => {
+        focus.restore(region);
+        position.restore(region);
+      }}
+      tabIndex={-1}
+      className="min-w-0 scroll-mt-20 space-y-3"
+      aria-busy={busy}
+    >
+      <RecordNavigation position={position} order={order} disabled={busy} next={next} />
       {!publicView && kind === 'favorites' && entries.length > 0 && (
         <p className="text-sm text-muted-foreground">{m.favorites_link_visibility()}</p>
       )}
-      {outcome === 'failed' ? (
-        <p role="alert">{m.favorites_action_failed()}</p>
-      ) : (
-        outcome &&
-        (kind !== 'favorites' || outcome.observed === query.dataUpdatedAt) && (
-          <p role="status" tabIndex={-1} className="wrap-anywhere">
-            {m.settings_saved()} · {audienceLabel(outcome.audience)}
-            {outcome.label && (
-              <>
-                {' '}
-                · <bdi>{outcome.label}</bdi>
-              </>
-            )}
-          </p>
-        )
+      {outcome === 'failed' && (
+        <p role="alert" tabIndex={-1}>
+          {m.favorites_action_failed()}
+        </p>
+      )}
+      {result && !entries.some((entry) => entry.id === result.id) && (
+        <p role="status" tabIndex={-1} className="text-sm">
+          {m.settings_saved()} · <ChangedRecordLink selection={{ kind, audience }} audience={result.audience} />
+        </p>
       )}
       {!entries.length && (
         <p role="status" className="text-muted-foreground">
@@ -212,11 +185,13 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         </p>
       )}
       <ul className="divide-y">
-        {entries.map(({ id, audience: value, transactionId, destination }, index) => {
+        {entries.map(({ id, audience: value, transactionId, destination, target }, index) => {
+          const key = transactionId && id ? id + '/' + transactionId : id;
           const link = links[index];
           const reference = references[index];
-          const favorite = favorites[index];
-          const identity = favorite && savedIdentity(favorite, favorites);
+          const item = items[index]!;
+          const category = target && 'resourceKind' in target && target.resourceKind === 'realm_category';
+          const identity = kind === 'favorites' ? savedIdentity(item, items) : undefined;
           const title = identity?.label ?? link?.title ?? m.favorites_content_unavailable();
           const name = reference ? title + ' · ' + reference : title;
           const duplicate =
@@ -233,50 +208,59 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
               ? destinationLabel(destination ?? null, unavailable ?? id, duplicate)
               : null;
           return (
-            <li key={id ?? index} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
-              {favorite && identity ? (
+            <li
+              key={key ?? index}
+              data-record-key={key}
+              className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3 focus-within:bg-muted/60"
+            >
+              {!category ? (
                 <SavedItem
-                  identity={identity}
-                  target={favorite.target}
-                  onVisit={id && !publicView ? (event) => remember(event, { id, index }) : undefined}
+                  identity={identity ?? { title: name, label: name }}
+                  target={item.target}
+                  onVisit={key && !publicView ? (event) => position.visit(event, key, index) : undefined}
                   detail={
-                    location &&
-                    (destination?.kind === 'collection' ? (
-                      <a
-                        data-saved-destination=""
-                        href={discoveryCollectionHref(destination.id, getLocale())}
-                        className="underline underline-offset-4 hover:text-foreground"
-                        onClick={id ? (event) => remember(event, { id, index, destination: true }) : undefined}
-                      >
-                        <bdi>{location}</bdi>
-                      </a>
-                    ) : (
-                      <bdi>{location}</bdi>
-                    ))
+                    location && (
+                      <>
+                        {destination?.kind === 'collection' ? (
+                          <a
+                            data-saved-destination=""
+                            href={discoveryCollectionHref(destination.id, getLocale())}
+                            className="underline underline-offset-4 hover:text-foreground"
+                            onClick={key ? (event) => position.visit(event, key, index, true) : undefined}
+                          >
+                            <bdi>{location}</bdi>
+                          </a>
+                        ) : (
+                          <bdi>{location}</bdi>
+                        )}
+                        {destination && item.savedAt && date && !identity?.saved && (
+                          <time dateTime={item.savedAt} title={date} className="tabular-nums">
+                            {m.favorites_saved()} ·{' '}
+                            {new Date(item.savedAt).toLocaleDateString(getLocale(), { dateStyle: 'medium' })}
+                          </time>
+                        )}
+                      </>
+                    )
                   }
                 />
               ) : (
-                <div className="min-w-0 flex-1 basis-36 wrap-anywhere">
-                  {link ? (
-                    <a
-                      className="ui-control inline-flex max-w-full items-center font-medium hover:underline"
-                      href={link.href}
-                      aria-label={reference ? name : undefined}
-                      dir="auto"
-                    >
-                      {title}
-                    </a>
-                  ) : (
-                    <span className="text-muted-foreground">{title}</span>
-                  )}
-                  {reference && <bdi className="ms-2 font-mono text-sm text-muted-foreground">{reference}</bdi>}
-                </div>
+                link && (
+                  <a
+                    className="ui-control inline-flex min-w-0 flex-1 basis-36 items-center font-medium wrap-anywhere hover:underline"
+                    href={link.href}
+                    data-saved-source=""
+                    onClick={key && !publicView ? (event) => position.visit(event, key, index) : undefined}
+                    dir="auto"
+                  >
+                    {name}
+                  </a>
+                )
               )}
               {!publicView && id && value && (
                 <RecordVisibility
                   id={id}
                   title={name}
-                  visual={favorite && <SavedItemVisual target={favorite.target} />}
+                  visual={!category && <SavedItemVisual target={item.target} />}
                   detail={location ?? recordKindLabel(kind)}
                   value={value}
                   disabled={
@@ -287,62 +271,21 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                     (kind === 'following' && !transactionId)
                   }
                   onSave={(selected) => {
-                    if (selected !== value)
-                      void change(
-                        id,
-                        selected,
-                        transactionId,
-                        kind === 'following' ? name : location ? title + ' · ' + location : undefined,
-                      );
+                    if (selected !== value) void change(id, selected, transactionId);
                   }}
                 />
+              )}
+              {result && result.id === id && (
+                <p role="status" tabIndex={-1} className="basis-full text-sm wrap-anywhere">
+                  {m.settings_saved()} · {audienceLabel(result.audience)} ·{' '}
+                  <bdi>{location ? name + ' · ' + location : name}</bdi>
+                </p>
               )}
             </li>
           );
         })}
       </ul>
-      {(cursor || next) && (
-        <div className="flex flex-wrap justify-between gap-2">
-          {cursor && (
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setOutcome(null);
-                setPages([]);
-              }}
-            >
-              {m.library_entries_first_page()}
-            </Button>
-          )}
-          {pages.length > 1 && (
-            <Button
-              className="ui-control"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setOutcome(null);
-                setPages(pages.slice(0, -1));
-              }}
-            >
-              {m.favorites_previous()}
-            </Button>
-          )}
-          {next && (
-            <Button
-              className="ui-control ms-auto"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setOutcome(null);
-                setPages([...pages.slice(-7), next]);
-              }}
-            >
-              {m.favorites_next()}
-            </Button>
-          )}
-        </div>
-      )}
+      {entries.length > 4 && <RecordNavigation position={position} disabled={busy} next={next} />}
     </div>
   );
 }

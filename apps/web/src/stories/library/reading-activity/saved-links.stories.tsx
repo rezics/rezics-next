@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { posts } from '../../../kernel/recorded/thread-posts.json';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { prepareSavedLinks, withholdSavedPost } from '../../../kernel/fake/favorite-records';
+import { interruptRecordRead, prepareSavedLinks, withholdSavedPost } from '../../../kernel/fake/favorite-records';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { settingsCurator, setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
@@ -35,9 +35,9 @@ export default {
   ),
 } satisfies Meta;
 
-function readingList() {
+function readingList(archive = false) {
   const release = prepareStoryServerRequests();
-  const reset = prepareSavedLinks(getLocale());
+  const reset = prepareSavedLinks(getLocale(), archive);
   return () => {
     reset();
     release();
@@ -78,6 +78,60 @@ export const ManageCopies: StoryObj = {
     />
   ),
 };
+function olderSaves() {
+  return readingList(true);
+}
+export const OlderSaves: StoryObj = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/library/records?kind=favorites"
+      credentialMode="session"
+      accountId={settingsCurator}
+      prepareFixture={olderSaves}
+      nativeFavorites
+    />
+  ),
+};
+
+export const ReturnToReply: StoryObj = {
+  ...OlderSaves,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const picker = () => page.getAllByRole('combobox', { name: m.library_shelf_address_cursor() })[0]!;
+    const next = () => page.getAllByRole('button', { name: m.favorites_next() })[0]!;
+    const reply = () =>
+      page.findByRole('link', { name: (name) => name.startsWith('Mira Okabe · ' + m.own_drafts_reply()) });
+    await waitFor(() => expect(next()).toBeEnabled());
+    for (let number = 2; number <= 10; number++) {
+      await userEvent.click(next());
+      await waitFor(() => expect(picker()).toHaveValue(String(number)));
+    }
+    await userEvent.selectOptions(picker(), '2');
+    await waitFor(() => expect(picker()).toHaveValue('2'));
+    await userEvent.selectOptions(picker(), '10');
+    await userEvent.click(await reply());
+    const document = canvasElement.ownerDocument;
+    await waitFor(() => expect(document.getElementById('post-' + posts[2]!.id)).toBeVisible());
+    interruptRecordRead();
+    document.defaultView!.history.back();
+    await userEvent.click(await page.findByRole('button', { name: m.library_window_retry() }));
+    await expect(await reply()).toHaveFocus();
+    await expect(picker()).toHaveValue('10');
+
+    await userEvent.click(await reply());
+    await waitFor(() => expect(document.getElementById('post-' + posts[2]!.id)).toBeVisible());
+    withholdSavedPost(posts[2]!.id);
+    document.defaultView!.history.back();
+    await expect(await page.findByText(m.library_records_missing())).toBeVisible();
+    await expect(picker()).toHaveValue('10');
+    await expect(
+      page.getByRole('link', { name: (name) => name.startsWith('Mira Okabe · ' + m.own_drafts_post()) }),
+    ).not.toHaveFocus();
+  },
+};
+
 export const SharedLinks: StoryObj = {
   render: () => (
     <PageStory
@@ -146,13 +200,13 @@ export const HideOneCopy: StoryObj = {
     const first = () => visibility(m.library_visibility_public(), m.favorites_heading());
     const initial = await first();
     await waitFor(() => expect(initial).toBeEnabled());
-    await userEvent.click(await canvas.findByRole('button', { name: m.favorites_next() }));
+    await userEvent.click(canvas.getAllByRole('button', { name: m.favorites_next() })[0]!);
     await userEvent.click(await visibility(m.library_visibility_public(), collection));
     await userEvent.click(await body.findByRole('radio', { name: m.library_visibility_private() }));
     await userEvent.click(body.getByRole('button', { name: m.library_subject_save() }));
     await expect(await visibility(m.library_visibility_private(), collection)).toBeEnabled();
     await expect(await canvas.findByText(book + ' · ' + collection)).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_entries_first_page() }));
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() }), '1');
     await expect(await first()).toBeEnabled();
   },
 };

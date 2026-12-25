@@ -11,7 +11,7 @@ type Owner = Extract<PersonalLibraryView, { signedIn: true }>;
 type Navigation = NonNullable<Owner['navigation']>;
 const pageName = (page: number) => m.library_window_number({ page });
 
-function PageChoice({
+export function PageChoice({
   current,
   pages,
   label,

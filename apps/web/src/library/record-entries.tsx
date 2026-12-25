@@ -1,12 +1,15 @@
+import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useOperation } from '../kernel/exposure';
-import { SubjectRef } from './subject-ref';
+import { SubjectIdentity, SubjectCover, rowRatio } from './subject-row';
+import { displayLibraryTitle } from './title';
+import { RecordNavigation, useRecordPages } from './record-pages';
 import { loadRecordEntries, type RecordRow } from './record-entries-server';
-import { RecordFilters, RecordFilter, recordHref, type RecordSelection } from './record-links';
+import { RecordFilters, RecordFilter, ChangedRecordLink, type RecordSelection } from './record-links';
 import { RecordVisibility, useRecordReturn } from './record-visibility';
 import { audienceLabel, type RecordAudience } from './record-audience';
 import { mutateSubjectLibrarySlot } from './subject-slot-actions';
@@ -27,15 +30,19 @@ export function RecordEntries({
   csrf: string | null;
   current: () => boolean;
 }) {
-  const [pages, setPages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{ id: string; text: string; observed: number; moved?: RecordAudience } | null>(
+    null,
+  );
   const [retry, setRetry] = useState<StatusChange | null>(null);
   const flight = useRef(false);
   const locale = getLocale();
   const canEdit = useOperation('library_entry.put');
   const scope = selection.kind === 'everything' ? 'everything' : 'tracked';
-  const cursor = pages.at(-1);
+  const position = useRecordPages(() => setMessage(null));
+  const { cursor } = position;
+  const name = (row?: RecordRow) =>
+    row?.subject ? displayLibraryTitle(row.subject.label, locale).text : m.library_subject_unavailable();
   const query = useQuery({
     queryKey: ['library-records', viewer, sessionId, selection, cursor, locale],
     queryFn: ({ signal }) =>
@@ -62,7 +69,7 @@ export function RecordEntries({
     focus.remember(input.subjectId);
     flight.current = true;
     setBusy(true);
-    setMessage('');
+    setMessage(null);
     try {
       const response = await mutateSubjectLibrarySlot({ data: input, headers: { 'X-CSRF-Token': csrf } });
       if (!current()) return;
@@ -74,14 +81,25 @@ export function RecordEntries({
       const latest = await query.refetch();
       if (!current() || !latest.isSuccess) return;
       const actual = latest.data.records.find((row) => row.subjectId === input.subjectId);
-      if (response.result === 'saved' && (!actual || actual.audience === input.audience))
-        setMessage([m.settings_saved(), audienceLabel(input.audience)].join(' · '));
-      else
-        setMessage(
-          response.result === 'conflict' || response.result === 'saved'
-            ? m.library_conflict()
-            : m.library_dynamic_unavailable(),
-        );
+      if (!actual && selection.audience !== 'all') position.discardLaterPages();
+      const confirmed =
+        response.result === 'saved' &&
+        (actual
+          ? actual.audience === input.audience && (actual.incarnationId ?? null) === (input.incarnationId ?? null)
+          : selection.audience !== 'all');
+      const text = confirmed
+        ? [m.settings_saved(), audienceLabel(input.audience), actual?.subject && name(actual)]
+            .filter(Boolean)
+            .join(' · ')
+        : response.result === 'conflict' || response.result === 'saved'
+          ? m.library_conflict()
+          : m.library_dynamic_unavailable();
+      setMessage({
+        id: input.subjectId,
+        text,
+        observed: latest.dataUpdatedAt,
+        ...(confirmed && !actual ? { moved: input.audience } : {}),
+      });
     } catch {
       if (current()) setRetry(input);
     } finally {
@@ -114,6 +132,18 @@ export function RecordEntries({
         ['paused', m.library_state_paused()],
         ['dropped', m.library_state_dropped()],
       ] as const);
+  const receipt = page && message && message.observed === query.dataUpdatedAt && (
+    <p tabIndex={-1} className="basis-full text-sm text-muted-foreground wrap-anywhere" role="status">
+      {message.moved ? (
+        <>
+          {m.settings_saved()} · <ChangedRecordLink selection={selection} audience={message.moved} />
+        </>
+      ) : (
+        message.text
+      )}
+    </p>
+  );
+  const ratio = rowRatio(page?.records.map((row) => row.subject) ?? []);
   const { state, profileId: _profile, ...base } = selection;
   return (
     <section ref={focus.restore} tabIndex={-1} className="space-y-3">
@@ -128,22 +158,26 @@ export function RecordEntries({
             }
           >
             <nav className="grid p-1 text-sm" aria-label={m.library_nav_tracked_entries()}>
-              <a
+              <Link
+                to="/library/records"
+                activeOptions={{ exact: true }}
                 className="ui-control flex items-center rounded-md px-3 wrap-anywhere hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
                 aria-current={!state ? 'page' : undefined}
-                href={recordHref(locale, base)}
+                search={base}
               >
                 {m.library_state_all()}
-              </a>
+              </Link>
               {stateOptions.map(([id, label]) => (
-                <a
+                <Link
+                  to="/library/records"
+                  activeOptions={{ exact: true }}
                   key={id}
                   aria-current={state === id && !_profile ? 'page' : undefined}
                   className="ui-control flex items-center rounded-md px-3 wrap-anywhere hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
-                  href={recordHref(locale, { ...base, state: id })}
+                  search={{ ...base, state: id }}
                 >
                   {label}
-                </a>
+                </Link>
               ))}
               {state && (_profile || !stateOptions.some(([id]) => state === id)) && (
                 <span className="inline-flex items-center font-medium">{page?.stateLabel ?? m.library_other()}</span>
@@ -152,122 +186,102 @@ export function RecordEntries({
           </RecordFilter>
         )}
       </RecordFilters>
-      {query.isError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3">
-          {m.library_dynamic_unavailable()}
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            {m.settings_retry()}
-          </Button>
-        </div>
-      ) : !page ? (
-        <p role="status">{m.library_dynamic_retry_pending()}</p>
-      ) : page.records.length === 0 ? (
-        <p tabIndex={-1} role="status" className="text-sm text-muted-foreground">
-          {m.library_diary_page_empty()}
-        </p>
-      ) : (
-        <ul className="divide-y divide-border">
-          {page.records.map((row) => {
-            const status = row.label ?? stateOptions.find(([id]) => id === row.state)?.[1] ?? m.library_other();
-            return (
-              <li key={row.subjectId} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
-                  <SubjectRef subject={row.subject} />
-                  {row.state && (
-                    <a
-                      className="block w-fit text-sm text-muted-foreground hover:underline"
-                      href={recordHref(locale, { ...base, kind: 'tracked', state: row.state })}
-                    >
-                      {status}
-                    </a>
-                  )}
-                </div>
-                {!selection.accountId && row.state && row.revision && (
-                  <RecordVisibility
-                    id={row.subjectId}
-                    title={row.subject?.label ?? m.library_subject_unavailable()}
-                    detail={status}
-                    value={row.audience}
-                    disabled={locked || !canEdit || !csrf || (!row.subject && row.audience === 'private')}
-                    onSave={(next) => change(row, next)}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {message && (
-        <p tabIndex={-1} className="text-sm text-muted-foreground" role="status">
-          {message}
-        </p>
-      )}
-      {retry && (
-        <div role="alert" className="flex flex-wrap items-center gap-3">
-          <p className="w-full wrap-anywhere">
-            <strong>
-              {original?.subject?.label ?? m.library_subject_unavailable()} · {audienceLabel(retry.audience)}
-            </strong>{' '}
-            {m.following_lists_uncertain()}
+      <section
+        ref={(node) => {
+          if (page) position.restore(node);
+        }}
+        tabIndex={-1}
+        className="scroll-mt-20 space-y-3"
+      >
+        <RecordNavigation
+          position={position}
+          order={m.library_records_subject_order()}
+          disabled={locked}
+          next={page?.next}
+          retry={query.isError ? () => void query.refetch() : undefined}
+        />
+        {!page?.records.some((row) => row.subjectId === message?.id) && receipt}
+        {query.isError ? null : !page ? (
+          <p role="status">{m.library_dynamic_retry_pending()}</p>
+        ) : page.records.length === 0 ? (
+          <p tabIndex={-1} role="status" className="text-sm text-muted-foreground">
+            {m.library_diary_page_empty()}
           </p>
-          <Button
-            variant="outline"
-            disabled={busy || !canEdit || !csrf || !original || (retry.audience === 'public' && !original.subject)}
-            onClick={() => void write(retry)}
-          >
-            {m.settings_privacy_retry_original()}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              focus.remember(retry.subjectId);
-              setRetry(null);
-              void query.refetch();
-            }}
-          >
-            {m.library_entry_management_refresh()}
-          </Button>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {cursor && (
-          <Button
-            variant="outline"
-            disabled={locked}
-            onClick={() => {
-              setMessage('');
-              setPages([]);
-            }}
-          >
-            {m.library_entries_first_page()}
-          </Button>
+        ) : (
+          <ul className="divide-y divide-border">
+            {page.records.map((row, index) => {
+              const key = row.incarnationId ? row.subjectId + '/' + row.incarnationId : row.subjectId;
+              const status = row.label ?? stateOptions.find(([id]) => id === row.state)?.[1] ?? m.library_other();
+              return (
+                <li
+                  key={key}
+                  data-record-key={row.subject && !selection.accountId ? key : undefined}
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3 focus-within:bg-muted/60"
+                >
+                  <SubjectIdentity
+                    subject={row.subject}
+                    size="xs"
+                    ratio={ratio}
+                    onVisit={selection.accountId ? undefined : (event) => position.visit(event, key, index)}
+                  >
+                    {row.state && (
+                      <Link
+                        to="/library/records"
+                        activeOptions={{ exact: true }}
+                        className="hover:underline"
+                        search={row.state === state ? selection : { ...base, kind: 'tracked', state: row.state }}
+                      >
+                        {status}
+                      </Link>
+                    )}
+                  </SubjectIdentity>
+                  {!selection.accountId && row.state && row.revision && (
+                    <RecordVisibility
+                      id={row.subjectId}
+                      title={name(row)}
+                      visual={<SubjectCover subject={row.subject} ratio={ratio} size="xs" />}
+                      detail={[row.subject?.typeLabel, status].filter(Boolean).join(' · ')}
+                      value={row.audience}
+                      disabled={locked || !canEdit || !csrf || (!row.subject && row.audience === 'private')}
+                      onSave={(next) => change(row, next)}
+                    />
+                  )}
+                  {message?.id === row.subjectId && receipt}
+                </li>
+              );
+            })}
+          </ul>
         )}
-        {pages.length > 1 && (
-          <Button
-            variant="outline"
-            disabled={locked}
-            onClick={() => {
-              setMessage('');
-              setPages((p) => p.slice(0, -1));
-            }}
-          >
-            {m.library_dynamic_page_reader_previous()}
-          </Button>
+        {retry && (
+          <div role="alert" className="flex flex-wrap items-center gap-3">
+            <p className="w-full wrap-anywhere">
+              <strong>
+                {name(original)} · {audienceLabel(retry.audience)}
+              </strong>{' '}
+              {m.following_lists_uncertain()}
+            </p>
+            <Button
+              variant="outline"
+              disabled={busy || !canEdit || !csrf || !original || (retry.audience === 'public' && !original.subject)}
+              onClick={() => void write(retry)}
+            >
+              {m.settings_privacy_retry_original()}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                focus.remember(retry.subjectId);
+                setRetry(null);
+                void query.refetch();
+              }}
+            >
+              {m.library_entry_management_refresh()}
+            </Button>
+          </div>
         )}
-        {page?.next && (
-          <Button
-            variant="outline"
-            disabled={locked}
-            onClick={() => {
-              setMessage('');
-              setPages((p) => [...p.slice(-7), page.next!]);
-            }}
-          >
-            {m.library_next_page()}
-          </Button>
-        )}
-      </div>
+        {page && page.records.length > 4 && <RecordNavigation position={position} disabled={locked} next={page.next} />}
+      </section>
     </section>
   );
 }

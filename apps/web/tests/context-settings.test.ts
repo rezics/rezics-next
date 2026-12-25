@@ -93,14 +93,15 @@ describe('Released editorial settings inventory and sealed Context creation', ()
     expect(snapshot.ids.length).toBeLessThanOrEqual(SETTINGS_CAP);
     const filtered = filterSettings(snapshot, 'suppress', 'en');
     expect(filtered.some((choice) => choice.id === 'suppress-readers')).toBe(true);
-    const page = pageSettings(filtered, 0);
+    const page = pageSettings(filtered, 1);
     expect(page.items.length).toBeLessThanOrEqual(SETTINGS_PAGE);
-    expect(page.previous).toBeNull();
+    expect(page.page).toBe(1);
     const later = pageSettings(
       snapshot.ids.map((id) => snapshot.contexts[id]!),
-      SETTINGS_PAGE,
+      3,
     );
-    expect(later.previous).toBe(0);
+    expect(later.items[0]?.id).toBe(snapshot.ids[2 * SETTINGS_PAGE]);
+    expect(pageSettings(filtered, later.page)).toEqual(page);
     const inherit = policyPreview(snapshot, 'inherit-readers');
     const suppress = policyPreview(snapshot, 'suppress-readers');
     expect(inherit.defaults).toEqual({ 'schema:url': 'inherit' });

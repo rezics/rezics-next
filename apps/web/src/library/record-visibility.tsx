@@ -22,8 +22,8 @@ export function useRecordReturn(loading: boolean) {
         (button) => button.dataset.recordId === id,
       );
       (
+        region.querySelector<HTMLElement>('[role="alert"] button:enabled, [role="alert"][tabindex]') ??
         match ??
-        region.querySelector<HTMLElement>('[role="alert"] button:enabled') ??
         region.querySelector<HTMLElement>('[role="status"][tabindex]') ??
         region
       ).focus();

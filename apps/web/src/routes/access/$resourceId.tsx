@@ -16,13 +16,21 @@ export const Route = createFileRoute('/access/$resourceId')({
   validateSearch: (search: Record<string, unknown>): { from?: string } =>
     typeof search.from === 'string' && search.from.length <= 32768 ? { from: search.from } : {},
   loader: async ({ params, abortController, context }) => {
-    const revision = postCommandSessionSource(context.queryClient).snapshot();
+    const source = postCommandSessionSource(context.queryClient);
+    const revision = source.snapshot();
     const initial = routedId(params.resourceId)
       ? await reviewRequest(
           (signal) => readResourceAccess({ data: { resourceId: params.resourceId }, signal }),
           abortController.signal,
         )
       : { status: 'denied' as const };
+    const session = source.read();
+    if (
+      source.snapshot() !== revision ||
+      session?.state !== 'signed-in' ||
+      (initial.status === 'ready' && initial.page.authority.accountId !== session.subject)
+    )
+      return { initial: { status: 'denied' as const }, revision };
     return { initial, revision };
   },
   head: ({ match }) =>

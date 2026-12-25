@@ -8,7 +8,7 @@ import { Tombstone } from '@rezics/ui/tombstone';
 import { Input } from '@rezics/ui/shadcn/input';
 
 import { Users, Clock, Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceDetails } from '../../resource-details';
 import { usePageFind } from '../../search/header-search/page-find';
@@ -79,8 +79,10 @@ export function GrantList({
   locked,
   transfers,
   onAction,
+  pagination,
   initialFilter = '',
 }: {
+  pagination: ReactNode;
   initialFilter?: string | undefined;
   page: AccessSnapshot;
   locked: boolean;
@@ -94,11 +96,10 @@ export function GrantList({
   const exact = routedId(query);
   const recipient = exact ? page.identities.find((identity) => identity.id === query) : null;
   const display = recipient?.state === 'active' && recipient.handle ? `@${recipient.handle}` : filter;
-  const searchable = page.grants.length > 1 || (page.grants.length > 0 && Boolean(filter));
+  const searchable = page.grants.length > 1 || Boolean(filter);
   const inHeader = usePageFind({
     label: m.rw_access_filter_grants(),
     query: display,
-    enabled: searchable,
     onSubmit: (text) => setFilter(text === display ? filter : text),
   });
   const rows = page.grants.map((grant) => {
@@ -124,14 +125,9 @@ export function GrantList({
           ].some((part) => part?.toLocaleLowerCase().includes(query)),
         )
       : rows;
-  if (!rows.length)
-    return (
-      <p role="status" className="py-6 text-muted-foreground">
-        {m.access_empty()}
-      </p>
-    );
   return (
     <div className="min-w-0">
+      {pagination}
       {searchable && !inHeader && (
         <Input
           className="mb-2 max-w-lg"
@@ -144,7 +140,7 @@ export function GrantList({
       )}
       {!visible.length && (
         <p role="status" className="py-4 text-muted-foreground">
-          {m.rw_access_no_matches()}
+          {rows.length ? m.rw_access_no_matches() : m.access_empty()}
         </p>
       )}
       <ul className="@container divide-y divide-border">
@@ -156,10 +152,25 @@ export function GrantList({
           const description = `${prefix}-recipient-${index}`;
           const editable = mayChangeGrant(page, grant);
           const menuLabel = editable ? m.access_grant_actions() : m.report_more();
+          const recipient = Array.from(handle || title);
+          const context = recipient.length <= 48 ? recipient.join('') : recipient.slice(0, 47).join('') + '…';
+          const group =
+            subject.kind === 'organization' && handle
+              ? subject.role === 'owner'
+                ? m.access_org_owners()
+                : m.access_org_members()
+              : null;
+          const permission =
+            grant.role || !grant.actions.length
+              ? label
+              : grant.actions.length === 1
+                ? permissionPresentation(grant.actions[0]!).label
+                : `${label} (${grant.actions.length})`;
+          const menuTitle = [menuLabel, context, group, permission, status].filter(Boolean).join(' · ');
           return (
             <li
               key={grantReference(grant)}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-4 text-sm wrap-anywhere @3xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] @3xl:gap-x-6"
+              className="grid scroll-my-24 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3 text-sm wrap-anywhere @3xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] @3xl:gap-x-6"
             >
               <div className="flex min-w-0 items-start gap-3">
                 {identity?.state === 'active' && (identity.displayName || identity.handle) ? (
@@ -172,7 +183,7 @@ export function GrantList({
                     aria-hidden="true"
                   />
                 ) : null}
-                <div className="min-w-0">
+                <div className="flex min-h-10 min-w-0 flex-wrap content-center items-baseline gap-x-2 @3xl:block">
                   <ContentItemHeading
                     level={3}
                     className={identity?.state === 'deleted' ? 'sr-only' : 'text-base font-semibold'}
@@ -186,11 +197,11 @@ export function GrantList({
                     <code className="block select-all break-all text-xs text-muted-foreground">{subject.id}</code>
                   )}
                   {handle && <bdi className="text-muted-foreground">{handle}</bdi>}
-                  {!editable && <p className="text-muted-foreground">{m.rw_access_view_only()}</p>}
+                  {!editable && <p className="basis-full text-muted-foreground">{m.rw_access_view_only()}</p>}
                 </div>
               </div>
-              <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-3 @3xl:col-span-1 @3xl:block">
-                <p className={grant.role ? 'font-semibold' : 'text-muted-foreground'}>{label}</p>
+              <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-3 @3xl:col-span-1 @3xl:flex-col">
+                <p className={grant.role ? 'font-semibold' : 'order-last text-muted-foreground'}>{label}</p>
                 {grant.role && label === m.access_role_installed() && <code className="text-xs">{grant.role}</code>}
                 <GrantPermissions grant={grant} />
               </div>
@@ -216,7 +227,7 @@ export function GrantList({
                   label={m.access_identity_details()}
                   renderMenu={(details, triggerRef) => (
                     <Menu
-                      title={menuLabel}
+                      title={menuTitle}
                       trigger={
                         <ContentActionTrigger
                           size="icon"
@@ -275,6 +286,7 @@ export function GrantList({
           );
         })}
       </ul>
+      {visible.length > 4 && pagination}
     </div>
   );
 }
