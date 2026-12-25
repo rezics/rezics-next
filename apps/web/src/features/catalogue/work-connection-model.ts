@@ -10,6 +10,17 @@ export type WorkOccurrence = {
   statement: Stmt;
   related: Record<string, unknown>;
 };
+function validPart(part: unknown) {
+  return (
+    isRecord(part) &&
+    isRecord(part.property) &&
+    typeof part.property.id === 'string' &&
+    typeof part.property.data_type === 'string' &&
+    isRecord(part.value) &&
+    ['value', 'somevalue', 'novalue'].includes(String(part.value.type))
+  );
+}
+
 export function workOccurrences(id: string, current: ConnectionSection): WorkOccurrence[] | undefined {
   if (!current.section.ok) return;
   const inbound = current.stream.direction === 'in';
@@ -22,6 +33,7 @@ export function workOccurrences(id: string, current: ConnectionSection): WorkOcc
     const stmt = inbound ? row.assertion : row.statement;
     if (!isRecord(row.summary) || !isRecord(stmt) || typeof target !== 'string') continue;
     if (
+      (inbound && row.property !== current.stream.property) ||
       !isRecord(stmt.property) ||
       stmt.property.id !== current.stream.property ||
       stmt.property.data_type !== 'wikibase-item' ||
@@ -30,7 +42,11 @@ export function workOccurrences(id: string, current: ConnectionSection): WorkOcc
       stmt.value.content !== (inbound ? id : target) ||
       typeof stmt.id !== 'string' ||
       !Array.isArray(stmt.qualifiers) ||
+      !stmt.qualifiers.every(validPart) ||
       !Array.isArray(stmt.references) ||
+      !stmt.references.every(
+        (group) => isRecord(group) && Array.isArray(group.parts) && group.parts.every(validPart),
+      ) ||
       !['normal', 'preferred'].includes(String(stmt.rank))
     )
       continue;

@@ -75,6 +75,10 @@ test('an inverse row must disclose the assertion for the exact work and occurren
     )?.map((row) => row.statement.id),
   ).toEqual(['a', 'b']);
   expect(workOccurrences('recording', section([{ ...link, assertion: undefined }]))).toEqual([]);
+  expect(workOccurrences('recording', section([{ ...link, property: 'rezics:scene' }]))).toEqual([]);
+  for (const malformed of [{ qualifiers: [null] }, { references: [{ parts: [{}] }] }]) {
+    expect(workOccurrences('recording', section([{ ...link, assertion: { ...original, ...malformed } }]))).toEqual([]);
+  }
   expect(workOccurrences('other', section([link]))).toEqual([]);
   expect(workOccurrences('recording', section([{ ...link, statement: 'another' }]))).toBeUndefined();
   expect(workOccurrences('recording', section([{ ...link, summary: { id: 'unrelated' } }]))).toBeUndefined();
