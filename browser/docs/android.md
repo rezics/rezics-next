@@ -190,6 +190,10 @@ the matching site, then allows it and reloads. A second reload at the same addre
 must cancel an outstanding confirmation. A fresh action must fill both fields only
 after confirmation and leave the form unsubmitted.
 
+Move the fictional login to trash and close the manager. From a new site request,
+unlock Vault and restore the login. The page must remain blank until the user
+separately reviews the restored login and chooses **Fill login**.
+
 On the initially unmatched origin, save a generated login, then review and fill a
 sign-up form with password confirmation. A new request exercises a replacement
 with different length and symbol rules. The form must stay empty until each

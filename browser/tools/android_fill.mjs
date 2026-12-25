@@ -161,6 +161,31 @@ async function exercise(context) {
   assert.ok((await username.inputValue()) === account && (await password.inputValue()) === secret)
   assert.equal(login.url(), site)
   assert.equal(submissions, 0)
+  // Recover a deleted login from a new site request. Restoration grants no fill.
+  stage = "delete login"
+  await manager.evaluate(async () => {
+    const tab = await chrome.tabs.getCurrent()
+    await chrome.tabs.update(tab.id, { active: true })
+  })
+  await manager.getByRole("button").filter({ hasText: account }).first().click()
+  await click(manager, "Move to trash")
+  await button(manager, "Move to trash").waitFor({ state: "hidden" })
+  await manager.close()
+  manager = undefined
+  await activate(site, "recover")
+  await click(manager, "Review trash (1)")
+  await click(manager, "Restore login")
+  await button(manager, "Review restored login").waitFor()
+  assert.equal(await button(manager, "Fill login").count(), 0)
+  await empty()
+  await click(manager, "Review restored login")
+  await button(dialog(manager), "Fill login").waitFor()
+  await empty()
+  await click(dialog(manager), "Fill login")
+  await login.waitForFunction(() => document.querySelector("input[type=password]").value.length > 0)
+  assert.ok((await username.inputValue()) === account && (await password.inputValue()) === secret)
+  assert.equal(submissions, 0)
+
   // Use the previously empty origin. Saving a login and reviewing it grant no fill.
   registering = true
   await activate(other, "signup")
