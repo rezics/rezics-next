@@ -7,6 +7,7 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 export type RoutedZoneFixture = {
   id: string;
   advanceBeforePreview?: boolean;
+  ownerPageCursor?: string;
   /** The committed private site passed on by a creation visit. */
   created?: SavedConfiguration;
   scope?: readonly string[];
@@ -97,6 +98,9 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
   const receipts = new Map<string, { signature: string; zone: ZonePublic }>();
 
   let active = true;
+  let firstOwnerRead = true;
+  let deletedAt: string | null = null;
+  let restoreUntil: string | null = null;
   const installed = Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href);
@@ -105,6 +109,39 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       const pathname = url.pathname;
       const method = request.method;
       const owner = request.headers.get('authorization') === ownerAuthorization;
+      if (fixture.ownerPageCursor && pathname === '/v1/zones' && method === 'GET') {
+        if (!owner) return problem(404, 'not_found');
+        if (url.searchParams.get('deleted') === 'true') {
+          const zones = saved && deletedAt ? [{ ...saved.zone, ...owned, deletedAt, restoreUntil }] : [];
+          return Response.json({ zones, next: null });
+        }
+        const cursor = url.searchParams.get('cursor');
+        if (!cursor) return Response.json({ zones: [], next: fixture.ownerPageCursor });
+        if (cursor !== fixture.ownerPageCursor) return problem(409, 'stale_cursor');
+        if (firstOwnerRead) {
+          firstOwnerRead = false;
+          return problem(503, 'dependency_unavailable');
+        }
+        const state = await current(request);
+        return Response.json({ zones: deletedAt ? [] : [{ ...state.zone, ...owned }], next: null });
+      }
+      if (
+        fixture.ownerPageCursor &&
+        ((pathname === zonePath && method === 'DELETE') || (pathname === zonePath + ':restore' && method === 'POST'))
+      ) {
+        if (!owner) return problem(404, 'not_found');
+        const state = await current(request);
+        if (request.headers.get('if-match') !== '"' + state.zone.revision + '"')
+          return problem(412, 'precondition_failed');
+        deletedAt = method === 'DELETE' ? new Date().toISOString() : null;
+        restoreUntil = deletedAt ? new Date(Date.now() + 30 * 86400000).toISOString() : null;
+        state.zone = { ...state.zone, revision: (BigInt(state.zone.revision) + 1n).toString() };
+        changed = true;
+        return Response.json({ zone: { ...state.zone, ...owned, deletedAt, restoreUntil } });
+      }
+      if (deletedAt && pathname.startsWith(zonePath)) {
+        return problem(404, 'not_found');
+      }
       if (pathname === '/v1/viewerActions' && method === 'POST' && owner) {
         const { resources } = (await request.clone().json()) as { resources?: { type: string; id: string }[] };
         if (resources?.length === 1 && resources[0]?.type === 'semantic.zone' && resources[0].id === fixture.id) {

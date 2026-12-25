@@ -68,12 +68,14 @@ export function ZoneFeedback({
   locale,
   onRetry,
   retryPending = false,
+  listRead = false,
   returnTo = `/${locale}/my/zones`,
 }: {
   failure: Failure;
   locale: string;
   onRetry?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
   retryPending?: boolean;
+  listRead?: boolean;
   returnTo?: string;
 }) {
   const options = { locale: locale as never };
@@ -91,7 +93,7 @@ export function ZoneFeedback({
           ? m.zones_duplicate_ineligible
           : m.zones_owner_conflict,
     stale: m.zones_owner_stale,
-    unavailable: m.zones_owner_unavailable,
+    unavailable: listRead ? m.zones_owner_list_unavailable : m.zones_owner_unavailable,
   }[failure.kind];
   return (
     <div role="alert" className="min-w-0 space-y-3 rounded-xl border p-3 text-foreground sm:p-4">

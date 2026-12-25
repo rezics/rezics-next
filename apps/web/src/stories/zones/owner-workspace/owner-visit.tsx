@@ -30,10 +30,27 @@ function OwnerVisit({ scenario, onNavigate = () => {} }: VisitProps) {
   const locale = getLocale();
   const location = useLocation();
   const path = navigationPathname({ locale, pathname: location.pathname });
-  const fixture = useMemo(
-    () => zonesFixture(scenario === 'loading' || scenario === 'signed-out' ? 'empty' : scenario),
-    [scenario],
-  );
+  const fixture = useMemo(() => {
+    if (scenario !== 'list')
+      return zonesFixture(scenario === 'loading' || scenario === 'signed-out' ? 'empty' : scenario);
+    const first = { ...fixtureZone(), labels: { en: 'Night Train', ja: '夜行列車' } };
+    return zonesFixture('list', undefined, [
+      first,
+      {
+        ...first,
+        id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e71',
+        revision: '7',
+        navigation: [{ route: '' }, { route: 'translations' }],
+      },
+      {
+        ...first,
+        id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e73',
+        visibility: 'public',
+        labels: { en: 'A guide to winter reading' },
+        navigation: [{ route: '' }],
+      },
+    ]);
+  }, [scenario]);
   if (path === '/my/zones/new') {
     return (
       <CreateZone
@@ -64,14 +81,7 @@ function Directory({
     if (scenario === 'loading') return null;
     if (['signed-out', 'denied', 'actor', 'closed', 'missing', 'stale', 'unavailable'].includes(scenario))
       return { kind: scenario as Exclude<ListOutcome['kind'], 'ready'> };
-    const supplied = fixture.initial();
-    if (scenario === 'list' && supplied.page.zones.length === 2) {
-      const [first, second] = supplied.page.zones;
-      first!.labels = { en: 'Night Train · Editions and translations', ja: '夜行列車の版と翻訳' };
-      second!.labels = { en: 'A guide to winter reading', 'zh-Hant': '冬季閱讀指南' };
-      second!.navigation = [{ route: '' }];
-    }
-    return supplied;
+    return fixture.initial();
   });
   return (
     <ZonesOwnerWorkspace
@@ -82,7 +92,8 @@ function Directory({
         submit: async (command) => ({
           kind: 'saved',
           zone: {
-            ...fixtureZone(),
+            ...fixture.initial().page.zones.find((item) => item.id === command.id)!,
+            visibility: 'private',
             id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88',
             revision: '1',
             labels: command.labels,

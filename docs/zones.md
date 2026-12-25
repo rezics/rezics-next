@@ -272,14 +272,18 @@ page at a time with `limit=20`, `deleted=false` for Active and `deleted=true` fo
 `next` cursors without decoding, walking the whole index or deriving totals. Active and Trash filter this list.
 Changing the filter starts at the first page. Invalid or stale continuations offer a first-page link. An empty
 continuation says only that this page has no visible Zones. This list does not enumerate delegated
-grants or act as public discovery. Open links to the independently authorized current `/zones/{id}` reader.
+grants or act as public discovery. View site links to the independently authorized current `/zones/{id}` reader.
 The active title opens the editor. Each active row shows visibility and counts only the
 pages in the disclosed navigation. A page in navigation can still depend on an unavailable source.
+Show the first three disclosed paths in order and the saved version. When names and those paths match,
+or a name is missing, include the Zone ID. Carry the version and source identity into duplication and
+trash confirmation. A successful restore links directly to the recovered editor. Keyboard retry of a
+failed list read returns to the first available row action on the same page.
 On narrow screens row actions follow the name. Trash omits reader and editor links. Signed-in owners can
 open My Zones from Account tools and Create Zone from the shell’s Create menu or the owner directory.
 Only Create Zone is current on the creation route. Creation and configuration both link back to My Zones
 through the existing departure guards. Staying keeps the draft and returns focus to the initiating control.
-When opening the editor from a later Active page, keep its opaque cursor in `listCursor`. My Zones returns
+When opening the original or copied editor from a later Active page, keep its opaque cursor in `listCursor`. My Zones returns
 to that page under fresh owner admission. Reader and saved preview links omit the private list position.
 
 Before the name fields, the starter picker announces Home and the selected starter’s exact page paths
@@ -298,7 +302,9 @@ The form does not promise that creating the resource makes those reads available
 
 The configuration editor connects route selection, the common composition editor, labels and appearance,
 released saved-scope selection and currently readable common Collection mounts in one workspace. Local
-unsaved edits are distinct from the saved configuration. Save submits the full configuration and mounts
+unsaved edits are distinct from the saved configuration. Compare the current draft to the saved pages
+by path at editing and save time. A rename removes one address and adds another. Mark changed documents
+at unchanged addresses separately. Save submits the full configuration and mounts
 through Configure with the current quoted revision and an idempotency key. A confirmed save advances the
 editor's revision; a precondition failure preserves local edits while the editor loads the current head
 for reconciliation. Uncertain delivery retries the original command rather than issuing a new write.

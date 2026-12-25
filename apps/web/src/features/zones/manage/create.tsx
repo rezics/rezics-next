@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { pickText, pickZoneName, UI_LOCALES, type ZoneConfiguration, type ZoneLanguage } from '@rezics/composition';
 import { LockKeyhole } from 'lucide-react';
+import { LayoutIdentity, type LayoutSummary } from './layout-summary';
 import { MyZonesLink } from './return-link';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -20,12 +21,12 @@ import { m } from '../../../paraglide/messages.js';
 import type { NavigationSession } from '../../../shell/navigation';
 import { starterChoices } from './starters';
 import {
+  editorHref,
   invalidLabels,
   zonePaths,
   type CommandOutcome,
   type CreateCommand,
   type DuplicateCommand,
-  type DuplicateSource,
 } from './model';
 import { CreateNavigationGuard } from './create-navigation';
 import { ZoneFeedback, useSettlementFocus, type KeyboardActivation } from './feedback';
@@ -58,14 +59,15 @@ export type CreateProps = DraftProps & {
 };
 
 type DuplicateProps = DraftProps & {
-  source: DuplicateSource;
+  source: LayoutSummary;
+  listCursor?: string | undefined;
   sourceName: ReturnType<typeof pickZoneName>;
   returnTo: string;
   onDuplicate: (command: DuplicateCommand, capture?: OwnerCapture) => Promise<CommandOutcome>;
 };
 
 type DraftFormProps<T extends CreateCommand | DuplicateCommand> = DraftProps & {
-  duplicate?: Pick<DuplicateProps, 'sourceName' | 'returnTo'>;
+  duplicate?: Pick<DuplicateProps, 'listCursor' | 'source' | 'sourceName' | 'returnTo'>;
   makeCommand: (names: NamedCommand, starter: string) => T;
   onCreate: (command: T, capture?: OwnerCapture) => Promise<CommandOutcome>;
 };
@@ -78,12 +80,12 @@ export function CreateZone(props: CreateProps) {
   return <ZoneDraft {...props} makeCommand={(names, starter) => ({ ...names, starter })} />;
 }
 
-export function DuplicateZone({ source, sourceName, returnTo, onDuplicate, ...props }: DuplicateProps) {
+export function DuplicateZone({ listCursor, source, sourceName, returnTo, onDuplicate, ...props }: DuplicateProps) {
   return (
     <ZoneDraft
       {...props}
-      duplicate={{ sourceName, returnTo }}
-      makeCommand={(names) => ({ ...source, ...names })}
+      duplicate={{ listCursor, source, sourceName, returnTo }}
+      makeCommand={(names) => ({ id: source.id, revision: source.revision, ...names })}
       onCreate={onDuplicate}
     />
   );
@@ -190,7 +192,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
       if (isCurrent(admission)) {
         creationSucceeded.current = true;
         clearBlockedDeparture.current?.();
-        if (!leftVisit.current) onNavigate(zonePaths(locale, saved.zone.id).edit);
+        if (!leftVisit.current) onNavigate(editorHref(locale, saved.zone.id, duplicate?.listCursor));
       }
     } else
       settlementFocus.focusResult(
@@ -275,6 +277,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
             </strong>
           </p>
         ) : null}
+        {duplicate && <LayoutIdentity zone={duplicate.source} locale={locale} identify />}
         {duplicate ? (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.zones_duplicate_intro({}, options)}
@@ -290,7 +293,10 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
             </strong>
           </p>
           <div className="flex flex-wrap gap-2">
-            <a className={cn(buttonVariants(), actionClassName)} href={zonePaths(locale, result.zone.id).edit}>
+            <a
+              className={cn(buttonVariants(), actionClassName)}
+              href={editorHref(locale, result.zone.id, duplicate?.listCursor)}
+            >
               {m.zones_owner_configure({}, options)}
             </a>
             <a

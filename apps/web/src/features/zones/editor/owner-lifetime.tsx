@@ -195,9 +195,9 @@ export class OwnerLifetime {
     return sameOwnerRead(observation, this.capture()?.observation);
   }
   /** A permanent route retirement must never be mistaken for effect replay. */
-  end = () => {
+  end = (notify = true) => {
     this.ended = true;
-    this.retire();
+    this.retire(undefined, notify);
   };
   /** Cleanup kills old callbacks immediately. Replay creates a NEW capture, never revives one. */
   suspend = () => {
@@ -265,7 +265,8 @@ export function useOwnerLifetime(route: string, requestedObservation?: OwnerRead
     );
   }, [client, router, route, requestedObservation?.admission, requestedObservation?.reader]);
   if (previous.current !== lifetime) {
-    previous.current?.end();
+    // This render already replaces the store. Revoke old callbacks without updating its children mid-render.
+    previous.current?.end(false);
     previous.current = lifetime;
   }
   const snapshot = useSyncExternalStore(lifetime.subscribe, lifetime.snapshot, lifetime.snapshot);
