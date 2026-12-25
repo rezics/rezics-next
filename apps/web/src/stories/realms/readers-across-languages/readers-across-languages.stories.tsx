@@ -724,10 +724,17 @@ export const Join: Story = {
       'href',
       `/${getLocale()}/discussions/new/${interfaceRealmId}`,
     );
-    await userEvent.click(join);
+    join.focus();
+    await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('button', { name: m.realm_joined() })).toBeVisible();
     await expect(view.queryByRole('button', { name: m.realm_join() })).toBeNull();
-    await expect(await view.findByRole('button', { name: m.realm_follow_notifications() })).toBeVisible();
+    const notifications = await view.findByRole('button', { name: m.realm_follow_notifications() }, { timeout: 6000 });
+    await expect(notifications).toBeVisible();
+    const membership = view.getByRole('region', { name: m.realm_membership_label() });
+    await expect(membership).toHaveFocus();
+    const guide = within(membership).getByText(m.gapwelcome_title()).closest('details')!;
+    await expect(guide).toHaveAttribute('open');
+    await expect(within(guide).getByText(interfaceThreadTitle)).toBeVisible();
   },
 };
 

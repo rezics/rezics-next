@@ -52,7 +52,7 @@ export function RealmHomeHeader({
         </div>
       ) : null}
       <div className="group/identity relative flex min-w-0 flex-col items-start gap-x-6 gap-y-2 border-b border-border pb-3 sm:pb-4 @3xl/realm:flex-row @3xl/realm:has-[[data-membership-feedback]]:flex-wrap @3xl/realm:has-[[data-slot=content-action-trigger]]:pe-12">
-        <div className="flex min-w-0 max-w-full items-start gap-3 sm:gap-4 @max-3xl/realm:group-has-[[data-slot=content-action-trigger]]/identity:pe-12 @3xl/realm:flex-[1_1_20rem]">
+        <div className="flex min-w-0 max-w-full items-start gap-3 sm:gap-4 @max-3xl/realm:group-has-[[data-slot=content-action-trigger]]/identity:pe-12 @3xl/realm:flex-[1_0_21rem]">
           <div className="shrink-0 [&_[data-slot=avatar]]:mt-0 [&_[data-slot=avatar]]:size-14 [&_[data-slot=avatar]]:border-0 sm:[&_[data-slot=avatar]]:size-16">
             <CommunityAvatar avatar={avatar} name={name} realmId={realm.id} />
           </div>

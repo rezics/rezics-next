@@ -110,7 +110,36 @@ export function RealmHomeActions({
         });
     }
     return (
-      <div className="flex min-w-0 flex-wrap items-start justify-end gap-2" data-slot="community-home-actions">
+      <>
+        {following ? (
+          <RealmFollowNotifications
+            locale={locale}
+            more={more}
+            entry={entry}
+            visibility={visibility}
+            openOptions={openOptions}
+            discussionWatch={discussionWatch}
+          />
+        ) : null}
+        {/* Leave copy and report feedback in flow when the trigger stays beside the title. */}
+        <div
+          ref={more}
+          className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
+        >
+          {moreActions(actions)}
+        </div>
+      </>
+    );
+  }
+
+  // A Follow read changes the menu host as it resolves. Keep the membership command,
+  // focus and confirmation mounted through that independent transition.
+  return (
+    <>
+      <div
+        className="flex min-w-0 flex-wrap items-start justify-start gap-2 @3xl/realm:justify-end"
+        data-slot="community-home-actions"
+      >
         {startDiscussion()}
         {session === 'signed-in' && discussion?.current() && discussion.observation.viewer.state === 'member' && (
           <Link
@@ -140,42 +169,20 @@ export function RealmHomeActions({
             {m.atlas_gallery_title()}
           </a>
         )}
-        {following ? (
-          <RealmFollowNotifications
-            locale={locale}
-            more={more}
-            entry={entry}
-            visibility={visibility}
-            openOptions={openOptions}
-            discussionWatch={discussionWatch}
-          />
-        ) : null}
+        {session === 'signed-in' ? (
+          <Follow targetId={targetId} {...(panelTarget ? { panelTarget } : {})} renderAction={controls} />
+        ) : (
+          controls(
+            session === 'signed-out'
+              ? {
+                  following: false,
+                  entry: { type: 'item', label: m.library_follow(), onSelect: () => setAccountOpen(true) },
+                }
+              : emptyFollow,
+          )
+        )}
         {membership}
-        {/* Leave copy and report feedback in flow when the trigger stays beside the title. */}
-        <div
-          ref={more}
-          className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
-        >
-          {moreActions(actions)}
-        </div>
       </div>
-    );
-  }
-
-  return (
-    <>
-      {session === 'signed-in' ? (
-        <Follow targetId={targetId} {...(panelTarget ? { panelTarget } : {})} renderAction={controls} />
-      ) : (
-        controls(
-          session === 'signed-out'
-            ? {
-                following: false,
-                entry: { type: 'item', label: m.library_follow(), onSelect: () => setAccountOpen(true) },
-              }
-            : emptyFollow,
-        )
-      )}
       {session === 'signed-out' ? (
         <AccountActionDialog
           returnTo={returnTo}

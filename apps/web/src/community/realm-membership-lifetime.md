@@ -51,6 +51,10 @@ Visit, membership and publication lifetime tests pin once-only completion, selec
 
 An explicit keyboard membership operation hands focus to the named membership summary only after its current caller settles into admitted standing and its control disappears; a surviving control keeps focus, and pointer use, focus movement or caller retirement cancels the handoff.
 
+The membership host is a sibling of the Follow presentation. Resolving that independent edge may
+replace its menu tree. It cannot remount the membership summary, interrupt the bounded read of the
+new follow or retire the guide. Only an observed follow displays the notification control.
+
 ## Getting started
 
 On either Realm Home route, **Getting started** opens in place after an acknowledged join and a fresh Home
