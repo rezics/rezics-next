@@ -90,6 +90,26 @@ file used only for sorting. For packaged builds, native Overlay behavior and lic
 launches, follow the [Launcher acceptance checks](../../apps/launcher/README.md). This run needs no REZICS
 account, game installation or GitHub publication.
 
+## Restore a real Ren'Py checkpoint
+
+On Linux x64 with X11 or a private Xvfb display, put the
+[8.6.2 SDK tarball](https://www.renpy.org/dl/8.6.2/renpy-8.6.2-sdk.tar.bz2) under `.temp/`.
+The [desktop driver](../../apps/launcher/scripts/verify-renpy.ts) checks the
+[published SHA-256](https://www.renpy.org/dl/8.6.2/checksums.txt) before extracting the Linux runtime
+with GNU tar and bzip2. It uses the [original short scene](../../examples/launcher/renpy/) in a disposable
+home. Keep the SDK and generated game out of Git.
+
+```sh
+REZICS_TEST_RENPY="$PWD/.temp/renpy-8.6.2-sdk.tar.bz2" bun run --cwd apps/launcher verify:renpy
+```
+
+The first offline session scans the game, plays it and waits for the automatic backup after exit.
+With Electron closed, the driver removes both synthetic save directories. A second session restores
+them through **Saves**, compares both slots with the original bytes and launches the game again.
+Only Ren'Py's `after_load` label can report the saved story variable. Inspect `saved.png`,
+`destinations.png` and `returned.png` in the printed directory. This run covers the Linux runtime
+with a local save profile. Check patched releases and installed Windows builds separately.
+
 ## Large libraries
 
 The [scale check](../../apps/launcher/scripts/verify-library-scale.ts) seeds 937 local games in an

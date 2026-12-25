@@ -24,6 +24,7 @@
     "verify:library-scale": "bun run build --debug && node scripts/verify-library-scale.ts",
     "verify:minecraft": "bun run build --debug && node scripts/verify-minecraft.ts",
     "verify:novels": "bun run build --debug && node scripts/verify-novels.ts",
+    "verify:renpy": "bun run build --debug && node scripts/verify-renpy.ts",
     "verify:live": "bun run build --debug --desktop-only && node scripts/verify-live.ts",
     "verify:package": "node scripts/verify-package.ts",
     "package:windows": "bun run build && bun scripts/package-windows.ts",

@@ -14,7 +14,7 @@ Run [desktop checks](../launcher/native-checks.md) sequentially. They share a bu
 | A player chooses offline or mock sign-in, launches twice with a reviewed load order and keeps the library after mock expiry. | `verify:desktop` and `src/renderer/launcher-mode.test.tsx` | Installed Windows game, save restore, account switch and reconnect. |
 | A new user starts the unpacked production executable offline twice and opens the Minecraft add menu. | `verify:package` after `package:windows` | Installer, shortcuts, protocol registration and removal. |
 | A player organizes games, detaches instances, switches layout, runs a contributed command and recovers a disabled provider. | `verify:library` | Personal library and Steam artwork cache at scale. |
-| A reader imports two novels, edits routes, catalog and launch presets, backs up and restores saves. | `verify:novels` | Patched edition, external saves and real process lifetime. |
+| A reader imports two novels, edits routes, catalog and launch presets, backs up and restores saves. | `verify:novels` and [`verify:renpy`](../launcher/native-checks.md#restore-a-real-renpy-checkpoint) | Patched edition, external saves and installed Windows game. |
 | A player creates isolated instances, selects an account and manages local JARs, ZIPs and YSM. | `verify:minecraft` | Licensed play, packs, shader renderer and model loading in-game. |
 | A developer opens docked DevTools and edits CSS and React while retaining a draft. Unrelated HTTP clients cannot load source. | `verify:desktop` and `verify:live` | Physical keys and focus on Windows. |
 
@@ -65,7 +65,7 @@ replace [installed Windows checks](../../apps/launcher/README.md).
   packs, mods and worlds. Reuse `minecraft-*.test.ts`, `modrinth-*.test.ts` and `world-transfer.test.ts`
   under `packages/launcher-core/test`. Licensed sign-in, real world entry and a second launch remain open.
 - For a visual novel player, use `visual-novel.test.ts`, `visual-novel-subjects.test.ts` and
-  `save-management.test.ts` in the same directory. Verify one real Ren'Py installation separately.
+  `save-management.test.ts` in the same directory. Use the separate Linux desktop job above to verify real Ren'Py save and load.
 - For an open-source publisher and player, exercise `apps/launcher/src/main/automation-open-source-release.test.ts`
   and `release-activation.test.ts`. Real reviewed publication, Web handoff and installed repair require
   a released artifact, immutable source and the admitted publisher.
