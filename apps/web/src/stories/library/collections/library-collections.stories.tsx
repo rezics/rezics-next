@@ -85,8 +85,19 @@ function collectionCard(main: HTMLElement, title: string, preview = false): HTML
   return card;
 }
 
+export const ManyCollections: Story = {
+  name: 'Browse your reading lists',
+  render: readingArchive,
+  play: async (context) => {
+    await collectionsReady(context);
+    const main = within(context.canvasElement).getByRole('main');
+    await expect(within(main).getAllByRole('heading', { level: 2, name: 'Books I come back to' })).toHaveLength(2);
+    await expect(within(collectionCard(main, 'To read this winter')).getByRole('heading', { level: 2 })).toBeVisible();
+  },
+};
+
 export const NoCollections: Story = {
-  name: 'None',
+  name: 'Start your first collection',
   render: () => render('none'),
   play: async (context) => {
     await collectionsReady(context);
@@ -100,6 +111,15 @@ export const NoCollections: Story = {
     await expect(heading.closest('[data-slot="empty-state"]')).toContainElement(create);
     await expect(create.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(create).toHaveAttribute('href', `/${getLocale()}/collections/new`);
+  },
+};
+
+export const NewCollection: Story = {
+  name: 'New collection form',
+  render: () => render('one', '/collections/new'),
+  play: async (context) => {
+    const { title } = await creationReady(context);
+    await expect(title).toHaveValue('');
   },
 };
 
@@ -161,17 +181,6 @@ function readingArchive() {
     />
   );
 }
-
-export const ManyCollections: Story = {
-  name: 'Many collections',
-  render: readingArchive,
-  play: async (context) => {
-    await collectionsReady(context);
-    const main = within(context.canvasElement).getByRole('main');
-    await expect(within(main).getAllByRole('heading', { level: 2, name: 'Books I come back to' })).toHaveLength(2);
-    await expect(within(collectionCard(main, 'To read this winter')).getByRole('heading', { level: 2 })).toBeVisible();
-  },
-};
 
 export const LaterTitleMatch: Story = {
   tags: ['!dev', 'interaction'],
@@ -406,6 +415,7 @@ export const PinsUnavailable: Story = {
 };
 
 export const LibraryNoPins: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => render('one', pagePaths['library-entries'], { pinCount: 0, builtins: 'none', collectionCount: 1 }),
   play: async (context) => {
     await pageReady(context);
@@ -414,6 +424,7 @@ export const LibraryNoPins: Story = {
 };
 
 export const LibraryThreePins: Story = {
+  tags: ['!dev', 'interaction'],
   render: () =>
     render('one', pagePaths['library-entries'], { pinCount: 3, builtins: 'everything', collectionCount: 1 }),
   play: async (context) => {
@@ -425,6 +436,7 @@ export const LibraryThreePins: Story = {
 };
 
 export const LibraryNinePins: Story = {
+  tags: ['!dev', 'interaction'],
   render: () =>
     render('one', pagePaths['library-entries'], { pinCount: 9, builtins: 'everything', collectionCount: 1 }),
   play: async (context) => {
@@ -438,6 +450,7 @@ export const LibraryNinePins: Story = {
 };
 
 export const LibraryUnavailablePin: Story = {
+  tags: ['!dev', 'interaction'],
   render: () =>
     render('one', pagePaths['library-entries'], {
       pinCount: 3,
@@ -454,6 +467,7 @@ export const LibraryUnavailablePin: Story = {
 };
 
 export const CollectionsThreePins: Story = {
+  tags: ['!dev', 'interaction'],
   render: () =>
     render('many', pagePaths['library-collections'], { pinCount: 3, builtins: 'everything-liked', collectionCount: 3 }),
   play: async (context) => {
@@ -464,6 +478,7 @@ export const CollectionsThreePins: Story = {
 };
 
 export const CollectionsNinePins: Story = {
+  name: 'Find a pin beyond the shortcuts',
   render: () =>
     render('many', pagePaths['library-collections'], { pinCount: 9, builtins: 'everything-liked', collectionCount: 9 }),
   play: async (context) => {
@@ -492,6 +507,7 @@ export const CollectionsNinePins: Story = {
 };
 
 export const CollectionsUnavailablePin: Story = {
+  name: 'A pinned collection is unavailable',
   render: () =>
     render('many', pagePaths['library-collections'], {
       pinCount: 1,
@@ -515,6 +531,7 @@ export const CollectionsUnavailablePin: Story = {
 };
 
 export const CollectionsNoPins: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => render('many', pagePaths['library-collections'], { pinCount: 0, builtins: 'none', collectionCount: 3 }),
   play: async (context) => {
     await collectionsReady(context);
@@ -525,6 +542,7 @@ export const CollectionsNoPins: Story = {
 };
 
 export const PinAndUnpin: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => render('one', pagePaths['library-collections'], { pinCount: 0, builtins: 'none', collectionCount: 1 }),
   play: async (context) => {
     await collectionsReady(context);
@@ -543,6 +561,7 @@ export const PinAndUnpin: Story = {
 };
 
 export const MovePinnedCollection: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => render('many', pagePaths['library-collections'], { pinCount: 3, builtins: 'none', collectionCount: 3 }),
   play: async (context) => {
     await collectionsReady(context);
@@ -626,15 +645,6 @@ async function creationReady(context: { canvasElement: HTMLElement }) {
   await expect(title).toBeVisible();
   return { view, title };
 }
-
-export const NewCollection: Story = {
-  name: 'New collection form',
-  render: () => render('one', '/collections/new'),
-  play: async (context) => {
-    const { title } = await creationReady(context);
-    await expect(title).toHaveValue('');
-  },
-};
 
 export const CreateValid: Story = {
   tags: ['!dev', 'interaction'],

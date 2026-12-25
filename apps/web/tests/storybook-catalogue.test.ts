@@ -419,11 +419,11 @@ describe('Storybook catalogue', () => {
   for (const viewport of Object.values(webStoryViewports)) {
     const phone = viewport.name === 'phone390';
 
-    test(`Collection Details edits a populated draft without the site shell at ${viewport.name}`, async () => {
+    test(`Collection Details edits a populated draft in the site shell at ${viewport.name}`, async () => {
       await withPage(async (page) => {
         const frame = await openStory(page, 'patterns-collection-editor--details', viewport);
         const title = frame.getByRole('textbox', { name: en.library_collection_title, exact: true });
-        expect(await frame.locator('[data-shell-header]').count()).toBe(0);
+        expect(await frame.locator('[data-shell-header]').isVisible()).toBe(true);
         const original = await title.inputValue();
         expect(original.trim()).not.toBe('');
         await title.fill(`${original} (revised)`);

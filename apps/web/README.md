@@ -2765,7 +2765,9 @@ review toolbar globals. No export encodes locale, width or theme.
 | Collection Preview | `patterns-collection-preview--members`, `patterns-collection-preview--empty`, `patterns-collection-preview--unavailable`                                                                                                                                                                                                              |
 | Collection Editor  | `patterns-collection-editor--details`, `patterns-collection-editor--members`, `patterns-collection-editor--selection`, `patterns-collection-editor--reordering`, `patterns-collection-editor--note`, `patterns-collection-editor--save-pending`, `patterns-collection-editor--save-error`, `patterns-collection-editor--dynamic-rule` |
 
-The [owner browse-route interaction](https://storybook.rezics.com/?path=/story/patterns-collection-editor--owner-edit)
+[Edit a populated collection](https://storybook.rezics.com/?path=/story/patterns-collection-editor--details)
+in the same shell as the [owner’s visit](https://storybook.rezics.com/?path=/story/pages-library-collection--signed-in).
+Save the draft to return to the changed collection. The [owner browse-route interaction](https://storybook.rezics.com/?path=/story/patterns-collection-editor--owner-edit)
 opens through the Collection route and AppShell. The [Collection Editor stories](src/stories/library/collections/collection-editor.stories.tsx)
 include the workbench and add-occurrence outcomes under one catalogue entry.
 
