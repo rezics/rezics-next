@@ -13,6 +13,9 @@ entry opens the full-screen composer on phones. The header waits
 for active search and keyboard focus to leave before switching layouts. Submitting a general search opens the localized results page in the same tab. Selecting a
 suggestion with its own destination opens that destination directly. The originating page keeps its own
 history entry, including its query, section and continuation.
+On standalone Search, following a subject suggestion remembers the prefix and quick type in memory
+for one return to the same reader and exact history entry. A new visit, another destination or a reader
+change retires them. Returning does not open the composer, replay suggestions or change the applied query.
 
 ## Draft, preview and submitted search
 

@@ -7,7 +7,7 @@ import searchRecording from '../../../kernel/recorded/search.json';
 import type { SuggestionResult } from '../../../search/suggestions';
 import { problem } from '../../../media/kernel';
 import { m } from '../../../paraglide/messages.js';
-import { openStorySearch } from './search-results-story';
+import { openStorySearch, searchStoryField } from './search-results-story';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 
 let releaseLate: (() => void) | undefined;
@@ -288,6 +288,9 @@ export const BookTypeaheadFromCatalogue: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(searchVisit!.router.state.location.publicHref).toContain(`/subjects/${book.id}/`));
     await waitFor(() => expect(canvas.queryByRole('dialog', { name: m.search_label() })).toBeNull());
+    searchVisit!.router.history.back();
+    await waitFor(() => expect(searchVisit!.router.state.location.publicHref).toBe(href));
+    await waitFor(() => expect(searchStoryField(canvasElement)).toHaveValue('霧岬'));
   },
 };
 

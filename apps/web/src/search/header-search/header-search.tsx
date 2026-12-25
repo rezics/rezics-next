@@ -210,6 +210,7 @@ export type HeaderSearchProps = {
   /** Only supply this for an existing suggestion operation that enforces the current scope. */
   loadScopedSuggestions?: HeaderSuggestionLoader;
   onNavigate?(href: string, scope?: SearchScope): void;
+  onFollowSuggestion?(href: string, query: string, quickType?: string): void;
   standalone?: boolean;
   /** Resolve a member's list presentation only when supplied by the read. Otherwise use its own type. */
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
@@ -1081,6 +1082,7 @@ function HeaderSearchController({
   loadSuggestions = loadGlobalHeaderSuggestions,
   loadScopedSuggestions = loadScopedHeaderSuggestions,
   onNavigate,
+  onFollowSuggestion,
   standalone = false,
   suggestionRatio,
   presentation = 'responsive',
@@ -1691,6 +1693,8 @@ function HeaderSearchController({
         searchLanguages(requestState.scope),
         advanced ? 'advanced' : undefined,
       );
+    if (standalone && requestScopeKey === suppliedScopeKey)
+      onFollowSuggestion?.(href, requestState.query, selectedType);
     visit(href);
   };
   const submitList = () => {
@@ -1765,6 +1769,11 @@ function HeaderSearchController({
       : null);
   const composer = useSearchComposer();
   useImperativeHandle(composer ?? null, () => ({
+    restorePrefix(query: string, type?: string) {
+      if (state.expanded || local || !standalone || !presetIsCurrent()) return;
+      setQuickType(type);
+      dispatch({ type: 'sync-query', query });
+    },
     editQuery(range?: { start: number; end: number }) {
       if (!presetIsCurrent()) return;
       open();
