@@ -23,7 +23,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, BookOpen, GitBranch, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
-import { BookPublicationsList } from './book-publications-list';
+import { BookPublicationsList, PublicationHeading } from './book-publications-list';
 import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref, type Locale } from '../../paraglide/runtime.js';
@@ -135,6 +135,11 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
   };
   const watchFocus = (owner: Element | null, cancel: () => void) => {
     const moved = (event: FocusEvent) => {
+      // Crossing from a chapter to a different route path gives the shell temporary focus.
+      if (catalogueFocus && !owner?.isConnected && event.target === document.getElementById('main-content')) {
+        catalogueFocus.owner = document.activeElement;
+        return;
+      }
       if (event.target !== owner && !(event.target === document.body && !owner?.isConnected)) cancel();
     };
     document.addEventListener('focusin', moved);
@@ -545,18 +550,24 @@ export function HostedBookVisitView({
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           {m.publication_back({}, options)}
         </a>
-        <h1
-          ref={catalogueHeading}
-          tabIndex={-1}
-          className="font-work-title text-[1.75rem] leading-tight font-semibold tracking-tight wrap-anywhere sm:text-4xl"
-        >
-          {m.book_reader_catalogues_heading({}, options)}
-        </h1>
+        <PublicationHeading
+          key={page ? catalogueIdentity : null}
+          subjectId={page?.subjectId}
+          heading={catalogueHeading}
+          label={
+            page?.items.some((item) => item.sourceRevisionId)
+              ? m.book_reader_catalogues_heading({}, options)
+              : undefined
+          }
+          locale={locale}
+        />
         {page ? (
           <>
             {page.items.length === 0 ? (
               <p role="status" className="max-w-prose text-muted-foreground">
-                {m.book_reader_catalogues_empty({}, options)}
+                {!chooser.cursor && !next
+                  ? m.book_reader_catalogues_none({}, options)
+                  : m.book_reader_catalogues_empty({}, options)}
               </p>
             ) : (
               <BookPublicationsList

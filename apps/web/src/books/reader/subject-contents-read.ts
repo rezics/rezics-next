@@ -10,7 +10,7 @@ import { recordPageReadCacheControl } from '../../security/page-cache';
 import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { readHostedDiscovery } from './discovery';
+import { readHostedDiscovery, solePublication } from './discovery';
 import { hostedId, type HostedFailure } from './native-api';
 import { bodySearch, hostedBookHref } from './address';
 import { checkpointBody, readHostedCheckpoint } from './checkpoint-api';
@@ -102,8 +102,8 @@ export const readSubjectBookAction = createServerFn({ method: 'GET' })
     const found = await readHostedDiscovery(client, authorization, subjectId, undefined, signal);
     if (found.state !== 'ready') return null;
     const { items, nextCursor } = found.value;
-    if (!items.some((item) => item.sourceRevisionId)) return null;
     const choose = { chapter: null, resume: false };
+    if (!items.some((item) => item.sourceRevisionId)) return nextCursor ? choose : null;
     if (authorization) {
       const saved = await readHostedCheckpoint(client, authorization, subjectId, signal).catch(() => null);
       if (saved?.state === 'ready' && saved.value.state === 'saved') {
@@ -125,8 +125,8 @@ export const readSubjectBookAction = createServerFn({ method: 'GET' })
         return choose;
       }
     }
-    const catalogue = items[0];
-    if (!catalogue || items.length !== 1 || nextCursor) return choose;
+    const catalogue = solePublication(found.value);
+    if (!catalogue) return choose;
     const root = await readHostedSubjectBranch(client, authorization, catalogue, null, null, signal);
     if (root.state !== 'ready') return choose;
     const first = root.value.items.find((row) => row.availability === 'available');

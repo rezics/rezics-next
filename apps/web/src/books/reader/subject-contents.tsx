@@ -86,7 +86,7 @@ function useContentsRows<T extends SubjectContentsItem>(read: ReadContents<T>) {
     pending,
     retry,
     empty: phase === 'ready' && !rows.length && !canReveal,
-    sole: data?.cursors.length === 0 && rows.length === 1,
+    sole: data?.cursors.length === 0 && !canReveal && rows.length === 1,
     onMore: canReveal && (phase === 'ready' || pending) ? more : undefined,
     onLess: visible > contentsPreviewSize ? less : undefined,
   };

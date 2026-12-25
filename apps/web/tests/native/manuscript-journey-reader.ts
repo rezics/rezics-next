@@ -88,7 +88,9 @@ export async function resumeChapter({ auth, stack, book }: BookShelfBoundaryFixt
   try {
     const reader = await auth.signIn('bob', { context, returnTo: `/en/books/${book.id}/read?view=catalogues` });
     const page = reader.continueOnPage();
-    await page.locator(`[data-book-catalogue="${pin.catalogueId}"]`).click();
+    await page.waitForURL(
+      (url) => url.pathname === `/en/books/${pin.catalogueId}/read` && url.searchParams.get('release') === release,
+    );
     await page
       .locator(`[data-occurrence="${occurrenceId}"]`)
       .getByRole('link', {

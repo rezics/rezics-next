@@ -22,6 +22,12 @@ const schema = v.strictObject({
 type SubjectResource = ReturnType<KernelClient['subjects']>;
 export type HostedDiscoveryPage = NonNullable<Awaited<ReturnType<SubjectResource['hostedCatalogues']['get']>>['data']>;
 
+// A single visible row on a sparse or later page is still a choice.
+export function solePublication(page: HostedDiscoveryPage, cursor?: string) {
+  const [book] = page.items;
+  return !cursor && !page.nextCursor && page.items.length === 1 && book?.sourceRevisionId ? book : null;
+}
+
 /** One current, bounded discovery page. Sparse windows retain their native continuation. */
 export async function readHostedDiscovery(
   client: KernelClient,

@@ -1,6 +1,8 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { HostedBookVisitView, hostedBookNavigationForRouter } from '../books/reader/route';
-import { parseHostedBookSearch } from '../books/reader/address';
+import { solePublication } from '../books/reader/discovery';
+import { withBookCatalogueReturn } from '../books/reader/catalogue-navigation';
+import { bookWorkReturn, hostedBookHref, parseHostedBookSearch } from '../books/reader/address';
 import { readHostedBookVisit } from '../books/reader/native-visit';
 import type { BookChapterPage } from '../books/reader/source';
 import { HostedReaderProgress } from '../books/reader/progress';
@@ -28,7 +30,26 @@ export const Route = createFileRoute('/books_/$id/read')({
     const data = { catalogueId: params.id, locale: getLocale(), search: deps };
     const { signal } = abortController;
     if (deps.view === 'opening') return readHostedBookVisit({ data, signal });
-    return (await loadOfflineBookVisit(data, signal)) ?? readHostedBookVisit({ data, signal });
+    const visit = (await loadOfflineBookVisit(data, signal)) ?? (await readHostedBookVisit({ data, signal }));
+    if (visit.state === 'catalogues') {
+      const book = solePublication(visit.page, deps.cursor);
+      if (book) {
+        const subjectId = visit.page.subjectId;
+        // Discussion still needs discovery evidence. Exit goes straight to the work.
+        const href = hostedBookHref(book.catalogueId, data.locale, {
+          subject: subjectId,
+          release: book.revisionId,
+          workReturn: bookWorkReturn(deps.workReturn, data.locale) ?? `/${data.locale}/subjects/${subjectId}`,
+        });
+        throw redirect({
+          href: withBookCatalogueReturn(href, { subjectId, cursor: null }),
+          replace: true,
+          statusCode: 302,
+          headers: { 'Cache-Control': 'private, no-store' },
+        });
+      }
+    }
+    return visit;
   },
   head: ({ match }) =>
     pageHead({ title: m.book_reader_title(), robots: 'noindex, follow' }, pageHeadContext(match.pathname)),
@@ -46,7 +67,7 @@ function BookReaderPending() {
         {search.view === 'opening'
           ? m.arc_reader_book_opening()
           : catalogues
-            ? m.book_reader_catalogues_heading()
+            ? m.rw_home_books()
             : contents
               ? m.book_reader_contents()
               : m.book_reader_title()}
