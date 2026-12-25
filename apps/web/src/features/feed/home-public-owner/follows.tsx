@@ -18,7 +18,7 @@ import { homeFeedTitle } from '../../pages/home-feed-destination';
 const operations = ['follow.put', 'follow.delete'] as const;
 type OwnFollow = { targetType: 'collection' | 'realm'; following: boolean; follow: boolean; unfollow: boolean };
 
-function targetType(item: FeedItem) {
+export function homeFollowTargetType(item: FeedItem) {
   const { destination, key, source, summary } = item;
   if (destination.id !== key.id || summary.id !== key.id || destination.kind !== key.kind) return;
   if (destination.kind === 'realm' && source === 'discovery' && key.owner === 'community') return 'realm';
@@ -37,7 +37,7 @@ function ownFollows(page: FeedPage | undefined): ReadonlyMap<string, OwnFollow> 
     return;
   const targets = new Map<string, 'collection' | 'realm'>();
   for (const item of page.feedItems) {
-    const type = targetType(item);
+    const type = homeFollowTargetType(item);
     if (!type) continue;
     if (targets.has(item.key.id)) return;
     targets.set(item.key.id, type);
@@ -125,7 +125,7 @@ export function HomeOwnerFollows({
   };
 
   const renderFollow = (item: FeedItem) => {
-    const type = targetType(item);
+    const type = homeFollowTargetType(item);
     if (!type || !bound || !page?.viewerFollows) return null;
     const targetId = item.key.id;
     const edge = rows?.get(targetId);

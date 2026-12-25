@@ -1,3 +1,4 @@
+import { FollowSignIn } from '../library/follow-sign-in';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createRealmEntryCommands, type RealmEntryCommands } from './realm-entry/commands';
 import { RealmEntryControls } from './realm-entry/controls';
@@ -22,7 +23,7 @@ import { CollectionFollowControl } from './collection-context/follow';
 import { AccountFollowControl } from './account-context/follow';
 import { writeCollectionFollow } from './collection-context/actions';
 import { collectionFollowSource } from './collection-context/schema';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { changeQuestionBoundRating } from '../features/pages/rating-actions';
@@ -598,12 +599,7 @@ export function useDiscoveryPersonalResults(input: {
           />
         );
       return expected && session.state === 'signed-out' ? (
-        <a
-          className={buttonVariants({ variant: 'link' })}
-          href={`/auth/sign-in?return_to=${encodeURIComponent(input.returnTo)}`}
-        >
-          {m.search_realm_sign_in({}, options)}
-        </a>
+        <FollowSignIn returnTo={input.returnTo} locale={options.locale} />
       ) : null;
     }
     const target = value?.observation.targets.find((target) => target.rowKey === discoveryKey(hit));

@@ -15,6 +15,11 @@ change count or review grant. Account attribution and missing or mismatched rows
 
 ## Choosing who can see a follow
 
+Signed-out readers use the same Follow placement on a disclosed target. Open sign-in with the local
+reading address, including its view and fragment. Carry no command or audience across authentication.
+On return, read the current viewer and edge before accepting a new action. Keep unavailable sessions,
+private lists, owner controls and withheld identities behind their existing checks.
+
 One click on Follow, including in More, submits the displayed starting audience. Keep the button
 whole. A lock means private. A public default adds Public to the action and a globe on the button.
 A missing or unresolved preference starts private.

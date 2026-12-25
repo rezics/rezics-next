@@ -1,3 +1,4 @@
+import { FollowSignIn } from '../../library/follow-sign-in';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
@@ -11,6 +12,7 @@ import { DocumentBody } from '../../document-body';
 import { NativeDocumentImage } from '../../threads/document-media-image';
 import { m } from '../../paraglide/messages.js';
 import { isMentionHandle } from '../../kernel/mention-handles';
+import { useSession } from '../../session/query';
 import { PostAuthorFollow } from '../../threads/post-author-follow';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import type { CommunityThread } from './subject-community';
@@ -218,6 +220,11 @@ function SubjectReviewBody({
   );
 }
 
+function GuestReviewFollow({ handle }: { handle: string }) {
+  const session = useSession();
+  return session.state === 'signed-out' ? <FollowSignIn author={handle} /> : null;
+}
+
 export function SubjectReviewRow({
   followReader,
   thread,
@@ -276,13 +283,16 @@ export function SubjectReviewRow({
             </span>
           )}
         </Byline>
-        {followReader &&
-        author &&
+        {author &&
         thread.nativeCard?.author !== null &&
         author.id === thread.authorId &&
         author.state !== 'deleted' &&
         isMentionHandle(author.handle) ? (
-          <PostAuthorFollow {...followReader} authorId={author.id} handle={author.handle} />
+          followReader ? (
+            <PostAuthorFollow {...followReader} authorId={author.id} handle={author.handle} />
+          ) : (
+            <GuestReviewFollow handle={author.handle} />
+          )
         ) : null}
       </div>
       <div data-slot="subject-review-content" className="w-full min-w-0 space-y-3 @min-[38rem]/review:flex-1">

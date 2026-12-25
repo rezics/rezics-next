@@ -1,3 +1,4 @@
+import { FollowSignIn } from '../library/follow-sign-in';
 import { publicationReturnForPlace } from './publication-return';
 import { ThreadPublicationPin } from '../community/realm-community/publication-controls';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
@@ -888,6 +889,7 @@ export function ThreadReadingPost({
   personalReady,
   onChange,
   anchorId,
+  returnTo,
   target,
   counts,
   value,
@@ -1397,22 +1399,23 @@ export function ThreadReadingPost({
           showAuthor={authors !== null && authorId !== undefined}
           className="min-h-8 min-w-0 flex-1 basis-40"
           action={
-            signedIn &&
-            personalReady &&
             !editing &&
-            viewerId &&
             authorId &&
             !ownsPost &&
             author?.id === authorId &&
             author.state !== 'deleted' &&
             isMentionHandle(author.handle) ? (
-              <PostAuthorFollow
-                key={lifetime.id}
-                authorId={authorId}
-                handle={author.handle}
-                viewerId={viewerId}
-                isCurrent={() => commandReady()}
-              />
+              signedIn && personalReady && viewerId ? (
+                <PostAuthorFollow
+                  key={lifetime.id}
+                  authorId={authorId}
+                  handle={author.handle}
+                  viewerId={viewerId}
+                  isCurrent={() => commandReady()}
+                />
+              ) : !signedIn && sessionKnown && sessionRecord?.state === 'signed-out' ? (
+                <FollowSignIn author={author.handle} returnTo={`${returnTo.split('#')[0]}#${anchorId}`} />
+              ) : null
             ) : null
           }
         />

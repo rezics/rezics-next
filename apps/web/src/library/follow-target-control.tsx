@@ -10,6 +10,7 @@ import {
   type HistoryOrigin,
 } from './history-current-origin';
 import { readCurrentFollowState, readFollowState, setFollow } from './follow-actions';
+import { FollowSignIn } from './follow-sign-in';
 import { FollowControl, type FollowControlProps } from './follow-control';
 import type { FollowState } from './follow-records';
 import { createFollowIntent, type FollowIntentOwner } from './mine-following-intent';
@@ -152,6 +153,8 @@ export function FollowTargetControl({
     },
     queryClient,
   );
+  if (origin.session.state === 'signed-out' && !onRemoved && !onRefollowed && !menuTitle)
+    return <FollowSignIn renderAction={renderAction} />;
   if (viewer === null || (!origin.retained[1] && !origin.retained[2]) || (renderAction && !canFollow && !canRemove))
     return renderAction?.({ following: false, entry: null }) ?? null;
   const initial: FollowState =

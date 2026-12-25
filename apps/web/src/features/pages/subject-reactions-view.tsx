@@ -61,7 +61,7 @@ export function SubjectMoreActions({
       {...(bookActions?.title ? { panelTarget: bookActions.title } : {})}
       renderAction={({ entry, following, visibility, openOptions }) => {
         const entries: MenuEntry[] = [...extraEntries];
-        if (showFollow && entry?.type === 'item') {
+        if (showFollow && (entry?.type === 'item' || entry?.type === 'link')) {
           const showOptions = () => openOptions?.(opener.current ?? undefined);
           entries.push({
             ...entry,

@@ -8,7 +8,6 @@ import { useCandidateReading, type CandidateReading } from './candidate-reading-
 import { subjectHref } from '../../subject/load-subject';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { defaultReader, type Reader } from '../../subject/reader';
-import { useSession } from '../../session/query';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { ConceptAssociations, ConceptAliases, ConceptWorksDisclosure } from './source-concept-reading/associations';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
@@ -271,7 +270,6 @@ function ConceptVisitView({
   );
   const { FollowTarget } = useSearchLibraryActionHost();
   const followOrigin = useMemo(() => ({ lifetime: source, isCurrent: source.active }), [source]);
-  const { state: sessionState } = useSession();
   const title = pickText(read?.public.subject.labels ?? {}, locale);
   const factsHref = catalogueEntries.facts({ id, label: title.text, locale }).href;
   const correctionReturn = returnTo ? `${factsHref}?${new URLSearchParams({ returnTo })}` : factsHref;
@@ -547,14 +545,6 @@ function ConceptVisitView({
           >
             {read.definition.text}
           </p>
-        )}
-        {read?.admitted && sessionState === 'signed-out' && (
-          <a
-            className={linkClass}
-            href={`/auth/sign-in?return_to=${encodeURIComponent(catalogueEntries.concepts({ id, label: title.text, locale }).href)}`}
-          >
-            {m.concept_visit_follow_sign_in({}, o)}
-          </a>
         )}
       </header>
       {(invalidConceptVisit || invalidHierarchy) && (
