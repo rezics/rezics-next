@@ -1,3 +1,4 @@
+import { scrollToPassage } from './scroll-to-passage';
 import { PublicComparison } from './public-comparison';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -244,7 +245,7 @@ export function KnowledgeDocumentPage({
     if (!target || region.ownerDocument.activeElement !== region.ownerDocument.body) return;
     const previousTabIndex = target.getAttribute('tabindex');
     target.tabIndex = -1;
-    target.scrollIntoView?.({ block: 'center' });
+    scrollToPassage(target);
     target.focus({ preventScroll: true });
     return () => {
       if (previousTabIndex === null) target.removeAttribute('tabindex');
