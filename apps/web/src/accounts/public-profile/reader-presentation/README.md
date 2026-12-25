@@ -7,11 +7,14 @@ independent of that response. Native Settings outcomes distinguish unavailable, 
 mismatched reading from successful conservative preferences. Failure retires the private query; retry acquires a
 fresh lease and query under the current page and reader, without a public page reread.
 
-Decision: retain a compact read-again trigger throughout the signed-in episode so completion announces its status
-without moving focus; reset local cover and spoiler disclosure when the preference response changes, preserving public
-navigation and the existing populated/empty contribution return-recovery mounts.
+An ordinary visit has no reading task. Offer current spoiler and image choices and an explicit reload in the
+signed-in reader's You menu during the visit. The shell supplies only an empty mount point. The visit owns the
+controls and data. Keep unavailable states and recovery on the page too. A focused retry announces completion
+and stays in place until blur. Settings explains its signed-out visitor preview in the dialog.
 
-The Settings editor remains Performance-owned. Content owns contribution context and native actions; this adapter
+Keep account navigation and contribution return hosts mounted across preference responses. Reset local artwork,
+cover and spoiler reveals through the response scope. Account pages offer a catalogue sources link only for
+their actual linked identity. Keep supplied credits available independently of that link.
+
+The Settings editor remains Performance-owned. Content owns contribution context and native actions. This adapter
 supplies neither author-context preparation nor operation authority.
-
-Stable composition component identities are required to keep public links and existing return-recovery hosts mounted during preference updates; reading response scope resets disclosure controls without replacing those hosts.

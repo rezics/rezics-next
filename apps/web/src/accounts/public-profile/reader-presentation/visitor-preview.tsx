@@ -44,6 +44,7 @@ export function VisitorProfilePreview({ accountId, handle }: PreviewAddress) {
             </DialogClose>
           </div>
           <DialogDescription>{m.settings_profile_visitor_preview_description()}</DialogDescription>
+          <p className="text-sm text-muted-foreground">{m.profile_reading_signed_out()}</p>
         </DialogHeader>
         {open ? <VisitorProfileVisit key={locale} accountId={accountId} handle={handle} locale={locale} /> : null}
       </DialogContent>

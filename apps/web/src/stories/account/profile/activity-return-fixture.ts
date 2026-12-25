@@ -13,9 +13,9 @@ const recorded = recordedProfile.reads.r11.body.posts;
 const first = recorded[2]!;
 const later = recorded[1]!;
 const survivor = recorded[0]!;
-const account = recordedProfile.reads.r1.body.accounts[0]!;
+const recordedAccount = recordedProfile.reads.r1.body.accounts[0]!;
 
-export const activityReturnProfile = { name: account.displayName, handle: account.handle };
+export const activityReturnProfile = { name: recordedAccount.displayName, handle: recordedAccount.handle };
 export const activityReturnFirstTitle = first.thread.title;
 export const activityReturnPost = {
   id: later.id,
@@ -35,12 +35,38 @@ export function currentActivityReturnFixture(): ActivityReturnFixture {
 }
 
 /** Bind the exact contribution and its conversation to one set of current, public route fixtures. */
-export function installActivityReturnFixture(initial: 'populated' | 'sparse' = 'populated') {
-  const overview = profilePage();
-  const posts = contributionPage('posts');
-  for (const read of Object.values(posts.reads)) {
+export function installActivityReturnFixture(initial: 'populated' | 'sparse' | 'withheld' = 'populated') {
+  // The older activity recording predates the UUID checks on the personal account read.
+  const account =
+    initial === 'withheld' ? { ...recordedAccount, id: '0192f3a0-6c1e-7b2a-9d4e-000000000813' } : recordedAccount;
+  const overview = profilePage({ accountOnly: initial === 'withheld' });
+  const posts = contributionPage('posts', initial === 'withheld');
+  if (initial === 'withheld') {
+    const avatar = {
+      media: '0192f3a0-6c1e-7b2a-a001-000000000001',
+      width: 512,
+      height: 512,
+      placeholder: { thumbhash: '', color: '#46607a' },
+      variants: [
+        { format: 'webp', width: 160 },
+        { format: 'webp', width: 320 },
+      ],
+      focalPoint: null,
+      withheld: 'suitability',
+      credit: { rightsHolder: 'Mira Okabe', license: 'CC BY 4.0' },
+    };
+    for (const page of [overview, posts])
+      for (const { body } of Object.values(page.reads))
+        if (isRecord(body) && Array.isArray(body.accounts))
+          for (const row of body.accounts) if (isRecord(row) && row.id === recordedAccount.id) row.avatar = avatar;
+  }
+  const postPages = initial === 'withheld' ? [overview, posts] : [posts];
+  for (const read of postPages.flatMap((page) => Object.values(page.reads))) {
     if (isRecord(read.body) && Array.isArray(read.body.posts))
-      read.body = { posts: initial === 'sparse' ? [] : [first], next: activityReturnCursor };
+      read.body = {
+        posts: initial === 'sparse' ? [] : initial === 'withheld' ? [later] : [first],
+        next: initial === 'withheld' ? null : activityReturnCursor,
+      };
   }
 
   const replySource = recordedPosts.posts[1];
@@ -113,11 +139,37 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' = '
     if (origin !== storyKernelOrigin) return existingFetch(input, init);
     if (request.method === 'POST' && pathname === '/v1/pages:read') {
       const { target } = (await request.clone().json()) as { target?: { account?: string; view?: string } };
-      if (target?.account === activityReturnProfile.handle && (target.view === 'posts' || !target.view))
-        return Response.json({ ...(target.view === 'posts' ? posts : overview), account: account.id });
+      if (target?.account === activityReturnProfile.handle && (target.view === 'posts' || !target.view)) {
+        const page = target.view === 'posts' ? posts : overview;
+        const response = { ...page, account: account.id };
+        return Response.json(
+          initial === 'withheld'
+            ? JSON.parse(JSON.stringify(response).replaceAll(recordedAccount.id, account.id))
+            : response,
+        );
+      }
+    }
+    if (
+      initial === 'withheld' &&
+      pathname === '/v1/accounts' &&
+      request.method === 'GET' &&
+      searchParams.get('ids') === account.id
+    )
+      return Response.json({ accounts: [account], next: null });
+    if (
+      initial === 'withheld' &&
+      request.method === 'POST' &&
+      pathname === '/v1/viewerActions' &&
+      request.headers.get('authorization') === 'Bearer recorded-story-token'
+    ) {
+      const { resources } = await request.clone().json();
+      const resource = resources?.[0];
+      if (resources?.length === 1 && resource?.type === 'access.account' && resource.id === account.id)
+        return Response.json({ resources: [{ ...resource, viewerActions: [] }] });
     }
     if (request.method === 'GET') {
       if (pathname === feedPath) {
+        if (initial === 'withheld') return Response.json({ posts: [{ ...later, authorId: account.id }], next: null });
         if (searchParams.get('order') === 'oldest') {
           const cursor = searchParams.get('cursor');
           if (!cursor) return Response.json({ posts: [survivor], next: 'oldest/next' });

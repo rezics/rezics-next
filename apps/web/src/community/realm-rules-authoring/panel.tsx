@@ -7,6 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeUrl } from '../../paraglide/runtime.js';
 import { DocumentBody } from '../../document-body';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { draftFetch, InlinePostEditor, PostComposer } from '../../threads/composer';
 import { revisePost } from '../../threads/actions';
 import type { RealmAppearanceCallerLifetime } from '../realm-appearance-caller-lifetime';
@@ -82,24 +83,23 @@ function CurrentRules({
 }) {
   return (
     <div className="min-w-0 space-y-3 rounded-xl bg-muted p-4" data-current-rules>
-      <dl className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
-        <dt>{m.realm_rules_authoring_author()}</dt>
-        <dd className="break-all">{current.authorId}</dd>
-        <dt>{m.thread_history_licence()}</dt>
-        <dd className="break-words">{current.licence}</dd>
-        <dt>{m.realm_rules_authoring_language()}</dt>
-        <dd>{current.language ?? m.realm_rules_authoring_language_unknown()}</dd>
-      </dl>
-      <div
-        lang={current.language ?? undefined}
-        className="max-h-96 min-w-0 overflow-auto break-words rounded-lg bg-muted/40 p-3"
-      >
+      <div lang={current.language ?? undefined} className="max-h-96 min-w-0 overflow-auto break-words">
         <DocumentBody
           document={current.body}
           locale={getLocale()}
           renderImage={() => <span>{m.realm_rules_authoring_image_unavailable()}</span>}
         />
       </div>
+      <dl className="grid min-w-0 gap-x-3 gap-y-1 border-t border-border pt-3 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
+        <dt>{m.realm_rules_authoring_author()}</dt>
+        <dd className="min-w-0">
+          <ResourceIdentifier value={current.authorId} />
+        </dd>
+        <dt>{m.thread_history_licence()}</dt>
+        <dd className="break-words">{current.licence}</dd>
+        <dt>{m.realm_rules_authoring_language()}</dt>
+        <dd>{current.language ?? m.realm_rules_authoring_language_unknown()}</dd>
+      </dl>
       {selectionChanged && (
         <a
           className="text-sm text-primary underline"

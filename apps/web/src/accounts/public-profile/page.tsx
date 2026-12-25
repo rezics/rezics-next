@@ -93,6 +93,9 @@ export function PublicProfilePage({
           <ProfileReadingResponse value={reading?.response ?? 'public'}>
             <SubjectPage
               {...props}
+              accountReading={
+                reading && <ProfileReadingStatus key={reading.visit} reading={reading} locale={props.locale} />
+              }
               accountActions={
                 <>
                   {props.accountActions}
@@ -129,7 +132,6 @@ export function PublicProfilePage({
                     </a>
                   )}
                   {publicProfile && active === 'overview' && <ProfileAchievementBadges accountId={publicProfile.id} />}
-                  {reading && <ProfileReadingStatus reading={reading} locale={props.locale} />}
                   {publicProfile && active === 'overview' && (
                     <div className="border-t border-border pt-4 text-sm empty:hidden" data-slot="profile-staff">
                       <AccountStaffLinks accountId={publicProfile.id} />

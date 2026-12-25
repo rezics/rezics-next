@@ -75,8 +75,8 @@ export function profilePage(
 export type ContributionView = 'posts' | 'reviews' | 'collections';
 
 /** Illustrative dedicated composition over the same admitted recording, with no extra product reads. */
-export function contributionPage(view?: ContributionView): SubjectPageData {
-  const page = profilePage();
+export function contributionPage(view?: ContributionView, accountOnly = false): SubjectPageData {
+  const page = profilePage({ accountOnly });
   if (!view) return page;
   const sourcePlan = planReads(platformRegistry, page.document as CompositionDocument, {
     subject: page.subject,

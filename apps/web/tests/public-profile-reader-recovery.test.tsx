@@ -24,6 +24,7 @@ for (const view of ['overview', 'posts'] as const) {
       { sessionQuery },
       { useProfileReading },
       { PublicProfilePage },
+      { ReadingToolsProvider, ReadingToolsSlot },
       fixtures,
       { subjectPageMessages, viewTabLabels },
       { subjectTabs },
@@ -38,6 +39,7 @@ for (const view of ['overview', 'posts'] as const) {
       import('../src/session/query'),
       import('../src/accounts/public-profile/reader-presentation/adapter'),
       import('../src/accounts/public-profile/page'),
+      import('../src/shell/reading-tools'),
       import('../src/stories/account/profile/fixtures'),
       import('../src/features/pages/route-support'),
       import('../src/features/pages/views'),
@@ -105,7 +107,13 @@ for (const view of ['overview', 'posts'] as const) {
     function Harness() {
       const [, force] = useState(0);
       refresh = () => force((value) => value + 1);
-      return createElement(QueryClientProvider, { client }, createElement(Caller));
+      return createElement(
+        QueryClientProvider,
+        { client },
+        createElement(ReadingToolsProvider, {
+          children: [createElement(Caller, { key: 'caller' }), createElement(ReadingToolsSlot, { key: 'tools' })],
+        }),
+      );
     }
     const router = createRouter({
       isServer: false,
@@ -128,14 +136,17 @@ for (const view of ['overview', 'posts'] as const) {
       expect(runtime.nativeReads).toHaveLength(count);
       return runtime.nativeReads[count - 1]!;
     };
-    const status = () => host.querySelector('[data-slot="profile-reading"] [role="status"]')!;
+    const inline = () => host.querySelector('[data-slot="profile-reading"]');
+    const menu = () => host.querySelector<HTMLDetailsElement>('[data-slot="profile-reading-tools"]');
+    const status = () => (inline() ?? menu())!.querySelector('[role="status"]')!;
     const waitForStatus = async (text: string) => {
       for (let attempt = 0; attempt < 30 && !status()?.textContent?.includes(text); attempt++) await runtime.settle();
     };
-    const retry = () => host.querySelector<HTMLButtonElement>('[data-slot="profile-reading"] button')!;
+    const retry = () => (inline() ?? menu())!.querySelector<HTMLButtonElement>('button')!;
     const safe = () => expect(host.querySelector('[data-slot="cover"][data-state="withheld"]')).not.toBeNull();
     const clickRetry = async () => {
       await act(async () => {
+        if (!inline()) menu()!.open = true;
         retry().focus();
         retry().click();
       });
@@ -149,8 +160,8 @@ for (const view of ['overview', 'posts'] as const) {
       safe();
       expect(status().textContent).toContain('Reading your preferences');
       first.work.resolve({ status: 503, error: { code: 'unavailable' }, headers: new Headers() });
-      await waitForStatus('unavailable');
-      expect(status().textContent).toContain('unavailable');
+      await waitForStatus(m.profile_reading_unavailable());
+      expect(status().textContent).toContain(m.profile_reading_unavailable());
       safe();
       const returnLink = () =>
         host.querySelector<HTMLAnchorElement>(
@@ -172,8 +183,9 @@ for (const view of ['overview', 'posts'] as const) {
       // Moving focus while retry is pending must win over its completion.
       publicLink.focus();
       recovered.work.resolve(runtime.result('show'));
-      await waitForStatus('preferences are applied');
-      expect(status().textContent).toContain('preferences are applied');
+      await waitForStatus(m.settings_reading_show());
+      expect(status().textContent).toContain(m.settings_reading_show());
+      expect(inline()).toBeNull();
       expect(host.querySelector('[data-slot="cover"][data-state="withheld"]') === null).toBe(true);
       expect(publicLink.isConnected).toBe(true);
       expect(window.location.href).toBe(`https://rezics.test${address()}`);
@@ -181,7 +193,10 @@ for (const view of ['overview', 'posts'] as const) {
       expect(document.activeElement === publicLink).toBe(true);
       expect(host.querySelector('[data-slot="contribution-return-recovery"]') === recovery).toBe(true);
       expect(JSON.stringify(page.reads)).toBe(publicReads);
-      // A successful cautious preference value still means personalized reading.
+      // An explicit refresh in the account menu keeps its trigger and the public navigation in place.
+      const reload = retry();
+      const navigation = host.querySelector('[data-slot="profile-links"]');
+      expect(navigation).not.toBeNull();
       await clickRetry();
       const cautious = await nextRead(3);
       expect(currentReading!.state).toBe('loading');
@@ -191,9 +206,12 @@ for (const view of ['overview', 'posts'] as const) {
       ).toContain('withheld');
       safe();
       cautious.work.resolve(runtime.result('blur'));
-      await waitForStatus('preferences are applied');
-      expect(status().textContent).toContain('preferences are applied');
-      expect(document.activeElement === trigger).toBe(true);
+      await waitForStatus(m.settings_reading_blur());
+      expect(status().textContent).toContain(m.settings_reading_blur());
+      expect(inline()).toBeNull();
+      expect(document.activeElement === reload).toBe(true);
+      expect(host.querySelector('[data-slot="profile-links"]') === navigation).toBe(true);
+      expect(menu()?.open).toBe(true);
       safe();
       const reveal = host.querySelector<HTMLButtonElement>('[data-slot="cover"] button')!;
       expect(reveal).not.toBeNull();
@@ -202,9 +220,9 @@ for (const view of ['overview', 'posts'] as const) {
       const failedRetry = await nextRead(4);
       safe(); // Explicit content reveals retire with the response, even before the new read completes.
       failedRetry.work.resolve({ status: 503, error: { code: 'unavailable' }, headers: new Headers() });
-      await waitForStatus('unavailable');
+      await waitForStatus(m.profile_reading_unavailable());
       safe();
-      expect(status().textContent).toContain('unavailable');
+      expect(status().textContent).toContain(m.profile_reading_unavailable());
       await clickRetry();
       const retired = await nextRead(5);
       await act(async () => {
@@ -220,8 +238,9 @@ for (const view of ['overview', 'posts'] as const) {
       await runtime.settle();
       safe();
       replacement.work.resolve(runtime.result('blur'));
-      await waitForStatus('preferences are applied');
-      expect(status().textContent).toContain('preferences are applied');
+      await waitForStatus(m.settings_reading_blur());
+      expect(status().textContent).toContain(m.settings_reading_blur());
+      expect(inline()).toBeNull();
       safe();
       // Native prepared identity, rather than browser intent, decides whether a response matches.
       runtime.setReader('reader-a');
@@ -312,7 +331,8 @@ for (const view of ['overview', 'posts'] as const) {
       await render();
       expect(currentReading!.state).toBe('signed-out');
       expect(currentReading!.reader).toEqual({ spoilerLevel: 0, suitability: 'blur' });
-      expect(status().textContent).toBe(m.profile_reading_signed_out({}, { locale }));
+      expect(inline()).toBeNull();
+      expect(menu()).toBeNull();
       expect(host.querySelector('[data-slot="profile-reading"] button')).toBeNull();
       expect(runtime.nativeReads).toHaveLength(beforeVisitor);
       expect(returnLink()?.getAttribute('href')).toBe('/fr/@other');
