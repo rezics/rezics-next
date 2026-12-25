@@ -14,13 +14,16 @@ A missing or unrelated report uses the same concealed unknown/not-visible state.
 
 Follow Report from a Post through Lost Response. Close and reopen recovery, verify again and retry.
 Match the receipt in Reporter History → Similar Reports. Both posts are unavailable with the same timestamps
-and reason. Select the matching report, open its status and return to the focused selection.
+and reason. Open the matching receipt and return to the focused report.
 The report remains actioned independently of later appeals or availability.
+
+Start in My reports. Compare a pending discussion and a dismissed post in that discussion. Opening the post receipt
+changes its target availability. Returning to the same row removes the original post link.
 
 The receipt separates the ordered UTC timeline from the submitted evidence, current availability and reference
 disclosure. The `FullEvidence` pattern keeps a long submission visible and checks both timestamps and the reachable
 report, target and revision references. The routed history and receipt stories prepare synthetic signed-in report
-reads for the same viewer. `KeyboardHistory` follows selection, exact entry and return to the selected row.
+reads for the same viewer. `KeyboardHistory` opens an older receipt directly and returns to its page and row.
 
 Patterns/Reporter status uses the same presenter as Pages/Reporter status. Review the same IDs with phone390 and
 desktop1280 viewport globals, locale and theme globals; no viewport or locale exports. Pattern IDs:

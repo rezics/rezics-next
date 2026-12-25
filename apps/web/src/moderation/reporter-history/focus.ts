@@ -79,7 +79,7 @@ export function createReporterHistoryFocus() {
     navigating(query: ReporterHistoryQuery | null) {
       if (request && (!query || request.operands !== `history:${operandsKey(query)}`)) cancel();
     },
-    arrive(root: HTMLElement, query: ReporterHistoryQuery, current: () => boolean) {
+    arrive(root: HTMLElement, query: ReporterHistoryQuery, current: () => boolean, returnId = query.reportId) {
       const activation = request;
       if (!activation) return;
       if (activation.operands !== `history:${operandsKey(query)}`) return;
@@ -88,9 +88,9 @@ export function createReporterHistoryFocus() {
       if (document.activeElement !== activation.source && !routeFocus(document, document.activeElement))
         return cancel();
       // Exact native selection may accompany a bounded page. Focus only its admitted status link.
-      const selected = query.reportId
+      const selected = returnId
         ? [...root.querySelectorAll<HTMLAnchorElement>('a[data-reporter-status]')].find(
-            (link) => link.dataset.reportId === query.reportId,
+            (link) => link.dataset.reportId === returnId,
           )
         : undefined;
       const target = selected ?? root.querySelector<HTMLElement>('#reporter-history-heading');

@@ -251,8 +251,8 @@ Preparing, denial, cursor expiry and dependency failure remain distinct from an 
 
 My reports is a localized, signed-in Library destination backed by public native exposure. Web admits a visit through
 the current session incarnation and native account authorization; it does not require a private-control operation
-grant. The served route uses one replacement page, exact selected-report confirmation and the fixed local status
-return carrying its opaque cursor and selected report ID. Session, credential, exposure, locale, source and
+grant. The served route uses one replacement page, exact selected-report confirmation and a fixed local return
+carrying its opaque cursor and original selection. Session, credential, exposure, locale, source and
 navigation replacement retire the visit.
 
 The public report dialog names the kind of item and includes the supplied discussion or Subject title when available.
@@ -263,24 +263,25 @@ The signed-in receipt link, history and receipt show the last eight characters o
 reports made in the same minute even when their targets are unavailable. The suffix is a reading aid only.
 Use the full report ID for navigation and selection, and expand references to compare matching suffixes.
 
-Each history row uses ContentItem with one outcome and a selection control. Only the selected row offers
-a status link after the exact report is admitted. It replaces the selection button and receives keyboard focus
-after selection and on return, unless the reader has moved focus. Its anchor carries the report ID and current
-cursor. Selection still starts its own first window. Status return rereads the captured page with that report selected.
+Each admitted history entry includes its own report GET. A single ListRowLink opens that exact private
+receipt under fresh reporter admission. Keep the target reader and reference disclosure independent.
+The history cursor binds the original native selection, including its absence. Reuse both operands unchanged
+on return. A local fragment identifies the opened report for focus among newly admitted rows. It never
+selects a report in Kernel. The current visit remembers that ID for browser Back. If the row disappeared,
+show the missing-row message and focus the heading. Never substitute another row.
 
 ### Reporter reading hierarchy
 
-The supplied public target label leads each row, followed by the native reason and submitted/reviewed times. An
+Show the outcome and reason together above the public target label, then the submission and review times. An
 unavailable target has no label, target ID, kind or destination in history markup or attributes. It still has its
-own report reference, outcome and selection, which enables its exact status action. Report and submitted-revision
+own report reference, outcome and exact status action. Report and submitted-revision
 references remain inspectable in a native disclosure; available target references never substitute for report identity.
 Unknown native reason strings remain readable. Rows keep native order and frontier, with no lookup, hydration or
 invented context.
 
-The single outcome describes the supplied history observation. One instruction above the list describes the selection
-gate for every row and distinguishes it from a fresh exact status read. Only the selected row links to status so
-the return preserves its coordinates and keyboard orientation. The status page leads with its
-own observed outcome, target availability and submission. On phones the timeline follows the submission. The timeline contains only observed events. Show the submitted reason, any supplied
+The row outcome describes the history observation. The receipt leads with the fresh outcome, then the submitted
+reason and evidence, followed by current target availability. On phones the timeline follows the submission.
+The timeline contains only observed events. Show the submitted reason, any supplied
 evidence, current target availability and inspectable references. Times use UTC. A missing review time on a
 resolved receipt is explicitly unavailable. The receipt retains the submitted target reference even when that exact response marks the target
 unavailable. History offers a separate target action only for a supplied public destination.

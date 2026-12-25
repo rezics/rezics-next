@@ -58,13 +58,15 @@ function createRouteCoordinates(cache: QueryClient) {
   let router: object | undefined;
   let cancelFocus = () => {};
   let status: string | undefined;
-  let returning = false;
+  let returning: string | undefined;
+  let returned: string | undefined;
   const clear = () => {
     cancelFocus();
     coordinates.clear();
     source = undefined;
     status = undefined;
-    returning = false;
+    returning = undefined;
+    returned = undefined;
   };
   // Reuse the installed browser observation; no independent session observer.
   browser.subscribeCache((event) => {
@@ -98,10 +100,11 @@ function createRouteCoordinates(cache: QueryClient) {
     status(reportId: string) {
       status = reportId;
     },
+    returnedReport: () => returned,
     navigating(path: string, query: ReporterHistoryQuery | null) {
       if (status && path === `/moderation/reports/${status}`) {
+        returning = status;
         status = undefined;
-        returning = true;
         return;
       }
       if (
@@ -109,7 +112,8 @@ function createRouteCoordinates(cache: QueryClient) {
         query &&
         (coordinates.capture(query) || (returning && coordinates.acceptsAddress(query)))
       ) {
-        returning = false;
+        returned = returning;
+        returning = undefined;
         return;
       }
       clear();
