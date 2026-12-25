@@ -77,6 +77,7 @@ const records = t.Object(
 const entry = t.Object(
   {
     id,
+    audience,
     note,
     createdAt: date,
     updatedAt: date,

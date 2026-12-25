@@ -197,16 +197,30 @@ export const LikeWithoutCollections: Story = {
     });
     await userEvent.click(trigger);
     const panel = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
-    const like = await within(panel).findByRole('button', {
-      name: `${m.like_add_to_liked()} ${m.library_visibility_public()}`,
+    const view = within(panel);
+    const like = await view.findByRole('button', { name: m.like_add_to_liked() });
+    const audience = await view.findByRole('button', {
+      name: m.library_manage_likes() + ' · ' + m.library_visibility_public(),
     });
     await waitFor(() => expect(like).toHaveAttribute('aria-disabled', 'false'));
     await expect(panel.querySelector('[data-collection-rows]')).toBeNull();
-    await userEvent.click(like);
+    await userEvent.click(audience);
+    await expect(like).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(view.getAllByRole('radio')[0]!);
+    await userEvent.click(view.getByRole('button', { name: m.reaction_like() }));
     await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'true'));
-    await expect(like).toHaveAccessibleName(`${m.library_dynamic_liked()} ${m.library_visibility_public()}`);
+    await expect(audience).toHaveTextContent(m.library_visibility_private());
+    await expect(like).toHaveAccessibleName(m.library_dynamic_liked());
+    await userEvent.click(audience);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(audience).toHaveFocus());
+    await expect(like).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(like);
     await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'false'));
+    await expect(audience).toHaveTextContent(m.library_visibility_public());
+    await userEvent.click(like);
+    await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'true'));
+    await expect(audience).toHaveTextContent(m.library_visibility_public());
   },
 };
 export const ChangedCollectionVisibility: Story = {
@@ -380,7 +394,7 @@ export const CollectionMenuOpen: Story = {
   play: async (context) => {
     const sheet = await openCollectionMenu(context);
     await within(sheet).findByRole('button', {
-      name: `${m.library_dynamic_liked()} ${m.library_visibility_private()}`,
+      name: m.library_manage_likes() + ' · ' + m.library_visibility_private(),
     });
     await within(sheet).findByRole('heading', { name: m.library_subject_chooser_heading() });
     await waitFor(() =>

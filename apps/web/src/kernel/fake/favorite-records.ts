@@ -71,8 +71,9 @@ export const routes: FakeRoute[] = [
       if (query.has('collectionId')) return;
       const entries = visit
         .filter(({ destination }) => destination?.kind === 'favorites')
-        .map(({ id, target, savedAt }) => ({
+        .map(({ id, target, savedAt, audience }) => ({
           id,
+          audience,
           target,
           createdAt: savedAt,
           updatedAt: savedAt,
