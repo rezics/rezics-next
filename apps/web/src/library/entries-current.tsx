@@ -4,11 +4,10 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
 import { LayoutGridIcon, ListIcon, Table2Icon } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { choiceGroupClass, choiceItemClass, choiceMobileEndClass } from '@rezics/ui/choice-controls';
+import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { cn } from '@rezics/ui/utils';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import type { LibraryEntryStateWrite } from './entries-read';
@@ -182,7 +181,7 @@ export function DisplayControls({
               key={layout}
               href={shelfHref(locale, choice({ layout, layoutExplicit: true }))}
               aria-current={display.layout === layout ? 'page' : undefined}
-              className={`${selected(display.layout === layout)}${layout === 'table' ? ' max-sm:hidden' : ''}`}
+              className={selected(display.layout === layout)}
             >
               {layoutLabel(layout)}
             </a>
@@ -230,16 +229,7 @@ export function DisplayControls({
         {shelfLayouts.map((layout) => {
           const Icon = layoutIcons[layout];
           return (
-            <ToggleGroupItem
-              key={layout}
-              value={layout}
-              title={layoutLabel(layout)}
-              className={cn(
-                choiceItemClass,
-                layout === 'table' && 'max-sm:hidden',
-                layout === 'list' && choiceMobileEndClass,
-              )}
-            >
+            <ToggleGroupItem key={layout} value={layout} title={layoutLabel(layout)} className={choiceItemClass}>
               {compact ? <Icon aria-hidden="true" /> : null}
               <span className={compact ? 'sr-only' : undefined}>{layoutLabel(layout)}</span>
             </ToggleGroupItem>
@@ -247,14 +237,12 @@ export function DisplayControls({
         })}
       </ToggleGroup>
       {display.layout === 'table' && !label && tableAvailable ? (
-        <div className="hidden sm:block">
-          <ShelfColumnsControl
-            {...(display.columns ? { value: display.columns } : {})}
-            disabled={!hydrated}
-            view={stateSearch}
-            {...(isCurrent ? { isCurrent } : {})}
-          />
-        </div>
+        <ShelfColumnsControl
+          {...(display.columns ? { value: display.columns } : {})}
+          disabled={!hydrated}
+          view={stateSearch}
+          {...(isCurrent ? { isCurrent } : {})}
+        />
       ) : null}
       {display.layout === 'grid' ? (
         <details data-shelf-size className="min-w-0">

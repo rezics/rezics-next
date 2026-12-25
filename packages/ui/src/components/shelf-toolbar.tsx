@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { useIsMobile } from '../hooks/use-mobile.ts';
 import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '../patterns/choice-controls.tsx';
 import { Field, FieldLabel } from '../shadcn/field.tsx';
 import { Button } from '../shadcn/button.tsx';
@@ -141,12 +140,9 @@ type Props = {
 /** Shelf controls combine shadcn primitives; the registry has no shelf toolbar. */
 export function ShelfToolbar(p: Props) {
   const { labels: l } = p;
-  const isMobile = useIsMobile();
   const sortId = useId();
   const directionId = useId();
-  const layoutOptions = (isMobile ? (['grid', 'list'] as const) : (['grid', 'list', 'table'] as const)).map(
-    (value) => ({ value, label: l[value] }),
-  );
+  const layoutOptions = (['grid', 'list', 'table'] as const).map((value) => ({ value, label: l[value] }));
   const sortOptions = p.sorts;
   const directionOptions = [
     { value: 'asc', label: l.ascending },
@@ -254,7 +250,7 @@ export function ShelfToolbar(p: Props) {
         label={l.layout}
         className="sm:hidden"
         value={p.layout}
-        options={(['grid', 'list'] as const).map((value) => ({ value, label: l[value] }))}
+        options={layoutOptions}
         onValueChange={p.onLayoutChange}
       />
       <span className="min-w-0 max-w-full whitespace-normal break-words text-sm">{l.density}</span>
@@ -291,14 +287,23 @@ export function ShelfToolbar(p: Props) {
           }
           content={
             <Tabs defaultValue="sort" className="min-w-0 p-4">
-              <TabsList className="w-full items-stretch group-data-horizontal/tabs:h-auto">
-                <TabsTrigger value="sort" className="ui-touch-target h-auto min-w-0 whitespace-normal wrap-anywhere">
+              <TabsList className="w-full flex-wrap items-stretch group-data-horizontal/tabs:h-auto">
+                <TabsTrigger
+                  value="sort"
+                  className="ui-touch-target h-auto min-w-0 flex-auto whitespace-normal wrap-anywhere"
+                >
                   {l.sort}
                 </TabsTrigger>
-                <TabsTrigger value="filter" className="ui-touch-target h-auto min-w-0 whitespace-normal wrap-anywhere">
+                <TabsTrigger
+                  value="filter"
+                  className="ui-touch-target h-auto min-w-0 flex-auto whitespace-normal wrap-anywhere"
+                >
                   {l.filter} {badge}
                 </TabsTrigger>
-                <TabsTrigger value="display" className="ui-touch-target h-auto min-w-0 whitespace-normal wrap-anywhere">
+                <TabsTrigger
+                  value="display"
+                  className="ui-touch-target h-auto min-w-0 flex-auto whitespace-normal wrap-anywhere"
+                >
                   {l.display}
                 </TabsTrigger>
               </TabsList>

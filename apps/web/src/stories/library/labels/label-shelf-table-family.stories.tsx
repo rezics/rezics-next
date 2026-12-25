@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { LabelShelfEntry } from '../../../library/label-shelf-read';
 import { libraryStateLabel } from '../../../library/profiles';
 import { LabelShelfEntries } from '../../../library/shelf-view';
@@ -11,7 +11,6 @@ import type { Release } from '../../../subject/definitions';
 import { PatternStory } from '../../page';
 
 // Illustrative assignment envelopes around recorded subject/state summaries; not native acceptance evidence.
-// These dedicated stories and their interactions are authored and UNRUN in this source delivery.
 const admitted = ['personal_library', 'reading_progress', 'library_label.assignment_list', 'library_label.unassign'];
 const label = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000801', name: 'Reading list' };
 const meta = {
@@ -48,10 +47,9 @@ function fixtures(longText: boolean): LabelShelfEntry[] {
       stateLabel,
       activeProgressSession: {
         mode: 'scalar_amount',
-        unit: 'percent',
-        dimension: 'percent',
-        amount: '0',
-        total: null,
+        ...(longText
+          ? { unit: 'minute', unitLabel: 'minutes', unitLabelLanguage: 'en', amount: '1234.567890', total: '1380' }
+          : { unit: 'percent', dimension: 'percent', amount: '0', total: null }),
         completedUnitCount: 0,
         locator: null,
       },
@@ -110,6 +108,7 @@ function TablePattern({
           {...(columns ? { columns } : {})}
           csrfToken="label-table-story-csrf"
           isCurrent={() => !retired}
+          readIsCurrent={() => !retired}
         />
       </section>
     </PatternStory>
@@ -128,8 +127,8 @@ export const Normal: Story = {
   render: () => <TablePattern />,
   play: async ({ canvasElement }) => {
     const table = await tableReady(canvasElement, 2);
-    await expect(within(table).getByText('0%')).toBeVisible();
-    await expect(within(table).getByText('Chapter 4')).toBeVisible();
+    await expect(within(table).getByText(/^0\s*%$/)).toBeVisible();
+    await expect(within(table).getByText(`Chapter 4 · ${m.library_progress_unit_unspecified()}`)).toBeVisible();
     await expect(table.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
   },
 };
@@ -139,8 +138,15 @@ export const LongTitlesAndStatus: Story = {
   play: async ({ canvasElement }) => {
     const table = await tableReady(canvasElement, 2);
     await expect(table.querySelectorAll('a[lang="ja"]')).toHaveLength(2);
-    await expect(table.querySelectorAll('th')).toHaveLength(2);
-    const trigger = within(table).getAllByRole('button')[0]!;
+    await expect([...table.querySelectorAll('th')].map((node) => node.textContent)).toEqual([
+      m.library_column_title(),
+      m.library_label_table_status_progress(),
+      m.library_column_actions(),
+    ]);
+    await expect(table).toHaveTextContent(/567890 \/ [\d.,\s]+ minutes/);
+    const first = table.querySelector<HTMLElement>('tbody tr')!;
+    const title = within(first).getByRole('link').textContent!;
+    const trigger = await within(first).findByRole('button', { name: m.library_entry_actions({ title }) });
     await expect(trigger).toBeEnabled();
     trigger.focus();
     await userEvent.keyboard('{Enter}');
@@ -179,8 +185,9 @@ export const NoUnassignAdmission: Story = {
   render: () => <TablePattern columns="title" unavailable />,
   play: async ({ canvasElement }) => {
     const table = await tableReady(canvasElement, 3);
-    await expect(table.querySelectorAll('th')).toHaveLength(1);
-    await expect(within(table).queryByRole('button')).toBeNull();
+    await waitFor(() => expect(table.querySelectorAll('[data-received-assignment-trigger]')).toHaveLength(3));
+    await expect(table.querySelectorAll('th')).toHaveLength(2);
+    await expect(table.querySelector('[data-shelf-actions] [aria-haspopup]')).toBeNull();
   },
 };
 

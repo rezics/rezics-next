@@ -135,6 +135,7 @@ test('Label-shelf table respects supported selected columns, assignment identity
       m.library_column_title(),
       m.library_column_type(),
       m.library_label_table_status_progress(),
+      m.library_column_actions(),
     ]);
     expect(host.querySelector('thead button, th[aria-sort], time')).toBeNull();
     expect(rows()).toHaveLength(3);
@@ -176,7 +177,12 @@ test('Label-shelf table respects supported selected columns, assignment identity
       ['title,added,finished,lastActivity', [m.library_column_title(), m.library_column_actions()]],
       [
         'cover,title,status',
-        [m.library_column_cover(), m.library_column_title(), m.library_label_table_status_progress()],
+        [
+          m.library_column_cover(),
+          m.library_column_title(),
+          m.library_label_table_status_progress(),
+          m.library_column_actions(),
+        ],
       ],
     ] as const) {
       selection = columns;

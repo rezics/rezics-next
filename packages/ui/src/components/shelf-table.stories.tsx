@@ -425,11 +425,12 @@ export const ConnectedShelfConfigurationJourney: Story = {
       const view = within(await screen.findByRole('dialog', { name: workflowLabels.view }));
       await userEvent.click(view.getByRole('tab', { name: workflowLabels.display }));
       await userEvent.click(view.getByRole('combobox', { name: workflowLabels.layout }));
-      await expect(screen.queryByRole('option', { name: workflowLabels.table })).not.toBeInTheDocument();
-      await userEvent.click(await screen.findByRole('option', { name: workflowLabels.list }));
-      await expect(canvas.getByTestId('toolbar-layout')).toHaveTextContent('list');
+      await userEvent.click(await screen.findByRole('option', { name: workflowLabels.table }));
+      await expect(view.getByRole('combobox', { name: workflowLabels.layout })).toHaveTextContent(workflowLabels.table);
+      await expect(view.getByText('Visible columns')).toBeVisible();
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog', { name: workflowLabels.view })).not.toBeInTheDocument());
+      await expect(canvas.getByRole('table')).toBeVisible();
       await expect(workflow.scrollWidth).toBeLessThanOrEqual(workflow.clientWidth);
       return;
     }
@@ -437,10 +438,9 @@ export const ConnectedShelfConfigurationJourney: Story = {
     if (browser.matchMedia('(width < 768px)').matches) {
       const layout = canvas.getByRole('combobox', { name: workflowLabels.layout });
       await userEvent.click(layout);
-      await expect(await screen.findByRole('option', { name: workflowLabels.list })).toBeVisible();
-      await expect(screen.queryByRole('option', { name: workflowLabels.table })).not.toBeInTheDocument();
-      await userEvent.click(screen.getByRole('option', { name: workflowLabels.list }));
-      await expect(canvas.getByTestId('toolbar-layout')).toHaveTextContent('list');
+      await userEvent.click(await screen.findByRole('option', { name: workflowLabels.table }));
+      await expect(layout).toHaveTextContent(workflowLabels.table);
+      await expect(canvas.getByRole('table')).toBeVisible();
       await expect(workflow.scrollWidth).toBeLessThanOrEqual(workflow.clientWidth);
       return;
     }

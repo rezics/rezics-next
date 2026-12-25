@@ -293,13 +293,9 @@ export const ChosenColumns: Story = {
     const canvas = within(context.canvasElement);
     const title = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
     await expect(await canvas.findByRole('link', { name: title })).toBeVisible();
-    if (window.matchMedia('(min-width: 640px)').matches) {
-      await expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled();
-      await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeVisible();
-      await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
-    } else {
-      await expect(canvas.queryByRole('button', { name: m.library_columns() })).toBeNull();
-    }
+    await expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled();
+    await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
+    await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.library_entry_actions({ title }) })).toBeEnabled();
   },
 };
@@ -592,11 +588,25 @@ export const MemberLarge: Story = {
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
     await expect(canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() })).toBeVisible();
-    const activityDate = canvasElement.querySelector('[data-personal-library-shelf-focus] tbody td:last-child time');
-    if (activityDate) {
-      const dateText = document.createRange();
-      dateText.selectNodeContents(activityDate);
-      await expect(dateText.getClientRects()).toHaveLength(1);
+    const table = canvas.getByRole('table');
+    const activityDate = table.querySelector('[data-shelf-column="lastActivity"] time')!;
+    const dateText = canvasElement.ownerDocument.createRange();
+    dateText.selectNodeContents(activityDate);
+    await expect(dateText.getClientRects()).toHaveLength(1);
+    // A shorter date used to let Details squeeze onto a different line from its menu.
+    await waitFor(() =>
+      expect(table.querySelectorAll('[data-shelf-actions] [data-received-entry-reading-trigger]')).toHaveLength(
+        PERSONAL_SHELF_PAGE_LIMIT,
+      ),
+    );
+    const actions = table.querySelectorAll<HTMLElement>('[data-shelf-actions]');
+    for (const cell of actions) {
+      const buttons = within(cell).getAllByRole('button');
+      const details = buttons[0]!.getBoundingClientRect();
+      const menu = buttons[1]!.getBoundingClientRect();
+      await expect(details.left).toBeGreaterThanOrEqual(cell.getBoundingClientRect().left);
+      await expect(details.bottom).toBeGreaterThan(menu.top);
+      await expect(details.right).toBeLessThanOrEqual(menu.left);
     }
   },
 };
