@@ -58,7 +58,7 @@ export function GrantPages({ position, hasNext, busy, disabled, onMove }: Props)
                   type="button"
                   variant="ghost"
                   className="min-h-11 min-w-11 px-2 text-primary underline-offset-4 hover:underline"
-                  aria-label={direction}
+                  aria-label={direction === label ? label : `${label} · ${direction}`}
                   title={label}
                   disabled={disabled}
                   aria-disabled={busy || disabled}
