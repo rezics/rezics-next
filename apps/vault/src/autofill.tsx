@@ -7,7 +7,8 @@ import { NewItem, destinations } from './new-item';
 import { Account, SiteLoginPicker } from './site-login-picker';
 import { PasswordChange } from './login-password';
 import { origin } from './site-origin';
-import { matchesLogin, logins, type Login } from './site-logins';
+import { SiteTrash } from './site-trash';
+import { matchesLogin, logins, trashedLogins, type Login } from './site-logins';
 import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
 import { group, itemAudience, writable } from './model';
@@ -209,25 +210,33 @@ function Choose({
   edit: (draft: Draft) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<Purpose | undefined>(retry ? 'signup' : undefined);
+  const [restored, setRestored] = useState<string>();
+  const [open, setOpen] = useState<Purpose | 'trash' | undefined>(retry ? 'signup' : undefined);
   useEffect(() => {
-    if (!restore || open) return;
+    if ((!restore && !restored) || open) return;
     // Wait until the closing dialog has restored its own focus.
     const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('button')?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [restore, open]);
+  }, [restore, restored, open]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   const denied = blocked(state, site);
   const views = destinations(state);
   const create = views.length > 0;
   const matches = useMemo(() => logins(state, site), [state, site]);
+  const trash = useMemo(() => trashedLogins(state, site), [state, site]);
   const signup = matches.find(
     (login) => !login.readOnly && ((login.id === created && login.initial) || (login.id === retry && !!login.prior)),
   );
   useEffect(() => {
-    if (!matches.length || (open === 'signup' && !signup)) setOpen(undefined);
-  }, [matches.length, signup, open]);
+    if (
+      (open === 'login' && !matches.length) ||
+      (open === 'signup' && !signup) ||
+      denied ||
+      (open === 'trash' && state.delegation)
+    )
+      setOpen(undefined);
+  }, [matches.length, signup, open, denied, state.delegation]);
 
   async function run(login: Login, action: () => Promise<void>) {
     if (busy || document.hidden || !active()) return;
@@ -257,15 +266,17 @@ function Choose({
         {state.siteExceptions === null && <p role="alert">{exceptionsUnavailable}</p>}
         {!denied && !matches.length && (!create || state.vaults.some((vault) => vault.heads.length > 0)) && (
           <p className="text-muted-foreground">
-            {state.vaults.length === 0
-              ? state.signedIn && !state.lastSync
-                ? 'Sync Vault to check for saved logins.'
-                : 'Create a vault to save a login for this site.'
-              : create
-                ? 'No matching login. Add one or check for conflicting versions.'
-                : state.delegation
-                  ? 'No matching login. Open your own profile to add one.'
-                  : 'No writable vaults. Create one to save a login.'}
+            {trash.length
+              ? 'Check Trash before adding another login.'
+              : state.vaults.length === 0
+                ? state.signedIn && !state.lastSync
+                  ? 'Sync Vault to check for saved logins.'
+                  : 'Create a vault to save a login for this site.'
+                : create
+                  ? 'No matching login. Add one or check for conflicting versions.'
+                  : state.delegation
+                    ? 'No matching login. Open your own profile to add one.'
+                    : 'No writable vaults. Create one to save a login.'}
           </p>
         )}
       </div>
@@ -288,11 +299,23 @@ function Choose({
           onClick={() => {
             if (active()) {
               setFailed(undefined);
+              setRestored(undefined);
               setOpen('login');
             }
           }}
         >
           {matches.length === 1 ? 'Review login' : 'Choose a login (' + matches.length + ')'}
+        </Button>
+      )}
+      {!!trash.length && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            if (active()) setOpen('trash');
+          }}
+        >
+          Review trash ({trash.length})
         </Button>
       )}
       {!denied && !state.delegation && (
@@ -342,10 +365,25 @@ function Choose({
           </div>
         </Prompt>
       )}
+      {open === 'trash' && !denied && !state.delegation && (
+        <SiteTrash
+          trash={trash}
+          site={site}
+          active={active}
+          matches={matches}
+          close={() => setOpen(undefined)}
+          review={(id) => {
+            setFailed(undefined);
+            setRestored(id);
+            setOpen('login');
+          }}
+        />
+      )}
       {open === 'login' && !!matches.length && (
         <SiteLoginPicker
           site={site}
           matches={matches}
+          restored={restored}
           busy={busy}
           failed={failed}
           close={() => setOpen(undefined)}

@@ -73,6 +73,19 @@ access epoch, write rights and readers before opening the editor. Site requests 
 require the live request and permitted origin. An in-page navigation command waits for an open
 item editor to close. Session boundaries still clear drafts.
 
+Keep deleted logins separate from fill and edit choices. On an explicit site request,
+show matching Trash summaries for that exact HTTPS origin, including deletion times
+and IDs for repeated names. Search the original vault’s Trash by item ID as well.
+Login, Password and Website addresses in summary lists and indexes use the host and
+port only. A deleted summary can identify a login without a recoverable password.
+
+Restore from the site only on explicit confirmation for one writable personal login.
+Check profile, site exceptions, audience, epoch and the single current deleted revision
+again before saving the recovered full item under its original ID. Exclude delegation,
+other readers and standby contacts. Restoring into a shared vault could expose a password
+to newer members without history. A restored login can only offer a separate review
+of that exact active child revision within the current request. Apply ordinary fill checks.
+
 A password-only update starts with an empty field on a single writable HTTPS Login. Bind
 the selection to its profile, vault, item, revision, origin, username, folder, access epoch
 and audience. Check the current selection again after reads. Append a revision using the

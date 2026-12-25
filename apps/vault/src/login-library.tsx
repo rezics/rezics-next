@@ -8,23 +8,10 @@ import { Prompt } from './ui';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
 import { folderPath } from './folders';
-import { useItemList } from './item-list';
+import { itemAddress, useItemList } from './item-list';
 import { access, items, kinds } from './messages';
 import { group, itemAudience, writable } from './model';
 import { destinations, NewItem } from './new-item';
-
-// Free-form URLs can include credentials, invitation links or session parameters.
-// Only the parsed host belongs in the list or the search index.
-function host(address?: string) {
-  if (!address?.trim()) return '';
-  try {
-    const url = new URL(address.includes('://') ? address : 'https://' + address);
-    if (url.protocol === 'http:' || url.protocol === 'https:') return url.host;
-  } catch {
-    // A display name or malformed address has no searchable host.
-  }
-  return '';
-}
 
 function account(row: Entry) {
   return (
@@ -50,7 +37,7 @@ function library(vaults: View[], profile: string) {
       const audience = itemAudience(view, profile, item);
       const readOnly = !writable(view, profile, item);
       const labels = visible.map(({ value }) => {
-        const site = host(value.url);
+        const site = itemAddress(value);
         const path = folderPath(groups, value.folder)
           .map((row) => row.value.title)
           .join(' / ');

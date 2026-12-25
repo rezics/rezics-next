@@ -19,6 +19,7 @@ export type Scenario =
   | 'studio'
   | 'similar'
   | 'siteAccounts'
+  | 'siteTrash'
   | 'localProfile'
   | 'pausedProfile'
   | 'loginLibrary'
@@ -422,6 +423,18 @@ function initial(scenario: Scenario): State {
     const [shared, personal, readOnly] = codeVaults('codes');
     shared!.name = personal!.name = 'North Quay';
     return { ...initial('studio'), vaults: [readOnly!, shared!, personal!] };
+  }
+  if (scenario === 'siteTrash') {
+    const vaults = siteAccounts();
+    for (const view of vaults) {
+      for (const [i, entry] of view.heads.entries()) {
+        if (entry.value.kind !== 'login' || (view === vaults[0] && entry.value.folder === web)) continue;
+        const moment = { actor: view.directory.owner, recorded: stamp(32 + i) };
+        entry.deleted = true;
+        entry.moment = moment;
+      }
+    }
+    return { ...initial('studio'), vaults };
   }
   if (scenario === 'siteAccounts') return { ...initial('studio'), vaults: siteAccounts() };
   if (scenario === 'damagedSites') return { ...initial('similar'), siteExceptions: null };
