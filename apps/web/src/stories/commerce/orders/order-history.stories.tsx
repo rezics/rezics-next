@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { OrdersPage } from '../../../checkout/orders-page';
 import type { BuyerOrder, BuyerOrderPage } from '../../../checkout/orders';
-import { receiptStoryMoney, setReceiptMoneyStory, similarPurchases } from '../../../kernel/fake/checkout';
+import { prepareSimilarPurchases } from '../entitlements/purchased-reader';
+import { receiptStoryMoney, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
 import paid from '../../../kernel/recorded/order-paid.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -225,6 +226,6 @@ export const UnknownViewer: Story = {
 };
 
 export const SimilarPurchases: Story = {
-  beforeEach: similarPurchases,
+  beforeEach: prepareSimilarPurchases,
   render: () => <PageStory visitor="Signed In" credentialMode="session" path="/orders" />,
 };

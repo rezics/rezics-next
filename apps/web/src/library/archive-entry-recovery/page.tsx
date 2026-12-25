@@ -141,6 +141,12 @@ export function ArchiveEntryRecoveryView({
   const snapshot = journey?.snapshot();
   const state = snapshot?.state;
   const review = state?.review;
+  useEffect(() => {
+    if (state?.upload || state?.results) return;
+    setOpened(null);
+    setConfirmation(null);
+    setFocusIntent(null);
+  }, [state?.upload, state?.results]);
   const displayedRows = new Map<number, ArchiveRow>(state?.page?.rows.map((row) => [row.ordinal, row]) ?? []);
   const locatedTitle = (item: ArchiveReviewItem | undefined) =>
     item?.kind === 'annotation' &&
@@ -410,11 +416,17 @@ export function ArchiveEntryRecoveryView({
         </h2>
         {hasUpload || state?.results ? <p>{m.library_archive_entry_replace_help()}</p> : null}
         <ArchiveIntake
-          source={hasUpload || snapshot?.uploadUncertain ? null : snapshot?.hasOriginalArchive ? 'original' : completed}
+          source={
+            hasUpload || snapshot?.uploadUncertain
+              ? null
+              : snapshot?.originalName != null
+                ? { originalName: snapshot.originalName }
+                : completed
+          }
           disabled={!uploadReady}
           onReuse={() => {
             if (!journey || !uploadReady) return;
-            if (snapshot?.hasOriginalArchive) act(journey.adoptOriginal());
+            if (snapshot?.originalName != null) act(journey.adoptOriginal());
             else if (completed) act(journey.upload(archiveFileFromCustody(completed)));
           }}
         >

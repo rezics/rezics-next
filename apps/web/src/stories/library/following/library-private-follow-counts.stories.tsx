@@ -12,6 +12,7 @@ import { sessionQuery } from '../../../session/query';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
 
 import {
+  countsReader,
   prepareRealmCountStory,
   privateFollowCountsStoryTarget,
   realmCountTarget,
@@ -46,8 +47,17 @@ type Story = StoryObj<typeof meta>;
 function CountsStory({ mode, path = countsPath }: { mode: PrivateFollowCountsStoryMode; path?: string }) {
   setPrivateFollowCountsStoryMode(mode);
   useEffect(() => () => setPrivateFollowCountsStoryMode('absent'), []);
-  return <PageStory visitor="Signed In" path={path} />;
+  return (
+    <PageStory
+      visitor="Signed In"
+      path={path}
+      {...(mode === 'own' || mode === 'renamed' ? { accountId: countsReader } : {})}
+    />
+  );
 }
+
+export const OwnFollowers: Story = { render: () => <CountsStory mode="own" /> };
+export const ChangedHandle: Story = { render: () => <CountsStory mode="renamed" /> };
 
 export const ReadyZero: Story = {
   render: () => <CountsStory mode="zero" />,

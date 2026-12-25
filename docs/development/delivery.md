@@ -26,7 +26,9 @@ This is the default for development on `dev`. It takes precedence over routine d
 For ongoing product work, keep a named owner for each active product area across batches. Give them the
 user's goal, product decisions, the real constraints and a starting point. They choose priorities, direct
 independent work in their area, fix shared causes and follow through on every affected journey. Send
-cross-area decisions, ready revisions and publication needs to the integrating manager. Reuse the same
+only unresolved dependencies, conflicts and decisions requiring the manager's input directly.
+Record ready revisions, evidence, limits and publication needs once in the shared journey journal.
+The manager reads it during integration. Skip progress pings and duplicate completion messages. Reuse the same
 owner for the next issue in the area. Distinguish requirements from
 suggestions. The owner can replace the proposed design, remove steps or supply a missing capability when
 the user's path calls for it. They own affected callers, fixtures, stories and guidance through integration.
@@ -58,7 +60,8 @@ the combined behavior and handles shared translations. Send [questions](#worker-
 ## Visible dispatch and continuity
 
 Keep product direction, cross-area conflicts, integration and publication with the manager.
-Keep priorities, design and acceptance with the product owner. Use subagents for independent journeys
+For visual work include the [product owner brief](interface-review.md#product-owner-brief) and the
+ordinary entry point in each assignment. Keep priorities, design and acceptance with the product owner. Use subagents for independent journeys
 that can proceed with the context in the brief. Include relevant user decisions, examples and affected paths.
 Open a separate native chat when the maintainer needs to follow that work independently or the assignment
 requires a dedicated desktop session. Reuse the owner and conversation for follow-ups.

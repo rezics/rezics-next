@@ -210,6 +210,7 @@ export type HeaderSearchProps = {
   /** Only supply this for an existing suggestion operation that enforces the current scope. */
   loadScopedSuggestions?: HeaderSuggestionLoader;
   onNavigate?(href: string, scope?: SearchScope): void;
+  onFollowSuggestion?(href: string, query: string, quickType?: string): void;
   standalone?: boolean;
   /** Resolve a member's list presentation only when supplied by the read. Otherwise use its own type. */
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
@@ -267,6 +268,7 @@ type ViewProps = Pick<
   onClear?(): void;
   conditions?: SearchChoice[];
   choices?: SearchChoice[];
+  recentScopes?: SearchChoice[];
   switchScope?: (Pick<SearchChoice, 'label' | 'select'> & { scope?: SearchScope }) | undefined;
   editingRealmDraft?: boolean;
   hideFilters?: boolean;
@@ -311,6 +313,7 @@ export function HeaderSearchView({
   onClear,
   conditions = [],
   choices = [],
+  recentScopes = [],
   switchScope,
   editingRealmDraft,
   hideFilters,
@@ -524,7 +527,7 @@ export function HeaderSearchView({
         {!iconTrigger &&
           (scope && query ? (
             <span className="flex min-w-0 flex-1 items-center">
-              <bdi className="max-w-[60%] truncate font-medium text-foreground">{scope.name}</bdi>
+              <bdi className="max-w-[70%] truncate font-medium text-foreground">{scope.name}</bdi>
               <span className="shrink-0 whitespace-pre"> · </span>
               <bdi className="min-w-0 truncate">{query}</bdi>
             </span>
@@ -818,6 +821,29 @@ export function HeaderSearchView({
                           </Button>
                         )}
                         {!modal && !inlineField && submit}
+                        {!editorOpen && recentScopes.length > 0 && (
+                          <div
+                            role="group"
+                            aria-label={m.search_scope_heading({}, messageOptions)}
+                            className="flex w-full min-w-0 gap-1"
+                          >
+                            {recentScopes.map(({ id, label, select }) => (
+                              <Button
+                                key={id}
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="ui-touch-target h-auto min-h-9 min-w-0 max-w-full"
+                                aria-label={m.header_search_in_scope({ scope: label }, messageOptions)}
+                                title={label}
+                                onClick={select}
+                              >
+                                <Plus aria-hidden="true" />
+                                <span className="truncate">{label}</span>
+                              </Button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       {byteLimit && queryLimitError && (
                         <p id={`${id}-query-limit-error`} role="alert" className="px-4 pb-3 text-sm text-destructive">
@@ -1056,6 +1082,7 @@ function HeaderSearchController({
   loadSuggestions = loadGlobalHeaderSuggestions,
   loadScopedSuggestions = loadScopedHeaderSuggestions,
   onNavigate,
+  onFollowSuggestion,
   standalone = false,
   suggestionRatio,
   presentation = 'responsive',
@@ -1666,6 +1693,8 @@ function HeaderSearchController({
         searchLanguages(requestState.scope),
         advanced ? 'advanced' : undefined,
       );
+    if (standalone && requestScopeKey === suppliedScopeKey)
+      onFollowSuggestion?.(href, requestState.query, selectedType);
     visit(href);
   };
   const submitList = () => {
@@ -1740,6 +1769,11 @@ function HeaderSearchController({
       : null);
   const composer = useSearchComposer();
   useImperativeHandle(composer ?? null, () => ({
+    restorePrefix(query: string, type?: string) {
+      if (state.expanded || local || !standalone || !presetIsCurrent()) return;
+      setQuickType(type);
+      dispatch({ type: 'sync-query', query });
+    },
     editQuery(range?: { start: number; end: number }) {
       if (!presetIsCurrent()) return;
       open();
@@ -1792,6 +1826,7 @@ function HeaderSearchController({
   const options = { locale: locale as never };
   const conditions: SearchChoice[] = [];
   const choices: SearchChoice[] = [];
+  const recentScopes: SearchChoice[] = [];
   let switchScope: ViewProps['switchScope'];
   for (const item of lookups ?? []) {
     if (item !== lookup)
@@ -1862,20 +1897,18 @@ function HeaderSearchController({
       !list &&
       !scope &&
       !requestScope &&
-      !selectedType &&
-      !requestState.query &&
-      !startingFields.length
+      startingFields.every(([key]) => key === 'language' || key === 'syntax')
     ) {
       // Only offer a resource with current action evidence. A stored UUID alone grants nothing.
       const seen = new Set<string>();
       for (const entry of history?.entries ?? []) {
         const recent = entry.scope;
         const resource = resourceScope(recent);
-        if (!recent?.name || !resource || !recentHistoryDestination(entry, locales)) continue;
+        if (!recent?.name.trim() || !resource || !recentHistoryDestination(entry, locales)) continue;
         const searchAction = searchResourceScopeAction(locale, resource);
         if (seen.has(searchAction)) continue;
         seen.add(searchAction);
-        choices.push({
+        recentScopes.push({
           id: searchAction,
           label: recent.name,
           select() {
@@ -1920,6 +1953,7 @@ function HeaderSearchController({
       }}
       conditions={conditions}
       choices={choices}
+      recentScopes={recentScopes}
       switchScope={switchScope}
       editingRealmDraft={embeddedRealm}
       hideFilters={Boolean(local || (embeddedRealm && !editorOpen && !requestState.query && !selectedType))}

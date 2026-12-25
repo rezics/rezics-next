@@ -160,10 +160,14 @@ export function FollowingInspection({
               ref={heading}
               tabIndex={-1}
               id="following-inspection-title"
+              aria-label={selection.row.handle ? selection.row.actionTitle : undefined}
               lang={title.lang}
               className="scroll-mt-[calc(var(--shell-header-height,4rem)+5rem)] text-xl leading-snug font-semibold wrap-anywhere outline-offset-4 sm:text-2xl"
             >
               {title.text}
+              {selection.row.handle && (
+                <bdi className="ms-2 text-sm font-normal text-muted-foreground">{selection.row.handle}</bdi>
+              )}
               {selection.row.reference && (
                 <bdi className="ms-2 font-mono text-sm text-muted-foreground">{selection.row.reference}</bdi>
               )}

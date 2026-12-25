@@ -1,3 +1,4 @@
+import { isCanonicalPublicHandle } from '../accounts/public-profile/handle';
 import { followingKind } from './following-kind-navigation/address';
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
@@ -24,7 +25,7 @@ type FollowRead = FollowListPage;
 type RawFollow = FollowEdge;
 /** FULL can carry live or deleted agent attribution from the point contract. */
 type AccountFollowTarget = Extract<NonNullable<FollowPointPage['follow']>['target'], { displayName: string | null }>;
-type FollowingSummary = LibrarySubject & { accountKind?: 'actor' | 'organization' };
+type FollowingSummary = LibrarySubject & { accountKind?: 'actor' | 'organization'; accountHandle?: string };
 
 export type MineFollow = {
   targetId: string;
@@ -66,6 +67,9 @@ function followSubject(target: RawFollow['target'] | AccountFollowTarget, follow
   return {
     id: follow.targetId,
     accountKind: target.kind,
+    ...('accountHandle' in follow && isCanonicalPublicHandle(follow.accountHandle)
+      ? { accountHandle: follow.accountHandle }
+      : {}),
     type: target.kind,
     types: [target.kind],
     label: target.displayName ?? '',

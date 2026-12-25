@@ -1,3 +1,14 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@rezics/ui/shadcn/alert-dialog';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ShellPathLink } from '../../shell/path-link';
@@ -86,6 +97,19 @@ export function ArchiveProgressRecoveryPage() {
 export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; snap: View; owner: string | null }) {
   if (owner) bindArchiveCustodyOwner(owner);
   const completed = owner ? completedArchiveFor(owner) : null;
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const removalStatus = useRef<HTMLParagraphElement>(null);
+  const removing = useRef(false);
+  useEffect(() => {
+    if (!removing.current || snap.busy) return;
+    removing.current = false;
+    if (document.activeElement === document.body) removalStatus.current?.focus();
+  }, [snap.busy, snap.notice, snap.removing]);
+  function remove() {
+    setConfirmRemoval(false);
+    removing.current = true;
+    void journey.remove();
+  }
   const planFocus = useRef<HTMLDivElement>(null);
   const opening = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -93,7 +117,18 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     if (!trigger || !snap.selected) return;
     opening.current = null;
     if (document.activeElement === trigger || document.activeElement === document.body) planFocus.current?.focus();
-  }, [snap.selected]);
+  }, [snap.selected, snap.application]);
+  const resultFocus = useRef<HTMLDivElement>(null);
+  const resultTrigger = useRef<HTMLButtonElement | null>(null);
+  const submitted = snap.pendingApply || !!snap.application;
+  useEffect(() => {
+    const trigger = resultTrigger.current;
+    if (!trigger || snap.busy) return;
+    resultTrigger.current = null;
+    if (document.activeElement === trigger || document.activeElement === document.body) {
+      resultFocus.current?.focus();
+    }
+  }, [snap.busy, submitted, snap.result, snap.notice]);
   const [consent, setConsent] = useState('');
   const locked = snap.busy || snap.pending;
   useLoadingFeedback(snap.busy);
@@ -124,11 +159,11 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       ) : null}
       <div className="space-y-3">
         <ArchiveIntake
-          source={snap.hasOriginalArchive ? 'original' : completed}
+          source={snap.originalName !== null ? { originalName: snap.originalName } : completed}
           disabled={locked}
-          tooLarge={!snap.hasOriginalArchive && !!completed && completed.bytes.byteLength > UPLOAD_BYTES}
+          tooLarge={snap.originalName === null && !!completed && completed.bytes.byteLength > UPLOAD_BYTES}
           onReuse={() => {
-            if (snap.hasOriginalArchive) void journey.adoptOriginal();
+            if (snap.originalName !== null) void journey.adoptOriginal();
             else if (completed && completed.bytes.byteLength <= UPLOAD_BYTES)
               void journey.upload(archiveFileFromCustody(completed));
           }}
@@ -151,120 +186,122 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       </div>
     </section>
   ) : null;
-  const sourceContext = snap.upload ? (
-    <section className="min-w-0 space-y-3" aria-label={m.library_archive_recovery_coverage_title()}>
-      {!snap.cancelled && snap.notice !== 'expired' ? (
-        <p className="text-sm text-muted-foreground">
-          {m.library_archive_progress_expiry({
-            at: new Date(snap.upload.expiresAt).toLocaleString(getLocale(), {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            }),
-          })}
-        </p>
-      ) : null}
-      <NativeDisclosure label={m.library_archive_recovery_coverage_title()}>
-        <div className="space-y-3">
-          <p>{m.library_archive_progress_holdings()}</p>
-          {snap.holdings ? (
-            <>
-              <p>{m.library_archive_recovery_manifest_rows({ rows: snap.holdings.manifest.rows })}</p>
-              <EvidenceDetails value={snap.holdings} />
-              <Pager
-                next={snap.holdings.next}
+  const sourceContext =
+    snap.upload && !snap.removing ? (
+      <section className="min-w-0 space-y-3" aria-label={m.library_archive_recovery_coverage_title()}>
+        {!snap.cancelled && snap.notice !== 'expired' ? (
+          <p className="text-sm text-muted-foreground">
+            {m.library_archive_progress_expiry({
+              at: new Date(snap.upload.expiresAt).toLocaleString(getLocale(), {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+            })}
+          </p>
+        ) : null}
+        <NativeDisclosure label={m.library_archive_recovery_coverage_title()}>
+          <div className="space-y-3">
+            <p>{m.library_archive_progress_holdings()}</p>
+            {snap.holdings ? (
+              <>
+                <p>{m.library_archive_recovery_manifest_rows({ rows: snap.holdings.manifest.rows })}</p>
+                <EvidenceDetails value={snap.holdings} />
+                <Pager
+                  next={snap.holdings.next}
+                  disabled={locked}
+                  onFirst={() => void journey.page('holdings')}
+                  onNext={(after) => void journey.page('holdings', after)}
+                />
+              </>
+            ) : snap.notice !== 'expired' ? (
+              <Button
+                variant="outline"
+                className={action}
                 disabled={locked}
-                onFirst={() => void journey.page('holdings')}
-                onNext={(after) => void journey.page('holdings', after)}
-              />
-            </>
-          ) : snap.notice !== 'expired' ? (
-            <Button
-              variant="outline"
-              className={action}
-              disabled={locked}
-              onClick={() => void journey.page('holdings')}
-            >
-              {m.library_archive_progress_inspect()}
-            </Button>
-          ) : null}
-        </div>
-      </NativeDisclosure>
-    </section>
-  ) : null;
-  const occurrenceBrowser = snap.upload && snap.notice !== 'expired' ? (
-    <section className="min-w-0 space-y-3" aria-label={m.library_archive_progress_occurrences()}>
-      <h2 className="text-xl font-semibold">{m.library_archive_progress_occurrences()}</h2>
-      {!snap.occurrences ? (
-        <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.inspect()}>
-          {m.library_archive_progress_inspect()}
-        </Button>
-      ) : (
-        <>
-          {!snap.occurrences.occurrences.length ? (
-            <p>{m.library_archive_progress_empty()}</p>
-          ) : (
-            <ul role="list" className="min-w-0 divide-y divide-border">
-              {snap.occurrences.occurrences.map(({ ordinal, evidence }) => (
-                <li className="min-w-0 space-y-2 py-3" key={ordinal}>
-                  <p>
-                    {m.library_archive_present_item({ number: ordinal + 1 })} · {progressStateLabel(evidence.state)}
-                  </p>
-                  <p className="text-sm">
-                    {m.library_progress_started()} · <bdi dir="ltr">{evidence.started_at.slice(0, 10)}</bdi>
-                  </p>
-                  <p>
-                    {progressModeLabel(evidence.mode)}
-                    {evidence.mode === 'scalar_amount' ? (
-                      <>
-                        {' · '}
-                        {evidence.amount ?? m.library_progress_measure_absent()} /{' '}
-                        {evidence.total ?? m.library_progress_measure_absent()}
-                      </>
-                    ) : evidence.mode === 'cursor_position' ? (
-                      <> · {evidence.position ?? evidence.locator ?? m.library_progress_measure_absent()}</>
+                onClick={() => void journey.page('holdings')}
+              >
+                {m.library_archive_progress_inspect()}
+              </Button>
+            ) : null}
+          </div>
+        </NativeDisclosure>
+      </section>
+    ) : null;
+  const occurrenceBrowser =
+    snap.upload && !snap.removing && snap.notice !== 'expired' ? (
+      <section className="min-w-0 space-y-3" aria-label={m.library_archive_progress_occurrences()}>
+        <h2 className="text-xl font-semibold">{m.library_archive_progress_occurrences()}</h2>
+        {!snap.occurrences ? (
+          <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.inspect()}>
+            {m.library_archive_progress_inspect()}
+          </Button>
+        ) : (
+          <>
+            {!snap.occurrences.occurrences.length ? (
+              <p>{m.library_archive_progress_empty()}</p>
+            ) : (
+              <ul role="list" className="min-w-0 divide-y divide-border">
+                {snap.occurrences.occurrences.map(({ ordinal, evidence }) => (
+                  <li className="min-w-0 space-y-2 py-3" key={ordinal}>
+                    <p>
+                      {m.library_archive_present_item({ number: ordinal + 1 })} · {progressStateLabel(evidence.state)}
+                    </p>
+                    <p className="text-sm">
+                      {m.library_progress_started()} · <bdi dir="ltr">{evidence.started_at.slice(0, 10)}</bdi>
+                    </p>
+                    <p>
+                      {progressModeLabel(evidence.mode)}
+                      {evidence.mode === 'scalar_amount' ? (
+                        <>
+                          {' · '}
+                          {evidence.amount ?? m.library_progress_measure_absent()} /{' '}
+                          {evidence.total ?? m.library_progress_measure_absent()}
+                        </>
+                      ) : evidence.mode === 'cursor_position' ? (
+                        <> · {evidence.position ?? evidence.locator ?? m.library_progress_measure_absent()}</>
+                      ) : null}
+                    </p>
+                    {evidence.mode === 'completed_units' ? (
+                      <div className="text-sm">
+                        <p>
+                          {m.library_archive_progress_local_count()}: {evidence.completed_unit_count}
+                        </p>
+                        <p>
+                          {m.library_archive_progress_episode_count()}:{' '}
+                          {evidence.episode_completed_count ?? m.library_archive_progress_count_unknown()}
+                        </p>
+                      </div>
                     ) : null}
-                  </p>
-                  {evidence.mode === 'completed_units' ? (
-                    <div className="text-sm">
-                      <p>
-                        {m.library_archive_progress_local_count()}: {evidence.completed_unit_count}
-                      </p>
-                      <p>
-                        {m.library_archive_progress_episode_count()}:{' '}
-                        {evidence.episode_completed_count ?? m.library_archive_progress_count_unknown()}
-                      </p>
-                    </div>
-                  ) : null}
-                  <EvidenceDetails value={{ ordinal, evidence }} />
-                  <Button
-                    variant="outline"
-                    className={action}
-                    disabled={locked || snap.cancelled}
-                    aria-pressed={snap.selected?.session_id === evidence.session_id}
-                    onClick={(event) => {
-                      opening.current = event.currentTarget;
-                      setConsent('');
-                      void journey.select(evidence);
-                    }}
-                  >
-                    {m.library_archive_progress_select()}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Pager
-            next={snap.occurrences.next}
-            disabled={locked}
-            onFirst={() => void journey.page('occurrences')}
-            onNext={(after) => void journey.page('occurrences', after)}
-          />
-        </>
-      )}
-    </section>
-  ) : null;
+                    <EvidenceDetails value={{ ordinal, evidence }} />
+                    <Button
+                      variant="outline"
+                      className={action}
+                      disabled={locked || snap.cancelled}
+                      aria-pressed={!submitted && snap.selected?.session_id === evidence.session_id}
+                      onClick={(event) => {
+                        opening.current = event.currentTarget;
+                        setConsent('');
+                        void journey.select(evidence);
+                      }}
+                    >
+                      {m.library_archive_progress_select()}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Pager
+              next={snap.occurrences.next}
+              disabled={locked}
+              onFirst={() => void journey.page('occurrences')}
+              onNext={(after) => void journey.page('occurrences', after)}
+            />
+          </>
+        )}
+      </section>
+    ) : null;
   const plan =
-    snap.selected && !snap.cancelled ? (
+    snap.selected && !snap.cancelled && !submitted ? (
       <div
         ref={planFocus}
         tabIndex={-1}
@@ -277,7 +314,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       </div>
     ) : null;
   const applyAction =
-    snap.review?.applicable && !snap.application && !snap.cancelled ? (
+    snap.review?.applicable && !submitted && !snap.cancelled ? (
       <div className="space-y-3 border-t pt-4">
         <label className="flex items-center gap-3">
           <NativeCheckbox
@@ -290,31 +327,14 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         <Button
           className={action}
           disabled={locked || consent !== snap.review.reviewId}
-          onClick={() => {
+          onClick={(event) => {
+            resultTrigger.current = event.currentTarget;
             setConsent('');
             void journey.confirm(snap.review!.reviewId);
           }}
         >
           {m.library_archive_progress_confirm()}
         </Button>
-      </div>
-    ) : null;
-  const operation =
-    snap.upload && (snap.refusal || retryable || applyAction || snap.application || snap.result) ? (
-      <div className="min-w-0 space-y-4">
-        {snap.refusal ? <EvidenceDetails value={{ status: snap.refusal }} /> : null}
-        {retryable ? (
-          <Button variant="outline" className={action} disabled={snap.busy} onClick={() => void journey.retry()}>
-            {m.library_archive_progress_retry()}
-          </Button>
-        ) : null}
-        {applyAction}
-        <RecoveryResult application={snap.application} result={snap.result} pending={snap.pending} />
-        {snap.application && snap.review && !snap.pending ? (
-          <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.readResult()}>
-            {m.library_archive_progress_readback()}
-          </Button>
-        ) : null}
       </div>
     ) : null;
   const restoredSession =
@@ -331,22 +351,78 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         <p className="text-sm text-muted-foreground">{m.books_catalogue_new_tab()}</p>
       </section>
     ) : null;
+  const operation =
+    snap.upload && !snap.removing && (snap.refusal || retryable || applyAction || snap.application || snap.result) ? (
+      <div
+        ref={resultFocus}
+        tabIndex={-1}
+        className="min-w-0 scroll-mt-24 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {snap.refusal ? <EvidenceDetails value={{ status: snap.refusal }} /> : null}
+        {retryable ? (
+          <Button
+            variant="outline"
+            className={action}
+            disabled={snap.busy}
+            onClick={(event) => {
+              if (snap.pendingApply) resultTrigger.current = event.currentTarget;
+              void journey.retry();
+            }}
+          >
+            {m.library_archive_progress_retry()}
+          </Button>
+        ) : null}
+        {applyAction}
+        <RecoveryResult application={snap.application} result={snap.result} pending={snap.pending} />
+        {restoredSession}
+        {snap.application && snap.review && !snap.pending ? (
+          <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.readResult()}>
+            {m.library_archive_progress_readback()}
+          </Button>
+        ) : null}
+        {submitted && snap.review && snap.operands ? (
+          <NativeDisclosure label={m.library_archive_progress_review()}>
+            <RecoveryReview review={snap.review} operands={snap.operands} />
+          </NativeDisclosure>
+        ) : null}
+      </div>
+    ) : null;
   const archiveActions = snap.upload ? (
     <section
       className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border pt-4"
       aria-label={m.library_archive_progress_remove()}
     >
       <p className="basis-full text-sm">{m.library_archive_progress_accepted()}</p>
-      <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.remove()}>
-        {m.library_archive_progress_remove()}
-      </Button>
+      {snap.removing ? (
+        <Button variant="outline" className={action} disabled={locked} onClick={remove}>
+          {m.library_archive_progress_retry_remove()}
+        </Button>
+      ) : (
+        <AlertDialog open={confirmRemoval} onOpenChange={setConfirmRemoval}>
+          <AlertDialogTrigger render={<Button variant="outline" className={action} disabled={locked} />}>
+            {m.library_archive_progress_remove()}
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{m.library_archive_progress_remove()}</AlertDialogTitle>
+              <AlertDialogDescription>{m.library_archive_progress_remove_help()}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className={action}>{m.action_cancel()}</AlertDialogCancel>
+              <AlertDialogAction className={action} variant="destructive" disabled={locked} onClick={remove}>
+                {m.library_archive_progress_remove()}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       {snap.removed ? <EvidenceDetails value={{ removed: snap.removed }} /> : null}
       {!snap.cancelled && snap.notice !== 'expired' && !snap.removing ? (
         <Button variant="outline" className={action} onClick={() => void journey.cancel()}>
           {m.library_archive_recovery_confirm_cancel()}
         </Button>
       ) : null}
-      {snap.cancelled ? (
+      {snap.cancelled && !snap.removing ? (
         <Button variant="outline" className={action} disabled={locked} onClick={() => journey.restart()}>
           {m.library_archive_progress_restart()}
         </Button>
@@ -357,12 +433,16 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     <div className="h-auto mx-auto w-full max-w-7xl space-y-6 px-4 py-6 [overflow-wrap:anywhere]">
       <PageHeading>{m.library_archive_progress_title()}</PageHeading>
       {!snap.upload ? <p className="max-w-prose">{m.library_archive_progress_intro()}</p> : null}
-      <p role="status" aria-live="polite">
-        {snap.notice === 'oversize' ||
-        snap.notice === 'file-read-failed' ||
-        (snap.notice === 'ready' && (!snap.upload || snap.selected || snap.application))
-          ? null
-          : notices[snap.notice]()}
+      <p role="status" aria-live="polite" ref={removalStatus} tabIndex={-1} className="scroll-mt-24">
+        {snap.removing
+          ? snap.busy
+            ? m.library_archive_progress_removing()
+            : m.library_archive_progress_remove_incomplete()
+          : snap.notice === 'oversize' ||
+              snap.notice === 'file-read-failed' ||
+              (snap.notice === 'ready' && (!snap.upload || snap.selected || snap.application))
+            ? null
+            : notices[snap.notice]()}
       </p>
       {intake}
       {snap.upload ? (
@@ -371,7 +451,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
           occurrenceBrowser={occurrenceBrowser}
           plan={plan}
           operation={operation}
-          restoredSession={restoredSession}
+          outcomeFirst={submitted || retryable}
           archiveActions={archiveActions}
         />
       ) : null}

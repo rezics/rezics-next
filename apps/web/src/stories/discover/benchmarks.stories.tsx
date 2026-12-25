@@ -4,29 +4,35 @@ import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
 import { prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
 
+const extended = () => prepareBenchmarks('extended');
 const prepare = () => prepareBenchmarks();
-const recover = () => prepareBenchmarks(true);
+const recover = () => prepareBenchmarks('retry');
 const meta = {
-  title: 'Pages/Discover/Benchmarks',
+  title: 'Discover/Benchmarks',
+  id: 'pages-discover-benchmarks',
   parameters: { layout: 'fullscreen' },
   render: () => <PageStory visitor="Signed Out" path="/benchmarks" prepareFixture={prepare} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Versions: Story = {};
+export const Versions: Story = { name: 'Browse benchmark versions' };
 export const Rankings: Story = {
+  name: 'Compare model rankings',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={prepare} />,
 };
 export const Release: Story = {
+  name: 'Inspect a model release',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?releaseId=' + kestrel} prepareFixture={prepare} />,
 };
 export const WeightedVersions: Story = {
+  name: 'Weight two benchmark versions',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={prepare} />,
 };
 
 // The same release has three distinct conditions. The first run on the page is an unrelated declaration.
 export const MeasuredAnswers: Story = {
+  name: 'Compare answers to the same question',
   render: () => <PageStory visitor="Signed Out" path="/discover" prepareFixture={prepare} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -59,6 +65,7 @@ export const MeasuredAnswers: Story = {
 };
 
 export const RetryEvidence: Story = {
+  name: 'Read external evidence after a retry',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={recover} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -72,4 +79,32 @@ export const RetryEvidence: Story = {
     await expect(within(answer).getByRole('link', { name: /example\.org/ })).toBeVisible();
     answer.scrollIntoView({ block: 'center' });
   },
+};
+
+// The measured runs end before the external report starts.
+export const SplitEvidence: Story = {
+  ...Rankings,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    const buttons = await page.findAllByRole('button', { name: m.board_compare_action() });
+    await userEvent.click(buttons[0]!);
+    await userEvent.click(buttons[2]!);
+    await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
+    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_tasks() }), '2');
+    const answers = page.getAllByRole('article');
+    await expect(within(answers[0]!).getByText('08:45')).toBeVisible();
+    await expect(within(answers[1]!).getByText('08:30')).toBeVisible();
+    await expect(within(answers[1]!).getByRole('link', { name: /example\.org\/model-report/ })).toBeVisible();
+    answers[0]!.scrollIntoView({ block: 'center' });
+  },
+};
+
+export const LongRankings: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={extended} />,
+};
+
+export const LongIndex: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={extended} />,
 };

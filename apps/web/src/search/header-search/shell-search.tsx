@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -19,6 +19,9 @@ import { useHeaderSearchPreset, useMountedListSearch } from './preset';
 import { isGeneralSearchPath } from '../search-address';
 import { prepareSubmittedSearch } from '../search-visit-code';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../search-input/intake';
+import { useSearchComposer } from './filter-region';
+import { searchSessionOwner } from '../search-session-owner';
+import { capturePrefix, retirePrefix, returningPrefix } from './prefix-return';
 import { retireSearchResultReturn } from '../search-window/result-return';
 
 /** One responsive owner in AppShell. Route filters register their real controls through the provider. */
@@ -47,6 +50,7 @@ export function ShellSearch({
   useEffect(
     () =>
       observeSession(() => {
+        retirePrefix(router);
         retireSearchResultReturn(router);
         reset((value) => value + 1);
       }),
@@ -95,6 +99,12 @@ export function ShellSearch({
     fields,
   ]);
   const list = !standalone && !scope && presentation === 'responsive' ? (primary ?? preset?.list) : undefined;
+  const composer = useSearchComposer();
+  const reader = searchSessionOwner(session);
+  useLayoutEffect(() => {
+    const prefix = returningPrefix(router, location, reader);
+    if (prefix) composer?.current?.restorePrefix(prefix.query, prefix.type);
+  }, [router, location, reader, composer]);
   useMountedListSearch(primary ? undefined : list);
   return (
     <HeaderSearch
@@ -133,6 +143,10 @@ export function ShellSearch({
               headerSearchSessionKey(readSession()) === headerSearchSessionKey(session)
           : preset?.isCurrent
       }
+      onFollowSuggestion={(href, query, type) => {
+        if (reader && headerSearchSessionKey(session) === headerSearchSessionKey(readSession()))
+          capturePrefix(router, href, reader, query, type);
+      }}
       onNavigate={(href) => {
         prepareSubmittedSearch(href);
         void navigate({ href });

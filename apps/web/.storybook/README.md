@@ -206,7 +206,7 @@ Use the same fixture for related destinations and link to the shared component f
 | Book     | `Book/Works/Complete Book Overview`, `Book/Reader/Hosted Book Reader`                                                                         | Reader tasks across editions, series, ratings and reading formats.             |
 | Feeds    | `Feeds/Home/Home Feed`, `Feeds/Items/Content Cards`                                                                                  | An evolving stream and its source, order, actions and page boundaries.                |
 | Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
-| Discover | `Discover/Browse by Type`, `Discover/Search/Results`, `Discover/Components/Discovery Card`                                                            | Search, matching evidence, query recovery and the shared directory card.              |
+| Discover | `Discover/Browse by Type`, `Discover/Search/Results`, `Discover/Components/Discovery Card`                                                            | Search, query recovery, model benchmarks and the shared directory card.              |
 | Realms   | `Realms/Realm - Readers Across Languages`, `Realms/Realm - Little Prince Readers`                                                        | Community visits, membership and reader destinations.                          |
 | Staff    | `Staff/Workspace/Overview`, `Staff/Moderation/My Tasks`, `Staff/Platform/Activity Log` | Authorized review, account intervention, catalogue operations, grants and platform changes. |
 | Library  | `Library/Collections/My Collections`, `Library/Reading/Book Library Visit`                                                         | Collection ownership and authoring, personal shelves, saved queries and reader state. |
@@ -216,7 +216,10 @@ appeal belongs in Moderation, the applicant's verification in Account and local 
 
 Organize a full page around its reader or editor task. A Zone catalogue may contain a Type List. Give the complete
 catalogue to the Zone and its reusable configured list to Lists. Give the public Collection directory to Discover, Collection reading to Lists and
-the signed-in collection workspace to Library. A catalogue correction belongs with Catalogue,
+the signed-in collection workspace to Library. Start Lists with Collection Visit, where a reader can follow
+a work and return to the list. Collection Page compares visitor and owner views. Start Library collections
+with a populated directory and keep Collection Editor beside it. Export checks and pin-count permutations
+keep their direct URLs outside the sidebar. A catalogue correction belongs with Catalogue,
 the affected book belongs with Book and a generic Subject reference belongs with Subjects. Link journeys across
 these areas.
 

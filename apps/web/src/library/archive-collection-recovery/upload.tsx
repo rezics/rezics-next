@@ -21,7 +21,7 @@ export function ArchiveCollectionRecoveryUpload({
   busy,
   locked,
   isCurrent,
-  canUseOriginal,
+  originalName,
   completed,
   onUpload,
   onUseOriginal,
@@ -30,9 +30,9 @@ export function ArchiveCollectionRecoveryUpload({
   busy: boolean;
   locked: boolean;
   isCurrent: () => boolean;
-  canUseOriginal: boolean;
+  originalName: string | null;
   completed: ArchiveIdentity | null;
-  onUpload: (archiveBase64: string) => Promise<void>;
+  onUpload: (archiveBase64: string, filename: string) => Promise<void>;
   onUseOriginal: () => Promise<void>;
   onUseCompleted: () => Promise<void>;
 }) {
@@ -108,8 +108,9 @@ export function ArchiveCollectionRecoveryUpload({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || locked || preparingRef.current || !currentCheck.current()) return;
+    const filename = file.current?.name;
     const selectedSize = file.current?.size;
-    if (selectedSize === undefined) return;
+    if (selectedSize === undefined || filename === undefined) return;
     if (!selectedSize) {
       setError('empty');
       return;
@@ -143,7 +144,7 @@ export function ArchiveCollectionRecoveryUpload({
 
       let upload: Promise<void>;
       try {
-        upload = onUpload(encoded);
+        upload = onUpload(encoded, filename);
       } finally {
         encoded = '';
       }
@@ -164,9 +165,9 @@ export function ArchiveCollectionRecoveryUpload({
         {m.library_archive_recovery_upload_title()}
       </h2>
       <ArchiveIntake
-        source={canUseOriginal ? 'original' : completed}
+        source={originalName !== null ? { originalName } : completed}
         disabled={busy || locked || preparing}
-        onReuse={() => void (canUseOriginal ? onUseOriginal() : onUseCompleted())}
+        onReuse={() => void (originalName !== null ? onUseOriginal() : onUseCompleted())}
       >
         <form
           className="grid min-w-0 gap-4"

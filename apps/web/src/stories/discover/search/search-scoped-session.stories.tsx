@@ -65,6 +65,7 @@ export const RealmRatingUnavailable: Story = {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
     await expect(await within(main).findByText(/Realm rating order is unavailable/)).toBeVisible();
+    await expect(within(main).queryByText(m.search_reader_results_unavailable())).toBeNull();
     const retry = within(main).getByRole('link', { name: /Retry this Realm search/ });
     const url = new URL(retry.getAttribute('href')!, 'https://example.test');
     await expect(url.searchParams.get('ratingPopulation')).toBe(ratingPopulationId);
@@ -74,8 +75,28 @@ export const RealmRatingUnavailable: Story = {
 };
 
 export const SignedOutScopedReturn: Story = {
-  name: 'Signed-out scope retains its return URL',
-  render: () => <PageStory visitor="Signed Out" path={protectedPath(realmFilter)} />,
+  name: 'Expired session retains the entire scoped return URL',
+  render: () => {
+    const state = searchLoaderDeps({
+      q: 'Mira',
+      sort: 'rating',
+      filter: realmFilter,
+      ratingPopulation: ratingPopulationId,
+    });
+    return (
+      <PatternStory path={discoverySearchHref(getLocale(), state)}>
+        <AppShell>
+          <SearchPage
+            standalone
+            query={state.query}
+            data={{ ...searchUnavailablePage(state), recovery: { status: 'session' } }}
+            locale={getLocale()}
+            session='["signed-out"]'
+          />
+        </AppShell>
+      </PatternStory>
+    );
+  },
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');

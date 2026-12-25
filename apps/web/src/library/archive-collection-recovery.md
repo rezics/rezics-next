@@ -66,7 +66,9 @@ no-store server function and the original sender sealed for the current viewer/C
 validates that viewer before using the sealed sender. Archive bytes, continuation cursors and source IDs stay out
 of URLs and persistent browser storage. Current session, CSRF credential epoch, route unmount or native
 expiry retires the visit and ignores late callbacks. Native evidence expires 24 hours after upload; reads do not
-extend it.
+extend it. Expiry retires the evidence generation. The still-current viewer can restart from the named
+local archive or choose another file. Restart submits nothing, and a new upload has its own command key.
+Keep the filename in private visit memory only, separate from the original archive command.
 
 An uncertain write keeps its original command key where the native operation has one, exact body, current visit and
 confirmation operands. The only retry control replays that command. A stale review must be read and reviewed again;

@@ -129,7 +129,7 @@ export function SearchSort({
             }
           : undefined
       }
-      className="grid w-full min-w-0 grid-cols-2 items-start gap-2 sm:grid-cols-[auto_minmax(0,24rem)_auto] sm:justify-end"
+      className={`grid w-full min-w-0 grid-cols-2 items-start gap-2 sm:grid-cols-[auto_minmax(0,24rem)_auto] sm:justify-end ${ratingPopulation ? 'max-sm:[&>div]:col-span-2' : ''}`}
     >
       {[...action.searchParams].map(([name, value], occurrence) => (
         <input key={JSON.stringify([name, occurrence])} type="hidden" name={name} value={value} />
@@ -192,7 +192,7 @@ export function SearchSort({
         type="submit"
         variant="outline"
         disabled={disabled}
-        className="col-start-2 row-start-2 justify-self-end sm:col-start-3 sm:row-start-1 sm:mt-6"
+        className={`col-start-2 justify-self-end sm:col-start-3 sm:row-start-1 sm:mt-6 ${ratingPopulation ? 'row-start-3' : 'row-start-2'}`}
       >
         {m.search_sort_submit_button({}, messageLocale)}
       </Button>

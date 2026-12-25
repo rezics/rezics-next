@@ -23,18 +23,45 @@ function item(id: string, text: string, lastUsed: string): RecentNativeItem {
   };
 }
 
-export function prepareSearchHistory(empty = false) {
+function resource(
+  id: string,
+  name: string,
+  lastUsed: string,
+  scope: { kind: 'collection' | 'realm'; id: string },
+): RecentNativeItem {
+  return {
+    id,
+    lastUsed,
+    revision: 1,
+    entry: { kind: 'scope', scope },
+    display: { name, href: `/${scope.kind === 'realm' ? 'realms' : 'collections'}/${scope.id}`, avatar: null },
+  };
+}
+
+export function prepareSearchHistory(mode: 'queries' | 'empty' | 'scopes' = 'queries') {
   return () => {
     const key = recentHistoryKey(`account:${searchHistoryAccount}`);
     window.localStorage.removeItem(key);
     const now = Date.now();
     const fixture: HistoryFixture = {
-      rows: empty
-        ? []
-        : [
-            item(historyId, historyQuery, new Date(now).toISOString()),
-            item(otherId, otherHistoryQuery, new Date(now - 60_000).toISOString()),
-          ],
+      rows:
+        mode === 'empty'
+          ? []
+          : mode === 'scopes'
+            ? [
+                resource(historyId, 'Winter reading', new Date(now).toISOString(), {
+                  kind: 'collection',
+                  id: '438cb7b1-e7a2-4a40-831e-a90b1b143264',
+                }),
+                resource(otherId, 'Readers Across Languages', new Date(now - 60_000).toISOString(), {
+                  kind: 'realm',
+                  id: '5a522c45-d94f-4d36-8b2a-3af80d988cff',
+                }),
+              ]
+            : [
+                item(historyId, historyQuery, new Date(now).toISOString()),
+                item(otherId, otherHistoryQuery, new Date(now - 60_000).toISOString()),
+              ],
       revision: 1,
       reads: 0,
       receipts: new Map(),

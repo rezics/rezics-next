@@ -205,6 +205,7 @@ function visit(): VndbVisit {
 const unavailable = async () => ({ kind: 'unavailable' as const, status: 503 });
 
 function vndbLifecycleReviewed(
+  reviewId: string,
   body: VndbReviewInput,
   row: VndbRow,
 ): Extract<Awaited<ReturnType<VndbPort['review']>>, { kind: 'reviewed' }> {
@@ -215,7 +216,7 @@ function vndbLifecycleReviewed(
     return {
       kind: 'reviewed',
       value: {
-        reviewId: VNDB_LIFECYCLE_SCORE_REVIEW,
+        reviewId,
         status: 'reviewed',
         targetId: body.targetId,
         action: body.selection.kind,
@@ -231,7 +232,7 @@ function vndbLifecycleReviewed(
   return {
     kind: 'reviewed',
     value: {
-      reviewId: VNDB_LIFECYCLE_REVIEW,
+      reviewId,
       status: body.action === 'skip' ? 'skipped' : body.action === 'retain' ? 'unsupported' : 'reviewed',
       targetId: body.targetId ?? row.target?.targetId ?? null,
       state: body.action === 'state' ? body.state : null,
@@ -252,10 +253,10 @@ export function vndbLifecyclePort(page: VndbPage, overrides: Partial<VndbPort> =
     },
     page: async (command) => ({ kind: 'page', value: { ...page, rows, uploadId: command.uploadId } }),
     source: async () => ({ kind: 'source', xml: VNDB_LIFECYCLE_XML }),
-    review: async ({ body }) => {
+    review: async ({ key, body }) => {
       const row = rows.find((item) => item.ordinal === body.ordinal);
       if (!row) return unavailable();
-      const result = vndbLifecycleReviewed(body, row);
+      const result = vndbLifecycleReviewed(key, body, row);
       const value = result.value;
       if ('reason' in value) return result;
       const updated = 'state' in value ? { ...row, decision: value } : { ...row, scoreDecision: value };

@@ -28,7 +28,16 @@ export const Closed: Story = {
     const edit = canvas.getByText('Genji', { selector: 'summary bdi' }).closest('summary')!;
     await expect(edit.closest('details')).not.toHaveAttribute('open');
     await userEvent.click(edit);
-    await expect(canvas.getByRole('textbox', { name: m.character_person_name() })).toHaveValue('Genji');
+    await expect(canvas.getByRole('searchbox', { name: m.character_person_name() })).toHaveValue('Genji');
     await userEvent.click(edit);
   },
+};
+
+export const People: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path="/search/characters?mode=people&name=Mira&language=ja&language=en&threshold=1"
+    />
+  ),
 };

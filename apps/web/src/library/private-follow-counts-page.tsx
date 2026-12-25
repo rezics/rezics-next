@@ -8,6 +8,7 @@ import { ArrowLeftIcon, ArrowRightIcon, RefreshCwIcon } from 'lucide-react';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { personalToolLink, PersonalToolReturn } from './personal-tool-return';
 import { PageHeading } from '../shell/page-heading';
+import { accountHref } from '../subject/subject-href';
 import { privateFollowCountsHref } from './private-follow-counts-link';
 import { FollowCountContextRecovery } from './follow-count-context-recovery';
 import {
@@ -97,6 +98,7 @@ export function PrivateFollowCountsPageView({
   targetCurrent?: () => boolean;
 }) {
   const context = page.context;
+  const own = !context.invalidContext && !context.targetType && !busy ? page.own : undefined;
   const readyTarget = !busy && page.target?.state === 'ready' && targetCurrent?.();
   const realm = readyTarget && context.targetType === 'realm';
   function guardReturn(event: SyntheticEvent<HTMLAnchorElement>) {
@@ -138,9 +140,29 @@ export function PrivateFollowCountsPageView({
         </section>
         <section className="min-w-0 space-y-2 py-5 md:ps-6" aria-labelledby="target-count-heading" aria-busy={busy}>
           <h2 id="target-count-heading" className="font-medium">
-            {realm ? m.rwrealmcounts_followers() : m.library_follow_counts_target()}
+            {own
+              ? m.library_follow_counts_own()
+              : realm
+                ? m.rwrealmcounts_followers()
+                : m.library_follow_counts_target()}
           </h2>
-          {context.invalidContext ? (
+          {own ? (
+            <>
+              <CountOutcome value={own.result} context={context} headingId="target-count-heading" />
+              {own.handle && own.result.state === 'ready' && targetCurrent?.() && (
+                <a
+                  href={accountHref(getLocale(), own.handle)}
+                  className={countLinkClass}
+                  onClick={guardReturn}
+                  onAuxClick={guardReturn}
+                  onContextMenu={guardReturn}
+                >
+                  @{own.handle}
+                  <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+                </a>
+              )}
+            </>
+          ) : context.invalidContext ? (
             <FollowCountContextRecovery />
           ) : context.targetType && context.targetId ? (
             <>
@@ -271,7 +293,7 @@ export function PrivateFollowCountsPage({
     actualContext.targetId === context.targetId &&
     !!actualContext.invalidContext === !!context.invalidContext &&
     (candidate.viewer === null
-      ? candidate.outgoing.state !== 'ready' && candidate.target?.state !== 'ready'
+      ? candidate.outgoing.state !== 'ready' && candidate.target?.state !== 'ready' && !candidate.own
       : candidate.viewer.subject === value.subject);
   const accepted = hydrated && current() && sameRead() && !query.isFetching && matches ? candidate : undefined;
   // Recheck the exact read on activation, including the gap before a reload or invalidation repaints.

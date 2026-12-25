@@ -9,7 +9,7 @@ import type { Reader } from '../../subject/reader';
 import { assetCodeLabel } from '../catalogue/asset-codes';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
-import { SubjectGallery } from '../catalogue/subject-gallery/view';
+import { galleryItemHref, SubjectGallery } from '../catalogue/subject-gallery/view';
 import { AssetToolEntry } from '../asset-tools/entry';
 import { CatalogueFileSources } from '../catalogue/catalogue-file-sources';
 import { AssetVersionComparison } from './asset-version-comparison';
@@ -261,17 +261,24 @@ export function AssetOverview({
   return (
     <div data-slot="asset-overview" className="min-w-0 space-y-8">
       {preview.length > 0 && (
-        <OverviewSection title={m.subject_gallery({}, options)} headingId="asset-gallery" href={galleryHref}>
-          <SubjectGallery
-            subject={subject}
-            definitions={definitions}
-            locale={locale}
-            reader={reader}
-            messages={galleryCopy(locale)}
-            previewSelectedImage
-            carousel={preview.every((item) => item.kind === 'image')}
-          />
-        </OverviewSection>
+        <SubjectGallery
+          subject={subject}
+          definitions={definitions}
+          locale={locale}
+          reader={reader}
+          messages={galleryCopy(locale)}
+          previewSelectedImage
+          carousel={preview.every((item) => item.kind === 'image')}
+          section={(id, gallery) => (
+            <OverviewSection
+              title={m.subject_gallery({}, options)}
+              headingId="asset-gallery"
+              href={galleryHref ? galleryItemHref(galleryHref, id) : undefined}
+            >
+              {gallery}
+            </OverviewSection>
+          )}
+        />
       )}
       <div
         className={cn(

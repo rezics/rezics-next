@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
 import { bindPreviewNavigation } from '../../support/preview-navigation';
 import { atlasView, type AtlasCard, type AtlasDetail } from '@rezics/document/atlas';
-import { AtlasMetadata } from '../../../atlas/detail';
-import { AtlasReader } from '../../../atlas/reader';
+import { AtlasBody, AtlasMetadata } from '../../../atlas/detail';
 import { AtlasSourcePreview } from '../../../atlas/sources';
 import type { AtlasDrawing } from '../../../atlas/source-model';
 import { useProgressSession } from '../../../atlas/progress-session';
@@ -153,7 +152,16 @@ export function AtlasJourney({
           <article className="mx-auto grid w-full max-w-6xl gap-5 px-3 py-6 sm:px-6">
             <AtlasMetadata atlas={atlas} writable={!guest} />
             <AtlasSourcePreview value={unavailable ? drawings.slice(0, 1) : drawings}>
-              <AtlasReader atlas={atlas} view={view} />
+              <AtlasBody
+                atlas={atlas}
+                view={view}
+                writable={!guest}
+                pending={false}
+                before={undefined}
+                turn={() => {}}
+                refresh={() => {}}
+                write={{ busy: false, error: null, submit: async () => null }}
+              />
             </AtlasSourcePreview>
           </article>
         ) : (

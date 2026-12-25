@@ -45,6 +45,32 @@ export function installProfileAccessFixture(
     if (request.method === 'GET' && pathname === '/v1/accounts' && searchParams.get('ids') === profileOwner)
       return Response.json({ accounts: [identity], next: null });
     if (request.headers.get('authorization') === 'Bearer recorded-story-token') {
+      const attribution = { id: identity.id, kind: 'actor', displayName: identity.displayName };
+      if (
+        role === 'linked' &&
+        page.subject &&
+        pathname === '/v1/follows' &&
+        searchParams.get('targetType') === 'subject' &&
+        searchParams.get('accountKind') === 'actor'
+      ) {
+        return Response.json({
+          follows: visit.following
+            ? [
+                {
+                  targetId: page.subject,
+                  targetType: 'subject',
+                  ownerId: profileReviewer,
+                  reason: 'explicit',
+                  state: 'following',
+                  target: attribution,
+                  accountHandle: identity.handle,
+                  updatedAt: '2026-12-15T12:00:00Z',
+                },
+              ]
+            : [],
+          next: null,
+        });
+      }
       if (role === 'linked' && page.subject && pathname === '/v1/follows/' + page.subject) {
         if (interrupt && request.method === 'GET') {
           interrupt = false;
@@ -55,6 +81,7 @@ export function installProfileAccessFixture(
         const result = await storyFollowPoint(visit, request, {
           targetId: page.subject,
           targetType: 'subject',
+          target: attribution,
           state: visit.following ? 'following' : 'unfollowed',
         });
         return Response.json(result, { status: result.status });

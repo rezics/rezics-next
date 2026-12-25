@@ -73,14 +73,14 @@ export type RecoverySnapshot = {
   readRetry: RecoveryReader | null;
   receiving: ReceivingCollectionReadback | null;
   receivingWindow: ReceivingReadWindow;
-  hasOriginalArchive: boolean;
+  originalName: string | null;
   cost: RecoveryCost;
 };
 
 export type ArchiveCollectionRecoveryJourney = {
   snapshot: () => RecoverySnapshot;
   subscribe: (listener: () => void) => () => void;
-  upload: (archiveBase64: string) => Promise<void>;
+  upload: (archiveBase64: string, filename?: string) => Promise<void>;
   loadCollections: (cursor?: string) => Promise<void>;
   previousCollections: () => Promise<void>;
   chooseCollection: (collection: RecoveryCollection) => Promise<void>;
@@ -142,7 +142,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
   let readRetry: RecoveryReader | null = null;
   let receiving: ReceivingCollectionReadback | null = null;
   let receivingWindow = emptyReceivingReadWindow();
-  let originalArchiveBase64: string | null = null;
+  let originalArchive: { base64: string; name: string } | null = null;
   let unknown: RecoveryEffectCommand | null = null;
   let expiredTimer: ReturnType<typeof setTimeout> | undefined;
   let retired = false;
@@ -176,7 +176,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
       readRetry,
       receiving,
       receivingWindow,
-      hasOriginalArchive: originalArchiveBase64 !== null,
+      originalName: originalArchive?.name ?? null,
       cost: ledger.snapshot(),
     };
   }
@@ -237,7 +237,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
   }
 
   function live(): boolean {
-    if (retired || !visit.current()) return false;
+    if (retired || stage === 'expired' || !visit.current()) return false;
     if (expiresAt && Date.parse(expiresAt) <= now()) {
       expire();
       return false;
@@ -247,6 +247,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
 
   function expire() {
     if (retired || stage === 'expired') return;
+    generation += 1;
     if (expiredTimer) clearTimeout(expiredTimer);
     expiredTimer = undefined;
     clearPrivateEvidence();
@@ -264,7 +265,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
     expiredTimer = undefined;
     visit.retire();
     clearPrivateEvidence();
-    originalArchiveBase64 = null;
+    originalArchive = null;
     uploadId = null;
     expiresAt = null;
     status = null;
@@ -298,7 +299,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
     if (response.kind === 'denied') {
       stage = 'denied';
       clearPrivateEvidence();
-      originalArchiveBase64 = null;
+      originalArchive = null;
       status = null;
     } else if (response.kind === 'conflict') {
       stage = 'conflict';
@@ -618,9 +619,9 @@ export function createArchiveCollectionRecoveryJourney(input: {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    upload(archiveBase64: string) {
+    upload(archiveBase64: string, filename = '') {
       if (!live() || busy || unknown || stage !== 'upload') return Promise.resolve();
-      originalArchiveBase64 = archiveBase64;
+      originalArchive = { base64: archiveBase64, name: filename };
       const command: Extract<RecoveryEffectCommand, { kind: 'upload' }> = {
         kind: 'upload',
         key: newRecoveryCommandKey(),
@@ -775,10 +776,10 @@ export function createArchiveCollectionRecoveryJourney(input: {
       await dispatch(cloned, true);
     },
     restart() {
-      if (!live() || busy || unknown) return;
-      const archive = originalArchiveBase64;
+      // The old evidence deadline blocks reads, not a fresh upload for this viewer.
+      if (retired || !visit.current() || busy || unknown) return;
+      generation += 1;
       clearPrivateEvidence();
-      originalArchiveBase64 = archive;
       uploadId = null;
       status = null;
       notice = null;
@@ -787,11 +788,11 @@ export function createArchiveCollectionRecoveryJourney(input: {
       publish();
     },
     adoptOriginalArchive() {
-      if (!live() || busy || unknown || !originalArchiveBase64) return Promise.resolve();
+      if (!live() || busy || unknown || !originalArchive) return Promise.resolve();
       return dispatch({
         kind: 'upload',
         key: newRecoveryCommandKey(),
-        body: { archiveBase64: originalArchiveBase64 },
+        body: { archiveBase64: originalArchive.base64 },
       });
     },
     readReceivingCollection(cursor?: string) {

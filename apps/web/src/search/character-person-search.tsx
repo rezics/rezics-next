@@ -1,3 +1,4 @@
+import { useCriteriaQuery } from './header-search/criteria-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -73,6 +74,9 @@ function modeChoices(options: ReturnType<typeof messageOptions>) {
 
 function CharacterPersonForm({
   form,
+  name,
+  onNameChange,
+  kinds,
   locale,
   reader,
   metadata,
@@ -82,6 +86,9 @@ function CharacterPersonForm({
   onReady,
 }: {
   form: CharacterPersonFormState;
+  name: string;
+  onNameChange(value: string): void;
+  kinds: readonly string[];
   locale: string;
   reader: ReturnType<typeof useCharacterPersonReader>;
   metadata: CharacterPersonSelectionMetadata | undefined;
@@ -102,6 +109,12 @@ function CharacterPersonForm({
     { value: 'relevance', label: m.character_person_sort_relevance({}, options) },
   ];
   const [mode, setMode] = useState(formMode(form.mode));
+  const { form: formRef, inHeader } = useCriteriaQuery({
+    query: form.name,
+    label: m.character_person_name({}, options),
+    scopeLabel: modes.find((entry) => entry.value === mode)!.label,
+    onChange: onNameChange,
+  });
   const [languages, setLanguages] = useState(form.languages);
   const [threshold, setThreshold] = useState(form.threshold);
   const [selection, setSelection] = useState<CharacterPersonSelection>({
@@ -135,6 +148,7 @@ function CharacterPersonForm({
   const canApply = !hasSelection || (selectionReady && !!usableMetadata && !preparing && reader.ready);
   return (
     <form
+      ref={formRef}
       action={searchPath(locale)}
       method="get"
       className="grid min-w-0 gap-4 sm:grid-cols-2"
@@ -163,17 +177,24 @@ function CharacterPersonForm({
           <SelectContent>
             <SelectGroup>
               {modes.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>{label}</SelectItem>
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
         </Select>
       </label>
       <div className="grid min-w-0 gap-1 text-sm">
-        <label className="grid gap-1 font-medium">
-          {m.character_person_name({}, options)}
-          <Input name="name" defaultValue={form.name} />
-        </label>
+        {mode === 'works' && kinds.map((kind) => <input key={kind} type="hidden" name="kinds" value={kind} />)}
+        {inHeader ? (
+          <input type="hidden" name="name" value={name} />
+        ) : (
+          <label className="grid gap-1 font-medium">
+            {m.character_person_name({}, options)}
+            <Input name="name" value={name} onChange={(event) => onNameChange(event.target.value)} />
+          </label>
+        )}
         <label className="inline-flex items-center gap-2">
           <input type="checkbox" name="syntax" value="advanced" defaultChecked={form.syntax === 'advanced'} />
           {m.search_text_operators({}, options)}
@@ -220,7 +241,9 @@ function CharacterPersonForm({
           <SelectContent>
             <SelectGroup>
               {thresholds.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>{label}</SelectItem>
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
@@ -240,7 +263,9 @@ function CharacterPersonForm({
           <SelectContent>
             <SelectGroup>
               {orders.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>{label}</SelectItem>
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
@@ -280,7 +305,10 @@ export function CharacterPersonSearchPage({
       characterPersonHref(locale, actual.search, actual.search.cursor) === executedHref
     );
   };
-  const [dirty, setDirty] = useState(false);
+  const form = parsed.form ?? searchForm(parsed.search);
+  const [name, setName] = useState(form.name);
+  const [criteriaDirty, setDirty] = useState(false);
+  const dirty = criteriaDirty || name !== form.name;
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   const [selectionReady, setSelectionReady] = useState(
@@ -383,8 +411,14 @@ export function CharacterPersonSearchPage({
             {m.search_edit_criteria({}, options)}
             {!parsed.error && (
               <span className="text-muted-foreground">
-                {' · '}{modeChoices(options).find(({ value }) => value === parsed.search.mode)?.label}
-                {parsed.search.name && <> · <bdi>{parsed.search.name}</bdi></>}
+                {' · '}
+                {modeChoices(options).find(({ value }) => value === parsed.search.mode)?.label}
+                {parsed.search.name && (
+                  <>
+                    {' '}
+                    · <bdi>{parsed.search.name}</bdi>
+                  </>
+                )}
                 {parsed.search.threshold > 0 && (
                   <>
                     {' · '}
@@ -399,7 +433,10 @@ export function CharacterPersonSearchPage({
         }
       >
         <CharacterPersonForm
-          form={parsed.form ?? searchForm(parsed.search)}
+          form={form}
+          name={name}
+          onNameChange={setName}
+          kinds={parsed.search.kinds}
           locale={locale}
           reader={reader}
           metadata={currentMetadata}

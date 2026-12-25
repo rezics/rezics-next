@@ -1015,12 +1015,18 @@ test('account follows seek beyond newer Subjects and recheck live identity befor
   const first = await agent('actor', 'First person');
   const organization = await agent('organization', 'Book club');
   const second = await agent('actor', 'Second person');
+  const accountHandle = 'reader_' + randomUUID().slice(0, 8);
+  await db.admin.query('UPDATE access.account SET handle=$3 WHERE route=$1 AND account_id=$2', [
+    routeOf(second.target.id),
+    second.target.id,
+    accountHandle,
+  ]);
   await json(await follow(await subject()));
 
   const people = 'targetType=subject&accountKind=actor&view=FULL&limit=1';
   const organizations = 'targetType=subject&accountKind=organization&view=FULL';
   const page = await json(await read(people));
-  expect(page.follows).toMatchObject([second]);
+  expect(page.follows).toMatchObject([{ ...second, accountHandle }]);
   expect(page.next).toEqual(expect.any(String));
   const next = '&cursor=' + encodeURIComponent(page.next);
   expect(await json(await read(people + next))).toMatchObject({ follows: [first], next: null });
@@ -1032,7 +1038,9 @@ test('account follows seek beyond newer Subjects and recheck live identity befor
 
   expect(await json(await read(organizations))).toMatchObject({ follows: [organization], next: null });
   await suspendAccount(db.admin, second.target.id);
-  expect((await json(await read(people))).follows).toMatchObject([{ targetId: second.targetId, target: null }]);
+  const withheld = (await json(await read(people))).follows;
+  expect(withheld).toMatchObject([{ targetId: second.targetId, target: null }]);
+  expect(withheld[0]).not.toHaveProperty('accountHandle');
   await json(await request('DELETE', `/v1/follows/${second.targetId}`, undefined, 'other'));
   expect(await json(await read(people))).toMatchObject({ follows: [first], next: null });
 });

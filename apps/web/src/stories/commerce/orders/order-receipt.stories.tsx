@@ -1,3 +1,4 @@
+import { preparePurchasedReader } from '../entitlements/purchased-reader';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
@@ -274,14 +275,7 @@ export const RecordedMoneyUnavailable: Story = {
 
 export const MappedCurrentUse: Story = {
   name: 'Buyer, current fixed edition use (constructed responses)',
-  beforeEach() {
-    setMappedOrderStory(true);
-    setEntitlementStoryMode('mapped');
-    return () => {
-      setMappedOrderStory(false);
-      setEntitlementStoryMode('active');
-    };
-  },
+  beforeEach: preparePurchasedReader,
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-paid']} />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);

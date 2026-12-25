@@ -1,5 +1,5 @@
 import { PassagePreview } from './passage-preview';
-import { scrollToPassage } from './scroll-to-passage';
+import { focusPassage } from './scroll-to-passage';
 import { PublicComparison } from './public-comparison';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -241,19 +241,14 @@ export function KnowledgeDocumentPage({
   const preparing = displayed.state === 'preparing' || retrying;
   const body = useRef<HTMLDivElement>(null);
   const blockId = request.citation?.blockId;
+  const [missingPassage, setMissingPassage] = useState(false);
   useLayoutEffect(() => {
     const region = body.current;
+    setMissingPassage(false);
     if (!region || !document || preparing || blockId === undefined) return;
-    const target = region.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`);
-    if (!target || region.ownerDocument.activeElement !== region.ownerDocument.body) return;
-    const previousTabIndex = target.getAttribute('tabindex');
-    target.tabIndex = -1;
-    scrollToPassage(target);
-    target.focus({ preventScroll: true });
-    return () => {
-      if (previousTabIndex === null) target.removeAttribute('tabindex');
-      else target.setAttribute('tabindex', previousTabIndex);
-    };
+    if (region.ownerDocument.activeElement === region.ownerDocument.body) {
+      setMissingPassage(!focusPassage(region, blockId));
+    }
   }, [blockId, document, preparing]);
   const subject = document && !hasSubjectReturn ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
   const liveHref = knowledgeLiveHref(locale, request.documentId);
@@ -285,7 +280,7 @@ export function KnowledgeDocumentPage({
 
   return (
     <article
-      className="mx-auto w-full min-w-0 max-w-3xl space-y-6 px-4 py-5 text-foreground [overflow-wrap:anywhere] sm:px-6 sm:py-8"
+      className="mx-auto w-full min-w-0 max-w-3xl space-y-6 px-4 py-5 text-foreground [&_[data-block-id]:focus]:outline-2 [&_[data-block-id]:focus]:outline-ring [overflow-wrap:anywhere] sm:px-6 sm:py-8"
       aria-busy={preparing}
     >
       <header className="space-y-2 border-b border-border pb-5">
@@ -294,11 +289,26 @@ export function KnowledgeDocumentPage({
           {document && <time dateTime={document.publishedAt}>{publicationTime(document.publishedAt, locale)}</time>}
         </div>
         <PageHeading>{document?.title ?? m.knowledge_heading()}</PageHeading>
-        {subject && (
-          <a href={subject.href} className={knowledgeLink}>
-            {m.knowledge_subject()}
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {subject && (
+            <a href={subject.href} className={knowledgeLink}>
+              {m.knowledge_subject()}
+            </a>
+          )}
+          {document && !preparing && blockId !== undefined && (
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                className={knowledgeControl}
+                onClick={() => setMissingPassage(!body.current || !focusPassage(body.current, blockId))}
+              >
+                {m.knowledge_reference_jump()}
+              </Button>
+              {missingPassage && <p role="status">{m.knowledge_reference_unavailable()}</p>}
+            </div>
+          )}
+        </div>
       </header>
       {preparing ? (
         <p role="status" className="text-sm text-muted-foreground">

@@ -14,8 +14,11 @@ import {
   ArchiveRecoveryResults,
   ArchiveRecoveryUnknown,
 } from '../../../library/archive-collection-recovery/results';
+import { PrivateArchiveCollectionRecoveryPage } from '../../../library/archive-collection-recovery/page';
+import { ArchiveCollectionRecoveryPortContext } from '../../../library/archive-collection-recovery/port';
 import { ArchiveCollectionRecoveryUpload } from '../../../library/archive-collection-recovery/upload';
 import type {
+  RecoveryPort,
   RecoveryCollection,
   RecoveryCollectionsPage,
   RecoveryOccurrence,
@@ -229,7 +232,7 @@ const meta = {
     busy: false,
     locked: false,
     isCurrent: () => true,
-    canUseOriginal: false,
+    originalName: null,
     completed: null,
     onUpload: async () => undefined,
     onUseOriginal: async () => undefined,
@@ -783,4 +786,51 @@ export const ReceivingCollectionDenied: Story = {
 export const ReceivingCollectionUnavailable: Story = {
   name: 'Receiving Collection · first request unavailable with exact retry',
   render: () => <ReceivingCollectionStory initial="unavailable" />,
+};
+
+function ExpiredCollectionVisit() {
+  const [{ port, visit }] = useState(() => {
+    const controller = new AbortController();
+    const visit = {
+      subject: subject.id,
+      csrfToken: 'fixture',
+      controller,
+      current: () => !controller.signal.aborted,
+      retire: () => controller.abort(),
+    };
+    const unavailable = async () => ({ kind: 'unavailable' as const });
+    let first = true;
+    const port: RecoveryPort = {
+      upload: async () => {
+        const expired = first;
+        first = false;
+        return { kind: 'ok', value: expired ? { ...page, expiresAt: '2000-01-01T00:00:00Z' } : page };
+      },
+      collections: async () => ({ kind: 'ok', value: { ...page, next: null } }),
+      status: unavailable,
+      occurrences: unavailable,
+      review: unavailable,
+      apply: unavailable,
+      cancel: unavailable,
+      outcomes: unavailable,
+      receivingCollection: unavailable,
+    };
+    return { port, visit };
+  });
+  return (
+    <ArchiveCollectionRecoveryPortContext.Provider value={port}>
+      <PrivateArchiveCollectionRecoveryPage visit={visit} />
+    </ArchiveCollectionRecoveryPortContext.Provider>
+  );
+}
+
+export const ExpiredRestart: Story = {
+  render: () => <ExpiredCollectionVisit />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const file = new File(['{}'], 'reading-list-private-2026.json', { type: 'application/json' });
+    await userEvent.upload(await canvas.findByLabelText(m.library_archive_recovery_file()), file);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_recovery_upload_action() }));
+    await expect(await canvas.findByText(m.library_archive_recovery_expired_help())).toBeVisible();
+  },
 };
