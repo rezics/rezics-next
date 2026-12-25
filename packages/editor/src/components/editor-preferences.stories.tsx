@@ -18,7 +18,6 @@ function SettingsDemo() {
           { id: 'italic', label: 'Italic' },
         ]}
       />
-      <output aria-label="Current preferences">{JSON.stringify(value)}</output>
     </div>
   );
 }
@@ -62,12 +61,13 @@ export const NumericEntry: Story = {
     await userEvent.type(spacing, '1.8');
     await userEvent.tab();
     await expect(spacing).toHaveValue(1.8);
-    await expect(canvas.getByLabelText('Current preferences')).toHaveTextContent('"textSize":20,"lineSpacing":1.8');
+    const preview = canvas.getByText(/^A quiet place to write/);
+    await expect(preview).toHaveStyle({ fontSize: '20px', lineHeight: '36px' });
     await userEvent.clear(size);
     await userEvent.tab();
     await expect(size).toHaveAttribute('aria-invalid', 'true');
     await expect(canvas.getByRole('alert')).toHaveTextContent('Enter a whole number from 12 to 32.');
-    await expect(canvas.getByLabelText('Current preferences')).toHaveTextContent('"textSize":20');
+    await expect(preview).toHaveStyle({ fontSize: '20px' });
     await userEvent.click(canvas.getByRole('button', { name: 'Restore defaults' }));
     await expect(size).toHaveValue(16);
     await expect(size).toHaveAttribute('aria-invalid', 'false');
@@ -92,7 +92,9 @@ function CompleteCatalogueDemo() {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
       <EditorPreferencesPanel value={value} onChange={setValue} scope="device" />
-      <output aria-label="Ordered command count">{value.commandOrder?.length ?? 0}</output>
+      {value.commandOrder && (
+        <output aria-label="Ordered command count">{value.commandOrder.length} commands in this order</output>
+      )}
     </div>
   );
 }

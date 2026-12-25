@@ -358,7 +358,9 @@ export function GenericCreateReview({
           <h3 className="text-sm font-semibold">{m.catalogue_create_type({}, options)}</h3>
           <p className="flex flex-wrap items-baseline gap-x-2">
             {descriptor.label && <bdi lang={descriptor.labelLanguage ?? undefined}>{descriptor.label}</bdi>}
-            <code dir="ltr" className={descriptor.label ? 'text-xs text-muted-foreground' : 'text-sm'}>{item.type}</code>
+            <code dir="ltr" className={descriptor.label ? 'text-xs text-muted-foreground' : 'text-sm'}>
+              {item.type}
+            </code>
           </p>
         </div>
         <CreateReviewEdit
@@ -751,7 +753,7 @@ export function GenericCreateFactsWorkspace({
                       draft={fact.statement}
                       current={read}
                       locale={locale}
-                      creation
+                      heading="parent"
                       localDraft
                       stablePartAddresses
                       feedback={feedback}

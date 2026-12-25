@@ -410,7 +410,7 @@ export function PublicationFacts({
                 </>
               ) : (
                 <StatementFields
-                  creation
+                  heading="parent"
                   localDraft
                   stablePartAddresses
                   draft={row.statement}
@@ -418,7 +418,6 @@ export function PublicationFacts({
                   locale={locale}
                   feedback={{ id: sectionId, errors: sectionErrors(sectionId) }}
                   guideReturn={guideReturn}
-                  heading="h4"
                   valueControl={itemControl(sectionId, row.statement, (next) =>
                     onFactsChange(
                       facts.map((entry) => (entry.key === row.key ? { ...entry, statement: next } : entry)),

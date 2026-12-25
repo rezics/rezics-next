@@ -66,7 +66,7 @@ const gamePropertySelectClass =
   'w-fit min-w-0 max-w-full [&>select]:max-w-full [@media(max-width:639px)_and_(pointer:coarse)]:w-full';
 // Raise native controls individually above the shared surface, without a panel-wide hit target.
 const gameFieldFrameClass =
-  'min-w-0 max-w-full space-y-4 p-4 [overflow-wrap:anywhere] [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10 [&_label]:relative [&_label]:z-10 [&_input]:relative [&_input]:z-10 [&_select]:relative [&_select]:z-10 [&_textarea]:relative [&_textarea]:z-10 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-ring [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-offset-2 [&_select:focus-visible]:outline-ring';
+  'min-w-0 max-w-full space-y-4 py-4 [overflow-wrap:anywhere] [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10 [&_label]:relative [&_label]:z-10 [&_input]:relative [&_input]:z-10 [&_select]:relative [&_select]:z-10 [&_textarea]:relative [&_textarea]:z-10 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-ring [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-offset-2 [&_select:focus-visible]:outline-ring';
 
 type Ready = Extract<GameRead, { ok: true }>;
 export function gameGroupLabel(group: string, locale: string) {
@@ -146,6 +146,7 @@ function GameItemControl({
   );
 }
 export function GameStatementFields({
+  parentHeading = false,
   statement,
   context,
   locale,
@@ -161,6 +162,7 @@ export function GameStatementFields({
   targetAdmitted,
   localDraft,
 }: {
+  parentHeading?: boolean;
   id?: string;
   feedback?: StatementFeedback | undefined;
   /** A profile-specific picker can own the main value while this editor keeps qualifiers and evidence. */
@@ -210,6 +212,7 @@ export function GameStatementFields({
   };
   return (
     <StatementFields
+      heading={parentHeading ? 'parent' : 'h2'}
       draft={statement}
       feedback={feedback ?? (id ? { id, errors: [] } : undefined)}
       current={context}
@@ -409,48 +412,50 @@ export function GameInitialFacts({
     <fieldset ref={holder} disabled={disabled} className="min-w-0 max-w-full space-y-5">
       <legend className="font-sans text-lg font-semibold">{m.game_profile_initial({}, o)}</legend>
       <p className="text-sm text-muted-foreground">{m.game_profile_optional({}, o)}</p>
-      <InitialFieldChoice
-        groups={Object.entries(groups)
-          .map(([group, properties]) => ({
-            label: gameGroupLabel(group, locale),
-            properties: properties.filter((property) => !omitProperties.includes(property)),
-          }))
-          .filter((group) => group.properties.length > 0)}
-        release={release}
-        occupied={statements.map((row) => row.statement.property.id)}
-        locale={locale}
-        disabled={disabled}
-        atLimit={statements.length >= 32}
-        fieldClassName="min-w-0 max-w-full"
-        labelClassName="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
-        selectClassName={gamePropertySelectClass}
-        buttonClassName={gameActionClass}
-        add={(property) => {
-          if (!editable() || current.current.statements.length >= 32) return false;
-          const key = crypto.randomUUID();
-          publish([
-            ...current.current.statements,
-            {
-              key,
-              statement: {
-                property: { id: property },
-                value: { type: 'value', content: '' },
-                qualifiers: [],
-                references: [],
-                rank: 'normal',
+      <div className="flex min-w-0 flex-wrap items-end gap-3">
+        <InitialFieldChoice
+          groups={Object.entries(groups)
+            .map(([group, properties]) => ({
+              label: gameGroupLabel(group, locale),
+              properties: properties.filter((property) => !omitProperties.includes(property)),
+            }))
+            .filter((group) => group.properties.length > 0)}
+          release={release}
+          occupied={statements.map((row) => row.statement.property.id)}
+          locale={locale}
+          disabled={disabled}
+          atLimit={statements.length >= 32}
+          fieldClassName="min-w-0 max-w-full flex-[1_1_10rem]"
+          labelClassName="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
+          selectClassName={gamePropertySelectClass}
+          buttonClassName={gameActionClass}
+          add={(property) => {
+            if (!editable() || current.current.statements.length >= 32) return false;
+            const key = crypto.randomUUID();
+            publish([
+              ...current.current.statements,
+              {
+                key,
+                statement: {
+                  property: { id: property },
+                  value: { type: 'value', content: '' },
+                  qualifiers: [],
+                  references: [],
+                  rank: 'normal',
+                },
               },
-            },
-          ]);
-          return {
-            targetId: `game-initial-${key}-fact`,
-            current: () =>
-              additionAdmission.current.type === type &&
-              additionAdmission.current.release === release &&
-              additionAdmission.current.editable() &&
-              current.current.statements.some((row) => row.key === key),
-          };
-        }}
-      />
+            ]);
+            return {
+              targetId: `game-initial-${key}-fact`,
+              current: () =>
+                additionAdmission.current.type === type &&
+                additionAdmission.current.release === release &&
+                additionAdmission.current.editable() &&
+                current.current.statements.some((row) => row.key === key),
+            };
+          }}
+        />
+      </div>
       {statements.map((row) => {
         const label = pickText(release.properties[row.statement.property.id]?.labels ?? {}, locale);
         const supported = admitted.includes(row.statement.property.id);
@@ -459,7 +464,7 @@ export function GameInitialFacts({
           <section key={row.key} className="min-w-0 max-w-full">
             <ContentItemFrame as="div" data-slot="game-initial-fact" className={gameFieldFrameClass}>
               <ContentItemHeading
-                level={2}
+                level={3}
                 className="min-w-0 max-w-full whitespace-normal break-words font-sans text-lg font-semibold"
                 lang={label.lang ?? undefined}
               >
@@ -467,6 +472,7 @@ export function GameInitialFacts({
               </ContentItemHeading>
               {supported ? (
                 <GameStatementFields
+                  parentHeading
                   id={holderId}
                   statement={row.statement}
                   context={context}

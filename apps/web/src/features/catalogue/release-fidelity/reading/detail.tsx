@@ -99,54 +99,48 @@ export function ReleaseSelectedDetail({
         onClose();
       }}
     >
-      <header className="min-w-0 space-y-2">
-        <h3
-          ref={headingRef}
-          id="release-selected-detail-heading"
-          tabIndex={-1}
-          className="text-sm font-medium text-muted-foreground"
-        >
+      <header className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+        <h3 ref={headingRef} id="release-selected-detail-heading" tabIndex={-1} className="scroll-mt-24 font-semibold">
           {m.release_fidelity_inspector_title({}, o)}
         </h3>
-        <p className="text-lg font-semibold" lang={heading.lang ?? undefined}>
-          {heading.text || m.subject_value_unlabelled({}, o)}
-        </p>
+        {heading.text && heading.text !== row?.summary?.label?.value && (
+          <p className="text-lg font-semibold" lang={heading.lang ?? undefined}>
+            {heading.text}
+          </p>
+        )}
         {type?.text && (
           <p className="text-sm text-muted-foreground" lang={type.lang ?? undefined}>
             {type.text}
           </p>
         )}
-        <p className="text-sm text-muted-foreground" data-slot="release-selected-occurrence">
-          {m.release_fidelity_selected_relation({}, o)}
-        </p>
       </header>
 
       {row?.statement && row.readability === 'readable' && (
         <section className="min-w-0 space-y-3" data-slot="release-occurrence-evidence">
-          <h4 className="font-semibold">
-            {occurrence.direction === 'inverse' ? '←' : '→'} {propertyLabel(read, occurrence.relation, locale)}
-          </h4>
-          <SafePartValue
-            part={row.statement}
-            read={{ release: read.release, public: { related: { ...read.public.related, ...row.related } } }}
-            locale={locale}
-          />
-          <details className="text-sm">
+          <details className="space-y-2 text-sm">
             <NativeDisclosureSummary className="cursor-pointer font-medium">
-              {m.sources_citations({}, o)}
+              {m.release_fidelity_relation_evidence({}, o)}
             </NativeDisclosureSummary>
+            <p className="font-semibold">
+              {occurrence.direction === 'inverse' ? '←' : '→'} {propertyLabel(read, occurrence.relation, locale)}
+            </p>
+            <SafePartValue
+              part={row.statement}
+              read={{ release: read.release, public: { related: { ...read.public.related, ...row.related } } }}
+              locale={locale}
+            />
             <ReleaseStatementEvidence
               statement={row.statement}
               read={{ release: read.release, public: { related: { ...read.public.related, ...row.related } } }}
               locale={locale}
             />
+            {row.historical && <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>}
+            {row.provenance.map((code, index) => (
+              <p key={`${index}:${code}`} className="break-words text-sm text-muted-foreground">
+                {m.release_fidelity_related_unknown({ code }, o)}
+              </p>
+            ))}
           </details>
-          {row.historical && <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>}
-          {row.provenance.map((code, index) => (
-            <p key={`${index}:${code}`} className="break-words text-sm text-muted-foreground">
-              {m.release_fidelity_related_unknown({ code }, o)}
-            </p>
-          ))}
         </section>
       )}
 
@@ -236,7 +230,7 @@ export function ReleaseSelectedDetail({
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        {state !== 'loading' && state !== 'stale' && (
+        {(state === 'unavailable' || state === 'unreadable' || state === 'concealed') && (
           <Button type="button" variant="outline" className={actionClass} disabled={disabled} onClick={onRetry}>
             {m.release_fidelity_retry_current({}, o)}
           </Button>

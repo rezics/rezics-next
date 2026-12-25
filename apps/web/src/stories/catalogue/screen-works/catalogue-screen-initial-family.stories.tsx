@@ -1,3 +1,4 @@
+import { catalogueEditor } from '../../../features/catalogue/editor-lifetime';
 import { chooseSelectValue, expectSelectOptionAvailability, expectSelectValue } from '../../support/select-option';
 import { useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -37,6 +38,8 @@ const row = (property: string, content: ScreenRow['statement']['value']): Screen
   key: crypto.randomUUID(),
   statement: { property: { id: property }, value: content, qualifiers: [], references: [], rank: 'normal' },
 });
+const ScreenFieldsEditor = catalogueEditor(ScreenInitialFields);
+
 function suppliedRows(): ScreenRow[] {
   const director = row('schema:director', { type: 'value', content: person });
   director.statement.qualifiers = [{ property: { id: 'schema:position' }, value: { type: 'value', content: '2' } }];
@@ -79,7 +82,7 @@ function Fields({
     return release;
   }, [locale, populated, missing]);
   return (
-    <ScreenInitialFields
+    <ScreenFieldsEditor
       type="schema:Episode"
       rows={rows}
       change={change}
@@ -324,7 +327,9 @@ async function fill(canvasElement: HTMLElement, long = false) {
           'schema:position',
         );
         const qualifier = section.getByRole('combobox', { name: m.correction_add_qualifier() });
-        await userEvent.click(within(qualifier.closest<HTMLElement>('[data-add-part]')!).getByRole('button', { name: m.correction_add() }));
+        await userEvent.click(
+          within(qualifier.closest<HTMLElement>('[data-add-part]')!).getByRole('button', { name: m.correction_add() }),
+        );
         await userEvent.type(section.getByRole('textbox', { name: m.correction_value() }), '2');
         await userEvent.type(section.getByRole('textbox', { name: m.correction_url() }), citation);
         for (const action of section.getAllByRole('button', { name: m.relation_remove() }))

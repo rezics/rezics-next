@@ -580,7 +580,9 @@ Checkboxes and radio buttons use the shadcn `Checkbox` and `RadioGroup` inside a
 Import `ListRow`, `ListRowLink` and `ListRowControl` from `@rezics/ui/list-row` for item lists. Rows have no fixed
 height, dividers, borders or card background at rest. The rounded overlay follows the primary target on hover,
 keyboard focus and press. Use a stretched title link for a row that opens a destination. Put controls or secondary
-links above it in `ListRowControl`. Keep rows without a primary action and detail page content static.
+links above it in `ListRowControl`. Let an action group wrap below the title when both no longer fit. The
+[List Row example](src/components/list-row.stories.tsx) uses a flexible title basis so this also works inside
+narrow panels on desktop. Keep rows without a primary action and detail page content static.
 
 Prefer a larger vertical cover over denser rows. Covers are at least 72 px wide on a phone and 96 px from `sm` up,
 at the subject's own ratio. Grids of cover cards have their own layout.

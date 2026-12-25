@@ -117,6 +117,15 @@ The fixed add-on Type is inspectable. The base statement can be reopened from re
 
 ## Catalogue reading and creation decisions
 
+A release can occur more than once in one relation list. Keep each assertion and return link independent.
+For repeated titles, distinguish different releases from separate assertions about the same release.
+Only use readable, unspoiled peers for hints. Show the source or rules when useful and use a short,
+copyable reference for any remaining ambiguity. Keep the full evidence with its assertion.
+
+When the surrounding creation form already names a property, pass `heading="parent"` to
+`StatementFields`. The editor supplies the guidance and fields. Keep one legend per citation group
+and show its number when several groups need distinguishing.
+
 Decision: Screen profile and episode continuation construct through the Semantic-owned reading application (`screen-reading-application.tsx`). Navigation descriptors in `screen-episode-reader/navigation.ts` are dependency-free values. Search installs the page-value, spoiler, href and visit-return port at `OverviewRoot` and `ScreenReadingBoundary`.
 
 Decision: episode ordering uses only an admitted `schema:isPartOf` `schema:position` qualifier; source episode number, work kind and completion stay separate, and the historical recording remains unchanged with position unadmitted.
