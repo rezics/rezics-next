@@ -31,7 +31,7 @@ import { browserObservation } from '../reader/lifetime/index';
 import type { ReporterStatus } from './reporter-status-model';
 import { privateReaderSessionSource } from './private-reader-lifetime';
 import { ModerationReference } from './presentation';
-import { ReportTime, reportTargetKind, submittedReason } from '../report/submission';
+import { ReportMarker, ReportTime, reportTargetKind, submittedReason } from '../report/submission';
 
 type StatusReturn = {
   returnHref?: string;
@@ -434,6 +434,7 @@ export function ReporterStatusView({
               <StatusIcon aria-hidden="true" />
               {status.label}
             </Badge>
+            <ReportMarker id={report.id} />
           </div>
           <p className="max-w-prose text-base leading-7">{status.explanation}</p>
         </div>

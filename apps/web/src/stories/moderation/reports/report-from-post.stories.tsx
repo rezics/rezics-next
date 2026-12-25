@@ -2,14 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
-import { setStoryRequestContext } from '../../../../.storybook/react-start';
+import {
+  prepareStoryServerRequests,
+  storySessionCsrfToken,
+  setStoryRequestContext,
+} from '../../../../.storybook/react-start';
 import { ResourceMoreActions } from '../../../report/content-actions';
 import { sessionQuery } from '../../../session/query';
 import { m } from '../../../paraglide/messages.js';
+import { postFiling } from './fixtures';
 
-const targetId = '0192f3a0-6c1e-7b2a-9d4e-000000000013';
-const revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000113';
-const reportId = '0192f3a0-6c1e-7b2a-9d4e-000000000813';
+const { targetId, revisionId, reportId, reporterId } = postFiling;
 const verificationSource = `
   let next = 0;
   const widgets = new Map();
@@ -26,6 +29,8 @@ const verificationSource = `
       expire.type = 'button';
       expire.textContent = 'Expire report challenge';
       expire.onclick = () => options['expired-callback']();
+      container.style.display = 'grid';
+      verify.className = expire.className = 'min-h-11 underline';
       container.append(verify, expire);
       widgets.set(id, { container, options });
       return id;
@@ -50,8 +55,8 @@ function ConnectedReportEntry() {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(sessionQuery.queryKey, {
       state: 'signed-in' as const,
-      subject: 'story-reader',
-      csrfToken: 'story-csrf-token',
+      subject: reporterId,
+      csrfToken: storySessionCsrfToken(),
     });
     return queryClient;
   });
@@ -85,6 +90,7 @@ const meta = {
   component: ConnectedReportEntry,
   parameters: { layout: 'padded', viewport: {} },
   beforeEach: () => {
+    const release = prepareStoryServerRequests();
     const previousFetch = globalThis.fetch;
     const blob = new Blob([verificationSource], { type: 'text/javascript' });
     const scriptUrl = URL.createObjectURL(blob);
@@ -92,6 +98,7 @@ const meta = {
     transport = state;
     setStoryRequestContext({
       visitor: 'Signed In',
+      accountId: reporterId,
       url: new URL('/en/threads/one/reading', window.location.href).href,
     });
 
@@ -99,6 +106,11 @@ const meta = {
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.origin === 'http://kernel.local' && url.pathname === '/v1/reports' && request.method === 'POST') {
+        if (state.requests.length) {
+          const original = state.requests[0]!.request.headers.get('idempotency-key');
+          if (request.headers.get('idempotency-key') !== original) throw new Error('Retry changed the report');
+          return Response.json({ reportId }, { status: 201 });
+        }
         return new Promise<Response>((resolve) => state.requests.push({ request: request.clone(), resolve }));
       }
       return previousFetch(input, init);
@@ -107,6 +119,7 @@ const meta = {
 
     return () => {
       if (globalThis.fetch === intercepted) globalThis.fetch = previousFetch;
+      release();
       URL.revokeObjectURL(scriptUrl);
       if (transport === state) transport = undefined;
     };
@@ -119,7 +132,7 @@ type Story = StoryObj<typeof meta>;
 export const DeferredSubmission: Story = {
   tags: ['interaction'],
   name: 'Report from a post menu',
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, parameters }) => {
     const state = transport;
     if (!state) throw new Error('The report entry story transport was not initialized.');
     const canvas = within(canvasElement);
@@ -152,6 +165,11 @@ export const DeferredSubmission: Story = {
     await expect(within(dialog).getByRole('button', { name: m.report_submit() })).toBeDisabled();
     await expect(within(dialog).queryByRole('status', { name: m.report_success() })).toBeNull();
 
+    if (parameters.loseResponse) {
+      held.resolve(new Response(null, { status: 503 }));
+      await screen.findByText(m.report_retry_uncertain());
+      return;
+    }
     held.resolve(Response.json({ reportId }, { status: 201 }));
     await within(dialog).findByRole('status', { name: m.report_success() });
     await waitFor(() => expect(dialog).not.toBeInTheDocument(), { timeout: 3000 });
@@ -161,4 +179,10 @@ export const DeferredSubmission: Story = {
     );
     await expect(state.requests).toHaveLength(1);
   },
+};
+
+export const LostResponse: Story = {
+  ...DeferredSubmission,
+  name: 'Verify again after an uncertain submission',
+  parameters: { loseResponse: true },
 };

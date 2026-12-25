@@ -215,6 +215,7 @@ export function SubjectOverview({
                   share: share?.book
                     ? {
                         href: new URL(share.book.href, pageHeadContext(share.book.href).origin).href,
+                        ...(share.book.detail ? { detail: share.book.detail } : {}),
                         poster: share.book.edition ? undefined : shareCardPath(share, 'poster'),
                         title: share.title,
                       }

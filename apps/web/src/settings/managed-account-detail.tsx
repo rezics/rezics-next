@@ -1,3 +1,4 @@
+import { getLocale } from '../paraglide/runtime.js';
 import { ResourceDetails } from '../resource-details';
 import { useEffect, useMemo, useSyncExternalStore, type MouseEventHandler, type ReactNode } from 'react';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
@@ -290,6 +291,16 @@ export function ManagedAccountDetailCard({
                     {m.managed_your_role()} {detail.role === 'owner' ? m.managed_owner() : m.managed_member()}
                   </p>
                 ) : null}
+                {detail.operated && !detail.self && detail.operator && detail.account.kind === 'actor' ? (
+                  <a
+                    className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    href={`/${getLocale()}/accounts/${encodeURIComponent(detail.account.id)}`}
+                  >
+                    {m.managed_actions_switch({
+                      account: detail.account.handle ? '@' + detail.account.handle : identityName(detail.account),
+                    })}
+                  </a>
+                ) : null}
                 <AccountStaffLinks accountId={detail.account.id} />
               </section>
               {detail.operator ? (
@@ -297,6 +308,30 @@ export function ManagedAccountDetailCard({
                   <h3 className="text-base font-semibold">{m.managed_operator_title()}</h3>
                   <Identity account={detail.operator} accountId={detail.operator.id} initials={initials} />
                 </section>
+              ) : null}
+            </div>
+            <div className="min-w-0 space-y-4">
+              <ManagedAccountActions
+                accountId={detail.account.id}
+                nativeAccountKind={detail.account.kind}
+                operated={detail.operated}
+                self={detail.self}
+                authNavigation={state.authNavigation}
+                authCsrfToken={reader.csrfToken}
+                mediaFailure={mediaFailure}
+              />
+              {!state.failure ? (
+                <div className="flex min-w-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={recoveryButtonClassName}
+                    disabled={busy || waiting}
+                    onClick={() => void reader.load()}
+                  >
+                    {m.managed_actions_refresh_access()}
+                  </Button>
+                </div>
               ) : null}
             </div>
             <div className="grid min-w-0 gap-4 lg:grid-cols-2">
@@ -425,30 +460,6 @@ export function ManagedAccountDetailCard({
                   </>
                 ) : null}
               </section>
-            </div>
-            <div className="min-w-0 space-y-4 border-t border-border pt-4">
-              <ManagedAccountActions
-                accountId={detail.account.id}
-                nativeAccountKind={detail.account.kind}
-                operated={detail.operated}
-                self={detail.self}
-                authNavigation={state.authNavigation}
-                authCsrfToken={reader.csrfToken}
-                mediaFailure={mediaFailure}
-              />
-              {!state.failure ? (
-                <div className="flex min-w-0 justify-end border-t pt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={recoveryButtonClassName}
-                    disabled={busy || waiting}
-                    onClick={() => void reader.load()}
-                  >
-                    {m.managed_refresh()}
-                  </Button>
-                </div>
-              ) : null}
             </div>
           </>
         ) : null}

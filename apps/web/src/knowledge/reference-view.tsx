@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ArrowUp, ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -21,7 +21,7 @@ import { knowledgeExactHref, knowledgeLiveHref, type KnowledgePublicProvenance }
 import { KnowledgeDetails, KnowledgeValue, knowledgeLink } from './workspace';
 import { m } from '../paraglide/messages.js';
 import { referenceCopy } from './reference-copy';
-import { referenceLabel, type KnowledgeReference, type KnowledgeReferenceTarget } from './reference-model';
+import { componentReferenceId, visitReferenceNodes, referenceLabel, type KnowledgeReference, type KnowledgeReferenceTarget } from './reference-model';
 import type { ReferenceInspection, ReferenceInspector } from './reference-read';
 import { inspectKnowledgePublicReferenceRequest } from './reference-server';
 import { PrivateSourceComparison } from './public-comparison';
@@ -164,6 +164,18 @@ export function ConversationTurnPreview({
   );
 }
 
+function moveTo(element: HTMLElement | null) {
+  if (!element?.getClientRects().length || element.closest('[hidden], [inert], [aria-hidden="true"]')) return;
+  element.focus({ preventScroll: true });
+  element.scrollIntoView({ block: 'center' });
+}
+
+type ReadingPlaces = {
+  prefix: string;
+  markers: Map<string, number[]>;
+  componentIds: Map<string, string>;
+};
+
 /** One selected target at a time. Body rendering intentionally has no reference expansion controls. */
 export function KnowledgeReferenceList({
   body,
@@ -174,6 +186,7 @@ export function KnowledgeReferenceList({
   inspectable = true,
   openInNewTab = false,
   embedded = false,
+  places,
   actions,
 }: {
   body: DocumentSnapshot;
@@ -185,6 +198,7 @@ export function KnowledgeReferenceList({
   openInNewTab?: boolean;
   /** An enclosing landmark already identifies this embedded reference preview. */
   embedded?: boolean;
+  places?: ReadingPlaces;
   actions?: (reference: KnowledgeReference) => ReactNode;
 }) {
   const copy = referenceCopy(locale);
@@ -226,8 +240,9 @@ export function KnowledgeReferenceList({
       return;
     }
     if (!reference || origin.enter === null) return;
-    if (origin.enter === 'scroll') inspectionRegion.current?.scrollIntoView?.({ block: 'start' });
-    else if (origin.control.ownerDocument.activeElement === origin.control) inspectionRegion.current?.focus();
+    if (origin.enter === 'focus' && origin.control.ownerDocument.activeElement === origin.control)
+      inspectionRegion.current?.focus({ preventScroll: true });
+    inspectionRegion.current?.scrollIntoView?.({ block: 'start' });
     origin.enter = null;
   }, [key, reference]);
   function currentInspection(generation: number, context: InspectionContext) {
@@ -305,13 +320,40 @@ export function KnowledgeReferenceList({
     <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={embedded ? undefined : heading}>
       {!embedded && <h3 id={heading} className="text-base font-semibold">{copy.title} ({references.length})</h3>}
       <ol className="min-w-0 divide-y divide-border">
-        {references.map((item) => {
+        {references.map((item, index) => {
           const href = referenceHref(item, locale);
           const label = referenceLabel(body, item.id);
+          const number = index + 1;
+          const marker = places && item.sourceBlockId && places.markers.has(item.sourceBlockId)
+            ? `${places.prefix}-source-${number}`
+            : undefined;
           return (
-            <li key={item.id} className="min-w-0 space-y-3 py-4" data-reference-id={item.id}>
+            <li
+              key={item.id}
+              id={places && `${places.prefix}-entry-${number}`}
+              tabIndex={places ? -1 : undefined}
+              className="min-w-0 space-y-2 py-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+              data-reference-id={item.id}
+              data-block-id={places?.componentIds.get(item.id)}
+            >
               <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-                {label && <p className="font-medium"><bdi>{label}</bdi></p>}
+                <div id={marker && `${marker}-label`} className="flex items-baseline gap-2">
+                  {(places || privateTargets) && <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">[{number}]</span>}
+                  {!href && label && <bdi className="font-medium">{label}</bdi>}
+                  {href && (
+                    <a
+                      href={href}
+                      {...linkProps}
+                      className={`${knowledgeLink} min-w-0 min-h-11 font-medium`}
+                    >
+                      <bdi>
+                        {label || copy.open}
+                        {privateTargets && ` · ${m.library_publication_view({}, { locale: locale as never })}`}
+                      </bdi>
+                      {newTabHint}
+                    </a>
+                  )}
+                </div>
                 <p className="text-sm text-muted-foreground">
                   {copy.roles[item.role]} · {item.target === null ? <span>{copy.unavailable}</span>
                     : item.target.kind === 'subject' ? copy.subject
@@ -321,16 +363,17 @@ export function KnowledgeReferenceList({
                 </p>
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-3">
-                {href ? (
-                  <a
-                    href={href}
-                    {...linkProps}
-                    className="inline-flex max-w-full items-center text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                {marker && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className={`${referenceControl} px-0`}
+                    onClick={(event) => moveTo(event.currentTarget.ownerDocument.getElementById(marker))}
                   >
-                    {copy.open}
-                    {newTabHint}
-                  </a>
-                ) : null}
+                    <ArrowUp aria-hidden />
+                    {m.knowledge_reference_return_passage({}, { locale: locale as never })}
+                  </Button>
+                )}
                 {inspectable && item.target && item.target.kind !== 'subject' ? (
                   <Button
                     type="button"
@@ -366,7 +409,7 @@ export function KnowledgeReferenceList({
         <section
           ref={inspectionRegion}
           tabIndex={-1}
-          className="min-w-0 space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="min-w-0 scroll-mt-[var(--shell-header-height,0px)] space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           aria-label={copy.inspect}
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -374,12 +417,21 @@ export function KnowledgeReferenceList({
             close(event);
           }}
         >
+          <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-2">
+            <span className="text-sm font-medium">
+              {(places || privateTargets) && `[${references.findIndex((item) => item.id === reference.id) + 1}] `}
+              {activeWorkspace?.context.notebookId == null ? copy.publicMode : copy.privateMode}
+            </span>
+            <Button type="button" variant="outline" className={referenceControl} onClick={close}>
+              {copy.close}
+            </Button>
+          </div>
           <KnowledgeDetails label={copy.details}>
             <ReferenceIdentity reference={reference} locale={locale} />
           </KnowledgeDetails>
           {privateTargets && reference.target?.kind !== 'conversation' ? (
-            <KnowledgeDetails label={copy.privateMode}>
-              <label htmlFor={notebookField} className="block text-sm font-medium">
+            <KnowledgeDetails label={copy.privateNotebook}>
+              <label htmlFor={notebookField} className="sr-only">
                 {copy.privateNotebook}
               </label>
               <Input
@@ -421,7 +473,7 @@ export function KnowledgeReferenceList({
                 activeWorkspace?.context.notebookId === null &&
                 result.mediaSelection?.representation === 'public' && (
                   <a
-                    className={knowledgeLink}
+                    className={`${knowledgeLink} me-3 min-h-11`}
                     {...linkProps}
                     href={knowledgeExactHref(locale, result.documentId, result.revisionId, {
                       sha256: result.sha256,
@@ -478,8 +530,8 @@ export function KnowledgeReferenceList({
                   type="button"
                   variant="outline"
                   className={referenceControl}
-                  onClick={(event) => {
-                    if (event.detail === 0) inspectionRegion.current?.focus();
+                  onClick={() => {
+                    inspectionRegion.current?.focus({ preventScroll: true });
                     void read(reference, null);
                   }}
                 >
@@ -488,19 +540,51 @@ export function KnowledgeReferenceList({
               )}
             </>
           ) : null}
-          <Button type="button" variant="outline" className={referenceControl} onClick={close}>
-            {copy.close}
-          </Button>
         </section>
       ) : null}
     </section>
   );
 }
 
+function readingPlaces(document: DocumentSnapshot, references?: readonly KnowledgeReference[]) {
+  const markers = new Map<string, number[]>();
+  const textBlocks = new Set<string>();
+  if (references?.length) visitReferenceNodes(document.doc, (node) => {
+    if ((node.type === 'paragraph' || node.type === 'heading') && typeof node.attrs?.id === 'string')
+      textBlocks.add(node.attrs.id);
+  });
+  references?.forEach((item, index) => {
+    if (!item.sourceBlockId || !textBlocks.has(item.sourceBlockId)) return;
+    const group = markers.get(item.sourceBlockId) ?? [];
+    group.push(index + 1);
+    markers.set(item.sourceBlockId, group);
+  });
+  // The writer appends standalone labels. Present that suffix once in the index, keeping
+  // each block address on its row. Never move inline or interleaved authored content.
+  const componentIds = new Map<string, string>();
+  const { doc } = document;
+  const content = doc.content ?? [];
+  let end = content.length;
+  while (end > 1 && references?.length) {
+    const node = content[end - 1]!;
+    const id = componentReferenceId(node);
+    if (!id || node.type !== 'extensionBlock' || typeof node.attrs?.id !== 'string') break;
+    const item = references.find((entry) => entry.id === id);
+    if (!item?.sourceBlockId || !markers.has(item.sourceBlockId)) break;
+    componentIds.set(id, node.attrs.id);
+    end--;
+  }
+  const reading = end === content.length ? document : {
+    ...document, doc: { ...doc, content: content.slice(0, end) },
+  };
+  return { markers, componentIds, reading };
+}
+
 export function KnowledgeReferenceBody({
   references,
   inspectable = true,
-  openInNewTab = false,
+  openInNewTab = true,
+  inspect,
   mediaSelection = null,
   visitKey,
   bodyRef,
@@ -511,6 +595,7 @@ export function KnowledgeReferenceBody({
   references?: readonly KnowledgeReference[] | undefined;
   locale: string;
   inspectable?: boolean;
+  inspect?: ReferenceInspector;
   openInNewTab?: boolean;
   mediaSelection?: KnowledgeMediaSelection | null;
   visitKey?: string;
@@ -518,10 +603,33 @@ export function KnowledgeReferenceBody({
   children?: ReactNode;
 }) {
   const { renderImage, sources } = useKnowledgeImageRenderer(props.document, mediaSelection, props.locale);
+  const prefix = useId();
+  const { markers, componentIds, reading } = readingPlaces(props.document, references);
+  const copy = referenceCopy(props.locale);
   const body = (
     <>
-      <DocumentBody {...props} {...(visitKey === undefined ? {} : { visitKey })} renderImage={renderImage} />
+      <DocumentBody
+        document={reading}
+        locale={props.locale}
+        {...(visitKey === undefined ? {} : { visitKey })}
+        renderImage={renderImage}
+        renderTextBlockEnd={(blockId) => markers.get(blockId)?.map((number) => (
+          <button
+            type="button"
+            key={number}
+            id={`${prefix}-source-${number}`}
+            aria-label={`${copy.title} ${number}`}
+            aria-describedby={`${prefix}-source-${number}-label`}
+            className="ms-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md bg-muted px-1 text-sm font-semibold text-primary tabular-nums hover:underline focus:outline-2 focus:outline-ring"
+            onClick={(event) => moveTo(event.currentTarget.ownerDocument.getElementById(`${prefix}-entry-${number}`))}
+          >
+            [{number}]
+          </button>
+        ))}
+      />
       <KnowledgeReferenceList
+        places={{ prefix, markers, componentIds }}
+        inspect={inspect}
         body={props.document}
         references={references}
         locale={props.locale}

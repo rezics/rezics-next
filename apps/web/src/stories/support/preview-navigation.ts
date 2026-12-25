@@ -110,7 +110,7 @@ export function bindPreviewNavigation({
     for (const [name, value] of new FormData(form, submitter))
       params.append(name, typeof value === 'string' ? value : value.name);
     url.search = params.toString();
-    if (anchor.target === '_blank' && typeof previewNewTabs === 'function') {
+    if (target === '_blank' && typeof previewNewTabs === 'function') {
       // A second renderer can own its own locale and session while preserving this tab's draft.
       const preview = previewNewTabs(url);
       if (preview && preview.origin === window.location.origin) {

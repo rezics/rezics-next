@@ -45,10 +45,11 @@ export function fixtureZone(deleted = false): OwnedZone {
 }
 
 /** Instance-local synthetic native responses. Nothing is installed in a shared fixture or response cache. */
-export function zonesFixture(scenario: Scenario = 'list', createdId = fixtureZoneId) {
+export function zonesFixture(scenario: Scenario = 'list', createdId = fixtureZoneId, entries?: OwnedZone[]) {
   let zones = scenario === 'empty' ? [] : [fixtureZone(['trash', 'expired'].includes(scenario))];
   if (scenario === 'expired') Object.assign(zones[0]!, deletionWindow(Date.now() - 31 * day));
   if (scenario === 'list') zones.push({ ...fixtureZone(), id: otherId, visibility: 'public' });
+  if (entries) zones = structuredClone(entries);
   let attempts = 0;
   const calls: {
     method: string;
@@ -89,6 +90,7 @@ export function zonesFixture(scenario: Scenario = 'list', createdId = fixtureZon
       const deleted = url.searchParams.get('deleted') === 'true';
       // A continuation is opaque; this fake does not teach the product how to decode it.
       const page = zones.filter((zone) => !!zone.deletedAt === deleted);
+      if (entries) return reply({ zones: page, next: null });
       return reply({
         zones: url.searchParams.has('cursor') ? page.slice(1) : page.slice(0, 1),
         next: !url.searchParams.has('cursor') && page.length > 1 ? 'opaque+/cursor==' : null,
@@ -161,7 +163,7 @@ export function zonesFixture(scenario: Scenario = 'list', createdId = fixtureZon
     calls,
     initial: () => ({
       kind: 'ready' as const,
-      page: { zones: structuredClone(zones), next: scenario === 'list' ? 'opaque+/cursor==' : null },
+      page: { zones: structuredClone(zones), next: !entries && scenario === 'list' ? 'opaque+/cursor==' : null },
     }),
     list: (input: ListInput) => readOwnedZones(client, viewer(), {}, input),
     change: (command: LifecycleCommand) => changeOwnedZone(client, viewer('POST'), {}, command),

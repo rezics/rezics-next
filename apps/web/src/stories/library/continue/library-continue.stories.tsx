@@ -1,11 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import {
-  chapterReaderId,
-  prepareLibraryChapter,
-  prepareReadingShelf,
-} from '../../../kernel/fake/library-checkpoint-story';
+import { chapterReaderId, prepareReadingShelf } from '../../../kernel/fake/library-checkpoint-story';
+import { releaseStoryChapter } from '../../../kernel/fake/hosted-book-release-story';
 import { prepareIndependentSession } from '../../../kernel/fake/library-continue';
 import { PageStory, pageReady } from '../../page';
 import { catalogueStressVolumeSubject, novelCatalogueStress } from '../../../kernel/fixtures/book-catalogue-stress';
@@ -28,8 +25,8 @@ export const Reading: Story = {
       credentialMode="session"
       path="/library/continue"
       prepareFixture={() => {
-        const closeChapter = prepareLibraryChapter();
-        const closeSession = prepareIndependentSession();
+        const closeChapter = prepareReadingShelf(false, 'short');
+        const closeSession = prepareIndependentSession('measures');
         return () => {
           closeChapter();
           closeSession();
@@ -121,5 +118,41 @@ export const SavedChapterReturn: Story = {
     await expect(
       await (await books()).findByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ }),
     ).toBeVisible();
+  },
+};
+
+// The title, stable occurrence and language are deliberately identical across the two releases.
+export const ReviewReplacement: Story = {
+  ...Reading,
+  name: 'Review a newer publication before replacing a saved place',
+  play: async ({ canvas, canvasElement }) => {
+    const earlier = await releaseStoryChapter('earlier');
+    const current = await releaseStoryChapter('current');
+    const work = await canvas.findByRole('link', { name: /The Harbor Lanterns/ });
+    await expect(work).toHaveAttribute('href', expect.stringContaining(earlier.identity.revisionId));
+    await userEvent.click(work);
+    await expect(await canvas.findByRole('article')).toHaveTextContent(earlier.text);
+    const choices = await canvas.findByText(m.book_reader_current_publication());
+    await userEvent.click(choices);
+    await userEvent.click(await canvas.findByRole('button', { name: m.gapedition_open() }));
+    await waitFor(() => expect(canvas.getByRole('article')).toHaveTextContent(current.text));
+    const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
+    await waitFor(() => expect(save).toBeEnabled());
+    const review = async () => {
+      await userEvent.click(save);
+      const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+        name: m.book_reader_checkpoint_replace_title(),
+      });
+      await expect(dialog).toHaveTextContent(m.book_reader_earlier_published_version());
+      await expect(dialog).toHaveTextContent(m.book_reader_current_publication());
+    };
+    await review();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(save).toHaveFocus());
+    await expect(canvasElement.querySelector('[data-slot="checkpoint-resume"]')).toHaveAttribute(
+      'href',
+      expect.stringContaining(earlier.identity.revisionId),
+    );
+    await review();
   },
 };

@@ -1,18 +1,22 @@
 import { OperatedIdentity } from './operated-identity';
 import { operatorWebsiteHref } from './operator-opening-navigation';
-import { useBlocker, useRouter } from '@tanstack/react-router';
+import { operatorOpeningSelection } from '@rezics/auth-contract';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ChevronDown } from 'lucide-react';
+import { Link, useBlocker, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { AuthDepartureDialog } from './auth-departure-dialog';
-import { AuthButton as Button } from './button';
+import { AuthButton as Button, authLinkClass } from './button';
 import { AuthPage } from './frame';
 import { ErrorAlert } from './alert';
 import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
 import { loadManagementSession, managementSessionMatches, type ManagementSession } from './management-operations';
 import {
+  clearPendingManagementOperationStepUp,
   managementOperationStepUpUrl,
   pendingManagementOperationMatches,
   pendingManagementOperationStepUpState,
@@ -183,7 +187,7 @@ function OpeningDeparture({
         if (
           !leaving.current &&
           target?.isConnected &&
-          target.matches('input:not(:disabled),button:not(:disabled),[tabindex]')
+          target.matches('a[href],input:not(:disabled),button:not(:disabled),[tabindex]')
         )
           target.focus();
         else focus();
@@ -203,8 +207,10 @@ function OpeningReview({
   recordHistory: (phase: OpeningReturnPhase) => void;
 }) {
   const [accountId, setAccountId] = useState('');
-  const [subjectId, setSubjectId] = useState('');
-  const [operatorId, setOperatorId] = useState('');
+  const { history } = useRouter();
+  const selection = operatorOpeningSelection(history.location.hash);
+  const [subjectId, setSubjectId] = useState(selection?.subject ?? '');
+  const [operatorId, setOperatorId] = useState(selection?.operator ?? '');
   const [attempt, setAttempt] = useState<OpeningInput | null>(null);
   const [metadata, setMetadata] = useState<OpeningMetadata | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -220,6 +226,7 @@ function OpeningReview({
   const progress = useRef<OpeningReturnPhase | null>(null);
   const isCurrent = () => live.current && pageIsCurrent();
   const lock = useRef(false);
+  const stepUpFocus = useRef<HTMLParagraphElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
   const markProgress = (phase: OpeningReturnPhase) => {
@@ -246,7 +253,7 @@ function OpeningReview({
     isCurrent() &&
     !bypassDeparture.current &&
     (openingMayStillBeRunning(progress.current) ||
-      (outcome?.kind !== 'opened' && Boolean(subjectId.trim() || operatorId.trim() || attempt)));
+      (outcome?.kind !== 'opened' && Boolean(attempt || (!selection && (subjectId.trim() || operatorId.trim())))));
   function retire() {
     if (!live.current) return;
     // Retire callbacks before clearing private review; submitted recovery stays untouched.
@@ -409,7 +416,7 @@ function OpeningReview({
     void restore();
   }, []);
   useEffect(() => {
-    if (status) feedback.current?.focus();
+    if (status) (stepUpFocus.current ?? feedback.current)?.focus();
   }, [status]);
   useEffect(() => {
     if (outcomeSource === 'session-readback' && outcome?.kind === 'opened')
@@ -427,8 +434,8 @@ function OpeningReview({
       operationKey: crypto.randomUUID(),
       operation: {
         kind: 'opening',
-        operatorAccountId: operatorId,
-        subjectAccountId: subjectId,
+        operatorAccountId: operatorId.trim(),
+        subjectAccountId: subjectId.trim(),
       },
     };
     if (!isOpeningInput(next)) {
@@ -506,7 +513,17 @@ function OpeningReview({
       <OpeningDeparture
         work={work}
         validate={validateCaller}
-        retire={retire}
+        retire={() => {
+          const state = pendingManagementOperationStepUpState();
+          if (
+            attempt &&
+            state.kind === 'pending' &&
+            state.value.phase !== 'submitted' &&
+            pendingManagementOperationMatches(state.value, attempt)
+          )
+            clearPendingManagementOperationStepUp();
+          retire();
+        }}
         uncertain={() => openingMayStillBeRunning(progress.current)}
         focus={() => {
           const target =
@@ -520,7 +537,18 @@ function OpeningReview({
         }}
       />
       <div className="space-y-5" aria-busy={busy}>
-        {status ? (
+        {status === 'step-up' && attempt && accountId ? (
+          <section className="space-y-3">
+            <p ref={stepUpFocus} role="status" tabIndex={-1}>
+              {m.auth_opening_step_up()}
+            </p>
+            <dl className="divide-y">
+              <OperatedIdentity label={m.auth_account_identity_heading()} id={accountId} />
+              <OperatedIdentity label={m.auth_opening_target()} id={attempt.operation.subjectAccountId} />
+              <OperatedIdentity label={m.auth_opening_responsible()} id={attempt.operation.operatorAccountId} />
+            </dl>
+          </section>
+        ) : status ? (
           <ErrorAlert ref={feedback} tabIndex={-1}>
             {message(status)}
           </ErrorAlert>
@@ -535,38 +563,79 @@ function OpeningReview({
             </a>
           </div>
         ) : null}
-        {!attempt && accountId ? (
-          <form className="auth-login-form" method="post" action="/automated/open" onSubmit={review}>
-            <Field>
-              <FieldLabel htmlFor="opening-subject">
-                {m.auth_opening_subject()} · {m.auth_opening_account_id()}
-              </FieldLabel>
-              <Input
-                id="opening-subject"
-                value={subjectId}
-                onChange={(event) => setSubjectId(event.target.value)}
-                required
-                readOnly={busy}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="opening-operator">
-                {m.auth_opening_operator()} · {m.auth_opening_account_id()}
-              </FieldLabel>
-              <Input
-                id="opening-operator"
-                value={operatorId}
-                onChange={(event) => setOperatorId(event.target.value)}
-                required
-                readOnly={busy}
-              />
-            </Field>
-            <Button type="submit" disabled={busy || !accountId}>
-              {m.auth_opening_review()}
-            </Button>
-          </form>
+        {!attempt && accountId && status !== 'unavailable' ? (
+          <div className="space-y-4">
+            <dl className="divide-y">
+              <OperatedIdentity label={m.auth_account_identity_heading()} id={accountId} />
+              {selection ? (
+                <>
+                  <OperatedIdentity label={m.auth_opening_target()} id={subjectId} />
+                  <OperatedIdentity label={m.auth_opening_responsible()} id={operatorId} />
+                </>
+              ) : null}
+            </dl>
+            <p>{m.auth_opening_effect()}</p>
+            {selection ? (
+              <form className="space-y-4" method="post" action="/automated/open" onSubmit={review}>
+                <p className="text-sm text-muted-foreground">{m.auth_opening_link()}</p>
+                <Button type="submit" disabled={busy}>
+                  {m.auth_opening_review()}
+                </Button>
+              </form>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">{m.auth_opening_choose()}</p>
+                <a className={authLinkClass('default')} href={websiteHref('/accounts')}>
+                  {m.auth_opening_account_management()}
+                </a>
+                <details className="group border-t pt-3">
+                  <NativeDisclosureSummary className="auth-disclosure flex items-center justify-between gap-3">
+                    {m.auth_opening_manual()}
+                    <ChevronDown aria-hidden="true" className="shrink-0 group-open:rotate-180" size={16} />
+                  </NativeDisclosureSummary>
+                  <form className="auth-login-form" method="post" action="/automated/open" onSubmit={review}>
+                    <Field>
+                      <FieldLabel htmlFor="opening-subject">
+                        {m.auth_opening_target()} · {m.auth_opening_account_id()}
+                      </FieldLabel>
+                      <Input
+                        id="opening-subject"
+                        value={subjectId}
+                        onChange={(event) => setSubjectId(event.target.value)}
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        pattern="\s*[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\s*"
+                        required
+                        readOnly={busy}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="opening-operator">
+                        {m.auth_opening_responsible()} · {m.auth_opening_account_id()}
+                      </FieldLabel>
+                      <Input
+                        id="opening-operator"
+                        value={operatorId}
+                        onChange={(event) => setOperatorId(event.target.value)}
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        pattern="\s*[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\s*"
+                        required
+                        readOnly={busy}
+                      />
+                    </Field>
+                    <Button type="submit" disabled={busy || !accountId}>
+                      {m.auth_opening_review()}
+                    </Button>
+                  </form>
+                </details>
+              </>
+            )}
+          </div>
         ) : null}
-        {metadata && !terminal ? (
+        {metadata && !terminal && status !== 'step-up' ? (
           <form className="auth-login-form" method="post" action="/operator-sessions/open" onSubmit={submit}>
             <h2
               className="text-lg font-semibold outline-offset-4"
@@ -613,10 +682,19 @@ function OpeningReview({
             </Button>
           </form>
         ) : null}
-        {attempt && status === 'step-up' && !terminal ? (
-          <Button id="opening-authenticate" disabled={busy} onClick={() => stepUp()}>
-            {m.auth_opening_authenticate()}
-          </Button>
+        {accountId && !terminal ? (
+          <div className="flex flex-wrap items-center gap-4">
+            {attempt && status === 'step-up' ? (
+              <Button id="opening-authenticate" disabled={busy} onClick={() => stepUp()}>
+                {m.auth_opening_authenticate()}
+              </Button>
+            ) : null}
+            {!busy ? (
+              <Link className="inline-flex min-h-11 items-center underline underline-offset-4" to="/">
+                {m.auth_inventory_cancel()}
+              </Link>
+            ) : null}
+          </div>
         ) : null}
         {outcome?.kind === 'opened' && outcomeSource ? (
           <OpeningCurrentSessionView
@@ -653,7 +731,12 @@ function OpeningReview({
             </Button>
           </div>
         ) : null}
-        {!accountId && !attempt && status && status !== 'unavailable' ? (
+        {status === 'signed-out' ? (
+          <a className={authLinkClass('default')} href="/login">
+            {m.auth_security_sign_in()}
+          </a>
+        ) : null}
+        {!accountId && !attempt && status && status !== 'unavailable' && status !== 'signed-out' ? (
           <a href="/" className="underline underline-offset-4">
             {m.auth_home_heading()}
           </a>

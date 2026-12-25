@@ -333,6 +333,7 @@ export function OperationForm({
   disabled,
   onSubmit,
   draft,
+  publicIdentity,
   reconciled = false,
 }: {
   actions: Operation['action'][];
@@ -340,6 +341,7 @@ export function OperationForm({
   disabled: boolean;
   onSubmit: (operation: Operation) => void;
   draft?: Operation | null;
+  publicIdentity?: ReactNode;
   reconciled?: boolean;
 }) {
   const id = useId();
@@ -347,6 +349,13 @@ export function OperationForm({
   const [action, setAction] = useState(initial && actions.includes(initial.action) ? initial.action : actions[0]!);
   const [reason, setReason] = useState(initial?.reason ?? '');
   const [confirm, setConfirm] = useState(false);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!confirm) return;
+    cancelButton.current?.focus({ preventScroll: true });
+    cancelButton.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [confirm]);
   const hasReason = action === 'approve' || action === 'reject' || action === 'revoke';
   const decisions = useContext(DecisionsContext);
   const dirty = !reconciled && (confirm || reason.trim() !== '' || action !== actions[0]);
@@ -384,31 +393,33 @@ export function OperationForm({
         setConfirm(false);
       }}
     >
-      <Field>
-        <FieldLabel htmlFor={`${id}-action`}>{m.av_decision()}</FieldLabel>
-        <Select
-          items={actions.map((value) => ({ value, label: actionLabel(value) }))}
-          value={action}
-          disabled={disabled || confirm}
-          onValueChange={(value) => setAction(value! as Operation['action'])}
-        >
-          <SelectTrigger
-            id={`${id}-action`}
-            className="max-w-full whitespace-normal w-full min-w-0 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+      {actions.length > 1 && (
+        <Field>
+          <FieldLabel htmlFor={`${id}-action`}>{m.av_decision()}</FieldLabel>
+          <Select
+            items={actions.map((value) => ({ value, label: actionLabel(value) }))}
+            value={action}
+            disabled={disabled || confirm}
+            onValueChange={(value) => setAction(value! as Operation['action'])}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {actions.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {actionLabel(value)}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
+            <SelectTrigger
+              id={`${id}-action`}
+              className="max-w-full whitespace-normal w-full min-w-0 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {actions.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {actionLabel(value)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
       {hasReason && (
         <Field>
           <FieldLabel htmlFor={`${id}-reason`}>{m.av_reason()}</FieldLabel>
@@ -423,10 +434,12 @@ export function OperationForm({
           <FieldDescription>{m.av_reason_help()}</FieldDescription>
         </Field>
       )}
+      {(action === 'release' || action === 'revoke') && publicIdentity}
       {confirm && <p role="status">{m.av_confirm({ action: actionLabel(action) })}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
           className={verificationButtonClass}
+          ref={submitButton}
           type="submit"
           disabled={disabled || (hasReason && !reason.trim())}
           variant={['release', 'revoke', 'reject'].includes(action) ? 'destructive' : 'default'}
@@ -435,11 +448,15 @@ export function OperationForm({
         </Button>
         {confirm && (
           <Button
-            className={verificationButtonClass}
+            ref={cancelButton}
+            className={`${verificationButtonClass} max-md:scroll-mb-[calc(5rem+env(safe-area-inset-bottom))]`}
             type="button"
             variant="outline"
             disabled={disabled}
-            onClick={() => setConfirm(false)}
+            onClick={() => {
+              setConfirm(false);
+              submitButton.current?.focus();
+            }}
           >
             {m.av_cancel()}
           </Button>

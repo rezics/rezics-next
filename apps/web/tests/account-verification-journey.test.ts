@@ -137,6 +137,8 @@ test('unavailable and unopened verification are distinct from an actually empty 
 test('approval never proves publication; status uses the current public contract and keeps denied evidence concealed', async () => {
   let publicState: 'unknown' | 'unverified' | 'verified' = 'unknown';
   let privateDenied = false;
+  let publicHandle = 'mira';
+  const publicCredentials: (string | null)[] = [];
   const subjects: string[] = [];
   const client = clientFor((incoming) => {
     const url = new URL(incoming.url);
@@ -150,7 +152,14 @@ test('approval never proves publication; status uses the current public contract
         : Response.json({ verificationRequest: { ...request, state: 'approved' } });
     if (url.pathname === '/v1/openapi.json') return Response.json({ paths: {} });
     if (url.pathname === '/v1/accounts') {
-      const identity = { id: accountId, handle: 'mira', displayName: 'Mira', state: 'active' };
+      const byHandle = url.searchParams.has('handle');
+      if (byHandle) publicCredentials.push(incoming.headers.get('authorization'));
+      const identity = {
+        id: accountId,
+        handle: byHandle ? publicHandle : 'mira',
+        displayName: 'Mira',
+        state: 'active',
+      };
       return Response.json({
         accounts: [
           {
@@ -174,14 +183,18 @@ test('approval never proves publication; status uses the current public contract
   expect(pending.latest).toMatchObject({ state: 'ready', value: { state: 'approved' } });
   expect(pending.publication).toEqual({ state: 'unverified' });
   expect(pending.requestedLabel).toBe('Mira');
-  subjects.length = 0;
   publicState = 'verified';
+  publicHandle = 'renamed';
+  expect((await readAccount(client, 'Bearer owner', accountId)).publication).toEqual({ state: 'unavailable' });
+  publicHandle = 'mira';
+  subjects.length = 0;
   privateDenied = true;
   const current = await readAccount(client, 'Bearer other', accountId);
   expect(current.latest).toEqual({ state: 'denied' });
   expect(subjects).toHaveLength(0);
   expect(current.publication).toMatchObject({ state: 'verified', subject: { id: subjectId } });
   expect(current.reviewer).toBe(false);
+  expect(publicCredentials).toEqual([null, null, null, null]);
 });
 
 test('a response loss and tab reload resume the exact original decision and key, even after the request leaves the pending page', async () => {

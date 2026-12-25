@@ -101,6 +101,11 @@ export function zonePaths(locale: string, id?: string) {
   return { list: base, create: `${base}/new`, edit: `${base}/${id}/edit`, reader: `/${locale}/zones/${id}` };
 }
 
+export function editorHref(locale: string, id: string, cursor?: string) {
+  const { edit } = zonePaths(locale, id);
+  return cursor ? edit + '?' + new URLSearchParams({ listCursor: cursor }) : edit;
+}
+
 export function listHref(locale: string, input: ListInput): string {
   const query = new URLSearchParams({ deleted: String(input.deleted) });
   if (input.cursor) query.set('cursor', input.cursor);

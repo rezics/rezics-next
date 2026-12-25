@@ -823,7 +823,7 @@ export function HostedBookVisitView({
               navigate(currentContentsHref);
             }}
           >
-            {m.knowledge_current_open({}, options)}
+            {visit.address.kind === 'chapter' ? m.book_reader_contents({}, options) : m.knowledge_current_open({}, options)}
           </a>
         }
         renderCurrentChapter={(page, isCurrent) => (

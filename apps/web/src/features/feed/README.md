@@ -185,7 +185,8 @@ keeps its own Reply button. Exact replies can pass the existing composer callbac
 copy action when the source has no shareable destination. The active Share control uses the browser sheet,
 then the clipboard when unsupported or refused. Cancellation leaves the clipboard untouched. Only a
 successful copy announces success. A blocked clipboard offers the admitted URL for manual copying and a
-Close action that returns focus.
+Close action that returns focus. Wrap the whole address so the post locator stays visible on phones.
+Escape from the field returns to the initiating action. A delayed denial must leave focus where the reader moved it.
 
 `library` takes the installed Library control or owner destination. Work cards link to their exact Subject
 Library slot (`?slot=collections`). `overflow` mounts the [shared resource menu](../../../../../docs/development/feature-design.md#shared-interface-components)

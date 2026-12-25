@@ -1,9 +1,10 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentActions, ContentActionTrigger } from '@rezics/ui/content-actions';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { Input } from '@rezics/ui/shadcn/input';
+import { ShareLinkField } from '../media/share-link-field';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
 import { FlagIcon, Share2Icon } from 'lucide-react';
 import {
@@ -25,7 +26,7 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { FavoriteMenu } from '../favorites/menu';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
-import { reportTargetKind, submittedReason } from './submission';
+import { ReportMarker, reportTargetKind, submittedReason } from './submission';
 import { parseManuscriptSelection, type ManuscriptSelection, type ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
 import { Verification, type VerificationConfig } from './turnstile';
@@ -410,6 +411,9 @@ function ReportActionsVisit({
   const [retryingReport, setRetryingReport] = useState(false);
   const retryingReportRef = useRef(false);
   const [recovered, setRecovered] = useState(false);
+  const receiptLink = useRef<HTMLAnchorElement>(null);
+  const restoreAfterRecovery = useRef(false);
+  const receiptDescription = useId();
   const retryReset = useRef<(() => void) | null>(null);
   const [retryRound, setRetryRound] = useState(0);
   const retryProofRef = useRef<{ value: string } | null>(null);
@@ -419,7 +423,7 @@ function ReportActionsVisit({
   const mounted = useRef(false);
   const localTrigger = useRef<HTMLButtonElement>(null);
   const copyTrigger = triggerRef ?? localTrigger;
-  const copyField = useRef<HTMLInputElement>(null);
+  const copyField = useRef<HTMLTextAreaElement>(null);
   const copyAttempt = useRef(0);
   const keyboardCopyActivation = useRef<CopyFocusIntent | null>(null);
   const copyFocusIntent = useRef<CopyFocusIntent | null>(null);
@@ -548,11 +552,20 @@ function ReportActionsVisit({
     setRetryProof(retryProofRef.current);
   }, []);
 
+  // Disabling the submitting button can move focus to the document before the response arrives.
+  useEffect(() => {
+    if (uncertainReport || !restoreAfterRecovery.current) return;
+    restoreAfterRecovery.current = false;
+    const target = receiptLink.current ?? copyTrigger.current;
+    if (target?.isConnected && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+  }, [uncertainReport, copyTrigger]);
+
   const retryRetainedReport = useCallback(async () => {
     const attempt = uncertainReport;
     if (!retryProof || retryProofRef.current !== retryProof || retryingReportRef.current) return;
     if (!attempt || !canReport || !isRetainedReportCurrent(attempt)) return;
     // Only the proof changes. Anonymous admission consumes it before receipt lookup.
+    restoreAfterRecovery.current = true;
     retryingReportRef.current = true;
     updateRetryProof('');
     setRetryRound((round) => round + 1);
@@ -572,6 +585,7 @@ function ReportActionsVisit({
     if (!isRetainedReportCurrent(attempt)) return;
     if (!result.ok) {
       // A refusal of this retry cannot settle the earlier delivery.
+      restoreAfterRecovery.current = false;
       setRetryError(refusalText(result));
       return;
     }
@@ -584,6 +598,7 @@ function ReportActionsVisit({
 
   const discardRetainedReport = useCallback(() => {
     if (!uncertainReport || reportAttemptRef.current !== uncertainReport || retryingReportRef.current) return;
+    restoreAfterRecovery.current = true;
     reportAttemptRef.current = null;
     setUncertainReport(null);
     idempotencyKey.current = '';
@@ -904,53 +919,60 @@ function ReportActionsVisit({
         </FavoriteMenu>
       </div>
       {uncertainReport ? (
-        <section
-          aria-label={m.report_title()}
-          className="min-w-0 max-w-full space-y-3 rounded-lg bg-muted/40 p-3 text-sm [overflow-wrap:anywhere]"
-          data-slot="report-recovery"
-          role="alert"
+        <Dialog
+          defaultOpen
+          onOpenChange={(open) => {
+            if (!open) restoreAfterRecovery.current = false;
+          }}
         >
-          <div className="space-y-1">
-            <p className="font-medium">{m.report_retry_uncertain()}</p>
-            <p className="text-muted-foreground">{submittedReason(uncertainReport.reason)}</p>
-          </div>
-          {verification && canReport && !retryingReport && (
-            <Verification
-              key={retryRound}
-              config={verification}
-              locale={getLocale()}
-              onToken={updateRetryProof}
-              reset={retryReset}
-              onStart={() => updateRetryProof('')}
-            />
-          )}
-          {retryError ? (
-            <p className="text-destructive" role="alert">
-              {retryError}
+          <DialogTrigger render={<Button type="button" variant="outline" className="ui-control" />}>
+            {m.editorial_retry()}
+          </DialogTrigger>
+          <DialogContent data-slot="report-recovery" className="max-h-[90dvh] gap-4 overflow-y-auto wrap-anywhere">
+            <DialogTitle className="pe-8">{m.report_title()}</DialogTitle>
+            <DialogDescription>{m.report_retry_uncertain()}</DialogDescription>
+            <p className="font-medium">
+              {reportTargetKind(uncertainReport.target.kind)} · {submittedReason(uncertainReport.reason)}
             </p>
-          ) : null}
-          <FormActions className="gap-2 pt-3">
-            <Button
-              type="button"
-              className="ui-control text-center"
-              disabled={!canReport || !retryProof || retryingReport || !isRetainedReportCurrent(uncertainReport)}
-              onClick={() => void retryRetainedReport()}
-            >
-              {retryingReport ? m.report_submitting() : m.editorial_retry()}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-control text-center"
-              disabled={retryingReport}
-              onClick={discardRetainedReport}
-            >
-              {m.report_cancel()}
-            </Button>
-          </FormActions>
-        </section>
+            {verification && canReport && !retryingReport && (
+              <Verification
+                key={retryRound}
+                config={verification}
+                locale={getLocale()}
+                onToken={updateRetryProof}
+                reset={retryReset}
+                onStart={() => updateRetryProof('')}
+              />
+            )}
+            {retryError ? (
+              <p className="text-destructive" role="alert">
+                {retryError}
+              </p>
+            ) : null}
+            <p className="text-sm text-muted-foreground">{m.report_retry_stop_hint()}</p>
+            <FormActions className="gap-2 pt-3">
+              <Button
+                type="button"
+                className="ui-control text-center"
+                disabled={!canReport || !retryProof || retryingReport || !isRetainedReportCurrent(uncertainReport)}
+                onClick={() => void retryRetainedReport()}
+              >
+                {retryingReport ? m.report_submitting() : m.editorial_retry()}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="ui-control text-center"
+                disabled={retryingReport}
+                onClick={discardRetainedReport}
+              >
+                {m.report_retry_stop()}
+              </Button>
+            </FormActions>
+          </DialogContent>
+        </Dialog>
       ) : recovered ? (
-        <p role="status" className="text-sm">
+        <p role="status" className={currentAuthority.session?.state === 'signed-in' ? 'sr-only' : 'text-sm'}>
           {m.report_success()}
         </p>
       ) : null}
@@ -965,21 +987,12 @@ function ReportActionsVisit({
               <label htmlFor={copyFieldId} className="block">
                 {m.report_copy_recovery_link_label()}
               </label>
-              <Input
+              <ShareLinkField
                 ref={copyField}
                 id={copyFieldId}
                 aria-describedby={copyStatusId}
-                type="text"
-                dir="ltr"
-                readOnly
-                spellCheck={false}
                 value={copyResult.url}
-                onFocus={(event) => event.currentTarget.select()}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Escape') return;
-                  event.preventDefault();
-                  closeCopyRecovery();
-                }}
+                onDismiss={closeCopyRecovery}
               />
               <Button className="ui-control" type="button" variant="outline" onClick={closeCopyRecovery}>
                 {m.report_copy_recovery_close()}
@@ -989,8 +1002,17 @@ function ReportActionsVisit({
         </div>
       ) : null}
       {reportId && currentAuthority.session?.state === 'signed-in' && currentAuthority.session.subject ? (
-        <a className="text-sm underline underline-offset-4" href={localizeHref(`/moderation/reports/${reportId}`)}>
-          {m.reporter_status_view()}
+        <a
+          ref={receiptLink}
+          className="inline-flex min-h-11 min-w-0 max-w-44 flex-col justify-center text-sm wrap-anywhere"
+          aria-describedby={receiptDescription}
+          aria-label={m.reporter_status_view()}
+          href={localizeHref(`/moderation/reports/${reportId}`)}
+        >
+          <span className="underline underline-offset-4">{m.reporter_status_view()}</span>
+          <span id={receiptDescription}>
+            <ReportMarker id={reportId} />
+          </span>
         </a>
       ) : null}
     </>

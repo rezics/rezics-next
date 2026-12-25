@@ -24,7 +24,7 @@ function AdviceStatus({ action, advice }: { action: MyRealmsCurrentActionName; a
       {advice.state === 'prohibited'
         ? m.my_realms_action_prohibited({ action: label })
         : advice.reason === 'last_explicit_holder'
-          ? m.realm_leave_owner_required()
+          ? m.my_realms_leave_owner()
           : m.my_realms_action_unavailable({ action: label })}
     </p>
   );
@@ -92,7 +92,7 @@ export function MyRealmsCurrentRowView({
               <Link
                 to="/realms/$id"
                 params={{ id: row.realmId }}
-                className="rounded-sm underline-offset-4 hover:underline focus-visible:underline"
+                className="rounded-sm underline decoration-border underline-offset-4 hover:decoration-current focus-visible:decoration-current"
                 data-history-return-key={`${row.realmId}:enter`}
                 onClick={onOpen}
               >
@@ -118,6 +118,18 @@ export function MyRealmsCurrentRowView({
       </div>
       <AdviceStatus action="enter" advice={actions.enter} />
       <footer className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 text-sm empty:hidden">
+        {actions.enter.state === 'available' && (
+          <Link
+            to="/search/realm-author"
+            search={{ realm: row.realmId, scope: 'self' }}
+            preload={false}
+            className={cn(buttonVariants({ variant: 'outline' }), entryLinkClass)}
+            data-history-return-key={`${row.realmId}:contributions`}
+            onClick={onOpen}
+          >
+            {m.my_realms_contributions()}
+          </Link>
+        )}
         {actions.manage.state === 'available' ? (
           <Link
             to="/realms/$id/members"
@@ -129,7 +141,7 @@ export function MyRealmsCurrentRowView({
             {m.my_realms_manage()}
           </Link>
         ) : null}
-        {actions.manage.state !== 'available' || actions.leave.state !== 'available' || !controller?.ready ? (
+        {actions.manage.state === 'unavailable' || actions.leave.state !== 'available' || !controller?.ready ? (
           <NativeDisclosure label={m.realm_membership_label()} className="text-muted-foreground open:basis-full">
             <div className="max-w-prose space-y-2">
               <AdviceStatus action="manage" advice={actions.manage} />

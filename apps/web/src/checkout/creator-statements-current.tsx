@@ -14,9 +14,9 @@ import {
   type CreatorStatementsData,
 } from './creator-statements';
 import { CreatorStatementPage } from './creator-statement-page';
-import { CreatorStatementsPage } from './creator-statements-page';
+import { CreatorStatementsPage, StatementPayment } from './creator-statements-page';
 import { CreatorPaymentAttestation } from './creator-payment-attestation-form';
-import type { CreatorPaymentAttempt } from './creator-payment-attestation-state';
+import { confirmsPayment, type CreatorPaymentAttempt } from './creator-payment-attestation-state';
 import {
   PaymentReferenceDraftNavigation,
   PaymentReferenceDepartureProvider,
@@ -220,6 +220,16 @@ function StatementsRead({
   if (hydrated && !origin.isCurrent()) return <StatementPresentation address={address} page={{ kind: 'preparing' }} />;
   if (display.observed?.kind === 'accepted' && origin.isCurrent())
     origin.workspace.acceptedDisplay = display.observed.value;
+  const attempt = attemptMemory.value;
+  // A failed read may unmount the form. Only its confirmed receipt survives, never the old line page.
+  const receipt =
+    address.kind === 'detail' &&
+    attempt?.subject === subject &&
+    attempt.statementId === address.id &&
+    attempt.result?.kind === 'saved' &&
+    attempt.result.statement.id === address.id
+      ? attempt.result.statement
+      : null;
   const payment =
     address.kind === 'detail' && display.page.kind === 'ready' && 'statement' in display.page ? (
       <CreatorPaymentAttestation
@@ -234,10 +244,14 @@ function StatementsRead({
             refreshed.data?.kind === 'accepted' &&
             refreshed.data.value.page.kind === 'ready' &&
             'statement' in refreshed.data.value.page &&
-            refreshed.data.value.page.lines.kind === 'ready'
+            refreshed.data.value.page.lines.kind === 'ready' &&
+            (attemptMemory.value?.result?.kind !== 'saved' ||
+              confirmsPayment(refreshed.data.value.page.statement, attemptMemory.value.result.statement))
           );
         }}
       />
+    ) : receipt && display.page.kind === 'unavailable' ? (
+      <StatementPayment statement={receipt} locale={address.locale} saved />
     ) : undefined;
   const navigation = windows.controls(address, display.page);
   const onMovement = (event: MouseEvent<HTMLAnchorElement>) =>

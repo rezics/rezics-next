@@ -1,7 +1,7 @@
 import { conversationActivity } from '../../threads/activity';
 import type { ReadingPage } from '../../threads/thread-page';
 import type { FakeRoute } from '../fake-modules';
-import recordedThread from '../recorded/thread.json';
+import recordedPosts from '../recorded/thread-posts.json';
 
 /** Authored example of the installed DTO; unavailable owners are deliberately explicit. */
 export function authoredReadingPage(
@@ -39,11 +39,13 @@ export function authoredReadingPage(
 }
 
 export const routes: FakeRoute[] = [
-  {
-    method: 'GET',
-    path: `/v1/threads/${recordedThread.thread.id}/posts/${recordedThread.thread.firstPost.id}/location`,
-    story: () => ({ status: 200, cursor: null }),
-  },
+  ...recordedPosts.posts
+    .filter((post) => post.availability === 'available')
+    .map((post): FakeRoute => ({
+      method: 'GET',
+      path: `/v1/threads/${post.threadId}/posts/${post.id}/location`,
+      story: () => ({ status: 200, cursor: null }),
+    })),
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/reading-page$/,

@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -32,7 +33,7 @@ import { isManuscriptOpeningHref } from './manuscript';
 import { reporterHistoryStatusHref } from './navigation';
 import type { ReporterHistoryFocus } from './focus';
 import { ModerationReference } from '../presentation';
-import { ReportTime, reportTargetKind, submittedReason } from '../../report/submission';
+import { ReportMarker, ReportTime, reportTargetKind, submittedReason } from '../../report/submission';
 import { browserObservation, sessionQueryKey } from '../../reader/lifetime/index';
 
 const idleSubscribe = () => () => {};
@@ -521,6 +522,7 @@ function HistoryEntry({
   onSelect: (reportId: string) => void | Promise<void>;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
 }) {
+  const marker = useId();
   const chapter = useContext(ChapterContext);
   const targetHref = historyTargetHref(entry);
   const isChapter = entry.target.kind === 'manuscript' && entry.targetSummary.state === 'available' && !targetHref;
@@ -543,6 +545,9 @@ function HistoryEntry({
           >
             {outcomeLabel(entry)}
           </Badge>
+          <span id={marker}>
+            <ReportMarker id={entry.id} />
+          </span>
           {kind && kind !== targetLabel ? <span className="text-muted-foreground">{kind}</span> : null}
           <span className="min-w-0 wrap-anywhere">
             <span className="sr-only">{m.moderation_reason_label()} </span>
@@ -581,6 +586,7 @@ function HistoryEntry({
               <a
                 href={statusHref}
                 data-reporter-status
+                aria-describedby={marker}
                 data-report-id={entry.id}
                 className={buttonVariants({
                   variant: 'default',
@@ -610,6 +616,7 @@ function HistoryEntry({
                 variant="outline"
                 size="sm"
                 className={historyControl}
+                aria-describedby={marker}
                 data-report-id={entry.id}
                 onClick={() => void onSelect(entry.id)}
               >

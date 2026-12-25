@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { PageReadState } from './page-read-state';
 import { m } from '../../paraglide/messages.js';
 import { searchPageHref } from '../../search/search-address';
@@ -31,10 +34,35 @@ export function CatalogueLists({
     page?.document.content.flatMap((node) =>
       isRecord(node) && node.type === 'TypeList' && isRecord(node.props) ? [node.props] : [],
     ) ?? [];
+  const router = useRouter({ warn: false });
+  const region = useRef<HTMLElement>(null);
+  const actions = 'a[data-slot="see-all"][href], a[data-slot="next-page"][href]';
+  useLayoutEffect(() => {
+    const root = region.current;
+    if (!router || !root || !page) return;
+    restoreHistoryReturnFocus(router, 'catalogue-directory', root, undefined, (href) =>
+      Array.from(root.querySelectorAll<HTMLAnchorElement>(actions)).find((link) => link.getAttribute('href') === href),
+    );
+  }, [router, page]);
   const failure =
     result?.kind === 'rejected' || result?.kind === 'unavailable' || result?.kind === 'preparing' ? result : undefined;
   return (
     <section
+      ref={region}
+      onClick={(event) => {
+        const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>(actions);
+        const href = link && link.getAttribute('href');
+        if (
+          !router ||
+          !link ||
+          !href ||
+          !href.startsWith(`/${locale}/search/list?`) ||
+          !rememberHistoryReturnFocus(router, 'catalogue-directory', event, undefined, { link, key: href })
+        )
+          return;
+        event.preventDefault();
+        void router.navigate({ href });
+      }}
       aria-labelledby="home-catalogue"
       className={directory ? '@container/directory min-w-0' : 'min-w-0 space-y-5 border-t border-border pt-6'}
     >

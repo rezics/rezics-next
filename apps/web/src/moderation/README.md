@@ -257,7 +257,11 @@ navigation replacement retire the visit.
 
 The public report dialog names the kind of item and includes the supplied discussion or Subject title when available.
 A failed or expired verification offers another challenge in the same form. Retry preserves the draft and never
-submits it. A report with an uncertain result retains its own separate command retry.
+submits it. An uncertain delivery opens a separate recovery dialog. Closing it preserves the same request
+for fresh verification in the current visit. Stopping retry drops that option without withdrawing a report.
+The signed-in receipt link, history and receipt show the last eight characters of the report ID. This helps match
+reports made in the same minute even when their targets are unavailable. The suffix is a reading aid only.
+Use the full report ID for navigation and selection, and expand references to compare matching suffixes.
 
 Each history row uses ContentItem with one outcome and a selection control. Only the selected row offers
 a status link after the exact report is admitted. It replaces the selection button and receives keyboard focus

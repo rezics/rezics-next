@@ -1,6 +1,6 @@
 import { AccountReference, InterventionIdentity } from '../intervention-identity';
 import { accountStatus } from './status';
-import { ResourceDetails } from '../../resource-details';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import {
   useCallback,
@@ -34,15 +34,6 @@ type Confirmation = Readonly<{ intent: Intent; identity: DisplayIdentity }>;
 
 const identityLabel = (identity: DisplayIdentity) =>
   identity.displayName || (identity.handle ? `@${identity.handle}` : m.lifecycle_unnamed_account());
-
-function AccountDetails({ accountId }: { accountId: string }) {
-  return (
-    <dl className="flex flex-wrap gap-x-3 text-sm">
-      <dt className="text-muted-foreground">{m.lifecycle_account_id()}</dt>
-      <dd className="select-all break-all font-mono">{accountId}</dd>
-    </dl>
-  );
-}
 
 type IO = { read(signal: AbortSignal): Promise<Page>; change(intent: Intent, signal: AbortSignal): Promise<Outcome> };
 const actionLabel = (action: Action) => (action === 'suspend' ? m.lifecycle_suspend() : m.lifecycle_reinstate());
@@ -139,7 +130,9 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   useLayoutEffect(() => {
-    if (outcome) resultPanel.current?.focus();
+    if (!outcome) return;
+    resultPanel.current?.focus();
+    status.current?.scrollIntoView?.({ block: 'start' });
   }, [outcome]);
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -189,7 +182,7 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
     {
       title: m.lifecycle_leave_title(),
       unsaved: m.lifecycle_leave_unsaved(),
-      pending: m.container_lifecycle_leave_pending(),
+      pending: outcome?.status === 'recorded' ? m.lifecycle_locked() : m.container_lifecycle_leave_pending(),
     },
   );
   const authorized = current();
@@ -223,8 +216,10 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
     const focus = focusAfterReview.current;
     focusAfterReview.current = null;
     if (!authorized || !focus) return;
-    if (focus === 'review') reviewTitle.current?.focus();
-    else if (canChoose && reasonField.current) reasonField.current.focus();
+    if (focus === 'review') {
+      reviewTitle.current?.focus();
+      if (!locked) reviewTitle.current?.scrollIntoView?.({ block: 'start' });
+    } else if (canChoose && reasonField.current) reasonField.current.focus();
     else status.current?.focus();
   }, [authorized, canChoose, confirmation, locked]);
 
@@ -490,7 +485,7 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
       {confirmation && (
         <section
           aria-labelledby={titleId}
-          className="flex max-w-full flex-col gap-5 rounded-lg bg-muted/40 p-4 sm:p-6"
+          className="flex max-w-full flex-col gap-4 rounded-lg bg-muted/40 p-4 sm:gap-5 sm:p-6"
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || event.defaultPrevented || locked || busy) return;
             event.preventDefault();
@@ -506,15 +501,21 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
             {locked ? m.rwaccountstop_request() : m.lifecycle_confirmation()}
           </h2>
           <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-y-3 [&_dt:not(:first-child)]:mt-3 sm:[&_dt:not(:first-child)]:mt-0">
+            {viewerId && (
+              <>
+                <dt className="font-semibold">{m.lifecycle_acting_account()}</dt>
+                <dd className="select-all break-all font-mono text-sm">{viewerId}</dd>
+              </>
+            )}
             <dt className="font-semibold">{m.lifecycle_target()}</dt>
-            <dd className="flex min-w-0 flex-col gap-1">
+            <dd className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
               <p className="break-words font-semibold [overflow-wrap:anywhere]">
                 {identityLabel(confirmation.identity)}
               </p>
               {confirmation.identity.displayName && confirmation.identity.handle && (
                 <p className="break-words [overflow-wrap:anywhere]">@{confirmation.identity.handle}</p>
               )}
-              <AccountDetails accountId={confirmation.intent.accountId} />
+              <p className="w-full select-all break-all font-mono text-sm">{confirmation.intent.accountId}</p>
             </dd>
             <dt className="font-semibold">{m.lifecycle_action()}</dt>
             <dd className="break-words [overflow-wrap:anywhere]">{actionLabel(confirmation.intent.action)}</dd>
@@ -547,9 +548,9 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
             </div>
           )}
           {locked && !reconciled && <p>{m.lifecycle_locked()}</p>}
-          <ResourceDetails label={m.lifecycle_operation_details()}>
+          <NativeDisclosure label={m.lifecycle_operation_details()}>
             <div className="mt-2 flex flex-col gap-3 text-sm">
-              <p>{m.lifecycle_operation_help()}</p>
+              {outcome?.status !== 'recorded' && <p>{m.lifecycle_operation_help()}</p>}
               <dl className="flex flex-col gap-1">
                 <dt>{m.lifecycle_request_key()}</dt>
                 <dd className="select-all break-all font-mono">{confirmation.intent.key}</dd>
@@ -561,7 +562,7 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
                 )}
               </dl>
             </div>
-          </ResourceDetails>
+          </NativeDisclosure>
         </section>
       )}
       <div className="flex flex-col gap-4 empty:hidden sm:gap-5">
@@ -588,12 +589,12 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
           </div>
         )}
       </div>
-      <ResourceDetails label={m.lifecycle_technical_details()}>
+      <NativeDisclosure label={m.lifecycle_technical_details()}>
         <div className="mt-2 flex flex-col gap-3 text-sm text-muted-foreground">
           <p>{m.lifecycle_protocol_help()}</p>
           {(page.status !== 'ready' || page.currentState === 'unavailable') && <p>{m.lifecycle_availability_help()}</p>}
         </div>
-      </ResourceDetails>
+      </NativeDisclosure>
     </article>
   );
 }

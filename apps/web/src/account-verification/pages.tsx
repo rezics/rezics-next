@@ -15,7 +15,7 @@ import {
 import { Tombstone } from '@rezics/ui/tombstone';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { subjectHref } from '../subject/subject-href';
+import { accountHref, subjectHref } from '../subject/subject-href';
 import type { AccountPage, AgentVerificationRequest, Identity, Operation, ReadState, ReviewPage } from './transport';
 import {
   actionLabel,
@@ -394,6 +394,22 @@ function ReviewPageViewContent({
   );
 }
 
+function EntryId({ id, other }: { id: string; other: string }) {
+  const offset = [...id].findIndex((character, index) => character !== other[index]);
+  return (
+    <p dir="ltr" className="font-mono text-sm text-muted-foreground">
+      {id.slice(0, offset)}
+      <strong className="text-foreground">{id.slice(offset)}</strong>
+    </p>
+  );
+}
+
+function subjectKind(type?: string | null) {
+  if (type === 'schema:Person') return m.settings_verification_person();
+  if (type === 'schema:Organization') return m.settings_verification_organization();
+  return null;
+}
+
 export function AccountVerificationPageView(props: Parameters<typeof AccountVerificationPageViewContent>[0]) {
   return (
     <VerificationDeparture>
@@ -426,10 +442,8 @@ function AccountVerificationPageViewContent({
     operations = [],
   } = value ?? {};
   const request = latest.state === 'ready' ? latest.value : null;
-  const publishedSubject =
-    publication.state === 'verified' && publication.subject.id === request?.catalogueSubjectId
-      ? publication.subject
-      : null;
+  const publicSubject = publication.state === 'verified' ? publication.subject : null;
+  const publishedSubject = publicSubject?.id === request?.catalogueSubjectId ? publicSubject : null;
   const actions: Operation['action'][] = [];
   // These controls express native results, never a role name or an inferred public profile grant.
   if (request?.state === 'pending' && operations.includes('account.withdraw_verification')) actions.push('withdraw');
@@ -438,6 +452,12 @@ function AccountVerificationPageViewContent({
     if (reviewer && operations.includes('account.revoke_verification')) actions.push('revoke');
   }
   const requestedLabel = value?.requestedLabel ?? publishedSubject?.label;
+  const different = !!request && !!publicSubject && !publishedSubject;
+  const publicKind = subjectKind(publicSubject?.type);
+  const requestedKind = subjectKind(value?.requestedType) ?? subjectKind(publishedSubject?.type);
+  const ambiguous =
+    different && (!requestedLabel || (requestedLabel === publicSubject.label && requestedKind === publicKind));
+  const currentId = ambiguous ? <EntryId id={publicSubject.id} other={request.catalogueSubjectId} /> : null;
   const detailedState = request?.state === 'approving' || request?.state === 'failed';
   const authorized = !!viewerId && actions.length > 0;
   const operation = useOperationAttempt(
@@ -460,7 +480,8 @@ function AccountVerificationPageViewContent({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {account ? (
             <h2 className="text-xl">
-              <AccountReference account={account} />
+              <bdi>{account.name}</bdi>{' '}
+              {account.handle && <bdi className="text-sm font-normal text-muted-foreground">@{account.handle}</bdi>}
             </h2>
           ) : (
             <AccountReference account={null} />
@@ -485,23 +506,38 @@ function AccountVerificationPageViewContent({
             <ContentSectionBody className="space-y-3">
               {publication.state === 'verified' ? (
                 <>
-                  <VerificationLink
-                    className={linkClass}
-                    href={
-                      subjectHref({ id: publication.subject.id, label: publication.subject.label }, getLocale()).href
-                    }
-                  >
-                    <BadgeCheck aria-hidden="true" className="me-1.5 size-4 shrink-0" />
-                    {m.av_verified({ subject: publication.subject.label })}
-                  </VerificationLink>
-                  <p className="text-sm text-muted-foreground">{m.av_not_endorsement()}</p>
+                  <div className="flex flex-wrap items-center gap-x-2">
+                    <VerificationLink
+                      className={linkClass}
+                      href={
+                        subjectHref({ id: publication.subject.id, label: publication.subject.label }, getLocale()).href
+                      }
+                    >
+                      <BadgeCheck aria-hidden="true" className="me-1.5 size-4 shrink-0" />
+                      {m.av_verified({ subject: publication.subject.label })}
+                    </VerificationLink>
+                    {publicKind && <span className="text-sm text-muted-foreground">{publicKind}</span>}
+                  </div>
+                  {currentId}
+                  {different ? (
+                    <p role="status">{m.av_public_different()}</p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{m.av_not_endorsement()}</p>
+                  )}
                 </>
               ) : (
                 <p role="status">
                   {publication.state === 'unverified' ? m.av_not_verified() : m.av_public_unavailable()}
                 </p>
               )}
-              {request?.state === 'approved' && !publishedSubject && <p role="status">{m.av_publication_pending()}</p>}
+              {request?.state === 'approved' && publication.state === 'unverified' && (
+                <p role="status">{m.av_publication_pending()}</p>
+              )}
+              {account?.handle && publication.state !== 'unavailable' && (
+                <VerificationLink className={linkClass} href={accountHref(getLocale(), account.handle)}>
+                  {m.rwprofileview_open()}
+                </VerificationLink>
+              )}
             </ContentSectionBody>
           </ContentSection>
           <ContentSection>
@@ -521,17 +557,21 @@ function AccountVerificationPageViewContent({
               ) : request ? (
                 <>
                   {detailedState && <p role="status">{requestState(request)}</p>}
-                  <VerificationLink
-                    className={linkClass}
-                    href={
-                      subjectHref(
-                        { id: request.catalogueSubjectId, label: requestedLabel ?? request.catalogueSubjectId },
-                        getLocale(),
-                      ).href
-                    }
-                  >
-                    {requestedLabel ?? m.av_requested_subject()}
-                  </VerificationLink>
+                  <div className="flex flex-wrap items-center gap-x-2">
+                    <VerificationLink
+                      className={linkClass}
+                      href={
+                        subjectHref(
+                          { id: request.catalogueSubjectId, label: requestedLabel ?? request.catalogueSubjectId },
+                          getLocale(),
+                        ).href
+                      }
+                    >
+                      {requestedLabel ?? m.av_requested_subject()}
+                    </VerificationLink>
+                    {requestedKind && <span className="text-sm text-muted-foreground">{requestedKind}</span>}
+                  </div>
+                  {ambiguous && <EntryId id={request.catalogueSubjectId} other={publicSubject.id} />}
                   <RequestDetails request={request} />
                   <ApplicationEvidence request={request} />
                 </>
@@ -550,11 +590,22 @@ function AccountVerificationPageViewContent({
           <ContentSection>
             <ContentSectionBody>
               <OperationForm
-                key={`${accountId}:${actions.join(',')}`}
+                key={`${accountId}:${request?.id}:${publicSubject?.id}:${actions.join(',')}`}
                 draft={operation.command}
                 reconciled={operation.result?.state === 'accepted'}
                 actions={actions}
                 targetId={accountId}
+                publicIdentity={
+                  publication.state === 'verified' && (
+                    <div>
+                      <p>
+                        {m.av_public_identity()} · <bdi>{publication.subject.label}</bdi>
+                        {publicKind && ` · ${publicKind}`}
+                      </p>
+                      {currentId}
+                    </div>
+                  )
+                }
                 disabled={!canWrite || operation.busy || !!operation.attempt || operation.result?.state === 'accepted'}
                 onSubmit={(input) => void operation.run(input)}
               />

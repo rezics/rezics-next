@@ -10,15 +10,20 @@ import { subjectPageMessages } from '../../../features/pages/route-support';
 import recorded from '../../../kernel/recorded/home-page.json';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { PatternStory } from '../../page';
+import { chapterReaderId, prepareReadingShelf } from '../../../kernel/fake/library-checkpoint-story';
+import { catalogueBooks } from '../../../kernel/fake/pages';
+import { subjectHref } from '../../../subject/subject-href';
+import { PageStory, PatternStory } from '../../page';
 
 const target = { route: '/reading + books/文学' };
 const cursor = 'opaque/next+page==&context=retained%2F';
-// Keep one disclosed work beside titles without an admitted summary.
-const recordedBooks = { subjects: recorded.reads.r0.body.subjects.slice(1) };
 type State = 'ready' | 'failed' | 'empty' | 'omitted' | 'untargeted';
 
 function pageFor(id: string, state: State, long: boolean): SubjectPageData {
+  // Use the same works with a sparse mix of admitted summaries.
+  const subjects = catalogueBooks(getLocale()).map((book, index) =>
+    index === 0 ? book : { ...book, summary: null, cover: null },
+  );
   const title = long
     ? { ja: '本と物語の読書案内 — ' + '長い見出しLongUnbrokenReadingLabel'.repeat(8) }
     : { en: `${id}: Books`, ja: `${id}: 書籍` };
@@ -43,7 +48,7 @@ function pageFor(id: string, state: State, long: boolean): SubjectPageData {
             ? { status: 204, body: null }
             : {
                 status: 200,
-                body: state === 'empty' ? { subjects: [], next: null } : { ...recordedBooks, next: cursor },
+                body: state === 'empty' ? { subjects: [], next: null } : { subjects, next: cursor },
               },
     },
   };
@@ -85,7 +90,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Review embedded and full Type Lists with recorded Home hits. Illustrative responses cover continuation, unavailable, empty and omitted reads. The long-label stories exercise keyboard focus and multiline controls at normal and large text sizes, with a right-to-left large-text case.',
+          'Follow Books from the catalogue directory to a work and its saved chapter. Illustrative responses cover continuation, unavailable, empty and omitted reads. The long-label stories exercise keyboard focus and multiline controls at normal and large text sizes, with a right-to-left large-text case.',
       },
     },
   },
@@ -126,7 +131,46 @@ async function journey(canvasElement: HTMLElement) {
   await expect(untargeted.querySelector('[data-slot="see-all"], [data-slot="next-page"]')).toBeNull();
 }
 
+// Keep the chosen list mounted while a second renderer admits the exact illustrative work.
+function workTab(url: URL) {
+  const locale = getLocale();
+  const work = catalogueBooks(locale).find(
+    (item) =>
+      new URL(subjectHref({ id: item.id, label: item.summary.label.value }, locale).href, url.origin).pathname ===
+      url.pathname,
+  );
+  if (!work) return;
+  const preview = new URL('iframe.html', window.location.href);
+  preview.searchParams.set('viewMode', 'story');
+  preview.searchParams.set('id', 'pages-discovery-type-list-reading-controls--embedded-and-full');
+  preview.searchParams.set('globals', 'locale:' + locale);
+  preview.searchParams.set('work', work.id);
+  return preview;
+}
+
+function ReadingCatalogue() {
+  const locale = getLocale();
+  const selected = new URLSearchParams(window.location.search).get('work');
+  const work = catalogueBooks(locale).find((item) => item.id === selected);
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path={work ? subjectHref({ id: work.id, label: work.summary.label.value }, locale).href : '/catalogue'}
+      prepareFixture={() => prepareReadingShelf(false, 'short')}
+      previewNewTabs={workTab}
+    />
+  );
+}
+
 export const EmbeddedAndFull: Story = {
+  args: {},
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => <ReadingCatalogue />,
+};
+
+export const WindowStates: Story = {
   args: {},
   play: async ({ canvasElement }) => journey(canvasElement),
 };

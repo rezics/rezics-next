@@ -57,3 +57,13 @@ can confirm publication, and a different public subject leaves this request unco
 the requested name with at most one subject read alongside the public and reviewer reads, only
 after an exact-account private application is available. A failed or mismatched subject lookup
 leaves the generic destination intact. Only the account owner gets the path back to their settings.
+
+Check the public handle without viewer authority or cached data. Require the same active account
+and current handle before offering the public profile. A failed check calls for a retry. A profile
+with no verified link can be checked later, but approval alone supplies neither a deadline nor a
+guarantee that a link will appear. The profile independently checks permission to return to status.
+
+Compare the current public subject with the latest application by ID. Show the kind when known
+and expose the differing IDs when the entries would otherwise be indistinguishable. Release and
+revocation concern the current public identity. Repeat that identity by those actions and reset
+unsubmitted confirmation when the observed subject or request changes.

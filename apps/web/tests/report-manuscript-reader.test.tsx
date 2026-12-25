@@ -145,7 +145,7 @@ test('only the admitted online chapter can submit or recover its exact report un
     await click(() => control('Verify'));
     await click(() => control(m.report_submit()));
   };
-  const retry = () => control(m.editorial_retry());
+  const retry = () => control(m.editorial_retry(), '[data-slot="report-recovery"] button');
   try {
     await mount('offline-public');
     expect(control(m.report_more())).toBeUndefined();

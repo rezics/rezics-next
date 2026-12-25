@@ -114,7 +114,9 @@ export const FullEvidence: Story = {
     await expect(canvasElement.textContent).toContain('UTC');
     await expect(canvas.queryByRole('link')).toBeNull();
     await userEvent.click(canvas.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(canvas.getByText(m.reporter_status_report_id(), { exact: true })).toBeVisible();
+    await expect(
+      within(canvasElement.querySelector('details')!).getByText(m.reporter_status_report_id()),
+    ).toBeVisible();
     await expect(canvas.getByText(m.reporter_status_revision(), { exact: true })).toBeVisible();
     await expect(canvas.getByText(submittedReport.id, { exact: true })).toBeVisible();
     await expect(

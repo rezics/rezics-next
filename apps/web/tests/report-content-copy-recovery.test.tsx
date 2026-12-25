@@ -132,7 +132,7 @@ test('the real keyboard menu keeps denied-copy recovery focused through close an
   };
   try {
     await act(async () => writes[0]!.reject(new Error('NotAllowedError')));
-    const field = host.querySelector<HTMLInputElement>('input')!;
+    const field = host.querySelector<HTMLTextAreaElement>('textarea[readonly]')!;
     const focus = field.focus.bind(field);
     field.focus = () => {
       focusCalls += 1;
@@ -146,7 +146,7 @@ test('the real keyboard menu keeps denied-copy recovery focused through close an
   } finally {
     globalThis.requestAnimationFrame = requestFrame;
   }
-  const field = host.querySelector<HTMLInputElement>('input')!;
+  const field = host.querySelector<HTMLTextAreaElement>('textarea[readonly]')!;
   expect(focusCalls).toBe(1);
   expect(field.value).toBe(url);
   expect(field.readOnly).toBe(true);
@@ -155,19 +155,19 @@ test('the real keyboard menu keeps denied-copy recovery focused through close an
   expect(field.selectionStart).toBe(0);
   expect(field.selectionEnd).toBe(url.length);
   await click(m.report_copy_recovery_close());
-  expect(host.querySelector('input')).toBeNull();
+  expect(host.querySelector('textarea[readonly]')).toBeNull();
   expect(document.activeElement?.getAttribute('aria-label')).toBe(m.report_more());
 
   await copy();
   await act(async () => writes[1]!.resolve());
   expect(host.querySelector('[role="status"]')?.textContent).toBe(m.report_copy_success());
-  expect(host.querySelector('input')).toBeNull();
+  expect(host.querySelector('textarea[readonly]')).toBeNull();
 });
 
 test('later focus movement cancels delayed keyboard focus while preserving explicit selection', async () => {
   await keyboardCopy();
   await act(async () => writes[0]!.reject(new Error('Denied')));
-  const field = host.querySelector<HTMLInputElement>('input')!;
+  const field = host.querySelector<HTMLTextAreaElement>('textarea[readonly]')!;
   const elsewhere = document.createElement('button');
   host.append(elsewhere);
   elsewhere.focus();
@@ -182,7 +182,7 @@ test('pointer copy keeps denied recovery inline until the field is explicitly fo
   await copy();
   await act(async () => writes[0]!.reject(new Error('Denied')));
   await nextFrame();
-  const field = host.querySelector<HTMLInputElement>('input')!;
+  const field = host.querySelector<HTMLTextAreaElement>('textarea[readonly]')!;
   expect(field).toBeDefined();
   expect(document.activeElement).not.toBe(field);
   field.focus();
@@ -193,16 +193,18 @@ test('pointer copy keeps denied recovery inline until the field is explicitly fo
 test('session ABA and target replacement retire old and late denied destinations', async () => {
   await keyboardCopy();
   await act(async () => writes[0]!.reject(new Error('Denied')));
-  expect(host.querySelector('input')?.value).toBe('https://site.test/en/threads/one/reading#post-post-one');
+  expect(host.querySelector<HTMLTextAreaElement>('textarea[readonly]')?.value).toBe(
+    'https://site.test/en/threads/one/reading#post-post-one',
+  );
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'reader-two', csrfToken: 'csrf-two' });
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'reader', csrfToken: 'csrf' });
   });
   await nextFrame();
-  expect(host.querySelector('input')).toBeNull();
+  expect(host.querySelector('textarea[readonly]')).toBeNull();
 
   await keyboardCopy();
   await paint({ target: { kind: 'post', id: 'post-two' } });
   await act(async () => writes[1]!.reject(new Error('Late denial')));
-  expect(host.querySelector('input, [role="status"]')).toBeNull();
+  expect(host.querySelector('textarea[readonly], [role="status"]')).toBeNull();
 });

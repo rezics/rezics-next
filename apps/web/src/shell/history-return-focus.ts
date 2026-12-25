@@ -6,6 +6,7 @@ type ReturnScope =
   | 'home-explore'
   | 'browse-by-type'
   | 'encyclopedia'
+  | 'catalogue-directory'
   | 'benchmark-versions'
   | 'atlas-gallery'
   | 'author-writing'
@@ -53,6 +54,7 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['home-explore', new WeakMap()],
   ['browse-by-type', new WeakMap()],
   ['encyclopedia', new WeakMap()],
+  ['catalogue-directory', new WeakMap()],
   ['benchmark-versions', new WeakMap()],
   ['atlas-gallery', new WeakMap()],
   ['author-writing', new WeakMap()],
@@ -119,6 +121,7 @@ export function rememberHistoryReturnTarget(
     owner,
     ...(link &&
       (scope === 'home-feed' ||
+        scope === 'catalogue-directory' ||
         scope === 'global-discussions' ||
         scope === 'template-gallery' ||
         scope === 'benchmark-versions' ||

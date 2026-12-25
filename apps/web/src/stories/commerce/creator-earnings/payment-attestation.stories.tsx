@@ -59,14 +59,17 @@ function CreatorPaymentScenario({
   statement = creatorStatementFixture,
   outcomes,
   retireControl = false,
+  recoverRead = false,
 }: {
   statement?: CreatorStatement;
   outcomes: Outcome[];
   retireControl?: boolean;
+  recoverRead?: boolean;
 }) {
   const subject = statement.creatorAccountId;
   const [attempt] = useState(() => new CreatorPaymentAttempt(statement.id, subject));
   const [reference, setReference] = useState('');
+  const [readback, setReadback] = useState(statement);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [authorityRevision, updateAuthority] = useState(0);
@@ -84,7 +87,10 @@ function CreatorPaymentScenario({
     setRefreshing(true);
     await Promise.resolve();
     if (!isCurrent()) return;
-    setRefreshFailed(true);
+    if (recoverRead && refreshFailed && attempt.result?.kind === 'saved') {
+      setReadback({ ...statement, ...attempt.result.statement });
+      setRefreshFailed(false);
+    } else setRefreshFailed(true);
     setRefreshing(false);
   }
 
@@ -97,7 +103,7 @@ function CreatorPaymentScenario({
   return (
     <>
       <CreatorPaymentAttestationFormView
-        statement={statement}
+        statement={readback}
         locale={getLocale()}
         attempt={attempt}
         reference={reference}
@@ -137,10 +143,12 @@ function render({
   outcomes = [],
   statement = creatorStatementFixture,
   retireControl = false,
+  recoverRead = false,
 }: {
   outcomes?: Outcome[];
   statement?: CreatorStatement;
   retireControl?: boolean;
+  recoverRead?: boolean;
 } = {}) {
   const line =
     statement.id === historicalCreatorStatementFixture.id ? historicalCreatorLineFixture : creatorLineFixture;
@@ -159,7 +167,14 @@ function render({
               next: null,
             },
           }}
-          payment={<CreatorPaymentScenario statement={statement} outcomes={outcomes} retireControl={retireControl} />}
+          payment={
+            <CreatorPaymentScenario
+              statement={statement}
+              outcomes={outcomes}
+              retireControl={retireControl}
+              recoverRead={recoverRead}
+            />
+          }
         />
       </AppShell>
     </PatternStory>
@@ -251,11 +266,19 @@ export const UncertainOriginalRetry: Story = {
     const field = await enterReference(view);
     await userEvent.click(view.getByRole('button', { name: m.payment_attestation_submit() }));
     await view.findByText(m.payment_attestation_uncertain());
-    const originalKey = view.getByText(m.payment_attestation_request()).nextElementSibling?.textContent;
+    await expect(view.queryByText(m.payment_attestation_saved())).toBeNull();
+    const request = () => view.getByText(m.payment_attestation_request(), { selector: 'dt' }).nextElementSibling!;
+    const originalKey = request().querySelector('code[hidden]')!.textContent;
     await userEvent.click(view.getByRole('button', { name: m.payment_attestation_retry() }));
     await expect(await view.findByText(m.payment_attestation_saved())).toBeVisible();
-    await expect(field).toHaveValue('BANK/September 2026');
-    await expect(view.getByText(m.payment_attestation_request()).nextElementSibling).toHaveTextContent(originalKey!);
+    await expect(field).not.toBeInTheDocument();
+    await expect(view.queryByText(m.statements_open())).toBeNull();
+    await expect(view.getByText('BANK/September 2026')).toBeVisible();
+    await expect(request()).toHaveTextContent(originalKey!);
+    await userEvent.click(view.getByRole('button', { name: m.statements_refresh() }));
+    await expect(await view.findByRole('alert')).toHaveTextContent(m.payment_attestation_refresh_failed());
+    await expect(view.queryByText(m.statements_open())).toBeNull();
+    await expect(view.queryByRole('button', { name: m.payment_attestation_retry() })).toBeNull();
   },
 };
 
@@ -289,7 +312,7 @@ export const DeniedRetiredAuthority: Story = {
 };
 
 export const ConfirmedSavedEvidence: Story = {
-  render: () => render({ outcomes: ['saved'] }),
+  render: () => render({ outcomes: ['saved'], recoverRead: true }),
   play: async (context) => {
     await pageReady(context);
     const view = main(context);
@@ -299,6 +322,11 @@ export const ConfirmedSavedEvidence: Story = {
     await expect(view.getByText('BANK/September 2026', { exact: true })).toBeVisible();
     await expect(view.getByText(m.statements_funds_unknown())).toBeVisible();
     await expect(await view.findByRole('alert')).toHaveTextContent(m.payment_attestation_refresh_failed());
+    await userEvent.click(view.getByRole('button', { name: m.statements_refresh() }));
+    await expect(await view.findByText(m.statements_paid())).toBeVisible();
+    await expect(view.queryByText(m.statements_open())).toBeNull();
+    await expect(view.queryByRole('alert')).toBeNull();
+    await expect(view.getByText('BANK/September 2026')).toBeVisible();
   },
 };
 

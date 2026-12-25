@@ -7,6 +7,7 @@ import {
   pickZoneName,
   zonePrimaryLanguage,
   type CompositionDocument,
+  type ZoneConfiguration,
   type ZoneImagePurpose,
 } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -25,6 +26,7 @@ import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
 import { savedReaderHref, type Visibility, type ZoneEditorSession } from './model';
 
+import { LayoutIdentity } from '../manage/layout-summary';
 import { ZoneNameFields } from './name-fields';
 import { ZoneImageField } from './image-field';
 import { ZoneIntroductionFields } from './introduction-fields';
@@ -42,6 +44,32 @@ const CompositionEditor = lazy(() => import('./composition'));
 const SavedPreview = lazy(() => import('./preview'));
 const actionButtonClass = 'ui-control text-start';
 const noHydrationSubscription = () => () => {};
+
+function pageChangeSummary({ saved, draft }: { saved: ZoneConfiguration; draft: ZoneConfiguration }) {
+  const previous = new Map(saved.pages.map(({ route, document }) => [route, document]));
+  const current = new Set(draft.pages.map(({ route }) => route));
+  const changes = [
+    [m.zone_editor_page_removed(), saved.pages.filter(({ route }) => !current.has(route))],
+    [m.zone_editor_page_added(), draft.pages.filter(({ route }) => !previous.has(route))],
+    [
+      m.zone_editor_page_edited(),
+      draft.pages.filter(
+        ({ route, document }) =>
+          previous.has(route) && JSON.stringify(previous.get(route)) !== JSON.stringify(document),
+      ),
+    ],
+  ] as const;
+  return changes.map(([label, pages]) =>
+    pages.length ? (
+      <div key={label} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm wrap-anywhere">
+        <strong>{label}</strong>
+        {pages.map(({ route }) => (
+          <bdi key={route}>{route ? '/' + route : m.zone_home()}</bdi>
+        ))}
+      </div>
+    ) : null,
+  );
+}
 
 export function EditorLoading() {
   return (
@@ -205,6 +233,8 @@ export function ZoneConfigurationEditor({
     return () => window.removeEventListener('beforeunload', leave);
   }, [session]);
   const dirty = session.dirty();
+  const pageChanges =
+    dirty && saved && draft ? pageChangeSummary({ saved: saved.configuration, draft: draft.configuration }) : null;
   const loading = !hydrated || state.busy;
   const disabled = !enabled || loading || !!state.conflict;
   const editDisabled = disabled || !loaded.permissions.configure;
@@ -477,6 +507,7 @@ export function ZoneConfigurationEditor({
             </span>
           </p>
         )}
+        {saved && <LayoutIdentity zone={saved.zone} locale={locale} compact />}
         {draft && saved && (
           <nav aria-label={m.rwzonespot_on_this_page()} className="flex flex-wrap gap-x-4 border-y">
             {(
@@ -607,6 +638,7 @@ export function ZoneConfigurationEditor({
                 {m.zone_editor_pages()}
               </h2>
               <p className="text-sm text-muted-foreground">{m.zone_editor_navigation_note()}</p>
+              {pageChanges}
               <Field>
                 <FieldLabel htmlFor="zone-page">{m.zone_editor_page()}</FieldLabel>
                 <SharedSelect.Select
@@ -924,6 +956,7 @@ export function ZoneConfigurationEditor({
               {state.notice ? (
                 <p role="status">{state.notice === 'saved' ? m.zone_editor_saved() : m.zone_editor_published()}</p>
               ) : null}
+              {pageChanges}
               {loaded.permissions.configure || loaded.permissions.publish ? (
                 <p id="zone-live-note" className="max-w-3xl text-sm text-muted-foreground">
                   {m.zone_editor_live_note()}

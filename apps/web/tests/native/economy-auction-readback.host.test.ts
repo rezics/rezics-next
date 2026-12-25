@@ -15,7 +15,7 @@ function fact(region: Locator, label: string) {
 }
 
 function receipt(region: Locator, label: string) {
-  return region.getByText(label, { exact: true }).locator('xpath=ancestor::dl[1]');
+  return region.locator('details').getByText(label, { exact: true }).locator('xpath=ancestor::dl[1]');
 }
 
 function auctionDetails(page: Page) {
@@ -39,18 +39,25 @@ async function reopenAuction(page: Page, origin: string, fixture: Readback) {
   await item.click();
   await page.waitForURL(address.href);
   const details = auctionDetails(page);
-  await expectPage(fact(details, 'Auction ID')).toHaveText(fixture.auctionId);
-  await expectPage(fact(details, 'Item ID')).toHaveText(fixture.itemId);
-  await expectPage(fact(details, 'Item generation')).toHaveText(fixture.offeredGeneration);
+  await expectPage(details.getByRole('heading', { name: fixture.itemId, exact: true })).toBeVisible();
+  await expectPage(details.getByText('Item generation ' + fixture.offeredGeneration, { exact: false })).toBeVisible();
+  await details.getByText('References and fees', { exact: true }).click();
+  await inspectReference(details, 'Auction ID', fixture.auctionId);
+  await expectPage(fact(details, 'Item ID').locator('code')).toHaveText(fixture.itemId);
   await expectPage(details.getByText('Sold', { exact: true })).toBeVisible();
   return details;
 }
 
+async function inspectReference(region: Locator, label: string, value: string) {
+  const reference = fact(region.locator('details'), label);
+  await reference.getByRole('button', { name: /^Show full ID/ }).click();
+  await expectPage(reference.getByText(value, { exact: true })).toBeVisible();
+}
+
 async function expectDelivery(details: Locator, fixture: Readback) {
-  const trade = receipt(details, 'Trade receipt');
-  await expectPage(trade).toHaveCount(1);
-  await expectPage(fact(trade, 'Trade receipt')).toHaveText(fixture.settlement.tradeId);
-  await expectPage(fact(trade, 'Status')).toHaveText('Completed');
+  await inspectReference(details, 'Trade receipt', fixture.settlement.tradeId);
+  const trade = details.getByRole('heading', { name: 'Trade receipt · Completed' }).locator('..');
+  await expectPage(trade).toBeVisible();
   await expectPage(fact(trade, 'Bid amount')).toHaveText(`${fixture.settlement.amount} ${fixture.assetId}`);
   await expectPage(fact(trade, 'Auction fee')).toHaveText(`${fixture.settlement.feeAmount} ${fixture.assetId}`);
   await expectPage(fact(trade, 'Seller proceeds')).toHaveText(`${fixture.settlement.sellerAmount} ${fixture.assetId}`);
@@ -140,7 +147,7 @@ nativeTest('CI-ECON-05 settled timed auction keeps item delivery and participant
     await inspect(actors.winner, marketPath, async (page) => {
       const details = await reopenAuction(page, stack.web, fixture);
       const bid = receipt(details, 'Your bid receipt');
-      await expectPage(fact(bid, 'Your bid receipt')).toHaveText(winnerBid.bidId);
+      await inspectReference(details, 'Your bid receipt', winnerBid.bidId);
       await expectPage(fact(bid, 'Status')).toHaveText('Winning bid');
       await expectDelivery(details, fixture);
       await expectPage(details.getByText(loserBid.bidId, { exact: true })).toHaveCount(0);
@@ -151,7 +158,7 @@ nativeTest('CI-ECON-05 settled timed auction keeps item delivery and participant
     await inspect(actors.loser, marketPath, async (page) => {
       const details = await reopenAuction(page, stack.web, fixture);
       const bid = receipt(details, 'Your bid receipt');
-      await expectPage(fact(bid, 'Your bid receipt')).toHaveText(loserBid.bidId);
+      await inspectReference(details, 'Your bid receipt', loserBid.bidId);
       await expectPage(fact(bid, 'Bid amount')).toHaveText(`${loserBid.amount} ${fixture.assetId}`);
       await expectPage(fact(bid, 'Status')).toHaveText('Bid refunded');
       await expectPage(details.getByText('Trade receipt', { exact: true })).toHaveCount(0);

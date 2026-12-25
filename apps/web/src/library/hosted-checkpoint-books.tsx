@@ -88,12 +88,21 @@ function CurrentHostedCheckpointBooks(props: Props) {
     if (snapshot.busy) return;
     const previous = returns.get(router);
     if (!previous || previous.key !== router.history.location.state.__TSR_key) return;
-    returns.delete(router);
+    if (snapshot !== controller.getSnapshot()) return;
     const rows = list.current;
     const owner = observer.read().subject;
-    if (!rows || !owner || !previous.current(client, locale, owner) || snapshot !== controller.getSnapshot()) return;
-    restoreHistoryReturnFocus(router, 'saved-chapters', rows, owner, (key) =>
-      Array.from(rows.querySelectorAll<HTMLAnchorElement>('a[href]')).find((link) => link.getAttribute('href') === key),
+    const page = controller.returnPage(snapshot);
+    if (!rows || !owner || !previous.current(client, locale, owner) || !page) {
+      returns.delete(router);
+      return;
+    }
+    // Forward and Back can revisit the same entry. Keep its latest cursor, never a chapter address.
+    previous.page = page;
+    // One checkpoint belongs to each work. A deliberate replacement changes its address and order.
+    restoreHistoryReturnFocus(router, 'saved-chapters', rows, owner, (subject) =>
+      Array.from(rows.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
+        (link) => link.dataset.historyReturnKey === subject,
+      ),
     );
   }, [router, snapshot, observer, controller, client, locale]);
   const captureFocusScope = useCallback(() => {
@@ -133,7 +142,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
           key &&
           page &&
           owner.subject &&
-          rememberHistoryReturnFocus(router, 'saved-chapters', event, owner.subject, { link, key: href })
+          rememberHistoryReturnFocus(router, 'saved-chapters', event, owner.subject)
         ) {
           const { identity, subject } = owner;
           const origin = router.history.location.href;
@@ -312,6 +321,7 @@ export function HostedCheckpointBooksView({
             >
               {item.availability === 'available' ? (
                 <a
+                  data-history-return-key={item.subjectId}
                   href={hostedCheckpointHref(item, locale, bookHref)}
                   hrefLang={item.bodyLanguage}
                   onClick={openChapter}
@@ -325,23 +335,23 @@ export function HostedCheckpointBooksView({
                       {item.work?.value ?? item.title}
                     </bdi>
                     <span className="block text-sm text-muted-foreground">
-                      {item.work ? (
-                        <bdi lang={item.bodyLanguage}>{item.title}</bdi>
-                      ) : Number.isFinite(Date.parse(item.activityAt)) ? (
-                        <time dateTime={item.activityAt}>
-                          {m.settings_saved({}, options)} ·{' '}
-                          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                            Date.parse(item.activityAt),
-                          )}
-                        </time>
-                      ) : null}
+                      {item.work ? <bdi lang={item.bodyLanguage}>{item.title}</bdi> : null}
                       {item.bodyLanguage ? (
                         <>
-                          {' '}
-                          · <bdi>{languageName(item.bodyLanguage, locale) ?? item.bodyLanguage}</bdi>
+                          {item.work ? ' · ' : null}
+                          <bdi>{languageName(item.bodyLanguage, locale) ?? item.bodyLanguage}</bdi>
                         </>
                       ) : null}
                     </span>
+                    {(!item.work || !preview) && Number.isFinite(Date.parse(item.activityAt)) ? (
+                      <time className="block text-xs text-muted-foreground mt-1" dateTime={item.activityAt}>
+                        {m.settings_saved({}, options)} ·{' '}
+                        {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+                          Date.parse(item.activityAt),
+                        )}
+                      </time>
+                    ) : null}
+
                     <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
                   </span>
                   <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-destination rtl:rotate-180" />

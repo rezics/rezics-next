@@ -1,3 +1,4 @@
+import { languageName } from '../../subject/language';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -24,14 +25,12 @@ export function CurrentChapterComparison({
   const before = page.address.selection;
   const after = current.selection;
   const unknown = m.book_reader_language_unknown({}, options);
+  const name = (code?: string) => (code ? (languageName(code, locale) ?? code) : unknown);
   const language =
     before.bodyLanguage !== after.bodyLanguage
-      ? m.gaprelease_other_language(
-          { before: before.bodyLanguage ?? unknown, after: after.bodyLanguage ?? unknown },
-          options,
-        )
+      ? m.gaprelease_other_language({ before: name(before.bodyLanguage), after: name(after.bodyLanguage) }, options)
       : after.bodyLanguage
-        ? m.gaprelease_same_language({ language: after.bodyLanguage }, options)
+        ? m.gaprelease_same_language({ language: name(after.bodyLanguage) }, options)
         : unknown;
   return (
     <div className="grid min-w-0 gap-2 border-s-2 ps-3 wrap-anywhere">

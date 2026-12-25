@@ -36,8 +36,8 @@ async function populatedReading({ canvasElement }: { canvasElement: HTMLElement 
   const postsHeading = await canvas.findByRole('heading', { level: 2, name: m.thread_posts_heading() });
   await expect(postsHeading).toHaveAttribute('data-content-item-slot', 'title');
   await expect(canvasElement.querySelectorAll('[data-slot="content-item-frame"]').length).toBeGreaterThan(0);
-  await canvas.findAllByText(m.thread_post_edited());
-  await expect(canvas.getAllByText(m.thread_post_edited())).toHaveLength(1);
+  const opening = canvasElement.querySelector<HTMLElement>(`#post-${thread.thread.firstPost.id}`)!;
+  await expect(await within(opening).findByText(m.thread_post_edited())).toBeVisible();
   const labels = subject.subject.labels as Record<string, string>;
   await canvas.findByRole('link', { name: labels[getLocale()] ?? labels.en! });
   await canvas.findByRole('heading', { level: 2, name: 'Flight notes' });

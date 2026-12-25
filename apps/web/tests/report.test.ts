@@ -400,12 +400,11 @@ test(
         await details(page).fill('Keep my report');
         await verify(page);
         await submit(page).click();
-        const feedback = page.getByRole('alert').filter({ hasText: message });
+        const feedback = page.getByRole(status === 503 ? 'dialog' : 'alert').filter({ hasText: message });
         await feedback.waitFor();
         expect(await feedback.innerText()).not.toContain('UNTRUSTED KERNEL TEXT');
         refusal = undefined;
         if (status === 503) {
-          await page.getByRole('dialog').waitFor({ state: 'hidden' });
           const retry = feedback.getByRole('button', { name: 'Retry same request', exact: true });
           expect(await retry.isDisabled()).toBe(true);
           await verify(page);

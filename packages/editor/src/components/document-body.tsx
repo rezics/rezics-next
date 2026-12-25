@@ -320,6 +320,8 @@ export type DocumentBodyProps = {
   renderImage?: DocumentImageRenderer;
   renderMedia?: DocumentMediaRenderer;
   renderExtension?: DocumentExtensionRenderer;
+  /** Inline reader controls after the text of an identified paragraph or heading. */
+  renderTextBlockEnd?: (blockId: string) => ReactNode;
   /** Optional published-reader ports. Occurrence is zero-based among authored nodes of the same type. */
   renderCodeBlock?: (
     node: DocumentNode,
@@ -343,6 +345,7 @@ export function DocumentBody({
   renderImage,
   renderMedia,
   renderExtension,
+  renderTextBlockEnd,
   renderCodeBlock,
   renderTable,
   headingAttributes,
@@ -466,7 +469,10 @@ export function DocumentBody({
     options: {
       nodeMapping: {
         paragraph: ({ node, children }: any) => (
-          <p {...authoredBlockAttributes(node)}>{joinSpoilerText(node, children, spoilerPositions)}</p>
+          <p {...authoredBlockAttributes(node)}>
+            {joinSpoilerText(node, children, spoilerPositions)}
+            {node.attrs.id && renderTextBlockEnd?.(node.attrs.id)}
+          </p>
         ),
         heading: ({ node, children }: any) =>
           createElement(
@@ -476,6 +482,7 @@ export function DocumentBody({
               ...headingAttributes?.(node.attrs.id ?? ''),
             },
             joinSpoilerText(node, children, spoilerPositions),
+            node.attrs.id && renderTextBlockEnd?.(node.attrs.id),
           ),
         mention: ({ node }: any) => {
           const occurrence = mentionPositions.get(node)!;
