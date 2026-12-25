@@ -9345,6 +9345,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 viewer: Readonly<{
                                     canDismiss: boolean;
                                     canTakeDown: boolean;
+                                    canRestrictRevision?: true;
                                 }>;
                                 notes?: import("./report-triage-schemas.ts").TriageNotes;
                                 relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
@@ -10200,6 +10201,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             id: string;
                             targetKind: "board" | "manuscript" | "post" | "thread";
                             revisionId?: string;
+                            postRestriction?: "hard" | "public";
                             targetId: string;
                             action: "takedown";
                             statement: string;
@@ -10342,6 +10344,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     id: string;
                                     targetKind: "board" | "manuscript" | "post" | "thread";
                                     revisionId?: string;
+                                    postRestriction?: "hard" | "public";
                                     targetId: string;
                                     action: "takedown";
                                     statement: string;
@@ -12295,6 +12298,8 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12349,6 +12354,8 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12534,6 +12541,8 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12588,6 +12597,8 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12773,6 +12784,8 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12827,6 +12840,8 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -17557,6 +17572,8 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
+                            reviewSubjectId?: string;
+                            reviewPlaceId?: string;
                             kind?: "discussion" | "review";
                             limit?: string;
                         };

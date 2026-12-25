@@ -7990,7 +7990,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                             limit?: string | number;
                             cursor?: string;
                             selection?: "all" | "unread";
-                            kind?: "mention";
+                            kind?: "mention" | "moderation_decision";
                         };
                         headers: unknown;
                         response: {
@@ -8082,7 +8082,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     accountId: string;
                                 };
                                 selection: "all" | "unread";
-                                kind?: "mention";
+                                kind?: "mention" | "moderation_decision";
                                 actions: {
                                     markSeen: {
                                         method: "POST";

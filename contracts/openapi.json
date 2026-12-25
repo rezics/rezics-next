@@ -64651,7 +64651,10 @@
             "name": "kind",
             "required": false,
             "schema": {
-              "const": "mention",
+              "enum": [
+                "mention",
+                "moderation_decision"
+              ],
               "type": "string"
             }
           }
@@ -65153,7 +65156,10 @@
                       "type": "array"
                     },
                     "kind": {
-                      "const": "mention",
+                      "enum": [
+                        "mention",
+                        "moderation_decision"
+                      ],
                       "type": "string"
                     },
                     "next": {
@@ -85603,6 +85609,24 @@
             "required": false,
             "schema": {
               "pattern": "^(?:[1-9]|1[0-9]|20)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reviewSubjectId",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reviewPlaceId",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
               "type": "string"
             }
           },
@@ -525521,6 +525545,16 @@
                           "decision": {
                             "additionalProperties": false,
                             "properties": {
+                              "postRestriction": {
+                                "enum": [
+                                  "public",
+                                  "hard"
+                                ],
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "type": "string"
+                              },
                               "statement": {
                                 "type": "string"
                               },
@@ -525904,6 +525938,16 @@
                         "decision": {
                           "additionalProperties": false,
                           "properties": {
+                            "postRestriction": {
+                              "enum": [
+                                "public",
+                                "hard"
+                              ],
+                              "type": "string"
+                            },
+                            "revisionId": {
+                              "type": "string"
+                            },
                             "statement": {
                               "type": "string"
                             },
@@ -573368,6 +573412,13 @@
                       "type": "string"
                     },
                     "id": {
+                      "type": "string"
+                    },
+                    "postRestriction": {
+                      "enum": [
+                        "public",
+                        "hard"
+                      ],
                       "type": "string"
                     },
                     "revisionId": {
@@ -646446,6 +646497,16 @@
                           "decision": {
                             "additionalProperties": false,
                             "properties": {
+                              "postRestriction": {
+                                "enum": [
+                                  "public",
+                                  "hard"
+                                ],
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "type": "string"
+                              },
                               "statement": {
                                 "type": "string"
                               },
@@ -646829,6 +646890,16 @@
                         "decision": {
                           "additionalProperties": false,
                           "properties": {
+                            "postRestriction": {
+                              "enum": [
+                                "public",
+                                "hard"
+                              ],
+                              "type": "string"
+                            },
+                            "revisionId": {
+                              "type": "string"
+                            },
                             "statement": {
                               "type": "string"
                             },
@@ -647816,6 +647887,13 @@
                             "type": "object"
                           },
                           "id": {
+                            "type": "string"
+                          },
+                          "postRestriction": {
+                            "enum": [
+                              "public",
+                              "hard"
+                            ],
                             "type": "string"
                           },
                           "revisionId": {
@@ -726523,6 +726601,10 @@
                           "additionalProperties": false,
                           "properties": {
                             "canDismiss": {
+                              "type": "boolean"
+                            },
+                            "canRestrictRevision": {
+                              "const": true,
                               "type": "boolean"
                             },
                             "canTakeDown": {
@@ -836968,6 +837050,16 @@
                           "decision": {
                             "additionalProperties": false,
                             "properties": {
+                              "postRestriction": {
+                                "enum": [
+                                  "public",
+                                  "hard"
+                                ],
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "type": "string"
+                              },
                               "statement": {
                                 "type": "string"
                               },
@@ -837351,6 +837443,16 @@
                         "decision": {
                           "additionalProperties": false,
                           "properties": {
+                            "postRestriction": {
+                              "enum": [
+                                "public",
+                                "hard"
+                              ],
+                              "type": "string"
+                            },
+                            "revisionId": {
+                              "type": "string"
+                            },
                             "statement": {
                               "type": "string"
                             },

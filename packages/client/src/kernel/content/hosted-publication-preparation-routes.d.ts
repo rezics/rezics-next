@@ -9346,6 +9346,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                 viewer: Readonly<{
                                     canDismiss: boolean;
                                     canTakeDown: boolean;
+                                    canRestrictRevision?: true;
                                 }>;
                                 notes?: import("./report-triage-schemas.ts").TriageNotes;
                                 relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
@@ -10201,6 +10202,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             id: string;
                             targetKind: "board" | "manuscript" | "post" | "thread";
                             revisionId?: string;
+                            postRestriction?: "hard" | "public";
                             targetId: string;
                             action: "takedown";
                             statement: string;
@@ -10343,6 +10345,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     id: string;
                                     targetKind: "board" | "manuscript" | "post" | "thread";
                                     revisionId?: string;
+                                    postRestriction?: "hard" | "public";
                                     targetId: string;
                                     action: "takedown";
                                     statement: string;
@@ -12296,6 +12299,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12350,6 +12355,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12535,6 +12542,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12589,6 +12598,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12774,6 +12785,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -12828,6 +12841,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -17558,6 +17573,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
+                            reviewSubjectId?: string;
+                            reviewPlaceId?: string;
                             kind?: "discussion" | "review";
                             limit?: string;
                         };
@@ -33293,6 +33310,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                 viewer: Readonly<{
                                     canDismiss: boolean;
                                     canTakeDown: boolean;
+                                    canRestrictRevision?: true;
                                 }>;
                                 notes?: import("./report-triage-schemas.ts").TriageNotes;
                                 relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
@@ -34148,6 +34166,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             id: string;
                             targetKind: "board" | "manuscript" | "post" | "thread";
                             revisionId?: string;
+                            postRestriction?: "hard" | "public";
                             targetId: string;
                             action: "takedown";
                             statement: string;
@@ -34290,6 +34309,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     id: string;
                                     targetKind: "board" | "manuscript" | "post" | "thread";
                                     revisionId?: string;
+                                    postRestriction?: "hard" | "public";
                                     targetId: string;
                                     action: "takedown";
                                     statement: string;
@@ -36243,6 +36263,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -36297,6 +36319,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -36482,6 +36506,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -36536,6 +36562,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -36721,6 +36749,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -36775,6 +36805,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     createdAt: string;
                                     decision: {
                                         statement: string;
+                                        revisionId?: string;
+                                        postRestriction?: "hard" | "public";
                                         target: {
                                             kind: "board" | "manuscript" | "post" | "thread";
                                             id: string;
@@ -41505,6 +41537,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
+                            reviewSubjectId?: string;
+                            reviewPlaceId?: string;
                             kind?: "discussion" | "review";
                             limit?: string;
                         };

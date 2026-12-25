@@ -8,6 +8,10 @@ export type KnowledgeDiscoveryCandidate = Readonly<{
     revisionId: string;
     publishedAt: string;
 }>;
+/** Receiving only. Each Subject gets its own nomination, never the other Subject IDs. */
+export type KnowledgeDiscoverySelection = Omit<KnowledgeDiscoveryCandidate, 'subjectId'> & Readonly<{
+    subjectIds: readonly string[];
+}>;
 /** Navigation for the exact admitted selection; no private container, author, body or reference list. */
 export type KnowledgeDiscoverySummary = KnowledgeDiscoveryCandidate & Readonly<{
     title: string;
@@ -28,7 +32,7 @@ export type KnowledgeDiscoverySource = Readonly<{
     /** The requested original Subject is checked as anonymous, even for a signed-in owner. */
     subject(subjectId: string, context: KnowledgeDiscoveryContext): Promise<'available' | 'withheld' | 'unavailable'>;
     /** Event receiving reads only the exact current selection's index keys. */
-    selected(documentId: string, publicationId: string, context: KnowledgeDiscoveryContext): Promise<KnowledgeDiscoveryCandidate | null>;
+    selected(documentId: string, publicationId: string, context: KnowledgeDiscoveryContext): Promise<KnowledgeDiscoverySelection | null>;
     current(candidate: KnowledgeDiscoveryCandidate, context: KnowledgeDiscoveryContext): Promise<KnowledgeDiscoveryCurrent>;
 }>;
 /** The direct public reader and this seam use the same native current pointer and anonymous Subject checks.

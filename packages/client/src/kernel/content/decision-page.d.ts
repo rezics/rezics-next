@@ -4,6 +4,7 @@ export declare function DecisionPageSchema(): import("typebox").TObject<{
     id: import("typebox").TString;
     targetKind: import("typebox").TUnion<[import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"manuscript">]>;
     revisionId: import("typebox").TOptional<import("typebox").TString>;
+    postRestriction: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"public">, import("typebox").TLiteral<"hard">]>>;
     targetId: import("typebox").TString;
     action: import("typebox").TLiteral<"takedown">;
     statement: import("typebox").TString;
@@ -79,6 +80,7 @@ export declare function readDecisionPage(deps: ContentReadDependencies, id: stri
         targetKind: 'board' | 'thread' | 'post' | 'manuscript';
         targetId: string;
         revisionId?: string;
+        postRestriction?: 'public' | 'hard';
         action: 'takedown';
         statement: string;
         decidedAt: string;

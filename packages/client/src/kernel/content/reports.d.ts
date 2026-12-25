@@ -139,6 +139,7 @@ export type ReportTargetInspection = Readonly<{
 export declare function readReportTargetInspection(dependencies: ReportDependencies, report: ReportView, context: ReadContext): Promise<Readonly<{
     current: ReportTargetInspection;
     reportedRevision: ReportTargetInspection;
+    unrestrictedPostRevision?: boolean;
 }>>;
 /** Dismissal can settle an independently readable report after its target is
  * concealed. Both commands still authorize their own writes. */

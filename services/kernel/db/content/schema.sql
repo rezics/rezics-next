@@ -9588,6 +9588,13 @@ CREATE INDEX notice_recipient_mention_idx ON content.notice USING btree (route, 
 
 
 --
+-- Name: notice_recipient_moderation_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_moderation_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'moderation_decision'::text);
+
+
+--
 -- Name: notice_retention_due; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -9648,6 +9655,13 @@ CREATE INDEX post_pending_draft_locator_idx ON content.post USING btree (author_
 --
 
 CREATE INDEX post_purge_due ON content.post USING btree (deleted_at, route) WHERE ((deleted_at IS NOT NULL) AND (NOT purge_completed));
+
+
+--
+-- Name: post_report_decisions; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX post_report_decisions ON content.moderation_decision USING btree (route, target_id, revision_id, security_revision DESC) WHERE (target_kind = 'post'::text);
 
 
 --
@@ -9956,6 +9970,13 @@ CREATE INDEX subject_thread_page_idx ON content.subject_thread USING btree (rout
 --
 
 CREATE INDEX subject_thread_publication_idx ON content.subject_thread USING btree (route, subject_id, place_id, kind, published_at DESC, thread_id DESC) WHERE (published_at IS NOT NULL);
+
+
+--
+-- Name: thread_author_work_reviews_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX thread_author_work_reviews_idx ON content.thread USING btree (route, author_account_id, review_subject_id, created_at DESC, thread_id DESC) WHERE ((kind = 'review'::text) AND review_live AND (availability = 'available'::text) AND (visibility <> 'taken_down'::text));
 
 
 --
