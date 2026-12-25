@@ -1,4 +1,9 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { websiteSignInHref } from '../../session/return-target';
+import { correctionTaskId, correctionTaskTarget, type CorrectionTask } from './correction-field-address';
+import { CorrectionFieldVisit, useCorrectionReturn } from './correction-field-return';
+import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
@@ -9,7 +14,11 @@ const VisitAddress = createContext<string | undefined>(undefined);
 /** Only the route knows the canonical public address, including its validated return intent. */
 export function SpecialistVisit({ children }: { children: ReactNode }) {
   const address = useLocation({ select: (location) => location.publicHref });
-  return <VisitAddress.Provider value={address}>{children}</VisitAddress.Provider>;
+  return (
+    <VisitAddress.Provider value={address}>
+      <CorrectionFieldVisit>{children}</CorrectionFieldVisit>
+    </VisitAddress.Provider>
+  );
 }
 
 export function SpecialistSignIn({
@@ -39,20 +48,57 @@ export const specialistRow =
 
 /** Closing a task must never dispose of its private draft, sealed command or review. */
 export function ProfileTask({
+  task,
+  guestReturnTo,
   label,
   children,
   visible = true,
   expanded,
 }: {
+  task?: CorrectionTask;
+  guestReturnTo?: string | undefined;
   label: string;
   children: ReactNode;
   visible?: boolean;
   expanded?: boolean | undefined;
 }) {
+  const address = useContext(VisitAddress);
+  const trigger = useRef<HTMLElement>(null);
+  const id = task && correctionTaskId(task);
+  const returned = useCorrectionReturn(trigger, id, visible && !guestReturnTo);
+  const labelClass =
+    'ui-touch-target min-h-10 scroll-mt-24 cursor-pointer content-center py-2 font-sans text-base font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:min-h-11';
+  if (guestReturnTo !== undefined) {
+    if (!visible || !guestReturnTo || !task) return null;
+    return (
+      <div className="min-w-0 border-t border-border">
+        <Button
+          nativeButton={false}
+          variant="link"
+          className={
+            labelClass +
+            ' h-auto w-full justify-start gap-1.5 whitespace-normal wrap-anywhere px-0 text-start text-foreground'
+          }
+          render={<a role="link" href={websiteSignInHref(correctionTaskTarget(address ?? guestReturnTo, task))} />}
+        >
+          {label}
+          <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+        </Button>
+      </div>
+    );
+  }
   return (
     <details data-slot="specialist-task" hidden={!visible} open={expanded} className="min-w-0 border-t border-border">
       {visible && (
-        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center py-2 font-sans font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:min-h-11">
+        <NativeDisclosureSummary
+          ref={trigger}
+          id={id}
+          className={
+            returned
+              ? labelClass + ' focus:bg-muted focus:outline-2 focus:outline-offset-2 focus:outline-ring'
+              : labelClass
+          }
+        >
           {label}
         </NativeDisclosureSummary>
       )}

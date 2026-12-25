@@ -1,7 +1,8 @@
+import { CorrectionIdentityDetails } from './correction-identity-details';
 import { WorkIdentity, workLink } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ProfileTask, SpecialistSignIn, UnfilledFields, specialistPage, specialistRow } from './specialist-profile';
+import { ProfileTask, UnfilledFields, specialistPage, specialistRow } from './specialist-profile';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { candidateContext } from '../pages/visit-host-port';
 import { gameClassificationReturnHref, gameVisitSearch, type GameCurrentVisit } from './game-current-visit';
@@ -588,6 +589,7 @@ function GameCorrection({
     () => relationFields(read.release, subject.type, locale),
     [read.release, subject.type, locale],
   );
+  const guestReturnTo = session === 'signed-out' ? canonical + '/game' : undefined;
   const reloadFields = (
     <Button
       className={workLink}
@@ -635,7 +637,7 @@ function GameCorrection({
               </>
             }
           >
-            {session === 'signed-in' && (
+            {(session === 'signed-in' || guestReturnTo) && (
               <WorkSections
                 compact
                 locale={locale}
@@ -738,7 +740,7 @@ function GameCorrection({
                   : m.game_visit_selection_changed({}, o)}
         </p>
       ) : null}
-      {session !== 'signed-in' ? (
+      {session !== 'signed-in' && !guestReturnTo ? (
         visible &&
         (session === 'unavailable' ? (
           <div role="alert" className="space-y-3">
@@ -752,16 +754,12 @@ function GameCorrection({
           </div>
         ) : (
           <div role="status" className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
-            {session === 'signed-out' ? (
-              <SpecialistSignIn locale={locale} fallback={`${canonical}/game`} label={m.game_profile_facts({}, o)} />
-            ) : (
-              m.catalogue_create_loading({}, o)
-            )}
+            {m.catalogue_create_loading({}, o)}
           </div>
         ))
       ) : (
         <div id="game-edit" tabIndex={-1} className={workSectionTarget + ' border-b border-border'} hidden={!visible}>
-          <ProfileTask visible={visible} label={m.game_profile_facts({}, o)}>
+          <ProfileTask task="facts" guestReturnTo={guestReturnTo} visible={visible} label={m.game_profile_facts({}, o)}>
             <SubjectFacts
               embedded
               initial={{ ...read, source: null }}
@@ -771,7 +769,12 @@ function GameCorrection({
             />
           </ProfileTask>
           {!!groups.classification.length && (
-            <ProfileTask visible={visible} label={m.game_profile_classification({}, o)}>
+            <ProfileTask
+              task="classification"
+              guestReturnTo={guestReturnTo}
+              visible={visible}
+              label={m.game_profile_classification({}, o)}
+            >
               <GameClassifications
                 read={read}
                 locale={locale}
@@ -783,7 +786,12 @@ function GameCorrection({
             </ProfileTask>
           )}
           {!!fields.length && (
-            <ProfileTask visible={visible} label={m.game_profile_relations({}, o)}>
+            <ProfileTask
+              task="relations"
+              guestReturnTo={guestReturnTo}
+              visible={visible}
+              label={m.game_profile_relations({}, o)}
+            >
               <RelationEditor
                 embedded
                 id={subject.id}
@@ -920,6 +928,7 @@ function GameStatement({
     gameUuid.test(statement.value.content)
       ? statement.value.content
       : undefined;
+  const related = target ? read.public.related[target] : undefined;
   const rank =
     statement.rank === 'preferred'
       ? m.candidate_rank_preferred({}, o)
@@ -928,10 +937,17 @@ function GameStatement({
         : m.candidate_rank_normal({}, o);
   const content = (
     <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-      <CandidateValue snak={statement} related={read.public.related} locale={locale} />
-      {target && pickText(read.public.related[target]?.labels ?? {}, locale).text && (
-        <p className="text-sm text-muted-foreground">{m.game_classification_target({ id: target }, o)}</p>
-      )}
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <div className="min-w-0">
+          <CandidateValue snak={statement} related={read.public.related} locale={locale} />
+        </div>
+        {target && related?.type && related.labels && pickText(related.labels, locale).text && (
+          <CorrectionIdentityDetails
+            subject={{ id: target, type: related.type, labels: related.labels, aliases: {}, descriptions: {} }}
+            locale={locale}
+          />
+        )}
+      </div>
       <p className="text-sm">
         {m.candidate_rank({}, o)}: {rank}
       </p>
