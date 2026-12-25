@@ -1,7 +1,12 @@
-import { Publish, publicEntries } from './app-catalogue';
-import { useMemo, useContext } from 'react';
+import type { GrantedConsent } from '../../../security-inventory';
+import { DeveloperSource, publicEntries } from './app-catalogue';
+import { useContext } from 'react';
 import { type Client, type developerRequest } from '../../../developer-apps';
 import { DeveloperConsole } from '../../../developer-console';
+import { developerOrganizationTarget } from '@rezics/auth-contract';
+import { storyAccount } from '../../support/auth-story';
+import { AccountData } from '../../../account-data-view';
+import { parseAccountData } from '../../../account-data';
 import { AuthShell } from '../../../frame';
 
 const publication = {
@@ -67,7 +72,12 @@ const reviewed: Client[] = [
 ];
 
 const organization = { organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab', handle: 'reader-studio' };
-type Scenario =
+export const organizationApp = '6450b173-12ac-4d52-bdc3-997a2c6548fe';
+export const teamPath = developerOrganizationTarget(organization.organization_id);
+export function teamScenario(scenario: unknown) {
+  return ['organization', 'verify', 'denied', 'conflict'].includes(String(scenario));
+}
+export type Scenario =
   | 'ready'
   | 'listedPair'
   | 'empty'
@@ -78,65 +88,124 @@ type Scenario =
   | 'verify'
   | 'denied'
   | 'conflict';
-export function DeveloperExample({ scenario }: { scenario: Scenario }) {
-  const publish = useContext(Publish);
-  const team = ['organization', 'verify', 'denied', 'conflict'].includes(scenario);
-  const request = useMemo<typeof developerRequest>(() => {
-    let version = 1;
-    let apps = scenario === 'empty' ? [] : scenario === 'feedback' ? reviewed : clients;
-    if (scenario === 'listedPair')
-      apps = clients.map((item): Client => (item.platform === 'mobile' ? { ...item, status: 'published' } : item));
-    return async (command) => {
-      if (scenario === 'signedOut' || scenario === 'verify') return { kind: 'signedOut' };
-      if (scenario === 'denied') return { kind: 'denied' };
-      if (team && command.action !== 'list') {
-        if (scenario === 'conflict' || command.revision !== String(version).padStart(43, '0'))
-          return { kind: 'conflict' };
-        version++;
-      }
-      if (command.action === 'create') {
-        apps = [
-          ...apps,
-          {
-            app_id: command.app_id ?? crypto.randomUUID(),
-            client_id: 'app-' + crypto.randomUUID(),
-            name: command.name,
-            claims: command.claims,
-            redirect_uri: command.redirect_uri,
-            platform: command.platform,
-            status: 'testing',
-            publication: null,
-            feedback: null,
-          },
-        ];
-      } else if (command.action !== 'list') {
-        apps = apps.map((row) =>
-          row.client_id !== command.client_id
-            ? row
-            : {
-                ...row,
-                status:
-                  command.action === 'retire' ? 'retired' : command.action === 'unlist' ? 'published' : 'submitted',
-                publication:
-                  command.action === 'submit'
-                    ? command.publication
-                    : row.publication && { ...row.publication, listed: false },
-                feedback: null,
-              },
-        );
-      }
-      publish(publicEntries(apps, team ? organization : null));
-      if (scenario === 'lost' && command.action !== 'list') return { kind: 'unavailable' };
-      const inventory = { account_id: 'story-account', apps };
-      return {
-        kind: 'ready',
-        inventory: team ? { ...inventory, organization, revision: String(version).padStart(43, '0') } : inventory,
-      };
+export function createCatalogue(scenario: Scenario, refresh: () => void) {
+  let version = 1;
+  let personal = scenario === 'empty' ? [] : scenario === 'feedback' ? reviewed : clients;
+  if (scenario === 'listedPair')
+    personal = clients.map((item): Client => (item.platform === 'mobile' ? { ...item, status: 'published' } : item));
+  let studio: Client[] = [
+    {
+      ...first,
+      app_id: organizationApp,
+      client_id: 'app-5414ed99-bde7-4647-a489-39f5dc588bc0',
+      redirect_uri: 'https://reader.example.com/studio/sign-in',
+    },
+  ];
+  const request: typeof developerRequest = async (command) => {
+    const team = command.organization_id !== undefined;
+    if (command.action !== 'list' && command.account_id !== storyAccount) return { kind: 'denied' };
+    if (team && command.organization_id !== organization.organization_id) return { kind: 'denied' };
+    if (scenario === 'signedOut' || (team && scenario === 'verify')) return { kind: 'signedOut' };
+    if (team && scenario === 'denied') return { kind: 'denied' };
+    let apps = team ? studio : personal;
+    if (team && command.action !== 'list') {
+      if (scenario === 'conflict' || command.revision !== String(version).padStart(43, '0'))
+        return { kind: 'conflict' };
+      version++;
+    }
+    if (command.action === 'create') {
+      apps = [
+        ...apps,
+        {
+          app_id: command.app_id ?? crypto.randomUUID(),
+          client_id: 'app-' + crypto.randomUUID(),
+          name: command.name,
+          claims: command.claims,
+          redirect_uri: command.redirect_uri,
+          platform: command.platform,
+          status: 'testing',
+          publication: null,
+          feedback: null,
+        },
+      ];
+    } else if (command.action !== 'list') {
+      apps = apps.map((row) =>
+        row.client_id !== command.client_id
+          ? row
+          : {
+              ...row,
+              status: command.action === 'retire' ? 'retired' : command.action === 'unlist' ? 'published' : 'submitted',
+              publication:
+                command.action === 'submit'
+                  ? command.publication
+                  : row.publication && { ...row.publication, listed: false },
+              feedback: null,
+            },
+      );
+    }
+    if (command.action !== 'list') {
+      if (team) studio = apps;
+      else personal = apps;
+      refresh();
+    }
+    if (scenario === 'lost' && command.action !== 'list') return { kind: 'unavailable' };
+    const inventory = { account_id: storyAccount, apps };
+    return {
+      kind: 'ready',
+      inventory: team ? { ...inventory, organization, revision: String(version).padStart(43, '0') } : inventory,
     };
-  }, [scenario, team, publish]);
+  };
+  return { request, listings: () => [...publicEntries(personal, null), ...publicEntries(studio, organization)] };
+}
+
+function useDeveloperSource() {
+  const request = useContext(DeveloperSource);
+  if (!request) throw new Error('The developer fixture requires a local catalogue');
+  return request;
+}
+export function DeveloperExample({
+  scenario,
+  organizationId,
+}: {
+  scenario: Scenario;
+  organizationId?: string | undefined;
+}) {
+  const request = useDeveloperSource();
   return (
     <AuthShell>
-      <DeveloperConsole request={request} organizationId={team ? organization.organization_id : undefined} />
+      <DeveloperConsole
+        request={request}
+        organizationId={organizationId ?? (teamScenario(scenario) ? organization.organization_id : undefined)}
+      />
+    </AuthShell>
+  );
+}
+
+export function PersonalData({ connections }: { connections: GrantedConsent[] }) {
+  const request = useDeveloperSource();
+  return (
+    <AuthShell>
+      <AccountData
+        identity={async () => ({ kind: 'ready', accountId: storyAccount, email: 'reader@example.test' })}
+        request={async (input, signal) => {
+          const result = await request({ action: 'list' }, signal);
+          if (result.kind !== 'ready' || result.inventory.organization) return { kind: 'failed' };
+          return parseAccountData(input, {
+            file: {
+              format: 'rezics-auth',
+              version: 1,
+              account_id: result.inventory.account_id,
+              exported_at: new Date().toISOString(),
+              category: input.category,
+              has_more: false,
+              items:
+                input.category === 'apps' ? result.inventory.apps : input.category === 'connections' ? connections : [],
+            },
+            next: null,
+          });
+        }}
+        download={() => true}
+      />
     </AuthShell>
   );
 }

@@ -28,6 +28,13 @@ test('the scan keeps identically named apps distinct and refuses duplicate produ
   const read = () => loadDirectory({ after: cursor }, new AbortController().signal);
   try {
     expect(await read()).toEqual(valid);
+    await render(<AppDirectory source={async () => valid} />);
+    const names = [...host.querySelectorAll('h3 a')].map((link) => link.textContent);
+    expect(names[0]).toContain(t.personal);
+    expect(names[0]).toContain(app.app_id);
+    expect(names[1]).toContain('@' + organization.handle);
+    expect(names[1]).toContain(other.app_id);
+    expect(host.innerHTML).not.toContain(organization.organization_id);
     for (const invalid of [
       undefined,
       { ...organization, handle: '../settings' },

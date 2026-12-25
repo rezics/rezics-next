@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { directorySelection, loadDirectory, type DirectorySource } from './app-directory';
 import { AppDetail, AppPlatform } from './app-directory-detail';
+import { developerMessages } from './developer-messages';
 import { appDirectoryMessages } from './app-directory-messages';
 import { useDirectory } from './app-directory-paging';
 import { AppPublisher } from './app-directory-publisher';
@@ -153,7 +154,17 @@ function DirectoryResults({
           {current.apps.length ? (
             <ItemGroup className="gap-0 border-t" aria-label={t.heading}>
               {current.apps.map((app) => (
-                <AppListing key={app.app_id} app={app} locale={locale} />
+                <AppListing
+                  key={app.app_id}
+                  app={app}
+                  locale={locale}
+                  ambiguous={current.apps.some(
+                    (other) =>
+                      other !== app &&
+                      other.name === app.name &&
+                      new URL(other.homepage).host === new URL(app.homepage).host,
+                  )}
+                />
               ))}
             </ItemGroup>
           ) : (
@@ -189,9 +200,20 @@ function DirectoryResults({
   );
 }
 
-function AppListing({ app, locale }: { app: DirectoryApp; locale: Locale }) {
+function AppListing({ app, locale, ambiguous }: { app: DirectoryApp; locale: Locale; ambiguous: boolean }) {
   const t = appDirectoryMessages(locale);
   const host = new URL(app.homepage).host;
+  const context = (
+    <>
+      <bdi dir="ltr">{host}</bdi> · {app.organization ? <bdi>@{app.organization.handle}</bdi> : t.personal}
+      {ambiguous ? (
+        <>
+          {' '}
+          · <bdi dir="ltr">{app.app_id}</bdi>
+        </>
+      ) : null}
+    </>
+  );
   return (
     <Item
       role="listitem"
@@ -210,7 +232,7 @@ function AppListing({ app, locale }: { app: DirectoryApp; locale: Locale }) {
               <bdi>{app.name}</bdi>
               <span className="sr-only">
                 {' '}
-                · {t.detail} (<bdi dir="ltr">{host}</bdi>)
+                · {t.detail} ({context})
               </span>
             </a>
           </h3>
@@ -220,6 +242,14 @@ function AppListing({ app, locale }: { app: DirectoryApp; locale: Locale }) {
           {host}
         </bdi>
         <AppPublisher organization={app.organization} locale={locale} />
+        {ambiguous ? (
+          <p className="text-xs text-muted-foreground">
+            {developerMessages(locale).appId}{' '}
+            <code dir="ltr" className="select-all">
+              {app.app_id}
+            </code>
+          </p>
+        ) : null}
       </ItemContent>
       <div className="flex flex-wrap gap-x-4 lg:justify-end">
         {(['homepage', 'privacy', 'support'] as const).map((key) => (
@@ -236,7 +266,7 @@ function AppListing({ app, locale }: { app: DirectoryApp; locale: Locale }) {
             {t[key]}
             <span className="sr-only">
               {' '}
-              <bdi>{app.name}</bdi> (<bdi dir="ltr">{host}</bdi>)
+              <bdi>{app.name}</bdi> ({context})
             </span>
             <ArrowUpRight className="shrink-0" size={14} aria-hidden="true" />
           </a>

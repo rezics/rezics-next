@@ -251,6 +251,7 @@ test('withdrawing a directory entry confirms only the original published client 
       }}
     />,
   );
+  expect(isDeveloperInventory({ account_id: 'owner', apps: [{ ...published, app_id: 'invalid' }] })).toBe(false);
   const detail = () => host.querySelector('a[href^="/apps?app_id="]');
   expect(detail()?.getAttribute('href')).toBe('/apps?app_id=' + client.app_id);
   await click(messages.unlist);

@@ -1,9 +1,9 @@
 import type { DirectoryApp } from '@rezics/auth-contract';
 import { createContext } from 'react';
-import type { Client } from '../../../developer-apps';
+import type { Client, developerRequest } from '../../../developer-apps';
 
 export const Listings = createContext<DirectoryApp[]>([]);
-export const Publish = createContext<(apps: DirectoryApp[]) => void>(() => {});
+export const DeveloperSource = createContext<typeof developerRequest | null>(null);
 
 // Match the service's one public entry per app, ordered by client ID.
 // Never pass the private registration through to directory consumers.

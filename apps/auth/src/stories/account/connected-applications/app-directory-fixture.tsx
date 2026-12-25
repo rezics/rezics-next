@@ -1,3 +1,4 @@
+import { organizationApp } from './developer-console-fixture';
 import { Listings } from './app-catalogue';
 import { useContext, useMemo } from 'react';
 import type { DirectoryApp } from '@rezics/auth-contract';
@@ -25,7 +26,7 @@ function listing(
 
 export const apps = [
   listing('322d80a7-e56a-4090-a028-f9376eb1983f', 'Night Train', 'mobile', 'night-train.example.com'),
-  listing('6450b173-12ac-4d52-bdc3-997a2c6548fe', 'Reading companion', 'web', 'reader.example.com', {
+  listing(organizationApp, 'Reading companion', 'web', 'reader.example.com', {
     organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab',
     handle: 'reader-studio',
   }),
@@ -57,7 +58,9 @@ export function DirectoryExample({ scenario, query = '' }: { scenario: Scenario;
   const published = useContext(Listings);
   const source = useMemo<DirectorySource>(() => {
     if (scenario !== 'listings') return scenarios[scenario] ?? scenarios.unavailable;
-    const directory = [...published, ...apps].sort((a, b) => a.app_id.localeCompare(b.app_id));
+    const directory = [...published, ...apps.filter((app) => app.app_id !== organizationApp)].sort((a, b) =>
+      a.app_id.localeCompare(b.app_id),
+    );
     return async (request) => ({
       apps: 'appId' in request ? directory.filter((app) => app.app_id === request.appId) : directory,
       next: null,

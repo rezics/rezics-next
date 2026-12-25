@@ -106,6 +106,7 @@ test('expired approvals and mismatched acknowledgements require a new read witho
     await click(m.auth_inventory_reload());
     expect(text()).toContain(grant.name);
     expect(text()).not.toContain(t.confirm);
+    expect(text()).toContain(t.earlier);
     expect(actions).toEqual(['list', 'revoke', 'list']);
   }
 });
@@ -163,4 +164,30 @@ test('an acknowledged change survives a failed refresh without showing the previ
   await click(m.auth_inventory_reload());
   expect(text()).toContain(t.empty);
   expect(actions).toEqual(['list', 'revoke', 'list', 'list']);
+});
+
+test('a persisted return during a stop shows only the new list and keeps the outcome uncertain', async () => {
+  const actions: string[] = [];
+  const pending = Promise.withResolvers<Awaited<ReturnType<SharingTransport>>>();
+  const transport: SharingTransport = async (request) => {
+    actions.push(request.action);
+    if (request.action === 'revoke') return pending.promise;
+    return { ok: true, body: actions.length === 1 ? page : { account_id: 'second-reader', grants: [], next: null } };
+  };
+  await render(<Sharing transport={transport} />);
+  await click(t.stopAll);
+  await click(t.confirm);
+  await tick(() => window.dispatchEvent(new Event('pagehide')));
+  const restore = new Event('pageshow');
+  Object.defineProperty(restore, 'persisted', { value: true });
+  await tick(() => window.dispatchEvent(restore));
+  await tick(() => pending.resolve({ ok: true, body: { account_id, client_id, revision, claims: [] } }));
+  expect(text()).toContain(t.earlier);
+  expect(text()).toContain(t.empty);
+  expect(text()).not.toContain(grant.name);
+  expect(text()).not.toContain(client_id);
+  expect(text()).not.toContain(t.updated);
+  await click(m.auth_security_target_return_dismiss());
+  expect(text()).not.toContain(t.earlier);
+  expect(actions).toEqual(['list', 'revoke', 'list']);
 });
