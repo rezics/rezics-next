@@ -4,6 +4,7 @@ import { createKernelClient, type KernelClient } from '../index.ts';
 
 export const closed = { additionalProperties: false };
 export const id = t.String({ pattern: '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
+export const language = t.String({ pattern: '^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$', maxLength: 35 });
 export const command = (key: string) => ({ headers: { 'idempotency-key': JSON.stringify(key) } });
 
 export class AgentError extends Error {}

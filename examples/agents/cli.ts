@@ -1,4 +1,4 @@
-import { AgentError, rezicsAgent, type Guide, type RezicsAgentOptions } from '@rezics/client/agent';
+import { AgentError, agentTopics, rezicsAgent, type Guide, type RezicsAgentOptions } from '@rezics/client/agent';
 import manifest from '../../apps/web/public/agents/index.json';
 import { errorText, run, session } from './stdio.ts';
 
@@ -32,17 +32,10 @@ function optionsFromEnvironment(): RezicsAgentOptions {
   } = process.env;
   if (access !== 'read' && access !== 'draft' && access !== 'publish')
     throw new AgentError('Choose read, draft or publish access.');
-  const topics = groups?.split(',').map((group): NonNullable<RezicsAgentOptions['topics']>[number] => {
-    const topic = group.trim();
-    if (
-      topic === 'subjects' ||
-      topic === 'benchmarks' ||
-      topic === 'conversations' ||
-      topic === 'knowledge' ||
-      topic === 'api'
-    )
-      return topic;
-    throw new AgentError('Unknown tool topic. Choose api, subjects, benchmarks, conversations or knowledge.');
+  const topics = groups?.split(',').map((group) => {
+    const topic = agentTopics.find((name) => name === group.trim());
+    if (!topic) throw new AgentError('Unknown tool topic. Choose from ' + agentTopics.join(', ') + '.');
+    return topic;
   });
   return {
     access,

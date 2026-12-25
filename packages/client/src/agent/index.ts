@@ -2,11 +2,14 @@ import { benchmarkTools } from './benchmarks.ts';
 import { Type as t } from 'typebox';
 import { conversationTools } from '../conversation-agent.ts';
 import { catalogueTools } from './catalogue.ts';
+import { feedTools } from './feeds.ts';
 import { subjectTools } from './subjects.ts';
 import { knowledgeTools } from './knowledge.ts';
 import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool } from './runtime.ts';
 
 export { AgentError, type AgentOptions };
+
+export const agentTopics = ['api', 'subjects', 'benchmarks', 'conversations', 'knowledge', 'feeds'] as const;
 
 export interface Guide {
   topic: string;
@@ -19,7 +22,7 @@ export interface RezicsAgentOptions extends AgentOptions {
   /** The host binds guide readers to trusted local files. */
   guides?: readonly Guide[];
   /** An optional host allowlist further restricts domain tools. Local guides remain available. */
-  topics?: readonly ('subjects' | 'benchmarks' | 'knowledge' | 'conversations' | 'api')[];
+  topics?: readonly (typeof agentTopics)[number][];
 }
 
 /** One per-host dispatcher feeds CLI and MCP. The tools listed here are the only callable names. */
@@ -66,6 +69,8 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
     if (enabled('benchmarks')) tools.push(...benchmarkTools(context));
     if (enabled('conversations')) tools.push(...conversationTools(context));
     if (enabled('knowledge')) tools.push(...knowledgeTools(context));
+    // A token alone would still personalize Home. Require the full private grant for any account configuration.
+    if (enabled('feeds')) tools.push(...feedTools(context, !!(options.accountId || options.token)));
     return tools;
   });
   permissions = agent.permissions;

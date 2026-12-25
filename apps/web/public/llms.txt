@@ -10,6 +10,7 @@
 ## Task guides
 
 - [Discover tools and inspect the current viewer's Kernel API operations](/agents/skills/rezics-api/SKILL.md)
+- [Curate a Home or Following digest with your own model](/agents/skills/rezics-feeds/SKILL.md)
 - [Find or create a Subject and propose a sourced Wiki statement](/agents/skills/rezics-subjects/SKILL.md)
 - [Compare releases and publish a benchmark or result](/agents/skills/rezics-benchmarks/SKILL.md)
 - [Select Conversation turns locally, link models to replies and review an excerpt](/agents/skills/rezics-conversations/SKILL.md)
