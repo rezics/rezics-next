@@ -45,7 +45,12 @@ test('The default provider queue identifies and compares an exact suggestion bef
     for (const suggestion of fixture.suggestions) expect(html).toContain(suggestion.id);
     expect(html.match(/role="checkbox"/g)).toHaveLength(2);
     expect(html).not.toContain('role="alertdialog"'); // No automatic decision or selection.
-    expect(fixture.calls.every((call) => call.method === 'GET' && call.key === null)).toBe(true);
+    const readsOnly = () =>
+      fixture.calls.every(
+        (call) =>
+          call.key === null && (call.method === 'GET' || (call.method === 'POST' && call.path === '/v1/viewerActions')),
+      );
+    expect(readsOnly()).toBe(true);
     const pageReads = fixture.calls.filter((call) => call.path.startsWith('/v1/review-candidates?'));
     expect(pageReads).toHaveLength(1);
     expect(new URL(pageReads[0]!.path, 'https://queue.test').searchParams.get('limit')).toBe('20');
@@ -57,7 +62,7 @@ test('The default provider queue identifies and compares an exact suggestion bef
     );
     expect(subjectReads[0]!.authorization).toBe('Bearer fixture');
     expect(subjectReads[0]!.session).toBe('queue-session');
-    expect(fixture.calls).toHaveLength(3); // Queue, Context definitions, subject; no field reads or scans.
+    expect(fixture.calls).toHaveLength(4); // Permission advice, queue, Context definitions and one subject.
 
     setLocale('fr', { reload: false });
     expect(render(read)).toContain('Le Petit Prince');
@@ -108,8 +113,8 @@ test('The default provider queue identifies and compares an exact suggestion bef
     expect(emptyHtml).not.toContain(m.provider_visible_only({ limit: 20 }));
     expect(emptyHtml).not.toContain(m.candidate_accept());
     expect(emptyHtml).not.toContain(m.candidate_reject());
-    expect(fixture.calls).toHaveLength(2);
-    expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
+    expect(fixture.calls).toHaveLength(3);
+    expect(readsOnly()).toBe(true);
   } finally {
     setLocale(previousLocale, { reload: false });
   }

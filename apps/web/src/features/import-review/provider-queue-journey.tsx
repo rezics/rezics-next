@@ -31,6 +31,8 @@ import {
   type ProviderAdmission,
   type ProviderEnvelope,
 } from './provider-visit';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { PageHeading } from '../../shell/page-heading';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 
@@ -178,40 +180,41 @@ export function ProviderQueueJourney({
       </p>
     );
   return (
-    <>
-      <div id="provider-review-queue" tabIndex={-1} className="min-w-0 scroll-mt-24">
-        <ProviderQueue
-          key={`${admission.id}:${visit.id}`}
-          personReviewHref="#provider-person-review"
-          transport={bound.transport}
-          contexts={bound.contexts}
-          current={visit.live}
-          canWrite={!!admission.csrfToken}
-          initialReturn={restored.visit}
-          onReviewCandidate={(state) => {
-            return visit.live() ? !!saveProviderQueueReturn(source, admission, state) : false;
-          }}
-        />
-      </div>
-      <div
-        id="provider-person-review"
-        tabIndex={-1}
-        className="mx-auto mt-10 w-full max-w-5xl min-w-0 scroll-mt-24 border-t pt-5"
-      >
-        <a
-          href="#provider-review-queue"
-          className="mb-2 inline-flex ui-touch-target min-h-9 items-center text-sm font-medium text-muted-foreground underline underline-offset-4"
-        >
-          {m.prq_return_to_queue()}
-        </a>
-        <ProviderPersonReview
-          key={`persons:${admission.id}:${visit.id}`}
-          transport={bound.persons}
-          current={visit.live}
-          canWrite={!!admission.csrfToken}
-          locale={getLocale()}
-        />
-      </div>
-    </>
+    <div className="mx-auto w-full max-w-5xl min-w-0 space-y-5">
+      <PageHeading>{m.prq_title()}</PageHeading>
+      <Tabs key={visit.id} defaultValue="queue" className="min-w-0 gap-5">
+        <TabsList aria-label={m.prq_title()} variant="line" className="group-data-horizontal/tabs:h-auto max-w-full">
+          <TabsTrigger value="queue" className="h-auto min-h-11 whitespace-normal wrap-anywhere sm:flex-auto">
+            {m.provider_title()}
+          </TabsTrigger>
+          <TabsTrigger value="people" className="h-auto min-h-11 whitespace-normal wrap-anywhere sm:flex-auto">
+            {m.person_review_title()}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent keepMounted value="queue" className="min-w-0">
+          <ProviderQueue
+            key={`${admission.id}:${visit.id}`}
+            hideHeading
+            transport={bound.transport}
+            contexts={bound.contexts}
+            current={visit.live}
+            canWrite={!!admission.csrfToken}
+            initialReturn={restored.visit}
+            onReviewCandidate={(state) => {
+              return visit.live() ? !!saveProviderQueueReturn(source, admission, state) : false;
+            }}
+          />
+        </TabsContent>
+        <TabsContent keepMounted value="people" className="min-w-0">
+          <ProviderPersonReview
+            key={`persons:${admission.id}:${visit.id}`}
+            transport={bound.persons}
+            current={visit.live}
+            canWrite={!!admission.csrfToken}
+            locale={getLocale()}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }
