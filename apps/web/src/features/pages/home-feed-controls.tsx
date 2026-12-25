@@ -14,13 +14,12 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HomeFeedFilterSummary, type HomeFeedFilterSummary as Selection } from './home-feed-filter-summary';
 import type { FeedStream } from './home-feed-read';
+import { FeedNavigation, type SelectHomeFeed } from '../../feeds/navigation';
 
 export const HomeFilterDialogContext = createContext<RefObject<HTMLDivElement | null> | undefined>(undefined);
 
 const focusable =
   'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary, a[href], [tabindex="0"]';
-const streamButton =
-  'relative ui-control px-2 text-base text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-primary sm:px-3';
 function targets(panel: HTMLElement) {
   return [...panel.querySelectorAll<HTMLElement>(focusable)].filter((node) => !node.closest('[hidden], [inert]'));
 }
@@ -36,6 +35,7 @@ function visibleFocusTarget(node: HTMLElement | null): node is HTMLElement {
 export function HomeFeedControls({
   locale,
   stream,
+  tabId = stream,
   signedIn,
   busy,
   pendingStream,
@@ -52,10 +52,11 @@ export function HomeFeedControls({
 }: {
   locale: string;
   stream: FeedStream;
+  tabId?: string;
   signedIn: boolean;
   busy: boolean;
   pendingStream?: FeedStream | undefined;
-  onSelect: ((stream: FeedStream) => void) | undefined;
+  onSelect: SelectHomeFeed | undefined;
   sort?: ReactNode;
   hasFilters: boolean;
   open: boolean;
@@ -187,32 +188,17 @@ export function HomeFeedControls({
     };
   }, [open]);
   const streamLabel = stream === 'following' ? m.home_feed_following({}, options) : m.nav_home({}, options);
-  const homeBusy = busy && pendingStream !== 'following';
-  const followingBusy = busy && pendingStream !== 'home';
   return (
     <div ref={wrapper} className="relative min-w-0">
       <div className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-border">
         {signedIn && onSelect ? (
-          <nav aria-label={m.nav_home({}, options)} className="flex min-w-0 flex-wrap items-center gap-1">
-            <Button
-              variant="ghost"
-              className={streamButton}
-              aria-pressed={stream === 'home'}
-              aria-disabled={homeBusy}
-              onClick={() => !homeBusy && onSelect('home')}
-            >
-              {m.nav_home({}, options)}
-            </Button>
-            <Button
-              variant="ghost"
-              className={streamButton}
-              aria-pressed={stream === 'following'}
-              aria-disabled={followingBusy}
-              onClick={() => !followingBusy && onSelect('following')}
-            >
-              {m.home_feed_following({}, options)}
-            </Button>
-          </nav>
+          <FeedNavigation
+            locale={locale}
+            active={tabId}
+            busy={busy}
+            pendingStream={pendingStream}
+            onSelect={onSelect}
+          />
         ) : (
           <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
             {signedIn ? streamLabel : m.home_feed_discovery({}, options)}

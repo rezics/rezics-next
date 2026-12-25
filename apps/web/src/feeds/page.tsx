@@ -35,6 +35,7 @@ import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { FeedEditor, type Edit } from './editor';
+import { FeedNavigation } from './navigation';
 import {
   eventLabel,
   feedPath,
@@ -629,6 +630,9 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
         <Directory feeds={feeds} edit={setEdit} />
       ) : (
         <>
+          <div className="mb-1 border-b">
+            <FeedNavigation active={id} locale={locale} />
+          </div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <ShellPathLink
               path="/feeds"

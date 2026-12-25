@@ -662,7 +662,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await settle();
     expect(query().get('stream')).toBe('home');
     expect(lastFeed().headers.get('authorization')).toBe('Bearer private-token');
-    expect(button(m.nav_home()).getAttribute('aria-disabled')).toBe('true');
+    expect(button(m.feeds_tabs_for_you()).getAttribute('aria-disabled')).toBe('true');
     expect(button(m.home_feed_following()).getAttribute('aria-disabled')).not.toBe('true');
     pause = undefined;
     await click(m.home_feed_following());
@@ -681,7 +681,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(button(m.home_feed_following()).getAttribute('aria-pressed')).toBe('true');
     expect(followingRows()).toEqual(expectedRows);
     expect(host.querySelector('[data-feed-source="continue"]')).toBeNull();
-    await click(m.nav_home());
+    await click(m.feeds_tabs_for_you());
     await settle();
     await click(m.home_kinds_load());
     await choose(nativeKind);
@@ -721,7 +721,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(calls).toHaveLength(beforeAllTypes + 1);
     expect(query().toString()).toBe('stream=following&limit=20');
     expect(selectValue(kind())).toBe('');
-    await click(m.nav_home());
+    await click(m.feeds_tabs_for_you());
     choicesUnavailable = true;
     // Remount on rotation keeps old private rows out and starts a fresh choices window.
     await setSession({ state: 'signed-in', csrfToken: 'rotated', subject: 'viewer-a' });
@@ -973,7 +973,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
     expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().has('cursor')).toBe(false);
-    await click(m.nav_home());
+    await click(m.feeds_tabs_for_you());
     await click(m.home_feed_more());
     questionStatus = 409;
     await click(m.home_questions_next());
@@ -1397,6 +1397,64 @@ test.each([
     env.SESSIONS.get = previousGet;
     request = previousRequest;
     globalThis.fetch = liveFetch;
+  }
+});
+
+test('Home waits for the saved default and a same-stream tab change can return without a second read', async () => {
+  setLocale('en', { reload: false });
+  const { SidebarContext } = await import('../src/shell/sidebar-controls');
+  const { defaultSidebar } = await import('../src/shell/sidebar-model');
+  const fixture = await mountHomeFixture();
+  const history = createReadingHistory(fixture.browser);
+  const mix = { id: '0193ca00-0000-7000-8000-000000000106', title: 'Evening reading', stream: 'following' as const };
+  const initial = { state: 'ready' as const, page: homeFeedStoryPage('en', false, 'mixed') };
+  const reads: FeedInput[] = [];
+  const mount = (pending: boolean) =>
+    act(async () => {
+      fixture.root.render(
+        <SidebarContext
+          value={{
+            enabled: true,
+            settings: pending
+              ? defaultSidebar
+              : { ...defaultSidebar, feedMixes: [mix], feedTabs: [mix.id, 'following'] },
+            pending,
+            failed: false,
+            busy: false,
+            retry: () => {},
+          }}
+        >
+          <HomeFeedConsumer
+            initial={initial}
+            locale="en"
+            signedIn
+            reader="viewer-a"
+            origin="https://rezics.example"
+            read={async (input) => {
+              reads.push(input);
+              return { state: 'ready', page: homeFeedStoryPage('en', true, 'following') };
+            }}
+            readKinds={async () => ({ status: 'unavailable' })}
+            readRealm={async () => ({ status: 'unavailable' })}
+            readQuestions={async () => ({ status: 'unavailable', code: 'unused' })}
+            readQuestion={async () => ({ status: 'unavailable', code: 'unused' })}
+          />
+        </SidebarContext>,
+      );
+    });
+  try {
+    await mount(true);
+    expect(reads).toHaveLength(0);
+    await mount(false);
+    expect(fixture.button(mix.title).getAttribute('aria-pressed')).toBe('true');
+    await fixture.click(m.home_feed_following());
+    expect(fixture.button(m.home_feed_following()).getAttribute('aria-pressed')).toBe('true');
+    await act(async () => fixture.browser.history.back());
+    expect(fixture.button(mix.title).getAttribute('aria-pressed')).toBe('true');
+    expect(reads).toEqual([{ stream: 'following' }]);
+  } finally {
+    history.destroy();
+    await fixture.close();
   }
 });
 
