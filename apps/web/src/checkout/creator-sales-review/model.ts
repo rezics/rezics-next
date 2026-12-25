@@ -79,16 +79,29 @@ export function prepareReceivedPageReview(sales: readonly CreatorSale[]): Receiv
 }
 
 /** Filtering preserves the native array's relative ordering, including equal titles and offers. */
-export function reviewReceivedSales(review: ReceivedPageReview, criteria: ReviewCriteria): readonly CreatorSale[] {
+export function reviewReceivedSales(
+  review: ReceivedPageReview,
+  criteria: ReviewCriteria,
+  saleLabel: string,
+): readonly CreatorSale[] {
   const text = criteria.text.slice(0, CREATOR_SALE_SEARCH_LIMIT).trim().toLocaleLowerCase('en');
   if (!text && !criteria.work && !criteria.offer && criteria.settlement === 'all') return review.sales;
+  // The statement copies an exact ID. The sale inspector also includes its localized label.
+  const prefix = saleLabel.toLocaleLowerCase('en') + ': ';
+  const labeled = text.startsWith(prefix);
+  const reference = labeled ? text.slice(prefix.length).trim() : text;
+  const exact = labeled || review.sales.some((sale) => sale.orderId.toLowerCase() === reference);
   return review.sales.filter(
     (sale) =>
       (!criteria.work || sale.targetSubjectId === criteria.work) &&
       (!criteria.offer || sale.offerId === criteria.offer) &&
       (criteria.settlement === 'all' || sale.settlement === criteria.settlement) &&
-      (!text ||
-        [sale.title, sale.offerId, sale.targetSubjectId].some((value) => value.toLocaleLowerCase('en').includes(text))),
+      (exact
+        ? sale.orderId.toLowerCase() === reference
+        : !text ||
+          [sale.title, sale.offerId, sale.targetSubjectId].some((value) =>
+            value.toLocaleLowerCase('en').includes(text),
+          )),
   );
 }
 

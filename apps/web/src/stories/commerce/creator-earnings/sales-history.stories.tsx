@@ -88,6 +88,9 @@ export const History: Story = {
     const sale = within(rows.getAllByRole('listitem')[0]!);
     await expect(sale.getByText(m.creator_sales_paid(), { exact: true })).toBeVisible();
     const search = () => within(canvasElement).getByRole('searchbox', { name: m.creator_review_search() });
+    await userEvent.type(search(), creatorSaleFixture.orderId + '{Enter}');
+    await expect(view.getByText(m.creator_review_count({ visible: 1, received: 4 }), { exact: false })).toBeVisible();
+    await userEvent.clear(search());
     await userEvent.type(search(), 'quiet places{Enter}');
     await expect(view.getByText(m.creator_review_count({ visible: 2, received: 4 }), { exact: false })).toBeVisible();
     const compare = view.getAllByRole('checkbox');

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -17,6 +18,7 @@ type Props = {
 
 export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: Props) {
   const full = reading.comparisonIds.length >= CREATOR_SALE_COMPARISON_LIMIT;
+  const peers = sales.map((sale) => sale.orderId);
   return (
     <ul aria-label={m.creator_review_rows()} className="divide-y divide-border">
       {sales.map((sale) => {
@@ -51,6 +53,12 @@ export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: P
                     </time>
                   </dd>
                 </dl>
+                <p className="text-sm text-muted-foreground">
+                  {m.creator_sales_reference()}{' '}
+                  <code className="text-xs wrap-anywhere" dir="ltr">
+                    {shortenIdentifier(sale.orderId, peers)}
+                  </code>
+                </p>
               </div>
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 @min-[34rem]/sale:block @min-[34rem]/sale:text-end">
                 <p className="text-base font-semibold wrap-anywhere tabular-nums">

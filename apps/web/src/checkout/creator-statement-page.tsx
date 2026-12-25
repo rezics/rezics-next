@@ -3,6 +3,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { Link } from '@tanstack/react-router';
 import type { MouseEvent, ReactNode } from 'react';
@@ -77,6 +78,9 @@ export function CreatorStatementPage({
     ...(onMovement ? { onMovement } : {}),
   };
   const statement = page.kind === 'ready' ? page.statement : undefined;
+  const orderIds =
+    page.kind === 'ready' && page.lines.kind === 'ready' ? page.lines.lines.map((line) => line.orderId) : [];
+  const rate = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   const royalties = statement
     ? ([
         [m.statements_creator_share(), statement.creatorShareMinor],
@@ -271,6 +275,18 @@ export function CreatorStatementPage({
                                 </dd>
                               </dl>
                             </div>
+                            <dl className="grid min-w-0 items-baseline gap-x-6 gap-y-1 text-sm @min-[38rem]/statement:grid-cols-2">
+                              <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                                <dt className="text-muted-foreground">{m.statements_order_source()}</dt>
+                                <dd className="min-w-0">
+                                  <ResourceIdentifier value={line.orderId} peers={orderIds} locale={locale} />
+                                </dd>
+                              </div>
+                              <div className="flex flex-wrap items-baseline gap-x-2 @min-[38rem]/statement:justify-end">
+                                <dt className="text-muted-foreground">{m.statements_recorded_rate()}</dt>
+                                <dd className="tabular-nums">{rate.format(line.royaltyBasisPoints / 10000)}</dd>
+                              </div>
+                            </dl>
                             <ResourceDetails label={m.statements_line_source_details()} locale={locale}>
                               <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
                                 <div className="min-w-0">
@@ -316,7 +332,9 @@ export function CreatorStatementPage({
                                 ].map(([label, value]) => (
                                   <div key={label} className="min-w-0">
                                     <dt className="text-muted-foreground">{label}</dt>
-                                    <dd className="select-all break-all">{value}</dd>
+                                    <dd>
+                                      <ResourceIdentifier value={value} locale={locale} />
+                                    </dd>
                                   </div>
                                 ))}
                               </dl>
@@ -341,7 +359,9 @@ export function CreatorStatementPage({
             <dl className="space-y-3 text-sm">
               <div>
                 <dt className="text-muted-foreground">{m.statements_id()}</dt>
-                <dd className="break-all">{page.statement.id}</dd>
+                <dd>
+                  <ResourceIdentifier value={page.statement.id} locale={locale} />
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">{m.statements_revision()}</dt>

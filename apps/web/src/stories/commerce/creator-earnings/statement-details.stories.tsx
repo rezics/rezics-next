@@ -1,9 +1,11 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
 import {
   creatorLineFixture,
+  creatorRefundFixture,
   creatorStatementFixture,
   historicalCreatorStatementFixture,
   paidCreatorStatementFixture,
@@ -63,6 +65,8 @@ async function inspectLine(
   const label = m.statements_line_source_details({}, options);
   await expect(view.queryByText(transaction, { exact: true })).toBeNull();
   const dialog = await openResourceDetails(row, label);
+  if (shortenIdentifier(transaction) !== transaction)
+    await userEvent.click(dialog.getByText(shortenIdentifier(transaction)));
   await expect(dialog.getByText(transaction, { exact: true })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(row.querySelector('[data-slot="resource-details"] button')).toHaveFocus());
@@ -179,7 +183,7 @@ export const BoundedJourney: Story = {
     await userEvent.click(usdStatement);
     await expect(await view.findByRole('heading', { name: m.statements_detail_heading({}, options) })).toBeVisible();
 
-    const reference = await view.findByLabelText(m.statements_paid_reference({}, options));
+    const reference = await view.findByLabelText(m.payment_attestation_reference({}, options));
     await userEvent.type(reference, 'bank-reference-for-this-month');
     for (const name of [m.statements_payment_heading({}, options), m.statements_lines({}, options)]) {
       await userEvent.click(view.getByRole('link', { name }));
@@ -196,7 +200,7 @@ export const BoundedJourney: Story = {
       second.getByRole('button', { name: m.payment_reference_draft_navigation_discard({}, options) }),
     );
     await inspectLine(view, 'txn_creatorRefund', options);
-    await expect(view.getByLabelText(m.statements_paid_reference({}, options))).toHaveValue('');
+    await expect(view.getByLabelText(m.payment_attestation_reference({}, options))).toHaveValue('');
     const previous = view.getByRole('link', { name: m.statements_previous_lines({}, options) });
     await expect(previous).toBeVisible();
     await userEvent.click(previous);
@@ -227,7 +231,14 @@ export const LongText: Story = {
           from="story-statements-from+/="
           page={{
             kind: 'ready',
-            statement: { ...paidCreatorStatementFixture, paidReference: longPaymentReference },
+            statement: {
+              ...creatorStatementFixture,
+              id: paidCreatorStatementFixture.id,
+              period: paidCreatorStatementFixture.period,
+              state: 'paid',
+              paidAt: paidCreatorStatementFixture.paidAt,
+              paidReference: longPaymentReference,
+            },
             lines: {
               kind: 'ready',
               lines: [
@@ -239,16 +250,11 @@ export const LongText: Story = {
                   balanceTransactionId: longTransaction,
                 },
                 {
-                  ...creatorLineFixture,
+                  ...creatorRefundFixture,
                   statementId: paidCreatorStatementFixture.id,
                   period: paidCreatorStatementFixture.period,
-                  recordedAt: '2026-09-30T23:31:00Z',
-                  balanceTransactionId: 'txn_creatorRefund',
-                  kind: 'refund',
-                  grossMinor: -1200,
-                  taxMinor: -100,
-                  feeMinor: 0,
-                  netReceiptsMinor: -1100,
+                  created: '2026-09-30T23:32:00Z',
+                  recordedAt: '2026-09-30T23:33:00Z',
                 },
               ],
               next: 'story-lines-next+/=',
@@ -321,10 +327,11 @@ export const LaterStaleLines: Story = {
       view.getByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(6.75)),
     ).toBeVisible();
     const provenance = await openResourceDetails(context.canvasElement, m.statements_provenance());
+    await userEvent.click(provenance.getByText(shortenIdentifier(paidCreatorStatementFixture.id)));
     await expect(provenance.getByText(paidCreatorStatementFixture.id, { exact: true })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines() }));
-    await inspectLine(view, 'txn_creatorCharge', statementLanguage(context.canvasElement));
+    await inspectLine(view, 'txn_septemberCharge', statementLanguage(context.canvasElement));
     await expect(view.getByText(paidCreatorStatementFixture.paidReference!)).toBeVisible();
     await expect(view.queryByText(m.statements_stale())).not.toBeInTheDocument();
   },
@@ -344,7 +351,7 @@ export const LaterEmptyLines: Story = {
       view.getByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(6.75)),
     ).toBeVisible();
     await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines() }));
-    await inspectLine(view, 'txn_creatorCharge', statementLanguage(context.canvasElement));
+    await inspectLine(view, 'txn_septemberCharge', statementLanguage(context.canvasElement));
     await expect(view.getByText(paidCreatorStatementFixture.paidReference!)).toBeVisible();
   },
 };
