@@ -15,7 +15,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 
 function Reading({
   state = 'context',
+  replaceVisit = false,
 }: {
+  replaceVisit?: boolean;
   state?: 'context' | 'unavailable' | 'concealed' | 'invalid-cursor' | 'long';
 }) {
   const [generation, replace] = useState(0);
@@ -29,6 +31,12 @@ function Reading({
   }
   for (const result of Object.values(page.reads)) {
     if (!isRecord(result.body)) continue;
+    if (Array.isArray(result.body.collections)) {
+      const titles = ['Rainy day reading', 'Book club favourites'];
+      result.body.collections.forEach((collection, index) => {
+        if (isRecord(collection) && titles[index]) collection.title = titles[index];
+      });
+    }
     if (Array.isArray(result.body.posts)) result.body.posts = [prepared.reply];
     if (Array.isArray(result.body.threads)) result.body.threads = [prepared.review];
     if (state === 'unavailable') {
@@ -53,12 +61,11 @@ function Reading({
   return (
     <PatternStory visitor="Signed Out" path={`/@${page.account!.handle}`}>
       <main className="mx-auto max-w-5xl p-4 sm:p-8">
-        <p className="my-3 text-sm text-muted-foreground">
-          Prepared native-shaped context; not native eligibility evidence.
-        </p>
-        <Button type="button" variant="outline" size="sm" onClick={() => replace(generation + 1)}>
-          Replace profile visit
-        </Button>
+        {replaceVisit ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => replace(generation + 1)}>
+            Replace profile visit
+          </Button>
+        ) : null}
         <PublicProfilePage
           key={generation}
           profile={storyAccountProfileBinding}
@@ -87,8 +94,14 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(canvasElement.querySelector('[data-profile-contribution-kind="review"]')).not.toBeNull();
   await expect(canvasElement.querySelector('[data-profile-contribution-kind="reply"]')).not.toBeNull();
-  await expect(canvas.queryByText('Prepared hidden ending')).toBeNull();
-  await expect(canvas.queryByText('Prepared concealed parent ending')).toBeNull();
+  await expect(canvas.queryByText('The last night is a dream.')).toBeNull();
+  await expect(canvas.queryByText('The lamp is still burning when the narrator returns.')).toBeNull();
+  const rating = canvasElement.querySelector<HTMLDetailsElement>('[data-feed-review-citation]')!;
+  const evidence = within(rating).getByText(m.profile_contribution_historical_citation());
+  await expect(within(rating).getByText('80/100')).toBeVisible();
+  await expect(evidence).not.toBeVisible();
+  await userEvent.click(rating.querySelector('summary')!);
+  await expect(evidence).toBeVisible();
   const parent = canvasElement.querySelector<HTMLElement>('[data-feed-parent-context="available"]')!;
   const { reply } = preparedProfileContributions();
   const parentPost = reply.parentContext.parent;
@@ -100,9 +113,9 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   reveal.focus();
   await expect(reveal).toHaveFocus();
   await userEvent.keyboard('{Enter}');
-  await expect(within(parent).getByText('Prepared concealed parent ending')).toBeVisible();
+  await expect(within(parent).getByText('The lamp is still burning when the narrator returns.')).toBeVisible();
   await userEvent.click(canvas.getByRole('button', { name: 'Replace profile visit' }));
-  await expect(canvas.queryByText('Prepared concealed parent ending')).toBeNull();
+  await expect(canvas.queryByText('The lamp is still burning when the narrator returns.')).toBeNull();
   const primary = canvasElement.querySelector<HTMLAnchorElement>(
     '[data-slot="account-posts-items"] a[data-slot="list-row-link"]',
   )!;
@@ -127,10 +140,13 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
 };
 
-export const ContributionContext: Story = { play: journey };
+export const ContributionContext: Story = {};
+
+export const ReplaceVisit: Story = { tags: ['interaction'], args: { replaceVisit: true }, play: journey };
 
 export const LongKeyboard: Story = {
-  args: { state: 'long' },
+  tags: ['interaction'],
+  args: { state: 'long', replaceVisit: true },
   play: journey,
 };
 export const UnavailableContext: Story = {

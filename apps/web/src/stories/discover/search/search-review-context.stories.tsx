@@ -37,7 +37,7 @@ function page(withheld = false): DiscoveryPage {
                     types: [index ? 'schema:Movie' : 'schema:Book'],
                     label: { value: 'The Atlas of Quiet Harbours', language: 'en' },
                     creativeWork: true,
-                    cover: reviewCover(reviewBooks[index]!),
+                    cover: index ? null : reviewCover(reviewBooks[0]!),
                   },
                 },
             citation: withheld

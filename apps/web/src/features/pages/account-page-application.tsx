@@ -329,7 +329,7 @@ function AccountListContent({
     >
       {actionView && (
         <p className="text-sm text-muted-foreground">
-          {m.profile_activity_created({}, options)} · {m.favorites_order_newest({}, options)}
+          {m.profile_activity_created({}, options)} · {m.library_sort_newest({}, options)}
         </p>
       )}
       {list}

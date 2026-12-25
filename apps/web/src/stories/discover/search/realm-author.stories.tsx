@@ -59,9 +59,9 @@ export const OrderAndReturn: StoryObj<typeof meta> = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     const result = () => canvas.findByRole('link', { name: /Which edition should I start with/ });
-    await userEvent.click(await canvas.findByRole('link', { name: m.favorites_order_oldest() }));
+    await userEvent.click(await canvas.findByRole('link', { name: m.library_sort_oldest() }));
     await waitFor(() =>
-      expect(canvas.getByRole('link', { name: m.favorites_order_oldest() })).toHaveAttribute('aria-current', 'page'),
+      expect(canvas.getByRole('link', { name: m.library_sort_oldest() })).toHaveAttribute('aria-current', 'page'),
     );
     const kind = () => canvas.getByRole('combobox', { name: m.search_result_kind() });
     await userEvent.selectOptions(kind(), 'review');
