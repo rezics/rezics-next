@@ -451,7 +451,7 @@ function WriteReviewLink({
       href={guest ? websiteSignInHref(composer) : composer}
       className={cn(
         buttonVariants({ size: 'lg' }),
-        'ui-control-lg h-auto min-h-11 max-w-full scroll-mt-32 px-5 py-2 text-center text-base font-semibold whitespace-normal wrap-anywhere',
+        'ui-control-lg h-auto min-h-11 max-w-full scroll-mt-32 px-3 py-2 text-center text-sm font-semibold whitespace-normal wrap-anywhere sm:px-5 sm:text-base',
       )}
       onClick={(event) => {
         if (!current()) event.preventDefault();
@@ -572,14 +572,8 @@ function ReviewSearch({
   };
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
-  const ratings = request?.place === PAGE_GLOBAL_CONTEXT && (
-    <ReviewRatings
-      {...ratingProps}
-      subjectId={request.id}
-      sources={sources}
-      onOverview={!paged}
-      {...(retryPage ? { retryPage } : {})}
-    />
+  const ratings = paged && request?.place === PAGE_GLOBAL_CONTEXT && (
+    <ReviewRatings {...ratingProps} subjectId={request.id} sources={sources} {...(retryPage ? { retryPage } : {})} />
   );
   const removeClass = cn(
     buttonVariants({ variant: 'secondary' }),
@@ -1442,6 +1436,25 @@ export function SubjectCommunityRegion({
       linkedReviewPlace={region.state === 'ready' ? region.context.place.id : undefined}
       locale={locale}
       invitation={invitation}
+      ratings={
+        publicRegion.state === 'ready' &&
+        publicRegion.request?.place === PAGE_GLOBAL_CONTEXT && (
+          <ReviewRatings
+            onOverview
+            locale={locale}
+            subjectId={subject.id}
+            sources={ratingSources}
+            starFilter={{
+              href: (stars) => {
+                const target = new URL(href, 'https://rezics.invalid');
+                target.searchParams.set('stars', String(stars));
+                return target.pathname + target.search;
+              },
+              onClick: (event) => followReviewLink(router, true, event, reviewFilterNavigation(router)),
+            }}
+          />
+        )
+      }
     >
       {list}
     </SubjectRatingsAndReviews>
