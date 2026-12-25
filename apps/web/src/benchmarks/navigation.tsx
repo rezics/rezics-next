@@ -1,0 +1,101 @@
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import type { MouseEvent } from 'react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
+import type { Selection } from './selection';
+import { href, link } from './shared';
+
+type Choices = { history: string[]; query: string; selected: Selection[] };
+type Visit = {
+  accountId: string | null;
+  locale: string;
+  from: string;
+  fromKey: string;
+  target: string;
+  targetKey: string;
+  choices: Choices;
+  opener: string;
+  cohort: string | undefined;
+};
+// Keep one directory visit in memory. Results, prompts and answers always require fresh reads.
+const visits = new WeakMap<AnyRouter, Visit>();
+
+export function returnedChoices(router: AnyRouter, accountId: string | null) {
+  const visit = visits.get(router);
+  const current = router.history.location;
+  if (
+    visit?.accountId === accountId &&
+    visit.locale === getLocale() &&
+    current.href === visit.from &&
+    current.state.__TSR_key === visit.fromKey
+  )
+    return { ...visit.choices, opener: visit.opener };
+}
+
+export function openVersion(
+  router: AnyRouter,
+  event: MouseEvent<HTMLAnchorElement>,
+  accountId: string | null,
+  choices: Choices,
+) {
+  const target = event.currentTarget.getAttribute('href');
+  const opener = event.currentTarget.dataset.historyReturnKey;
+  const cohort = event.currentTarget.dataset.cohort;
+  const from = router.history.location;
+  const fromKey = from.state.__TSR_key;
+  if (
+    !opener ||
+    !target ||
+    !fromKey ||
+    !rememberHistoryReturnFocus(router, 'benchmark-versions', event, accountId ?? undefined)
+  )
+    return;
+  event.preventDefault();
+  visits.delete(router);
+  const locale = getLocale();
+  const stop = router.history.subscribe(({ location, action }) => {
+    stop();
+    const targetKey = location.state.__TSR_key;
+    if (
+      action.type === 'PUSH' &&
+      location.href === target &&
+      targetKey &&
+      location.state.__TSR_index === from.state.__TSR_index + 1
+    )
+      visits.set(router, { accountId, locale, from: from.href, fromKey, target, targetKey, choices, opener, cohort });
+  });
+  void router.navigate({ href: target }).finally(stop);
+}
+
+export function origin(router: AnyRouter, accountId: string | null) {
+  const visit = visits.get(router);
+  const current = router.history.location;
+  if (
+    visit?.accountId === accountId &&
+    visit.locale === getLocale() &&
+    current.href === visit.target &&
+    current.state.__TSR_key === visit.targetKey
+  )
+    return visit;
+}
+
+export function DirectoryLink({ accountId }: { accountId: string | null }) {
+  const router = useRouter();
+  const visit = origin(router, accountId);
+  return (
+    <a
+      className={link}
+      href={visit?.from ?? href()}
+      onClick={(event) => {
+        if (event.defaultPrevented || event.button || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey)
+          return;
+        event.preventDefault();
+        if (visit && router.history.canGoBack()) router.history.back();
+        else void router.navigate({ href: event.currentTarget.getAttribute('href')! });
+      }}
+    >
+      ← {m.benchmark_title()}
+    </a>
+  );
+}

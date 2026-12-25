@@ -1,19 +1,20 @@
 import type { BenchmarkCommand, BenchmarkQuery } from '@rezics/document/benchmarks';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { BrowserSession } from '../session/browser-state';
-import { websiteSignInHref } from '../session/return-target';
+import { useRouter } from '@tanstack/react-router';
+import { DirectoryLink, origin, returnedChoices } from './navigation';
 import { PageHeading } from '../shell/page-heading';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { readBenchmarks, sendBenchmark, type Failure, type Viewer } from './api';
 import { Directory } from './directory';
 import { Publish } from './publish';
-import { Version } from './version';
+import { Version, useResultSelection } from './version';
 import { help, href, link, row, type Send } from './shared';
 
 type Address = Omit<BenchmarkQuery, 'cursor'> & { publish?: '1'; compare?: string };
@@ -51,19 +52,12 @@ export function Benchmarks({ session, search }: { session: BrowserSession; searc
   const accountId = (session.state === 'signed-in' && session.subject) || null;
   const viewer = accountId && session.csrfToken ? { accountId, csrf: session.csrfToken } : null;
   return (
-    <div className="@container mx-auto grid w-full min-w-0 max-w-5xl gap-6 px-4 py-6 wrap-anywhere sm:gap-8">
+    <div className="@container mx-auto grid w-full min-w-0 max-w-5xl gap-3 py-2 wrap-anywhere sm:gap-5 sm:py-4">
       <header className={row + ' justify-between'}>
         {Object.keys(search).length === 0 ? (
           <PageHeading>{m.benchmark_title()}</PageHeading>
         ) : (
-          <a href={href()} className={link}>
-            {m.benchmark_title()}
-          </a>
-        )}
-        {session.state === 'signed-out' && (
-          <a className={buttonVariants({ variant: 'outline' })} href={websiteSignInHref(href(search))}>
-            {m.account_sign_in()}
-          </a>
+          <DirectoryLink accountId={accountId} />
         )}
       </header>
       {session.state === 'unavailable' ? (
@@ -93,7 +87,10 @@ function Workspace({
   viewer: Viewer | null;
 }) {
   const { publish, compare, ...filter } = search;
-  const [history, setHistory] = useState<string[]>([]);
+  const router = useRouter();
+  const selection = useResultSelection(origin(router, accountId)?.cohort);
+  const [returned] = useState(() => returnedChoices(router, accountId));
+  const [history, setHistory] = useState<string[]>(returned?.history ?? []);
   const cursor = history.at(-1);
   const query = { ...filter, ...(cursor ? { cursor } : {}) };
   const [busy, setBusy] = useState(false);
@@ -110,7 +107,8 @@ function Workspace({
       const result = await readBenchmarks({ data: { accountId, query }, signal });
       // A temporary refresh failure must not erase an in-progress form. Confirmed disclosure changes replace it.
       if (!result.ok && result.reason === 'unavailable') throw new Error('Benchmark read unavailable');
-      return result;
+      // Keep the evidence window keyed to the displayed read while its successor is pending.
+      return { ...result, cursor };
     },
     placeholderData: keepPreviousData,
     retry: false,
@@ -190,13 +188,27 @@ function Workspace({
           {m.knowledge_retry()}
         </Button>
         {cursor && (
-          <Button variant="outline" onClick={() => setHistory([])}>
+          <Button variant="outline" onClick={() => setHistory(history.slice(0, -1))}>
             {m.contribute_back()}
           </Button>
         )}
       </div>
     );
 
+  const pager = (cursor || page.nextCursor) && (
+    <nav className={row + ' mt-4'} aria-label={page.detail ? m.authored_evidence() : m.benchmark_versions()}>
+      {cursor && (
+        <Button variant="outline" disabled={locked} onClick={() => setHistory(history.slice(0, -1))}>
+          {m.geography_previous()}
+        </Button>
+      )}
+      {page.nextCursor && page.nextCursor !== cursor && (
+        <Button variant="outline" disabled={locked} onClick={() => setHistory([...history, page.nextCursor!])}>
+          {m.geography_next()}
+        </Button>
+      )}
+    </nav>
+  );
   return (
     <>
       <div ref={status} className="grid gap-2 empty:hidden scroll-mt-24" aria-live="polite">
@@ -217,30 +229,32 @@ function Workspace({
       ) : page.detail ? (
         <Version
           detail={page.detail}
+          pager={pager}
+          cursor={read.data?.cursor}
+          selection={selection}
           providers={page.providers}
           releaseId={search.releaseId}
           send={viewer ? send : null}
           locked={locked}
         />
       ) : (
-        <Directory initialComparison={compare} page={page} query={filter} accountId={accountId} canPublish={!!viewer} />
+        <Directory
+          returned={returned}
+          history={history}
+          initialComparison={compare}
+          page={page}
+          query={filter}
+          accountId={accountId}
+          canPublish={!!viewer}
+        />
       )}
       {!publish && (
-        <nav className={row} aria-label={m.benchmark_title()}>
-          {cursor && (
-            <Button variant="outline" disabled={locked} onClick={() => setHistory(history.slice(0, -1))}>
-              {m.geography_previous()}
-            </Button>
-          )}
-          {page.nextCursor && page.nextCursor !== cursor && (
-            <Button variant="outline" disabled={locked} onClick={() => setHistory([...history, page.nextCursor!])}>
-              {m.geography_next()}
-            </Button>
-          )}
+        <div className={row}>
+          {!page.detail && pager}
           <Button variant="ghost" onClick={refresh} disabled={locked || read.isFetching}>
             {m.managed_refresh()}
           </Button>
-        </nav>
+        </div>
       )}
     </>
   );

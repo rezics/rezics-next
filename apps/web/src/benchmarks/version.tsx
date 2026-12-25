@@ -1,21 +1,21 @@
 import { ExportAnswers } from './conversation';
 import {
-  benchmarkPriceFrontier,
   cohortKey,
   judgmentInstruction,
   type BenchmarkDetail,
   type BenchmarkRun,
+  type BenchmarkRanking,
 } from '@rezics/document/benchmarks';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
+import { defaults, filterLabel, rankingRows, Rankings } from './rankings';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels, type Labels } from '../subject/public-labels';
-import { Answer, Battle, Identity, Remove } from './evidence';
+import { Answer, Battle, conditions, Identity, originName, Remove } from './evidence';
 import { Participate } from './participate';
 import {
   columns,
@@ -30,7 +30,6 @@ import {
   prose,
   row,
   Select,
-  Text,
   type Providers,
   type Send,
 } from './shared';
@@ -38,176 +37,6 @@ import {
 type Actions = { detail: BenchmarkDetail; send: Send | null; locked: boolean };
 type Props = Actions & { labels: Labels };
 const taskName = (index: number) => m.benchmark_task({ n: String(index + 1) });
-
-function Rankings({ detail }: { detail: BenchmarkDetail }) {
-  const [page, setPage] = useState(0);
-  const [sort, order] = useState<'score' | 'durationMs' | 'costUsd' | 'tokensPerSecond' | 'tasks'>('score');
-  const [source, filter] = useState('');
-  const [cost, capCost] = useState('');
-  const [time, capTime] = useState('');
-  const [efficient, setEfficient] = useState(false);
-  const candidates = detail.rankings.filter(
-    (item) =>
-      (!source || item.origin === source) &&
-      (!cost || (item.costUsd !== null && item.costUsd <= Number(cost))) &&
-      (!time || (item.durationMs !== null && item.durationMs <= Number(time))),
-  );
-  const filtered = efficient ? benchmarkPriceFrontier(detail, candidates) : candidates;
-  const ascending = sort === 'durationMs' || sort === 'costUsd' || (sort === 'score' && detail.lowerIsBetter);
-  filtered.sort((a, b) => {
-    const x = a[sort],
-      y = b[sort];
-    if (x === null || y === null) return Number(x === null) - Number(y === null);
-    return ascending ? x - y : y - x;
-  });
-  const offset = Math.min(page, Math.max(0, Math.ceil(filtered.length / 12) - 1)) * 12;
-  const rankings = filtered.slice(offset, offset + 12);
-  const labels = useSubjectLabels([...new Set(rankings.map((item) => item.releaseId))]);
-  const arena = detail.mode === 'arena';
-  return (
-    <section className="grid min-w-0 gap-3">
-      <h2 className={heading}>{m.benchmark_rankings()}</h2>
-      <p className={help}>
-        {detail.lowerIsBetter ? m.benchmark_lower() : m.benchmark_higher()} · {m.benchmark_ranking_help()}
-      </p>
-      {arena && (
-        <p className={help}>
-          {m.benchmark_arena_score()} {m.benchmark_blind()}
-        </p>
-      )}
-      {detail.mode === 'judgment' && (
-        <p className={help}>
-          {detail.visibility === 'private' ? m.benchmark_private_judgment() : m.benchmark_judgment_score()}
-        </p>
-      )}
-      {detail.mode === 'exact' && <p className={help}>{m.benchmark_exact_score()}</p>}
-      {detail.mode === 'rubric' && <p className={help}>{m.benchmark_judge_score()}</p>}
-      {detail.rankings.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" onChange={() => setPage(0)}>
-          <Select
-            label={m.library_sort_by()}
-            value={sort}
-            onChange={(e) => order(e.currentTarget.value as typeof sort)}
-            options={{
-              score: detail.metric ?? m.benchmark_score(),
-              costUsd: m.benchmark_cost(),
-              durationMs: m.benchmark_duration(),
-              tokensPerSecond: m.benchmark_speed(),
-              tasks: m.benchmark_coverage(),
-            }}
-          />
-          <Select
-            label={m.candidate_source()}
-            value={source}
-            onChange={(e) => filter(e.currentTarget.value)}
-            options={{
-              '': m.favorites_filter_all(),
-              platform: m.benchmark_platform(),
-              external: m.benchmark_external(),
-              declared: m.benchmark_declared(),
-            }}
-          />
-          <Text
-            type="number"
-            min={0}
-            step="any"
-            label={m.guide_maximum() + ' · ' + m.benchmark_cost()}
-            value={cost}
-            onChange={(e) => capCost(e.currentTarget.value)}
-          />
-          <Text
-            type="number"
-            min={0}
-            step="any"
-            label={m.guide_maximum() + ' · ' + m.benchmark_duration()}
-            value={time}
-            onChange={(e) => capTime(e.currentTarget.value)}
-          />
-        </div>
-      )}
-      {(efficient || detail.rankings.some((item) => item.costUsd !== null && item.tasks === detail.taskCount)) && (
-        <div className={row}>
-          <Button
-            size="sm"
-            variant={efficient ? 'default' : 'outline'}
-            aria-pressed={efficient}
-            onClick={() => {
-              setEfficient(!efficient);
-              setPage(0);
-            }}
-          >
-            {m.benchmark_value()}
-          </Button>
-          {efficient && <p className={help}>{m.benchmark_value_help()}</p>}
-        </div>
-      )}
-      {!rankings.length ? (
-        <p>{m.benchmark_empty()}</p>
-      ) : (
-        <>
-          <Table aria-label={m.benchmark_rankings()} className="tabular-nums">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{m.conversation_release()}</TableHead>
-                <TableHead>{detail.metric ?? m.benchmark_score()}</TableHead>
-                <TableHead>{m.benchmark_coverage()}</TableHead>
-                <TableHead>{m.benchmark_samples()}</TableHead>
-                <TableHead>{m.benchmark_cost()}</TableHead>
-                <TableHead>{m.benchmark_duration()}</TableHead>
-                <TableHead>{m.benchmark_speed()}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rankings.map((item) => (
-                <TableRow key={cohortKey(item)}>
-                  <TableCell className="min-w-56">
-                    <Identity model={item} labels={labels} />
-                    {!arena && (
-                      <a className={link} href={href({ id: detail.id, releaseId: item.releaseId })}>
-                        {m.authored_evidence()}
-                      </a>
-                    )}
-                  </TableCell>
-                  <TableCell className="font-semibold">
-                    {number(item.score, 6)}
-                    {detail.mode !== 'reported' && item.score !== null && (
-                      <meter
-                        className="block h-2 w-20"
-                        aria-label={m.benchmark_score()}
-                        value={item.score}
-                        min={0}
-                        max={1}
-                      />
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {item.tasks} / {detail.taskCount}
-                  </TableCell>
-                  <TableCell>{number(item.samples)}</TableCell>
-                  <TableCell>{number(item.costUsd, 8)}</TableCell>
-                  <TableCell>{number(item.durationMs, 1)}</TableCell>
-                  <TableCell>{number(item.tokensPerSecond, 1)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <div className={row}>
-            {offset > 0 && (
-              <Button variant="outline" onClick={() => setPage(offset / 12 - 1)}>
-                {m.geography_previous()}
-              </Button>
-            )}
-            {offset + 12 < filtered.length && (
-              <Button variant="outline" onClick={() => setPage(offset / 12 + 1)}>
-                {m.geography_next()}
-              </Button>
-            )}
-          </div>
-        </>
-      )}
-    </section>
-  );
-}
 
 function Task({ detail, index, labels }: Pick<Props, 'detail' | 'labels'> & { index: number }) {
   const task = detail.tasks[index]!;
@@ -278,87 +107,169 @@ function Rating({ detail, index, send, locked }: Actions & { index: number }) {
   );
 }
 
-function Results(props: Props) {
+function Results({ rows, selected, ...props }: Props & { rows: BenchmarkRanking[]; selected: string[] }) {
   const { detail, labels } = props;
-  const [task, choose] = useState<number>();
-  const tasks = [...new Set(detail.runs.map((run) => run.task))];
-  if (!tasks.length) return <p className={help}>{m.benchmark_empty()}</p>;
-  const index = task !== undefined && tasks.includes(task) ? task : tasks[0]!;
-  const runs = detail.runs.filter((run) => run.task === index);
+  const allowed = new Set(rows.map(cohortKey));
+  const runs = detail.runs.filter((run) => allowed.has(cohortKey(run)));
+  // A version contains a page of answers, not the evidence behind every ranking.
+  const groups = selected.length ? selected.map((key) => runs.filter((run) => cohortKey(run) === key)) : [runs];
+  const tasks = detail.tasks.flatMap((_, index) =>
+    groups.every((group) => group.some((run) => run.task === index)) ? [index] : [],
+  );
+  const [index, choose] = useState(tasks[0]);
+  if (!tasks.length && !selected.length && !rows.length) return <p className={help}>{m.benchmark_empty()}</p>;
+  if (!tasks.length)
+    return (
+      <div className="grid gap-2">
+        {selected.map((key) => {
+          const item = rows.find((row) => cohortKey(row) === key);
+          return item && <Identity key={key} model={item} labels={labels} />;
+        })}
+        <p role="status">{m.benchmark_no_evidence()}</p>
+      </div>
+    );
   return (
-    <div className="grid min-w-0 gap-5">
+    <div className="grid min-w-0 gap-4">
       <Select
         label={m.benchmark_evidence_task()}
-        options={Object.fromEntries(tasks.map((id) => [id, taskName(id)]))}
-        value={index}
-        onChange={(e) => choose(Number(e.currentTarget.value))}
+        options={{
+          ...(index === undefined || !tasks.includes(index) ? { '': '—' } : {}),
+          ...Object.fromEntries(tasks.map((id) => [id, taskName(id)])),
+        }}
+        value={index !== undefined && tasks.includes(index) ? index : ''}
+        onChange={(e) => choose(e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value))}
       />
-      <Task detail={detail} labels={labels} index={index} />
-      <Compare key={index} {...props} runs={runs} />
+      {index !== undefined && tasks.includes(index) ? (
+        <>
+          <Task detail={detail} labels={labels} index={index} />
+          <Compare key={index} {...props} groups={groups.map((group) => group.filter((run) => run.task === index))} />
+        </>
+      ) : (
+        <p role="status">{m.benchmark_no_evidence()}</p>
+      )}
     </div>
   );
 }
 
-function Compare({ runs, ...props }: Props & { runs: BenchmarkRun[] }) {
-  const [a, setA] = useState('');
-  const [b, setB] = useState('');
-  const first = runs.find((run) => run.id === a) ?? runs[0]!;
-  const rest = runs.filter((run) => run !== first);
-  const second = rest.find((run) => run.id === b) ?? rest[0];
-  const options = (items: BenchmarkRun[]) =>
-    Object.fromEntries(
-      items.map((item) => [
+function Compare({ groups, ...props }: Props & { groups: BenchmarkRun[][] }) {
+  const [left, setLeft] = useState(groups[0]![0]!.id);
+  const [right, setRight] = useState(groups[1]?.[0]?.id ?? '');
+  const first = groups[0]!.find((run) => run.id === left);
+  const other = groups[1] ?? groups[0]!.filter((run) => run.id !== left);
+  const second = other.find((run) => run.id === right);
+  const missing = !first || (!!right && !second);
+  const choices = (runs: BenchmarkRun[], allowNone: boolean) => ({
+    ...(allowNone ? { '': '—' } : {}),
+    ...Object.fromEntries(
+      runs.map((item, i) => [
         item.id,
         [
-          props.labels.get(item.releaseId) ?? item.releaseId,
-          item.provider,
+          '#' + (i + 1),
+          ...(groups[1]
+            ? []
+            : [
+                props.labels.get(item.releaseId) ?? item.releaseId,
+                item.provider,
+                originName(item.origin),
+                conditions(item),
+              ]),
           date(item.createdAt),
-          '#' + (runs.indexOf(item) + 1),
         ].join(' · '),
       ]),
-    );
+    ),
+  });
   return (
-    <div className="grid min-w-0 gap-3">
-      <h2 className={heading}>{second ? m.board_compare_action() : m.authored_evidence()}</h2>
-      <div className={second ? columns : 'grid'}>
-        {[first, second].map(
-          (answer, side) =>
-            answer && (
-              <section key={side} className="grid min-w-0 content-start gap-4">
-                {second && (
-                  <Select
-                    label={side === 0 ? 'A' : 'B'}
-                    value={answer.id}
-                    options={options(side === 0 ? runs : rest)}
-                    onChange={(e) => (side === 0 ? setA : setB)(e.currentTarget.value)}
-                  />
-                )}
-                <Answer key={answer.id} run={answer} {...props} />
-              </section>
-            ),
+    <div className="grid min-w-0 gap-4">
+      <div className={columns + ' empty:hidden'}>
+        {(groups[0]!.length > 1 || !first) && (
+          <Select
+            label={'A · ' + m.benchmark_output()}
+            value={first?.id ?? ''}
+            options={choices(
+              groups[0]!.filter((run) => run.id !== right),
+              !first,
+            )}
+            onChange={(e) => setLeft(e.currentTarget.value)}
+          />
+        )}
+        {(other.length > 1 || (!groups[1] && other.length > 0) || (!!right && !second)) && (
+          <Select
+            label={'B · ' + m.board_compare_with()}
+            value={second?.id ?? ''}
+            options={choices(other, !groups[1] || !second)}
+            onChange={(e) => setRight(e.currentTarget.value)}
+          />
         )}
       </div>
-      <ExportAnswers detail={props.detail} task={first.task} answers={second ? [first, second] : [first]} />
+      {missing && <p role="status">{m.benchmark_no_evidence()}</p>}
+      <div className={second ? columns : 'grid min-w-0'}>
+        {first && <Answer side="A" key={first.id} run={first} {...props} />}
+        {second && <Answer side="B" key={second.id} run={second} {...props} />}
+      </div>
+      {first && !missing && (
+        <ExportAnswers detail={props.detail} task={first.task} answers={second ? [first, second] : [first]} />
+      )}
     </div>
   );
+}
+
+// Keep the user's comparison intent when an evidence page fails and the results unmount.
+export function useResultSelection(cohort: string | undefined) {
+  const [preferred, setPanel] = useState<string | undefined>(cohort ? 'evidence' : undefined);
+  const [filters, change] = useState(defaults);
+  const [selected, select] = useState<string[]>(cohort ? [cohort] : []);
+  return { preferred, setPanel, filters, change, selected, select };
 }
 
 export function Version({
   detail,
   providers,
   releaseId,
+  pager,
+  selection,
+  cursor,
   send,
   locked,
-}: Actions & { providers: Providers; releaseId: string | undefined }) {
+}: Actions & {
+  providers: Providers;
+  releaseId: string | undefined;
+  pager: ReactNode;
+  selection: ReturnType<typeof useResultSelection>;
+  cursor: string | undefined;
+}) {
   const arena = detail.mode === 'arena';
-  const [panel, setPanel] = useState(
-    releaseId || (arena && detail.battles.length) ? 'evidence' : detail.rankings.length ? 'rankings' : 'tasks',
+  const { preferred, setPanel, filters, change, selected, select } = selection;
+  const [initial] = useState(
+    arena && detail.battles.length
+      ? 'evidence'
+      : detail.rankings.length
+        ? 'rankings'
+        : detail.runs.length
+          ? 'evidence'
+          : 'tasks',
   );
+  const panel = preferred ?? initial;
   const [task, setTask] = useState(0);
+  const rows = rankingRows(detail, releaseId, filters);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const landing = useRef<HTMLButtonElement>(null);
+  const rankingTab = useRef<HTMLButtonElement>(null);
+  const focus = useRef<'evidence' | 'rankings' | null>(null);
+  useLayoutEffect(() => {
+    if (focus.current !== panel) return;
+    focus.current = null;
+    const target =
+      panel === 'evidence' ? landing.current : opener.current?.isConnected ? opener.current : rankingTab.current;
+    if (target?.isConnected) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: panel === 'evidence' ? 'start' : 'center' });
+    }
+  }, [panel]);
   const visited = useVisitedTabs(panel);
   const labels = useSubjectLabels([
     ...new Set([
       detail.subjectId,
+      ...rows.filter((item) => selected.includes(cohortKey(item))).map((item) => item.releaseId),
       ...(releaseId ? [releaseId] : []),
       ...(detail.judge ? [detail.judge.releaseId] : []),
       ...detail.tasks.flatMap((item) => (item.workId ? [item.workId] : [])),
@@ -373,34 +284,52 @@ export function Version({
   const instruction = detail.mode === 'judgment' ? judgmentInstruction : detail.instruction;
   return (
     <>
-      <header className="grid min-w-0 gap-3">
-        <div className={row}>
-          <SubjectLink id={detail.subjectId} labels={labels} fallback={m.benchmark_subject()} />
-          <a className={link} href={href({ subjectId: detail.subjectId })}>
-            {m.benchmark_versions()}
-          </a>
-          {send && detail.owned && <Remove id={detail.id} send={send} locked={locked} />}
-        </div>
+      <header className="grid min-w-0 gap-2">
         <PageHeading>
           {detail.title} · {detail.version}
         </PageHeading>
         <p className={help}>
-          {detail.publisher} · {date(detail.createdAt)} · {detail.category} · {modes()[detail.mode]} ·{' '}
-          {outputTypes()[detail.outputType]} ·{' '}
+          {detail.publisher} · {date(detail.createdAt)} · {detail.category} · {outputTypes()[detail.outputType]} ·{' '}
           {detail.visibility === 'private' ? m.library_visibility_private() : m.library_visibility_public()}
         </p>
-        {instruction && (
-          <p className={prose} dir="auto">
-            {instruction}
-          </p>
-        )}
-        {detail.rubric && detail.judge && (
-          <NativeDisclosure label={m.benchmark_rubric()}>
-            <SubjectLink labels={labels} id={detail.judge.releaseId} fallback={detail.judge.releaseId} /> ·{' '}
-            {detail.judge.provider}
-            <p className={prose}>{detail.rubric}</p>
-          </NativeDisclosure>
-        )}
+        <NativeDisclosure
+          label={
+            m.benchmark_method() + ' · ' + modes()[detail.mode] + ' · ' + m.benchmark_tasks() + ' ' + detail.taskCount
+          }
+        >
+          <div className="grid gap-2">
+            <div className={row}>
+              <SubjectLink id={detail.subjectId} labels={labels} fallback={m.benchmark_subject()} />
+              <a className={link} href={href({ subjectId: detail.subjectId })}>
+                {m.benchmark_versions()}
+              </a>
+              {send && detail.owned && <Remove id={detail.id} send={send} locked={locked} />}
+            </div>
+            {arena && (
+              <p>
+                {m.benchmark_arena_score()} {m.benchmark_blind()}
+              </p>
+            )}
+            {detail.mode === 'judgment' && (
+              <p>{detail.visibility === 'private' ? m.benchmark_private_judgment() : m.benchmark_judgment_score()}</p>
+            )}
+            {detail.mode === 'exact' && <p>{m.benchmark_exact_score()}</p>}
+            {detail.mode === 'rubric' && <p>{m.benchmark_judge_score()}</p>}
+            <p className={help}>{m.benchmark_ranking_help()}</p>
+            {instruction && (
+              <p className={prose} dir="auto">
+                {instruction}
+              </p>
+            )}
+            {detail.rubric && detail.judge && (
+              <NativeDisclosure label={m.benchmark_rubric()}>
+                <SubjectLink labels={labels} id={detail.judge.releaseId} fallback={detail.judge.releaseId} /> ·{' '}
+                {detail.judge.provider}
+                <p className={prose}>{detail.rubric}</p>
+              </NativeDisclosure>
+            )}
+          </div>
+        </NativeDisclosure>
         {releaseId && (
           <div className={row}>
             <SubjectLink id={releaseId} labels={labels} fallback={releaseId} />
@@ -420,16 +349,34 @@ export function Version({
           </NativeDisclosure>
         )}
       </header>
-      <Tabs value={panel} onValueChange={(value) => setPanel(String(value))} className="min-w-0 gap-5">
-        <div className="overflow-x-auto pb-2">
+      <Tabs value={panel} onValueChange={(value) => setPanel(String(value))} className="min-w-0 gap-3 sm:gap-5">
+        <div className="overflow-x-auto">
           <TabsList variant="line">
-            <TabsTrigger value="rankings">{m.benchmark_rankings()}</TabsTrigger>
+            <TabsTrigger value="rankings" ref={rankingTab}>
+              {m.benchmark_rankings()}
+            </TabsTrigger>
             <TabsTrigger value="evidence">{arena ? m.benchmark_arena() : m.authored_evidence()}</TabsTrigger>
             <TabsTrigger value="tasks">{m.benchmark_tasks()}</TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="rankings" keepMounted={visited.includes('rankings')}>
-          <Rankings detail={detail} />
+          <Rankings
+            detail={detail}
+            filtered={rows}
+            filters={filters}
+            change={(next) => {
+              change(next);
+              select([]);
+            }}
+            selected={selected}
+            select={select}
+            inspect={(keys, button) => {
+              opener.current = button;
+              focus.current = 'evidence';
+              select(keys);
+              setPanel('evidence');
+            }}
+          />
         </TabsContent>
         <TabsContent value="evidence" keepMounted={visited.includes('evidence')}>
           {arena ? (
@@ -441,8 +388,43 @@ export function Version({
               ))}
             </section>
           ) : (
-            <Results {...common} />
+            <div className="grid min-w-0 gap-4">
+              <div className={row}>
+                <Button
+                  ref={landing}
+                  variant="outline"
+                  size="sm"
+                  className="scroll-mt-32"
+                  onClick={() => {
+                    focus.current = 'rankings';
+                    setPanel('rankings');
+                  }}
+                >
+                  ← {m.benchmark_rankings()}
+                </Button>
+                {selected.length > 0 && (
+                  <Button variant="ghost" size="sm" onClick={() => select([])}>
+                    {m.collection_workbench_clear_selection()}
+                  </Button>
+                )}
+              </div>
+              {filterLabel(filters) && (
+                <div className={row}>
+                  <span className={help}>{filterLabel(filters)}</span>
+                  <Button size="sm" variant="ghost" onClick={() => change(defaults)}>
+                    {m.refinement_clear()}
+                  </Button>
+                </div>
+              )}
+              {instruction && (
+                <p className={prose} dir="auto">
+                  {instruction}
+                </p>
+              )}
+              <Results key={JSON.stringify([cursor, selected, filters])} {...common} rows={rows} selected={selected} />
+            </div>
           )}
+          {pager}
         </TabsContent>
         <TabsContent value="tasks" keepMounted={visited.includes('tasks')} className="min-w-0">
           <div className="grid min-w-0 gap-5">
@@ -454,6 +436,11 @@ export function Version({
                 options={Object.fromEntries(detail.tasks.map((_, i) => [i, taskName(i)]))}
                 onChange={(e) => setTask(Number(e.currentTarget.value))}
               />
+            )}
+            {instruction && (
+              <p className={prose} dir="auto">
+                {instruction}
+              </p>
             )}
             <Task detail={detail} index={task} labels={labels} />
             <Rating detail={detail} index={task} send={send} locked={locked} />
@@ -467,6 +454,8 @@ export function Version({
                 send={(action, confirmed) =>
                   send(action, () => {
                     confirmed?.();
+                    change(defaults);
+                    select([]);
                     setPanel('evidence');
                   })
                 }

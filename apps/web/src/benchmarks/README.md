@@ -2,10 +2,14 @@
 
 [Product contract](../../../../docs/benchmarks.md) · [Shared data](../../../../packages/document/src/benchmarks.ts)
 
-Open **More → Benchmarks** for the directory. A Benchmark Subject links to `/benchmarks?subjectId=…`
-and a model release to `/benchmarks?releaseId=…`. Search or use an exact catalogue ID. Open a specific
-version at `/benchmarks?id=…`. An optional release filter on this address selects the evidence stream
-for that release. Arena comparisons always use the unfiltered version.
+Open **Browse by type → Benchmarks** or **More → Benchmarks**. The **Versions** scope in the site
+header filters the current directory page by title, version, publisher or category. Remove the scope
+to search the site. **Benchmark subject · Model release** opens catalogue lookups and exact ID entry.
+A Benchmark Subject links to `/benchmarks?subjectId=…` and a model release to
+`/benchmarks?releaseId=…`. Open a specific version at `/benchmarks?id=…`. The optional release
+filter selects the evidence stream for that release. Kernel still returns the complete ranking, so Web
+also scopes the displayed ranking and the directory index to the release. Arena comparisons always
+use the unfiltered version.
 
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
@@ -13,28 +17,42 @@ for that release. Arena comparisons always use the unfiltered version.
 - **Tasks** shows the selected input, applicable revision and digest. Submit or run one case. The
   workspace refreshes the version while jobs are pending. A signed-in reader can rate a public
   Judgment revision once. Private Judgment versions collect predictions only.
-- **Rankings** leads to **Evidence**. Choose a task from the current page and compare its answers side
-  by side. Follow the source for an external claim. Page through older evidence separately from the
-  ranking rows. **Arena** hides attribution until Kernel supplies a reveal. External media opens only
-  after an explicit link disclosure. Its host or content can give away the source.
+- In **Rankings**, open **Evidence** for one result or select **Compare** and choose a second result.
+  Match the release, provider, origin, temperature and token limit of each selected result. The picker
+  offers only tasks on this evidence page with answers from every selection. A missing match keeps
+  the selection while paging or retrying. Each sample keeps its own score, time and source. If a
+  chosen answer disappears, pick another explicitly. **Rankings** returns to the opener when present.
+  Use the **Evidence** tab with an empty selection to pick individual answers from matching results.
+  Page through older evidence separately from the ranking rows. **Arena** hides attribution until
+  Kernel supplies a reveal. External media opens only after an explicit link disclosure. Its host
+  or content can give away the source.
 - **Compare** in the directory retains up to five selected versions across pages of that directory.
   Each selection loads one detail page. The weighted index uses complete task coverage and keeps
   model release, provider, origin and settings together. Scores in publication order link back to
-  the evidence. Deltas describe adjacent versions of one publisher, Subject and scoring method.
-  Choose **Copy link** for a public comparison. The link carries only the selected version IDs and
+  the release, with a same-tab selection for the clicked result. Deltas require complete scores on
+  adjacent versions of one publisher, Subject and scoring method. **Copy link** is available for a
+  public comparison of all releases. The link carries only the selected version IDs and
   integer weights from 1 to 100. Each recipient sees current results under their own access grants.
   Withdrawn or inaccessible versions prevent a partial index from replacing the requested one.
 
 The workspace reads through session-bound server functions. A command with an uncertain result keeps
 the same payload and request key for retry. Changing account, locale or address retires the local
-workspace. No tasks or reader responses are persisted in browser storage.
+workspace. A single in-memory return to the same directory history entry, locale and viewer restores
+the page, query, versions, weights and opener. All results require fresh reads. No tasks or reader
+responses are persisted in browser storage.
 
 Sort rankings by score, coverage, mean cost, duration or throughput. Filter by evidence origin and
-set a cost or latency ceiling to exclude unmeasured rows. These controls affect only the visible
-table. **Best value by budget** filters to the price frontier within each evidence source.
+set a cost or latency ceiling to exclude unmeasured rows. Score sorting puts complete coverage first.
+Filters apply to rankings and their identified evidence. Changing filters in Rankings clears the prior selection.
+**Best value by budget** filters to the price frontier within each evidence source.
 The weighted index always uses the underlying version data.
 
 Use **Export JSON** on selected answers or a revealed pair. The [Conversation](../../../../docs/conversations.md)
 file preserves the common input as a parent turn, each reply's release and available token and time
 measurements. Review the import in Studio before sharing it. Ballots, reader responses, answer keys
 and private execution settings stay out of the file.
+
+Storybook **Pages / Discover / Benchmarks** uses fictional, read-only examples.
+**Measured Answers** opens a version from Browse and compares the same release under two temperatures.
+**Retry Evidence** follows an external claim across a failed page read. **Weighted Versions** opens a
+shared comparison in which one perfect claim covers only a single task.
