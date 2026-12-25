@@ -1,8 +1,7 @@
-import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
+import { prepareCredit, visitCredit } from '../../account/profile/credit-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { setMyLogsStory, type MyLogsScenario } from '../../../kernel/fake/my-logs';
-import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, libraryLogReady, pagePaths } from '../../page';
 
@@ -20,29 +19,24 @@ type Story = StoryObj<typeof meta>;
 export const SignedIn: Story = {
   name: 'Signed In',
   play: libraryLogReady,
-  render: () => <PageStory visitor="Signed In" path={pagePaths['library-log']} />,
+  render: () => <PageStory prepareFixture={prepareCredit} visitor="Signed In" path={pagePaths['library-log']} />,
 };
 export const SignedOut: Story = {
   name: 'Signed Out',
   play: async (context) => {
     await libraryLogReady(context);
-    const author = within(context.canvasElement).getByRole('link', { name: /Mira Okabe.*@mira/ });
-    await expect(author).toHaveAttribute('href', `/${getLocale()}/@mira`);
+    await visitCredit(context.canvasElement);
   },
-  render: () => (
-    <PageStory
-      visitor="Signed Out"
-      prepareFixture={() => installProfileAccessFixture('visitor')}
-      path={pagePaths['library-log']}
-    />
-  ),
+  render: () => <PageStory prepareFixture={prepareCredit} visitor="Signed Out" path={pagePaths['library-log']} />,
 };
 
 // Constructed response variations through the public route, pending native recordings and rendered review.
 function publicScenario(value: MyLogsScenario) {
   return () => setMyLogsStory(value);
 }
-const publicRoute = () => <PageStory visitor="Signed Out" path={pagePaths['library-log']} />;
+const publicRoute = () => (
+  <PageStory prepareFixture={prepareCredit} visitor="Signed Out" path={pagePaths['library-log']} />
+);
 export const DeletedAuthor: Story = {
   name: 'Reading note retained after account deletion',
   beforeEach: publicScenario('public-deleted-author'),

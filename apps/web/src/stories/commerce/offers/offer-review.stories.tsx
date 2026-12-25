@@ -1,4 +1,4 @@
-import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
+import { prepareCredit, visitCredit } from '../../account/profile/credit-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -48,20 +48,25 @@ async function reviewOffer(context: { canvasElement: HTMLElement }, verify = off
 }
 
 export const PostRevisions: Story = {
-  render: () => <PageStory visitor="Signed In" path={`/offers/${postSubjectOffer.id}`} />,
+  render: () => (
+    <PageStory prepareFixture={prepareCredit} visitor="Signed In" path={`/offers/${postSubjectOffer.id}`} />
+  ),
   async play({ canvasElement }) {
     const view = within(canvasElement);
     await expect(await view.findByRole('heading', { name: m.benefit_post_heading() })).toBeVisible();
     await readyToBuy(view);
     await expect(view.queryByText(m.benefit_fixed_version())).toBeNull();
+    await visitCredit(canvasElement);
+    await readyToBuy(view);
   },
 };
+const buyer = () => <PageStory prepareFixture={prepareCredit} visitor="Signed In" path={pagePaths.offer} />;
 export const SignedIn: Story = {
   name: 'Buyer',
   async play(context) {
     await reviewOffer(context);
   },
-  render: () => <PageStory visitor="Signed In" path={pagePaths['offer']} />,
+  render: buyer,
 };
 export const SignedOut: Story = {
   name: 'Signed out',
@@ -69,13 +74,7 @@ export const SignedOut: Story = {
     const view = await reviewOffer(context);
     await expect(view.getByRole('link', { name: /Mira Okabe.*@mira/ })).toHaveAttribute('href', localizeHref('/@mira'));
   },
-  render: () => (
-    <PageStory
-      visitor="Signed Out"
-      prepareFixture={() => installProfileAccessFixture('visitor')}
-      path={pagePaths['offer']}
-    />
-  ),
+  render: () => <PageStory prepareFixture={prepareCredit} visitor="Signed Out" path={pagePaths['offer']} />,
 };
 export const LongCjkTitle: Story = {
   name: 'Long CJK Title',
@@ -102,12 +101,12 @@ export const LongCjkTitle: Story = {
     await waitFor(() => expect(opener).toHaveFocus());
     await expect(view.getByRole('button', { name: m.offer_buy() })).toBeEnabled();
   },
-  render: () => <PageStory visitor="Signed In" path={pagePaths['offer-cjk']} />,
+  render: () => <PageStory prepareFixture={prepareCredit} visitor="Signed In" path={pagePaths['offer-cjk']} />,
 };
 export const Delisted: Story = {
   name: 'Delisted',
   play: offerDelistedReady,
-  render: () => <PageStory visitor="Signed In" path={pagePaths['offer-delisted']} />,
+  render: () => <PageStory prepareFixture={prepareCredit} visitor="Signed In" path={pagePaths['offer-delisted']} />,
 };
 export const KernelUnavailable: Story = {
   name: 'Kernel unavailable',
@@ -132,9 +131,9 @@ export const KernelUnavailable: Story = {
       window.fetch = originalFetch;
     }
   },
-  render: () => <PageStory visitor="Signed In" path={pagePaths.offer} />,
+  render: buyer,
 };
-export const ExposureOpen: Story = exposureStory(pagePaths.offer);
+export const ExposureOpen: Story = { ...exposureStory(pagePaths.offer), render: buyer };
 export const ExposureClosed: Story = exposureStory(pagePaths.offer, true);
 
 export const TermsChanged: Story = {
@@ -170,13 +169,13 @@ export const TermsChanged: Story = {
       window.fetch = originalFetch;
     }
   },
-  render: () => <PageStory visitor="Signed In" path={pagePaths.offer} />,
+  render: buyer,
 };
 
 export const MappedFixedEdition: Story = {
   name: 'Review the Fixed Edition Promise',
   tags: ['interaction'],
-  render: () => <PageStory visitor="Signed In" path={pagePaths.offer} />,
+  render: buyer,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: m.benefit_heading() });
@@ -204,7 +203,7 @@ export const MappedFixedEdition: Story = {
 
 function recoveryStory(problem: (typeof acquisitionProblems)[keyof typeof acquisitionProblems]): Story {
   return {
-    render: () => <PageStory visitor="Signed In" path={pagePaths.offer} />,
+    render: buyer,
     async play({ canvasElement, step }) {
       const originalFetch = window.fetch;
       let starts = 0;
