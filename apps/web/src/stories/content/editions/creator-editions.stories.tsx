@@ -91,3 +91,5 @@ export const Unavailable: Story = { args: { state: 'unavailable' } };
 export const Empty: Story = { args: { state: 'empty' } };
 export const Loading: Story = { args: { state: 'loading' } };
 export const SignIn: Story = { args: { state: 'sign-in' } };
+
+export const NoPosts: Story = { args: { state: 'no-posts' } };

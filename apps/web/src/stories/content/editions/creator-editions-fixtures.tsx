@@ -1,3 +1,6 @@
+import { editionCreateSearch } from '../../../content-editions/edition-create';
+import { EditionCreateRoute } from '../../../content-editions/edition-create-route';
+import { publicationFixture, fixedText, identity } from './edition-publication-fixtures';
 import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -71,6 +74,7 @@ export const withdrawnEditionFixture: EditionMetadata = {
 export type CreatorEditionsExampleState =
   | 'editions'
   | 'sparse'
+  | 'no-posts'
   | 'empty'
   | 'denied'
   | 'unavailable'
@@ -84,7 +88,7 @@ export function creatorEditionsFixture(state: CreatorEditionsExampleState): Crea
       next: 'constructed-next-page',
     };
   if (state === 'sparse') return { kind: 'ready', editions: [], next: 'constructed-next-page' };
-  if (state === 'empty') return { kind: 'ready', editions: [], next: null };
+  if (state === 'empty' || state === 'no-posts') return { kind: 'ready', editions: [], next: null };
   return { kind: state };
 }
 
@@ -109,26 +113,76 @@ export function CreatorEditionsExample({
         </AppShell>
       ),
     });
+    let fixture: ReturnType<typeof publicationFixture> | undefined;
+    let loaded: Awaited<ReturnType<typeof publicationFixture>>;
+    const create = createRoute({
+      getParentRoute: () => root,
+      path: '/editions/new',
+      validateSearch: editionCreateSearch,
+      loader: async ({ deps }) => {
+        loaded = await (fixture ??= publicationFixture(state === 'editions' ? 'resumed-draft' : 'browse'));
+        return deps.editionId ? loaded.api.resume(deps.editionId) : undefined;
+      },
+      loaderDeps: ({ search }) => search,
+      component: () => {
+        const { api } = loaded;
+        return (
+          <EditionCreateRoute
+            api={api}
+            candidates={async ({ kind }) => ({
+              next: null,
+              entries:
+                kind === 'review' && state !== 'no-posts'
+                  ? [
+                      { ...identity, title: '夜の航路', date: '2026-10-31T12:00:00Z', excerpt: fixedText },
+                      ...(state === 'empty'
+                        ? [
+                            {
+                              title: publishedTitle,
+                              postId: '0192f3a0-6c1e-7b2a-9d4e-000000000002',
+                              revisionId: publishedEditionFixture.revisionId,
+                              date: '2026-10-23T17:05:00Z',
+                              excerpt:
+                                'Even after the changes to the timetable, the mail train kept its long stop at the frozen lake.',
+                            },
+                          ]
+                        : []),
+                    ]
+                  : [],
+            })}
+          />
+        );
+      },
+    });
     const route = createRoute({
       getParentRoute: () => root,
       path: '/editions/',
       validateSearch: creatorEditionsRouteSearch,
       loaderDeps: ({ search }) => search,
-      loader: async () =>
-        page.kind === 'ready'
+      loader: async () => {
+        const saved = (await fixture)?.currentEdition();
+        const editions = page.kind === 'ready' ? page.editions : [];
+        return page.kind === 'ready'
           ? loadCreatorEditions(
               {
-                get: async () => ({ status: 200, data: { editions: page.editions, next: page.next } }),
+                get: async () => ({
+                  status: 200,
+                  data: {
+                    editions: saved ? [saved, ...editions.filter((e) => e.editionId !== saved.editionId)] : editions,
+                    next: page.next,
+                  },
+                }),
               },
               creatorEditionFixture.creatorAccountId,
               'Bearer constructed-story-creator',
               cursor ? { cursor } : {},
             )
-          : page,
+          : page;
+      },
       component: CreatorEditionsRoute,
     });
     const router = createRouter({
-      routeTree: root.addChildren([route]),
+      routeTree: root.addChildren([route, create]),
       history: createMemoryHistory({ initialEntries: [entry] }),
       context: { queryClient, credentialMode: 'session' },
       rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
