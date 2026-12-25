@@ -224,6 +224,8 @@ type CopyResult =
   | { kind: 'copied' }
   | { kind: 'manual'; url: string; isCurrent: () => boolean; focusIntent: CopyFocusIntent | null };
 
+type ReportActionLabels = { moreActions: string; report: string; target?: string };
+
 export type ReportEntry = Readonly<{
   title: string;
   description: string;
@@ -271,7 +273,7 @@ export function ResourceMoreActions({
   showCopyLink?: boolean;
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
-  labels?: { moreActions: string; report: string };
+  labels?: ReportActionLabels;
   favoriteThreadId?: string;
   sourceIsCurrent?: () => boolean;
   /** A read can show public content before its session-bound actions are admitted. */
@@ -382,7 +384,7 @@ function ReportActionsVisit({
   manuscript?: ManuscriptSelection;
   verification: VerificationConfig | undefined;
   canStartReport: boolean;
-  actionLabels: { moreActions: string; report: string } | undefined;
+  actionLabels: ReportActionLabels | undefined;
   favoriteThreadId: string | undefined;
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
@@ -859,7 +861,9 @@ function ReportActionsVisit({
   const dialogLabels = {
     ...labels(
       activeReportEntry?.title ?? resourceReportLabel ?? m.report_title(),
-      reportContext(reportKind, shareTitle),
+      actionLabels?.target
+        ? `${actionLabels.target} · ${m.reporter_status_privacy()}`
+        : reportContext(reportKind, shareTitle),
     ),
     ...(activeReportEntry
       ? { description: activeReportEntry.description, detailsRequiredHint: activeReportEntry.detailsHint }
@@ -929,10 +933,11 @@ function ReportActionsVisit({
             {m.editorial_retry()}
           </DialogTrigger>
           <DialogContent data-slot="report-recovery" className="max-h-[90dvh] gap-4 overflow-y-auto wrap-anywhere">
-            <DialogTitle className="pe-8">{m.report_title()}</DialogTitle>
+            <DialogTitle className="pe-8">{resourceReportLabel ?? m.report_title()}</DialogTitle>
             <DialogDescription>{m.report_retry_uncertain()}</DialogDescription>
             <p className="font-medium">
-              {reportTargetKind(uncertainReport.target.kind)} · {submittedReason(uncertainReport.reason)}
+              {actionLabels?.target ?? reportTargetKind(uncertainReport.target.kind)} ·{' '}
+              {submittedReason(uncertainReport.reason)}
             </p>
             {verification && canReport && !retryingReport && (
               <Verification
