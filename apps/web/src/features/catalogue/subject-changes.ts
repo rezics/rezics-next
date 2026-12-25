@@ -1,9 +1,12 @@
-import type { KernelClient } from '@rezics/client';
-import { pageText } from '../pages/shared';
+import type { KernelClient, SubjectRead } from '@rezics/client';
+import { pageText, type Stmt } from '../pages/shared';
 import { originalLanguage } from '../../subject/language';
 import { candidateContext } from '../../subject/candidates';
 import { subjectHref } from '../../subject/subject-href';
-import type { SourceDefinitions } from './subject-sources';
+import type { SubjectSummary } from '../../media/summary';
+import type { Related } from '../../subject/types';
+import { sourceFact } from './source-fields';
+import { publicSourceStatements, type SourceFact, type SourceDefinitions } from './subject-sources';
 import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
 
 /** Metadata comes from the generated native listing, never from a second history store. */
@@ -24,6 +27,8 @@ export type ChangesPage = {
   id: string;
   title: ReturnType<typeof pageText>;
   typeLabel: ReturnType<typeof pageText>;
+  type?: string;
+  summary?: SubjectSummary;
   href: string;
   revisions: RevisionRow[];
   next: string | null;
@@ -54,6 +59,10 @@ export type ChangeDetail = {
   id: string;
   revision: number;
   summary: ChangeSummary;
+  publicField?: {
+    values: { snak: SourceFact['snak']; matches: boolean }[];
+    related: Related;
+  };
   metadata?: NativeRevisionDetail['revision'];
   /** Localized, emitted definition labels. Missing labels remain neutral. */
   propertyLabel?: ReturnType<typeof pageText>;
@@ -254,6 +263,16 @@ export async function readSubjectChanges(
       page: {
         id,
         title,
+        type: current.data.subject.type,
+        summary:
+          current.data.summary?.id === id
+            ? {
+                id,
+                type: current.data.subject.type,
+                ...(current.data.summary.types ? { types: current.data.summary.types } : {}),
+                cover: current.data.summary.cover ?? null,
+              }
+            : null,
         typeLabel: pageText(definitions?.types[current.data.subject.type]?.labels, locale),
         href: subjectHref({ id, label: title.text }, locale).href,
         // No provenance or release identifiers are serialized into the private page model.
@@ -266,6 +285,46 @@ export async function readSubjectChanges(
   } catch {
     return { kind: 'unavailable' };
   }
+}
+
+/** Only the current public Global reading can supply values. Never fill a historical slot by position. */
+function currentField(
+  read: SubjectRead,
+  summary: ChangeSummary,
+  locale: string,
+  definitions?: SourceDefinitions,
+): ChangeDetail['publicField'] {
+  if (
+    !('property' in summary) ||
+    summary.context !== candidateContext ||
+    read.subject.context !== candidateContext ||
+    read.selectedSynopsis
+  )
+    return;
+  const property = summary.property;
+  if (!Object.hasOwn(read.subject.statements, property)) return;
+  const rows = publicSourceStatements(
+    read.subject,
+    property,
+    read.subject.statements[property] as Stmt[],
+    locale,
+    originalLanguage(read.subject),
+  );
+  const related: Related = {};
+  const values = rows
+    .flatMap((row) => sourceFact(row, read.related, (id) => pageText(definitions?.properties[id]?.labels, locale)))
+    .flatMap(({ snak, display, statement }) => {
+      if (display || snak.property.id !== property) return [];
+      if (snak.property.data_type === 'wikibase-item' && snak.value.type === 'value') {
+        const key = snak.value.content;
+        if (typeof key !== 'string' || !Object.hasOwn(read.related, key) || !read.related[key]) return [];
+        related[key] = read.related[key];
+      }
+      const matches =
+        summary.kind !== 'adoption' && summary.reading?.selected === true && summary.candidate === statement;
+      return [{ snak, matches }];
+    });
+  return values.length ? { values, related } : undefined;
 }
 
 export async function readSubjectChange(
@@ -323,12 +382,18 @@ export async function readSubjectChange(
     if (detail.kind !== 'ready') return detail;
     if (detail.detail.id !== id || detail.detail.revision !== revision)
       return { kind: 'unavailable', currentOperations };
-    if ('property' in detail.detail.summary && options.definitions) {
-      const definitions = await options.definitions.catch(() => undefined);
-      detail.detail.propertyLabel = pageText(
-        definitions?.properties[detail.detail.summary.property]?.labels,
-        options.locale ?? 'en',
-      );
+    if ('property' in detail.detail.summary) {
+      const definitions = await options.definitions?.catch(() => undefined);
+      const publicField =
+        current.status === 200 && current.data
+          ? currentField(current.data, detail.detail.summary, options.locale ?? 'en', definitions)
+          : undefined;
+      if (publicField) detail.detail.publicField = publicField;
+      if (definitions)
+        detail.detail.propertyLabel = pageText(
+          definitions?.properties[detail.detail.summary.property]?.labels,
+          options.locale ?? 'en',
+        );
     }
     return { ...detail, currentOperations };
   } catch {

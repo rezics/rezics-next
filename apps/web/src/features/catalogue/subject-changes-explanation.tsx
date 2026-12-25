@@ -1,3 +1,4 @@
+import { SourceValue } from './source-value';
 import { Link } from '@tanstack/react-router';
 import { BookOpen, MessagesSquare } from 'lucide-react';
 import { useId } from 'react';
@@ -38,7 +39,7 @@ function CurrentEntryReading({
   const linkClass = `${actionClassName} inline-flex items-center gap-2 font-medium text-primary underline underline-offset-4`;
   return (
     <div className="min-w-0 border-t border-border pt-3 text-sm">
-      <p id={noteId} className="max-w-prose leading-relaxed text-muted-foreground">
+      <p id={noteId} className={scoped ? 'max-w-prose leading-relaxed text-muted-foreground' : 'sr-only'}>
         {scoped ? m.rwdecisionpath_context({}, { locale }) : m.rwdecisionpath_current({}, { locale })}
       </p>
       <div className="flex min-w-0 flex-wrap gap-x-5">
@@ -139,19 +140,30 @@ function CurrentCorrectionAction({
   pageHref,
   currentOperations,
   onCorrectCurrent,
+  signIn,
 }: {
   detail: ChangeDetail;
   revision: number;
   locale: string;
   pageHref?: string | undefined;
   currentOperations?: CurrentOperationsRead | undefined;
+  signIn?: string | undefined;
   onCorrectCurrent?: ((address: CurrentCorrectionAddress, href: string, revision: number) => boolean) | undefined;
 }) {
   const o = { locale: locale as never };
+  const address = correctionAddress(detail);
+  if (signIn && address)
+    return (
+      <a
+        className={actionClassName + ' inline-flex items-center text-primary underline underline-offset-4'}
+        href={signIn}
+      >
+        {address.kind === 'terms' ? m.changes_correct_terms({}, o) : m.changes_correct_current({}, o)}
+      </a>
+    );
   if (!currentOperations || currentOperations.state === 'unavailable')
     return <p role="status">{m.changes_correction_unavailable({}, o)}</p>;
   if (currentOperations.state === 'preparing') return <p role="status">{m.changes_correction_preparing({}, o)}</p>;
-  const address = correctionAddress(detail);
   if (!address) return <p role="status">{m.changes_correction_unavailable({}, o)}</p>;
   const operation = address.kind === 'terms' ? 'subject.terms' : 'subject.propose';
   if (!currentOperations.operations.includes(operation))
@@ -179,6 +191,8 @@ export function ChangeExplanation({
   onReviewCandidate,
   currentOperations,
   onCorrectCurrent,
+  signIn,
+  decisionHref,
 }: {
   detail: ChangeDetail;
   revision: number;
@@ -186,11 +200,16 @@ export function ChangeExplanation({
   pageHref?: string | undefined;
   onReviewCandidate?: ((address: CurrentCandidateAddress, href: string, revision: number) => boolean) | undefined;
   currentOperations?: CurrentOperationsRead | undefined;
+  signIn?: string | undefined;
+  decisionHref?: string | undefined;
   onCorrectCurrent?: ((address: CurrentCorrectionAddress, href: string, revision: number) => boolean) | undefined;
 }) {
   const o = { locale: locale as never };
   const summary = detail.summary;
   const reading = summary.kind === 'candidate' || summary.kind === 'decision' ? summary.reading : undefined;
+  const values = detail.publicField;
+  const matched = pageHref && values?.values.some((value) => value.matches);
+  const onlyProposal = matched && values?.values.length === 1;
   const rank = (value: 'normal' | 'preferred' | 'deprecated') =>
     value === 'normal'
       ? m.candidate_rank_normal({}, o)
@@ -206,17 +225,44 @@ export function ChangeExplanation({
   return (
     <div className="min-w-0 space-y-3">
       {detail.propertyLabel?.text && (
-        <p lang={detail.propertyLabel.lang} className="font-medium">
+        <p lang={detail.propertyLabel.lang} className="text-lg font-semibold">
           {detail.propertyLabel.text}
         </p>
       )}
-      <p>
+      {pageHref && (values || summary.kind === 'candidate' || summary.kind === 'decision') && (
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {!matched && (summary.kind === 'candidate' || summary.kind === 'decision') && (
+            <div className="min-w-0 flex-1 basis-36">
+              <span className="text-sm text-muted-foreground">{m.candidate_proposed({}, o)}</span>
+              <p className="text-sm">{m.changes_proposed_missing({}, o)}</p>
+            </div>
+          )}
+          {values && (
+            <div className="min-w-0 flex-1 basis-36">
+              <span className="text-sm text-muted-foreground">
+                {onlyProposal ? m.candidate_proposed({}, o) : m.candidate_current({}, o)}
+              </span>
+              {values.values.map(({ snak, matches }, index) => (
+                <div key={index} className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
+                  <SourceValue snak={snak} related={values.related} locale={locale} />
+                  {matches && !onlyProposal && (
+                    <span className="text-sm font-medium text-muted-foreground">{m.candidate_proposed({}, o)}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <p className="text-sm text-muted-foreground">
         {summary.kind === 'limited'
           ? m.changes_limited({}, o)
           : summary.kind === 'terms'
             ? m.changes_terms({}, o)
             : summary.kind === 'candidate'
-              ? m.changes_proposal_detail({}, o)
+              ? matched
+                ? m.changes_proposal_live({}, o)
+                : m.changes_proposal_detail({}, o)
               : summary.kind === 'decision'
                 ? summary.decision === 'accept'
                   ? m.changes_accepted_detail({}, o)
@@ -225,6 +271,7 @@ export function ChangeExplanation({
                     : m.changes_abstained_detail({}, o)
                 : m.changes_adopted_detail({}, o)}
       </p>
+
       {summary.kind === 'terms' && (
         <dl className="divide-y divide-border text-sm" aria-label={m.changes_fields({}, o)}>
           {summary.fields.map((entry, index) => (
@@ -239,25 +286,47 @@ export function ChangeExplanation({
           ))}
         </dl>
       )}
-      {'context' in summary && summary.context && (
+      {'context' in summary && summary.context && !reading && (
         <dl className="flex min-w-0 flex-wrap gap-x-3 text-sm">
           <dt className="text-muted-foreground">{m.context_title({}, o)}</dt>
           <dd>{summary.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}</dd>
         </dl>
       )}
       {reading && (
-        <section className="space-y-2 border-t border-border pt-4 text-sm" aria-label={m.changes_current({}, o)}>
+        <section
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border pt-3 text-sm"
+          aria-label={m.changes_current({}, o)}
+        >
           <h3 className="font-medium">{m.changes_current({}, o)}</h3>
-          <p>
-            {reading.decision === null
-              ? m.candidate_unresolved({}, o)
-              : reading.decision.verdict === 'accept'
-                ? m.context_accepted({}, o)
-                : reading.decision.verdict === 'reject'
-                  ? m.candidate_rejected_state({}, o)
-                  : m.changes_abstained_detail({}, o)}
+          {'context' in summary && summary.context && (
+            <span className="text-muted-foreground">
+              {summary.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}
+            </span>
+          )}
+          <p className="basis-full">
+            <span>
+              {reading.decision === null
+                ? m.candidate_unresolved({}, o)
+                : reading.decision.verdict === 'accept'
+                  ? m.relation_evidence_accepted({}, o)
+                  : reading.decision.verdict === 'reject'
+                    ? m.candidate_rejected_state({}, o)
+                    : m.changes_abstained_detail({}, o)}
+            </span>
+            {decisionHref && reading.decision && (
+              <a
+                href={decisionHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-description={m.books_catalogue_new_tab({}, o)}
+                className="inline-flex ui-touch-target items-center ms-2 text-primary underline underline-offset-4"
+              >
+                {m.changes_revision({ revision: String(reading.decision.revision) }, o)}
+              </a>
+            )}
+            {' · '}
+            <span>{reading.selected ? m.context_selected({}, o) : m.value_not_selected({}, o)}</span>
           </p>
-          <p>{reading.selected ? m.context_selected({}, o) : m.value_not_selected({}, o)}</p>
           {reading.rank !== null && (
             <p>
               {m.candidate_rank({}, o)}: {rank(reading.rank)}
@@ -301,41 +370,52 @@ export function ChangeExplanation({
           </ol>
         </section>
       )}
-      {pageHref &&
-        onReviewCandidate &&
-        (summary.kind === 'candidate' || summary.kind === 'decision') &&
-        summary.candidate &&
-        summary.property && (
-          <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
-            <CurrentReviewLink
+      <div className="flex flex-wrap items-center gap-x-5 text-sm">
+        {signIn &&
+          (summary.kind === 'candidate' ||
+            summary.kind === 'decision' ||
+            (summary.kind === 'adoption' && !!summary.selection?.length)) && (
+            <a
+              href={signIn}
+              className={actionClassName + ' inline-flex items-center text-primary underline underline-offset-4'}
+            >
+              {m.changes_review_current({}, o)}
+            </a>
+          )}
+        {pageHref &&
+          onReviewCandidate &&
+          (summary.kind === 'candidate' || summary.kind === 'decision') &&
+          summary.candidate &&
+          summary.property && (
+            <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
+              <CurrentReviewLink
+                locale={locale}
+                pageHref={pageHref}
+                address={{
+                  subject: detail.id,
+                  property: summary.property,
+                  candidate: summary.candidate,
+                  context: summary.context ?? candidateContext,
+                }}
+                revision={revision}
+                onReviewCandidate={onReviewCandidate}
+              />
+            </section>
+          )}
+        {pageHref && correctionAddress(detail) && (signIn || onCorrectCurrent) && (
+          <section className="text-sm" aria-label={m.changes_correct_current({}, o)}>
+            <CurrentCorrectionAction
+              detail={detail}
+              revision={revision}
               locale={locale}
               pageHref={pageHref}
-              address={{
-                subject: detail.id,
-                property: summary.property,
-                candidate: summary.candidate,
-                context: summary.context ?? candidateContext,
-              }}
-              revision={revision}
-              onReviewCandidate={onReviewCandidate}
+              currentOperations={currentOperations}
+              signIn={signIn}
+              onCorrectCurrent={onCorrectCurrent}
             />
           </section>
         )}
-      {pageHref && (
-        <section
-          className="space-y-2 border-t border-border pt-3 text-sm"
-          aria-label={m.changes_correct_current({}, o)}
-        >
-          <CurrentCorrectionAction
-            detail={detail}
-            revision={revision}
-            locale={locale}
-            pageHref={pageHref}
-            currentOperations={currentOperations}
-            onCorrectCurrent={onCorrectCurrent}
-          />
-        </section>
-      )}
+      </div>
       <CurrentEntryReading detail={detail} revision={revision} locale={locale} pageHref={pageHref} />
     </div>
   );

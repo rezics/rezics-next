@@ -123,10 +123,9 @@ test('the complete Subject history family keeps independent headings, bounded su
   };
   const expectVisibleHistory = (page: Element) => {
     expect(page.querySelector('a a, button button, a button, button a')).toBeNull();
-    expect(
-      revisions(page)?.querySelector('[role="button"], [data-slot="list-row-link"], [hidden], .sr-only') ?? null,
-    ).toBeNull();
-    expect(explanation(page)?.querySelector('[hidden], .sr-only') ?? null).toBeNull();
+    expect(revisions(page).querySelector('ol button[hidden], ol button.sr-only, ol [role="button"]')).toBeNull();
+    const opened = revisions(page).querySelector('ol button[aria-pressed=true]');
+    if (opened) expect(opened.getAttribute('aria-controls')).toBe(explanation(page).id);
   };
   const terms: ChangeDetail['summary'] = {
     kind: 'terms',
@@ -206,7 +205,7 @@ test('the complete Subject history family keeps independent headings, bounded su
       currentLink(a).focus();
       await user.tab();
     });
-    expect(document.activeElement).toBe(revisions(a).querySelector('[role="checkbox"]'));
+    expect(document.activeElement).toBe(revisions(a).querySelector('[role="toolbar"] button[tabindex="0"]'));
     await act(async () => user.tab());
     expect(document.activeElement).toBe(button(a, selectFive));
     await act(async () => user.keyboard('{Enter}'));
@@ -254,7 +253,7 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(document.activeElement).toBe(button(b, selectFive));
     const current = b.querySelector(`section[aria-label="${m.changes_current()}"]`)!;
     expect(current.querySelector('h3')?.textContent).toBe(m.changes_current());
-    for (const text of [m.context_accepted(), m.context_selected(), m.candidate_rank_preferred()])
+    for (const text of [m.relation_evidence_accepted(), m.context_selected(), m.candidate_rank_preferred()])
       expect(current.textContent).toContain(text);
     expect(b.textContent).not.toContain(m.changes_current_notice());
 
@@ -583,7 +582,7 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(host.textContent).toContain(m.changes_choose());
     await show({ ...state, detail: { kind: 'ready', detail: { ...detail, summary: { kind: 'limited' } } } });
     expect(host.textContent).toContain(m.changes_limited());
-    expect(host.textContent).toContain(m.changes_current_notice());
+    expect(host.textContent).not.toContain(m.changes_current_notice());
     expect(host.querySelector(`section[aria-label="${m.changes_current()}"]`)).toBeNull();
     for (const decision of ['accept', 'reject', 'abstain'] as const) {
       await show({
@@ -610,7 +609,7 @@ test('the complete Subject history family keeps independent headings, bounded su
       expect(host.querySelector('h3')?.textContent).toBe(m.changes_current());
       expect(host.textContent).toContain(
         decision === 'accept'
-          ? m.context_accepted()
+          ? m.relation_evidence_accepted()
           : decision === 'reject'
             ? m.candidate_rejected_state()
             : m.changes_abstained_detail(),
@@ -803,7 +802,9 @@ test('the complete Subject history family keeps independent headings, bounded su
     detailRead = async () => ({ kind: 'ready', detail: { id: address.id, revision: 3, summary: terms } });
     await render(<SubjectChangesSession {...address} revision={4} />);
     await until(() => host.textContent!.includes(m.changes_retry_detail()));
-    await act(async () => oldDetail.resolve({ kind: 'ready', detail: { id: address.id, revision: 3, summary: terms } }));
+    await act(async () =>
+      oldDetail.resolve({ kind: 'ready', detail: { id: address.id, revision: 3, summary: terms } }),
+    );
     expect(host.textContent).toContain(m.changes_revision({ revision: '4' }));
     expect(host.textContent).not.toContain(m.changes_terms());
     expect(host.textContent).not.toContain(m.changes_revision({ revision: '3' }));

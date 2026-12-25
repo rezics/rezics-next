@@ -56,6 +56,43 @@ export type SourcesFailure = { kind: 'denied' | 'missing' | 'invalid' | 'conflic
 export type SourcesResult = SourcesFailure | { kind: 'ready'; page: SourcesPageData };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Shared display admission before any current statement enters Sources or Changes. */
+export function publicSourceStatements(
+  subject: SubjectRead['subject'],
+  property: string,
+  statements: Stmt[],
+  locale: string,
+  original: ReturnType<typeof originalLanguage>,
+  exactMatch = false,
+) {
+  let selected: Stmt[];
+  if (encyclopediaProperty(property)) {
+    // Match Details even for tied translations or a gated higher rank.
+    const candidate = pageDocumentReferences(subject, [property], locale)[0]?.candidate;
+    if (!candidate) return [];
+    selected = statements.filter((row) => row.id === candidate);
+  } else {
+    selected = bestRank(statements).filter((statement) => spoilerLevel(statement) <= defaultReader.spoilerLevel);
+    const languages = selected.flatMap(({ property, value }) =>
+      property.data_type === 'document' &&
+      value.type === 'value' &&
+      isRecord(value.content) &&
+      typeof value.content.language === 'string'
+        ? [value.content.language]
+        : [],
+    );
+    const language = exactMatch ? undefined : pickLanguage(languages, locale, original);
+    selected = selected.filter(
+      ({ property, value }) =>
+        exactMatch ||
+        property.data_type !== 'document' ||
+        !isRecord(value.content) ||
+        value.content.language === language,
+    );
+  }
+  return selected;
+}
+
 /** Only the current native subject read is input. Definition labels never confer disclosure or authority. */
 export function explainSubjectSources(
   read: Pick<SubjectRead, 'subject' | 'related'> & {
@@ -122,33 +159,14 @@ export function explainSubjectSources(
     );
   const fields: SourceField[] = [];
   for (const [property, statements] of Object.entries(subject.statements)) {
-    let selected: Stmt[];
-    if (encyclopediaProperty(property)) {
-      // Match Details even for tied translations or a gated higher rank.
-      const candidate = pageDocumentReferences(subject, [property], locale)[0]?.candidate;
-      if (!candidate) continue;
-      selected = (statements as Stmt[]).filter((row) => row.id === candidate);
-    } else {
-      selected = bestRank(statements as Stmt[]).filter(
-        (statement) => spoilerLevel(statement) <= defaultReader.spoilerLevel,
-      );
-      const languages = selected.flatMap(({ property, value }) =>
-        property.data_type === 'document' &&
-        value.type === 'value' &&
-        isRecord(value.content) &&
-        typeof value.content.language === 'string'
-          ? [value.content.language]
-          : [],
-      );
-      const language = exact?.kind === 'matched' ? undefined : pickLanguage(languages, locale, original);
-      selected = selected.filter(
-        ({ property, value }) =>
-          exact?.kind === 'matched' ||
-          property.data_type !== 'document' ||
-          !isRecord(value.content) ||
-          value.content.language === language,
-      );
-    }
+    const selected = publicSourceStatements(
+      subject,
+      property,
+      statements as Stmt[],
+      locale,
+      original,
+      exact?.kind === 'matched',
+    );
     const facts = selected.flatMap((statement) => sourceFact(statement, related, labelFor));
     if (!facts.length) continue;
     const relation = definitions?.properties[property]?.relation;

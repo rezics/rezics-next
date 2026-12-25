@@ -347,6 +347,29 @@ function nativeDetailFixture() {
   };
 }
 
+test('the independent public reading identifies a proposal only by exact selected statement and Global context', async () => {
+  const fixture = nativeDetailFixture();
+  const change = fixture.dto.change;
+  if (change.kind !== 'candidate') throw new Error('Expected a proposal');
+  const read = async () => {
+    const result = await fixture.transport.detail(5);
+    if (result.kind !== 'ready') throw new Error('Missing change');
+    return result.detail.publicField;
+  };
+  expect((await read())?.values).toMatchObject([{ matches: true, snak: { value: fixture.selected.value } }]);
+  fixture.respond({ ...fixture.dto, change: { ...change, candidate: crypto.randomUUID() } });
+  expect((await read())?.values).toMatchObject([{ matches: false }]);
+  fixture.respond({
+    ...fixture.dto,
+    change: { ...change, reading: { ...change.reading, selected: false, rank: null } },
+  });
+  expect((await read())?.values).toMatchObject([{ matches: false }]);
+  fixture.respond({ ...fixture.dto, change: { ...change, context: crypto.randomUUID() } });
+  expect(await read()).toBeUndefined();
+  fixture.respond({ ...fixture.dto, change: { kind: 'record' } });
+  expect(await read()).toBeUndefined();
+});
+
 test('actual native safe revision detail is rendered through the existing browser and selected-value explanation while concealed or unavailable detail stays truthful', async () => {
   const { SubjectChangesPage } = await import('../src/features/catalogue/subject-changes-page');
   const { ValueExplanationPage } = await import('../src/features/catalogue/value-explanation-page');
@@ -366,7 +389,8 @@ test('actual native safe revision detail is rendered through the existing browse
     { type: 'detail', result: detail },
   );
   const browser = renderStatic(createElement(SubjectChangesPage, { state, locale: 'en' }));
-  expect(browser).toContain(m.changes_proposal_detail());
+  expect(browser).toContain(m.changes_proposal_live());
+  expect(browser).toContain('9780156012195');
   expect(browser).toContain(m.context_selected());
   expect(browser).toContain(m.candidate_rank_preferred());
   expect(browser).toContain('/subjects/');
