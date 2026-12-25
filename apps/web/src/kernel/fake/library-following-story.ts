@@ -31,6 +31,7 @@ export type LibraryFollowingStoryMode =
   | 'native-zone'
   | 'realm-categories'
   | 'ambiguous'
+  | 'namesakes'
   | 'zone-unavailable';
 
 type ListAdmission = 'ready' | 'denied' | 'unavailable';
@@ -113,6 +114,13 @@ function nativeRows(): FollowEdge[] {
           }
         : { id: source.target.id, type: source.target.type, label: source.target.label },
   }));
+  if (mode === 'namesakes') {
+    const label = 'A field guide to the quiet libraries and reading rooms of the northern islands';
+    return rows.slice(0, 2).map((row) => ({
+      ...row,
+      target: { id: row.targetId, type: row.targetType, label },
+    }));
+  }
   if (mode === 'ambiguous') {
     const first = zoneRow();
     return [
