@@ -69,8 +69,9 @@ native execution, browser geometry, authorization or runtime acceptance; integra
 
 ## Received-page review
 
-Review controls match captured title text, exact work and offer references, and supplied payment state within the
-received page only. All active conditions apply together. Reset restores the original rows and native ordering,
+Review controls match title text, work and offer references, full sale references and payment state on the
+received page only. A full sale ID copied from a statement or a labeled sale reference copied from inspection
+selects the matching order before any title matches. No search is sent to the service or written to the URL. All active conditions apply together. Reset restores the original rows and native ordering,
 without fetching another page. No-match is separate from native empty and preparing states. Facet counts and currency
 observations describe all received rows, not an account inventory or the currently filtered subset. Work references
 do not gain an inferred work title. Equal offer references and captured titles never collapse sale identities.
