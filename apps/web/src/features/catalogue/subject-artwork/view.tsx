@@ -201,7 +201,7 @@ export function SubjectArtwork({
   locale,
   suitability,
   preview = false,
-  inlineCredit = false,
+  galleryPage = false,
   stage = false,
 }: {
   subject: string;
@@ -212,7 +212,7 @@ export function SubjectArtwork({
   suitability: Reader['suitability'];
   /** A gallery may preview its one selected image after the reader admits artwork. */
   preview?: boolean;
-  inlineCredit?: boolean;
+  galleryPage?: boolean;
   stage?: boolean;
 }) {
   const { incarnation } = useContext(ArtworkContext);
@@ -228,7 +228,7 @@ export function SubjectArtwork({
       locale={locale}
       suitability={suitability}
       preview={preview}
-      inlineCredit={inlineCredit}
+      galleryPage={galleryPage}
       stage={stage}
     />
   );
@@ -242,7 +242,7 @@ function ArtworkFact({
   locale,
   suitability,
   preview,
-  inlineCredit,
+  galleryPage,
   stage,
 }: {
   identity: string;
@@ -252,7 +252,7 @@ function ArtworkFact({
   locale: string;
   suitability: Reader['suitability'];
   preview: boolean;
-  inlineCredit: boolean;
+  galleryPage: boolean;
   stage: boolean;
 }) {
   const { reading, select, retire, fallback, canRead } = useContext(ArtworkContext);
@@ -266,6 +266,11 @@ function ArtworkFact({
   const result = selected ? reading.result : undefined;
   const busy = reading?.result.kind === 'loading';
   const attemptedPreview = useRef(false);
+  const surface = useRef<HTMLDivElement>(null);
+  function keepFocus() {
+    if (galleryPage && surface.current?.contains(document.activeElement))
+      surface.current.focus({ preventScroll: true });
+  }
   useEffect(() => {
     if (!preview || !canRead || !select || busy || result || suitability !== 'show' || !canonicalMediaId(content))
       return;
@@ -282,18 +287,25 @@ function ArtworkFact({
   }, [preview, canRead, select, busy, result, suitability, content, identity]);
   if (!canonicalMediaId(content)) return <p>{m.subject_artwork_unsupported({}, options)}</p>;
   const choose = () => {
+    keepFocus();
     setDisclosure('revealed');
     select?.({ key: identity, id: content });
   };
   const alt = m.subject_artwork_alt({ title, property: propertyLabel }, options);
   const display = (
     <div
+      ref={surface}
+      tabIndex={galleryPage ? -1 : undefined}
       data-slot="subject-artwork"
       data-statement={statement.id}
       className={
-        stage
-          ? 'relative flex h-full flex-col items-center justify-center gap-2 [overflow-wrap:anywhere]'
-          : 'min-w-0 space-y-2 [overflow-wrap:anywhere]'
+        galleryPage
+          ? !revealed || result?.kind !== 'ready'
+            ? 'flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-xl bg-muted p-4 text-center wrap-anywhere'
+            : 'min-w-0 space-y-2 wrap-anywhere [&_[data-slot=document-image]]:my-0 [&_img]:max-h-[60svh] [&_img]:object-contain'
+          : stage
+            ? 'relative flex h-full flex-col items-center justify-center gap-2 [overflow-wrap:anywhere]'
+            : 'min-w-0 space-y-2 [overflow-wrap:anywhere]'
       }
     >
       {!revealed ? <p className="text-sm text-muted-foreground">{m.subject_artwork_withheld({}, options)}</p> : null}
@@ -314,15 +326,15 @@ function ArtworkFact({
           locale={locale}
           fallback={fallback}
           stage={stage}
-          preview={preview && !inlineCredit}
+          preview={preview && !galleryPage}
         />
       ) : (
         <Button
           type="button"
-          variant="outline"
+          variant={galleryPage && !revealed ? 'default' : 'outline'}
           size="sm"
           disabled={busy || !select}
-          className={compactWrap}
+          className={galleryPage ? 'ui-control' : compactWrap}
           onClick={choose}
         >
           {result?.kind === 'unavailable'
@@ -333,7 +345,16 @@ function ArtworkFact({
         </Button>
       )}
       {revealed && suitability === 'blur' ? (
-        <Button type="button" variant="ghost" size="sm" className={compactWrap} onClick={() => setDisclosure('hidden')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={compactWrap}
+          onClick={() => {
+            keepFocus();
+            setDisclosure('hidden');
+          }}
+        >
           {m.subject_artwork_hide({}, options)}
         </Button>
       ) : null}
