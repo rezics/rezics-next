@@ -1,3 +1,4 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { SESSION_HEADER } from '@rezics/client';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { profilePage } from './fixtures';
@@ -70,6 +71,7 @@ export function installPublicProfileReportFixture() {
   const state: ProfileReportTraffic = { reports: [], reporterReads: [] };
   current = state;
   const releaseChallenge = installReportChallenge();
+  const releaseServer = prepareStoryServerRequests();
   const originalFetch = globalThis.fetch;
   const profile = {
     ...recordedPage.reads.r1.body.accounts[0]!,
@@ -77,6 +79,7 @@ export function installPublicProfileReportFixture() {
     reportProfileVersion: profileReportVersion,
   };
   let accepted = false;
+  let withdrawalKey: string | null = null;
   const intercept = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
@@ -118,6 +121,18 @@ export function installPublicProfileReportFixture() {
         { status: 201, headers: { location: `/v1/reports/${profileReportId}`, [SESSION_HEADER]: 'profile-report' } },
       );
     }
+    if (request.method === 'POST' && url.pathname === `/v1/reports/${profileReportId}:withdraw`) {
+      const key = request.headers.get('idempotency-key');
+      if (!accepted || authorization !== storyAuthorization || !key)
+        return Response.json({ code: 'not_found' }, { status: 404 });
+      if (!withdrawalKey) {
+        // The first response is lost. Refresh and an exact replay can both establish what happened.
+        withdrawalKey = key;
+        return Response.json({ code: 'deadline_exceeded' }, { status: 503 });
+      }
+      if (key !== withdrawalKey) return Response.json({ code: 'conflict' }, { status: 409 });
+      return Response.json({ reportId: profileReportId, outcome: 'withdrawn' });
+    }
     if (request.method === 'GET' && url.pathname === `/v1/reports/${profileReportId}`) {
       const view = url.searchParams.get('view');
       if (!accepted || view !== 'reporter' || authorization !== storyAuthorization)
@@ -133,8 +148,8 @@ export function installPublicProfileReportFixture() {
             evidence: null,
             reporterId: profileReporter,
             createdAt: '2026-12-03T00:00:00.000Z',
-            resolvedAt: null,
-            outcome: null,
+            resolvedAt: withdrawalKey ? '2026-12-03T00:01:00.000Z' : null,
+            outcome: withdrawalKey ? 'withdrawn' : null,
             targetAvailability: 'available',
           },
         },
@@ -147,6 +162,7 @@ export function installPublicProfileReportFixture() {
   return () => {
     if (globalThis.fetch === intercept) globalThis.fetch = originalFetch;
     releaseChallenge();
+    releaseServer();
     if (current === state) current = undefined;
   };
 }
