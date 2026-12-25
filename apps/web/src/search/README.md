@@ -275,6 +275,9 @@ Untouched empty ranges add no predicate. Edited blank bounds are invalid. Remove
 The [public Book catalogue](../../../../services/kernel/src/search/README.md#default-public-runtime-composition)
 accepts one positive Type predicate over Book, Book Series and Edition. A Browse link, a family recovery
 with repeated `f.type` values and a portable Type leaf all use that same native Subject request.
+When a standalone first-page text search is closed, offer a separate link into this family.
+Keep the closure visible. A whole ISBN leads to its exact lookup instead. Never retry automatically
+or drop a scope, refinement, advanced syntax, explicit kind or continuation to enter the public path.
 Keep the submitted text, display languages and native cursor. The header removes the whole Type group.
 The results let readers remove individual alternatives. Filters edits the group in one released picker
 without requesting facet values. Separate predicates, exact result kinds and scoped searches keep their

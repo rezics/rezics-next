@@ -137,16 +137,22 @@ function Journey({
   metadata = true,
   initiallyOpen = false,
   identity = false,
+  plain = false,
 }: {
   response: SearchWireResponse;
   metadata?: boolean;
   initiallyOpen?: boolean;
   identity?: boolean;
+  plain?: boolean;
 }) {
   const [outcome, setOutcome] = useState<SearchOutcome>(() => ({ recovery: searchRecoveryFromResponse(response) }));
   const { conditionMetadata: _metadata, ...withoutMetadata } = base;
-  const selectedState = identity ? metadataUnavailableState : state;
-  const selectedData = identity ? searchUnavailablePage(selectedState) : metadata ? base : withoutMetadata;
+  const selectedState = plain
+    ? searchLoaderDeps({ q: 'Mira', language: ['ja', 'en'] })
+    : identity
+      ? metadataUnavailableState
+      : state;
+  const selectedData = identity || plain ? searchUnavailablePage(selectedState) : metadata ? base : withoutMetadata;
   async function retry() {
     setOutcome({ recovery: { status: 'loading' } });
     const client = createKernelClient('http://search-story.local', {
@@ -160,6 +166,7 @@ function Journey({
     <PatternStory path={discoverySearchHref(getLocale(), selectedState)}>
       <AppShell>
         <SearchPage
+          standalone={plain}
           query={selectedState.query}
           initiallyOpen={initiallyOpen}
           data={{ ...selectedData, ...outcome }}
@@ -252,6 +259,18 @@ export const SessionExpired: Story = {
 };
 export const Closed: Story = {
   render: () => <Journey response={{ status: 403, error: { code: 'platform_closed' } }} />,
+};
+export const PublicBooks: Story = {
+  name: 'Choose the public catalogue when general Search is closed',
+  render: () => <Journey plain response={{ status: 403, error: { code: 'platform_closed' } }} />,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(m.search_general_closed())).toBeVisible();
+    const family = await canvas.findByRole('link', { name: m.search_empty_book_family() });
+    const url = new URL(family.getAttribute('href')!, 'https://example.test');
+    await expect(url.searchParams.get('q')).toBe('Mira');
+    await expect(url.searchParams.getAll('language')).toEqual(['ja', 'en']);
+    await expect(url.searchParams.getAll('f.type').sort()).toEqual(['bf:Instance', 'schema:Book', 'schema:BookSeries']);
+  },
 };
 export const Denied: Story = { render: () => <Journey response={{ status: 403, error: { code: 'forbidden' } }} /> };
 export const MetadataUnavailable: Story = {

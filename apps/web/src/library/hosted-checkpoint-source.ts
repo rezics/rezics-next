@@ -14,7 +14,7 @@ type HostedCheckpointQuery = NonNullable<NonNullable<Parameters<HostedCheckpoint
 export type HostedCheckpointPage = NonNullable<Awaited<ReturnType<HostedCheckpointGet>>['data']>;
 
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
-const revision = v.pipe(v.string(), v.regex(/^[1-9][0-9]{0,18}$/));
+export const hostedCheckpointRevisionSchema = v.pipe(v.string(), v.regex(/^[1-9][0-9]{0,18}$/));
 const bodyLanguage = v.pipe(
   v.string(),
   v.check((value) => canonicalLanguageKey(value) === value),
@@ -44,7 +44,7 @@ export const hostedCheckpointPageSchema = v.strictObject({
     v.array(
       v.strictObject({
         subjectId: id,
-        revision,
+        revision: hostedCheckpointRevisionSchema,
         address: checkpointAddressSchema,
         activityAt: v.string(),
         metadata,

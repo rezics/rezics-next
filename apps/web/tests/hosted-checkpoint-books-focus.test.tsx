@@ -37,6 +37,9 @@ const reads: {
   complete: (result: HostedCheckpointResult) => void;
 }[] = [];
 mock.module('../src/library/hosted-checkpoint-read', () => ({
+  checkLibraryHostedChapter: () => {
+    throw new Error('Paging must never check a particular chapter');
+  },
   readLibraryHostedCheckpoints: ({
     data,
     signal,

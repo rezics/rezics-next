@@ -10,6 +10,7 @@ import {
   type HostedCheckpointPage,
   type HostedCheckpointTransport,
 } from '../src/library/hosted-checkpoint-source';
+import { compareHostedCheckpoint } from '../src/library/hosted-checkpoint-update';
 import { hostedBookHref } from '../src/books/reader/address';
 import { HostedCheckpointBooksView } from '../src/library/hosted-checkpoint-books';
 import { m } from '../src/paraglide/messages.js';
@@ -44,6 +45,78 @@ const row = (n: number): HostedCheckpointPage['items'][number] => ({
 });
 const client = createKernelClient('https://kernel.test');
 const signal = () => new AbortController().signal;
+
+test('a saved canonical translation only offers a pinned, freshly disclosed successor', async () => {
+  const record = row(1);
+  const { address, metadata, revision, subjectId } = record;
+  if (metadata.availability !== 'available') throw new Error('missing chapter');
+  const saved = {
+    state: 'saved',
+    address: { ...address, documentPosition: { blockId: 'private-anchor', offset: 4 } },
+    revision,
+    subjectId,
+    resume: { availability: 'available', canonicalLanguage: 'fr', title: metadata.title, targetPostId: id(601) },
+  } as const;
+  const release = {
+    catalogueId: address.catalogueId,
+    kind: 'publication',
+    revisionId: id(701),
+    sourceRevisionId: id(702),
+  } as const;
+  const here = { ...metadata, selectedLanguage: 'fr' };
+  const following = { ...here, occurrenceId: id(302), title: 'The next chapter', parentId: id(808) };
+  let priorEnd = true;
+  let requests = 0;
+  let withdrawn = false;
+  const api: Parameters<typeof compareHostedCheckpoint>[0] = {
+    async metadata(_book, _occurrence, query) {
+      requests++;
+      expect(query.language).toBe('fr');
+      return { state: 'ready', value: { ...release, occurrence: here } };
+    },
+    async navigate(_book, _occurrence, query) {
+      expect(query).toMatchObject({ language: 'fr', direction: 'next', limit: '1' });
+      if (query.revisionId === address.publicationRevisionId) {
+        return {
+          state: 'ready',
+          value: { ...release, revisionId: query.revisionId, items: [], nextCursor: priorEnd ? null : 'sparse' },
+        };
+      }
+      expect(query.revisionId).toBe(release.revisionId);
+      return { state: 'ready', value: { ...release, items: [following], nextCursor: null } };
+    },
+    async catalogue() {
+      return { state: 'ready', value: withdrawn ? { ...release, revisionId: id(703) } : release };
+    },
+  };
+  const compare = () => compareHostedCheckpoint(api, saved, revision, 'en');
+  expect(await compareHostedCheckpoint(api, saved, '3', 'en')).toEqual({ state: 'stale' });
+  expect(
+    await compareHostedCheckpoint(api, { ...saved, resume: { availability: 'unavailable' } }, revision, 'en'),
+  ).toEqual({ state: 'denied' });
+  expect(requests).toBe(0);
+
+  const update = await compare();
+  if (update.state !== 'ready' || update.next.state !== 'available') throw new Error('expected successor');
+  expect(update.chapter.state).toBe('same');
+  expect(update.next.change).toBe('appended');
+  const target = new URL(update.next.href, 'https://site.test');
+  expect(target.searchParams.get('subject')).toBe(subjectId);
+  expect(target.searchParams.get('release')).toBe(release.revisionId);
+  expect(target.searchParams.get('occurrence')).toBe(following.occurrenceId);
+  expect(target.searchParams.get('returnParent')).toBe(following.parentId);
+  expect(target.searchParams.get('bodyLanguage')).toBe('fr');
+  expect(JSON.stringify(update)).not.toContain('private-anchor');
+  priorEnd = false;
+  expect(await compare()).toMatchObject({ next: { state: 'available', change: null } });
+  following.selectedLanguage = 'en';
+  expect(await compare()).toMatchObject({ next: { state: 'unavailable' } });
+  here.selectedLanguage = 'en';
+  expect(await compare()).toEqual({ state: 'language' });
+  here.selectedLanguage = 'fr';
+  withdrawn = true;
+  expect(await compare()).toEqual({ state: 'changed' });
+});
 
 test('native order, repeated Books, withheld rows and sparse continuation survive one-page receiving', () => {
   const hidden = { ...row(2), metadata: { availability: 'unavailable', occurrenceId: id(302), kind: 'unknown' } };

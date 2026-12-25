@@ -65,6 +65,40 @@ export const ResumeAfterTurn: Story = {
   },
 };
 
+export const SavedUpdates: Story = {
+  ...Reading,
+  name: 'Check the next chapter and open a revision without replacing a save',
+  play: async ({ canvas }) => {
+    const original = await canvas.findByRole('link', { name: /The Harbor Lanterns.*Les lanternes du port/ });
+    const saved = original.getAttribute('href');
+    const volume = await canvas.findByRole('button', {
+      name: m.library_hosted_updates() + ' The Meridian Register, Volume 01',
+    });
+    volume.focus();
+    await userEvent.keyboard('{Enter}');
+    const nextTitle = catalogueStressChapterTitle(novelCatalogueStress, 3);
+    const next = await canvas.findByRole('link', { name: m.book_reader_next() + ' · ' + nextTitle });
+    await expect(next).toBeVisible();
+    const harbor = canvas.getByRole('button', { name: m.library_hosted_updates() + ' The Harbor Lanterns' });
+    harbor.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(volume).toHaveAttribute('aria-expanded', 'false');
+    await expect(await canvas.findByText(m.library_hosted_revised(), { exact: false })).toBeVisible();
+    const link = canvas.getByRole('link', { name: m.gapedition_open() });
+    await expect(link).not.toHaveAttribute('href', saved!);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText((await releaseStoryChapter('current')).text)).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.library_hosted_return() });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await canvas.findByRole('link', { name: /The Harbor Lanterns.*Les lanternes du port/ });
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(returned).toHaveAttribute('href', saved!);
+    await expect(canvas.queryByRole('link', { name: m.gapedition_open() })).toBeNull();
+  },
+};
+
 export const Unavailable: Story = {
   parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
   render: () => <PageStory visitor="Signed In" path="/library/continue" />,

@@ -11,7 +11,7 @@ import {
   emptyRecoveryAlternativeHref,
 } from '../src/search/empty-recovery';
 import type { EmptyRecovery } from '../src/search/discovery';
-import { bookIsbnLookupHref, bookZeroResultsHref } from '../src/search/book-zero-results';
+import { bookClosedSearchHref, bookIsbnLookupHref, bookZeroResultsHref } from '../src/search/book-zero-results';
 import { bookCatalogueSearchRequest } from '../src/search/search-request';
 import { discoverySearchHref, searchLoaderDeps, type SearchLoaderDeps } from '../src/search/search-params';
 import { SearchResultsRegion, type SearchResultsRegionProps } from '../src/search/search-regions/results';
@@ -104,6 +104,27 @@ test('a shared Book miss reaches the public catalogue and can narrow to an Editi
   expect(bookCatalogueSearchRequest({ ...family, condition: book }, [])).toBeNull();
   expect(bookCatalogueSearchRequest({ ...family, facets: { type: ['schema:Book', 'schema:Person'] } }, [])).toBeNull();
   expect(bookCatalogueSearchRequest(state, [])).toBeNull();
+});
+
+test('a closed plain search can opt into the public Book family without dropping selectors or looping', () => {
+  const initial = searchLoaderDeps({ q: '白夜行', language: ['ja', 'en'] });
+  const link = (value: SearchLoaderDeps) => bookClosedSearchHref(value, (next) => discoverySearchHref('ja', next));
+  const family = stateFromHref(link(initial)!);
+  const request = bookCatalogueSearchRequest(family, []);
+  expect(request?.text).toBe(initial.query);
+  expect(request?.languages).toEqual(initial.languages);
+  expect(request?.filter.type.in.slice().sort()).toEqual(['bf:Instance', 'schema:Book', 'schema:BookSeries']);
+  for (const restricted of [
+    family,
+    { ...initial, cursor: 'next' },
+    { ...initial, syntax: 'advanced' as const },
+    { ...initial, resourceScope: { kind: 'realm' as const, id: realm } },
+    { ...initial, type: 'schema:Movie' },
+    { ...initial, kinds: ['schema:Book'] },
+    { ...initial, facets: { 'schema:genre': ['fiction'] } },
+    { ...initial, condition: { type: { in: ['schema:Book'] } } },
+  ])
+    expect(link(restricted)).toBeUndefined();
 });
 
 test('the Edition lookup accepts a whole public ISBN without exporting scoped or advanced text', () => {

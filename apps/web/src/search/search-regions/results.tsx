@@ -10,7 +10,7 @@ import { SearchSort } from '../sort.tsx';
 import { type LegacySearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery } from '../empty-recovery';
-import { BookZeroResults, bookIsbnLookupHref, bookZeroResultsHref } from '../book-zero-results';
+import { BookFamilyAction, bookClosedSearchHref, bookIsbnLookupHref, bookZeroResultsHref } from '../book-zero-results';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search-params';
 import { ResultKindNavigation } from '../result-kind-navigation';
 import { DiscoveryResults } from '../discovery-results';
@@ -132,11 +132,16 @@ export function SearchResultsRegion({
       {m.books_catalogue_isbn({}, options)}
     </a>
   );
-  const bookRecoveryHref = missed && executedState ? bookZeroResultsHref(executedState, hrefFor) : undefined;
+  const bookRecoveryHref =
+    missed && executedState
+      ? bookZeroResultsHref(executedState, hrefFor)
+      : standalone && !subjectRestricted && !invalid && executedState && data?.recovery?.status === 'closed'
+        ? bookClosedSearchHref(executedState, hrefFor)
+        : undefined;
   const bookRecoveryAction =
     isbnAction ??
     (bookRecoveryHref ? (
-      <BookZeroResults href={bookRecoveryHref} locale={locale} onNavigate={onNavigate} />
+      <BookFamilyAction href={bookRecoveryHref} locale={locale} onNavigate={onNavigate} />
     ) : undefined);
   const retryWithoutWaiting = onRetry
     ? () => {
@@ -329,6 +334,7 @@ export function SearchResultsRegion({
                 <SearchRecovery
                   headingLevel={standalone ? 2 : 3}
                   state={recovery}
+                  closedAction={bookRecoveryAction}
                   retryHref={hrefFor(retryState ?? data.queryState)}
                   restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
                   onRetry={retryWithoutWaiting}
@@ -337,7 +343,6 @@ export function SearchResultsRegion({
                 />
               )
             )}
-            {recovery?.status === 'closed' && isbnAction}
             {(!recovery || retainedRows) &&
               (data?.discovery ? (
                 <DiscoveryResults

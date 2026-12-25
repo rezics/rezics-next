@@ -329,8 +329,8 @@ stale reads focus the newest-page action. Pointer activation leaves natural brow
 replacing the reader, authorization, locale or route visit cancels the pending handoff.
 
 Available metadata supplies chapter titles. Show the local save time in Continue and for missing work labels
-in the preview. The timestamp identifies a save, never a publication date or the current release. Only the
-reader has the independent head observation to label an earlier publication. Withheld rows cross the BFF boundary as an unavailable indicator
+in the preview. The timestamp identifies a save, never a publication date or the current release. Only a separate
+current publication observation can establish a different release. Withheld rows cross the BFF boundary as an unavailable indicator
 alone, without an identity, timestamp, title, address or open action. Available links use the hosted reader's
 public `hostedBookHref` with the exact saved Subject,
 Catalogue, publication revision, occurrence and saved language. The mounted reader independently rechecks access.
@@ -348,6 +348,22 @@ restore focus and viewport position to the same work's freshly admitted checkpoi
 reader has not moved focus elsewhere. A replacement can change the address and order. Never reuse the old
 chapter link or infer a match by title.
 [Timing and rejection criteria](../../../../docs/development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
+
+**Check for updates.** Expand one available save to compare its stable chapter occurrence with the current
+publication. Opening the shelf never starts a comparison. The private request carries just the viewer,
+work, checkpoint revision and locale. The server rereads the owner's checkpoint and requires the same
+revision and disclosed metadata. Reuse the reader's current placement and immediate successor reads with
+a final publication check. Preserve the resolved saved language, including an implicit canonical choice.
+A fallback language or concealed slot cannot supply a destination. A separate one-slot read of the older
+publication can establish an appended chapter or a different successor. Sparse output cannot establish an end.
+Revision identity says nothing about unread counts or the size of a change.
+
+The original link always resumes the saved release. An alternative links to the exact observed revision
+under fresh reader admission. It neither copies a position into that revision nor updates the checkpoint.
+Keep only one comparison in memory. Collapsing it, leaving the page, paging, refreshing, changing locale or
+replacing the reader retires it. A stale save offers a refresh and a transport failure offers another check.
+[Saved updates](../stories/library/continue/library-continue.stories.tsx) follows a same-title revision and
+the return to the original link.
 
 A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)
 or a reused Post (`bodyPost`), together with the exact body revision and digest. The Catalogue opening cannot

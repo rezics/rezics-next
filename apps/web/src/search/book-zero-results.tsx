@@ -21,6 +21,30 @@ export function bookIsbnLookupHref(state: SearchLoaderDeps, locale: string) {
   return `/${locale}/books?isbn=${isbn}`;
 }
 
+function familyHref(state: SearchLoaderDeps, hrefForState: (state: SearchLoaderDeps) => string) {
+  const href = hrefForState({
+    ...state,
+    type: undefined,
+    facets: { ...state.facets, type: [...BOOK_CATALOGUE_TYPES] },
+  });
+  return href.length <= SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT ? href : undefined;
+}
+
+/** Offer an explicit catalogue search for an ordinary first query. Never widen a restricted request. */
+export function bookClosedSearchHref(state: SearchLoaderDeps, hrefForState: (state: SearchLoaderDeps) => string) {
+  if (
+    !state.query.trim() ||
+    state.invalidInput ||
+    state.syntax ||
+    state.resourceScope ||
+    state.ratingPopulation ||
+    state.cursor !== undefined ||
+    hasResultSearchIntent({ ...state, query: '', languages: undefined })
+  )
+    return;
+  return familyHref(state, hrefForState);
+}
+
 /** Replace the exact Type selector with the released Book family, keeping every other selector. */
 export function bookZeroResultsHref(state: SearchLoaderDeps, hrefForState: (state: SearchLoaderDeps) => string) {
   if (!state.query.trim() || state.cursor !== undefined) return;
@@ -29,16 +53,10 @@ export function bookZeroResultsHref(state: SearchLoaderDeps, hrefForState: (stat
   const selection = bookCatalogueSelection(state);
   if (selection?.length === bookTypes.size) return;
   if (!selection && (!state.type || !bookTypes.has(state.type) || state.facets.type?.length)) return;
-  const href = hrefForState({
-    ...state,
-    type: undefined,
-    ...(selection ? { condition: undefined, filter: undefined } : {}),
-    facets: { ...state.facets, type: [...BOOK_CATALOGUE_TYPES] },
-  });
-  return href.length <= SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT ? href : undefined;
+  return familyHref(selection ? { ...state, condition: undefined, filter: undefined } : state, hrefForState);
 }
 
-export function BookZeroResults({
+export function BookFamilyAction({
   href,
   locale,
   onNavigate,

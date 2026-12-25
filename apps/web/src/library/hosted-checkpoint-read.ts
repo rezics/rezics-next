@@ -2,12 +2,16 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 import type { KernelClient } from '@rezics/client';
+import { readHostedCheckpoint } from '../books/reader/checkpoint-api';
+import { createHostedCatalogueApi } from '../books/reader/native-api';
+import { compareHostedCheckpoint, type CheckpointUpdate } from './hosted-checkpoint-update';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
   HOSTED_CHECKPOINT_LIMIT,
   hostedCheckpointCursorSchema,
+  hostedCheckpointRevisionSchema,
   hostedCheckpointViewerSchema,
   readHostedCheckpointPage,
   type HostedCheckpointResult,
@@ -32,6 +36,36 @@ export const readLibraryHostedCheckpoints = createServerFn({ method: 'GET' })
     const { hasKernelOrigin, kernelClient } = await import('../kernel/client');
     return loadHostedCheckpointState(request, env as Partial<SessionEnv>, data, (authorization) =>
       hasKernelOrigin() ? kernelClient(data.locale, authorization) : null,
+    );
+  });
+
+const updateInput = v.strictObject({
+  viewer: hostedCheckpointViewerSchema,
+  locale: v.picklist(locales),
+  subjectId: hostedCheckpointViewerSchema,
+  revision: hostedCheckpointRevisionSchema,
+});
+
+/** Only the owner and saved work identify a comparison. Resolve the address from the private native read. */
+export const checkLibraryHostedChapter = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => v.parse(updateInput, value))
+  .handler(async ({ data }): Promise<CheckpointUpdate> => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const request = getRequest();
+    const { env } = await import('cloudflare:workers');
+    const { hasKernelOrigin, kernelClient } = await import('../kernel/client');
+    if (await prepareSession(request, env as Partial<SessionEnv>, { refresh: false })) return { state: 'denied' };
+    const authorization = viewerCredential(request);
+    if (!authorization || sessionSubject(request) !== data.viewer) return { state: 'denied' };
+    if (!hasKernelOrigin()) return { state: 'unavailable' };
+    const client = kernelClient(data.locale, authorization);
+    const checkpoint = await readHostedCheckpoint(client, authorization, data.subjectId, request.signal);
+    if (checkpoint.state !== 'ready') return checkpoint;
+    return compareHostedCheckpoint(
+      createHostedCatalogueApi(client, authorization, request.signal),
+      checkpoint.value,
+      data.revision,
+      data.locale,
     );
   });
 

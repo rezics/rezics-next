@@ -1,7 +1,8 @@
-import { ChevronRightIcon } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import {
   useCallback,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -20,7 +21,8 @@ import { languageName } from '../subject/language';
 import { useLibraryApplication, useSession } from './application';
 import { rememberSavedChapter, savedChapterOrigin } from './hosted-checkpoint-return';
 import { SectionHeading } from './section-heading';
-import { readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
+import { HostedCheckpointComparison, type AvailableChapter, type CheckChapter } from './hosted-checkpoint-comparison';
+import { checkLibraryHostedChapter, readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointRead } from './hosted-checkpoint-source';
 import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './hosted-checkpoint-window';
 
@@ -94,9 +96,19 @@ function CurrentHostedCheckpointBooks(props: Props) {
     const location = router.history.location;
     return () => observer.read().identity === identity && router.history.location === location;
   }, [observer, router, controller]);
+  const checkChapter = useCallback<CheckChapter>(
+    async ({ subjectId, revision }, signal) => {
+      const { subject: viewer } = observer.read();
+      if (!viewer || controller.getSnapshot() !== snapshot) return { state: 'stale' };
+      const result = await checkLibraryHostedChapter({ data: { viewer, locale, subjectId, revision }, signal });
+      return controller.getSnapshot() === snapshot ? result : { state: 'stale' };
+    },
+    [controller, locale, observer, snapshot],
+  );
   return (
     <HostedCheckpointBooksView
       {...props}
+      checkChapter={checkChapter}
       listRef={list}
       snapshot={snapshot}
       captureFocusScope={captureFocusScope}
@@ -174,12 +186,14 @@ export function HostedCheckpointBooksView({
   actions,
   captureFocusScope,
   openChapter,
+  checkChapter,
   listRef,
 }: Props & {
   snapshot: HostedCheckpointWindowSnapshot;
   actions?: Actions;
   captureFocusScope?: CaptureFocusScope;
   openChapter?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  checkChapter?: CheckChapter;
   listRef?: Ref<HTMLUListElement>;
 }) {
   const options = { locale };
@@ -188,6 +202,15 @@ export function HostedCheckpointBooksView({
   const navigation = useRef<HTMLElement>(null);
   const focusIntent = useRef<FocusIntent | null>(null);
   const [requested, setRequested] = useState(false);
+  const disclosure = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState<AvailableChapter | null>(null);
+  const panelId = useId();
+  useLayoutEffect(() => {
+    setExpanded(null);
+    const clear = () => setExpanded(null);
+    window.addEventListener('pagehide', clear);
+    return () => window.removeEventListener('pagehide', clear);
+  }, [snapshot]);
   const message =
     result.state === 'loading'
       ? m.library_hosted_loading({}, options)
@@ -302,6 +325,8 @@ export function HostedCheckpointBooksView({
           {items.map((item, index) => {
             const language =
               item.availability === 'available' ? (item.bodyLanguage ?? item.resolvedLanguage) : undefined;
+            const open = item === expanded;
+            const panel = panelId + '-' + index;
             return (
               <li
                 key={
@@ -309,51 +334,87 @@ export function HostedCheckpointBooksView({
                     ? `${item.subjectId}:${item.revision}:${index}`
                     : `withheld:${index}`
                 }
-                className="min-w-0 border-b last:border-0 lg:last:border-b"
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 border-b last:border-0 lg:last:border-b"
               >
                 {item.availability === 'available' ? (
-                  <a
-                    data-history-return-key={item.subjectId}
-                    href={hostedCheckpointHref(item, locale, bookHref)}
-                    hrefLang={language}
-                    onClick={openChapter}
-                    className="group flex h-full min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <bdi
-                        className="block font-semibold leading-snug group-hover:underline"
-                        lang={item.work?.language ?? language}
-                      >
-                        {item.work?.value ?? item.title}
-                      </bdi>
-                      <span className="block text-sm text-muted-foreground">
-                        {item.work ? <bdi lang={language}>{item.title}</bdi> : null}
-                        {language ? (
-                          <>
-                            {item.work ? ' · ' : null}
-                            <bdi>{languageName(language, locale) ?? language}</bdi>
-                          </>
+                  <>
+                    <a
+                      data-history-return-key={item.subjectId}
+                      href={hostedCheckpointHref(item, locale, bookHref)}
+                      hrefLang={language}
+                      onClick={openChapter}
+                      className="group flex min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <bdi
+                          className="block font-medium leading-snug text-destination group-hover:underline"
+                          lang={item.work?.language ?? language}
+                        >
+                          {item.work?.value ?? item.title}
+                        </bdi>
+                        <span className="block text-sm text-muted-foreground">
+                          {item.work ? <bdi lang={language}>{item.title}</bdi> : null}
+                          {language ? (
+                            <>
+                              {item.work ? ' · ' : null}
+                              <bdi>{languageName(language, locale) ?? language}</bdi>
+                            </>
+                          ) : null}
+                        </span>
+                        {(!item.work || !preview || item.hasSavedPosition) &&
+                        Number.isFinite(Date.parse(item.activityAt)) ? (
+                          <time className="block text-xs text-muted-foreground mt-1" dateTime={item.activityAt}>
+                            {item.hasSavedPosition
+                              ? m.book_reader_checkpoint_details({}, options)
+                              : m.library_hosted_chapter_start({}, options)}{' '}
+                            ·{' '}
+                            {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+                              Date.parse(item.activityAt),
+                            )}
+                          </time>
                         ) : null}
-                      </span>
-                      {(!item.work || !preview || item.hasSavedPosition) &&
-                      Number.isFinite(Date.parse(item.activityAt)) ? (
-                        <time className="block text-xs text-muted-foreground mt-1" dateTime={item.activityAt}>
-                          {item.hasSavedPosition
-                            ? m.book_reader_checkpoint_details({}, options)
-                            : m.library_hosted_chapter_start({}, options)}{' '}
-                          ·{' '}
-                          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                            Date.parse(item.activityAt),
-                          )}
-                        </time>
-                      ) : null}
 
-                      <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
-                    </span>
-                    <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-destination rtl:rotate-180" />
-                  </a>
+                        <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
+                      </span>
+                    </a>
+                    {checkChapter && actions ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          ref={open ? disclosure : undefined}
+                          aria-expanded={open}
+                          aria-controls={panel}
+                          className="ui-control-sm max-w-32 gap-1 whitespace-normal px-1.5 text-muted-foreground"
+                          onClick={() => setExpanded(open ? null : item)}
+                        >
+                          {m.library_hosted_updates({}, options)}
+                          <span className="sr-only"> {item.work?.value ?? item.title}</span>
+                          <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : ''} />
+                        </Button>
+                        <div
+                          id={panel}
+                          aria-live="polite"
+                          aria-atomic="true"
+                          className="col-span-full mb-2 grid min-w-0 justify-items-start gap-y-1 border-s-2 border-destination ps-3 py-1 text-sm wrap-anywhere empty:hidden"
+                        >
+                          {open ? (
+                            <HostedCheckpointComparison
+                              item={item}
+                              check={checkChapter}
+                              focusTrigger={() => disclosure.current?.focus()}
+                              openChapter={openChapter}
+                              locale={locale}
+                              refresh={actionProps('refresh').onClick}
+                            />
+                          ) : null}
+                        </div>
+                      </>
+                    ) : null}
+                  </>
                 ) : (
-                  <p className="flex h-full items-center px-1 py-2.5 text-sm wrap-anywhere text-muted-foreground">
+                  <p className="col-span-full flex h-full items-center px-1 py-2.5 text-sm wrap-anywhere text-muted-foreground">
                     {m.book_reader_checkpoint_withheld({}, options)}
                   </p>
                 )}

@@ -1,4 +1,4 @@
-import { type Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
@@ -54,7 +54,9 @@ export function SearchRecovery({
   locale,
   retryRef,
   onRetryFocus,
+  closedAction,
 }: {
+  closedAction?: ReactNode;
   headingLevel?: 2 | 3;
   state: SearchRecoveryState;
   retryHref: string;
@@ -76,7 +78,7 @@ export function SearchRecovery({
       : state.status === 'invalid'
         ? m.search_recovery_edit({}, options)
         : undefined;
-  let action;
+  let action = state.status === 'closed' ? closedAction : undefined;
   if (retry) {
     action = onRetry ? (
       <Button
@@ -123,7 +125,11 @@ export function SearchRecovery({
   return (
     <div data-search-recovery={state.status}>
       <EmptyState
-        title={searchRecoveryMessage(state, locale)}
+        title={
+          state.status === 'closed' && closedAction
+            ? m.search_general_closed({}, options)
+            : searchRecoveryMessage(state, locale)
+        }
         description={description}
         actions={action}
         headingLevel={headingLevel}
