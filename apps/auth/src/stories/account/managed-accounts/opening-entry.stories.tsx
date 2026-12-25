@@ -8,6 +8,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { Route } from '../../../routes/automated.open';
@@ -36,7 +37,7 @@ function OpeningEntry({ mode = 'open' }: { mode?: OpeningMode }) {
     const opening = createRoute({
       getParentRoute: () => root,
       path: '/automated/open',
-      component: Route.options.component!,
+      component: observeLocaleComponent(Route.options.component!),
     });
     const home = createRoute({
       getParentRoute: () => root,
@@ -119,10 +120,12 @@ async function reviewSelection(canvas: HTMLElement) {
 
 async function privateConfirmation(canvas: HTMLElement) {
   await waitFor(() => canvas.querySelector('#opening-confirmation'));
-  const accounts = [...canvas.querySelectorAll('form[action="/operator-sessions/open"] dl code')].map(
-    (key) => key.textContent,
-  );
-  if (accounts.join(',') !== [openingIdentity.human, openingIdentity.subject, openingIdentity.operator].join(','))
+  const rows = [...canvas.querySelectorAll('form[action="/operator-sessions/open"] dl dd')];
+  if (
+    ![openingIdentity.human, openingIdentity.subject, openingIdentity.operator].every((id, index) =>
+      rows[index]?.textContent?.includes(id),
+    )
+  )
     throw new Error('The review must identify the exact human, operated actor and current operator.');
   if (
     !canvas.textContent?.includes(m.auth_opening_identity_undisclosed()) ||

@@ -132,7 +132,7 @@ test('fresh review refusal leaves the earlier unknown opening in mounted history
   const original = await submitUnconfirmed(page);
   const assign = spyOn(window.location, 'assign').mockImplementation(() => {});
   try {
-    await page.click('Sign in again for a new opening');
+    await page.click('Sign in again to start over');
     const fresh = readPendingManagementOperationStepUp();
     expect(assign).toHaveBeenCalledTimes(1);
     expect(fresh).toMatchObject({ phase: 'awaiting', operation });

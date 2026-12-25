@@ -1679,7 +1679,10 @@ in browser history. Never include the acting human as a separate field, labels, 
 operation key or return address. Auth treats both IDs as unverified input. Direct visits and malformed
 selections offer the configured managed directory and manual entry. A retained continuation takes priority
 over a link. Explicit review checks the current human, requires the opening profile and observes the relation
-before confirmation. Explicit Leave discards only a matching unsent continuation.
+before confirmation. Only the requested operator is shown before that check. Show the signed-in person
+once when their ID also identifies the operator. Keep the target distinct, and show the confirmed operator kind
+when it is a different account. Use exact, inspectable and copyable references without sourcing profile labels.
+Explicit Leave discards only a matching unsent continuation.
 
 Router departure protects nonblank input, prepared review and unresolved opening with Stay/Leave and reload/close warnings; Stay preserves the exact in-memory review and focus, Leave retires callbacks while retaining submitted readback, and fresh-human authentication or invalidated caller authority bypasses the guard.
 
@@ -1687,7 +1690,9 @@ Read recovery keeps the selected human, subject, operator and original opening k
 
 Cached-document retirement synchronously removes the keyed review before the browser can save it. The bounded generic history stays in mounted memory outside that review; it contains no identity, operation key, labels, scopes, proof, timestamp or payload. Dismissing the summary clears its presentation only. A later acknowledgement or refusal does not settle an earlier unknown opening.
 
-Submitted return and explicit Retry call only `GET /session`. A matching automated session is displayed in a separate current-state region and is labelled as an observation; it does not prove which request created that session. Unknown issuance is never replayed. A new opening uses a fresh human step-up, current metadata, and a new explicit confirmation.
+An unconfirmed switch shows the requested account and prioritizes checking the active session. Keep the
+live result out of the earlier history until retirement or an intentional restart. Returned history follows the
+current decision in a disclosure. Submitted return and explicit Retry call only `GET /session`. A matching automated session is displayed in a separate current-state region and is labelled as an observation; it does not prove which request created that session. Unknown issuance is never replayed. A new opening uses a fresh human step-up, current metadata, and a new explicit confirmation.
 
 Decision: opening readback consumes the admitted `trustedSecurityResponseConfiguration` and
 `readSecurityIssuerResponse` seam, the same server-only `AUTH_SECURITY_SCOPE_CONFIGURATION` provenance as human
