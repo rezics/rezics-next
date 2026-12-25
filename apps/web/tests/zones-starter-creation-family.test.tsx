@@ -159,7 +159,10 @@ function byLabel<T extends HTMLInputElement | HTMLButtonElement>(host: HTMLEleme
   return control;
 }
 function starter(host: HTMLElement, locale: Locale = 'en') {
-  return byLabel<HTMLButtonElement>(host, m.zones_create_starter({}, { locale }));
+  return (
+    host.querySelector<HTMLButtonElement>('button[value="simple"]') ??
+    byLabel<HTMLButtonElement>(host, m.zones_create_starter({}, { locale }))
+  );
 }
 function button(host: HTMLElement, text: string) {
   const control = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === text);
@@ -189,15 +192,17 @@ async function selectOption(trigger: HTMLElement, label: string) {
   const choice = options.getByRole('option', { name: label });
   await settle(() => userEvent.click(choice));
   await focusFrame();
-  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  if (trigger.isConnected) expect(trigger.getAttribute('aria-expanded')).toBe('false');
 }
-const choose = (host: HTMLElement, value = 'book', locale: Locale = 'en') =>
-  selectOption(
-    starter(host, locale),
-    value
-      ? pickText(starterChoices.find((choice) => choice.id === value)!.labels, locale).text
-      : m.zones_create_choose({}, { locale }),
-  );
+async function choose(host: HTMLElement, value = 'book', locale: Locale = 'en') {
+  const label = value
+    ? pickText(starterChoices.find((choice) => choice.id === value)!.labels, locale).text
+    : m.zones_create_choose({}, { locale });
+  if (host.querySelector('button[value="simple"]')) {
+    await settle(() => userEvent.click(within(host).getByRole('button', { name: label })));
+    await focusFrame();
+  } else await selectOption(starter(host, locale), label);
+}
 const selectLanguage = (host: HTMLElement, label: string, language: string) =>
   selectOption(byLabel(host, label), new Intl.DisplayNames(['en'], { type: 'language' }).of(language)!);
 const name = (host: HTMLElement, value: string, locale: Locale = 'en') =>
@@ -229,20 +234,12 @@ test('independent visits associate only their own localized starter label/help a
   const first = await mount();
   const second = await mount({ locale: 'de' });
   try {
-    const a = association(first.host, 'en');
-    const b = association(second.host, 'de');
-    expect(a.control.id).not.toBe(b.control.id);
-    expect(a.help.id).not.toBe(b.help.id);
-    expect(first.host.querySelector('form')?.noValidate).toBe(true);
-    expect(second.host.querySelector('form')?.noValidate).toBe(true);
-    expect(first.host.querySelectorAll('input[id^="zone-label-"]')).toHaveLength(0);
-    expect(second.host.querySelector('button[type="submit"]')).toBeNull();
     await requestInvalidSubmit(second.host);
     await focusFrame();
-    expect(document.activeElement).toBe(b.control);
-    expect(b.control.getAttribute('aria-invalid')).toBe('true');
-    expect(a.control.getAttribute('aria-invalid')).toBe('false');
+    expect(document.activeElement).toBe(starter(second.host, 'de'));
+    expect(first.host.querySelector('input')).toBeNull();
     await choose(first.host);
+    const a = association(first.host, 'en');
     const preview = within(first.host).getByText(m.rw_curation_starter_pages()).closest('[aria-live="polite"]')!;
     expect(preview.getAttribute('aria-atomic')).toBe('true');
     expect([...preview.querySelectorAll('li')].map((page) => page.textContent)).toEqual([
@@ -256,6 +253,9 @@ test('independent visits associate only their own localized starter label/help a
     );
     await name(first.host, 'My own notes');
     await choose(second.host, 'visual-novel', 'de');
+    const b = association(second.host, 'de');
+    expect(a.control.id).not.toBe(b.control.id);
+    expect(a.help.id).not.toBe(b.help.id);
     await name(second.host, 'Meine eigenen langen Aufzeichnungen', 'de');
     await choose(first.host, 'game');
     expect(preview.textContent).toContain('/add-ons');
@@ -744,7 +744,7 @@ for (const retirement of ['end', 'aba', 'response-aba'] as const) {
         expect(calls).toBe(1);
       } else {
         // A new visit is usable but has neither the old command nor draft.
-        expect(starter(visit.host).textContent).toBe(m.zones_create_choose());
+        expect(within(visit.host).getByRole('heading', { name: m.zones_create_choose() })).toBeTruthy();
         expect(owner.capture()?.observation.admission).not.toBe(old.observation.admission);
       }
     } finally {
@@ -759,6 +759,7 @@ test('all supplied locales retain complete starter/help text and actual bounded 
     const visit = await mount({ locale });
     visit.host.dir = 'rtl';
     try {
+      await choose(visit.host, 'book', locale);
       const { control, help } = association(visit.host, locale);
       const options = await openOptions(control);
       const choices = options.getAllByRole('option');

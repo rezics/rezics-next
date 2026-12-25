@@ -1,3 +1,4 @@
+import { pageText } from '../../pages/shared';
 import { websiteSignInHref } from '../../../session/return-target';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
@@ -10,7 +11,20 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { pickText, pickZoneName, UI_LOCALES, type ZoneConfiguration, type ZoneLanguage } from '@rezics/composition';
-import { LockKeyhole } from 'lucide-react';
+import {
+  BookOpen,
+  ChefHat,
+  Clapperboard,
+  FilePenLine,
+  Gamepad2,
+  LibraryBig,
+  LockKeyhole,
+  MessagesSquare,
+  PanelsTopLeft,
+  UsersRound,
+  ChevronRight,
+  type LucideIcon,
+} from 'lucide-react';
 import { LayoutIdentity, type LayoutSummary } from './layout-summary';
 import { MyZonesLink } from './return-link';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -45,6 +59,18 @@ const starterPageLabels = new Map<string, typeof m.zone_home>([
   ['book-series', m.work_franchise_kind_book_series],
   ['creative-works', m.zones_create_series],
 ]);
+
+const starterIcons: Record<string, LucideIcon> = {
+  simple: FilePenLine,
+  anime: Clapperboard,
+  book: BookOpen,
+  character: UsersRound,
+  game: Gamepad2,
+  manga: PanelsTopLeft,
+  recipe: ChefHat,
+  series: LibraryBig,
+  'visual-novel': MessagesSquare,
+};
 
 type NamedCommand = Pick<DuplicateCommand, 'labels' | 'primaryLanguage' | 'key'>;
 
@@ -134,6 +160,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
   const clearBlockedDeparture = useRef<(() => void) | null>(null);
   const alert = useRef<HTMLElement>(null);
   const choose = useRef<HTMLButtonElement>(null);
+  const gallery = useRef<HTMLElement>(null);
   const namesSection = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const capture = owner?.capture();
@@ -156,6 +183,71 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
   useEffect(() => {
     if (isDuplicate && (!owner || owner.isCurrent(capture))) heading.current?.focus();
   }, [capture, isDuplicate, owner]);
+
+  function changeStarter(value: string | null) {
+    if (!guest && !isCurrent(capture)) return;
+    const id = value ?? '';
+    setStarter(id);
+    setLabels((current) => current ?? (id ? {} : null));
+    setResult(null);
+    if (!starter || !id) {
+      requestAnimationFrame(() => {
+        if (!guest && !isCurrent(capture)) return;
+        const target = id
+          ? choose.current
+          : gallery.current?.querySelector<HTMLButtonElement>(`button[value="${starter}"]`);
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView?.({ block: 'center' });
+      });
+    }
+  }
+
+  function pageLabel(route: string) {
+    return route ? (starterPageLabels.get(route)?.({}, options) ?? route) : m.zone_home({}, options);
+  }
+
+  function tile(choice: (typeof starterChoices)[number]) {
+    const name = pickText(choice.labels, locale);
+    const simple = choice.id === 'simple';
+    const Icon = starterIcons[choice.id] ?? PanelsTopLeft;
+    const description = starterId + '-' + choice.id;
+    return (
+      <button
+        key={choice.id}
+        type="button"
+        value={choice.id}
+        ref={simple ? choose : undefined}
+        aria-label={name.text}
+        aria-describedby={description}
+        onClick={() => changeStarter(choice.id)}
+        className={cn(
+          'flex min-w-0 w-full items-center gap-3 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+          simple
+            ? 'relative rounded-xl bg-muted/60 p-4 @min-[48rem]/create-zone:flex-col @min-[48rem]/create-zone:items-start @min-[48rem]/create-zone:p-6'
+            : 'py-3 border-b border-border',
+        )}
+      >
+        <Icon className={cn('size-5 shrink-0', simple && '@min-[48rem]/create-zone:size-10')} aria-hidden />
+        <span className="min-w-0 flex-1 space-y-1">
+          <bdi lang={name.lang} className="block font-semibold">
+            {name.text}
+          </bdi>
+          <span id={description} className="block text-sm text-muted-foreground">
+            {simple
+              ? m.zones_create_simple_help({}, options)
+              : choice.pages.map(({ route }) => pageLabel(route)).join(' · ')}
+          </span>
+        </span>
+        <ChevronRight
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground rtl:rotate-180',
+            simple && '@min-[48rem]/create-zone:absolute @min-[48rem]/create-zone:end-6 @min-[48rem]/create-zone:top-7',
+          )}
+          aria-hidden
+        />
+      </button>
+    );
+  }
 
   async function send(input: T, activation: KeyboardActivation | null) {
     const admission = capture;
@@ -343,10 +435,12 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
         >
           <div
             className={cn(
-              'grid min-w-0 gap-4 border-y border-border py-5',
+              'grid min-w-0 gap-4 border-t border-border py-5',
+              (duplicate || selectedStarter) && 'border-b',
               duplicate
                 ? 'max-w-2xl'
-                : '@min-[42rem]/create-zone:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @min-[42rem]/create-zone:gap-8',
+                : selectedStarter &&
+                    '@min-[42rem]/create-zone:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @min-[42rem]/create-zone:gap-8',
             )}
           >
             {!duplicate ? (
@@ -355,111 +449,113 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   <LockKeyhole aria-hidden="true" className="mt-1 size-4 shrink-0" />
                   <p>{m.zones_create_visibility({}, options)}</p>
                 </div>
-                <Field data-invalid={invalid && !starter}>
-                  <FieldLabel className="whitespace-normal" htmlFor={`${starterId}-zone-starter`}>
-                    {m.zones_create_starter({}, options)}
-                  </FieldLabel>
-                  <SharedSelect.Select
-                    value={starter || null}
-                    disabled={frozen}
-                    items={[
-                      { value: null, label: m.zones_create_choose({}, options) },
-                      ...starterChoices.map((choice) => ({
-                        value: choice.id,
-                        label: pickText(choice.labels, locale).text,
-                      })),
-                    ]}
-                    onValueChange={(value) => {
-                      if (!guest && !isCurrent(capture)) return;
-                      const id = value ?? '';
-                      setStarter(id);
-                      setLabels(
-                        (current) => current ?? (starterChoices.some((choice) => choice.id === id) ? {} : null),
-                      );
-                      setResult(null);
-                    }}
-                  >
-                    <SharedSelect.SelectTrigger
-                      id={`${starterId}-zone-starter`}
-                      ref={choose}
-                      aria-invalid={invalid && !starter}
-                      aria-describedby={`${starterId}-zone-starter-help`}
-                      aria-required="true"
-                      className="min-h-9 w-full scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
+                {!selectedStarter ? (
+                  <section ref={gallery} aria-labelledby={starterId} className="space-y-4">
+                    <h2 id={starterId} className="text-xl font-semibold">
+                      {m.zones_create_choose({}, options)}
+                    </h2>
+                    {hasAuthoredNames && <p role="status">{m.rwzonestart_resume({}, options)}</p>}
+                    <div className="grid items-start gap-5 @min-[48rem]/create-zone:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)] @min-[48rem]/create-zone:gap-8">
+                      {starterChoices.filter((choice) => choice.id === 'simple').map(tile)}
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="font-semibold">{m.zones_create_catalogues({}, options)}</h3>
+                        <p className="text-sm text-muted-foreground">{m.zones_create_starter_help({}, options)}</p>
+                        <div className="grid gap-x-6 @min-[36rem]/create-zone:grid-cols-2">
+                          {starterChoices.filter((choice) => choice.id !== 'simple').map(tile)}
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                ) : (
+                  <Field>
+                    <FieldLabel className="whitespace-normal" htmlFor={`${starterId}-zone-starter`}>
+                      {m.zones_create_starter({}, options)}
+                    </FieldLabel>
+                    <SharedSelect.Select
+                      value={starter}
+                      disabled={frozen}
+                      items={[
+                        { value: null, label: m.zones_create_choose({}, options) },
+                        ...starterChoices.map((choice) => ({
+                          value: choice.id,
+                          label: pickText(choice.labels, locale).text,
+                        })),
+                      ]}
+                      onValueChange={changeStarter}
                     >
-                      <SharedSelect.SelectValue />
-                    </SharedSelect.SelectTrigger>
-                    <SharedSelect.SelectContent>
-                      <SharedSelect.SelectGroup>
-                        <SharedSelect.SelectItem value={null}>
-                          {m.zones_create_choose({}, options)}
-                        </SharedSelect.SelectItem>
-                        {starterChoices.map((choice) => (
-                          <SharedSelect.SelectItem
-                            key={choice.id}
-                            value={choice.id}
-                            lang={pickText(choice.labels, locale).lang ?? undefined}
-                            dir="auto"
-                          >
-                            {pickText(choice.labels, locale).text}
+                      <SharedSelect.SelectTrigger
+                        id={`${starterId}-zone-starter`}
+                        ref={choose}
+                        aria-describedby={`${starterId}-zone-starter-help`}
+                        aria-required="true"
+                        className="min-h-9 w-full scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
+                      >
+                        <SharedSelect.SelectValue />
+                      </SharedSelect.SelectTrigger>
+                      <SharedSelect.SelectContent>
+                        <SharedSelect.SelectGroup>
+                          <SharedSelect.SelectItem value={null}>
+                            {m.zones_create_choose({}, options)}
                           </SharedSelect.SelectItem>
-                        ))}
-                      </SharedSelect.SelectGroup>
-                    </SharedSelect.SelectContent>
-                  </SharedSelect.Select>
-                </Field>
-                {!selectedStarter && (
-                  <p className="text-sm leading-relaxed text-muted-foreground" role="status">
-                    {hasAuthoredNames ? m.rwzonestart_resume({}, options) : m.rwzonestart_guide({}, options)}
-                  </p>
+                          {starterChoices.map((choice) => (
+                            <SharedSelect.SelectItem
+                              key={choice.id}
+                              value={choice.id}
+                              lang={pickText(choice.labels, locale).lang ?? undefined}
+                              dir="auto"
+                            >
+                              {pickText(choice.labels, locale).text}
+                            </SharedSelect.SelectItem>
+                          ))}
+                        </SharedSelect.SelectGroup>
+                      </SharedSelect.SelectContent>
+                    </SharedSelect.Select>
+                  </Field>
                 )}
               </section>
             ) : null}
-            {!duplicate ? (
+            {selectedStarter ? (
               <section className="min-w-0 self-start space-y-3 @min-[42rem]/create-zone:col-start-2 @min-[42rem]/create-zone:row-span-2 @min-[42rem]/create-zone:row-start-1 @min-[42rem]/create-zone:border-s @min-[42rem]/create-zone:border-border @min-[42rem]/create-zone:ps-6">
                 <div aria-live="polite" aria-atomic="true">
-                  {selectedStarter && (
-                    <>
-                      <h2 className="font-semibold">{m.rw_curation_starter_pages({}, options)}</h2>
-                      <ul className="min-w-0 divide-y divide-border text-sm">
-                        {selectedStarter.routes.map((route) => (
-                          <li
-                            key={route}
-                            className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 py-2"
-                          >
-                            <span className="font-medium">
-                              {route
-                                ? (starterPageLabels.get(route)?.({}, options) ?? route)
-                                : m.zone_home({}, options)}
-                            </span>
-                            {route && (
-                              <code dir="ltr" className="justify-self-end select-text text-xs text-muted-foreground">
-                                /{route}
-                              </code>
-                            )}
-                            {selectedStarter.id === 'book' && (
-                              <span className="col-span-2 text-muted-foreground">
-                                {route === 'works'
-                                  ? m.zones_create_book_works({}, options)
-                                  : route === 'editions'
-                                    ? m.zones_create_book_editions({}, options)
-                                    : m.zones_create_book_home({}, options)}
-                              </span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
+                  <h2 className="font-semibold">{m.rw_curation_starter_pages({}, options)}</h2>
+                  <ul className="min-w-0 divide-y divide-border text-sm">
+                    {selectedStarter.pages.map(({ route, listTitle }) => (
+                      <li
+                        key={route}
+                        className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 py-2"
+                      >
+                        <span className="font-medium">{pageLabel(route)}</span>
+                        {route && (
+                          <code dir="ltr" className="justify-self-end select-text text-xs text-muted-foreground">
+                            /{route}
+                          </code>
+                        )}
+                        {selectedStarter.id !== 'book' && selectedStarter.id !== 'simple' && (
+                          <span className="col-span-2 text-muted-foreground">
+                            {listTitle ? pageText(listTitle, locale).text : m.zones_create_text_only({}, options)}
+                          </span>
+                        )}
+                        {selectedStarter.id === 'book' && (
+                          <span className="col-span-2 text-muted-foreground">
+                            {route === 'works'
+                              ? m.zones_create_book_works({}, options)
+                              : route === 'editions'
+                                ? m.zones_create_book_editions({}, options)
+                                : m.zones_create_book_home({}, options)}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
                 <FieldDescription id={`${starterId}-zone-starter-help`} className="text-sm leading-relaxed">
-                  {selectedStarter?.id === 'simple'
+                  {selectedStarter.id === 'simple'
                     ? m.zones_create_simple_help({}, options)
                     : m.zones_create_starter_help({}, options)}
                 </FieldDescription>
               </section>
             ) : null}
-            {labels ? (
+            {labels && !guest ? (
               <section
                 ref={namesSection}
                 hidden={!duplicate && !selectedStarter}
@@ -474,7 +570,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   locale={locale}
                   labels={labels}
                   primaryLanguage={primaryLanguage}
-                  disabled={guest || frozen}
+                  disabled={frozen}
                   errors={invalid ? result.fields : undefined}
                   onChange={(names) => {
                     if (!isCurrent(capture)) return;

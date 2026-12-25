@@ -105,7 +105,7 @@ test('My Zones list trash and starter creation are a real owner-to-reader produc
   expect(api.calls.every((call) => call.authorization === 'Bearer synthetic-viewer')).toBe(true);
   for (const starter of starterChoices) {
     expect(Object.keys(starter.labels).sort()).toEqual([...UI_LOCALES].sort());
-    expect(starter.routes).toEqual(copyStarter(starter.id)!.pages.map(({ route }) => route));
+    expect(starter.pages.map(({ route }) => route)).toEqual(copyStarter(starter.id)!.pages.map(({ route }) => route));
   }
   expect(copyStarter('book')!.labels.ja).not.toBe(input.labels.ja);
   expect(copyStarter('__proto__')).toBeUndefined();

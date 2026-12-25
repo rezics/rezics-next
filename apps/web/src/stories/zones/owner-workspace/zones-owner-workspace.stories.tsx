@@ -5,7 +5,6 @@ import type { Scenario } from '../../../features/zones/manage/fixtures';
 import { starterChoices } from '../../../features/zones/manage/starters';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { selectSharedOption } from '../../support/shared-select-interaction';
 import { PageStory } from '../../page';
 import { configuredStaticZoneHomeFake } from '../../../zones/static-fakes';
 import { enableFixtureWriting } from '../settings/routed-settings';
@@ -85,11 +84,11 @@ export const DirectoryReturn: Story = {
     create.focus();
     await userEvent.keyboard('{Enter}');
 
-    const starter = await canvas.findByRole('combobox', { name: m.zones_create_starter() });
+    await canvas.findByRole('heading', { name: m.zones_create_choose() });
     const back = canvas.getByRole('link', { name: m.zones_owner_title() });
     await expect(back).toHaveAttribute('href', directory);
     const book = starterChoices.find((choice) => choice.id === 'book')!;
-    await selectSharedOption(starter, pickText(book.labels, locale).text);
+    await userEvent.click(canvas.getByRole('button', { name: pickText(book.labels, locale).text }));
     const title = 'Night Train · Translations';
     await userEvent.type(canvas.getByRole('textbox', { name: m.zone_name_primary() }), title);
     back.focus();
@@ -106,10 +105,10 @@ export const DirectoryReturn: Story = {
     await expect(await canvas.findByText(m.zones_owner_empty())).toBeVisible();
     const again = canvas.getByRole('link', { name: m.zones_owner_create() });
     await expect(again).toHaveAttribute('href', `${directory}/new`);
-    await expect(canvas.queryByRole('combobox', { name: m.zones_create_starter() })).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: m.zones_create_choose() })).toBeNull();
 
     await userEvent.click(again);
-    const fresh = await canvas.findByRole('combobox', { name: m.zones_create_starter() });
+    const fresh = await canvas.findByRole('heading', { name: m.zones_create_choose() });
     await expect(fresh).toHaveTextContent(m.zones_create_choose());
     await expect(canvas.queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
     await expect(canvas.queryByText('/editions')).toBeNull();
@@ -126,7 +125,7 @@ export const DuplicateLayout: Story = {
     duplicate!.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: m.zones_duplicate_layout() })).toHaveFocus();
-    await expect(canvas.queryByRole('combobox', { name: m.zones_create_starter() })).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: m.zones_create_choose() })).toBeNull();
     const field = canvas.getByRole('textbox', { name: m.zone_name_primary() });
     await expect(field).toHaveValue('');
     await userEvent.type(field, 'Night Train · Translation workshop');

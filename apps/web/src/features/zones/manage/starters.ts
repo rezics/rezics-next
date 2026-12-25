@@ -1,4 +1,4 @@
-import type { ZoneStarter } from '@rezics/composition';
+import { platformRegistry, walkStructuralContent, type ZoneStarter } from '@rezics/composition';
 import anime from '../../../../../../packages/definitions/presentation/anime/zone.json';
 import book from '../../../../../../packages/definitions/presentation/book/zone.json';
 import character from '../../../../../../packages/definitions/presentation/character/zone.json';
@@ -36,7 +36,11 @@ const definitions: Readonly<Record<string, ZoneStarter>> = {
 export const starterChoices = Object.entries(definitions).map(([id, starter]) => ({
   id,
   labels: { ...starter.labels },
-  routes: starter.pages.map((page) => page.route),
+  pages: starter.pages.map(({ route, document }) => ({
+    route,
+    listTitle: [...walkStructuralContent(platformRegistry, document.content)].find((node) => node.type === 'TypeList')
+      ?.props.title,
+  })),
 }));
 
 export function copyStarter(id: string): ZoneStarter | undefined {
