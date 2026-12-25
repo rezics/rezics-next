@@ -640,6 +640,11 @@ test('return context preserves exact opaque page/year/caller and refuses externa
     returnTo: '/library?context=exact#item',
   };
   expect(historyReturn(diaryReturnContext(address))).toEqual(address);
+  const anchored = { ...address, cursor: undefined, startAt: '0192f3a0-6c1e-7b2a-9d4e-000000002001' };
+  const adjacent = historyReturn(diaryReturnContext(anchored));
+  expect(adjacent?.startAt).toBe(anchored.startAt);
+  expect(adjacent?.focus).toBe(address.focus);
+  expect(adjacent?.cursor).toBeUndefined();
   expect(historyReturn('//outside.test/library/history')).toBeUndefined();
   expect(historyReturn('/library/history-extra?year=2020')).toBeUndefined();
   expect(diarySearch({ year: '0001' }).year).toBe(1);
@@ -801,6 +806,25 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
     } finally {
       await h.close();
     }
+  }
+});
+
+test('a moved entry can reopen by ID across all time or restart its original month', async () => {
+  const address = { year: 2020, month: 2, startAt: '0192f3a0-6c1e-7b2a-9d4e-000000002001', returnTo: '/library' };
+  const h = await mount(address);
+  try {
+    await h.show(diaryLoad(address, null, null));
+    expect(h.host.textContent).toContain(m.library_diary_anchor_missing());
+    expect(h.host.textContent).not.toContain(m.library_history_first_use());
+    const find = new URL(h.host.querySelector<HTMLAnchorElement>('a[href*="startAt="]')!.href);
+    expect(historyReturn(find.pathname + find.search)).toEqual({
+      startAt: address.startAt,
+      returnTo: address.returnTo,
+    });
+    await clickPageButton(h.host, m.library_continue_first_window());
+    expect(h.currentAddress()).toEqual({ year: 2020, month: 2, returnTo: address.returnTo });
+  } finally {
+    await h.close();
   }
 });
 

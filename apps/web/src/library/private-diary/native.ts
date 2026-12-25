@@ -27,7 +27,7 @@ export async function readDiaryPage(
   client: KernelClient,
   authorization: string,
   cursor?: string,
-  filter: Pick<DiaryAddress, 'year' | 'month'> = {},
+  filter: Pick<DiaryAddress, 'year' | 'month' | 'startAt'> = {},
   signal?: AbortSignal,
 ): Promise<DiaryRead> {
   signal?.throwIfAborted();
@@ -36,7 +36,7 @@ export async function readDiaryPage(
       limit: PRIVATE_DIARY_PAGE_LIMIT,
       ...(filter.year === undefined ? {} : { year: filter.year }),
       ...(filter.month === undefined ? {} : { month: filter.month }),
-      ...(cursor ? { cursor } : {}),
+      ...(cursor ? { cursor } : filter.startAt ? { startAt: filter.startAt } : {}),
     },
     headers: { authorization },
     fetch: { cache: 'no-store', redirect: 'manual', signal: signal ?? null },
@@ -46,7 +46,8 @@ export async function readDiaryPage(
   const problem: unknown = result.error?.value;
   const code = typeof problem === 'object' && problem !== null && 'code' in problem ? problem.code : undefined;
   if (result.status === 409) return { kind: code === 'conflict' ? 'conflict' : 'stale' };
-  if (result.status === 400 && code === 'invalid_cursor') return { kind: 'stale' };
+  if (result.status === 400 && (code === 'invalid_cursor' || (filter.startAt && code === 'invalid_request')))
+    return { kind: 'stale' };
   return readFailure(result.status, problem);
 }
 

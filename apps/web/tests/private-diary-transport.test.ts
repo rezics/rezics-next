@@ -89,6 +89,7 @@ test('one exact page of 25 and its selected summary use private, manual, request
     {},
     { year: 2020 },
     { year: 2020, month: 7 },
+    { year: 2020, month: 7, startAt: '0192f3a0-6c1e-7b2a-9d4e-000000002001' },
     {
       year: 2020,
       month: 'unallocated',

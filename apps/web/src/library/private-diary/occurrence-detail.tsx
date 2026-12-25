@@ -272,7 +272,7 @@ function OccurrenceControls({
     },
   });
   const journal = currentJournal(query.data, session.id, currentViewer, csrfToken);
-  // A journal correction invalidates the old reported-period snapshot. Offer a new first page
+  // A journal correction invalidates the old reported-period snapshot. Offer a fresh window at this session
   // separately from the original return, which still identifies its exact period and cursor.
   const finish = session.state === 'completed' ? journal?.finishDate : null;
   const savedPeriod = finish ? { year: finish.year, month: finish.month ?? ('unallocated' as const) } : {};
@@ -995,9 +995,9 @@ function OccurrenceControls({
                   className="ui-touch-target inline-flex items-center font-medium text-primary underline underline-offset-4"
                   to="/library/history"
                   preload={false}
-                  search={diaryRouteSearch({ ...savedPeriod, focus: session.id, returnTo: address?.returnTo })}
+                  search={diaryRouteSearch({ ...savedPeriod, startAt: session.id, returnTo: address?.returnTo })}
                 >
-                  {m.library_diary_heading()} · {diaryPeriodTitle(savedPeriod)}
+                  {m.library_diary_show_entry()} · {diaryPeriodTitle(savedPeriod)}
                 </Link>
               ) : null}
             </div>

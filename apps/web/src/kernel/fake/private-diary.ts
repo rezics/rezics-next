@@ -10,6 +10,7 @@ import type { FakeRoute } from '../fake-modules';
 export type PrivateDiaryScenario =
   | 'reading'
   | 'busy'
+  | 'deep'
   | 'first-use'
   | 'long-note'
   | 'subject-unavailable'
@@ -149,8 +150,66 @@ export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
 export function privateDiaryStoryActivity() {
   return { reads: state?.reads ?? 0, patches: state?.patches.slice() ?? [] };
 }
+// Both months have a full page before the paperback and another after it. The
+// morning reading of the same work must remain distinct when its dates change.
+function pastReadings(rows: DiaryOccurrence[]): DiaryOccurrence[] {
+  const paperback = rows[0]!;
+  const titles = [
+    'The Left Hand of Darkness',
+    'The Memory Police',
+    'The Paper Menagerie',
+    'The Dispossessed',
+    'The City & the City',
+  ];
+  const entries: DiaryOccurrence[] = [
+    paperback,
+    {
+      ...rows[1]!,
+      state: 'completed',
+      recordedStartedAt: '2026-11-13T15:35:00.000Z',
+      recordedCompletedAt: '2026-11-13T16:00:00.000Z',
+      reportedDates: { availability: 'available', revision: 0, startDate: null, finishDate: null },
+    },
+    {
+      ...rows[3]!,
+      recordedStartedAt: '2026-11-13T08:20:00.000Z',
+      recordedCompletedAt: '2026-11-13T10:40:00.000Z',
+      reportedDates: {
+        availability: 'available',
+        revision: 2,
+        startDate: null,
+        finishDate: { year: 2026, month: 11, day: 13 },
+      },
+    },
+  ];
+  for (const month of [11, 12]) {
+    for (let index = 0; index < 51; ++index) {
+      const id = '0192f3a0-6c1e-7b2a-9d4e-00000000' + (month * 100 + index);
+      const work = index % titles.length;
+      const subject =
+        index === 0
+          ? paperback.subject!
+          : { id: '0192f3a0-6c1e-7b2a-9d4e-00000000230' + work, label: titles[work]!, language: 'en' };
+      const time = Date.UTC(2026, 10, 26, 12 - index * 12);
+      entries.push({
+        ...paperback,
+        id,
+        subjectId: subject.id,
+        subject,
+        versionSubjectId: null,
+        versionSubject: null,
+        recordedStartedAt: new Date(time).toISOString(),
+        recordedCompletedAt: new Date(time + 3600000).toISOString(),
+        reportedDates: { availability: 'available', revision: 1, startDate: null, finishDate: { year: 2026, month } },
+      });
+    }
+  }
+  return entries.sort((a, b) => b.recordedStartedAt.localeCompare(a.recordedStartedAt) || b.id.localeCompare(a.id));
+}
+
 function scenarioRows(scenario?: PrivateDiaryScenario) {
   const rows = originalRows();
+  if (scenario === 'deep') return pastReadings(rows);
   if (scenario !== 'busy') return rows;
   const additional = [
     ['The Left Hand of Darkness', 'en', '2026-11-13T16:30:00.000Z'],
@@ -252,21 +311,26 @@ function currentness(current: State) {
     revision: [summary.currentness.revision, current.reopened ? 1 : 0, ...revisions].join('-'),
   };
 }
+function completionCounts(entries: { subjectId: string }[]) {
+  const distinct = new Set(entries.map((entry) => entry.subjectId)).size;
+  return {
+    completedOccurrences: String(entries.length),
+    distinctCompletedSubjects: String(distinct),
+    repeatOccurrences: String(entries.length - distinct),
+  };
+}
 function yearSummary(current: State, year: number): ReportedYearSummary {
   const rows = occurrences(current);
   const completed = rows.filter((row) => row.state === 'completed');
   const finishes = completed.flatMap((row) =>
     row.reportedDates.availability === 'available' && row.reportedDates.finishDate
-      ? [row.reportedDates.finishDate]
+      ? [{ ...row.reportedDates.finishDate, subjectId: row.subjectId }]
       : [],
   );
   const selected = finishes.filter((date) => date.year === year);
-  // These repeated readings all belong to one Subject.
   function counts(dates: typeof selected) {
     return {
-      completedOccurrences: String(dates.length),
-      distinctCompletedSubjects: dates.length ? '1' : '0',
-      repeatOccurrences: String(Math.max(0, dates.length - 1)),
+      ...completionCounts(dates),
       completedOccurrencesWithUnknownProfile: '0',
       finishPrecision: {
         year: String(dates.filter((date) => date.month === undefined).length),
@@ -327,18 +391,21 @@ export const routes: FakeRoute[] = [
               : row.reportedDates.finishDate?.month === Number(query.get('month'))),
         );
       const sparse = state.scenario === 'sparse' && !cursor;
-      const limit = state.scenario === 'busy' ? 10 : 3;
+      const limit = state.scenario === 'deep' ? Number(query.get('limit') ?? 20) : state.scenario === 'busy' ? 10 : 3;
+      const startAt = query.get('startAt');
+      let start = 0;
+      if (cursor === diaryOlderCursor) start = limit;
+      else if (cursor?.startsWith('past-')) start = Number(cursor.slice(5));
+      else if (startAt) start = rows.findIndex((row) => row.id === startAt);
+      const end = start + limit;
+      let next: string | null = null;
+      if (sparse) next = diarySparseCursor;
+      else if (start >= 0 && end < rows.length) next = end === limit ? diaryOlderCursor : `past-${end}`;
       const page: DiaryPage = {
-        occurrences: sparse ? [] : cursor === diaryOlderCursor ? rows.slice(limit) : rows.slice(0, limit),
+        occurrences: sparse || start < 0 ? [] : rows.slice(start, end),
         order: 'recorded_started_desc_id_desc',
         ...(query.has('year') ? { currentness: currentness(state) } : {}),
-        next: sparse
-          ? diarySparseCursor
-          : !cursor && rows.length > limit
-            ? diaryOlderCursor
-            : cursor === diarySparseCursor
-              ? diaryOlderCursor
-              : null,
+        next,
         continuation: 'diary-constructed-continuation',
         expiresAt: '2099-01-01T00:00:00.000Z',
       };
@@ -358,11 +425,8 @@ export const routes: FakeRoute[] = [
         ? {
             status: 200,
             ...summary,
-            ...(state.reopened ? { completedOccurrences: '1', repeatOccurrences: '0' } : {}),
+            ...completionCounts(occurrences(state).filter((entry) => entry.state === 'completed')),
             currentness: currentness(state),
-            ...(state.scenario === 'first-use'
-              ? { completedOccurrences: '0', distinctCompletedSubjects: '0', repeatOccurrences: '0' }
-              : {}),
             headers,
           }
         : undefined,
