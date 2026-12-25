@@ -95,6 +95,12 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
     expect(paths(session, true)).toEqual(expected.filter((path) => creationPaths.includes(path)));
   };
   try {
+    const guest = renderToString(ui('signed-out', true));
+    expect(guest).toContain('href="/auth/sign-in?return_to=%2Fen%2Fstudio"');
+    expect(guest).toContain('href="/auth/sign-in?return_to=%2Fen%2Fstudio%3Fsection%3Dcreate"');
+    expect(guest).not.toContain('href="/en/studio');
+    expect(access).not.toHaveBeenCalled();
+    expect(operation).not.toHaveBeenCalled();
     for (const session of ['unknown', 'signed-out', 'signed-in'] as const) assert(session, ['/discussions']);
     expect(renderToString(ui('unknown'))).toContain('href="/en/discussions" aria-current="page"');
     hydrated = true;

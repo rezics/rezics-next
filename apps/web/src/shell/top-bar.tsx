@@ -214,21 +214,23 @@ export function ShellTopActions({
   const signIn = shellSignInHref(pathname, returnTo);
   return (
     <>
+      {session === 'signed-in' || session === 'signed-out' ? (
+        <div data-tab-action className={compact ? 'hidden md:contents' : 'contents'}>
+          <ShellCreationMenu
+            pathname={pathname}
+            session={session}
+            returnTo={returnTo}
+            trigger={
+              <Button className="ui-control max-w-40 max-xl:w-9 max-xl:p-0" aria-label={m.shell_create()}>
+                <Plus aria-hidden="true" />
+                <span className="hidden min-w-0 xl:inline">{m.shell_create()}</span>
+              </Button>
+            }
+          />
+        </div>
+      ) : null}
       {session === 'signed-in' ? (
         <>
-          <div data-tab-action className={compact ? 'hidden md:contents' : 'contents'}>
-            <ShellCreationMenu
-              pathname={pathname}
-              session={session}
-              returnTo={returnTo}
-              trigger={
-                <Button className="ui-control max-w-40 max-xl:w-9 max-xl:p-0" aria-label={m.shell_create()}>
-                  <Plus aria-hidden="true" />
-                  <span className="hidden min-w-0 xl:inline">{m.shell_create()}</span>
-                </Button>
-              }
-            />
-          </div>
           {!compact && <MessagesLink pathname={pathname} />}
           <div data-tab-action className="contents">
             {notifications ?? (

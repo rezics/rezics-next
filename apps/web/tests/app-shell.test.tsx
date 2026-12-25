@@ -20,7 +20,7 @@ afterAll(() => mock.restore());
 const html = (content: React.ReactNode) =>
   renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{content}</QueryClientProvider>);
 
-test('the header gives members Create and notifications and guests both authentication options and the menu', () => {
+test('the header offers Create to members and guests and keeps notifications private', () => {
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -61,7 +61,7 @@ test('the header gives members Create and notifications and guests both authenti
   expect(visitor).toContain('/auth/sign-in?return_to=%2Fen%2Finbox%3Fq%3Da');
   expect(visitor).toContain('/auth/sign-in?return_to=%2Fen%2Finbox%3Fq%3Da&amp;screen=signup');
   expect(visitor).toContain('Account controls');
-  expect(visitor).not.toContain('aria-label="Create"');
+  expect(visitor).toContain('aria-label="Create"');
   expect(visitor).not.toContain('99+ unread notifications');
   expect(
     html(
@@ -303,7 +303,7 @@ test('Create gives the same session feedback on phone and desktop and preserves 
     if (session === 'unknown') {
       expect(panel).toContain('role="status" aria-busy="true"');
       expect(panel).not.toContain('/auth/sign-in');
-    } else if (session !== 'signed-in') expect(panel).toContain(`href="${signIn}"`);
+    } else if (session === 'unavailable') expect(panel).toContain(`href="${signIn}"`);
     if (session === 'unavailable') expect(panel).toContain('Account status unavailable');
     const phone = html(
       <PhoneNavigationView
