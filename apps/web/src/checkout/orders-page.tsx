@@ -1,9 +1,8 @@
-import { historyScopes } from './offer-identity';
+import { historyScopes, historyReference } from './offer-identity';
 import { BuyerHistoryControls } from './buyer-history-controls';
 import type { BuyerHistoryNavigation } from './buyer-history-visit';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { BuyerDirectory } from './buyer-layout';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowRight, CircleCheck, CircleX, Clock, CircleHelp } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -32,30 +31,14 @@ function entitlementLabel(order: BuyerOrder): string {
   return m.orders_entitlement_none();
 }
 
-// A full reference belongs in receipt details. For a collision expose only the
-// differing UUID digits between the shared prefix and suffix.
-function orderReference(id: string, orders: BuyerOrderPage['orders']) {
-  const short = shortenIdentifier(id);
-  const peers = orders.filter((row) => row.id !== id && shortenIdentifier(row.id) === short);
-  if (!peers.length) return short;
-  return [...id]
-    .map((digit, index) =>
-      index < 4 || index >= id.length - 6 || peers.some((row) => row.id[index] !== digit) ? digit : '…',
-    )
-    .join('')
-    .replace(/…+/g, '…');
-}
-
 export function OrdersPage({
   page,
   locale,
-  continuation = false,
   history = {},
   navigation,
 }: {
   page: BuyerOrderPage;
   locale: string;
-  continuation?: boolean;
   navigation?: BuyerHistoryNavigation | undefined;
   history?: PurchaseHistoryPosition;
 }) {
@@ -63,7 +46,10 @@ export function OrdersPage({
   const scopes = historyScopes(page.orders, (order) => order.title);
   const records =
     page.orders.length === 0 ? (
-      <EmptyState density="compact" title={continuation || page.next ? m.orders_page_empty() : m.orders_empty()} />
+      <EmptyState
+        density="compact"
+        title={history.ordersCursor || page.next ? m.orders_page_empty() : m.orders_empty()}
+      />
     ) : (
       <ul className="min-w-0 divide-y">
         {page.orders.map((order, index) => {
@@ -74,7 +60,10 @@ export function OrdersPage({
           const failed = order.settlement === 'failed';
           const Icon = paid ? CircleCheck : failed ? CircleX : order.settlement === 'pending' ? Clock : CircleHelp;
           const action = paid ? m.order_receipt() : failed ? m.orders_details() : m.orders_check_status();
-          const reference = orderReference(order.id, page.orders);
+          const reference = historyReference(
+            order.id,
+            page.orders.map((row) => row.id),
+          );
           return (
             <ContentItem
               key={order.id}
@@ -83,7 +72,7 @@ export function OrdersPage({
               primaryLinkLabel={[order.title, scope, status, time, reference, action].filter(Boolean).join(' · ')}
               headingLevel={2}
               href={purchaseHistoryHref(locale, `orders/${order.id}`, history)}
-              className="wrap-anywhere [&_[data-content-item-slot=trailing]]:pointer-events-none [&_[data-content-item-slot=trailing]]:w-full"
+              className="wrap-anywhere [&_[data-content-item-link]:focus]:outline-2 [&_[data-content-item-link]:focus]:outline-ring [&_[data-content-item-slot=trailing]]:pointer-events-none [&_[data-content-item-slot=trailing]]:w-full"
               data-order-row
               data-order-id={order.id}
               data-settlement={order.settlement}
@@ -134,18 +123,23 @@ export function OrdersPage({
         })}
       </ul>
     );
+  const repeat = page.orders.length >= 5;
+  const controls = (footer = false) => (
+    <BuyerHistoryControls
+      list="orders"
+      locale={locale}
+      history={history}
+      footer={footer}
+      next={page.next}
+      navigation={navigation}
+      label={m.orders_pagination()}
+    />
+  );
   return (
     <BuyerDirectory list="orders" locale={locale} history={history}>
+      {controls()}
       {records}
-      <BuyerHistoryControls
-        list="orders"
-        locale={locale}
-        history={history}
-        continuation={continuation}
-        next={page.next}
-        navigation={navigation}
-        label={m.orders_pagination()}
-      />
+      {repeat && controls(true)}
       <p className="sr-only" role="status">
         {m.buyer_history_ready()}
       </p>

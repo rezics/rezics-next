@@ -33,8 +33,21 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+function pageLink(position: number | string) {
+  return [
+    typeof position === 'number' ? m.library_window_number({ page: position }) : position,
+    m.creator_offers_pagination(),
+  ].join(' · ');
+}
 function render(state: CreatorOffersStory) {
-  if (state === 'same-title' || state === 'history' || state === 'later-empty' || state === 'long-title')
+  if (
+    state === 'second-page' ||
+    state === 'busy' ||
+    state === 'same-title' ||
+    state === 'history' ||
+    state === 'later-empty' ||
+    state === 'long-title'
+  )
     return (
       <PageStory
         visitor="Signed In"
@@ -44,17 +57,13 @@ function render(state: CreatorOffersStory) {
             : creatorOfferFixture.contentEdition?.creatorAccountId
         }
         credentialMode="session"
-        path="/creator/offers"
+        path={state === 'second-page' ? '/creator/offers?cursor=story-signed-cursor-placeholder' : '/creator/offers'}
       />
     );
   return (
     <PatternStory visitor="Signed In" path="/creator/offers">
       <AppShell>
-        <CreatorOffersPage
-          page={creatorOffersStoryPage(state)}
-          locale={getLocale()}
-          {...(state === 'second-page' ? { cursor: 'story-signed-cursor-placeholder' } : {})}
-        />
+        <CreatorOffersPage page={creatorOffersStoryPage(state)} locale={getLocale()} />
       </AppShell>
     </PatternStory>
   );
@@ -137,7 +146,7 @@ export const History: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(review).toHaveFocus();
     await expect(view.getByText(m.creator_offers_unknown())).toBeVisible();
-    await expect(view.getByRole('link', { name: m.creator_offers_next() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: pageLink(2) })).toHaveAttribute(
       'href',
       expect.stringContaining('cursor='),
     );
@@ -147,11 +156,11 @@ export const SecondPage: Story = {
   render: () => render('second-page'),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(view.getByRole('link', { name: m.creator_offers_restart() })).toHaveAttribute(
+    await expect(await view.findByRole('link', { name: pageLink(m.library_collections_first_page()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/creator/offers`,
     );
-    await expect(view.queryByRole('link', { name: m.creator_offers_next() })).toBeNull();
+    await expect(view.queryByRole('link', { name: pageLink(m.prq_next()) })).toBeNull();
   },
 };
 export const LaterEmpty: Story = {
@@ -164,7 +173,7 @@ export const LaterEmpty: Story = {
   render: () => render('later-empty'),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const firstPageNext = await view.findByRole('link', { name: m.creator_offers_next() });
+    const firstPageNext = await view.findByRole('link', { name: pageLink(2) });
     const account =
       view.queryByRole('button', { name: m.shell_you() }) ?? view.getByRole('button', { name: m.account_menu() });
     await expect(account).toBeVisible();
@@ -172,18 +181,15 @@ export const LaterEmpty: Story = {
     await userEvent.click(firstPageNext);
 
     await expect(await view.findByText(m.creator_offers_page_empty(), { exact: true })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.creator_offers_restart() })).toHaveAttribute(
-      'href',
-      creatorOffersHref(getLocale()),
-    );
-    await expect(view.getByRole('link', { name: m.creator_offers_next() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: pageLink(1) })).toHaveAttribute('href', creatorOffersHref(getLocale()));
+    await expect(view.getByRole('link', { name: pageLink(3) })).toHaveAttribute(
       'href',
       creatorOffersHref(getLocale(), creatorOffersLaterEmptyContinuationCursor),
     );
-    await userEvent.click(view.getByRole('link', { name: m.creator_offers_restart() }));
+    await userEvent.click(view.getByRole('link', { name: pageLink(1) }));
 
     await expect(await view.findByRole('link', { name: creatorOfferFixture.title })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.creator_offers_next() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: pageLink(2) })).toHaveAttribute(
       'href',
       creatorOffersHref(getLocale(), creatorOffersLaterEmptyCursor),
     );
@@ -238,4 +244,13 @@ export const LongTitle: Story = {
     await expect(summary.closest('details')!.querySelector('p')).toHaveTextContent(offer.title);
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
   },
+};
+
+export const OlderIssues: Story = {
+  name: 'Find an earlier issue and inspect its terms',
+  beforeEach: () => {
+    setCreatorOffersStory('busy');
+    return () => setCreatorOffersStory();
+  },
+  render: () => render('busy'),
 };

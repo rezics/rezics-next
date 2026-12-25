@@ -201,7 +201,9 @@ test('Creator offer history exposes genuine localized keyboard-accessible next a
       );
       const firstNavigation = first.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)![0];
       expect(firstNavigation).toContain(`aria-label="${pagination}"`);
-      expectNativeLink(firstNavigation, next, `/${locale}/creator/offers?cursor=native.signed%2Bnext%2F%3D%252F`);
+      expect(firstNavigation).toContain('aria-current="page"');
+      expect(firstNavigation).toContain(`aria-label="${m.library_window_number({ page: 2 })} · ${pagination}"`);
+      expect(firstNavigation).toContain(`href="/${locale}/creator/offers?cursor=native.signed%2Bnext%2F%3D%252F"`);
       expect(firstNavigation).not.toContain(restart);
 
       const last = renderToString(
@@ -212,6 +214,7 @@ test('Creator offer history exposes genuine localized keyboard-accessible next a
         }),
       );
       const lastNavigation = last.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)![0];
+      expect(lastNavigation).not.toContain('aria-current="page"');
       expectNativeLink(lastNavigation, restart, `/${locale}/creator/offers`);
       expect(lastNavigation).not.toContain(next);
 

@@ -114,7 +114,7 @@ test('only a successful empty page is empty; preparation, stale cursor, denial a
     createElement(EntitlementsPage, {
       page: { kind: 'ready', data: { entitlements: [], next: null } },
       locale: 'en',
-      continuation: true,
+      history: { entitlementsCursor: 'signed-current' },
     }),
   );
   expect(continuation).toContain('No records on this page');

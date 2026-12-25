@@ -1,3 +1,5 @@
+import { historyCursor } from '../../../kernel/fake/commerce-history';
+import { showIssues } from '../../../kernel/fake/checkout';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { OrdersPage } from '../../../checkout/orders-page';
@@ -27,6 +29,12 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+function pageLink(position: number | string) {
+  return [
+    typeof position === 'number' ? m.library_window_number({ page: position }) : position,
+    m.orders_pagination(),
+  ].join(' · ');
+}
 
 const order: BuyerOrder = {
   ...paid.order,
@@ -51,8 +59,8 @@ function OrdersStory({
       <OrdersPage
         page={page}
         locale={getLocale()}
-        continuation={continuation}
-        navigation={previous ? { previous, move: () => {} } : undefined}
+        history={continuation ? { ordersCursor: 'story-signed-current' } : {}}
+        navigation={previous ? { trail: { page: null, prior: [previous] }, move: () => {} } : undefined}
       />
     </main>
   );
@@ -65,16 +73,16 @@ export const History: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: m.orders_heading() })).toBeVisible();
-    await expect(within(canvas.getByRole('listitem')).getByRole('link')).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: new RegExp(order.title) })).toHaveAttribute(
       'href',
       `/${getLocale()}/orders/${order.id}`,
     );
     await expect(canvas.getByText(m.orders_status_paid(), { exact: true })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.buyer_history_next() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: pageLink(2) })).toHaveAttribute(
       'href',
       `/${getLocale()}/orders?cursor=${encodeURIComponent(next)}`,
     );
-    await expect(canvas.queryByRole('link', { name: m.buyer_history_first() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: pageLink(m.library_collections_first_page()) })).toBeNull();
   },
 };
 function prepareOrderHistory() {
@@ -140,15 +148,15 @@ export const LaterPageEmpty: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.orders_page_empty())).toBeVisible();
     await expect(canvas.queryByText(m.orders_empty())).toBeNull();
-    await expect(canvas.getByRole('link', { name: m.buyer_history_first() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: pageLink(m.library_collections_first_page()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/orders`,
     );
-    await expect(canvas.getByRole('link', { name: m.buyer_history_previous() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: pageLink(m.prq_previous()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/orders?cursor=${encodeURIComponent('supplied-previous/+?=')}`,
     );
-    await expect(canvas.queryByRole('link', { name: m.buyer_history_next() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: pageLink(m.prq_next()) })).toBeNull();
   },
 };
 export const LaterPageEmptyWithNext: Story = {
@@ -157,30 +165,24 @@ export const LaterPageEmptyWithNext: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.orders_page_empty())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.buyer_history_first() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: pageLink(m.library_collections_first_page()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/orders`,
     );
-    await expect(canvas.getByRole('link', { name: m.buyer_history_next() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: pageLink(m.prq_next()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/orders?cursor=${encodeURIComponent(next)}`,
     );
   },
 };
 export const LongTitlesWithContinuation: Story = {
+  name: 'Open an older order page from a saved link',
   render: () => (
-    <OrdersStory
-      page={{
-        orders: [
-          {
-            ...order,
-            title:
-              'The Little Prince: annotated edition with historical notes, illustrations, translations and extended commentary for readers',
-          },
-        ],
-        next,
-      }}
-      continuation
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      prepareFixture={showIssues}
+      path={`/orders?cursor=${encodeURIComponent(historyCursor('orders', 8))}`}
     />
   ),
 };
@@ -242,4 +244,9 @@ export const UnknownViewer: Story = {
 export const SimilarPurchases: Story = {
   beforeEach: prepareSimilarPurchases,
   render: () => <PageStory visitor="Signed In" credentialMode="session" path="/orders" />,
+};
+
+export const OlderIssues: Story = {
+  name: 'Find a purchase in a monthly series',
+  render: () => <PageStory visitor="Signed In" credentialMode="session" prepareFixture={showIssues} path="/orders" />,
 };

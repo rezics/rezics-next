@@ -31,7 +31,10 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   their compact references as in offer comparison and distinguish the links. Each row opens its own exact
   record. Offers, receipts and access records put disclosed cover credits in Sources after the record.
   Keep the image licence separate from edition terms. Leave cover credits out of history rows.
-  Show Previous alone when it leads to the first page. A direct continuation still offers First.
+  Use the shared visited-page controls above the history and repeat them below five or more records.
+  Only a walk from the first page establishes rank. A cold continuation offers First and relative
+  destinations, without an inferred number. Keep each jump a real link with only the target coordinates.
+  A matching return from a receipt or access record restores the corresponding row on its admitted page.
   Cross-links preserve both positions without carrying a checkout result or authorizing the target.
 - On a phone, show identity, current action or recovery, historical facts and supporting terms in that order.
   With room for two columns, put the receipt or grant history beside the action. Show recorded unit evidence
@@ -61,7 +64,8 @@ No body, title, amount, receipt, grant, credential or authorization is retained.
 are O(8) per movement; native ordering and twenty-row reads remain unchanged.
 
 A direct later entry admits only that coordinate. Next appends the former current coordinate after success;
-Previous pops only after success; First clears predecessors only after the successful first-window read.
+A jump to an admitted predecessor trims the intervening branch only after success.
+First clears predecessors only after the successful first-window read.
 A new Next after Previous abandons the forward branch. Failure leaves the identical staged ticket available
 for Retry. Cancellation consumes the ticket. Retirement clears both paths and permanently rejects old tickets,
 including delayed successes and equal/A-B/A replacement callbacks. No automatic read, replay or prefetch occurs.
@@ -90,13 +94,14 @@ control's admitted departure decision uses the existing router; it does not invo
 List controls resolve their canonical href after staging and recheck the original buyer origin immediately before navigation.
 List/detail/Edition return keeps coordinates only. Browser list loaders defer to the existing current reader in
 this composition, so deliberate movement makes one bounded read, with no loader admission, replay or prefetch.
-A successful direct coordinate change admits a new path without inferred predecessors. Malformed/stale First
+Browser Back to a remembered predecessor can recover its rank. A successful unfamiliar coordinate
+starts a new path without inferred predecessors. Malformed/stale First
 recovery stages First when a path exists and admits it only after the matching successful first-window read.
 Failed movements retain their exact ticket for the reader's explicit Retry. Non-ready entitlement pages cannot commit.
 
 Only a focused keyboard-initiated movement can transfer focus to the admitted current heading, once. Failure,
 independent focus/input, replacement, cancellation and disposal consume that pending focus. Empty terminal pages
-retain Previous and First. Actions wrap; ready/error states announce their result.
+retain reachable predecessors and the first destination. Actions wrap and ready/error states announce their result.
 Existing receipt/Edition departure custody, current admission, no-store/noindex and command settlement remain owned
 by their existing readers. Synthetic typed consumer fixtures repair old recording shapes without amending recorded
 money evidence. Native, compiler, installed browser and original paired-journey acceptance remain integration work.

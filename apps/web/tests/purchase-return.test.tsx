@@ -40,12 +40,7 @@ test('rendered lists, receipt destinations and benefit return links retain both 
   };
   try {
     const orderLinks = links(
-      <OrdersPage
-        locale="en"
-        history={history}
-        continuation
-        page={{ orders: [purchaseOrder], next: 'next orders/+=' }}
-      />,
+      <OrdersPage locale="en" history={history} page={{ orders: [purchaseOrder], next: 'next orders/+=' }} />,
     );
     const receipt = orderLinks.find((link) => link.pathname === `/en/orders/${purchaseOrder.id}`)!;
     expect(purchaseHistorySearch(Object.fromEntries(receipt.searchParams))).toEqual(history);
@@ -56,7 +51,6 @@ test('rendered lists, receipt destinations and benefit return links retain both 
       <EntitlementsPage
         locale="en"
         history={history}
-        continuation
         page={{ kind: 'ready', data: { entitlements: [mappedEntitlement], next: 'next benefits/+=' } }}
       />,
     );
@@ -87,16 +81,13 @@ test('rendered lists, receipt destinations and benefit return links retain both 
       <EntitlementsPage
         locale="en"
         history={history}
-        continuation
         page={{ kind: 'ready', data: { entitlements: [], next: null } }}
       />,
     );
     expect(window.document.body.textContent).toContain(m.entitlements_page_empty());
     links(<EntitlementsPage locale="en" page={{ kind: 'ready', data: { entitlements: [], next: null } }} />);
     expect(window.document.body.textContent).toContain(m.entitlements_empty());
-    const failed = links(
-      <EntitlementsPage locale="en" history={history} continuation page={{ kind: 'unavailable' }} />,
-    );
+    const failed = links(<EntitlementsPage locale="en" history={history} page={{ kind: 'unavailable' }} />);
     expect(failed.find((link) => link.pathname === '/en/orders')!.searchParams.get('cursor')).toBe(
       history.ordersCursor,
     );
@@ -112,7 +103,7 @@ test('paired buyer paths stage exact retry targets, branch after Previous and bo
   const visit = new BuyerHistoryWindows();
   visit.admitEntry('orders', null);
   visit.admitEntry('entitlements', history.entitlementsCursor);
-  const move = (movement: 'next' | 'previous' | 'first', cursor: string | null = null) => {
+  const move = (movement: 'next' | 'previous' | 'first', cursor?: string | null) => {
     const ticket = visit.stage('orders', movement, cursor)!;
     expect(visit.admit(ticket)).toBe(true);
   };
@@ -128,7 +119,10 @@ test('paired buyer paths stage exact retry targets, branch after Previous and bo
   expect(visit.window('orders').previous).toBe(history.ordersCursor);
   for (let n = 0; n < 20; n++) move('next', `raw/+?=購入${n}`);
   expect(visit.window('orders').predecessorCount).toBe(8);
-  for (let n = 0; n < 8; n++) move('previous');
+  expect(visit.window('orders').trail.page).toBe(23);
+  move('previous', 'raw/+?=購入17');
+  expect(visit.window('orders').trail.page).toBe(21);
+  for (let n = 0; n < 6; n++) move('previous');
   expect(visit.window('orders').previous).toBeUndefined();
   expect(visit.stage('orders', 'previous')).toBeUndefined();
   move('first');

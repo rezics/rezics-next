@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { CreatorOffer } from './creator-offers';
@@ -20,8 +21,8 @@ export function CreatorOfferInspectionTrigger({
   return (
     <Button
       type="button"
-      variant="outline"
-      className="ui-control text-start"
+      variant={reading.selected(offer) ? 'default' : 'outline'}
+      className="ui-control text-center"
       aria-label={m.creator_inspect_trigger_label({ title: offer.title, id: offer.id, revision: offer.revision })}
       aria-expanded={reading.selected(offer)}
       aria-controls={reading.inspectionId}
@@ -36,6 +37,7 @@ export function CreatorOfferInspection({
   reading,
   locale,
   restartHref,
+  reference,
   retained,
   managementAvailable,
   offerPageAvailable,
@@ -43,6 +45,7 @@ export function CreatorOfferInspection({
   reading: CreatorOfferReading;
   locale: string;
   restartHref: string;
+  reference: string | undefined;
   retained: CreatorOffer | undefined;
   managementAvailable: boolean;
   offerPageAvailable: boolean;
@@ -69,7 +72,7 @@ export function CreatorOfferInspection({
     <section
       id={reading.inspectionId}
       aria-labelledby={`${reading.inspectionId}-heading`}
-      className="min-w-0 border-t pt-5 xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0 [&_h3]:scroll-mt-24 [&_summary]:scroll-mt-24"
+      className="min-w-0 border-t pt-5 xl:sticky xl:top-20 xl:scroll-mt-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:pe-2 xl:pb-2 xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0 [&_h3]:scroll-mt-24 [&_summary]:scroll-mt-24"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -89,11 +92,15 @@ export function CreatorOfferInspection({
             id={`${reading.inspectionId}-heading`}
             ref={reading.heading}
             tabIndex={-1}
-            className="scroll-mt-24 break-words text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="scroll-mt-40 break-words text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
             {offer.title}
           </h2>
           <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm [&_dt]:text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <dt>{m.creator_offers_offer_id()}</dt>
+              <dd className="font-mono text-xs">{reference ?? shortenIdentifier(offer.id)}</dd>
+            </div>
             <div className="flex items-baseline gap-2">
               <dt>{m.creator_offers_offer_revision()}</dt>
               <dd className="tabular-nums">{offer.revision}</dd>
@@ -144,11 +151,7 @@ export function CreatorOfferInspection({
             )}
             <div className="flex min-w-0 flex-wrap items-baseline gap-3">
               {canManage && (
-                <Button
-                  type="button"
-                  className="ui-control text-start"
-                  onClick={reading.focusManagement}
-                >
+                <Button type="button" className="ui-control text-center" onClick={reading.focusManagement}>
                   {m.creator_inspect_go_management()}
                 </Button>
               )}

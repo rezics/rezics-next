@@ -45,20 +45,20 @@ test('First and later empty buyer pages use bounded localized navigation in ever
             <OrdersPage
               page={{ orders: [], next: cursor }}
               locale={locale}
-              {...(continuation ? { continuation } : {})}
+              history={continuation ? { ordersCursor: 'signed-current' } : {}}
             />
           ) : (
             <EntitlementsPage
               page={{ kind: 'ready', data: { entitlements: [], next: cursor } }}
               locale={locale}
-              {...(continuation ? { continuation } : {})}
+              history={continuation ? { entitlementsCursor: 'signed-current' } : {}}
             />
           ),
         );
       };
       const empty = kind === 'orders' ? m.orders_empty() : m.entitlements_empty();
       const pageEmpty = kind === 'orders' ? m.orders_page_empty() : m.entitlements_page_empty();
-      const nextLabel = m.buyer_history_next();
+      const nextLabel = m.prq_next();
       const pagination = kind === 'orders' ? m.orders_pagination() : m.entitlements_pagination();
       const links = () => [...host.querySelectorAll<HTMLAnchorElement>('nav a')];
 
@@ -71,7 +71,7 @@ test('First and later empty buyer pages use bounded localized navigation in ever
       expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe(pagination);
       expect(links()).toHaveLength(1);
       const first = links()[0]!;
-      expect(first.textContent).toBe(m.buyer_history_first());
+      expect(first.textContent).toBe(m.library_collections_first_page());
       expect(first.tabIndex).toBe(0);
       expect(first.getAttribute('href')).toBe(`/${locale}/${kind}`);
       expect(first.querySelector('button, a')).toBeNull();
@@ -79,16 +79,16 @@ test('First and later empty buyer pages use bounded localized navigation in ever
       expect(first.getAttribute('aria-disabled')).toBeNull();
 
       show(true, next);
-      expect(links().map((link) => link.textContent)).toEqual([m.buyer_history_first(), nextLabel]);
+      expect(links().map((link) => link.textContent)).toEqual([m.library_collections_first_page(), nextLabel]);
       expect(links()[0]!.getAttribute('href')).toBe(`/${locale}/${kind}`);
       expect(links()[1]!.getAttribute('href')).toBe(`/${locale}/${kind}?cursor=${encodeURIComponent(next)}`);
       const destination = new URL(links()[1]!.href);
       expect([...destination.searchParams]).toEqual([['cursor', next]]);
-      expect(host.querySelectorAll('li')).toHaveLength(0);
+      expect(host.querySelectorAll('[data-order-row],[data-entitlement-id]')).toHaveLength(0);
 
       show(false, next); // Even a sparse first page cannot claim global absence when more is returned.
       expect(host.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe(pageEmpty);
-      expect(links().map((link) => link.textContent)).toEqual([nextLabel]);
+      expect(links().map((link) => link.textContent)).toEqual(['2']);
     }
   }
 });
@@ -103,7 +103,9 @@ test('Later entitlement failures keep their honest state and existing cursor-err
     'cursor-error': m.entitlements_cursor_error(),
   };
   for (const kind of ['unavailable', 'preparing', 'denied', 'cursor-error'] as const) {
-    host.innerHTML = renderToStaticMarkup(<EntitlementsPage page={{ kind }} locale="fr" continuation />);
+    host.innerHTML = renderToStaticMarkup(
+      <EntitlementsPage page={{ kind }} locale="fr" history={{ entitlementsCursor: 'signed-current' }} />,
+    );
     expect(host.textContent).toContain(messages[kind]);
     expect(host.querySelector('[data-slot="empty-state"], nav')).toBeNull();
     if (kind === 'cursor-error') {

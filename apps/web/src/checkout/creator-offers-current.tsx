@@ -1,5 +1,6 @@
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { CreatorCommerceAccess } from './creator-commerce-navigation';
-import { useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import type { CreatorOfferReaders } from './capabilities';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,7 +11,7 @@ import { useCreatorCurrentOrigin, useCreatorIntent } from './creator-current-ori
 import { CreatorOfferWorkspaceDisclosure } from './creator-offer-workspace';
 import { CreatorOfferAddressPage } from './creator-offer-address-page';
 import { CreatorOfferEditor } from './creator-offer-editor';
-import { CreatorOffersPage } from './creator-offers-page';
+import { CreatorOffersPage, type OfferPositions } from './creator-offers-page';
 import {
   type CreatorEditorCurrentRead,
   type CreatorOfferAddress,
@@ -128,10 +129,37 @@ function CreatorCurrent(props: Props) {
   );
 }
 
+// A route loader can remount the page on each movement. Keep only the most recent
+// accepted coordinates on this router, never a listing, command, credential or permission.
+const visits = new WeakMap<AnyRouter, { scope: string; positions: OfferPositions }>();
+
+function useOfferPositions(origin: Origin, locale: string) {
+  const router = useRouter({ warn: false });
+  const { observation, sessionVersion, exposure } = origin.observed;
+  const scope = JSON.stringify([locale, observation, sessionVersion, exposure]);
+  const positions = useMemo<OfferPositions>(() => {
+    const prior = router && visits.get(router);
+    return prior?.scope === scope ? prior.positions : {};
+  }, [router, scope]);
+  useLayoutEffect(() => {
+    if (!router) return;
+    if (!origin.isCurrent()) {
+      visits.delete(router);
+      return;
+    }
+    visits.set(router, { scope, positions });
+    return router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+      if (fromLocation?.pathname !== toLocation.pathname) visits.delete(router);
+    });
+  }, [router, scope, positions, origin]);
+  return positions;
+}
+
 function CreatorCurrentContent(props: Props) {
   const { initial, address, locale } = props;
   const current = useCreatorCurrentOrigin('offer.list', JSON.stringify([locale, address]));
   const { hydrated, origin, seed } = current;
+  const positions = useOfferPositions(origin, locale);
   const subject = hydrated ? current.subject : initial.sessionSubject;
   const admitted = hydrated ? origin.isCurrent() : initial.data.selling;
   if (!subject || !admitted) {
@@ -147,7 +175,15 @@ function CreatorCurrentContent(props: Props) {
   }
   return (
     <CreatorCommerceAccess.Provider value={current.navigation}>
-      <CreatorRead key={origin.id} {...props} subject={subject} hydrated={hydrated} seed={seed} origin={origin} />
+      <CreatorRead
+        positions={positions}
+        key={origin.id}
+        {...props}
+        subject={subject}
+        hydrated={hydrated}
+        seed={seed}
+        origin={origin}
+      />
     </CreatorCommerceAccess.Provider>
   );
 }
@@ -184,6 +220,7 @@ function withdraws(value: Read, address: CreatorOfferAddress): boolean {
 }
 
 function CreatorRead({
+  positions,
   initial,
   address,
   locale,
@@ -194,6 +231,7 @@ function CreatorRead({
   origin,
   readers,
 }: Props & {
+  positions: OfferPositions;
   subject: string;
   hydrated: boolean;
   seed: boolean;
@@ -264,6 +302,7 @@ function CreatorRead({
   else if ('page' in data)
     content = (
       <CreatorOffersPage
+        positions={positions}
         data={data}
         guard={guard}
         onRefresh={() => void query.refetch()}

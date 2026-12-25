@@ -12,7 +12,7 @@ import { m } from '../paraglide/messages.js';
 import type { BuyerEntitlement, BuyerEntitlementsPage, EntitlementsRead } from './entitlements';
 import { entitlementHistoryRepairHref } from './entitlement-history-address';
 import { subjectCover } from './subject-cover';
-import { historyScopes } from './offer-identity';
+import { historyScopes, historyReference } from './offer-identity';
 import { BuyerDirectory } from './buyer-layout';
 
 export function hasActiveAccess(record: BuyerEntitlement) {
@@ -104,14 +104,12 @@ export function EntitlementsPage({
   page,
   locale,
   retry,
-  continuation = false,
   history = {},
   navigation,
 }: {
   page: BuyerEntitlementsPage;
   locale: string;
   retry?: () => void;
-  continuation?: boolean;
   navigation?: BuyerHistoryNavigation | undefined;
   history?: PurchaseHistoryPosition | undefined;
 }) {
@@ -123,14 +121,28 @@ export function EntitlementsPage({
         }))
       : [];
   const scopes = historyScopes(rows, (row) => row.subject.title);
+  const repeat = rows.length >= 5;
+  const controls = (footer = false) =>
+    page.kind === 'ready' && (
+      <BuyerHistoryControls
+        list="entitlements"
+        locale={locale}
+        history={history}
+        footer={footer}
+        next={page.data.next}
+        navigation={navigation}
+        label={m.entitlements_pagination()}
+      />
+    );
   return (
     <BuyerDirectory list="entitlements" locale={locale} history={history}>
+      {controls()}
       {page.kind !== 'ready' ? (
         <EntitlementsState kind={page.kind} locale={locale} history={history} {...(retry ? { retry } : {})} />
       ) : page.data.entitlements.length === 0 ? (
         <EmptyState
           density="compact"
-          title={continuation || page.data.next ? m.entitlements_page_empty() : m.entitlements_empty()}
+          title={history.entitlementsCursor || page.data.next ? m.entitlements_page_empty() : m.entitlements_empty()}
         />
       ) : (
         <ul className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]">
@@ -138,16 +150,25 @@ export function EntitlementsPage({
             const { subject, cover } = record;
             const scope = scopes[index];
             const repeated = rows.some((row) => row.id !== record.id && row.subject.title === subject.title);
+            const reference = repeated
+              ? historyReference(
+                  record.orderId,
+                  rows.map((row) => row.orderId),
+                )
+              : null;
             return (
               <ContentItem
+                className="[&_[data-content-item-link]:focus]:outline-2 [&_[data-content-item-link]:focus]:outline-ring"
                 key={record.id}
                 data-entitlement-id={record.id}
+                primaryLinkDataSlot="access-record"
                 title={subject.title}
                 {...(repeated
                   ? {
                       primaryLinkLabel: [
                         subject.title,
                         scope,
+                        reference,
                         hasActiveAccess(record) ? m.entitlements_active() : m.entitlements_revoked(),
                         new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
                           new Date(record.grantedAt),
@@ -169,6 +190,11 @@ export function EntitlementsPage({
                       <EntitlementTime value={record.grantedAt} locale={locale} />
                     </p>
                     {scope && <p>{scope}</p>}
+                    {repeated && (
+                      <p className="text-xs text-muted-foreground">
+                        {m.order_reference()} <span className="font-mono">{reference}</span>
+                      </p>
+                    )}
                     {record.revokeReason && (
                       <p className="font-medium text-foreground">
                         {record.revokeReason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute()}
@@ -186,15 +212,7 @@ export function EntitlementsPage({
           <p className="sr-only" role="status" aria-live="polite">
             {m.buyer_history_ready()}
           </p>
-          <BuyerHistoryControls
-            list="entitlements"
-            locale={locale}
-            history={history}
-            continuation={continuation}
-            next={page.data.next}
-            navigation={navigation}
-            label={m.entitlements_pagination()}
-          />
+          {repeat && controls(true)}
         </>
       ) : null}
     </BuyerDirectory>
