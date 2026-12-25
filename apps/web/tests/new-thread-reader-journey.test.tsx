@@ -109,6 +109,9 @@ async function preparePage(
       const request = new Request(input, init);
       calls.push(request);
       const url = new URL(request.url);
+      if (subject?.kind === 'review' && url.pathname === `/v1/subjects/${subject.id}`) {
+        return new Response(null, { status: 404 });
+      }
       expect(request.headers.get('authorization')).toBe(`Bearer server-access-${preparedSubject}`);
       if (subject) {
         expect(url.pathname).toBe(`/v1/subjects/${subject.id}/threads`);
@@ -582,7 +585,11 @@ test.each(['discussion', 'review'] as const)(
         expect(write.data).toMatchObject({ kind, voteCitation: vote });
         expect(write.data).not.toHaveProperty('subjectIds');
       }
-      expect(calls).toHaveLength(1);
+      expect(calls).toHaveLength(kind === 'review' ? 2 : 1);
+      if (kind === 'review') {
+        expect(new URL(calls[1]!.url).pathname).toBe(`/v1/subjects/${subject.id}`);
+        expect(calls[1]!.headers.has('authorization')).toBe(false);
+      }
       expect(sessionReads).toBe(1);
       await act(async () => {
         write.work.resolve({

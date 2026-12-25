@@ -7,6 +7,7 @@ import { boardCommunitySource, type CommunityPresentation } from './board-commun
 import { composedCommunityRegion, type CommunityDisplayContext } from '../features/pages/subject-community';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { readThreadSubjects, type ThreadSubject } from './subjects';
 import type { SubjectPublicationScope } from './publication-scope';
 
 export type SubjectPublicationInput = SubjectPublicationScope & {
@@ -37,7 +38,7 @@ export type SubjectPublicationPageResult = {
   readerSubject: string;
   destination: ThreadComposerDestination;
   publication: ThreadPublication & { subjectId: string };
-  subject: { id: string; label: string | null };
+  subject: { id: string; label: string | null; artwork?: Pick<ThreadSubject, 'id' | 'cover' | 'types'> };
   place: CommunityDisplayContext['place'];
 };
 
@@ -84,6 +85,8 @@ export async function loadSubjectPublicationPage(
   if (!presentation || !isRecord(sourcePresentation)) throw notFound();
   const sourceCommunity = { realmId, community: sourcePresentation.community };
   const community = boardCommunitySource(sourceCommunity);
+  // The public cover can illustrate an admitted target, never redirect or authorize it.
+  const [work] = kind === 'review' ? await readThreadSubjects(client, [subjectId]) : [];
   return {
     destination: {
       id: place.id,
@@ -98,7 +101,13 @@ export async function loadSubjectPublicationPage(
       input.kind === 'question'
         ? { placeId, subjectId, kind: 'discussion', question: true }
         : { placeId, subjectId, kind },
-    subject: { id: region.context.subjectId, label: region.context.subjectLabel },
+    subject: {
+      id: region.context.subjectId,
+      label: region.context.subjectLabel,
+      ...(work?.id === subjectId && work.cover
+        ? { artwork: { id: work.id, cover: work.cover, types: work.types } }
+        : {}),
+    },
     place,
   };
 }
