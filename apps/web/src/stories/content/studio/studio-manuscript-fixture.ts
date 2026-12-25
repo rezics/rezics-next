@@ -60,6 +60,7 @@ export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevi
 type Scenario =
   | 'returning-author'
   | 'conflict'
+  | 'first-save-changed'
   | 'many'
   | 'empty'
   | 'placed'
@@ -77,6 +78,7 @@ async function manuscriptResponses(scenario: Scenario) {
   const correction = scenario === 'correction' || scenario === 'replaced';
   let headRevisionId = id(72);
   let concurrentEdit = scenario === 'conflict';
+  let advanceFirstSave = scenario === 'first-save-changed';
   let interruptedPreview = scenario === 'conflict';
   let changed = scenario === 'changed-outline';
   const items: HostedOutlineWindowPage['items'] = [];
@@ -360,8 +362,16 @@ async function manuscriptResponses(scenario: Scenario) {
     if (pathname === documents) {
       if (method === 'GET')
         return page([...versions.entries()].filter(([key]) => key !== catalogueId).map(([, history]) => history[0]!));
-      if (method === 'POST' && (scenario === 'returning-author' || versions.size <= 20))
-        return save(id(++sequence), v.parse(manuscriptInput, await request.json()));
+      if (method === 'POST' && (scenario === 'returning-author' || versions.size <= 20)) {
+        const draft = v.parse(manuscriptInput, await request.json());
+        const documentId = id(++sequence);
+        const receipt = await save(documentId, draft);
+        if (advanceFirstSave) {
+          advanceFirstSave = false;
+          await save(documentId, { ...draft, body: fromPlainText('The second ticket was a return.', 'blocks') });
+        }
+        return receipt;
+      }
     }
     if (method === 'PUT' && pathname === `${manuscripts}/${catalogueId}/visibility`) {
       if (headers.get('if-match') !== JSON.stringify(first.revisionId)) return stale();
@@ -392,7 +402,7 @@ async function manuscriptResponses(scenario: Scenario) {
         );
       }
       if (method === 'PUT') {
-        if (concurrentEdit && documentId === id(73)) {
+        if (concurrentEdit && documentId !== catalogueId && documentId !== id(76)) {
           concurrentEdit = false;
           await save(documentId, {
             title: head.title,

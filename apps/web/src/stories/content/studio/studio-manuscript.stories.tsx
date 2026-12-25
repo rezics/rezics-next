@@ -10,6 +10,7 @@ import { author, bookPath, chapter, correctionAddress, opening, placedChapterPat
 
 const fixtures = {
   conflict: prepareManuscript('conflict'),
+  firstSave: prepareManuscript('first-save-changed'),
   many: prepareManuscript('many'),
   empty: prepareManuscript('empty'),
   saved: prepareManuscript('saved'),
@@ -28,6 +29,7 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
     <PageStory
       path={
         scenario === 'many' || scenario === 'conflict' ? bookPath + '&chapter=drafts'
+          : scenario === 'firstSave' ? bookPath + '&chapter=new'
           : scenario === 'empty' ? '/studio?books=1'
           : scenario === 'placed' ? placedChapterPath
           : scenario === 'returning' ? placedChapterPath.replace(`ownerEpoch=${author.authnEpoch}`, 'ownerEpoch=1')
@@ -164,6 +166,24 @@ export const ManyChapters: Story = {
 export const ConflictingChapter: Story = {
   name: 'Another session edits the first of two identically titled drafts',
   render: () => <ManuscriptPage scenario="conflict" />,
+};
+
+export const FirstSaveChanged: Story = {
+  name: 'Another device updates a newly saved chapter before it reloads',
+  render: () => <ManuscriptPage scenario="firstSave" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    await compose(workspace, 'chapter');
+    const notice = await workspace.findByText(m.studio_document_stale());
+    await expect(notice.parentElement).toHaveTextContent(chapter.title);
+    await expect(notice.parentElement).toHaveTextContent(m.studio_workspace_saved());
+    await expect(workspace.queryByRole('button', { name: copy().reviewAddition })).toBeNull();
+    await click(workspace, m.studio_release_edit_draft());
+    const editor = await workspace.findByRole('textbox', { name: copy().chapterText }, { timeout: 5000 });
+    await waitFor(() => expect(editor).toHaveTextContent('The second ticket was a return.'));
+    await expect(workspace.getByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
+    await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
+  },
 };
 
 export const SavedChapter: Story = {
