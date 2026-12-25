@@ -108,10 +108,12 @@ The reading header identifies the Collection, curator and known extent. It can i
 visibility, update time and curator-selected presentation type. Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 
-When a reading page shows several items, scope the header field to this page. Match titles, original positions
-and disclosed curator notes locally. Show numbered destinations and focus the chosen occurrence, including
-repeated titles. Escape returns to the field. Sorting and hiding completed books keep original page numbers.
-Withheld items never contribute note text. Keep the jump out of the route, requests and search history.
+When a reading page shows several items, scope the header field to this page. In both the reader and editor,
+match titles, supplied types and facts, disclosed curator notes and page numbers locally. A leading # with a
+number requests that exact position. Allow refining the query in the jump dialog. Show numbered destinations
+and focus the chosen occurrence, including repeated titles. Escape returns to the field. Sorting and hiding
+completed books keep original page numbers. Withheld items never contribute facts or notes. Keep the jump
+out of the route, requests and search history.
 Draft navigation stays with the editor. Details leads with the full note before links and facts.
 
 The owner's applied Subject filter opens a separate entity picker only on request. Keep the active results
