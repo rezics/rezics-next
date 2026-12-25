@@ -9174,7 +9174,7 @@
   "library_remove_submit": "Confirmar eliminación",
   "library_removed": "Se ha eliminado de tu biblioteca.",
   "library_restore_expired": "Esta eliminación ya no se puede deshacer.",
-  "library_restore_occupied": "Esta obra ya está en tu biblioteca. Se muestra su entrada actual.",
+  "library_restore_occupied": "Esta obra ya está en tu biblioteca. Se conservó la entrada actual.",
   "library_restore_stale": "Esta eliminación ha cambiado. No se restauró la entrada.",
   "library_rich_entry_after": "Después",
   "library_rich_entry_before": "Antes",

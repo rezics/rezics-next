@@ -9174,7 +9174,7 @@
   "library_remove_submit": "Entfernen bestätigen",
   "library_removed": "Aus deiner Bibliothek entfernt.",
   "library_restore_expired": "Dieses Entfernen kann nicht mehr rückgängig gemacht werden.",
-  "library_restore_occupied": "Dieses Werk ist bereits in deiner Bibliothek. Der aktuelle Eintrag wird angezeigt.",
+  "library_restore_occupied": "Dieses Werk ist bereits in deiner Bibliothek. Der aktuelle Eintrag bleibt unverändert.",
   "library_restore_stale": "Dieses Entfernen hat sich geändert. Der Eintrag wurde nicht wiederhergestellt.",
   "library_rich_entry_after": "Nachher",
   "library_rich_entry_before": "Vorher",

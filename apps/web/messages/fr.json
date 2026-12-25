@@ -9174,7 +9174,7 @@
   "library_remove_submit": "Confirmer le retrait",
   "library_removed": "Retiré de votre bibliothèque.",
   "library_restore_expired": "Cette suppression ne peut plus être annulée.",
-  "library_restore_occupied": "Cette œuvre figure déjà dans votre bibliothèque. Son entrée actuelle est affichée.",
+  "library_restore_occupied": "Cette œuvre figure déjà dans votre bibliothèque. L’entrée actuelle a été conservée.",
   "library_restore_stale": "Cette suppression a changé. L’entrée n’a pas été restaurée.",
   "library_rich_entry_after": "Après",
   "library_rich_entry_before": "Avant",

@@ -42,6 +42,7 @@ export const SignedIn: Story = {
   beforeEach: () => () => setLibraryProgressStoryMode('recorded'),
   render: () => ProgressStory('owner-index'),
   play: async (context) => {
+    const { canvasElement } = context;
     await libraryProgressReady(context);
     const view = within(context.canvasElement);
     const row = context.canvasElement.querySelector<HTMLElement>(
@@ -56,6 +57,9 @@ export const SignedIn: Story = {
     await expect(within(history).getByText('Part 2, chapter 14')).toBeVisible();
     await userEvent.click(await view.findByRole('link', { name: m.library_progress_return_to_progress() }));
     await view.findByRole('link', { name: /^Kokoro$/ });
+    const position = canvasElement.querySelector('[data-slot="progress-row"]');
+    await expect(position).toHaveTextContent('Part 2, chapter 14');
+    await expect(position).toHaveTextContent(m.library_progress_position());
   },
 };
 

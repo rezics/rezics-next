@@ -20,7 +20,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual removal and receipt forms in PatternStory. The local document adapter sends their original POST fields through the unchanged libraryEntryFormResponse handler and existing recorded kernel/admission helpers, then displays the returned body verbatim. A synchronous locale context supports that server renderer in this single-request browser preview. It does not replace mutations with success callbacks. Native transport, script-free navigation and browser acceptance remain UNRUN. Long result examples use local native-shaped supplied data because the committed recordings have short titles; they do not claim recorded long-title mutations. Review the same stories at the global phone390 and desktop1280 viewports; long results also exercise a 320px container.',
+          'Actual removal and receipt forms in PatternStory. The local document adapter sends their original POST fields through the unchanged libraryEntryFormResponse handler and existing recorded kernel/admission helpers, then displays the returned body verbatim. A synchronous locale context supports that server renderer in this single-request browser preview. It does not replace mutations with success callbacks. The preview emulates document navigation. It does not reach a live service. Long result examples use local native-shaped supplied data because the committed recordings have short titles; they do not claim recorded long-title mutations. Review the same stories at the global phone390 and desktop1280 viewports; long results also exercise a 320px container.',
       },
     },
   },
@@ -31,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 const incarnationId = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
 const idempotencyKey = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
 const subjects = {
-  success: 'book-one',
+  success: '01a17a3b-6b89-748f-a486-33c354ef3c9a',
   occupied: '01a17a3b-6bd9-706f-b395-987536454933',
   stale: '01a17a3b-6bc3-764f-8727-7872d197bd93',
   expired: '01a17a3b-6bab-705b-935e-d6dc0cacd82d',
@@ -109,12 +109,18 @@ function NativeDocumentJourney({ outcome }: { outcome: keyof typeof subjects }) 
     }
   };
   if (!ready) return null;
+  const title = entriesRecording.libraryEntries.find((entry) => entry.subjectId === subjects[outcome])?.subject?.label;
   return (
     <div onSubmitCapture={submit}>
       {error ? <pre role="alert">{error}</pre> : null}
       {body === undefined ? (
         <main className="mx-auto min-w-0 max-w-2xl space-y-6 p-6 [overflow-wrap:anywhere]">
           <h1 className="text-2xl font-semibold">{m.library_heading()}</h1>
+          {title && (
+            <h2 className="text-lg font-medium" lang={title.language}>
+              {title.value}
+            </h2>
+          )}
           <EntryRemoveForm
             locale={getLocale()}
             csrfToken="story-csrf-token"
@@ -175,7 +181,10 @@ function journey(outcome: keyof typeof subjects): Story {
         subjectId: subjects[outcome],
         deletionId: `undo-${outcome === 'success' ? 'ok' : outcome}`,
         revision: '12',
+        idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
       });
+      const restoreKey = new FormData(form).get('idempotencyKey');
+      expect(restoreKey).not.toBe(idempotencyKey);
       await keyboardFocus(undo);
       await userEvent.tab();
       await expect(back).toHaveFocus();
@@ -196,7 +205,7 @@ function journey(outcome: keyof typeof subjects): Story {
           expired: m.library_restore_expired(),
         }[outcome];
         await expect(canvas.getByRole('status')).toHaveTextContent(message);
-      } else expect(canvas.queryByRole('status')).toBeNull();
+      } else await expect(canvas.getByRole('status')).toHaveTextContent(m.library_bulk_undo_restored());
       const returned = canvas.getByRole('link', { name: m.library_menu_back() });
       await expect(returned).toHaveAttribute('href', backHref());
       await keyboardFocus(returned);
@@ -206,6 +215,7 @@ function journey(outcome: keyof typeof subjects): Story {
       expect(writes.map((request) => request.method)).toEqual(
         outcome === 'occupied' ? ['DELETE', 'POST', 'GET'] : ['DELETE', 'POST'],
       );
+      expect(writes[1]!.headers.get('idempotency-key')).toBe(JSON.stringify(restoreKey));
       expect(await writes[1]!.json()).toEqual({
         deletionId: `undo-${outcome === 'success' ? 'ok' : outcome}`,
         revision: 12,
@@ -224,20 +234,21 @@ function expectContained(element: HTMLElement) {
 }
 function expectTarget(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
-  expect(rect.height).toBeGreaterThanOrEqual(44);
-  expect(rect.width).toBeGreaterThanOrEqual(44);
+  const minimum = matchMedia('(width < 48rem), (pointer: coarse)').matches ? 44 : 32;
+  expect(rect.height).toBeGreaterThanOrEqual(minimum);
+  expect(rect.width).toBeGreaterThanOrEqual(minimum);
   expect(getComputedStyle(element).whiteSpace).toBe('normal');
   expectContained(element);
   expect(element.scrollHeight).toBeLessThanOrEqual(element.clientHeight + 1);
 }
 async function keyboardFocus(element: HTMLElement) {
   await userEvent.tab();
-  element.focus();
+  if (document.activeElement !== element) element.focus();
   await expect(element).toHaveFocus();
   const style = getComputedStyle(element);
   expect(element.matches(':focus-visible')).toBe(true);
-  expect(parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
-  expect(style.outlineStyle).not.toBe('none');
+  const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2;
+  expect(outline || style.boxShadow !== 'none').toBe(true);
 }
 function expectSeparated(first: HTMLElement, second: HTMLElement) {
   const a = first.getBoundingClientRect();

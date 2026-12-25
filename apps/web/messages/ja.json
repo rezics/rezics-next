@@ -9174,7 +9174,7 @@
   "library_remove_submit": "削除を確定",
   "library_removed": "ライブラリから削除しました。",
   "library_restore_expired": "この削除は、もう取り消せません。",
-  "library_restore_occupied": "この作品はすでにライブラリにあります。現在の登録内容を表示しています。",
+  "library_restore_occupied": "この作品はすでにライブラリにあります。現在の登録内容を維持しました。",
   "library_restore_stale": "この削除内容は変わっています。項目は復元されませんでした。",
   "library_rich_entry_after": "変更後",
   "library_rich_entry_before": "変更前",

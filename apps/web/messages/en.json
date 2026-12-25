@@ -9174,7 +9174,7 @@
   "library_remove_submit": "Confirm removal",
   "library_removed": "Removed from your library.",
   "library_restore_expired": "This removal can no longer be undone.",
-  "library_restore_occupied": "This work is already in your library. Its current entry is shown.",
+  "library_restore_occupied": "This work is already in your library. Undo kept the current entry.",
   "library_restore_stale": "This removal has changed. The entry was not restored.",
   "library_rich_entry_after": "After",
   "library_rich_entry_before": "Before",

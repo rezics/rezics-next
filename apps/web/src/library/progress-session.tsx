@@ -55,7 +55,7 @@ import {
 import { finishProgressSession, recordProgressSession, readProgressSession } from './progress-server';
 import { rowRatio, SubjectCover } from './subject-row';
 import { displayLibraryTitle, LibraryTitle } from './title';
-import { progressFailureMessage, progressView } from './progress-label';
+import { progressFailureMessage, progressRecord } from './progress-label';
 import { scalarRecordingValue } from './progress-view';
 import { ProgressCorrectionReview } from './progress-actions';
 import { progressIndexSelectionLocationState, type ProgressReturnContext } from './progress-start-draft-navigation';
@@ -1543,14 +1543,10 @@ function SessionEditor({
 
   const locatorIssue = validateRecord ? progressLocatorIssue(locator) : null;
   const ratio = rowRatio([session.subject, session.versionSubjectId ? session.versionSubject : session.subject]);
-  const progress = progressView(session, getLocale());
+  const progress = progressRecord(session, getLocale());
   const currentAmount = scalarRecordingValue(session, session.amount, getLocale());
   const resultingAmount = scalarRecordingValue(session, amount, getLocale());
   const sessionTotal = scalarRecordingValue(session, session.total, getLocale());
-  const progressLabel =
-    session.mode === 'cursor_position' && session.position !== null && progress
-      ? `${m.library_progress_position()}: ${progress.text}`
-      : (progress?.text ?? m.home_continue_in_progress());
   const multi = editing && editingMeasures;
   const checklist = (
     <EpisodeChecklistVisit
@@ -1926,8 +1922,8 @@ function SessionEditor({
         </p>
         {!sessionHasIndependentMeasures(session) ? (
           <ProgressRow
-            value={session.meaning !== 'known' || progress?.percent == null ? null : progress.percent / 100}
-            label={progressLabel}
+            value={session.meaning !== 'known' || progress.percent == null ? null : progress.percent / 100}
+            label={progress.text}
           />
         ) : null}
         {session.meaning !== 'known' ? (

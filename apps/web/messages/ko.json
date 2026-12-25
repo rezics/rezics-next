@@ -9174,7 +9174,7 @@
   "library_remove_submit": "삭제 확인",
   "library_removed": "라이브러리에서 삭제했습니다.",
   "library_restore_expired": "이 삭제는 더 이상 취소할 수 없습니다.",
-  "library_restore_occupied": "이 작품은 이미 라이브러리에 있습니다. 현재 항목이 표시됩니다.",
+  "library_restore_occupied": "이미 서재에 있는 작품입니다. 현재 항목을 그대로 유지했습니다.",
   "library_restore_stale": "이 삭제가 바뀌었습니다. 항목은 복원되지 않았습니다.",
   "library_rich_entry_after": "변경 후",
   "library_rich_entry_before": "변경 전",
