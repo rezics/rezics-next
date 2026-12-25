@@ -418,7 +418,6 @@ function project(
     !reactionKinds.has(thread.viewerReaction as ReactionKind)
   )
     return null;
-  // The native DTO has no place field. Board-to-place authority stays with the supplied native read.
   const reviewTarget = projectCommunityReviewTarget(thread.reviewContext);
   const parentContext = nativeCard ? projectCommunityParentContext(thread.card) : undefined;
   const review = expected.threadKind === 'review';
@@ -647,6 +646,8 @@ function decodeCommunityRegion(
     const threads: CommunityThread[] = [];
     const occurrences = new Map<string, number>();
     for (const row of read.body.threads) {
+      if (expected.threadKind === 'review' && (!isRecord(row) || row.placeId !== expected.place))
+        return { state: 'unavailable' };
       const thread = project(row, expected, !!admitViewer);
       if (!thread) return { state: 'unavailable' };
       const occurrence = occurrences.get(thread.id) ?? 0;
@@ -729,8 +730,6 @@ async function readPlacedReviews(
       fetch: { cache: 'no-store', ...(signal ? { signal } : {}) },
     });
     signal?.throwIfAborted();
-    if (result.data?.threads.some((thread) => thread.placeId !== request.place))
-      return { state: 'unavailable', request } satisfies CommunityRegion;
     return composedCommunityRegion(
       { status: result.status, body: result.error ? result.error.value : result.data },
       request,

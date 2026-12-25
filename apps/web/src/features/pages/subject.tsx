@@ -1426,7 +1426,10 @@ export function SubjectPage({
   );
   const viewHref = (destination: View) =>
     viewNavigation?.tabs.some(({ view: offered }) => offered === destination)
-      ? viewNavigationHref(viewNavigation, destination)
+      ? viewNavigationHref(
+          destination === 'reviews' && page.context ? { ...viewNavigation, realm: factsRealm } : viewNavigation,
+          destination,
+        )
       : undefined;
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
@@ -2187,7 +2190,6 @@ export function SubjectPage({
 
             {!tagDestination && !peopleFamily && overviewTags}
           </Fragment>
-          {subjectContextNavigation}
           {realm ? literaryCorrection && <div className="min-w-0 py-2">{literaryCorrection}</div> : editorialActions}
           {editorialReview}
         </ReadingOverviewTools>
@@ -2366,7 +2368,7 @@ export function SubjectPage({
             link={ContextLink}
           />
         ) : null}
-        {!readingLayout && subjectContextNavigation}
+        {subjectContextNavigation}
         {!readingLayout && workTitles}
         {overview && !readingOverview && read && !page.account && showcaseWork && workReturn ? (
           <WorkFranchiseOverview

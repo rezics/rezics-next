@@ -27,6 +27,8 @@ export function viewHref(value: OverviewValue, view: string, property?: string):
         property === undefined ? '' : `?property=${encodeURIComponent(property)}`,
       )
     : null;
+  // The review link follows the response's place. Other Subject views keep the requested selector.
+  if (view === 'reviews' && value.context?.population.kind === 'global') return href;
   const realm = value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined);
   if (!href || !realm) return href;
   return `${href}${href.includes('?') ? '&' : '?'}realm=${encodeURIComponent(realm)}`;

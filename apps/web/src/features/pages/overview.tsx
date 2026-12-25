@@ -1722,7 +1722,8 @@ function RatingSummaryBody(props: Record<string, unknown>) {
   const value = useContext(OverviewContext);
   if (!value?.subject) return null;
   if (!value.account && value.readingView === 'overview' && isAssetShelf(value.subjectType)) {
-    const visit = { subjectId: value.subject, locale: value.locale, realm: value.realm, domain: 'asset' as const };
+    const realm = value.context?.population.kind === 'realm' ? value.context.population.id : undefined;
+    const visit = { subjectId: value.subject, locale: value.locale, realm, domain: 'asset' as const };
     return (
       <div id={String(props.id)} className={anchorClass}>
         <WorkRatingSourcesProvider key={JSON.stringify(visit)} {...visit}>

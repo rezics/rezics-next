@@ -24,7 +24,7 @@ import {
   actionClass,
 } from './subject-community-feed';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
-import { followReviewLink, subjectPublicationHref } from './subject-community-navigation';
+import { followReviewLink, placedReviewsHref, subjectPublicationHref } from './subject-community-navigation';
 import { useCommunityWindow, type CommunityWindowProps } from './subject-community-window';
 import { RatingControlContext } from './subject-ratings-view';
 import { restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
@@ -119,13 +119,19 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
   }, [region.state, updatingReading, currentHref, reading.key, reading.available, router, summary]);
 
   const entry = reviewEntry(publicRegion, community?.reader, signedIn);
+  const population = useContext(OverviewContext)?.context?.population;
   const reviewPlaceName =
     publicRegion.state === 'ready' && publicRegion.context?.place.kind === 'realm'
       ? publicRegion.context.place.title
-      : undefined;
+      : population?.kind === 'realm' && publicRegion.request?.place === population.id
+        ? population.title
+        : undefined;
+  const placed = !!reviewPlaceName || selection?.has('reviewPlace');
+  const fallback = population?.kind === 'global' && selection?.has('realm');
+  const offerByReviews = paged || placed || fallback;
   const title = reviewPlaceName
     ? m.work_reviews_in({ place: reviewPlaceName }, options)
-    : region.state === 'ready' && selection?.has('realm')
+    : fallback
       ? m.work_global_reviews({}, options)
       : !paged
         ? literary
@@ -212,10 +218,10 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
             />
           )}
         </StreamHeading>
-        {paged && selection?.has('reviewPlace') && (
+        {placed && (
           <a
             className={cn(actionClass, 'inline-flex min-h-10 items-center underline underline-offset-4')}
-            href={href.split('?')[0]}
+            href={placedReviewsHref(href, PAGE_GLOBAL_CONTEXT)}
             onClick={(event) => followReviewLink(router, true, event)}
           >
             {m.work_global_reviews({}, options)}
@@ -223,7 +229,7 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         )}
         {!paged && controls}
       </div>
-      {paged && invitation}
+      {offerByReviews && invitation}
     </div>
   );
   // Readers can clear a filter after a list failure. Only a ready response supplies rows or creation advice.
@@ -282,9 +288,9 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
     <ReviewOverview
       subjectId={subject.id}
       reviewCount={reviewCount}
-      linkedReviewPlace={publicRegion.state === 'ready' ? publicRegion.context.place.id : undefined}
+      linkedReviewPlace={publicRegion.request?.place}
       locale={locale}
-      invitation={invitation}
+      invitation={offerByReviews ? null : invitation}
       sources={ratingSources}
       starFilter={
         publicRegion.state === 'ready' && publicRegion.request?.place === PAGE_GLOBAL_CONTEXT
@@ -334,7 +340,8 @@ function ReviewOverview({
   const options = { locale: locale as never };
   const showHeading = Boolean(useContext(SubjectRatingContext) || invitation);
   const page = useContext(OverviewContext);
-  const realm = page?.realm;
+  const population = page?.context?.population;
+  const realm = population?.kind === 'realm' ? population.id : undefined;
   const body = (
     <div data-slot="subject-ratings-and-reviews" className="min-w-0 space-y-6 empty:hidden sm:space-y-8">
       {showHeading && (
@@ -351,17 +358,16 @@ function ReviewOverview({
           {invitation}
         </section>
       )}
-      {page?.context?.population.kind !== 'realm' &&
-        (!linkedReviewPlace || linkedReviewPlace === PAGE_GLOBAL_CONTEXT) && (
-          <ReviewRatings
-            onOverview
-            reviewCount={reviewCount}
-            locale={locale}
-            subjectId={subjectId}
-            sources={sources}
-            starFilter={starFilter}
-          />
-        )}
+      {!realm && !(domain && page?.realm) && (!linkedReviewPlace || linkedReviewPlace === PAGE_GLOBAL_CONTEXT) && (
+        <ReviewRatings
+          onOverview
+          reviewCount={reviewCount}
+          locale={locale}
+          subjectId={subjectId}
+          sources={sources}
+          starFilter={starFilter}
+        />
+      )}
       {domain && (
         <RatingControlContext value={null}>
           <WorkRatings

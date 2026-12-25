@@ -11,7 +11,6 @@ import { formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
 import {
-  hasRatingComparison,
   hasWorkComparison,
   useWorkRatingSources,
   type WorkRatingSource,
@@ -89,7 +88,9 @@ export function WorkRatings({
   const preview = useContext(RatingsPreviewContext);
   const control = useContext(RatingControlContext);
   const recover = useContext(RatingsRecoveryContext);
-  const realmPage = useContext(OverviewContext)?.context?.population.kind === 'realm';
+  const page = useContext(OverviewContext);
+  const realmPage = page?.context?.population.kind === 'realm';
+  const contextual = realmPage || !!page?.realm;
   const featured = useWorkRatingSources({ subjectId, locale, domain, ...(realm ? { realm } : {}) });
   const [selected, select] = useState<string>();
   const [explored, setExplored] = useState(false);
@@ -127,6 +128,13 @@ export function WorkRatings({
   ];
   const active = sourcesShown.find(({ key }) => key === (selected ?? (realmPage ? realm : undefined))) ?? audience;
   const comparison = hasWorkComparison(owned);
+  const additionalPlaces = reviewsHref && places.length > 0 && (
+    <div className="flex flex-wrap items-center gap-x-4">
+      {places.map((place) => (
+        <WorkReviewLink key={place.id} href={reviewsHref} {...place} locale={locale} />
+      ))}
+    </div>
+  );
   const details = sources && data && (
     <details
       data-slot="work-rating-details"
@@ -161,6 +169,7 @@ export function WorkRatings({
           {question && publicAggregate && workRatingBands(question, publicAggregate, GLOBAL, headline) && (
             <RatingDistribution figure={publicAggregate} headline={headline} question={question} locale={locale} />
           )}
+          {additionalPlaces}
           <RatingEvidence
             showSourcesLink
             id={anchor}
@@ -174,7 +183,7 @@ export function WorkRatings({
     </details>
   );
   // Books without featured groups share the filterable chart with the reviews below.
-  if (!comparison && domain === 'book') return realmPage ? null : details;
+  if (!comparison && domain === 'book' && !contextual) return details;
   if (!comparison && data === undefined) return null;
   const chosen = active.data;
   const activeQuestion = chosen?.question ?? question;
@@ -210,7 +219,7 @@ export function WorkRatings({
         '@container/ratings flex scroll-mt-24 flex-col gap-2 space-y-0',
         !underReviewHeading && 'border-t border-border pt-3',
       )}
-      href={underReviewHeading || comparison || linkedReviewPlace === GLOBAL ? undefined : reviewsHref}
+      href={underReviewHeading || comparison || contextual || linkedReviewPlace === GLOBAL ? undefined : reviewsHref}
     >
       <Tabs
         value={active.key}
@@ -259,7 +268,9 @@ export function WorkRatings({
             )}
             <h3
               className={
-                domain !== 'asset' && !hasRatingComparison(owned) && !realm ? 'sr-only' : 'text-sm font-semibold'
+                sourcesShown.length > 1 || (domain !== 'asset' && !contextual && !questions.length)
+                  ? 'sr-only'
+                  : 'text-sm font-semibold'
               }
             >
               {caption}
@@ -330,14 +341,17 @@ export function WorkRatings({
               )}
             </div>
           )}
-          {comparison && reviewsHref && (chosen?.id ?? GLOBAL) !== linkedReviewPlace && (
-            <WorkReviewLink
-              href={reviewsHref}
-              id={chosen?.id ?? GLOBAL}
-              name={chosen?.name ?? globalLabel}
-              locale={locale}
-            />
-          )}
+          {comparison &&
+            reviewsHref &&
+            (!realmPage || !linkedReviewPlace || chosen) &&
+            (chosen?.id ?? GLOBAL) !== linkedReviewPlace && (
+              <WorkReviewLink
+                href={reviewsHref}
+                id={chosen?.id ?? GLOBAL}
+                name={chosen?.name ?? globalLabel}
+                locale={locale}
+              />
+            )}
         </TabsContent>
       </Tabs>
       {questions.map((source) => {
@@ -391,13 +405,6 @@ export function WorkRatings({
           </div>
         );
       })}
-      {reviewsHref && places.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4">
-          {places.map((place) => (
-            <WorkReviewLink key={place.id} href={reviewsHref} {...place} locale={locale} />
-          ))}
-        </div>
-      )}
       {personal &&
         sources &&
         (personal.session === 'signed-out' && question ? (
@@ -445,7 +452,7 @@ export function WorkRatings({
             </div>
           </details>
         ))}
-      {details}
+      {details || additionalPlaces}
     </OverviewSection>
   );
 }
