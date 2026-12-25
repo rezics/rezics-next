@@ -829,6 +829,7 @@ function RealmHome({
             participation={participation}
             management={management}
             showDetails={!showViews}
+            showRules={false}
             current={currentView === 'home'}
             renderName={
               navigation && navigation.view !== 'home'
@@ -879,7 +880,17 @@ function RealmHome({
             }
           />
         ) : null}
-        {orphaned ? (
+        {page.realm && (!nativeObservation || nativeObservation.actions.claim === 'admitted') ? (
+          <RealmClaimPanel
+            realmId={page.realm.id}
+            initial={page.realm.continuity ?? null}
+            returnTo={readingReturn}
+            onRead={onClaimRead}
+            {...(realmClaimAdapter ? { adapter: realmClaimAdapter } : {})}
+          />
+        ) : null}
+        {showCommunity && !showViews ? <RealmHomeDetails realm={page.realm} /> : null}
+        {orphaned && !(claimRead?.kind === 'ready' && claimRead.snapshot.ownershipState === 'orphaned') ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.container_lifecycle_orphaned()}
           </p>
@@ -994,15 +1005,6 @@ function RealmHome({
           />
         ) : null}
       </div>
-      {page.realm && (!nativeObservation || nativeObservation.actions.claim === 'admitted') ? (
-        <RealmClaimPanel
-          realmId={page.realm.id}
-          initial={page.realm.continuity ?? null}
-          returnTo={readingReturn}
-          onRead={onClaimRead}
-          {...(realmClaimAdapter ? { adapter: realmClaimAdapter } : {})}
-        />
-      ) : null}
       {showCommunity && (!visit || currentView === 'about') ? <RealmImageSources realm={page.realm} /> : null}
     </article>
   );

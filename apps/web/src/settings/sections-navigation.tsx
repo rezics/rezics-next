@@ -228,7 +228,7 @@ export function SectionsNavigation({
                       <span className="min-w-0">
                         {label}
                         {hint ? <span className="block text-xs font-normal text-muted-foreground">{hint}</span> : null}
-                        {status ? <span className="block text-xs font-normal">{status}</span> : null}
+                        {status && selected !== id ? <span className="block text-xs font-normal">{status}</span> : null}
                       </span>
                     </a>
                   </ListRow>

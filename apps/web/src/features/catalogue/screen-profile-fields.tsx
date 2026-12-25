@@ -13,6 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rezics/ui/shadcn/select';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { distinguishTargets, targetPeers } from './credit-fields';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -136,9 +138,22 @@ export function screenGroupLabel(group: ScreenGroup, locale: string) {
     authored: m.authored_title({}, o),
   }[group];
 }
+
+// Keep display labels across field remounts and reference copies, outside the prepared command.
+export function useScreenTargets() {
+  const [picked, setPicked] = useState<Record<string, EntityPickerSubject>>({});
+  return {
+    picked,
+    remember(item: EntityPickerSubject) {
+      setPicked((previous) => ({ ...previous, [item.id]: item }));
+    },
+  };
+}
+
 function InitialValue({
   id,
   address = 'fact',
+  targets,
   part,
   release,
   locale,
@@ -148,6 +163,7 @@ function InitialValue({
 }: {
   id: string;
   address?: string;
+  targets: ReturnType<typeof useScreenTargets>;
   part: SnakInput;
   release: Release;
   locale: string;
@@ -155,9 +171,10 @@ function InitialValue({
   disabled: boolean;
   change: (value: SnakInput['value']) => boolean;
 }) {
-  const [picked, setPicked] = useState<EntityPickerSubject[]>([]);
   const definition = release.properties[part.property.id];
   const content = part.value.type === 'value' && typeof part.value.content === 'string' ? part.value.content : '';
+  const target = targets.picked[content];
+  const selected = target?.types.some((type) => screenTarget(release, part.property.id, type)) ? target : undefined;
   if (definition?.datatype === 'wikibase-item')
     return (
       <div id={controlId(id, address, 'value')}>
@@ -165,8 +182,8 @@ function InitialValue({
           label={screenName(release, part.property.id, locale).text}
           disabled={disabled}
           value={
-            picked.filter((item) => item.id === content).length
-              ? picked.filter((item) => item.id === content)
+            selected
+              ? [selected]
               : content
                 ? [
                     {
@@ -181,14 +198,19 @@ function InitialValue({
           }
           src={coverSrc}
           search={async (text, signal) =>
-            (await search(text, signal)).filter((item) =>
-              item.types.some((type) => screenTarget(release, part.property.id, type)),
+            distinguishTargets(
+              (await search(text, signal)).filter((item) =>
+                item.types.some((type) => screenTarget(release, part.property.id, type)),
+              ),
             )
           }
-          onValueChange={(items) => {
-            if (change({ type: 'value', content: items[0]?.id ?? '' })) setPicked(items);
+          onValueChange={([item]) => {
+            if (change({ type: 'value', content: item?.id ?? '' }) && item) targets.remember(item);
           }}
         />
+        {content && (!selected?.title || targetPeers(selected).length > 0) && (
+          <ResourceIdentifier value={content} peers={targetPeers(selected)} locale={locale} />
+        )}
       </div>
     );
   return (
@@ -328,6 +350,7 @@ function ScreenInitialRemove({
 
 /** Only explicitly added rows enter creation; a blank row remains invalid until edited or explicitly removed. */
 export function ScreenInitialFields({
+  targets,
   type,
   rows,
   change,
@@ -349,6 +372,7 @@ export function ScreenInitialFields({
 }: {
   type: string;
   rows: ScreenRow[];
+  targets?: ReturnType<typeof useScreenTargets>;
   change: (rows: ScreenRow[]) => void;
   release: Release;
   locale: string;
@@ -367,6 +391,7 @@ export function ScreenInitialFields({
   onReuseOpen?: (holder: string, index: number) => void;
 }) {
   const o = { locale: locale as never };
+  const localTargets = useScreenTargets();
   const propertySelectId = useId();
   const [property, setProperty] = useState('');
   const groups = screenGroups(release, type);
@@ -592,6 +617,7 @@ export function ScreenInitialFields({
                   valueControl={
                     release.properties[property]?.datatype === 'wikibase-item' ? (
                       <InitialValue
+                        targets={targets ?? localTargets}
                         id={id}
                         part={row.statement}
                         release={release}
@@ -608,6 +634,7 @@ export function ScreenInitialFields({
                   partControl={(part, changePart) =>
                     release.properties[part.property.id]?.datatype === 'wikibase-item' ? (
                       <InitialValue
+                        targets={targets ?? localTargets}
                         id={id}
                         address={`part-${statementHolderKey(part) ?? ''}`}
                         part={part}

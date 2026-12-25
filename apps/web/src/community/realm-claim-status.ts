@@ -18,7 +18,7 @@ export type RealmClaimStatus = RealmClaimStatusIdentity &
   );
 export type RealmClaimStatusInput = { realmId: string; requestId?: string };
 export type RealmClaimStatusRead =
-  | { kind: 'ready'; claimRequest: RealmClaimStatus | null; source: RealmClaimSnapshot }
+  | { kind: 'ready'; claimRequest: RealmClaimStatus | null; realmTitle?: string; source: RealmClaimSnapshot }
   | { kind: 'signed-out' | 'denied' | 'closed' | 'unavailable' };
 export type RealmClaimWithdrawalInput = Readonly<{ realmId: string; requestId: string; idempotencyKey: string }>;
 export type RealmClaimWithdrawalReceipt = Readonly<{

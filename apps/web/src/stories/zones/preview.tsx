@@ -15,7 +15,6 @@ import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.j
 import { ApplicationShell } from '../../routes/__root';
 import { exposureQuery, sessionQuery } from '../../session/query';
 import { setStoryRequestContext, storyAccountId, storySessionCsrfToken } from '../../../.storybook/react-start';
-import { ZoneFollow } from '../../zones/zone-follow';
 import { prepareZoneFollow } from '../../kernel/fake/zone-follow';
 import { StorySavedResources } from '../support/story-saved-resources';
 import { NotFoundPage } from '../../shell/shell';
@@ -26,7 +25,7 @@ import { bindPreviewNavigation } from '../support/preview-navigation';
 const ZonePreviewContext = createContext<{
   zone: SampleZone;
   toolbar?: ReactNode;
-  follow?: (slug: string) => ReactNode;
+  targets: ReadonlyMap<string, string>;
 } | null>(null);
 
 function PreviewPage() {
@@ -43,7 +42,7 @@ function PreviewPage() {
         key={slug + '/' + path}
         zone={zone}
         page={page}
-        follow={preview?.follow?.(slug)}
+        followTargetId={preview?.targets.get(slug)}
         visit={sampleVisit(getLocale(), zone, path, searchStr, hash)}
       />
     </div>
@@ -104,12 +103,6 @@ function PreviewRouter({
     const cleanups = Array.from(targets.values(), prepareZoneFollow);
     return () => cleanups.forEach((release) => release());
   }, [targets, visitor]);
-  const follow = (slug: string) => {
-    const targetId = targets.get(slug);
-    return targetId ? (
-      <ZoneFollow targetId={targetId} panelTarget={findZonePreview(slug)?.name ?? preview.name} />
-    ) : null;
-  };
   const [{ client, router }] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     setStoryRequestContext({ visitor, url: entry });
@@ -145,7 +138,7 @@ function PreviewRouter({
   return (
     <QueryClientProvider client={client}>
       <StorySavedResources signedIn={visitor === 'Signed In'}>
-        <ZonePreviewContext value={{ zone: preview, toolbar, follow }}>
+        <ZonePreviewContext value={{ zone: preview, toolbar, targets }}>
           <RouterProvider router={router} />
         </ZonePreviewContext>
       </StorySavedResources>

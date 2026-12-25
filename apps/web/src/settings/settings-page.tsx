@@ -13,6 +13,7 @@ import type { SettingsSessionObservation } from './ports/shell';
 import { useQueryClient, type QueryClient, type QueryState } from '@tanstack/react-query';
 import {
   useState,
+  useMemo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -27,7 +28,7 @@ import {
 import { ArrowLeft, ChevronRightIcon, FileClock } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { SettingsViewer } from './settings-viewer';
-import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
+import { useSettingsAmbient } from './adapters/ambient-view';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -52,7 +53,7 @@ import { NotificationsCard } from './notifications';
 import { notificationPreferenceTarget } from './notification-target';
 import { PublicViewsSection } from './public-views';
 import type { NativePreferenceFailure, SettingsPage } from './preferences';
-import { usePreferenceRetry } from './preferences';
+import { preferenceRetryDeadline } from './ports/ambient';
 import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
@@ -181,59 +182,73 @@ export function accountPreferenceIO(
   };
 }
 
-function SettingsFailure({
-  state,
+function SettingsRecovery({
+  state = 'unavailable',
   failure,
+  retryAt,
+  pending,
   onRetry,
+  children,
 }: {
-  state: 'closed' | 'preparing' | 'unavailable';
-  failure: NativePreferenceFailure;
-  onRetry: () => void;
+  state?: 'closed' | 'preparing' | 'unavailable';
+  failure?: NativePreferenceFailure;
+  retryAt: number;
+  pending: boolean;
+  onRetry: MouseEventHandler<HTMLButtonElement>;
+  children?: ReactNode;
 }) {
-  const waiting = usePreferenceRetry(failure);
+  const ambient = useSettingsAmbient();
+  const [, tick] = useState(0);
+  const remaining = Math.max(0, retryAt - ambient.now());
+  const seconds = Math.ceil(remaining / 1000);
+  useEffect(() => {
+    if (!remaining) return;
+    const timer = ambient.timer.schedule(() => tick((value) => value + 1), remaining % 1000 || 1000);
+    return () => timer.cancel();
+  }, [ambient, remaining]);
   return (
-    <ContentSection>
-      <ContentSectionHeader>
-        <ContentSectionTitle>
-          <h2 id="settings-reading-heading">{m.settings_reading_heading()}</h2>
-        </ContentSectionTitle>
-      </ContentSectionHeader>
-      <ContentSectionBody>
-        <Alert
-          variant={state === 'preparing' ? 'default' : 'destructive'}
-          data-response-status={failure.status ?? ''}
-          data-response-code={failure.code ?? ''}
-          data-retry-after={failure.retryAfter}
+    <div className="flex min-w-0 flex-col items-start gap-x-6 gap-y-3 rounded-xl border p-4 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-1 wrap-anywhere">
+        <p
+          role="alert"
+          className="scroll-mt-20 font-medium"
+          data-response-status={failure?.status ?? ''}
+          data-response-code={failure?.code ?? ''}
+          data-retry-after={failure?.retryAfter}
         >
-          <AlertTitle>
-            {state === 'closed'
-              ? m.settings_closed_title()
+          {pending
+            ? m.status_retrying()
+            : state === 'closed'
+              ? m.settings_closed_text()
               : state === 'preparing'
                 ? m.settings_preparing_title()
                 : m.settings_unavailable_title()}
-          </AlertTitle>
-          <AlertDescription className="space-y-3">
-            <p>
-              {state === 'closed'
-                ? m.settings_closed_text()
-                : state === 'preparing'
-                  ? m.settings_preparing_text()
-                  : m.settings_unavailable_text()}
-            </p>
-            {waiting ? <p>{m.settings_retry_wait()}</p> : null}
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              disabled={waiting}
-              onClick={onRetry}
-            >
-              {m.settings_retry()}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </ContentSectionBody>
-    </ContentSection>
+        </p>
+        {seconds > 0 && !pending && (
+          <p role="timer" className="text-muted-foreground tabular-nums">
+            {m.settings_retry_available_in({
+              duration: new Intl.NumberFormat(getLocale(), {
+                style: 'unit',
+                unit: 'second',
+                unitDisplay: 'long',
+              }).format(seconds),
+            })}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Button
+          type="button"
+          className="ui-control min-h-11"
+          variant={remaining > 0 || pending ? 'outline' : 'default'}
+          disabled={remaining > 0 || pending}
+          onClick={onRetry}
+        >
+          {m.settings_retry()}
+        </Button>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -475,6 +490,48 @@ function SettingsSections({
       hashScrollIntoView: false,
     });
   }
+  const ambient = useSettingsAmbient();
+  const failure = 'failure' in page ? page.failure : undefined;
+  const [retrying, setRetrying] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // The router can reuse an identical failure after another read. Each response owns one delay across panels.
+  const retryAt = useMemo(
+    () => preferenceRetryDeadline(failure?.retryAfter, ambient.now()),
+    [ambient, failure, attempt],
+  );
+  const retryPanel = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const panel = retryPanel.current;
+    if (!panel) return;
+    if (panel.hidden || !panel.isConnected) {
+      retryPanel.current = null;
+      return;
+    }
+    if (retrying) return;
+    retryPanel.current = null;
+    if (panel.ownerDocument.activeElement !== panel.ownerDocument.body) return;
+    const target =
+      panel.querySelector<HTMLElement>('[role="alert"]') ??
+      panel.querySelector<HTMLElement>(
+        '#settings-editor-heading, #settings-reading-heading, #settings-notifications-heading',
+      );
+    if (target) {
+      target.tabIndex = -1;
+      target.focus();
+    }
+  }, [selected, retrying]);
+  const retrySettings: MouseEventHandler<HTMLButtonElement> = async (event) => {
+    if (!owner.readCurrent() || retrying || retryAt > ambient.now()) return;
+    retryPanel.current = event.currentTarget.closest<HTMLElement>('[data-settings-panel]');
+    setRetrying(true);
+    try {
+      await router.invalidate();
+      setAttempt((value) => value + 1);
+    } finally {
+      setRetrying(false);
+    }
+  };
+  const recovery = { retryAt, pending: retrying, onRetry: retrySettings };
   const panels: Record<SettingsSection['id'], ReactNode> = {
     reading: (
       <section id="reading" aria-labelledby="settings-reading-heading" className="scroll-mt-20">
@@ -489,7 +546,24 @@ function SettingsSections({
             />
           </ReadingNavigation>
         ) : (
-          <SettingsFailure state={page.state} failure={page.failure} onRetry={() => void router.invalidate()} />
+          <ContentSection>
+            <ContentSectionHeader>
+              <ContentSectionTitle>
+                <h2 id="settings-reading-heading">{m.settings_reading_heading()}</h2>
+              </ContentSectionTitle>
+            </ContentSectionHeader>
+            <ContentSectionBody>
+              <SettingsRecovery state={page.state} failure={page.failure} {...recovery}>
+                <a
+                  href="#display"
+                  onClick={(event) => selectSection('display', event)}
+                  className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 md:hidden"
+                >
+                  {m.settings_display_heading()}
+                </a>
+              </SettingsRecovery>
+            </ContentSectionBody>
+          </ContentSection>
         )}
       </section>
     ),
@@ -504,7 +578,18 @@ function SettingsSections({
             onVersionChange={io.notifications.confirmed}
           />
         ) : (
-          <EditorPreferencesCard />
+          <ContentSection>
+            <ContentSectionHeader>
+              <ContentSectionTitle>
+                <h2>
+                  {m.editor_preferences_heading()} · {m.settings_shelf_heading()}
+                </h2>
+              </ContentSectionTitle>
+            </ContentSectionHeader>
+            <ContentSectionBody>
+              <SettingsRecovery state={page.state} failure={page.failure} {...recovery} />
+            </ContentSectionBody>
+          </ContentSection>
         )}
         {'preferences' in page ? (
           <ShelfCard
@@ -542,20 +627,7 @@ function SettingsSections({
                 </ContentSectionTitle>
               </ContentSectionHeader>
               <ContentSectionBody>
-                <Alert variant="destructive">
-                  <AlertTitle>{m.settings_unavailable_title()}</AlertTitle>
-                  <AlertDescription className="space-y-3">
-                    <p>{m.settings_unavailable_text()}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="ui-control text-start"
-                      onClick={() => void router.invalidate()}
-                    >
-                      {m.settings_retry()}
-                    </Button>
-                  </AlertDescription>
-                </Alert>
+                <SettingsRecovery {...recovery} />
               </ContentSectionBody>
             </ContentSection>
           )}

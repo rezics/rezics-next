@@ -31,6 +31,12 @@ Visited panels stay mounted, hidden and inert for the same viewer. Back and Forw
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
 the private navigation, identity and all its panels. The shell never receives account data for navigation state.
 
+When the account preferences read fails, Reading and the account controls in Display share one retry deadline
+from the response's Retry-After header. Language and appearance remain available in this browser. Do not load
+the account editor separately or show defaults as current. With no valid delay the reader can retry immediately.
+Expiry only enables retry. Keep the selected panel and other drafts through the read. If retry loses focus,
+return it to the failure or the recovered heading while that panel is still active.
+
 The Settings header links back to other admitted sections whose mounted editors still require a departure
 decision. These links use the existing section selection and show only labels. They never replay a save or
 expose draft values. Library view defaults return to Display and Collection privacy returns to Privacy.

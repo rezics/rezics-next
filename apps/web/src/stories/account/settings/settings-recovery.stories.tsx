@@ -253,8 +253,10 @@ export const UnavailableToSignedInRecovery: Story = {
     const readingRetry = reading.getByRole('button', { name: m.settings_retry() });
     const readingBounds = expectPhoneTarget(readingRetry, main.getByRole('article'));
     await expect(readingRetry).toBeDisabled();
-    const readingMessage = reading.getByText(m.settings_unavailable_text());
-    expect(readingBounds.top - readingMessage.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(12);
+    const readingMessage = reading.getByText(m.settings_unavailable_title()).getBoundingClientRect();
+    expect(
+      Math.max(readingBounds.top - readingMessage.bottom, readingBounds.left - readingMessage.right),
+    ).toBeGreaterThanOrEqual(12);
 
     journey.showReadingRetryAvailable();
     await waitFor(() => expect(readingRetry).toBeEnabled());
@@ -268,8 +270,10 @@ export const UnavailableToSignedInRecovery: Story = {
     const notifications = within(await main.findByRole('region', { name: m.inbox_notification_preferences() }));
     const notificationsRetry = notifications.getByRole('button', { name: m.settings_retry() });
     const notificationsBounds = expectPhoneTarget(notificationsRetry, main.getByRole('article'));
-    const notificationMessage = notifications.getByText(m.settings_unavailable_text());
-    expect(notificationsBounds.top - notificationMessage.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(12);
+    const notificationMessage = notifications.getByText(m.settings_unavailable_title()).getBoundingClientRect();
+    expect(
+      Math.max(notificationsBounds.top - notificationMessage.bottom, notificationsBounds.left - notificationMessage.right),
+    ).toBeGreaterThanOrEqual(12);
     await expect(notificationsRetry).toBeEnabled();
     await userEvent.click(notificationsRetry);
     await expect(journey.sessionReads).toBe(1);

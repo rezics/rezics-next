@@ -1,3 +1,5 @@
+import realm from '../../../kernel/recorded/realm.json';
+import { receipt } from '../../realms/claims/claim-workflow/example';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -15,6 +17,7 @@ import { localizeHref } from '../../../paraglide/runtime.js';
 
 function CurrentReview({
   count = 1,
+  sharedClaim = false,
   concealed = false,
   context = true,
   long = false,
@@ -22,6 +25,7 @@ function CurrentReview({
   inspectionUnavailable = false,
   readbackUnavailable = false,
 }) {
+  const realmId = sharedClaim ? receipt.realmId : reviewRequest.realmId;
   const example = useMemo(() => {
     if (uncertain) return reviewExample('uncertain');
     if (readbackUnavailable) {
@@ -44,13 +48,15 @@ function CurrentReview({
       ['Lucía Vidal', 'lucia'],
       ['森 みずき', 'mizuki'],
       ['Jun Park', 'jun'],
-      ['Fatima Ali', 'fatima'],
+      ['River Chen', 'river-reads'],
     ] as const;
     const rows = Array.from({ length: count }, (_, index) => {
       const [label, handle] = applicants[index % applicants.length]!;
-      const requestId = `01a1a000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`;
+      const requestId =
+        sharedClaim && !index ? receipt.requestId : `01a1a000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`;
       return {
         ...reviewRequest,
+        realmId,
         requestId,
         requestedAt: new Date(Date.parse(reviewRequest.requestedAt) - index * 3600000).toISOString(),
         claimantAccountId: `01a1a000-0000-7000-8000-${String(index + 101).padStart(12, '0')}`,
@@ -62,7 +68,7 @@ function CurrentReview({
             },
         approvalAdvice: {
           ...reviewRequest.approvalAdvice!,
-          destination: `/v1/realms/${reviewRequest.realmId}/claimRequests/${requestId}:approve`,
+          destination: `/v1/realms/${realmId}/claimRequests/${requestId}:approve`,
         },
       };
     });
@@ -73,17 +79,25 @@ function CurrentReview({
       realmPresentation: context
         ? {
             state: 'available',
-            name: long ? 'Readers across languages '.repeat(40) : 'Readers across languages',
-            description: long
-              ? 'Reading groups and translation notes. '.repeat(95)
-              : 'Weekly reading groups for comparing translations of the same novel.',
+            name: sharedClaim
+              ? realm.realm.title
+              : long
+                ? 'Readers across languages '.repeat(40)
+                : 'Readers across languages',
+            description: sharedClaim
+              ? realm.realm.summary
+              : long
+                ? 'Reading groups and translation notes. '.repeat(95)
+                : 'Weekly reading groups for comparing translations of the same novel.',
           }
         : { state: 'unavailable' },
     };
     const initial: RealmClaimReviewRead = { kind: 'ready', page };
+    let applied = false;
     const adapter: RealmClaimReviewAdapter = {
       read: async (input) => {
-        if (input.realmId !== reviewRequest.realmId) return { kind: 'denied' };
+        if (input.realmId !== realmId) return { kind: 'denied' };
+        if (applied) return { kind: 'ready', page: { ...page, claimRequests: [], next: null } };
         if (input.inspectRequestId) {
           const selected = rows.find((row) => row.requestId === input.inspectRequestId);
           if (!selected || input.cursor || inspectionUnavailable) return { kind: 'unavailable' };
@@ -94,14 +108,29 @@ function CurrentReview({
         if (input.cursor !== page.next) return { kind: 'invalid-cursor' };
         return { kind: 'ready', page: { ...page, claimRequests: [], next: null } };
       },
-      approve: async () => ({ kind: 'conflict' }),
+      approve: async (input) => {
+        const row = rows.find((item) => item.requestId === input.requestId);
+        if (!sharedClaim || applied || input.realmId !== realmId || !row) return { kind: 'conflict' };
+        applied = true;
+        return {
+          kind: 'approved',
+          claim: {
+            realmId,
+            requestId: row.requestId,
+            claimantAccountId: row.claimantAccountId,
+            state: 'owned',
+            orphanedAt: row.orphanedAt,
+            approvedAt: '2026-10-31T10:05:00.000Z',
+          },
+        };
+      },
     };
     return { initial, adapter };
-  }, [count, concealed, context, long, uncertain, inspectionUnavailable, readbackUnavailable]);
+  }, [sharedClaim, realmId, count, concealed, context, long, uncertain, inspectionUnavailable, readbackUnavailable]);
   return (
-    <PatternStory visitor="Signed In" path={`/realms/${reviewRequest.realmId}/claims`}>
+    <PatternStory visitor="Signed In" path={`/realms/${realmId}/claims`}>
       <AppShell>
-        <RealmClaimReviewView realmId={reviewRequest.realmId} {...example} />
+        <RealmClaimReviewView realmId={realmId} {...example} />
       </AppShell>
     </PatternStory>
   );
@@ -151,7 +180,7 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
   await expect(view.getByRole('list', { name: m.realm_review_queue() })).toBeVisible();
   await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
 }
-export const PendingQueue: Story = { args: { count: 5 } };
+export const PendingQueue: Story = { args: { count: 5, sharedClaim: true } };
 export const Ordinary: Story = { play: keyboardReview };
 
 export const TwentyRequests: Story = {
