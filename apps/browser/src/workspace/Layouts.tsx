@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Columns2, PanelsTopLeft, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,6 +23,7 @@ import type { Item, Layout, Workspace } from './store';
 
 type WindowProps = { space: Workspace; tabs: chrome.tabs.Tab[] };
 type Close = { close: () => void };
+const filterThreshold = 6;
 
 // A failed batch can already have opened a site. Require a fresh review before repeating it.
 function useOpenTargets() {
@@ -96,7 +97,7 @@ function Choices<T extends Target>({
       });
   return (
     <>
-      {!ready && targets.length > 8 && (
+      {!ready && targets.length > filterThreshold && (
         <Input
           type="search"
           value={query}
@@ -146,8 +147,17 @@ function Choices<T extends Target>({
 }
 
 export function SplitDialog({ space, tabs, first, close }: WindowProps & Close & { first?: chrome.tabs.Tab }) {
-  const [snapshot] = useState(() => ({ space, tabs: tabs.filter(canSplit), items: space.items.filter(layoutLink) }));
-  const [selected, select] = useState<Target[]>(first ? [first] : []);
+  const [snapshot] = useState(() => {
+    const available = tabs.filter(canSplit);
+    const preset = available.find((tab) => tab.id === first?.id && tab.url === first?.url);
+    return {
+      space,
+      preset,
+      tabs: preset ? [preset, ...available.filter((tab) => tab !== preset)] : available,
+      items: space.items.filter(layoutLink),
+    };
+  });
+  const [selected, select] = useState<Target[]>(snapshot.preset ? [snapshot.preset] : []);
   const { open, partial } = useOpenTargets();
   const items = selected.filter((v): v is Item => 'kind' in v);
   const ready = selected.length === 2;
@@ -161,7 +171,12 @@ export function SplitDialog({ space, tabs, first, close }: WindowProps & Close &
       disabled={!ready || partial}
       save={() => open(snapshot.space, selected, true)}
     >
-      {!ready && <p>Choose a left tab, then a right tab. Saved links open in new tabs.</p>}
+      {!ready && (
+        <p>
+          {selected.length ? 'Choose the right tab.' : 'Choose a left tab, then a right tab.'} Saved links open in new
+          tabs.
+        </p>
+      )}
       <Choices targets={[...snapshot.tabs, ...snapshot.items]} selected={selected} select={select} pair />
       {snapshot.tabs.length + snapshot.items.length < 2 ? (
         <p>Open another tab or save a link in this workspace first.</p>
@@ -182,6 +197,7 @@ export function SplitDialog({ space, tabs, first, close }: WindowProps & Close &
 
 function LayoutEditor({ space, layout, close }: { space: Workspace; layout?: Layout } & Close) {
   const [snapshot] = useState(space);
+  const name = useRef<HTMLInputElement>(null);
   const links = snapshot.items.filter(layoutLink);
   const [selected, select] = useState(() => layout?.itemIds.flatMap((id) => links.filter((i) => i.id === id)) ?? []);
   const [split, setSplit] = useState(layout?.split ?? supportsSplit());
@@ -192,11 +208,18 @@ function LayoutEditor({ space, layout, close }: { space: Workspace; layout?: Lay
       label={layout ? 'Save changes' : 'Save layout'}
       close={close}
       disabled={selected.length < 2}
-      save={(data) => saveLayout(snapshot, field(data, 'name'), selected, split, layout)}
+      save={async (data) => {
+        try {
+          await saveLayout(snapshot, field(data, 'name'), selected, split, layout);
+        } catch (error) {
+          name.current?.select();
+          throw error;
+        }
+      }}
     >
       <Label className="grid min-w-0 gap-2 leading-snug">
         Layout name
-        <Input name="name" defaultValue={layout?.name} required maxLength={60} />
+        <Input ref={name} name="name" defaultValue={layout?.name} required maxLength={60} />
       </Label>
       {missing && <p role="alert">A link is unavailable. Choose a replacement or save without it.</p>}
       {links.length < 2 ? (
@@ -208,7 +231,7 @@ function LayoutEditor({ space, layout, close }: { space: Workspace; layout?: Lay
         <>
           <p>
             Choose 2–{layoutLimit} saved links in opening order.
-            {links.length > 8 && ' ' + selected.length + ' selected.'}
+            {links.length > filterThreshold && ' ' + selected.length + ' selected.'}
           </p>
           <Choices targets={links} selected={selected} select={select} />
           {supportsSplit() && (
@@ -265,8 +288,12 @@ type Action = { kind: 'split' } | { kind: 'edit'; layout?: Layout } | { kind: 'r
 
 export function Layouts({ space, tabs }: WindowProps) {
   const [action, setAction] = useState<Action>();
-  const close = () => setAction(undefined);
+  const create = useRef<HTMLButtonElement>(null);
   const layouts = space.layouts ?? [];
+  function close() {
+    setAction(undefined);
+    if (action?.kind === 'remove' && !layouts.some((layout) => layout.id === action.layout.id)) create.current?.focus();
+  }
   const available = new Set(space.items.filter(layoutLink).map((item) => item.id));
   return (
     <section id="layouts">
@@ -279,7 +306,7 @@ export function Layouts({ space, tabs }: WindowProps) {
               Split tabs
             </Button>
           )}
-          <Button variant="outline" className="ui-control" onClick={() => setAction({ kind: 'edit' })}>
+          <Button ref={create} variant="outline" className="ui-control" onClick={() => setAction({ kind: 'edit' })}>
             <Plus />
             New layout
           </Button>
