@@ -1023,10 +1023,37 @@ test('account follows seek beyond newer Subjects and recheck live identity befor
   ]);
   await json(await follow(await subject()));
 
+  // All kinds must recognize a renamed account without borrowing the catalogue's earlier title.
+  const mixed = async () => (await json(await read('view=FULL'))).follows;
+  expect(await mixed()).toContainEqual(expect.objectContaining({ ...second, accountHandle }));
+  const handle = 'reader_' + randomUUID().slice(0, 8);
+  await db.admin.query('UPDATE access.account SET handle=$3, display_name=$4 WHERE route=$1 AND account_id=$2', [
+    routeOf(second.target.id),
+    second.target.id,
+    handle,
+    'Renamed reader',
+  ]);
+  const renamed = {
+    targetId: second.targetId,
+    target: { ...second.target, displayName: 'Renamed reader' },
+    accountHandle: handle,
+  };
+  expect(await mixed()).toContainEqual(expect.objectContaining(renamed));
+  const ownRecords = async () => (await json(await request('GET', '/v1/followRecords', undefined, 'other'))).entries;
+  const publicRecords = async () =>
+    (await json(await request('GET', '/v1/publicFollowRecords?accountId=' + accounts.other, undefined, 'other')))
+      .entries;
+  const path = '/v1/follows/' + second.targetId;
+  const { transactionId } = (await json(await request('GET', path, undefined, 'other'))).follow;
+  await json(await request('PATCH', path, { transactionId, audience: 'public' }, 'other'));
+  expect(await publicRecords()).toEqual([
+    { target: { resourceKind: 'subject', resourceId: second.targetId, title: 'Renamed reader' } },
+  ]);
+
   const people = 'targetType=subject&accountKind=actor&view=FULL&limit=1';
   const organizations = 'targetType=subject&accountKind=organization&view=FULL';
   const page = await json(await read(people));
-  expect(page.follows).toMatchObject([{ ...second, accountHandle }]);
+  expect(page.follows).toMatchObject([renamed]);
   expect(page.next).toEqual(expect.any(String));
   const next = '&cursor=' + encodeURIComponent(page.next);
   expect(await json(await read(people + next))).toMatchObject({ follows: [first], next: null });
@@ -1041,8 +1068,22 @@ test('account follows seek beyond newer Subjects and recheck live identity befor
   const withheld = (await json(await read(people))).follows;
   expect(withheld).toMatchObject([{ targetId: second.targetId, target: null }]);
   expect(withheld[0]).not.toHaveProperty('accountHandle');
+  const unavailable = expect.objectContaining({ targetId: second.targetId, target: null });
+  const all = await mixed();
+  expect(all).toContainEqual(unavailable);
+  expect(JSON.stringify(all)).not.toContain(handle);
+  expect((await json(await read('targetType=subject&view=FULL'))).follows).toContainEqual(unavailable);
+  expect(await ownRecords()).toContainEqual(
+    expect.objectContaining({ id: second.targetId, target: null, transactionId }),
+  );
+  expect(await publicRecords()).toEqual([]);
   await json(await request('DELETE', `/v1/follows/${second.targetId}`, undefined, 'other'));
   expect(await json(await read(people))).toMatchObject({ follows: [first], next: null });
+  expect((await json(await request('GET', path, undefined, 'other'))).follow).toMatchObject({
+    targetId: second.targetId,
+    state: 'unfollowed',
+    reason: 'explicit',
+  });
 });
 
 test('a page of 100 organization follows probes only that account kind', async () => {

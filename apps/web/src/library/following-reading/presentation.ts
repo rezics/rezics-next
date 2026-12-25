@@ -2,6 +2,7 @@ import { pagePositions, type PageOrder } from '../../features/page-order';
 import { m } from '../../paraglide/messages.js';
 import { isLocale, type Locale } from '../../paraglide/runtime.js';
 import type { MineFollow, MineFollowingPage } from '../mine-following';
+import type { FollowingKind } from '../following-kind-navigation/address';
 import { followReferences } from '../follow-references';
 import { displayLibraryTitle } from '../title';
 import { suppliedDestination, type FollowingDestination } from './destinations';
@@ -23,11 +24,12 @@ function followingTargetKind(follow: MineFollow, destination: FollowingDestinati
         : m.library_following_kind_realm();
 }
 
-function followingKind(follow: MineFollow, targetKind: string): string {
+function followingKind(follow: MineFollow, targetKind: string, filter: FollowingKind): string {
   if (follow.targetType !== 'subject') return targetKind;
-  if (follow.target?.accountKind === 'actor') return m.home_card_kind_account();
-  if (follow.target?.accountKind === 'organization') return m.home_card_organization();
-  return follow.target?.typeLabel ?? m.library_following_subjects();
+  const account = follow.target ? follow.target.accountKind : filter;
+  if (account === 'actor') return m.home_card_kind_account();
+  if (account === 'organization') return m.home_card_organization();
+  return follow.target?.typeLabel ?? targetKind;
 }
 export function followingReason(follow: MineFollow): string {
   return follow.reason === 'library'
@@ -38,7 +40,7 @@ export function followingReason(follow: MineFollow): string {
 }
 
 /** One native page in native order, one exact-ID index. No point reads or accumulated pages. */
-export function prepareFollowing(page: MineFollowingPage, locale: string) {
+export function prepareFollowing(page: MineFollowingPage, locale: string, filter: FollowingKind = 'all') {
   const language = isLocale(locale) ? locale : 'en';
   const rows = page.signedIn
     ? page.follows
@@ -70,13 +72,15 @@ export function prepareFollowing(page: MineFollowingPage, locale: string) {
             handle: title.text === handle ? undefined : handle,
             actionTitle,
             targetKind,
-            kind: followingKind(follow, targetKind),
+            kind: followingKind(follow, targetKind, filter),
             reason: followingReason(follow),
             destination,
           };
         })
     : [];
-  const references = followReferences(rows.map((row) => ({ id: row.follow.targetId, name: row.actionTitle })));
+  const references = followReferences(
+    rows.map((row) => ({ id: row.follow.targetId, name: row.actionTitle, unavailable: !row.follow.target })),
+  );
   const named = rows.map((row, index) => {
     const reference = references[index];
     return { ...row, reference, actionTitle: reference ? row.actionTitle + ' · ' + reference : row.actionTitle };
@@ -85,14 +89,25 @@ export function prepareFollowing(page: MineFollowingPage, locale: string) {
 }
 export type FollowingRow = ReturnType<typeof prepareFollowing>['rows'][number];
 
-export type FollowingPageView = { query: string; order: PageOrder };
+export type FollowingPageView = { query: string; order: PageOrder; unavailableOnly?: boolean };
 export const originalPageView: FollowingPageView = { query: '', order: 'original' };
 
 /** This projection never changes the page used for cursor movement, review or reading across Realms. */
 export function displayedFollows(rows: FollowingRow[], view: FollowingPageView, locale: string) {
   const fold = (value: string) => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase(locale);
   const query = fold(view.query);
-  const matches = query ? rows.filter((row) => row.follow.target && fold(row.actionTitle).includes(query)) : rows;
+  // Match the owner's current reference exactly. A former name can now belong to someone else.
+  const reference = query.replace(/^\.{3}/u, '');
+  const matches = view.unavailableOnly
+    ? rows.filter((row) => !row.follow.target)
+    : query
+      ? rows.filter(
+          (row) =>
+            (row.follow.target && fold(row.actionTitle).includes(query)) ||
+            (reference.length === 36 && row.follow.targetId === reference) ||
+            (row.reference && fold(row.reference).replace(/^\.{3}/u, '') === reference),
+        )
+      : rows;
   if (view.order === 'original') return matches;
   const positions = pagePositions(
     matches.map((row) => (row.follow.target ? row.actionTitle : undefined)),

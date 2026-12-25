@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { Info } from 'lucide-react';
 import { followingVisual } from './visual';
 import type { FollowingRow } from './presentation';
@@ -34,12 +35,15 @@ export function FollowingReadingRow({
   const inspectTitle = row.reference ? kind + ' · ' + actionTitle : actionTitle;
   const collectionWithdrawn = destination?.kind === 'collection' && !canReadCollection;
   const href = suspended || collectionWithdrawn ? undefined : destination?.href;
+  const followed = !follow.target && follow.updatedAt ? Date.parse(follow.updatedAt) : NaN;
   const admission = suspended
     ? null
     : collectionWithdrawn
       ? m.following_reading_collection_withdrawn()
       : !follow.target
-        ? m.following_reading_identity_unavailable()
+        ? Number.isFinite(followed)
+          ? null
+          : m.following_reading_identity_unavailable()
         : !href
           ? m.following_reading_no_destination()
           : null;
@@ -82,6 +86,11 @@ export function FollowingReadingRow({
             </Button>
           </span>
           {row.reference && <bdi className="font-mono wrap-anywhere">{row.reference}</bdi>}
+          {!suspended && Number.isFinite(followed) && (
+            <time dateTime={follow.updatedAt}>
+              {m.following_since({ date: new Date(followed).toLocaleDateString(getLocale(), { dateStyle: 'medium' }) })}
+            </time>
+          )}
           {follow.target &&
           !follow.target.accountKind &&
           !suspended &&

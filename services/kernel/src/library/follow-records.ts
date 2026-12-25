@@ -8,6 +8,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { RECORD_WINDOW, recordWindow, type RecordSelection } from '../tokens/record-window.ts';
 import { readPublicViews } from './access-port.ts';
 import { withFollowCountReadConnection } from './adapters/follow-count-observation.ts';
+import { followAccountTargets } from './follow-contribution.ts';
 import { admitPrivateFollowRead } from './follow-read-admission.ts';
 import { fullView } from './views.ts';
 import records from './follow-records.sql';
@@ -91,20 +92,31 @@ export async function listFollowRecords(
       ...(deps.followTargets ? { nativeFollowTargets: deps.followTargets } : {}),
     },
   );
+  const accounts = await followAccountTargets(
+    deps.pool,
+    rows.map(({ target }, index) => ({ target: target ?? null, accountKind: page.page[index]!.accountKind })),
+    deadline,
+  );
   const current = isPublic ? new Map((await page.refresh()).map((row) => [row.id, row.transactionId])) : null;
   if (epoch !== (await admit())) throw new ProblemError('partition_unavailable');
   const entries = page.page.flatMap((row, index) => {
     const { target, destination } = rows[index]!;
     const category = destination?.kind === 'realm_category' ? destination : undefined;
+    const account = accounts[index];
     const available =
       target &&
+      (!row.accountKind || account) &&
       (row.targetType === 'subject' || target.id === row.id) &&
       (row.targetType !== 'realm_category' || category);
     const link = available
       ? {
           resourceKind: row.targetType,
           resourceId: target.id,
-          title: typeof target.label === 'string' ? target.label : (target.label?.value ?? null),
+          title: account
+            ? account.displayName?.trim() || (account.handle ? '@' + account.handle : null)
+            : typeof target.label === 'string'
+              ? target.label
+              : (target.label?.value ?? null),
           ...(category ? { category: category.category, realmId: category.realmId } : {}),
         }
       : null;

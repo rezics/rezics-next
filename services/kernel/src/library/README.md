@@ -3696,12 +3696,18 @@ verified originals. The selector belongs to the private follow. The original Sub
 replay and cursor ordering. Following an ordinary catalogue Subject before an account links to it records an
 ordinary Subject follow. Unfollow and refollow start a new selection with the current binding.
 
-BASIC returns the private edge. Ordinary FULL pages keep the Subject summary. For account-filtered FULL pages,
-the current authorized terminal Subject supplies the key for a fresh account observation. A matching account
-supplies `target: {id, kind, displayName}` and the optional sibling `accountHandle` from the same active
-account observation. A handle is a current label only. The original Subject remains the navigation and
-command key. A concealed Subject, lost binding, unavailable identity or changed
-kind yields `target: null`. The row remains removable and consumes its place on the page.
+BASIC returns the private edge. On FULL pages, only stored account follows require a fresh account observation
+for the currently authorized terminal Subject. All kinds, People and Organizations present the matching account
+as `target: {id, kind, displayName}` with the current `accountHandle` when available. The Subjects filter keeps
+its catalogue summary after the same check. A handle is a current label only. The original Subject remains
+the command key. A concealed Subject, lost binding, unavailable identity or changed kind yields `target: null`
+in every list. The row remains removable and consumes its place on the page.
+
+The private and public visibility directories apply the same check to the admitted page before presenting
+an account's current name. Missing account targets retain only their private record and are omitted publicly.
+Neither directory substitutes an old Subject label for a withheld account. The selector stays internal.
+Read it with the existing bounded page and resolve only distinct admitted account terminals, at most one
+batch of 100 on Following or 20 on a visibility page.
 
 - All-kind pages use `follow_account_page`, selected target types use `follow_account_kind_page`, and account
   filters use `follow_account_agent_page` on live agent edges ordered by follower route, owner, account kind,

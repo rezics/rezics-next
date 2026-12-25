@@ -614,8 +614,9 @@ function MineFollowingPageState({
             }
           : page,
         locale,
+        kind,
       ),
-    [page, locale, refollowed],
+    [page, locale, refollowed, kind],
   );
   const active = useMemo(
     () => prepared.rows.filter((row) => !removedIds.has(row.follow.targetId)),
@@ -1090,11 +1091,13 @@ function MineFollowingPageState({
             current={reading.current}
             view={pageView}
             shown={displayed.length}
-            total={!addressRejected && !page.forbidden && active.length}
+            hasUnavailable={active.some((row) => !row.follow.target)}
+            total={active.length}
             disabled={navigationDisabled}
             change={(next) => {
               if (!reading.current()) return;
-              if (next.query !== pageView.query) reading.close(false);
+              if (next.query !== pageView.query || next.unavailableOnly !== pageView.unavailableOnly)
+                reading.close(false);
               setPageView(next);
             }}
           />

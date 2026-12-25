@@ -89,7 +89,7 @@ function reset() {
       target: { id: id(2003), type: 'space', label: 'Followed space' },
     },
     {
-      targetId: 'hidden-follow-target-id',
+      targetId: id(2005),
       targetType: 'subject',
       state: 'following',
       reason: 'explicit',
@@ -272,7 +272,7 @@ test(
     const unavailable = [...list.querySelectorAll('li')].find((row) => row.textContent.includes('Unavailable'))!;
     expect(unavailable.querySelector('a')).toBeNull();
     expect(unavailable.hasAttribute('data-follow-target')).toBe(false);
-    expect(first.html).not.toContain('hidden-follow-target-id');
+    expect(first.html).not.toContain(id(2005));
     expect(body).not.toContain('No longer followed');
 
     const cookie = first.cookie!;
@@ -303,15 +303,15 @@ test(
       expect(deletion.key).toMatch(/^[0-9a-f-]{36}$/i);
       const hiddenRow = page
         .getByRole('listitem')
-        .filter({ has: page.getByRole('button', { name: 'Inspect Unavailable', exact: true }) });
+        .filter({ has: page.getByRole('button', { name: /Inspect .*Unavailable · …002005$/ }) });
       expect(await hiddenRow.getByRole('link').count()).toBe(0);
-      expect(await hiddenRow.getAttribute('data-follow-target')).toBe('hidden-follow-target-id');
-      await hiddenRow.getByRole('button', { name: 'More actions for Unavailable' }).click();
+      expect(await hiddenRow.getAttribute('data-follow-target')).toBe(id(2005));
+      await hiddenRow.getByRole('button', { name: 'More actions for Unavailable · …002005' }).click();
       await page.getByRole('menuitem', { name: 'Unfollow' }).click();
       await hiddenRow.waitFor({ state: 'detached' });
       expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual([
         `/v1/follows/${id(2001)}`,
-        '/v1/follows/hidden-follow-target-id',
+        `/v1/follows/${id(2005)}`,
       ]);
     } finally {
       await closeContext(page.context());

@@ -10,6 +10,7 @@ export type LibraryFollowingStoryMode =
   | 'recorded'
   | 'realm-sources'
   | 'account-attribution'
+  | 'account-changes'
   | 'none'
   | 'inactive-page'
   | 'kind-windows'
@@ -39,6 +40,7 @@ let mode: LibraryFollowingStoryMode = 'recorded';
 let observation = 0;
 let admission: ListAdmission = 'ready';
 let readmitted = false;
+let accountIdentity: 'original' | 'renamed' | 'withheld' = 'original';
 let selectedTitle = followsRecording.follows[0]!.target.label;
 let removed = new Set<string>();
 let interrupted: string | null = null;
@@ -60,6 +62,7 @@ export function setLibraryFollowingStoryMode(next: LibraryFollowingStoryMode): v
   observation = 0;
   admission = 'ready';
   readmitted = false;
+  accountIdentity = 'original';
   selectedTitle = followsRecording.follows[0]!.target.label;
   removed = new Set();
   interrupted = null;
@@ -67,6 +70,10 @@ export function setLibraryFollowingStoryMode(next: LibraryFollowingStoryMode): v
 }
 
 /** Explicit story transitions; they never impersonate a product command or store a prior page. */
+export function setFollowingAccountIdentity(identity: typeof accountIdentity) {
+  accountIdentity = identity;
+}
+
 export function setLibraryFollowingStoryAdmission(next: ListAdmission): void {
   if (admission !== 'ready' && next === 'ready') readmitted = true;
   admission = next;
@@ -114,6 +121,36 @@ function nativeRows(): FollowEdge[] {
           }
         : { id: source.target.id, type: source.target.type, label: source.target.label },
   }));
+  if (mode === 'account-changes') {
+    const original = rows[2]!;
+    return [
+      {
+        ...original,
+        reason: 'explicit',
+        ...(accountIdentity === 'withheld'
+          ? { target: null }
+          : {
+              accountHandle: accountIdentity === 'original' ? 'minac' : 'minareads',
+              target: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000022', kind: 'actor', displayName: 'Mina Chen' },
+            }),
+      },
+      {
+        ...original,
+        reason: 'explicit',
+        targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000023',
+        updatedAt: '2026-09-07T12:32:00.000Z',
+        accountHandle: accountIdentity === 'withheld' ? 'minac' : 'mchen',
+        target: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000024', kind: 'actor', displayName: 'Mina Chen' },
+      },
+      {
+        ...original,
+        reason: 'explicit',
+        targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000025',
+        updatedAt: '2025-04-08T08:00:00.000Z',
+        target: null,
+      },
+    ];
+  }
   if (mode === 'namesakes') {
     const label = 'A field guide to the quiet libraries and reading rooms of the northern islands';
     return rows.slice(0, 2).map((row) => ({
@@ -228,7 +265,12 @@ function list(request: Request) {
   if (mode === 'error')
     return { status: 500, type: 'https://rezics.com/problems/internal_error', code: 'internal_error' };
   const accountKind = query.get('accountKind');
-  if (accountKind !== null && (targetType !== 'subject' || mode !== 'account-attribution' || accountKind !== 'actor'))
+  if (
+    accountKind !== null &&
+    (targetType !== 'subject' ||
+      (mode !== 'account-attribution' && mode !== 'account-changes') ||
+      accountKind !== 'actor')
+  )
     return page([], null, targetType);
   const base = nativeRows();
   if (mode === 'reading-long' || mode === 'reading-current-source' || (mode === 'return-readmission' && readmitted)) {
