@@ -69,5 +69,26 @@ export function requireZoneResourceRuntime(dependencies: ZoneResourceRuntimeDepe
   );
 }
 
+/** Both directions use the same current Zone visibility and document disclosure as a native page read. */
+export function resolveZonePage(
+  dependencies: ZoneResourceRuntimeDependencies,
+  actor: ZoneActor,
+  zoneId: string,
+  path: string,
+  deadline: number,
+) {
+  return requireZoneResourceRuntime(dependencies).reads.resolvePage(actor, zoneId, { path }, deadline);
+}
+
+export function zonePageById(
+  dependencies: ZoneResourceRuntimeDependencies,
+  actor: ZoneActor,
+  zoneId: string,
+  pageId: string,
+  deadline: number,
+) {
+  return requireZoneResourceRuntime(dependencies).reads.resolvePage(actor, zoneId, { id: pageId }, deadline);
+}
+
 export { pickZoneName } from '@rezics/composition';
 export { bindZoneResourceAccess, zoneResourceAccess, tryZoneResourceAccess };

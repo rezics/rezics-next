@@ -45,6 +45,13 @@ export { validateComposition } from './validate.ts';
 export {
   DEFAULT_ZONE_HEADER_MODE,
   MAX_ZONE_PAGES,
+  MAX_ZONE_PAGE_ALIASES,
+  ZONE_PAGE_ID_PATTERN,
+  ZONE_ROUTE_MAX_LENGTH,
+  ZONE_ROUTE_PATTERN,
+  isZoneRoute,
+  zonePageIndex,
+  type ZonePage,
   MAX_ZONE_SCOPE,
   MAX_ZONE_INTRODUCTION_LENGTH,
   MAX_ZONE_DIRECTORY_SECTIONS,

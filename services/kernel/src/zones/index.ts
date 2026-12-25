@@ -27,6 +27,8 @@ export {
   createZoneResourceApplication,
   pickZoneName,
   requireZoneResourceRuntime,
+  resolveZonePage,
+  zonePageById,
   tryZoneResourceApplication,
   unbindZoneResourceApplication,
   zoneResourceApplication,

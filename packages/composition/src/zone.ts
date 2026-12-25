@@ -5,6 +5,7 @@ import type {
   CompositionViolation,
   CompositionViolationCode,
 } from './registry.ts';
+import { PROFILE_ROUTE_MAX_LENGTH, PROFILE_ROUTE_PATTERN } from './profile.ts';
 import { PLAIN_TEXT } from './string-patterns.ts';
 import { validateComposition } from './validate.ts';
 
@@ -12,6 +13,10 @@ import { UI_LOCALES, type ZoneLanguage } from './zone-language.ts';
 export { UI_LOCALES, zonePrimaryLanguage, pickZoneName, type ZoneLanguage } from './zone-language.ts';
 
 export const MAX_ZONE_PAGES = 16;
+export const MAX_ZONE_PAGE_ALIASES = 16;
+export const ZONE_PAGE_ID_PATTERN = '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\\s\\S])';
+export const ZONE_ROUTE_MAX_LENGTH = PROFILE_ROUTE_MAX_LENGTH - 1;
+export const ZONE_ROUTE_PATTERN = `^(?!subjects(?:/|$))${PROFILE_ROUTE_PATTERN.slice(2)}`;
 export const MAX_ZONE_SCOPE = 16;
 export const ZONE_HEADER_MODES = ['replace', 'auto-hide'] as const;
 export type ZoneHeaderMode = (typeof ZONE_HEADER_MODES)[number];
@@ -30,9 +35,20 @@ export function isZoneHeaderMode(value: unknown): value is ZoneHeaderMode {
 export const MAX_ZONE_INTRODUCTION_LENGTH = 280;
 export const MAX_ZONE_DIRECTORY_SECTIONS = 3;
 
+/** Page identity is local to a Zone. Only the primary route appears in navigation. */
+export type ZonePage = { id: string; route: string; aliases?: string[]; document: CompositionDocument };
+
+export function isZoneRoute(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= ZONE_ROUTE_MAX_LENGTH && ROUTE.test(value);
+}
+
+export function zonePageIndex(pages: readonly ZonePage[], path: string): number {
+  return pages.findIndex((page) => page.route === path || page.aliases?.includes(path));
+}
+
 export type ZoneStarter = {
   labels: Record<(typeof UI_LOCALES)[number], string>;
-  pages: { route: string; document: CompositionDocument }[];
+  pages: ZonePage[];
   scope: string[];
 };
 
@@ -59,7 +75,9 @@ const zoneImageFields = ['avatarMediaId', 'headerArtworkMediaId'] as const;
 const SAVED_KEYS = new Set([...STARTER_KEYS, 'primaryLanguage', 'headerMode', 'introductions', ...zoneImageFields]);
 const LOCALE_KEYS = new Set<string>(UI_LOCALES);
 const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\s\S])/u;
-const ROUTE = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?(?![\s\S])/u;
+const ROUTE = new RegExp(ZONE_ROUTE_PATTERN, 'u');
+const PAGE_ID = new RegExp(ZONE_PAGE_ID_PATTERN, 'u');
+const PAGE_KEYS = new Set(['id', 'route', 'aliases', 'document']);
 const PRIORITY: Record<CompositionViolationCode, number> = {
   limit: 4,
   unsafe: 3,
@@ -188,6 +206,13 @@ function validateZoneEnvelope(
     if (!Array.isArray(pages)) {
       add('/pages', 'invalid');
     } else if (!pagesOverLimit) {
+      const ids = new Set<string>();
+      const paths = new Set<string>();
+      function claim(path: unknown, pointer: string, alias: boolean) {
+        if (!isZoneRoute(path) || (alias && !path)) add(pointer, 'invalid');
+        else if (paths.has(path)) add(pointer, 'duplicate');
+        else paths.add(path);
+      }
       let hasHome = false;
       let previousRoute: string | undefined;
       for (let index = 0; index < pages.length; index++) {
@@ -198,24 +223,29 @@ function validateZoneEnvelope(
           previousRoute = undefined;
           continue;
         }
-        const keys = Object.keys(entry);
-        if (keys.length !== 2 || !Object.hasOwn(entry, 'route') || !Object.hasOwn(entry, 'document')) {
+        if (Object.keys(entry).some((key) => !PAGE_KEYS.has(key)) || !Object.hasOwn(entry, 'document')) {
           add(entryPointer, 'invalid');
           previousRoute = undefined;
           continue;
         }
 
-        const route = entry.route;
-        if (typeof route !== 'string' || route.length > 255 || !ROUTE.test(route)) {
+        const { id, route, aliases } = entry;
+        if (typeof id !== 'string' || !PAGE_ID.test(id)) add(join(entryPointer, 'id'), 'invalid');
+        else if (ids.has(id)) add(join(entryPointer, 'id'), 'duplicate');
+        else ids.add(id);
+
+        claim(route, join(entryPointer, 'route'), false);
+        if (route === '') hasHome = true;
+        if (typeof route === 'string' && previousRoute !== undefined && route < previousRoute)
           add(join(entryPointer, 'route'), 'invalid');
-        } else {
-          if (route === '') hasHome = true;
-        }
-        if (typeof route === 'string' && previousRoute !== undefined) {
-          if (route === previousRoute) add(join(entryPointer, 'route'), 'duplicate');
-          else if (route < previousRoute) add(join(entryPointer, 'route'), 'invalid');
-        }
         previousRoute = typeof route === 'string' ? route : undefined;
+
+        if (aliases !== undefined) {
+          const pointer = join(entryPointer, 'aliases');
+          if (!Array.isArray(aliases)) add(pointer, 'invalid');
+          else if (aliases.length > MAX_ZONE_PAGE_ALIASES) add(pointer, 'limit');
+          else for (let i = 0; i < aliases.length; i++) claim(aliases[i], join(pointer, i), true);
+        }
 
         const documentPointer = join(entryPointer, 'document');
         let documentViolations: CompositionViolation[];
