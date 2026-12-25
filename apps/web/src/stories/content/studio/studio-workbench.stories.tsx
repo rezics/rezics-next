@@ -33,6 +33,11 @@ export const Book: Story = {
     },
   },
 };
+export const LongBook: Story = {
+  name: 'Change chapters mid-book after a stale save',
+  args: { profile: 'book', scenario: 'long-book' },
+};
+
 export const BookReadOnly: Story = {
   args: { profile: 'book', scenario: 'read-only' },
 };

@@ -17,7 +17,9 @@ type Story = StoryObj<typeof meta>;
 
 async function openNavigation(canvasElement: HTMLElement) {
   const page = within(canvasElement.ownerDocument.body);
-  const trigger = page.queryByRole('button', { name: m.shell_open_navigation() });
+  const trigger = page.queryByRole('button', {
+    name: `${m.studio_book_outline_heading()} · The coast between tides`,
+  }) ?? page.queryByRole('button', { name: m.shell_open_navigation() });
   if (trigger && trigger.getAttribute('aria-expanded') !== 'true') await userEvent.click(trigger);
 }
 
@@ -30,7 +32,10 @@ export const DirtySwitchKeepsWorkingText: Story = {
     const page = within(canvasElement.ownerDocument.body);
     let outline = page.getByRole('region', { name: m.studio_book_outline_label() });
     await userEvent.click(within(outline).getByRole('button', { name: 'A map drawn from memory' }));
-    await expect(canvas.getByRole('region', { name: m.studio_workspace_switch_region() })).toBeVisible();
+    const review = canvas.getByRole('region', { name: m.studio_workspace_switch_region() });
+    await expect(within(review).getByRole('heading', {
+      name: m.studio_book_switch_to({ title: 'A map drawn from memory' }),
+    })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_keep_editing() }));
     await expect(title).toHaveValue('The lighthouse before dawn · working draft');
     await openNavigation(canvasElement);

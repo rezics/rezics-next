@@ -8,6 +8,7 @@ import { PageStory } from '../../page';
 import { author, bookPath, chapter, opening, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const fixtures = {
+  many: prepareManuscript('many'),
   empty: prepareManuscript('empty'),
   saved: prepareManuscript('saved'),
   placed: prepareManuscript('placed'),
@@ -20,7 +21,7 @@ const fixtures = {
 function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtures }) {
   return (
     <PageStory
-      path={scenario === 'empty' ? '/studio?books=1' : scenario === 'placed' ? placedChapterPath : bookPath}
+      path={scenario === 'many' ? bookPath + '&chapter=drafts' : scenario === 'empty' ? '/studio?books=1' : scenario === 'placed' ? placedChapterPath : bookPath}
       visitor="Signed In"
       accountId={author.accountId}
       credentialMode="session"
@@ -37,7 +38,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The signed-in Studio route with one synthetic author. Write a private book, place a saved chapter in its outline or change the opening’s visibility. A visit holds one book and up to 20 chapters in memory. Media uploads and release preparation require a native visit.',
+          'The signed-in Studio route with one synthetic author. Write a private book, place a saved chapter in its outline or change the opening’s visibility. A visit holds one book and up to 20 drafts per page. Media uploads and release preparation require a native visit.',
       },
     },
   },
@@ -140,6 +141,11 @@ export const NewBook: Story = {
   play: async ({ canvasElement }) => {
     await startBook(canvasElement);
   },
+};
+
+export const ManyChapters: Story = {
+  name: 'Return from the second page of chapter drafts',
+  render: () => <ManuscriptPage scenario="many" />,
 };
 
 export const SavedChapter: Story = {

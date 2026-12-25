@@ -17,7 +17,7 @@ export function StudioDraftNavigation({
   documents: readonly StudioDocument[];
   activePostId: string | null;
   disabled: boolean;
-  onOpen: (postId: string) => void;
+  onOpen: (postId: string, title: string) => void;
 }) {
   return (
     <SidebarMenu className="studio-navigation-branch">
@@ -43,7 +43,7 @@ function DraftEntry({
   document: StudioDocument;
   active: boolean;
   disabled: boolean;
-  onOpen: (postId: string) => void;
+  onOpen: (postId: string, title: string) => void;
 }) {
   const id = useId();
   const options = { locale: getLocale() };
@@ -72,7 +72,7 @@ function DraftEntry({
         aria-current={active ? 'page' : undefined}
         aria-labelledby={`${id}-title ${id}-status`}
         disabled={disabled || document.openable === false}
-        onClick={() => onOpen(document.postId)}
+        onClick={() => onOpen(document.postId, title)}
       >
         <FileText aria-hidden="true" />
         <span className="studio-navigation-document-copy min-w-0">
