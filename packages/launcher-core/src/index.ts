@@ -1623,6 +1623,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
               summary: `${title}: its installed file is ${problem.fileIssue}. Open Mods to resolve it.`,
             });
           }
+          // Resolve overlay content before spawning. Even a short-lived game needs its session
+          // published before the process exits so diagnostics own the outcome.
+          await loadPanels();
           if (instance.kind === 'minecraft') {
             if (preparation.hasActiveJobs()) {
               throw new LaunchFailure({ ...launchIssues.unknown, summary: preparationInProgress });
@@ -1663,7 +1666,6 @@ export function createLauncher(options: LauncherOptions): Launcher {
               const executable = preset?.executable ?? instance.executable;
               const cwd = preset?.workingDirectory ?? instance.workingDirectory;
               if (mode) {
-                await loadPanels();
                 const observation = await handoff.start(
                   instance,
                   sessionId,
@@ -1720,7 +1722,6 @@ export function createLauncher(options: LauncherOptions): Launcher {
             return Promise.allSettled(completeSession.map(async (complete) => complete(completed)));
           };
         }
-        await loadPanels();
         const current = snapshot(pid, startedAt);
         if (exited) {
           void automaticBackup(id).catch(() => {});
