@@ -15175,6 +15175,8 @@
   "studio_release_chapters_one": "장 {count}개",
   "studio_release_chapters_other": "장 {count}개",
   "studio_release_confirm": "이 정확한 버전들을 검토했으며 이번 릴리스를 게시하겠습니다.",
+  "studio_release_edit_draft": "최신 초안 편집",
+  "studio_release_edit_help": "여기를 떠나면 선택이 해제됩니다. 저장 후 수정한 버전을 고정하고 다시 게시 내용을 검토하세요.",
   "studio_release_expired": "검토가 만료되었습니다. 새로 검토해 주세요.",
   "studio_release_expires": "검토 만료: {expiresAt}.",
   "studio_release_first": "첫 번째 게시 스냅샷을 만듭니다.",

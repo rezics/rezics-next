@@ -15175,6 +15175,8 @@
   "studio_release_chapters_one": "{count} 章",
   "studio_release_chapters_other": "{count} 章",
   "studio_release_confirm": "これらの正確なバージョンを確認し、このリリースを公開します。",
+  "studio_release_edit_draft": "最新の下書きを編集",
+  "studio_release_edit_help": "ページを離れると選択が解除されます。保存したら、修正版を固定して公開内容をもう一度確認してください。",
   "studio_release_expired": "確認の有効期限が切れました。もう一度公開内容を確認してください。",
   "studio_release_expires": "確認の有効期限：{expiresAt}。",
   "studio_release_first": "最初の公開スナップショットを作成します。",

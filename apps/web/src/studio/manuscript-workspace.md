@@ -105,9 +105,14 @@ while retaining the draft and releases. Each confirmed visibility decision advan
 Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
 
-In **Prepare and publish**, select chapters and choose **Review publication**. Use **Inspect version**
-beside a title to read the saved words of that occurrence, even when another chapter has the same
-title. **Pinned version** shows the exact revision and digest. Cancel to change the selection.
+In **Prepare and publish**, use **Inspect version** beside a chapter to read its pinned words before
+selecting it. Inspection leaves the checkboxes unchanged. Choose **Review publication** and check
+the included versions again, especially when two chapters share a title. **Pinned version** shows
+the exact revision and digest. Cancel to change the selection.
+
+For an original chapter, **Edit latest draft** opens the working document for the inspected placement.
+The working text can be newer. Leaving clears the selection. Save the correction, review the new pin
+for this placement and return to the Book to prepare a new review.
 **Publish reviewed chapters** releases the reviewed versions. A release containing Posts requires
 a separate acknowledgement and leaves their visibility unchanged.
 

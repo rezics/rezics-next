@@ -15175,6 +15175,8 @@
   "studio_release_chapters_one": "{count} Kapitel",
   "studio_release_chapters_other": "{count} Kapitel",
   "studio_release_confirm": "Ich habe diese exakten Versionen geprüft und möchte diesen Stand veröffentlichen.",
+  "studio_release_edit_draft": "Neuesten Entwurf bearbeiten",
+  "studio_release_edit_help": "Beim Verlassen wird die Auswahl aufgehoben. Fixiere nach dem Speichern die korrigierte Version und prüfe die Veröffentlichung erneut.",
   "studio_release_expired": "Die Prüfung ist abgelaufen. Bereite eine neue Prüfung vor.",
   "studio_release_expires": "Die Prüfung läuft am {expiresAt} ab.",
   "studio_release_first": "Dies erstellt den ersten veröffentlichten Stand.",
