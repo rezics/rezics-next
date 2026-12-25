@@ -52,9 +52,11 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   const byline = reply.querySelector('[data-feed-card-author] bdi')!.textContent;
   const date = reply.querySelector('time')!.textContent;
   const replyTitle = within(reply).getByRole('heading').textContent;
+  const postByline = `${m.home_card_kind_reply()} · ${byline} · ${date}`;
+  await expect(within(reply).getByRole('link', { name: `${replyTitle} · ${postByline}` })).toBeVisible();
   await expect(
     within(reply).getByRole('button', {
-      name: `${m.report_more()}: ${m.home_card_kind_reply()} · ${byline} · ${date} · ${replyTitle}`,
+      name: `${m.report_more()}: ${postByline} · ${replyTitle}`,
     }),
   ).toBeVisible();
   await expect(canvasElement.querySelector('a a, a button, button a')).toBeNull();

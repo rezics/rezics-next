@@ -11,26 +11,45 @@ import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ReviewedSubjectLink, RecordedRating } from '../../threads/review-attribution';
-import { feedCardLinkClassName } from './card-presentation';
+import { feedCardKind, feedCardKindLabel, feedCardLinkClassName } from './card-presentation';
 
 /** An explicit UTC zone keeps server and client rendering stable across midnight. */
-export function feedCardTime(value: string | null | undefined, locale: string): { value: string; text: string } | null {
+export function feedCardTime(
+  value: string | null | undefined,
+  locale: string,
+  includeTime = false,
+): { value: string; text: string } | null {
   if (!value) return null;
   const instant = Date.parse(value);
   if (!Number.isFinite(instant)) return null;
   return {
     value,
-    text: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(instant),
+    text: includeTime
+      ? new Intl.DateTimeFormat(locale, {
+          dateStyle: 'medium',
+          timeStyle: new Date(instant).getUTCSeconds() ? 'medium' : 'short',
+          timeZone: 'UTC',
+          hourCycle: 'h23',
+        }).format(instant) + '\u00a0UTC'
+      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(instant),
   };
 }
 
 export function feedCardByline(item: FeedItem, locale: string) {
   const summary = item.summary;
   const author = 'author' in summary ? summary.author : undefined;
-  const time = 'createdAt' in summary ? feedCardTime(summary.createdAt, locale) : null;
+  const time =
+    'createdAt' in summary ? feedCardTime(summary.createdAt, locale, item.destination.kind === 'post') : null;
   const options = { locale: locale as Locale };
   const name = author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown({}, options));
   return { name, time, author };
+}
+
+/** The thread headline is shared by every post. Keep the same byline on jumps, links and actions. */
+export function feedPostByline(item: FeedItem, locale: string) {
+  if (item.destination.kind !== 'post') return;
+  const { name, time } = feedCardByline(item, locale);
+  return [feedCardKindLabel(feedCardKind(item), locale), name, time?.text].filter(Boolean).join(' · ');
 }
 
 export function FeedCardByline({ item, locale }: { item: FeedItem; locale: string }) {
@@ -295,7 +314,7 @@ export function PublicReplyParent({
     >
       <p className="flex min-w-0 flex-wrap items-center gap-x-2">
         <a href={postHref} className={feedCardLinkClassName}>
-          {m.thread_reply_parent_view({}, options)}
+          {m.thread_branch_parent_destination({}, options)}
         </a>
         {authorHref ? (
           <a href={authorHref} className={feedCardLinkClassName}>
