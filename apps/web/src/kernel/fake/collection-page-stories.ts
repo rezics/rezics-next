@@ -4,7 +4,13 @@ import { documentText, fromPlainText } from '@rezics/document';
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules.ts';
 import collection from '../recorded/library-collection.json';
-import { collectionStoryMembers, collectionStoryPaths } from './collection-stories';
+import {
+  collectionStoryMembers,
+  collectionStoryPaths,
+  readingTitle,
+  readingDescription,
+  readingSequence,
+} from './collection-stories';
 import collections from '../recorded/library-collections.json';
 import subject from '../recorded/subject.json';
 import type { CollectionPresentationData } from '../../library/collection-presentation';
@@ -22,6 +28,7 @@ export type CollectionStoryMode =
   | 'existing-follow'
   | 'empty'
   | 'one-page'
+  | 'distance'
   | 'many-pages'
   | 'notes-duplicates'
   | 'transfer-review'
@@ -112,6 +119,7 @@ let boundaryReadFails = false;
 
 /** The owner editor scenarios exercise the member command handlers below. */
 export function collectionStoryEditorOperations(id: string) {
+  if (mode === 'distance' && id === baseCollection.id) return ['collection_member.update'];
   if (!editorNavigation || id !== baseCollection.id) return [];
   return [
     'collection_member.update',
@@ -168,7 +176,17 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
     editedCollection.memberCount = editedMembers.length;
   }
   if (next === 'private' || next === 'unlisted' || next === 'public') editedCollection.visibility = next;
+  if (next === 'distance') {
+    editedMembers = readingSequence();
+    editedCollection.memberCount = editedMembers.length;
+    editedCollection.title = readingTitle;
+    editedCollection.description = readingDescription;
+    editedCollection.presentationKind = 'schema:Book';
+    editedCollection.cover = clone(importedCover);
+    editedCollection.coverSource = 'member';
+  }
   if (next === 'presentation') {
+    editedCollection.description = 'Books I reread every few years, in the order I would hand them to a friend.';
     editedCollection.presentationKind = 'schema:Book';
     editedCollection.presentationKindSource = 'owner';
     editedCollection.coverMediaId = subject.summary.cover.media;
@@ -218,7 +236,7 @@ function collectionResponse(request?: Request) {
         : {}),
       presentationKind: value.presentationKind ?? null,
       presentationKindSource: value.presentationKind ? 'owner' : 'mixed',
-      coverSource: value.cover ? 'owner' : value.memberCount === 0 ? 'none' : 'pending',
+      coverSource: value.cover ? (value.coverSource ?? 'owner') : value.memberCount === 0 ? 'none' : 'pending',
     },
   };
 }
@@ -270,7 +288,14 @@ function listResponse(request: Request) {
   if (mode === 'final-page') return { status: 200, members: members.slice(-1), next: null };
   if (mode === 'empty') return { status: 200, members: [], next: null };
   if (mode === 'one-page') return { status: 200, members: members.slice(0, 1), next: null };
-  if (mode === 'many-pages') return { status: 200, members, next: 'page-two' };
+  if (mode === 'distance' || mode === 'many-pages') {
+    const limit = mode === 'distance' ? 4 : 2;
+    return {
+      status: 200,
+      members: cursor ? members.slice(limit) : members.slice(0, limit),
+      next: !cursor && members.length > limit ? 'next-page' : null,
+    };
+  }
   if (mode === 'long-notes-sparse') {
     if (!cursor)
       return {
@@ -391,6 +416,33 @@ export const routes: FakeRoute[] = [
       mode === 'hidden' || (editedCollection.visibility === 'private' && !request.headers.has('authorization'))
         ? { status: 404, code: 'not_found' }
         : listResponse(request),
+  },
+  {
+    method: 'GET',
+    path: '/v1/subjects:suggest',
+    story: ({ request }) => {
+      if (mode !== 'distance') return;
+      const q = new URL(request.url).searchParams.get('q')?.trim().toLowerCase();
+      if (!q) return;
+      return {
+        status: 200,
+        as_of: baseCollection.updatedAt,
+        subjects: members
+          .filter(({ subject }) => subject.label.value.toLowerCase().includes(q))
+          .map(({ subject, facts }) => ({
+            id: subject.id,
+            type: subject.type,
+            labels: { en: subject.label.value },
+            summary: subject,
+            facts: { 'schema:datePublished': facts['schema:datePublished'] ?? [] },
+          })),
+      };
+    },
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/v1/collections/${baseCollection.id}/members$`),
+    story: ({ request }) => (mode === 'distance' ? writeStory(request) : undefined),
   },
   ...[baseCollection.id, collectionStoryPaths.readerPublicMany].flatMap((id) =>
     ['GET', 'PUT', 'DELETE', 'PATCH'].map((method): FakeRoute => ({
@@ -556,7 +608,15 @@ async function writeStory(request: Request) {
   const path = new URL(request.url).pathname;
   const match = /\/members\/([^/:]+)(?::(?:move|restore)|\/\$(?:move|restore))?$/.exec(path);
   let response: KernelRecording;
-  if (!match) {
+  if (mode === 'distance' && request.method === 'POST' && !match) {
+    const book = members.find((row) => row.subjectId === body.subjectId);
+    if (!book) return { status: 400, code: 'invalid_request' };
+    const row = { ...clone(book), id: crypto.randomUUID(), note: typeof body.note === 'string' ? body.note : null };
+    editedMembers.push(row);
+    editedCollection.memberCount = editedMembers.length;
+    editedCollection.revision++;
+    response = { status: 201, member: clone(row) };
+  } else if (!match) {
     if (body.revision !== editedCollection.revision) return { status: 409, code: 'conflict' };
     if (mode === 'settings' && new URL(request.url).searchParams.get('ownerManagement') === 'true') {
       if (!settingsCollection()?.allowedVisibilityActions.includes(String(body.visibility)))

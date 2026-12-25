@@ -317,7 +317,7 @@ export const PublicItemListExportIncomplete: Story = {
 
 export const CuratorPublicMany: Story = {
   name: 'Manage a collection across pages',
-  ...variantStory(variants.CuratorPublicMany),
+  render: () => render('distance'),
   play: async (context) => {
     await variantReady(context, variants.CuratorPublicMany.title);
     await expect(
@@ -436,7 +436,7 @@ export const CuratorPublicOnePage: Story = {
 };
 
 export const OwnerMenu: Story = {
-  render: () => <PageStory visitor="Signed In" path={`/collections/${variants.CuratorPublicMany.id}`} />,
+  render: () => render('distance'),
   play: async (context) => {
     await variantReady(context, variants.CuratorPublicMany.title);
     const canvas = within(context.canvasElement);
@@ -467,8 +467,12 @@ function captureCountOrigin({ router }: PageStoryContext) {
 }
 
 function prepareCollectionCount() {
+  setCollectionStoryMode('distance');
   setPrivateFollowCountsStoryMode('context');
-  return () => setPrivateFollowCountsStoryMode('absent');
+  return () => {
+    setPrivateFollowCountsStoryMode('absent');
+    setCollectionStoryMode('many');
+  };
 }
 
 export const CollectionFollowerCount: Story = {

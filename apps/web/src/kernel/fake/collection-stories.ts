@@ -84,7 +84,7 @@ export function collectionBookDestination(id: string): ReviewItem | undefined {
 }
 
 export const collectionStoryPaths = {
-  curatorPublicMany: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba3',
+  curatorPublicMany: recordedCollectionId,
   readerPublicMany: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba4',
   curatorPrivateEmpty: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba5',
   readerPrivate: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba6',
@@ -93,6 +93,19 @@ export const collectionStoryPaths = {
 
 export const finalReadingId = '01a17a3b-6e78-73b5-9efd-f4cc070cc9e9';
 export const readingTitle = 'Four books about distance';
+
+export const readingDescription =
+  'From a tiny planet to a crowded train, four ways to miss someone. Read the first book again after the last letter.';
+export function readingSequence() {
+  const [snow, genji, prince, kokoro] = structuredClone(collectionStoryMembers);
+  return [
+    prince!,
+    { ...snow!, note: 'Watch the reflection in the train window before the snow comes into view.' },
+    { ...genji!, note: 'Keep track of the poems that travel between rooms.' },
+    kokoro!,
+    { ...prince!, id: finalReadingId, note: 'Back to the fox. This time, linger over the colour of the wheat.' },
+  ];
+}
 
 type Variant = {
   title: string;
@@ -104,17 +117,6 @@ type Variant = {
 };
 
 const variants = new Map<string, Variant>([
-  [
-    collectionStoryPaths.curatorPublicMany,
-    {
-      title: readingTitle,
-      visibility: 'public',
-      owner: true,
-      memberCount: 5,
-      memberLimit: 4,
-      next: 'next-page',
-    },
-  ],
   [
     collectionStoryPaths.readerPublicMany,
     {
@@ -191,8 +193,7 @@ function variantRecording(
         visibility: variant.visibility,
         memberCount: variant.memberCount,
         ...(variant.next && {
-          description:
-            'From a tiny planet to a crowded train, four ways to miss someone. Read the first book again after the last letter.',
+          description: readingDescription,
           presentationKind: 'schema:Book',
           presentationKindSource: 'owner',
           coverSource: 'member',
@@ -201,33 +202,17 @@ function variantRecording(
       },
     };
   }
+  if (variant.next) {
+    const continued = new URL(request.url).searchParams.get('cursor') === variant.next;
+    const rows = readingSequence();
+    return {
+      status: 200,
+      members: continued ? rows.slice(variant.memberLimit) : rows.slice(0, variant.memberLimit),
+      next: continued ? null : variant.next,
+    };
+  }
   const source = illustratedMembers(recordings['library-collection-members']);
   const sourceMembers = Array.isArray(source?.members) ? source.members : [];
-  if (variant.next) {
-    const [snow, genji, prince, kokoro] = structuredClone(collectionStoryMembers);
-    if (snow && genji && prince && kokoro) {
-      const continued = new URL(request.url).searchParams.get('cursor') === variant.next;
-      return {
-        ...source,
-        status: 200,
-        members: continued
-          ? [
-              {
-                ...prince,
-                id: finalReadingId,
-                note: 'Back to the fox. This time, linger over the colour of the wheat.',
-              },
-            ]
-          : [
-              prince,
-              { ...snow, note: 'Watch the reflection in the train window before the snow comes into view.' },
-              { ...genji, note: 'Keep track of the poems that travel between rooms.' },
-              kokoro,
-            ],
-        next: continued ? null : variant.next,
-      };
-    }
-  }
   return {
     ...source,
     status: 200,
