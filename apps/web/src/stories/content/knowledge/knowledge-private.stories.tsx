@@ -309,6 +309,8 @@ export const UncertainExactReplay: Story = {
     await userEvent.type(title, 'Replay this exact draft');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_save() }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_save_unconfirmed());
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_note_save_issue() }));
+    await expect(canvas.getByRole('alert').closest('section')).toHaveFocus();
     await expect(title).toBeDisabled();
     await expect(canvas.getByText(m.knowledge_publication_denied())).toBeInTheDocument();
     await expect(canvas.queryByText(m.knowledge_private_denied())).not.toBeInTheDocument();
@@ -338,10 +340,11 @@ export const SavedBeforeReadback: Story = {
     await userEvent.type(title, ' B');
     await expect(canvas.getByText(m.knowledge_private_new_edits())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_reread() }));
-    await expect(await canvas.findByText(m.knowledge_private_readback_confirmed())).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.knowledge_private_save() })).toBeEnabled());
+    await expect(canvas.queryByText(m.knowledge_private_readback_failed())).toBeNull();
+    await expect(canvas.queryByText(m.knowledge_private_readback_confirmed())).toBeNull();
     await expect(title).toHaveValue(`${head.title} A B`);
     await expect(canvas.getByText(m.knowledge_private_new_edits())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.knowledge_private_save() })).toBeEnabled();
   },
 };
 
