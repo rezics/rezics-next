@@ -68,6 +68,15 @@ Acceptance source: `private-diary-transport.test.ts` exercises the real generate
 private fetch policy, request signal propagation, independent sibling failures and replacement/abort. Execution is
 deferred to integration verification, followed by the existing mounted history/journal and native acceptance.
 
+## Journal revision and draft recovery
+
+A rejected revision belongs to the occurrence, independently of the draft. Hide that obsolete readout and
+block another save until a newer read arrives. Cancel discards the draft and requests current values if
+needed. A failed refresh retains retry and any selections the reader kept. A fresh read during review
+also requires comparison before sending. Never replace the sealed comparison for an uncertain command.
+Use the same private occurrence query for accepted readback and later reads so older responses cannot
+replace a newer revision.
+
 ## Journal departure
 
 Decision: register the journal in the existing Progress departure decision; a pending save offers Stay, while an
