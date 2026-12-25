@@ -1,6 +1,7 @@
 export type LabelShelfWindowMove = 'next' | 'previous' | 'first' | 'retry';
 
 export type LabelShelfWindowState = {
+  number?: number | undefined;
   predecessors: (string | null)[];
   current: string | null;
   pending: { move: LabelShelfWindowMove; target: string | null } | null;
@@ -27,13 +28,20 @@ export function admitLabelShelfWindow(state: LabelShelfWindowState, target: stri
   if (pending?.target === target) {
     if (pending.move === 'next')
       return {
+        number: state.current === null ? 2 : state.number ? state.number + 1 : undefined,
         predecessors: [...state.predecessors, state.current].slice(-labelShelfWindowLimit),
         current: target,
         pending: null,
       };
     if (pending.move === 'previous') {
       if (target === state.current) return { ...state, pending: null };
-      return { predecessors: state.predecessors.slice(0, -1), current: target, pending: null };
+      const index = state.predecessors.lastIndexOf(target);
+      return {
+        number: state.number && index >= 0 ? state.number - state.predecessors.length + index : undefined,
+        predecessors: index < 0 ? [] : state.predecessors.slice(0, index),
+        current: target,
+        pending: null,
+      };
     }
     if (pending.move === 'first') return emptyLabelShelfWindow();
     return { ...state, current: target, pending: null };
@@ -45,12 +53,13 @@ export function admitLabelShelfWindow(state: LabelShelfWindowState, target: stri
 
 export function previousLabelShelfWindow(state: LabelShelfWindowState): string | null | undefined {
   if (state.pending?.move === 'next') return state.current;
-  if (state.pending?.move === 'previous') return state.predecessors.at(-2);
+  if (state.pending?.move === 'previous' && state.pending.target !== state.current) {
+    const index = state.predecessors.lastIndexOf(state.pending.target);
+    return index > 0 ? state.predecessors[index - 1] : undefined;
+  }
   return state.predecessors.at(-1);
 }
 
 export function hasPreviousLabelShelfWindow(state: LabelShelfWindowState): boolean {
-  if (state.pending?.move === 'next') return true;
-  if (state.pending?.move === 'previous') return state.predecessors.length > 1;
-  return state.predecessors.length > 0;
+  return previousLabelShelfWindow(state) !== undefined;
 }

@@ -32,6 +32,8 @@ export function shelfSummaryFirstUse(
     !page.type &&
     !page.state &&
     !cursor &&
+    !page.navigation?.sparse &&
+    (page.navigation?.page ?? 1) === 1 &&
     page.entries.length === 0 &&
     page.next === null &&
     summary?.state === 'loaded' &&
@@ -84,7 +86,7 @@ export function ShelfStateFilter({
     ? (stateLabel ?? (selected ? labels[selected] : m.library_other()))
     : m.library_state_all();
   const number = new Intl.NumberFormat(locale);
-  const { cursor: _cursor, state: _state, ...selection } = view;
+  const { cursor: _cursor, page: _page, state: _state, ...selection } = view;
   const options = (
     <nav data-shelf-state-options aria-label={m.library_shelf_address_state()} className="min-w-0 p-1">
       {view.state && !selected ? (

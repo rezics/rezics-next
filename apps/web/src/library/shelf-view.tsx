@@ -1,3 +1,4 @@
+import { useShelfReturn } from './shelf-return';
 import { SelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
 import { useConsolidationSelection } from './label-consolidation/selection';
@@ -118,6 +119,7 @@ function coverOf(entry: PersonalLibraryEntry) {
 type Controls = ReturnType<typeof useShelfRows> & {
   locale: string;
   hydrated: boolean;
+  remember: ReturnType<typeof useShelfReturn>['remember'];
   shelfReturn: { viewer: string; view: ShelfSearch } | undefined;
   selecting: boolean;
   toggleSelection: () => void;
@@ -209,6 +211,7 @@ function EntryMenu({
           : libraryEntryTitle(entry.subject.type, controls.locale),
       onSelect: () => {
         if (!controls.isCurrent()) return;
+        controls.remember(entry.subjectId, true);
         void navigate({
           to: '/library/entries/$subjectId',
           params: { subjectId: entry.subjectId },
@@ -227,6 +230,7 @@ function EntryMenu({
           { id: entry.subject.id, label: displayLibraryTitle(entry.subject.label, controls.locale).text },
           controls.locale,
         );
+        controls.remember(entry.subjectId);
         void navigate({ to: href.to, params: href.params });
       },
     });
@@ -772,7 +776,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
       progress: progress ? <ProgressRow {...progress} /> : null,
       type: entry.subject?.typeLabel,
       status: (
-        <span className="inline-flex flex-wrap items-center gap-1 wrap-break-word">
+        <span className="inline-flex min-w-20 flex-wrap items-center gap-1 wrap-break-word">
           {!activityVisible ? (
             <>
               <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
@@ -843,7 +847,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
         void navigate({
           to: '/library',
           search: (previous) => {
-            const { state: _state, cursor: _cursor, columns: _columns, ...rest } = previous;
+            const { state: _state, cursor: _cursor, page: _page, columns: _columns, ...rest } = previous;
             return {
               ...rest,
               ...(controls.type ? { type: controls.type } : {}),
@@ -884,6 +888,9 @@ type ShelfEntriesProps = {
   filterSort?: ShelfSort & { titlePrefix?: string };
   columns?: string;
   cursor?: string;
+  pageNumber?: number;
+  pagination?: ReactNode;
+  paginationEnd?: ReactNode;
   state?: string;
 };
 
@@ -896,7 +903,7 @@ export function ShelfEntries(props: ShelfEntriesProps) {
   const sourceUrl = new URL(location.href, 'https://shelf.invalid');
   for (const field of ['columns', 'layout', 'size']) sourceUrl.searchParams.delete(field);
   const population = props.isCurrent
-    ? JSON.stringify([props.type, props.state, props.sort, props.cursor])
+    ? JSON.stringify([props.type, props.state, props.sort, props.cursor, props.pageNumber])
     : sourceUrl.href;
   const context = `${session.subject ?? session.state}:${props.locale}:${population}`;
   const [source, setSource] = useState({
@@ -948,7 +955,10 @@ export function ShelfEntries(props: ShelfEntriesProps) {
       {...props}
       shelfReturn={
         session.state === 'signed-in' && entryAdmitted
-          ? { viewer: session.subject, view: validateShelfSearch({ ...location.search, cursor: props.cursor }) }
+          ? {
+              viewer: session.subject,
+              view: validateShelfSearch({ ...location.search, cursor: props.cursor, page: props.pageNumber }),
+            }
           : undefined
       }
       entries={pageEntries}
@@ -975,6 +985,9 @@ function ShelfEntriesPage({
   type,
   columns,
   cursor,
+  pageNumber,
+  pagination,
+  paginationEnd,
   state,
   mutationLease,
   onBulkRemovalLanded,
@@ -993,7 +1006,7 @@ function ShelfEntriesPage({
   readingOrigin: object;
 }) {
   const hydrated = useHydrated();
-  const shelfRows = useShelfRows(entries, locale, mutationLease, isCurrent, cursor ?? null);
+  const shelfRows = useShelfRows(entries, locale, mutationLease, isCurrent, cursor ?? null, pageNumber);
   const reading = useReceivedEntryReading({
     originKey: readingOrigin,
     population,
@@ -1002,11 +1015,13 @@ function ShelfEntriesPage({
     isCurrent: shelfRows.isCurrent,
     progressAdmitted: shelfRows.progressAdmitted,
   });
+  const back = useShelfReturn(reading.shelf, shelfRows.isCurrent, sort);
   const [selecting, setSelecting] = useState(false);
   const [selectionLimitReached, setSelectionLimitReached] = useState(false);
   const correctionAccess = useSelectedEntryCorrectionAccess();
   const controls: Controls = {
     ...shelfRows,
+    remember: back.remember,
     selecting: selecting || shelfRows.labelTargets.length > 0,
     toggleSelection: () => setSelecting((active) => !active),
     shelfReturn,
@@ -1063,7 +1078,9 @@ function ShelfEntriesPage({
     return (
       <>
         {filters}
+        {pagination}
         {empty}
+        {paginationEnd}
       </>
     );
   const tools = (
@@ -1078,6 +1095,7 @@ function ShelfEntriesPage({
           selectionLimitReached={selectionLimitReached}
         />
       </div>
+      {pagination}
     </div>
   );
   return (
@@ -1153,6 +1171,7 @@ function ShelfEntriesPage({
                 ...(type ? { type } : {}),
                 ...(state ? { state } : {}),
                 ...(cursor ? { cursor } : {}),
+                ...(pageNumber ? { page: String(pageNumber) } : {}),
               })}
             />
           </div>
@@ -1163,6 +1182,7 @@ function ShelfEntriesPage({
         tabIndex={-1}
         role="region"
         aria-label={m.library_heading()}
+        onClick={back.openWork}
         data-personal-library-shelf-focus=""
         className="min-w-0 outline-none"
       >
@@ -1174,7 +1194,8 @@ function ShelfEntriesPage({
         </fieldset>
       </div>
       {reading.surface}
-      {shelfRows.selected.length ? <div aria-hidden="true" className="h-40 md:hidden" /> : null}
+      {paginationEnd}
+      {shelfRows.labelTargets.length ? <div aria-hidden="true" className="h-40 md:hidden" /> : null}
       <Exposure operation="library_entry.delete">
         <AlertDialog open={leaving !== undefined} onOpenChange={(open) => !open && shelfRows.cancelRemove()}>
           <AlertDialogContent size="sm">
@@ -1276,11 +1297,13 @@ export function LabelShelfEntries(props: LabelShelfEntriesProps) {
     locale: props.locale,
     isCurrent: props.readIsCurrent,
   });
+  const back = useShelfReturn(reading.shelf, props.readIsCurrent);
   return (
     <div
       ref={reading.shelf}
       tabIndex={-1}
       className="min-w-0 space-y-4 focus-visible:outline-ring"
+      onClick={back.openWork}
       data-received-shelf=""
     >
       {reading.surface}
@@ -1483,7 +1506,7 @@ function LabelShelfTiles({
 
 /** Content currentness or voter standing refused this owner-wide score order. */
 export function ShelfScoreUnavailable({ locale, view }: { locale: string; view: ShelfSearch }) {
-  const { cursor: _cursor, ...restart } = view;
+  const { cursor: _cursor, page: _page, ...restart } = view;
   const dateOrder = shelfSort(view.state ? { state: view.state } : {});
   return (
     <div data-shelf-score-state="unavailable" className="flex min-w-0 flex-col items-start gap-3">

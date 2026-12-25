@@ -82,7 +82,7 @@ const readLabelShelf = createServerFn({ method: 'GET' })
   });
 
 export const Route = createFileRoute('/library/')({
-  staticData: { readingWindowSearch: /^(cursor|layout|columns|size)$/ },
+  staticData: { readingWindowSearch: /^(page|cursor|orderBy|direction|layout|columns|size)$/ },
   server: {
     handlers: {
       POST: async ({ request }) => {
@@ -144,7 +144,7 @@ export const Route = createFileRoute('/library/')({
   // there; reading through the validator again keeps only the documented values.
   // Columns, layout and size are display state; native reads and keysets depend only on the source below.
   loaderDeps: ({ search }) => {
-    const { state, cursor, label, titlePrefix, orderBy, direction, type } = validateShelfSearch(search);
+    const { state, page, cursor, label, titlePrefix, orderBy, direction, type } = validateShelfSearch(search);
     const undoRevision = labelUndoRevisionParam(search.undoRevision);
     const assets = search.assets === 1;
     const addressIssues = shelfAddressIssues(search);
@@ -160,6 +160,7 @@ export const Route = createFileRoute('/library/')({
       state,
       type,
       cursor,
+      page,
       label,
       orderBy,
       direction,
@@ -198,12 +199,15 @@ export const Route = createFileRoute('/library/')({
         ...(deps.titlePrefix ? { titlePrefix: deps.titlePrefix } : {}),
         ...(deps.state ? { state: deps.state } : {}),
         ...(deps.type ? { type: deps.type } : {}),
+        ...(deps.page ? { page: deps.page } : {}),
         ...(deps.cursor ? { cursor: deps.cursor } : {}),
         ...(deps.orderBy ? { orderBy: deps.orderBy } : {}),
         ...(deps.direction ? { direction: deps.direction } : {}),
       };
       const shelfSnapshot: ShelfPreferenceSnapshot = await readCurrentShelfPreferences();
       const resolved = resolveShelfPresentation(requested, shelfSnapshot.shelf ?? undefined);
+      const resolvedIssues = shelfAddressIssues(resolved.search);
+      if (resolvedIssues.length) return { addressRecovery: resolvedIssues };
       const page = await readPersonalLibraryCurrent({
         data: {
           ...(resolved.search.titlePrefix ? { titlePrefix: resolved.search.titlePrefix } : {}),
@@ -211,6 +215,7 @@ export const Route = createFileRoute('/library/')({
           direction: resolved.search.direction,
           ...(resolved.search.state ? { state: resolved.search.state } : {}),
           ...(resolved.search.type ? { type: resolved.search.type } : {}),
+          ...(resolved.search.page ? { page: resolved.search.page } : {}),
           ...(resolved.search.cursor ? { cursor: resolved.search.cursor } : {}),
         },
       });

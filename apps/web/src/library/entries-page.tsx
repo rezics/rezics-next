@@ -1,3 +1,5 @@
+import { ShelfPagination, VisitedPages } from './shelf-pagination';
+import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
 import { ShelfTitleSearch } from './shelf-title-search';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
@@ -136,6 +138,9 @@ function ShelfCollectionRecovery({
 
 export type LabelShelfWindowLink = { href: string; onClick?: MouseEventHandler<HTMLAnchorElement> };
 export type LabelShelfWindowLinks = {
+  number?: number | undefined;
+  visited?: (string | null)[];
+  choose?: (position: string | null, control: HTMLSelectElement) => void;
   previous?: LabelShelfWindowLink;
   first?: LabelShelfWindowLink;
   next?: LabelShelfWindowLink;
@@ -145,44 +150,39 @@ export type LabelShelfWindowLinks = {
 function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
   if (!links.previous && !links.first && !links.next && !links.retry) return null;
   return (
-    <nav aria-label={m.library_labels_heading()} className="flex flex-wrap gap-2">
-      {links.previous ? (
-        <a
-          href={links.previous.href}
-          onClick={links.previous.onClick}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
-        >
-          {m.library_label_previous_page()}
-        </a>
-      ) : null}
-      {links.first ? (
-        <a
-          href={links.first.href}
-          onClick={links.first.onClick}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
-        >
-          {m.library_label_first_page()}
-        </a>
-      ) : null}
-      {links.next ? (
-        <a
-          href={links.next.href}
-          onClick={links.next.onClick}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
-        >
-          {m.library_more()}
-        </a>
-      ) : null}
-      {links.retry ? (
-        <a
-          href={links.retry.href}
-          onClick={links.retry.onClick}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
-        >
-          {m.library_label_retry_page()}
-        </a>
-      ) : null}
-    </nav>
+    <Pagination aria-label={m.library_labels_heading()}>
+      <PaginationContent className="flex-wrap justify-center">
+        {links.first && !links.visited?.includes(null) && links.first.href !== links.previous?.href && (
+          <PaginationItem>
+            <PaginationLink role="link" size="default" className="ui-control-sm" {...links.first}>
+              {m.library_label_first_page()}
+            </PaginationLink>
+          </PaginationItem>
+        )}
+        {links.previous && (
+          <PaginationItem>
+            <PaginationLink role="link" size="default" className="ui-control-sm" {...links.previous}>
+              {m.library_label_previous_page()}
+            </PaginationLink>
+          </PaginationItem>
+        )}
+        {links.number && <VisitedPages current={links.number} visited={links.visited} choose={links.choose} />}
+        {links.next && (
+          <PaginationItem>
+            <PaginationLink role="link" size="default" className="ui-control-sm" {...links.next}>
+              {m.library_next_page()}
+            </PaginationLink>
+          </PaginationItem>
+        )}
+        {links.retry && (
+          <PaginationItem>
+            <PaginationLink role="link" size="default" className="ui-control-sm" {...links.retry}>
+              {m.library_label_retry_page()}
+            </PaginationLink>
+          </PaginationItem>
+        )}
+      </PaginationContent>
+    </Pagination>
   );
 }
 
@@ -281,7 +281,33 @@ export function PersonalLibraryPage({
   };
   const firstPage: ShelfPresentationIntent = { ...intent };
   delete firstPage.cursor;
-  const currentHref = shelfHref(locale, { ...firstPage, cursor: effectiveCursor });
+  delete firstPage.page;
+  const numbered = page.navigation;
+  const pageNumber = numbered && numbered.page > 1 ? numbered.page : undefined;
+  const expired = numbered && numbered.page > Math.max(1, numbered.through);
+  const position = numbered?.page ?? windowControls?.number;
+  const pageDescription =
+    numbered && !expired && numbered.pages > 0
+      ? m.library_window_of({ page: numbered.page, pages: numbered.pages })
+      : position
+        ? m.library_window_number({ page: position })
+        : undefined;
+  const pagination = (top: boolean) =>
+    page.readState ? null : (
+      <ShelfPagination
+        top={top}
+        next={page.next}
+        controls={windowControls}
+        locale={locale}
+        first={firstPage}
+        navigation={numbered}
+      />
+    );
+  const currentHref = shelfHref(locale, {
+    ...firstPage,
+    ...(pageNumber ? { page: String(pageNumber) } : {}),
+    cursor: effectiveCursor,
+  });
   const saveQuerySearch = new URL(shelfHref(locale, firstPage), 'https://rezics.local').searchParams;
   const saveQuerySelection = admitSavedQuerySelection({
     ...(page.type ? { type: page.type } : {}),
@@ -297,7 +323,7 @@ export function PersonalLibraryPage({
   const prefix = firstPage.titlePrefix;
   const firstUse = !prefix && entriesAdmitted && shelfSummaryFirstUse(summary?.page, page, effectiveCursor);
   const emptyPage = !page.readState && page.entries.length === 0;
-  const windowEmpty = Boolean(effectiveCursor || page.next);
+  const windowEmpty = Boolean(pageNumber || effectiveCursor || page.next || numbered?.sparse);
   const unfilteredStart = !prefix && !windowEmpty && !page.type && !page.state;
   const single =
     unfilteredStart &&
@@ -320,7 +346,7 @@ export function PersonalLibraryPage({
   const heading = page.state
     ? m.library_tracked_entries_state({ status: page.stateLabel ?? m.library_other() })
     : m.library_tracked_entries();
-  const landing = !prefix && !effectiveCursor && !page.type && !page.state;
+  const landing = !prefix && !pageNumber && !effectiveCursor && !page.type && !page.state;
   const activity =
     continueAbsent || !continueAdmitted ? null : (
       <ContinueSection
@@ -519,10 +545,20 @@ export function PersonalLibraryPage({
             <h2
               tabIndex={-1}
               id="tracked-entries-heading"
-              className={firstUse ? 'sr-only' : 'text-lg font-semibold tracking-tight'}
+              aria-describedby={pageDescription ? 'tracked-entries-position' : undefined}
+              className={
+                firstUse
+                  ? 'sr-only'
+                  : `${landing ? 'scroll-mt-40' : 'scroll-mt-20'} text-lg font-semibold tracking-tight`
+              }
             >
               {heading}
             </h2>
+            {pageDescription ? (
+              <span id="tracked-entries-position" className="sr-only">
+                {pageDescription}
+              </span>
+            ) : null}
             {summary && !prefix && !page.state && !firstUse ? (
               <ShelfSummaryCount page={summary.page} locale={locale} />
             ) : null}
@@ -588,6 +624,23 @@ export function PersonalLibraryPage({
           </div>
         ) : (
           <ShelfEntries
+            {...(pageNumber ? { pageNumber } : {})}
+            paginationEnd={!expired && (!page.entries.length || page.entries.length > 4) ? pagination(false) : null}
+            pagination={
+              <>
+                {expired || page.entries.length ? pagination(true) : null}
+                {numbered?.sparse ? (
+                  <p role="status" className="w-full text-sm text-muted-foreground">
+                    {m.library_window_sparse()}
+                  </p>
+                ) : null}
+                {numbered && numbered.through < numbered.pages ? (
+                  <p className="w-full text-center text-sm text-muted-foreground">
+                    {m.library_window_direct_limit({ last: numbered.through })}
+                  </p>
+                ) : null}
+              </>
+            }
             filters={firstUse ? null : filters}
             compactSort={single && sortControls}
             displayControls={
@@ -608,7 +661,7 @@ export function PersonalLibraryPage({
                 </Exposure>
               ) : null
             }
-            key={`${prefix ?? ''}:${page.type ?? ''}:${page.state ?? 'all'}:${sort.orderBy}:${sort.direction}:${effectiveCursor ?? ''}`}
+            key={`${pageNumber ?? ''}:${prefix ?? ''}:${page.type ?? ''}:${page.state ?? 'all'}:${sort.orderBy}:${sort.direction}:${effectiveCursor ?? ''}`}
             mutationLease={mutationLease}
             {...(titlePreparation || scorePreparation
               ? { refreshEntries: (scorePreparation ?? titlePreparation)!.refresh }
@@ -625,7 +678,7 @@ export function PersonalLibraryPage({
             locale={locale}
             {...shelfDisplay}
             empty={
-              windowEmpty ? (
+              expired ? null : windowEmpty ? (
                 <ResultEmptyState
                   locale={locale}
                   title={m.library_entries_page_empty()}
@@ -675,57 +728,7 @@ export function PersonalLibraryPage({
             }
           />
         )}
-        <nav className="flex flex-wrap gap-3" aria-label={m.library_tracked_entries()}>
-          {!page.readState ? windowRetry : null}
-          {windowControls?.previous !== undefined ? (
-            <a
-              className={shelfRecoveryAction}
-              aria-disabled={windowControls.busy}
-              href={windowControls.href(windowControls.previous)}
-              onClick={(event) => {
-                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                if (!windowControls.busy) windowControls.move('previous', windowControls.previous!, event.detail === 0);
-              }}
-            >
-              {m.library_window_previous()}
-            </a>
-          ) : null}
-          {windowControls?.first ? (
-            <a
-              className={shelfRecoveryAction}
-              aria-disabled={windowControls.busy}
-              href={windowControls.href(null)}
-              onClick={(event) => {
-                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                if (!windowControls.busy) windowControls.move('first', null, event.detail === 0);
-              }}
-            >
-              {m.library_window_first()}
-            </a>
-          ) : null}
-          {page.next && !page.readState ? (
-            <a
-              className={shelfRecoveryAction}
-              aria-disabled={windowControls?.busy}
-              href={
-                windowControls ? windowControls.href(page.next) : shelfHref(locale, { ...firstPage, cursor: page.next })
-              }
-              onClick={
-                windowControls
-                  ? (event) => {
-                      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                      event.preventDefault();
-                      if (!windowControls.busy) windowControls.move('next', page.next!, event.detail === 0);
-                    }
-                  : undefined
-              }
-            >
-              {m.library_next_page()}
-            </a>
-          ) : null}
-        </nav>
+        {!page.readState ? windowRetry : null}
       </section>
       {landing || prefix ? null : activity}
     </div>
@@ -821,7 +824,7 @@ export function LabelShelfPage({
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5 text-foreground" data-personal-label-shelf>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <PageHeading data-label-shelf-heading tabIndex={-1}>
+        <PageHeading data-label-shelf-heading tabIndex={-1} className="scroll-mt-20">
           {page.label.name}
         </PageHeading>
         <nav aria-label={m.library_shelf_filters()} className="flex min-w-0 flex-wrap items-center gap-2">
@@ -859,6 +862,7 @@ export function LabelShelfPage({
             {...(presentation ? { presentation } : {})}
             {...(isCurrent ? { isCurrent } : {})}
           />
+          {page.entries.length > 4 ? <LabelShelfWindowActions links={linksFor(page.label.id, page.next)} /> : null}
           <LabelShelfEntries
             entries={page.entries}
             label={page.label}
@@ -871,7 +875,7 @@ export function LabelShelfPage({
           />
         </>
       ) : currentCursor || page.next ? (
-        <ResultEmptyState locale={locale} headingLevel={2} title={m.library_entries_page_empty()} />
+        <ResultEmptyState locale={locale} headingLevel={2} title={m.library_label_window_empty()} />
       ) : (
         <EmptyState title={m.library_label_shelf_empty()} role="status" />
       )}

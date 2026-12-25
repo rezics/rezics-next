@@ -1,8 +1,9 @@
+import type { ShelfSort } from './shelf-params';
 import type { PersonalLibraryAddress } from './personal-library-server';
 
-type Cursor = string | null;
-type Movement = { cursor: Cursor; kind: 'next' | 'previous' | 'first'; focus: boolean };
-export function entriesWindowSource({ cursor: _, ...source }: PersonalLibraryAddress) {
+export type ShelfPosition = string | number | null;
+type Movement = { position: ShelfPosition; kind: 'next' | 'previous' | 'first' | 'page'; focus: boolean };
+export function entriesWindowSource({ cursor: _, page: _page, ...source }: PersonalLibraryAddress) {
   return JSON.stringify(source);
 }
 
@@ -11,11 +12,12 @@ export class EntriesWindowNavigation {
   private client: object | undefined;
   private identity = '';
   private source = '';
-  private predecessors: Cursor[] = [];
-  private current: Cursor = null;
+  private predecessors: ShelfPosition[] = [];
+  private ordinal: number | undefined;
+  private current: ShelfPosition = null;
   private admitted = false;
   pending: Movement | undefined;
-  private focusTarget: Cursor | undefined;
+  private focusTarget: ShelfPosition | undefined;
 
   attach(client: object) {
     if (this.client !== client) this.leave();
@@ -26,6 +28,7 @@ export class EntriesWindowNavigation {
     this.source = '';
     this.predecessors = [];
     this.current = null;
+    this.ordinal = undefined;
     this.admitted = false;
     this.pending = undefined;
     this.focusTarget = undefined;
@@ -38,12 +41,18 @@ export class EntriesWindowNavigation {
       this.source = source;
     }
   }
-  get previous(): Cursor | undefined {
+  get number() {
+    return this.ordinal;
+  }
+  get visited() {
+    return this.predecessors;
+  }
+  get previous(): ShelfPosition | undefined {
     return this.predecessors.at(-1);
   }
-  stage(kind: Movement['kind'], cursor: Cursor, focus: boolean) {
+  stage(kind: Movement['kind'], position: ShelfPosition, focus: boolean) {
     if (this.pending) return false;
-    this.pending = { kind, cursor, focus };
+    this.pending = { kind, position, focus };
     return true;
   }
   cancelFocus() {
@@ -53,44 +62,55 @@ export class EntriesWindowNavigation {
   failed() {
     this.cancelFocus();
   }
-  admit(cursor: Cursor, reset: boolean) {
-    const target = reset ? null : cursor;
+  admit(position: ShelfPosition, reset: boolean) {
+    const target = reset ? null : position;
     const pending = this.pending;
     if (reset) {
       this.predecessors = [];
+      this.ordinal = 1;
       this.pending = undefined;
-    } else if (pending?.cursor === cursor) {
+    } else if (pending?.position === position) {
       if (pending.kind === 'next' && this.admitted) this.predecessors = [...this.predecessors, this.current].slice(-8);
-      if (pending.kind === 'previous') this.predecessors.pop();
-      if (pending.kind === 'first') this.predecessors = [];
+      if (pending.kind === 'previous') {
+        const index = this.predecessors.lastIndexOf(position);
+        this.ordinal = this.ordinal && index >= 0 ? this.ordinal - this.predecessors.length + index : undefined;
+        this.predecessors = index < 0 ? [] : this.predecessors.slice(0, index);
+      }
+      if (pending.kind === 'first' || pending.kind === 'page') this.predecessors = [];
+      if (this.ordinal && pending.kind === 'next') this.ordinal++;
       this.focusTarget = pending.focus ? target : undefined;
       this.pending = undefined;
     } else if (!this.admitted || this.current !== target) {
+      this.ordinal = undefined;
       // Fresh addresses and browser history never invent predecessors.
       this.predecessors = [];
       this.pending = undefined;
       this.focusTarget = undefined;
     }
+    if (target === null) this.ordinal = 1;
+    else if (typeof target === 'number') this.ordinal = target;
     this.current = target;
     this.admitted = true;
   }
-  takeFocus(cursor: Cursor) {
-    const focus = this.focusTarget === cursor;
+  takeFocus(position: ShelfPosition) {
+    const focus = this.focusTarget === position;
     this.focusTarget = undefined;
     return focus;
   }
 }
 
 export type EntriesWindowControls = {
-  href: (cursor: Cursor) => string;
-  previous: Cursor | undefined;
+  href: (position: ShelfPosition) => string;
+  previous: ShelfPosition | undefined;
+  visited?: readonly ShelfPosition[];
+  number?: number | undefined;
   first: boolean;
   busy: boolean;
-  move: (kind: Movement['kind'], cursor: Cursor, keyboard: boolean) => void;
+  move: (kind: Movement['kind'], position: ShelfPosition, keyboard: boolean) => void;
 };
 
-/** Edit only the cursor bytes; unknown query parameters and the hash keep their address meaning. */
-export function entriesWindowHref(href: string, cursor: Cursor) {
+/** Edit only the page coordinate; unknown query parameters and the hash keep their address meaning. */
+export function entriesWindowHref(href: string, cursor: ShelfPosition, sort?: ShelfSort) {
   const hashAt = href.indexOf('#');
   const hash = hashAt < 0 ? '' : href.slice(hashAt);
   const address = hashAt < 0 ? href : href.slice(0, hashAt);
@@ -102,7 +122,15 @@ export function entriesWindowHref(href: string, cursor: Cursor) {
       : address
           .slice(queryAt + 1)
           .split('&')
-          .filter((part) => !new URLSearchParams(part).has('cursor'));
-  if (cursor !== null) parts.push(`cursor=${encodeURIComponent(cursor)}`);
+          .filter((part) => !new URLSearchParams(part).has('cursor') && !new URLSearchParams(part).has('page'));
+  // Pin inherited preferences, including on opaque links. Do not re-encode unrelated query bytes.
+  if (sort) {
+    const params = new URLSearchParams(parts.join('&'));
+    if (!params.has('orderBy')) parts.push('orderBy=' + sort.orderBy);
+    if (!params.has('direction')) parts.push('direction=' + sort.direction);
+  }
+  if (typeof cursor === 'number') {
+    if (cursor > 1) parts.push(`page=${cursor}`);
+  } else if (cursor !== null) parts.push(`cursor=${encodeURIComponent(cursor)}`);
   return path + (parts.length ? `?${parts.join('&')}` : '') + hash;
 }

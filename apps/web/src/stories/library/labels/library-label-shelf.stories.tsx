@@ -162,6 +162,11 @@ export const Hidden: Story = {
   },
 };
 
+export const Periodicals: Story = {
+  name: 'Reading list, 307 issues',
+  render: () => <LabelShelfStory count={307} search="&layout=list" />,
+};
+
 export const SparseContinued: Story = {
   name: 'Sparse page continues in native order',
   render: () => <LabelShelfStory count={40} scenario="sparse" />,
@@ -170,7 +175,7 @@ export const SparseContinued: Story = {
     const view = within(context.canvasElement);
     await expect(view.getByText(m.library_labels_member_page_count({ count: 1 }))).toBeVisible();
     await expect(view.getByText('The Left Hand of Darkness')).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.library_more() }));
+    await userEvent.click(view.getByRole('link', { name: m.library_next_page() }));
     await waitFor(() =>
       expect(context.canvasElement.querySelectorAll('[data-slot="cover-card"], [data-slot="tombstone"]')).toHaveLength(
         2,
@@ -178,7 +183,7 @@ export const SparseContinued: Story = {
     );
     await expect(view.getByText(m.library_labels_member_page_count({ count: 2 }))).toBeVisible();
     await expect(view.getByRole('link', { name: m.library_label_previous_page() })).toBeVisible();
-    await expect(view.queryByRole('link', { name: m.library_more() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.library_next_page() })).toBeNull();
   },
 };
 

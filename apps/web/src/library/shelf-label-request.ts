@@ -1,3 +1,4 @@
+import type { ShelfPosition } from './entries-window-navigation';
 import type { PersonalLibraryEntry } from './entries-read';
 import { matchesShelfLabelIntent, type ShelfLabelIntent, type ShelfLabelOutcome } from './shelf-selection';
 import type { LabelAssignment, LibraryLabelSummary } from './subject-labels.ts';
@@ -28,13 +29,13 @@ export function matchesShelfLabelEntry(expected: ShelfLabelEntryVersion, observe
 export async function reviewShelfLabelTargets(
   targets: readonly ShelfLabelTarget[],
   current: () => boolean,
-  readPage: (cursor: string | null) => Promise<readonly ShelfLabelEntryVersion[] | null>,
+  readPage: (position: ShelfPosition) => Promise<readonly ShelfLabelEntryVersion[] | null>,
 ): Promise<string[] | undefined> {
-  const cursors = [...new Set(targets.map(({ cursor }) => cursor))];
-  const observed = new Map<string | null, readonly ShelfLabelEntryVersion[]>();
-  for (let index = 0; index < cursors.length; index += 4) {
+  const positions = [...new Set(targets.map(({ cursor, page }) => page ?? cursor))];
+  const observed = new Map<ShelfPosition, readonly ShelfLabelEntryVersion[]>();
+  for (let index = 0; index < positions.length; index += 4) {
     if (!current()) return undefined;
-    const batch = cursors.slice(index, index + 4);
+    const batch = positions.slice(index, index + 4);
     const pages = await Promise.allSettled(batch.map(readPage));
     if (!current()) return undefined;
     for (const [offset, result] of pages.entries())
@@ -42,9 +43,9 @@ export async function reviewShelfLabelTargets(
   }
   return targets
     .filter(
-      ({ cursor, entry }) =>
+      ({ cursor, page, entry }) =>
         typeof entry.incarnationId === 'string' &&
-        observed.get(cursor)?.some((row) => matchesShelfLabelEntry(entry, row)),
+        observed.get(page ?? cursor)?.some((row) => matchesShelfLabelEntry(entry, row)),
     )
     .map(({ entry }) => entry.subjectId);
 }

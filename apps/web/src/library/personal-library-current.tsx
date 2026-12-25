@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { EntriesWindowNavigation, entriesWindowHref, type EntriesWindowControls } from './entries-window-navigation';
+import {
+  EntriesWindowNavigation,
+  entriesWindowHref,
+  type EntriesWindowControls,
+  type ShelfPosition,
+} from './entries-window-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../session';
@@ -244,7 +249,8 @@ function PersonalLibraryRead({
 }) {
   const navigate = useNavigate();
   const router = useRouter();
-  const windowHref = (cursor: string | null) => entriesWindowHref(router.latestLocation.publicHref, cursor);
+  const position = address.page ?? address.cursor;
+  const windowHref = (target: ShelfPosition) => entriesWindowHref(router.latestLocation.publicHref, target, address);
   const [, redraw] = useState(0);
   const client = useQueryClient();
   const [lifetime] = useState(() => crypto.randomUUID());
@@ -453,6 +459,7 @@ function PersonalLibraryRead({
           type: address.type ?? undefined,
           state: address.state ?? undefined,
           cursor: address.cursor ?? undefined,
+          ...(address.page ? { page: String(address.page) } : {}),
           orderBy: address.orderBy,
           direction: address.direction,
         },
@@ -470,10 +477,14 @@ function PersonalLibraryRead({
       if (query.isError || (accepted && !entriesAccepted)) windows.failed();
       return;
     }
-    windows.admit(address.cursor, reset);
+    windows.admit(position, reset);
     redraw((value) => value + 1);
-    if (windows.takeFocus(reset ? null : address.cursor)) document.getElementById('tracked-entries-heading')?.focus();
-  }, [accepted, entriesAccepted, reset, isCurrent, windows]);
+    if (windows.takeFocus(reset ? null : position)) {
+      const heading = document.getElementById('tracked-entries-heading');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [accepted, entriesAccepted, reset, isCurrent, windows, position]);
   useEffect(() => {
     const cancel = () => windows.cancelFocus();
     document.addEventListener('pointerdown', cancel);
@@ -556,7 +567,9 @@ function PersonalLibraryRead({
           windowControls={{
             href: windowHref,
             previous: windows.previous,
-            first: !reset && address.cursor !== null,
+            visited: windows.visited,
+            number: windows.number,
+            first: !reset && position !== null,
             busy: query.isFetching || !!windows.pending,
             move,
           }}

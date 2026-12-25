@@ -7,8 +7,15 @@ import shelfPage from '../recorded/subject-page.json';
 import entriesRecording from '../recorded/library-entries.json';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
 
-export type MemberShelfState = 'populated' | 'sparse' | 'large' | 'first-use' | 'preparing' | 'unavailable';
-export const largeShelfCount = 257;
+export type MemberShelfState =
+  | 'populated'
+  | 'sparse'
+  | 'large'
+  | 'extended'
+  | 'first-use'
+  | 'preparing'
+  | 'unavailable';
+export const largeShelfCount = 637;
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const shelfDescriptions = new Map([
   [
@@ -163,10 +170,10 @@ export function shelfVolumeTitle(number: number) {
   return `${shelfSeries[(number - 1) % shelfSeries.length]} · ${number}`;
 }
 
-function largeEntries(originals: MemberEntry[]): MemberEntry[] {
+function largeEntries(originals: MemberEntry[], count = largeShelfCount): MemberEntry[] {
   return [
     ...originals,
-    ...Array.from({ length: largeShelfCount - originals.length }, (_, index) => {
+    ...Array.from({ length: count - originals.length }, (_, index) => {
       const number = index + 1;
       const source = originals[index % originals.length]!;
       const date = new Date(Date.UTC(2025, 11, 31 - index)).toISOString();
@@ -221,7 +228,9 @@ export function createMemberShelfFixture() {
             ? (row.finishedAt ?? '')
             : row.lastActivityAt;
     // This is the simulated HTTP producer order; the shelf never sorts a returned page.
-    return current(request).sort((a, b) => direction * value(a).localeCompare(value(b)));
+    return current(request).sort(
+      (a, b) => direction * (value(a).localeCompare(value(b)) || b.subjectId.localeCompare(a.subjectId)),
+    );
   };
   const entries = (request: Request): KernelRecording | undefined => {
     if (!state) return undefined;
@@ -235,14 +244,28 @@ export function createMemberShelfFixture() {
         ? requestedLimit
         : LIBRARY_PAGE_LIMIT;
     const cursor = query.get('cursor');
-    const offset = cursor === null ? 0 : Number(/^member-shelf:(\d+)$/u.exec(cursor)?.[1]);
+    const requestedPage = Number(query.get('page'));
+    const offset =
+      cursor === null ? Math.max(0, requestedPage - 1) * limit : Number(/^member-shelf:(\d+)$/u.exec(cursor)?.[1]);
     const ordered = page(request);
     if (!Number.isSafeInteger(offset) || (cursor !== null && (offset < 1 || offset >= ordered.length)))
       return { status: 400, code: 'invalid_cursor', type: 'https://rezics.com/problems/invalid-cursor' };
-    const end = offset + limit;
+    const pages = Math.ceil(ordered.length / limit);
+    const through = ordered.length > 8192 ? Math.floor(4096 / limit) + 1 : pages;
+    const end = requestedPage > through ? ordered.length : offset + limit;
     return {
       status: 200,
-      libraryEntries: ordered.slice(offset, end).map((row) => {
+      ...(requestedPage
+        ? {
+            navigation: {
+              page: requestedPage,
+              pages,
+              through,
+              sparse: false,
+            },
+          }
+        : {}),
+      libraryEntries: ordered.slice(requestedPage > through ? end : offset, end).map((row) => {
         const session = row.activeProgressSession;
         if (session?.presentation.meaning !== 'known') return row;
         return {
@@ -468,7 +491,14 @@ export function createMemberShelfFixture() {
       state = next;
       titlePrepared = false;
       const original = next === null || next === 'first-use' ? [] : memberEntries();
-      population = next === 'large' ? largeEntries(original) : next === 'sparse' ? original.slice(0, 3) : original;
+      population =
+        next === 'extended'
+          ? largeEntries(original, 8227)
+          : next === 'large'
+            ? largeEntries(original)
+            : next === 'sparse'
+              ? original.slice(0, 3)
+              : original;
     },
   };
 }

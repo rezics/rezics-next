@@ -51,7 +51,7 @@ export function setLibraryLabelStorySizes(input: {
       subjectCount = next;
     }
   }
-  if (input.shelf !== undefined) shelfCount = Math.max(0, Math.min(100, Math.floor(input.shelf)));
+  if (input.shelf !== undefined) shelfCount = Math.max(0, Math.min(320, Math.floor(input.shelf)));
 }
 
 function labels() {
@@ -102,7 +102,10 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
   const mode = shelfStoryMode;
   const size = empty ? 0 : shelfCount;
   const url = new URL(request.url);
-  const offset = url.searchParams.get('cursor') === 'label-shelf-next' ? 20 : 0;
+  const cursor = url.searchParams.get('cursor');
+  const offset = cursor === null ? 0 : Number(/^label-shelf:(\d+)$/.exec(cursor)?.[1]);
+  if (!Number.isSafeInteger(offset) || offset < 0 || (cursor && offset >= size))
+    return { status: 400, code: 'invalid_cursor' };
   // A sparse native page still owns its continuation. The next page is a replacement, not a local append.
   const sparse = mode === 'sparse';
   const pageSize = sparse ? (offset === 0 ? 1 : 2) : Math.min(Math.max(0, size - offset), 100);
@@ -130,7 +133,9 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
                 value:
                   mode !== 'default'
                     ? readingTitles[index % readingTitles.length] || 'Stories of Your Life and Others'
-                    : `Label shelf work ${index + 1}`,
+                    : size > 100
+                      ? `${['Railway Journal', 'Garden Quarterly', 'Kitchen Almanac'][index % 3]} · ${Math.floor(index / 3) + 1}`
+                      : `Label shelf work ${index + 1}`,
                 language: 'en',
               },
               cover: null,
@@ -169,7 +174,13 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
     status: 200,
     assignments: rows,
     label: labelSummary,
-    next: (sparse ? offset === 0 : size > offset + limit) ? 'label-shelf-next' : null,
+    next: sparse
+      ? offset === 0
+        ? 'label-shelf:20'
+        : null
+      : size > offset + limit
+        ? `label-shelf:${offset + limit}`
+        : null,
   };
 }
 
