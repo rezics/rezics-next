@@ -80,23 +80,25 @@ const presentationEvidence = {
 const occurrenceRows: RecoveryOccurrence[] = [
   {
     sourceOccurrenceId: '00000000-0000-4000-8000-000000000024',
-    sourceSubjectId: '00000000-0000-4000-8000-000000000023',
+    sourceTarget: { family: 'subject', id: '00000000-0000-7000-8000-000000000023' },
+    sourceSubjectId: '00000000-0000-7000-8000-000000000023',
     note: 'First occurrence note',
     notePresent: true,
     noteValid: true,
     noteState: 'value',
-    orderKey: '2',
+    orderKey: 'a0',
     orderPresent: true,
     orderState: 'supported',
   },
   {
     sourceOccurrenceId: '00000000-0000-4000-8000-000000000025',
-    sourceSubjectId: '00000000-0000-4000-8000-000000000023',
+    sourceTarget: { family: 'post', id: '00000000-0000-7000-8000-000000000027' },
+    sourceSubjectId: null,
     note: 'Second occurrence note',
     notePresent: true,
     noteValid: true,
     noteState: 'value',
-    orderKey: '1',
+    orderKey: 'a1',
     orderPresent: true,
     orderState: 'supported',
   },
@@ -141,6 +143,7 @@ const nativeReview: RecoveryReview = {
     completeOrder: false,
     completeMembership: true,
     selectedOccurrences: 2,
+    unavailableOccurrenceIds: [occurrenceRows[1]!.sourceOccurrenceId],
     mappings: [
       {
         sourceSubjectId: occurrenceRows[0]!.sourceSubjectId!,
@@ -178,6 +181,8 @@ const outcomes: RecoveryOutcomesPage = {
   outcomes: [
     {
       sourceOccurrenceId: occurrenceRows[0]!.sourceOccurrenceId,
+      sourceTarget: occurrenceRows[0]!.sourceTarget,
+      target: { family: 'subject', id: subject.id },
       sourceSubjectId: occurrenceRows[0]!.sourceSubjectId,
       targetSubjectId: subject.id,
       nativeMemberId: '00000000-0000-4000-8000-000000000028',
@@ -195,8 +200,10 @@ const outcomes: RecoveryOutcomesPage = {
     },
     {
       sourceOccurrenceId: occurrenceRows[1]!.sourceOccurrenceId,
+      sourceTarget: occurrenceRows[1]!.sourceTarget,
+      target: null,
       sourceSubjectId: occurrenceRows[1]!.sourceSubjectId,
-      targetSubjectId: subject.id,
+      targetSubjectId: null,
       nativeMemberId: null,
       note: occurrenceRows[1]!.note,
       notePresent: true,
@@ -207,7 +214,7 @@ const outcomes: RecoveryOutcomesPage = {
       addState: 'unresolved',
       noteState: 'unsupported',
       orderState: 'unsupported',
-      outcomeReason: 'subject_unresolved',
+      outcomeReason: 'resource_unavailable',
       outcome: 'partial',
     },
   ],
@@ -453,6 +460,7 @@ const completed: RecoveryOutcomesPage = {
   presentation: { state: 'mixed', kind: null, source: 'mixed', releaseDigest: null, reason: null },
   outcomes: outcomes.outcomes.map((item, index) => ({
     ...item,
+    target: item.target ?? item.sourceTarget,
     addState: 'applied',
     noteState: 'applied',
     orderState: 'applied',
@@ -481,7 +489,8 @@ export const CompletedResult: Story = {
           memberCount: 2,
           members: completed.outcomes.map((item) => ({
             id: item.nativeMemberId!,
-            subjectId: subject.id,
+            subjectId: item.targetSubjectId,
+            resourceTitle: item.targetSubjectId ? subject.title : 'A reader’s reply',
             note: item.note,
             addedAt: '2026-11-14T00:00:00.000Z',
           })),

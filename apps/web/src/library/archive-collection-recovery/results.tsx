@@ -1,3 +1,4 @@
+import { archivedResourceLabel } from './resource';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -38,6 +39,8 @@ function reasonText(reason: string | null): string | null {
       return m.library_archive_recovery_reason_missing_note();
     case 'order_unavailable':
       return m.library_archive_recovery_reason_order_unavailable();
+    case 'resource_unavailable':
+      return m.library_subject_unavailable();
     case 'subject_unresolved':
     case 'canonical_mapping_changed':
       return m.library_archive_recovery_reason_subject_unresolved();
@@ -97,7 +100,7 @@ function OutcomeRow({
       title={
         <>
           {m.library_archive_recovery_occurrence_number({ occurrence: index + 1 })} ·{' '}
-          {title || m.library_archive_present_title_unavailable()}
+          {title || archivedResourceLabel(item.sourceTarget)}
         </>
       }
     >

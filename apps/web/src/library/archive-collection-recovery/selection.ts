@@ -45,16 +45,11 @@ export function makeReviewBody(input: {
   presentationKind?: RecoveryReviewBody['presentationKind'];
 }): RecoveryReviewBody {
   const occurrences = [...input.selected.values()];
-  const subjectIds = new Set(
-    occurrences.flatMap((row) =>
-      row.sourceSubjectId && RECOVERY_ID.test(row.sourceSubjectId) ? [row.sourceSubjectId] : [],
-    ),
-  );
   return {
     collectionId: input.collectionId,
     presentationKind: input.presentationKind ?? null,
     selectedOccurrenceIds: occurrences.map((row) => row.sourceOccurrenceId),
-    mappings: [...subjectIds].sort().map((sourceSubjectId) => ({
+    mappings: subjectSources(input.selected).map((sourceSubjectId) => ({
       sourceSubjectId,
       targetSubjectId: input.targets.get(sourceSubjectId) ?? null,
     })),
@@ -63,4 +58,13 @@ export function makeReviewBody(input: {
 
 export function selectionLimitReached(selected: OccurrenceSelection): boolean {
   return selected.size >= RECOVERY_SELECTED_OCCURRENCES;
+}
+
+export function subjectSources(selected: OccurrenceSelection): string[] {
+  const ids = new Set<string>();
+  for (const { sourceTarget, orderPresent } of selected.values()) {
+    if (orderPresent && sourceTarget.family === 'subject' && RECOVERY_ID.test(sourceTarget.id))
+      ids.add(sourceTarget.id);
+  }
+  return [...ids].sort();
 }

@@ -70,11 +70,40 @@ beforeAll(async () => {
     201,
   );
   collectionId = made.collection.id;
-  const a = (await json(source, 'POST', `/v1/collections/${collectionId}/members`, { subjectId: subject }, 201)).member;
-  const b = (await json(source, 'POST', `/v1/collections/${collectionId}/members`, { subjectId: subject }, 201)).member;
+  const a = (
+    await json(
+      source,
+      'POST',
+      `/v1/collections/${collectionId}/members`,
+      { target: { family: 'subject', id: subject } },
+      201,
+    )
+  ).member;
+  const b = (
+    await json(
+      source,
+      'POST',
+      `/v1/collections/${collectionId}/members`,
+      { target: { family: 'subject', id: subject } },
+      201,
+    )
+  ).member;
   await json(source, 'PATCH', `/v1/collections/${collectionId}/members/${a.id}`, { note: '' });
   await json(source, 'POST', `/v1/collections/${collectionId}/members/${b.id}:move`, { after: null });
   await json(source, 'PUT', `/v1/libraryPins/${collectionId}`, { revision: 0 });
+  const mixed = await json(source, 'POST', '/v1/collections', { title: 'Mixed', visibility: 'private' }, 201);
+  const path = `/v1/collections/${mixed.collection.id}/members`;
+  const target = { family: 'collection', id: collectionId };
+  const first = await json(source, 'POST', path, { target, note: 'last' }, 201);
+  const middle = await json(
+    source,
+    'POST',
+    path,
+    { target: { family: 'subject', id: subject }, after: first.member.id, note: 'middle' },
+    201,
+  );
+  await json(source, 'POST', path, { target, note: 'first', after: null }, 201);
+  await json(source, 'POST', path + `/${first.member.id}:move`, { after: middle.member.id });
   const capture = await json(source, 'POST', '/v1/libraryExports');
   const records = [];
   let cursor = capture.first,
@@ -96,6 +125,32 @@ beforeAll(async () => {
 afterAll(async () => {
   await f?.close();
 });
+
+test('mixed occurrences retain exact targets and independent order only for an authorized recipient', async () => {
+  const mixed = artifact.records.find((row) => row.section === 'collections' && row.title === 'Mixed')!.collection_id;
+  const other = await f.identity(scopes);
+  for (const owner of [source, other]) {
+    const root = path + '/' + (await upload(owner)).uploadId;
+    const preview = await json(owner, 'GET', root + `/collections/${mixed}/occurrences`);
+    const chosen = await json(owner, 'POST', root + '/review', {
+      collectionId: mixed,
+      selectedOccurrenceIds: preview.occurrences.map((row: any) => row.sourceOccurrenceId),
+      mappings: [{ sourceSubjectId: subject, targetSubjectId: subject }],
+    });
+    expect(chosen.review.unavailableOccurrenceIds).toHaveLength(owner === source ? 0 : 2);
+    const done = await json(owner, 'POST', root + '/apply', chosen.confirmation);
+    const members = (await json(owner, 'GET', `/v1/collections/${done.collectionId}/members`)).members;
+    const target = { family: 'collection', id: collectionId };
+    const middle = { target: { family: 'subject', id: subject }, note: 'middle' };
+    expect(members).toMatchObject(
+      owner === source ? [{ target, note: 'first' }, middle, { target, note: 'last' }] : [middle],
+    );
+    const outcomes = (await json(owner, 'GET', root + '/outcomes')).outcomes;
+    expect(outcomes.map((row: any) => row.addState)).toEqual(
+      owner === source ? ['applied', 'applied', 'applied'] : ['unresolved', 'applied', 'unresolved'],
+    );
+  }
+}, 120000);
 
 test('actual export recovers an explicitly selected current Type, fresh private duplicate order, notes and pin', async () => {
   const owner = await f.identity(scopes),

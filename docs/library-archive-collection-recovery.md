@@ -46,7 +46,15 @@ Only one manually curated Collection is selectable. The Collection title must be
 Unicode, contain no NUL, and be at most 1,000 code points and 4,000 bytes. Preview distinguishes a missing note,
 invalid note, cleared `null`, empty string and ordinary text. A missing note can still admit the occurrence, but its
 note outcome remains unsupported, so the recovery is partial. Invalid note or Collection metadata cannot be
-reviewed. Duplicate Subject occurrences remain separate by source member UUID.
+reviewed. Repeated targets remain separate by source member UUID.
+
+The decoder checks the typed `target` against its nullable Subject projection. Preview shows `sourceTarget`
+as uploaded evidence. Only ordered Subjects need manual mappings. For every other family review checks
+the exact resource in batches of at most 50 using the receiving account. The review reports
+`unavailableOccurrenceIds` before confirmation. Such rows stay unresolved. A nested Collection refers
+to its original ID and never recursively restores its members. Review and retry bind both family and ID.
+The native add command checks current access again and requires a private destination. Outcomes return
+the original `sourceTarget` and the nullable reviewed `target` alongside each native member ID.
 
 The export pages occurrences by member UUID, not by display order. Recovery validates each archived ordinal as a
 native ordinal key, then orders occurrences by `(ordinal_key COLLATE "C", source member UUID)`. Missing or invalid

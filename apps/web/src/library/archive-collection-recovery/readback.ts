@@ -12,6 +12,7 @@ export const RECEIVING_COLLECTION_PAGE = 100;
 export type ReceivingMemberReadback = {
   id: string;
   subjectId: string | null;
+  resourceTitle?: string | null;
   note: string | null;
   addedAt: string;
 };
@@ -46,6 +47,7 @@ export function projectReceivingCollection(
     members.push({
       id: member.id,
       subjectId: 'subjectId' in member && typeof member.subjectId === 'string' ? member.subjectId : null,
+      resourceTitle: 'resource' in member ? (member.resource?.title ?? null) : null,
       note: member.note,
       addedAt: member.addedAt,
     });

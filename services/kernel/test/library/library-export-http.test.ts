@@ -20,7 +20,7 @@ import { parseVndb } from '../../src/library/list-import-vndb-parser.ts';
 import { parseAniList } from '../../src/library/list-import-anilist-parser.ts';
 import { readExportSourcePage, initialExportSeek } from '../../src/library/library-export-source.ts';
 import { parseMal } from '../../src/library/list-import-mal-parser.ts';
-import { exportSections } from '../../src/library/library-export-format.ts';
+import { LIBRARY_EXPORT_LIMITS, exportSections } from '../../src/library/library-export-format.ts';
 import { decodeLibraryArchive, type ArchiveRecord } from '../../src/library/library-archive.ts';
 import { createLibraryArchiveCollectionRecovery } from '../../src/library/library-archive-collection-recovery.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -166,9 +166,9 @@ beforeAll(async () => {
   await sql`INSERT INTO library.progress_session(route,account_id,session_id,subject_id,mode,unit, completed_unit_count,state,library_profile_pin,revision,started_at,transaction_id) VALUES(${route},${owner},${sparse},${subjectIds[5]},'completed_units','chapter',2,'active',${legacyPin},1,now(),${owner})`;
   await sql`INSERT INTO library.progress_unit(route,session_id,unit_id,added_at) SELECT ${route},${sparse},u,now() FROM unnest(ARRAY['chapter-1','chapter-9']) u`;
   await sql`INSERT INTO library.collection(route,collection_id,curator_account_id,title,description,visibility,state,revision,created_at,updated_at,transaction_id) VALUES(${route},${collection},${owner},'Weekend','Private notes','public','active',1,now(),now(),${owner})`;
-  await sql`INSERT INTO library.collection_member(route,collection_id,member_id,subject_id,note,ordinal_key,added_at,transaction_id) VALUES
-    (${route},${collection},${sourceMemberIds[0]},${subjectIds[4]},'first occurrence','a1',now(),${owner}),
-    (${route},${collection},${sourceMemberIds[1]},${subjectIds[4]},'second occurrence','a0',now(),${owner})`;
+  await sql`INSERT INTO library.collection_member(route,collection_id,member_id,target_family,target_id,note,ordinal_key,added_at,transaction_id) VALUES
+    (${route},${collection},${sourceMemberIds[0]},'subject',${subjectIds[4]},'first occurrence','a1',now(),${owner}),
+    (${route},${collection},${sourceMemberIds[1]},'subject',${subjectIds[4]},'second occurrence','a0',now(),${owner})`;
   await sql`INSERT INTO library.entry(route,account_id,subject_id,state,library_profile_pin,revision,created_at,updated_at,transaction_id) VALUES(${route},${other},${subjectIds[0]},'secret-other-state',${legacyPin},1,now(),now(),${other})`;
   await sql`INSERT INTO library.bangumi_upload(route,account_id,upload_id) VALUES(${route},${owner},${copy}),(${route},${other},${copy})`;
   await sql`INSERT INTO library.bangumi_upload_row(route,account_id,upload_id,ordinal,evidence,review) VALUES(${route},${owner},${copy},0,${parseBangumiUpload('{"format":"rezics.bangumi-collection.v1","collections":[{"subject_id":42,"subject_type":2,"type":99,"rate":8,"ep_status":4,"tags":["private tag"],"comment":"source note","private":true,"custom_field":"future"}]}')[0]},'{"token":"never-export-review"}')`;
@@ -880,6 +880,26 @@ test('provider changes, expiry and completed-request replay cannot deliver a dif
   } while (next);
   expect(page.manifest.sectionTotals.vndbEvidence).toEqual({ rows: 0, recordBytes: 0 });
   await json(await request('DELETE', `/v1/libraryExports/${empty.exportId}`));
+});
+
+test('withdrawn occurrences advance the export cursor without exporting identities, notes or totals', async () => {
+  const section = exportSections.indexOf('occurrences');
+  const seek = { ...initialExportSeek(), section, parent: collection };
+  const target = { family: 'post', id: newId(route) };
+  const rows = Array.from({ length: LIBRARY_EXPORT_LIMITS.pageRows + 1 }, () => {
+    const key = newId(route);
+    return { value: { key, member_id: key, collection_id: collection, target, note: 'private caption' } };
+  });
+  const page = await readExportSourcePage(
+    { query: async () => ({ rows }) } as unknown as Pick<PoolClient, 'query'>,
+    route,
+    owner,
+    seek,
+    new Date(now).toISOString(),
+    async (targets) => targets.map(() => false),
+  );
+  expect(page.records).toEqual([]);
+  expect(page.seek).toEqual({ ...seek, after: rows.at(-2)!.value.key });
 });
 
 test('provider encoded-row limits include nested evidence and escaped UTF-8', async () => {

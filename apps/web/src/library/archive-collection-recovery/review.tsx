@@ -1,3 +1,4 @@
+import { archivedResourceLabel } from './resource';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useState, type MouseEvent } from 'react';
@@ -9,7 +10,6 @@ import { EvidenceDetails } from '../archive-progress-recovery/review';
 import { sectionLabel } from '../archive-entry-recovery/presentation';
 import {
   RECOVERY_SELECTED_OCCURRENCES,
-  RECOVERY_ID,
   type RecoveryCollection,
   type RecoveryCollectionsPage,
   type RecoveryOccurrence,
@@ -18,7 +18,7 @@ import {
   type RecoveryPresentationEvidence,
 } from './contract';
 import { RecoveryPresentationChoices, RecoverySealedPresentation } from './presentation';
-import { canSelectOccurrence, selectionLimitReached, type OccurrenceSelection } from './selection';
+import { subjectSources, canSelectOccurrence, selectionLimitReached, type OccurrenceSelection } from './selection';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -200,11 +200,7 @@ function OccurrenceRow({
         <span className="font-medium">{m.library_archive_recovery_occurrence_number({ occurrence: index + 1 })}</span>
       </label>
       <div className="grid min-w-0 gap-2">
-        <p className="text-sm">
-          {row.sourceSubjectId
-            ? m.library_archive_present_title_unavailable()
-            : m.library_archive_recovery_subject_missing()}
-        </p>
+        <p className="text-sm">{archivedResourceLabel(row.sourceTarget)}</p>
         <p className="h-auto whitespace-pre-wrap break-words text-sm">
           <span className="font-medium">{noteLabel(row)}: </span>
           {row.note ?? m.library_archive_recovery_note_none()}
@@ -328,16 +324,6 @@ export function ArchiveOccurrenceChooser({
   );
 }
 
-function subjectSources(selected: OccurrenceSelection): string[] {
-  return [
-    ...new Set(
-      [...selected.values()].flatMap((row) =>
-        row.sourceSubjectId && RECOVERY_ID.test(row.sourceSubjectId) ? [row.sourceSubjectId] : [],
-      ),
-    ),
-  ].sort();
-}
-
 export function ArchiveRecoveryReview({
   collection,
   selected,
@@ -364,8 +350,13 @@ export function ArchiveRecoveryReview({
   onApply: () => void;
 }) {
   const sources = subjectSources(selected);
+  const ordered = [...selected.values()].sort((a, b) => {
+    if (a.orderKey !== b.orderKey) return a.orderKey < b.orderKey ? -1 : 1;
+    return a.sourceOccurrenceId.localeCompare(b.sourceOccurrenceId);
+  });
   const [approval, setApproval] = useState<RecoveryReview['review']>(null);
   const seal = review?.review ?? null;
+  const unavailable = new Set(seal?.unavailableOccurrenceIds);
   const confirmed = seal !== null && approval === seal;
   return (
     <section className="grid gap-6" aria-labelledby="recovery-review-title">
@@ -418,7 +409,9 @@ export function ArchiveRecoveryReview({
         <h3 id="recovery-mappings-title" className="font-semibold">
           {m.library_archive_recovery_mappings_title()}
         </h3>
-        <p className="text-sm text-muted-foreground">{m.library_archive_recovery_mappings_help()}</p>
+        {sources.length ? (
+          <p className="text-sm text-muted-foreground">{m.library_archive_recovery_mappings_help()}</p>
+        ) : null}
         {sources.length ? (
           sources.map((sourceSubjectId, index) => (
             <div key={sourceSubjectId} className="grid min-w-0 gap-2">
@@ -441,7 +434,7 @@ export function ArchiveRecoveryReview({
           {m.library_archive_recovery_notes_title()}
         </h3>
         <ImportBatchList ordered className="max-h-[30rem] overflow-auto">
-          {[...selected.values()].map((row, index) => (
+          {ordered.map((row, index) => (
             <ImportBatchItem
               key={row.sourceOccurrenceId}
               headingLevel={4}
@@ -449,7 +442,7 @@ export function ArchiveRecoveryReview({
                 <>
                   {m.library_archive_recovery_occurrence_number({ occurrence: index + 1 })} ·{' '}
                   {(row.sourceSubjectId && targets.get(row.sourceSubjectId)?.title) ||
-                    m.library_archive_present_title_unavailable()}
+                    archivedResourceLabel(row.sourceTarget)}
                 </>
               }
             >
@@ -462,6 +455,9 @@ export function ArchiveRecoveryReview({
                   ? m.library_archive_recovery_native_order()
                   : m.library_archive_recovery_order_unsupported()}
               </p>
+              {unavailable.has(row.sourceOccurrenceId) ? (
+                <p className="text-sm font-medium">{m.library_subject_unavailable()}</p>
+              ) : null}
               <EvidenceDetails value={row} />
             </ImportBatchItem>
           ))}

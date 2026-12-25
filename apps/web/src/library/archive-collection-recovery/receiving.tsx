@@ -92,7 +92,8 @@ export function ArchiveReceivingCollection({
               {visible.members.map((member) => (
                 <li key={member.id} className="h-auto min-w-0 py-3 text-sm [overflow-wrap:anywhere]">
                   <p className="font-medium">
-                    {(member.subjectId ? titles.get(member.subjectId) : null) ||
+                    {member.resourceTitle ||
+                      (member.subjectId ? titles.get(member.subjectId) : null) ||
                       m.library_archive_present_title_unavailable()}
                   </p>
                   {member.note !== null ? <p className="whitespace-pre-wrap">{member.note}</p> : null}
@@ -121,7 +122,13 @@ export function ArchiveReceivingCollection({
           </Button>
         ) : null}
         {visible && visible.next !== null ? (
-          <Button className="ui-control" variant="outline" type="button" disabled={disabled} onClick={(event) => onNext(visible.next!, event)}>
+          <Button
+            className="ui-control"
+            variant="outline"
+            type="button"
+            disabled={disabled}
+            onClick={(event) => onNext(visible.next!, event)}
+          >
             {m.library_archive_recovery_receiving_next()}
           </Button>
         ) : null}

@@ -1,3 +1,5 @@
+import type { ResourceReader } from '../resource/reader.ts';
+import { collectionTargetSchema } from '../resource/schemas.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
@@ -290,6 +292,7 @@ const collectionPreview = t.Object(
 const occurrencePreview = t.Object(
   {
     sourceOccurrenceId: id,
+    sourceTarget: collectionTargetSchema(),
     sourceSubjectId: nullableText,
     note: nullableText,
     notePresent: t.Boolean(),
@@ -328,6 +331,7 @@ const reviewSummary = t.Object(
     completeOrder: t.Boolean(),
     completeMembership: t.Boolean(),
     selectedOccurrences: t.Integer(),
+    unavailableOccurrenceIds: t.Array(id),
     mappings: t.Array(reviewedMapping),
   },
   closed,
@@ -350,7 +354,9 @@ function reviewed() {
 const outcome = t.Object(
   {
     sourceOccurrenceId: id,
+    sourceTarget: collectionTargetSchema(),
     sourceSubjectId: nullableText,
+    target: t.Union([collectionTargetSchema(), t.Null()]),
     targetSubjectId: nullableText,
     nativeMemberId: t.Union([id, t.Null()]),
     note: nullableText,
@@ -424,7 +430,14 @@ function requestSignal(request: Request, signal?: AbortSignal) {
 
 export function libraryArchiveCollectionRecoveryRoutes(
   app: ReturnType<typeof definitionRoutes>,
-  deps: { pool: Pool; access: () => Access; tokens: KeyRing; routeKey: Uint8Array; clock: KernelClock },
+  deps: {
+    readResources?: ResourceReader;
+    pool: Pool;
+    access: () => Access;
+    tokens: KeyRing;
+    routeKey: Uint8Array;
+    clock: KernelClock;
+  },
 ) {
   const service = () => createLibraryArchiveCollectionRecovery({ ...deps, access: deps.access() });
   return app

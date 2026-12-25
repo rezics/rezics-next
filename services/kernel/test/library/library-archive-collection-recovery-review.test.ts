@@ -85,7 +85,7 @@ beforeAll(async () => {
   const ids: string[] = [];
   for (const note of ['first duplicate', 'second duplicate']) {
     const { member } = await request('POST', `/v1/collections/${collection.id}/members`, {
-      subjectId: subject.id,
+      target: { family: 'subject', id: subject.id },
       note,
     });
     ids.push(member.id);

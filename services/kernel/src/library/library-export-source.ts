@@ -1,3 +1,4 @@
+import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
 import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import { readHostedReadingExportPage } from './hosted-reading.ts';
@@ -22,6 +23,7 @@ type TimestampFact =
 type ExistingExportRecord = Record<string, unknown> & {
   section: Exclude<
     LibraryExportSection,
+    | 'occurrences'
     | 'annotations'
     | 'provenance'
     | 'journals'
@@ -97,6 +99,18 @@ export type HostedReadingExportRecord = Omit<Awaited<ReturnType<typeof readHoste
 } & ({ target_post_id: string; target_document_id?: never } | { target_document_id: string; target_post_id?: never });
 export type ExportRecord =
   | ExistingExportRecord
+  | {
+      section: 'occurrences';
+      target: CollectionTarget;
+      member_id: string;
+      collection_id: string;
+      subject_id: string | null;
+      subject_id_reference?: { id: string; href: string };
+      note: string | null;
+      ordinal_key: string;
+      member_revision: string;
+      added_at: string;
+    }
   | AnnotationExportRecord
   | ProvenanceExportRecord
   | JournalExportRecord
@@ -266,6 +280,7 @@ export async function readExportSourcePage(
   accountId: string,
   input: ExportSeek,
   capturedAt: string,
+  readable?: (targets: readonly CollectionTarget[]) => Promise<readonly boolean[]>,
 ): Promise<ExportSourcePage> {
   const seek = {
     ...input,
@@ -379,8 +394,11 @@ export async function readExportSourcePage(
                 recorded_at::text FROM library.progress_change
              WHERE route=$1 AND session_id=$2 AND EXISTS (SELECT 1 FROM library.progress_session p WHERE p.route=$1 AND p.account_id=$4
                AND p.session_id=$2 AND p.state <> 'retired') AND change_no>$3::integer ORDER BY change_no LIMIT ${fetchRows}`
-              : `SELECT member_id::text AS key,member_id,collection_id,subject_id,note,ordinal_key,member_revision::text,added_at::text
+              : `SELECT member_id::text AS key,member_id,collection_id,subject_id,
+               jsonb_build_object('family',target_family,'id',target_id) AS target,note,ordinal_key,member_revision::text,added_at::text
              FROM library.collection_member WHERE route=$1 AND collection_id=$2 AND deletion_id IS NULL
+             AND EXISTS (SELECT 1 FROM library.collection c WHERE c.route=$1 AND c.collection_id=$2
+               AND c.curator_account_id=$4 AND c.state='active' AND c.membership_kind='curated')
              AND member_id>$3::uuid ORDER BY member_id LIMIT ${fetchRows}`;
     rows = await bounded(
       client,
@@ -389,7 +407,7 @@ export async function readExportSourcePage(
         route,
         seek.parent,
         seek.after || (provider ? '-1' : section === 'history' ? '0' : occurrences ? ZERO : ''),
-        ...(provider || section === 'units' || section === 'history' ? [accountId] : []),
+        accountId,
       ],
       LIBRARY_EXPORT_LIMITS.maxRecordBytes,
     );
@@ -421,16 +439,36 @@ export async function readExportSourcePage(
     }
   }
 
+  let permitted: readonly boolean[] | undefined;
+  if (section === 'occurrences' && rows.length) {
+    if (!readable) throw new TypeError('Collection disclosure required');
+    const selected = rows.slice(0, LIBRARY_EXPORT_LIMITS.pageRows);
+    if (selected.some((row) => !row.value)) return { records: [], seek, done: false, oversized: true };
+    permitted = await readable(
+      selected.map(({ value }) => {
+        if (!value || !isCollectionTarget(value.target)) throw new TypeError('Invalid Collection target');
+        return value.target;
+      }),
+    );
+    if (permitted.length !== selected.length) throw new TypeError('Incomplete Collection disclosure');
+  }
   const records: ExportRecord[] = [];
   let oversized = false;
   let pageBytes = 0;
+  let scanned = 0;
   for (const row of rows) {
-    if (records.length === LIBRARY_EXPORT_LIMITS.pageRows) break;
+    if (scanned === LIBRARY_EXPORT_LIMITS.pageRows) break;
     if (!row.value) {
       oversized = true;
       break;
     }
     const { key, ...data } = row.value;
+    // Advance past withheld rows even on a completely empty disclosure page.
+    if (permitted && !permitted[scanned]) {
+      seek.after = key;
+      scanned++;
+      continue;
+    }
     if (section === 'annotations' || section === 'provenance') {
       const entry = entryFacts.get(String(data.subjectId));
       data.entryIncarnationId = entry?.entryIncarnationId ?? null;
@@ -457,13 +495,14 @@ export async function readExportSourcePage(
       if (!records.length) oversized = true;
       break;
     }
+    scanned++;
     records.push(record);
     pageBytes += bytes;
     seek.after = String(key);
     const [totalRows, totalBytes] = seek.sectionTotals[seek.section]!;
     seek.sectionTotals[seek.section] = [totalRows + 1, totalBytes + bytes];
   }
-  if (records.length === rows.length && rows.length < fetchRows) {
+  if (scanned === rows.length && rows.length < fetchRows) {
     if (Object.hasOwn(queries(), section) || section === 'journals' || section === 'hostedReading') {
       seek.section++;
       seek.after = '';

@@ -1,3 +1,6 @@
+import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
+import type { ResourceReader } from '../resource/reader.ts';
+import { readableMemberTargets } from './member-target.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -106,7 +109,7 @@ type RecoveryRoot = {
 type RecoveryRecord = {
   collectionId: string;
   sourceId: string;
-  sourceSubjectId: string | null;
+  sourceTarget: CollectionTarget | null;
   title: string | null;
   description: string | null;
   metadataValid: boolean;
@@ -157,8 +160,8 @@ type ReviewSnapshot = {
   mappings: ReviewMapping[];
   operands: Array<{
     memberId: string;
-    subjectId: string | null;
-    targetSubjectId: string | null;
+    sourceTarget: CollectionTarget;
+    target: CollectionTarget | null;
     orderKey: string;
     orderPresent: boolean;
     note: string | null;
@@ -226,6 +229,7 @@ type EffectCheckpoint = {
   second?: { statement: string; values: unknown[] };
 };
 type RecoveryDependencies = {
+  readResources?: ResourceReader;
   pool: Pool;
   access: Access;
   tokens: KeyRing;
@@ -572,7 +576,7 @@ function projectArchive(records: readonly ArchiveRecord[]) {
         recordKind: 'collection',
         collectionId: id,
         sourceId: id,
-        sourceSubjectId: null,
+        sourceTarget: null,
         title: typeof record.title === 'string' ? record.title : null,
         description:
           record.description === null ? null : typeof record.description === 'string' ? record.description : null,
@@ -592,6 +596,7 @@ function projectArchive(records: readonly ArchiveRecord[]) {
         noteValid: true,
       });
     } else if (record.section === 'occurrences') {
+      if (!isCollectionTarget(record.target)) throw new ProblemError('invalid_request');
       const id = record.member_id;
       if (typeof id !== 'string' || !UUID.test(id)) continue;
       const sourceCollection =
@@ -607,7 +612,7 @@ function projectArchive(records: readonly ArchiveRecord[]) {
         recordKind: 'occurrence',
         collectionId: sourceCollection || '00000000-0000-0000-0000-000000000000',
         sourceId: id,
-        sourceSubjectId: typeof record.subject_id === 'string' ? record.subject_id : null,
+        sourceTarget: record.target,
         title: null,
         description: null,
         metadataValid: true,
@@ -657,7 +662,7 @@ function storedRecords(values: readonly RecoveryRecord[]) {
     record_kind: record.recordKind,
     collection_id: record.collectionId,
     source_id: record.sourceId,
-    source_subject_id: record.sourceSubjectId,
+    source_target: record.sourceTarget,
     title: record.title,
     description: record.description,
     metadata_valid: record.metadataValid,
@@ -681,6 +686,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     access: deps.access,
     clock: deps.clock,
     routeKey: deps.routeKey,
+    ...(deps.readResources && { readResources: deps.readResources }),
   });
   const pins = () => createPins({ pool: deps.pool, access: deps.access, tokens: deps.tokens, clock: deps.clock });
 
@@ -830,14 +836,14 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         if (rows.length)
           await connection.query(
             `INSERT INTO library.collection_archive_recovery_record
-               (route,account_id,upload_id,record_kind,collection_id,source_id,source_subject_id,title,description,
+               (route,account_id,upload_id,record_kind,collection_id,source_id,source_target,title,description,
               visibility,membership_kind,builtin_kind,presentation_kind,member_count,ordered_count,order_key,
                 order_present,note,note_present,note_valid,metadata_valid)
-             SELECT $1,$2,$3,r.record_kind,r.collection_id,r.source_id,r.source_subject_id,r.title,r.description,
+             SELECT $1,$2,$3,r.record_kind,r.collection_id,r.source_id,r.source_target,r.title,r.description,
                 r.visibility,r.membership_kind,r.builtin_kind,r.presentation_kind,r.member_count,r.ordered_count,
                 r.order_key,r.order_present,r.note,r.note_present,r.note_valid,r.metadata_valid
              FROM jsonb_to_recordset($4::jsonb) AS r(
-                record_kind text,collection_id text,source_id uuid,source_subject_id text,title text,description text,
+                record_kind text,collection_id text,source_id uuid,source_target jsonb,title text,description text,
                 visibility text,membership_kind text,builtin_kind text,presentation_kind text,member_count integer,
                 ordered_count integer,order_key text,order_present boolean,note text,note_present boolean,
                 note_valid boolean,metadata_valid boolean)`,
@@ -1004,7 +1010,8 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       ? collectionSeek(root, collectionId, options.cursor, limit)
       : ['', '00000000-0000-0000-0000-000000000000'];
     const page = await deps.pool.query(
-      `SELECT source_id::text AS "sourceOccurrenceId",source_subject_id AS "sourceSubjectId",note,
+      `SELECT source_id::text AS "sourceOccurrenceId",source_target AS "sourceTarget",
+         CASE WHEN source_target->>'family'='subject' THEN source_target->>'id' END AS "sourceSubjectId",note,
          note_present AS "notePresent",note_valid AS "noteValid",order_key AS "orderKey",order_present AS "orderPresent"
        FROM library.collection_archive_recovery_record
        WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND record_kind='occurrence' AND collection_id=$4
@@ -1127,14 +1134,14 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       throw conflict();
     const selected = await deps.pool.query<{
       id: string;
-      subjectId: string | null;
+      sourceTarget: CollectionTarget;
       note: string | null;
       notePresent: boolean;
       noteValid: boolean;
       orderKey: string;
       orderPresent: boolean;
     }>(
-      `SELECT source_id::text AS id,source_subject_id AS "subjectId",note,note_present AS "notePresent",
+      `SELECT source_id::text AS id,source_target AS "sourceTarget",note,note_present AS "notePresent",
          note_valid AS "noteValid",
          order_key AS "orderKey",order_present AS "orderPresent"
        FROM library.collection_archive_recovery_record
@@ -1175,7 +1182,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     const validSubjectIds = [
       ...new Set(
         selected.rows.flatMap((row) =>
-          row.subjectId && UUID.test(row.subjectId) && row.orderPresent ? [row.subjectId] : [],
+          row.sourceTarget.family === 'subject' && row.orderPresent ? [row.sourceTarget.id] : [],
         ),
       ),
     ].sort();
@@ -1195,18 +1202,41 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     const mappingBySource = new Map(mappings.map((mapping) => [mapping.sourceSubjectId, mapping]));
     const reviewId = newId(root.route);
     const reviewEpoch = root.reviewEpoch + 1;
-    const operands = selected.rows.map((row) => ({
-      memberId: row.id,
-      subjectId: row.subjectId,
-      targetSubjectId:
-        row.subjectId && mappingBySource.get(row.subjectId)?.state === 'mapped'
-          ? mappingBySource.get(row.subjectId)!.currentSubjectId
-          : null,
-      orderKey: row.orderKey,
-      orderPresent: row.orderPresent,
-      note: row.note,
-      notePresent: row.notePresent,
-    }));
+    const exact = selected.rows.filter((row) => row.orderPresent && row.sourceTarget.family !== 'subject');
+    const available = new Set<string>();
+    const deadline = deadlineFor(10_000);
+    for (let i = 0; i < exact.length; i += 50) {
+      abortIfRequested(signal);
+      const batch = exact.slice(i, i + 50);
+      const readable = await readableMemberTargets(
+        deps,
+        owner,
+        batch.map((row) => row.sourceTarget),
+        deadline,
+      );
+      batch.forEach((row, index) => {
+        if (readable[index]) available.add(row.id);
+      });
+    }
+    const operands = selected.rows.map((row) => {
+      const sourceTarget = row.sourceTarget;
+      const mapping = sourceTarget.family === 'subject' ? mappingBySource.get(sourceTarget.id) : undefined;
+      const target =
+        mapping?.state === 'mapped' && mapping.currentSubjectId
+          ? { family: 'subject' as const, id: mapping.currentSubjectId }
+          : available.has(row.id)
+            ? sourceTarget
+            : null;
+      return {
+        memberId: row.id,
+        sourceTarget,
+        target,
+        orderKey: row.orderKey,
+        orderPresent: row.orderPresent,
+        note: row.note,
+        notePresent: row.notePresent,
+      };
+    });
     const sourceOrderComplete = selected.rows.every((row) => row.orderPresent);
     const completeMembership =
       root.sourceMembershipComplete && input.selectedOccurrenceIds.length === collection.memberCount;
@@ -1248,22 +1278,24 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       completeOrder: sourceOrderComplete && collection.memberCount === collection.orderedCount,
       completeMembership,
     };
-    const mapped = new Map(mappings.map((mapping) => [mapping.sourceSubjectId, mapping]));
-    const occurrenceUpdates = selected.rows.map((row) => {
-      const subjectValid = row.subjectId !== null && UUID.test(row.subjectId);
-      const mapping = subjectValid ? mapped.get(row.subjectId!) : undefined;
+    const occurrenceUpdates = operands.map((row) => {
       let addState = 'pending';
       let reason: string | null = row.notePresent ? null : 'missing_note';
       if (!row.orderPresent) {
         addState = 'unsupported';
         reason = 'order_unavailable';
-      } else if (!subjectValid || !mapping || mapping.state !== 'mapped') {
+      } else if (!row.target) {
         addState = 'unresolved';
-        reason = mapping?.state === 'canonical-changed' ? 'canonical_mapping_changed' : 'subject_unresolved';
+        reason =
+          row.sourceTarget.family !== 'subject'
+            ? 'resource_unavailable'
+            : mappingBySource.get(row.sourceTarget.id)?.state === 'canonical-changed'
+              ? 'canonical_mapping_changed'
+              : 'subject_unresolved';
       }
       return {
-        source_id: row.id,
-        target_subject_id: addState === 'pending' ? mapping!.currentSubjectId : null,
+        source_id: row.memberId,
+        reviewed_target: row.target,
         add_state: addState,
         note_state: row.notePresent ? 'pending' : 'unsupported',
         order_state: row.orderPresent ? 'pending' : 'unsupported',
@@ -1365,9 +1397,9 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
           throw conflict();
         await connection.query(
           `UPDATE library.collection_archive_recovery_record AS recovery_record SET review_id=$4,selected=true,
-             target_subject_id=u.target_subject_id,add_state=u.add_state,note_state=u.note_state,
+             reviewed_target=u.reviewed_target,add_state=u.add_state,note_state=u.note_state,
              order_state=u.order_state,outcome_reason=u.outcome_reason,native_member_id=NULL
-           FROM jsonb_to_recordset($5::jsonb) AS u(source_id uuid,target_subject_id text,add_state text,
+           FROM jsonb_to_recordset($5::jsonb) AS u(source_id uuid,reviewed_target jsonb,add_state text,
              note_state text,order_state text,outcome_reason text)
            WHERE recovery_record.route=$1 AND recovery_record.account_id=$2 AND recovery_record.upload_id=$3
              AND recovery_record.record_kind='occurrence' AND recovery_record.collection_id=$6
@@ -1431,6 +1463,9 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
               completeOrder: root.reviewSnapshot.completeOrder,
               completeMembership: root.reviewSnapshot.completeMembership,
               selectedOccurrences: root.reviewSnapshot.selectedOccurrenceIds.length,
+              unavailableOccurrenceIds: root.reviewSnapshot.operands.flatMap((row) =>
+                row.orderPresent && row.sourceTarget.family !== 'subject' && !row.target ? [row.memberId] : [],
+              ),
               mappings: root.reviewSnapshot.mappings.map(
                 ({ sourceSubjectId, targetSubjectId, currentSubjectId, state }) => ({
                   sourceSubjectId,
@@ -1857,12 +1892,13 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       } else if (effect.action === 'member') {
         if (!sourceId) throw conflict();
         const collectionId = operandString('collectionId');
-        const subjectId = operandString('subjectId');
+        const target = effect.operands.target;
+        if (!isCollectionTarget(target)) throw conflict();
         const after = operandNullableString('after');
         const member = await commands.addMember(
           owner,
           collectionId,
-          { subjectId, ...(after === null ? {} : { after }) },
+          { target, expectedVisibility: 'private', ...(after === null ? {} : { after }) },
           effect.key,
         );
         checkpoint = {
@@ -2144,8 +2180,8 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
           if (!keepGoing) break;
           continue;
         }
-        const add = await deps.pool.query<{ source_id: string; target_subject_id: string }>(
-          `SELECT source_id::text,target_subject_id
+        const add = await deps.pool.query<{ source_id: string; reviewed_target: CollectionTarget }>(
+          `SELECT source_id::text,reviewed_target
            FROM library.collection_archive_recovery_record
            WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND record_kind='occurrence'
              AND collection_id=$4 AND review_id=$5::uuid AND selected AND add_state='pending'
@@ -2167,7 +2203,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
             key: commandKey(root, 'member', item.source_id),
             operands: {
               collectionId: root.nativeCollectionId,
-              subjectId: item.target_subject_id,
+              target: item.reviewed_target,
               after: prior.rows[0]?.id ?? null,
             },
           });
@@ -2394,6 +2430,8 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     if (options.cursor) after = collectionSeek(root, root.selectedCollectionId, options.cursor, limit);
     const page = await deps.pool.query<{
       sourceOccurrenceId: string;
+      sourceTarget: CollectionTarget;
+      target: CollectionTarget | null;
       sourceSubjectId: string | null;
       targetSubjectId: string | null;
       nativeMemberId: string | null;
@@ -2407,8 +2445,10 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       orderState: 'pending' | 'applied' | 'failed' | 'unsupported';
       outcomeReason: string | null;
     }>(
-      `SELECT source_id::text AS "sourceOccurrenceId",source_subject_id AS "sourceSubjectId",
-         target_subject_id AS "targetSubjectId",native_member_id::text AS "nativeMemberId",note,
+      `SELECT source_id::text AS "sourceOccurrenceId",source_target AS "sourceTarget",
+         CASE WHEN source_target->>'family'='subject' THEN source_target->>'id' END AS "sourceSubjectId",
+         reviewed_target AS target,
+         CASE WHEN reviewed_target->>'family'='subject' THEN reviewed_target->>'id' END AS "targetSubjectId",native_member_id::text AS "nativeMemberId",note,
          note_present AS "notePresent",note_valid AS "noteValid",order_key AS "orderKey",order_present AS "orderPresent",
          add_state AS "addState",note_state AS "noteState",order_state AS "orderState",
          outcome_reason AS "outcomeReason"

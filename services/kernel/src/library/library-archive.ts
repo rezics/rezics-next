@@ -1,3 +1,4 @@
+import { isCollectionTarget } from '@rezics/operations/resource';
 import { memoizedValue } from '../memoized.ts';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import {
@@ -535,6 +536,15 @@ const identityFields: Record<LibraryExportSection, readonly string[]> = {
   hostedReading: ['subject_id'],
 };
 function recordKey(row: ObjectValue, section: LibraryExportSection) {
+  if (section === 'occurrences') {
+    const target = row.target;
+    if (
+      !isCollectionTarget(target) ||
+      Object.keys(target).length !== 2 ||
+      row.subject_id !== (target.family === 'subject' ? target.id : null)
+    )
+      fail('invalid_record');
+  }
   const values = identityFields[section].map((key) => {
     const value = row[key];
     if (key === 'ordinal' || key === 'change_no') {

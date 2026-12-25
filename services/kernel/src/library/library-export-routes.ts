@@ -1,3 +1,4 @@
+import { collectionTargetSchema } from '../resource/schemas.ts';
 import { hostedReadingId, hostedReadingDigest } from './hosted-reading-schema.ts';
 import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -122,7 +123,6 @@ const nativeRecord = t.Object(
       t.Literal('malImports'),
       t.Literal('units'),
       t.Literal('history'),
-      t.Literal('occurrences'),
       t.Literal('malEvidence'),
     ]),
   },
@@ -245,6 +245,21 @@ const hostedReadingRecord = t.Union([
 ]);
 const exportRecord = t.Union([
   nativeRecord,
+  t.Object(
+    {
+      section: t.Literal('occurrences'),
+      member_id: text,
+      collection_id: text,
+      target: collectionTargetSchema(),
+      subject_id: nullable,
+      subject_id_reference: t.Optional(t.Object({ id: text, href: text }, closed)),
+      note: nullable,
+      ordinal_key: text,
+      member_revision: text,
+      added_at: text,
+    },
+    closed,
+  ),
   hostedReadingRecord,
   annotationRecord,
   provenanceRecord,
