@@ -395,6 +395,7 @@ export function SubjectFrame({
           />
           <SubjectExploreSlot
             subjectId={frame.id}
+            subjectTypes={frame.summary?.types}
             subjectType={frame.type}
             label={title}
             locale={locale}

@@ -41,7 +41,7 @@ const { SubjectFrame } = await import('../src/features/pages/subject-frame');
 const { SubjectExploreSlot } = await import('../src/features/pages/subject-slots');
 const { viewTabLabels } = await import('../src/features/pages/route-support');
 const { catalogueEntries } = await import('../src/features/catalogue/catalogue-entry');
-const { Route: QuotationsRoute } = await import('../src/routes/subjects/$id_.$slug.quotations');
+const { Route: QuotationsRoute } = await import('../src/routes/subjects/$id_.$slug_.quotations');
 
 afterAll(async () => {
   await window.happyDOM.abort();
@@ -91,7 +91,7 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     ),
   });
   QuotationsRoute.update({
-    id: '/subjects/$id_/$slug/quotations',
+    id: '/subjects/$id_/$slug_/quotations',
     path: '/en/subjects/$id/$slug/quotations',
     getParentRoute: () => rootRoute,
   } as never);

@@ -3,7 +3,7 @@ import { QuotationSession } from '../../features/catalogue/quotation/session';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
-export const Route = createFileRoute('/subjects/$id_/$slug/quotations')({
+export const Route = createFileRoute('/subjects/$id_/$slug_/quotations')({
   staticData: { publicCache: false },
   validateSearch: (search: Record<string, unknown>) => {
     const quote = search.quote;

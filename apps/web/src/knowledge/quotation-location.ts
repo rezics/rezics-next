@@ -93,3 +93,28 @@ export function locateQuotationRange(
   range.setEnd(endRun.node, end - endRun.offset);
   return { range, text: retained };
 }
+
+/** Selection is confined to one visible paragraph. Concealed runs remain hard boundaries. */
+export function selectedQuotation(article: HTMLElement, isVisible?: TextVisibility): string | null {
+  const selection = article.ownerDocument.getSelection();
+  if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0);
+  const paragraph = range.startContainer.parentElement?.closest<HTMLElement>('p[data-block-id]');
+  if (
+    !paragraph ||
+    !article.contains(paragraph) ||
+    !paragraph.contains(range.endContainer) ||
+    !isReadingParagraph(paragraph) ||
+    !range.getClientRects().length
+  )
+    return null;
+  const { text, runs } = paragraphText(paragraph, isVisible);
+  const from = runs.find(({ node }) => node === range.startContainer);
+  const to = runs.find(({ node }) => node === range.endContainer);
+  if (!from || !to) return null;
+  const start = from.offset + range.startOffset;
+  const end = to.offset + range.endOffset;
+  if (end <= start || end - start > quotationLengthLimit) return null;
+  const quote = text.slice(start, end);
+  return quote.includes('\0') || !quote.trim() || !quote.isWellFormed() ? null : quote;
+}

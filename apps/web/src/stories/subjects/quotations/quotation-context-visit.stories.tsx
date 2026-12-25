@@ -117,7 +117,7 @@ export const ExplicitContextReturn: Story = {
     const address = new URL(target.getAttribute('href')!, 'https://site.invalid');
     await expect(address.searchParams.get('context')).toBe(context);
     await expect(address.searchParams.has('via')).toBe(true);
-    await expect(canvas.getByText(m.quotation_unavailable())).toBeTruthy();
+    await expect(canvas.getByText(m.quote_correction_unavailable())).toBeTruthy();
   },
 };
 
