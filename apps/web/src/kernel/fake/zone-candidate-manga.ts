@@ -1,3 +1,4 @@
+import { communityCurrentEntry, communityThreadPage } from './subject-community';
 import type { SubjectRead } from '@rezics/client';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -140,6 +141,15 @@ function emptyRead(read: { kind: string }): ReadResult {
 }
 
 function subjectPage(subject: CandidateSubject, view: View = 'overview'): MangaSubjectPage | undefined {
+  return mangaReadingPage(mangaSubjectRead(subject), view);
+}
+
+export function mangaReadingPage(
+  ownRead: SubjectRead,
+  view: View = 'overview',
+  member = false,
+): MangaSubjectPage | undefined {
+  const { subject } = ownRead;
   const type = releasedTypes[subject.type];
   if (!type) return undefined;
   const target = { type: subject.type, bases: type.bases };
@@ -148,10 +158,22 @@ function subjectPage(subject: CandidateSubject, view: View = 'overview'): MangaS
 
   const context: SelectedContext = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
   const plan = planReads(platformRegistry, resolved.document, { subject: subject.id, context });
-  const ownRead = mangaSubjectRead(subject, context.id);
   const reads: Record<string, ReadResult> = {};
   for (const [key, read] of Object.entries(plan.reads)) {
-    reads[key] = read.kind === 'subject' ? { status: 200, body: ownRead } : emptyRead(read);
+    if (read.kind === 'subjectThreads') {
+      const target = { id: subject.id, label: subject.labels.en ?? Object.values(subject.labels)[0] ?? '' };
+      reads[key] = {
+        status: 200,
+        body: communityThreadPage(
+          read.threadKind,
+          target,
+          [],
+          null,
+          read.place,
+          communityCurrentEntry(read.threadKind, target, read.place, member ? 'allowed' : 'sign-in'),
+        ),
+      };
+    } else reads[key] = read.kind === 'subject' ? { status: 200, body: ownRead } : emptyRead(read);
   }
 
   return {

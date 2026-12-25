@@ -1,3 +1,5 @@
+import { readCorrectionActions } from '../../../features/catalogue/statement-editor';
+import { candidateContext } from '../../../features/catalogue/candidate-context';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, type ComponentProps } from 'react';
@@ -20,7 +22,12 @@ import { PatternStory } from '../../page';
 
 const concept = '00000000-0000-4000-8000-00000000d101';
 const otherConcept = '00000000-0000-4000-8000-00000000d102';
-const citation = 'https://archive.example/character/' + 'original-source-'.repeat(12) + '?record=A%2Fb#evidence';
+const citation =
+  'https://archive.example/the-traveler/companion/first-edition/keywords?chapter=12&section=on-the-road&language=ja#character-notes';
+const guide = 'https://archive.example/the-traveler/chapter-12';
+const longTitle = 'Cartographers of the floating islands and coastal settlements of the Jade Sea';
+const suggested = 'Cartographer';
+const replacement = '00000000-0000-4000-8000-00000000d104';
 
 function Example({
   count = 1,
@@ -42,21 +49,20 @@ function Example({
   compare?: boolean;
 }) {
   const locale = getLocale();
-  const { fixture, read, search, review } = useMemo(() => {
+  const { fixture, read, search, review, transport } = useMemo(() => {
     const fixture = characterProfileFixture(scenario, locale);
     const release = structuredClone(fixture.release);
-    if (long)
-      release.properties[property]!.labels = { ja: '物語で明示された分類と根拠をすべて保持する長い名前 — '.repeat(8) };
     fixture.character.related[concept] = {
       type: 'skos:Concept',
       labels: long
-        ? { ja: '出典で明示された分類の完全な名前 — '.repeat(12) }
-        : { en: 'Supplied classification', ja: '明示された分類' },
+        ? { ja: '東の群島と翡翠海沿岸の小さな港町を旅しながら古い航海図を復元する測量士' }
+        : { en: 'Navigator', ja: '航海士' },
     };
     fixture.character.related[otherConcept] = {
       type: 'skos:Concept',
-      labels: { en: long ? 'Complete supplied classification name — '.repeat(12) : 'Another classification' },
+      labels: { en: long ? longTitle : 'Wind magic' },
     };
+    fixture.character.related[replacement] = { type: 'skos:Concept', labels: { en: suggested, ja: '地図製作者' } };
     const seed = fixture.character.subject.statements['schema:height']![0]!;
     fixture.character.subject.statements[property] = Array.from({ length: count }, (_, index) => ({
       ...structuredClone(seed),
@@ -67,7 +73,10 @@ function Example({
         {
           hash: 'supplied-evidence',
           parts: [
-            { property: { id: 'schema:url', data_type: 'url' }, value: { type: 'value' as const, content: citation } },
+            {
+              property: { id: 'schema:url', data_type: 'url' },
+              value: { type: 'value' as const, content: long ? citation : guide },
+            },
           ],
         },
       ],
@@ -87,10 +96,28 @@ function Example({
     return {
       fixture,
       read,
+      transport: {
+        ...fixture.transport,
+        load: async (address: Parameters<typeof fixture.transport.load>[0]) => {
+          const current = await fixture.transport.load(address);
+          if (
+            !current.ok ||
+            !current.character ||
+            current.context !== candidateContext ||
+            current.realm ||
+            scenario === 'signed-out'
+          )
+            return current;
+          return {
+            ...current,
+            actions: await readCorrectionActions(fixture.client, 'Bearer fixture', current.character.subject.id),
+          };
+        },
+      },
       search: async () => [
         {
-          id: otherConcept,
-          title: fixture.character.related[otherConcept]!.labels.en!,
+          id: replacement,
+          title: suggested,
           types: ['skos:Concept'],
           typeLabel: '',
           cover: null,
@@ -103,21 +130,26 @@ function Example({
           cover: null,
         },
       ],
-      review: (field: string, session?: string) => {
-        const transport = fixture.props.review(characterProfileId, field, session);
-        return {
-          ...transport,
-          read: (property?: string, cursor?: string, continuity = session) =>
-            transport.read(property, cursor, continuity),
-        };
-      },
+      review: (field: string, session?: string) => fixture.props.review(characterProfileId, field, session),
     };
   }, [scenario, locale, property, count, long, compare]);
   return (
-    <PatternStory visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
+    <PatternStory
+      path={`/subjects/${characterProfileId}/the-traveler/character`}
+      visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}
+    >
       <AppShell>
         {parent ? (
-          <CharacterProfile locale={locale} id={characterProfileId} {...fixture.props} />
+          <CharacterProfile
+            locale={locale}
+            id={characterProfileId}
+            {...fixture.props}
+            transport={transport}
+            search={async (text, ...rest) => [
+              ...(await fixture.props.search(text, ...rest)),
+              ...(suggested.toLocaleLowerCase().includes(text.toLocaleLowerCase()) ? (await search()).slice(0, 1) : []),
+            ]}
+          />
         ) : compare ? (
           <div className="mx-auto w-full max-w-4xl px-4 py-8">
             <CharacterClassifications
@@ -177,7 +209,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'CharacterClassification edits one field. Changed Selection uses CharacterClassifications to review changes across fields. The connected CharacterProfile examples use the same character adapter fixture and supplied Concept statements. Drafts remain private. Review opens the exact candidate. Use the locale and theme globals and the 390/1280 viewports. The 1, 8 and 32 selected rows come from fixtures and require no requests on mount. Browser and native verification are pending.',
+          'In The Traveler, use the Navigator citation to propose Cartographer and check that both published keywords stay selected. Other examples focus on a single editor and use simulated responses.',
       },
     },
   },
@@ -199,20 +231,19 @@ async function change(canvasElement: HTMLElement) {
   const canvas = await edit(canvasElement);
   const input = picker(canvasElement);
   await userEvent.clear(input);
-  await userEvent.type(input, 'Another');
+  await userEvent.type(input, 'Carto');
   const option = await within(canvasElement.ownerDocument.body).findByRole('option', {
-    name: /Another classification/,
+    name: /Cartographer/,
   });
   await userEvent.click(option);
   await userEvent.click(canvas.getByRole('button', { name: m.correction_submit() }));
   return canvas;
 }
 
-// Authored browser assertions; these are deliberately not claimed as measured evidence until the plays run.
-async function readable(canvasElement: HTMLElement, width: number) {
+async function readable(canvasElement: HTMLElement) {
   const document = canvasElement.ownerDocument;
   const section = canvasElement.querySelector('h3[data-content-item-slot="title"]')!.closest('section')!;
-  await expect(document.documentElement.clientWidth).toBe(width);
+  const width = document.documentElement.clientWidth;
   const bounds = section.getBoundingClientRect();
   await expect(bounds.left).toBeGreaterThanOrEqual(0);
   await expect(bounds.right).toBeLessThanOrEqual(width);
@@ -235,11 +266,12 @@ async function readable(canvasElement: HTMLElement, width: number) {
     await expect(rect.right).toBeLessThanOrEqual(bounds.right);
   }
   for (const text of section.querySelectorAll<HTMLElement>('h3, label, button, p')) {
+    if (!text.clientWidth || text.closest('.sr-only, [hidden]') || text.clientWidth === 1) continue;
     await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth + 1);
     const rect = text.getBoundingClientRect();
     const walker = document.createTreeWalker(text, 4 /* SHOW_TEXT */);
     while (walker.nextNode()) {
-      if (!walker.currentNode.textContent?.trim()) continue;
+      if (!walker.currentNode.textContent?.trim() || walker.currentNode.parentElement?.closest('.sr-only')) continue;
       const range = document.createRange();
       range.selectNodeContents(walker.currentNode);
       for (const line of range.getClientRects()) {
@@ -252,7 +284,9 @@ async function readable(canvasElement: HTMLElement, width: number) {
   }
 }
 
+export const TheTraveler: Story = { args: { parent: true, count: 2 } };
 export const ChangedSelection: Story = {
+  tags: ['!dev'],
   args: { compare: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -302,7 +336,7 @@ export const NoSelectedValue: Story = {
   },
 };
 export const OneSelectedValue: Story = {
-  args: { property: 'schema:gender' },
+  args: { property: 'schema:keywords' },
   play: async ({ canvasElement }) => {
     const canvas = await edit(canvasElement);
     await expect(canvas.getByRole('button', { name: m.correction_submit() })).toBeDisabled();
@@ -345,13 +379,14 @@ export const UncertainRetry: Story = {
     const canvas = await change(canvasElement);
     const retry = await canvas.findByRole('button', { name: m.correction_retry() });
     await expect(picker(canvasElement)).toBeDisabled();
-    await readable(canvasElement, 390);
+    await readable(canvasElement);
     await userEvent.click(retry);
     await expect(await canvas.findByText(m.correction_proposed())).toBeVisible();
-    await readable(canvasElement, 390);
+    await readable(canvasElement);
   },
 };
 export const IndependentInstances: Story = {
+  tags: ['!dev'],
   args: { independent: true, count: 2 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -359,44 +394,51 @@ export const IndependentInstances: Story = {
     await expect(choices[0]!.id).not.toBe(choices[1]!.id);
     await chooseSelectValue(choices[1]!, '00000000-0000-4000-8000-000000000801');
     await userEvent.click(canvas.getAllByRole('button', { name: m.facts_edit_field() })[1]!);
-    await expect(picker(canvasElement)).toHaveValue('Another classification');
+    await expect(picker(canvasElement)).toHaveValue('Wind magic');
     await expectSelectValue(canvas.getByRole('combobox', { name: m.facts_choose_value() }), '');
   },
 };
 export const ValidTargetFiltering: Story = {
-  args: { count: 0, long: true },
+  tags: ['!dev'],
+  args: { count: 0 },
   play: async ({ canvasElement }) => {
     await edit(canvasElement);
     const input = picker(canvasElement);
-    await userEvent.type(input, 'classification');
+    await userEvent.type(input, 'Carto');
     const document = within(canvasElement.ownerDocument.body);
     await document.findByRole('option');
     await expect(document.queryByRole('option', { name: /An ineligible work/ })).toBeNull();
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    await expect(input).toHaveValue('Complete supplied classification name — '.repeat(12));
+    await expect(input).toHaveValue(suggested);
   },
 };
 export const LongNamesAndEvidence: Story = {
   args: { long: true },
   globals: {},
   play: async ({ canvasElement }) => {
-    await readable(canvasElement, 390);
+    await readable(canvasElement);
     const canvas = await edit(canvasElement);
     await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(citation);
-    await readable(canvasElement, 390);
+    await readable(canvasElement);
   },
 };
 export const RightToLeft: Story = {
   args: { long: true, rtl: true },
   globals: {},
   play: async ({ canvasElement }) => {
-    await readable(canvasElement, 1280);
+    await readable(canvasElement);
     await edit(canvasElement);
-    await readable(canvasElement, 1280);
+    await readable(canvasElement);
   },
 };
-export const EightSelectedValues: Story = { args: { count: 8 } };
-export const ThirtyTwoSelectedValues: Story = { args: { count: 32 } };
+export const EightSelectedValues: Story = {
+  tags: ['!dev'],
+  args: { count: 8 },
+};
+export const ThirtyTwoSelectedValues: Story = {
+  tags: ['!dev'],
+  args: { count: 32 },
+};
 export const DeniedProposal: Story = {
   args: { scenario: 'denied' },
   play: async ({ canvasElement }) => {

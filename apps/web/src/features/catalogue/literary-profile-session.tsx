@@ -61,7 +61,11 @@ function LiteraryAuthored({ id, locale }: { id: string; locale: string }) {
     return !visible ? null : (
       <div className="space-y-3">
         <EditorFailure locale={locale} reason="unavailable" />
-        <Button className="ui-control" variant="outline" onClick={() => active() && candidateWork.live() && void query.refetch()}>
+        <Button
+          className="ui-control"
+          variant="outline"
+          onClick={() => active() && candidateWork.live() && void query.refetch()}
+        >
           {m.correction_reload({}, { locale: locale as never })}
         </Button>
       </div>
@@ -150,7 +154,7 @@ function LiteraryProfileSessionLive({
           },
         };
       }}
-      relations={id ? <RelationEditorSession id={id} locale={locale} /> : undefined}
+      relations={id ? <RelationEditorSession id={id} locale={locale} embedded /> : undefined}
       authored={id ? <LiteraryAuthored id={id} locale={locale} /> : undefined}
     />
   );

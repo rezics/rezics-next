@@ -90,12 +90,25 @@ discard removed rows, ignore late responses and clear on page departure or reade
 
 ## Choosing a fact to correct
 
+Keep the public work, volume or release and its context visible when choosing a correction. A Realm book
+visits the literary editor with its own return address. Opening Global starts a separate read. The release
+page requests correction access on demand for the same Global subject, type, revision and definitions.
+A mismatch before editing requires a fresh release read. A change of reader or target ends that access.
+
+The field chooser searches localized names and property codes only within the admitted form. Choosing a
+result opens its enclosing disclosure and focuses its heading without replacing the route. A manga volume
+leads with existing publication facts. Inspect membership and creator evidence separately.
+
 A field with one selected statement on arrival opens that exact statement directly. Multiple selections
 retain their numbered evidence and require an explicit choice. When a refresh removes the chosen source,
 keep correction unavailable until the editor chooses its replacement, even after an intervening empty read.
 Adding another value remains a separate action for fields that allow it. Empty editable fields offer the
 action immediately. Once editing starts, the comparison distinguishes an absent baseline from an assertion
 that explicitly has no value.
+
+For character classifications, show the names beside numbered choices when available. A proposal for
+another target in a separately keyed relationship keeps the original selection. Compare with the
+chosen starting evidence before submission. The resulting proposal compares only its own target and role.
 
 Display supported dates at their recorded precision in the reading language. The editor keeps the signed
 year in the statement and accepts the ordinary unsigned form for positive years. Keep each source group

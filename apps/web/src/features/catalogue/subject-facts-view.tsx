@@ -58,7 +58,7 @@ import {
   type ReuseSource,
 } from './reference-reuse';
 import { ReferenceReusePanel } from './reference-reuse-view';
-import { FactReviewPath, FactsChangedReview, FactsResultBoard } from './subject-facts-review';
+import { FactReviewIdentity, FactReviewPath, FactsChangedReview, FactsResultBoard } from './subject-facts-review';
 import {
   advanceChangedSetReview,
   changedSetFingerprint,
@@ -119,12 +119,14 @@ function ExactReview({
   id,
   locale,
   review,
+  onClose,
   onRepair,
 }: {
   address: ReviewAddress;
   id: string;
   locale: string;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
+  onClose?: () => void;
   onRepair?: CandidateRepair | undefined;
 }) {
   const transport = useMemo(
@@ -142,6 +144,7 @@ function ExactReview({
       {...(address.returnLabel ? { returnLabel: address.returnLabel } : {})}
       {...(address.returnUnavailable !== undefined ? { returnUnavailable: address.returnUnavailable } : {})}
       transport={transport}
+      {...(onClose ? { onClose } : {})}
       onRepair={onRepair}
     />
   );
@@ -157,7 +160,7 @@ function SelectedFacts({
   property: string;
   read: FactsCurrent;
   locale: string;
-  comparing: boolean;
+  comparing?: boolean;
 }) {
   const o = { locale: locale as never };
   const selected = read.public.subject.statements[property] ?? [];
@@ -572,9 +575,7 @@ function FactField({
               editButton
             ))}
         </div>
-        {(!!selected.length || draft) && (
-          <SelectedFacts property={property} read={read} locale={locale} comparing={!!draft} />
-        )}
+        <SelectedFacts property={property} read={read} locale={locale} comparing={!!draft} />
         {inlineEdit ? null : !draft ? (
           <div
             className={
@@ -670,6 +671,7 @@ function FactField({
                 </>
               )}
             </ContentItemHeading>
+            {fieldId && !draft.result?.ok && <FactReviewIdentity read={read} locale={locale} />}
             {!draft.result?.ok && (
               <fieldset disabled={busy || locked} className="space-y-5">
                 <StatementFields
@@ -732,6 +734,7 @@ function FactField({
                     <p className="font-semibold">{m.correction_proposed({}, o)}</p>
                     {inspectionAvailability === 'allowed' ? (
                       <a
+                        data-fact-receipt={property}
                         href={
                           reviewHref?.(property, draft.result.candidate) ??
                           `${editorHref ?? `${href}/edit`}?${new URLSearchParams({ reviewProperty: property, candidate: draft.result.candidate })}`
@@ -848,7 +851,8 @@ export const SubjectFacts = catalogueEditor(SubjectFactsWorkspace);
 const factWorkspaceAddress = (location: AuthoringLocation) => JSON.stringify([location.pathname, location.search]);
 
 function SubjectFactsWorkspace(props: Parameters<typeof SubjectFactsLive>[0]) {
-  if (props.profile && props.profile.path !== 'identifiers') return <SubjectFactsLive {...props} />;
+  if (props.profile && props.profile.path !== 'identifiers' && props.profile.path !== 'release')
+    return <SubjectFactsLive {...props} />;
   return (
     <AuthoringDepartureBoundary sessionBound={false} navigationContext={factWorkspaceAddress}>
       <SubjectFactsLive {...props} />
@@ -889,7 +893,7 @@ function SubjectFactsLive({
 }) {
   const lifetime = useEditorLifetime();
   const workspace = useEditorWorkspaceLifetime();
-  const ownsDrafts = !profile || profile.path === 'identifiers';
+  const ownsDrafts = !profile || profile.path === 'identifiers' || profile.path === 'release';
   const reviewTarget = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const visible = useCurrentReadingVisible();
@@ -942,7 +946,7 @@ function SubjectFactsLive({
     for (const group of Object.keys(groups) as (keyof typeof groups)[])
       groups[group] = groups[group].filter((property) => scope.has(property));
   }
-  if (profile?.path === 'identifiers' && subject) {
+  if ((profile?.path === 'identifiers' || profile?.path === 'release') && subject) {
     // Lead with the record a visitor came to verify. Draft edits never reorder rows.
     const priority = (key: string) => (!subject.statements[key]?.length ? 2 : key === LANGUAGE_PROPERTY ? 1 : 0);
     groups.text.sort((a, b) => priority(a) - priority(b));
@@ -1381,6 +1385,13 @@ function SubjectFactsLive({
               </nav>
             </details>
           </div>
+          {embedded && profile?.path === 'release' && proposalAvailability !== 'allowed' && (
+            <p role="status">
+              {proposalAvailability === 'denied'
+                ? m.credit_correction_denied({}, o)
+                : m.correction_actions_unavailable({}, o)}
+            </p>
+          )}
           {!admitted.size && <p>{profile?.empty ?? m.facts_empty({}, o)}</p>}
           {staleDraft && <EditorFailure reason="stale" locale={locale} />}
           <form
@@ -1443,7 +1454,9 @@ function SubjectFactsLive({
                       editorHref={editorHref}
                       busy={busy}
                       inspectionAvailability={inspectionAvailability}
-                      canStage={drafts.length < factLimit}
+                      canStage={
+                        drafts.length < factLimit && (profile?.path !== 'release' || proposalAvailability === 'allowed')
+                      }
                       draft={drafts.find((draft) => draft.property === property)}
                       onChange={change}
                       onDiscard={discard}

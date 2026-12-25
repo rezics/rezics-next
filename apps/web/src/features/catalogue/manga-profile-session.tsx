@@ -90,7 +90,7 @@ function MangaProfileSessionLive({ id, locale, visit, address }: MangaProfileSes
                   },
                 };
               },
-              relations: <RelationEditorSession id={id} locale={locale} />,
+              relations: <RelationEditorSession id={id} locale={locale} embedded />,
               authored: <MangaAuthoredSession id={id} locale={locale} />,
             }
           : undefined
@@ -131,7 +131,11 @@ function MangaAuthoredSession({ id, locale }: { id: string; locale: string }) {
   return (
     <div className="space-y-4">
       {visible && (
-        <Button className="ui-control" variant="outline" onClick={() => candidateWork.live() && active() && setOpen(true)}>
+        <Button
+          className="ui-control"
+          variant="outline"
+          onClick={() => candidateWork.live() && active() && setOpen(true)}
+        >
           {m.authored_title({}, o)}
         </Button>
       )}

@@ -1022,6 +1022,20 @@ export function SubjectPage({
           ),
         }
       : undefined;
+  const literaryCorrection = read &&
+    !page.account &&
+    literaryReturn &&
+    (read.subject.type === 'schema:Book' || read.subject.type === 'schema:BookSeries') && (
+      <LiteraryProfileEntry
+        id={read.subject.id}
+        label={subjectPageTitle(page, locale)}
+        type={read.subject.type}
+        locale={locale}
+        context={page.context?.id ?? read.subject.context}
+        realm={subjectPageRealm(page)}
+        source={literaryReturn}
+      />
+    );
   const editorialActions =
     read && !page.account && !realm ? (
       <EditorialEntry
@@ -1120,17 +1134,7 @@ export function SubjectPage({
           locale={locale}
           origin={factsOrigin}
         />
-        {(read.subject.type === 'schema:Book' || read.subject.type === 'schema:BookSeries') && (
-          <LiteraryProfileEntry
-            id={read.subject.id}
-            label={subjectPageTitle(page, locale)}
-            type={read.subject.type}
-            locale={locale}
-            context={page.context?.id ?? read.subject.context}
-            realm={subjectPageRealm(page)}
-            source={literaryReturn}
-          />
-        )}
+        {literaryCorrection}
         {read.subject.type === 'schema:MusicAlbum' && (
           <AlbumProfileEntry
             id={read.subject.id}
@@ -2563,7 +2567,7 @@ export function SubjectPage({
 
             {!tagDestination && !peopleFamily && overviewTags}
             {subjectContextNavigation}
-            {editorialActions}
+            {realm ? literaryCorrection && <div className="min-w-0 py-2">{literaryCorrection}</div> : editorialActions}
             {editorialReview}
           </ReadingOverviewTools>
         ) : (

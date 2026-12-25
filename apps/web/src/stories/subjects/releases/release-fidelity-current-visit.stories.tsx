@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { AppShell } from '../../../shell/shell';
+import { releaseEntryHref } from '../../../features/catalogue/release-fidelity/navigation';
 import { ReleaseFidelityPage, type ReleaseFidelityTransport } from '../../../features/catalogue/release-fidelity/view';
 import { releaseVisitExample, visitContext, visitRelease } from '../../../features/catalogue/release-fidelity/examples';
 import { candidateContext } from '../../../subject/candidates';
@@ -16,25 +17,34 @@ function CurrentVisit({
   state = 'current',
   origin = 'unavailable',
   launcher = false,
+  correction = 'admitted',
 }: {
   context?: 'selected' | 'global';
   state?: 'current' | 'empty' | 'concealed' | 'withheld' | 'unavailable' | 'destination-unavailable';
   launcher?: boolean;
+  correction?: 'admitted' | 'denied' | 'changed';
   origin?: 'available' | 'unavailable';
 }) {
   const locale = getLocale();
   const selected = context === 'selected' ? visitContext : candidateContext;
-  const router = useMemo(() => {
-    const example = releaseVisitExample(selected, 'wd:Q20631656', locale);
+  const { content, path } = useMemo(() => {
+    const example = releaseVisitExample(selected, 'wd:Q20631656', locale, true);
     if (state === 'withheld') example.withhold();
     if (state === 'unavailable') example.unavailable();
     if (state === 'empty') example.remove();
     if (state === 'concealed') example.conceal();
     if (state === 'destination-unavailable') example.failTarget();
+    let changed = correction === 'changed';
     const transport: ReleaseFidelityTransport = {
       read: example.read,
       facts: {
-        read: async () => ({ ok: false, reason: 'unavailable' }),
+        read: () => {
+          if (changed) {
+            example.subject.revision += 1;
+            changed = false;
+          }
+          return example.readFacts(correction !== 'denied');
+        },
         propose: async () => ({ ok: false, reason: 'uncertain' }),
       },
       relation: () => ({
@@ -47,52 +57,45 @@ function CurrentVisit({
     const returnTo =
       origin === 'available'
         ? subjectVisitReturn(
-            `${subjectHref({ id: visitRelease, label: 'Current release' }, locale).href}?${new URLSearchParams({ context: selected })}`,
+            `${subjectHref({ id: visitRelease, label: 'Lantern Bay' }, locale).href}?${new URLSearchParams({ context: selected })}`,
             locale,
           )
         : undefined;
-    return createRouter({
-      routeTree: createRootRoute({
-        component: () => (
-          <main className="mx-auto max-w-5xl p-4">
-            <ReleaseFidelityPage
-              id={visitRelease}
-              context={selected}
-              locale={locale}
-              transport={transport}
-              search={async () => []}
-              returnTo={returnTo}
-              acquisition={
-                launcher && selected === candidateContext ? (
-                  <ProjectRelease
-                    context={{ subjectId: visitRelease, subjectType: 'wd:Q20631656', locale }}
-                    data={undefined}
-                    alternatives={[
-                      {
-                        version: '1.2.0',
-                        href: projectReleaseHref(
-                          subjectHref(
-                            { id: visitRelease, label: 'Long release title 日本語の長い題名 繁體中文版本' },
-                            locale,
-                          ),
-                          { packageId: 'example.harbor', releaseId: '1.2.0' },
-                          new URLSearchParams({ context: selected }).toString(),
-                        ),
-                      },
-                    ]}
-                  />
-                ) : undefined
-              }
-            />
-          </main>
-        ),
-      }),
-      history: createMemoryHistory({ initialEntries: ['/'] }),
-    });
-  }, [launcher, locale, origin, selected, state]);
+    return {
+      path: releaseEntryHref({ id: visitRelease, label: 'Lantern Bay', locale, context: selected, via: returnTo }),
+      content: (
+        <ReleaseFidelityPage
+          id={visitRelease}
+          context={selected}
+          locale={locale}
+          transport={transport}
+          search={async () => []}
+          returnTo={returnTo}
+          acquisition={
+            launcher && selected === candidateContext ? (
+              <ProjectRelease
+                context={{ subjectId: visitRelease, subjectType: 'wd:Q20631656', locale }}
+                data={undefined}
+                alternatives={[
+                  {
+                    version: '1.2.0',
+                    href: projectReleaseHref(
+                      subjectHref({ id: visitRelease, label: 'Lantern Bay · 1.2.0 · Windows · 日本語' }, locale),
+                      { packageId: 'example.harbor', releaseId: '1.2.0' },
+                      new URLSearchParams({ context: selected }).toString(),
+                    ),
+                  },
+                ]}
+              />
+            ) : undefined
+          }
+        />
+      ),
+    };
+  }, [launcher, locale, origin, selected, state, correction]);
   return (
-    <PatternStory path="/subjects/release/release" visitor="Signed Out">
-      <RouterProvider router={router} />
+    <PatternStory path={path} visitor="Signed In">
+      <AppShell>{content}</AppShell>
     </PatternStory>
   );
 }
@@ -108,6 +111,8 @@ type Story = StoryObj<typeof meta>;
 export const SelectedContext: Story = {};
 export const SelectedContextWithPublicOrigin: Story = { args: { origin: 'available' } };
 export const GlobalDestinations: Story = { args: { context: 'global' } };
+export const CorrectionDenied: Story = { args: { context: 'global', correction: 'denied' } };
+export const ChangedRevision: Story = { args: { context: 'global', correction: 'changed' } };
 export const EmptyStream: Story = { args: { state: 'empty' } };
 export const ConcealedTargets: Story = { args: { state: 'concealed' } };
 export const DestinationUnavailable: Story = { args: { state: 'destination-unavailable' } };

@@ -308,7 +308,10 @@ test('Complete Manga correction groups and deliberate submission family retains 
       expect(references[0]!.querySelector('p')?.textContent).toBe(m.correction_references());
       const parts = [...references[0]!.querySelectorAll('ul > li')];
       expect(parts.map((part) => part.querySelector('span')?.textContent?.trim())).toEqual(['URL:', 'name:']);
-      expect([...references[0]!.querySelectorAll('details code')].map((code) => code.textContent)).toEqual(['schema:url', 'schema:name']);
+      expect([...references[0]!.querySelectorAll('details code')].map((code) => code.textContent)).toEqual([
+        'schema:url',
+        'schema:name',
+      ]);
       expect([...fallback.querySelectorAll<HTMLAnchorElement>('a')].map((node) => node.getAttribute('href'))).toEqual([
         expect.stringContaining(mangaCreatorId),
         citation,
@@ -321,11 +324,10 @@ test('Complete Manga correction groups and deliberate submission family retains 
       expect(genre.getAttribute('data-classification-property')).toBe('schema:genre');
       expect(genre.textContent).toContain(m.classification_absence());
       expect(button(genre, m.facts_edit_field()).disabled).toBe(false);
-      heading(mount, 2, m.facts_selection({ count: 0, limit: factLimit }));
-      expect(button(mount, m.facts_submit()).disabled).toBe(true);
+      expect(mount.textContent).not.toContain(m.facts_submit());
       expect(button(mount, m.correction_reload()).disabled).toBe(false);
       const header = mount.querySelector('header')!;
-      const identity = header.querySelector('h2')!;
+      const identity = header.querySelector('h1')!;
       const reference = header.querySelector('[data-slot="resource-details"] button')!;
       expect(identity.compareDocumentPosition(reference) & 4).toBeTruthy();
       const details = await openResourceDetails(header, m.specialist_identity_reference());
@@ -584,7 +586,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
         continue;
       }
       expect(button(field(ui.host, 'number of pages'), m.facts_edit_field()).disabled).toBe(true);
-      expect(button(ui.host, m.facts_submit()).disabled).toBe(true);
+      expect(ui.host.textContent).not.toContain(m.facts_submit());
       expect(button(ui.host, m.correction_reload()).disabled).toBe(false);
     }
 
@@ -600,8 +602,8 @@ test('Complete Manga correction groups and deliberate submission family retains 
     );
     expect(ui.host.querySelector('header')).not.toBeNull();
     expect(ui.host.querySelector('h3')).toBeNull();
-    heading(ui.host, 2, m.facts_selection({ count: 0, limit: factLimit }));
-    expect(button(ui.host, m.facts_submit()).disabled).toBe(true);
+    expect(ui.host.textContent).toContain(m.correction_no_fields());
+    expect(ui.host.textContent).not.toContain(m.facts_submit());
     expect(ui.host.textContent).not.toContain('Native authored port');
 
     // Supplied-data growth only: distinct relation targets are admitted per-target slots, below

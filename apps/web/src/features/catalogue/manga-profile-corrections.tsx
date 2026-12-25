@@ -1,6 +1,8 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { SubjectFieldIndex } from './subject-edit-layout';
 import { WorkIdentity } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { pageText } from '../pages/data';
@@ -83,6 +85,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   const [drafts, setDrafts] = useState<FactDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const [reviewing, setReviewing] = useState<ReviewAddress>();
+  const comparison = useRef<HTMLDivElement>(null);
   const running = useRef(false);
   const subject = read?.public?.subject;
   const current = useMemo(
@@ -108,11 +111,25 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   const groups = subject && read ? mangaGroups(read.release, subject.type, locale) : undefined;
   const labels = mangaGroupLabels(locale);
   const section = useId();
-  const fieldGroups = groups
-    ? (['membership', 'creators', 'publication', 'classification'] as const)
-        .filter((group) => groups[group].length > 0 && (group !== 'classification' || disabled || !ports))
-        .map((group) => ({ group, fields: groups[group], label: labels[group] }))
-    : [];
+  const fieldGroups =
+    groups && subject
+      ? (['publication', 'membership', 'creators', 'classification'] as const)
+          .filter((group) => groups[group].length > 0 && (group !== 'classification' || disabled || !ports))
+          .map((group) => ({
+            group,
+            // Published identifiers distinguish similar editions before the blank fields.
+            fields:
+              group === 'publication'
+                ? [...groups[group]].sort(
+                    (a, b) => Number(!!subject.statements[b]?.length) - Number(!!subject.statements[a]?.length),
+                  )
+                : groups[group],
+            label: labels[group],
+          }))
+      : [];
+  const relations = !!(groups?.membership.length || groups?.creators.length);
+  const hasFields = groups && Object.values(groups).some((fields) => fields.length);
+  const fieldId = (property: string) => section + '-' + property;
   const classifications = classificationRead
     ? classificationFields(
         classificationRead.release,
@@ -143,6 +160,21 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
           ),
     ),
   );
+  const reviewable = !!reviewing && !!ports && inspection === 'allowed' && admitted.has(reviewing.property);
+  useLayoutEffect(() => {
+    if (!reviewable) return;
+    comparison.current?.focus({ preventScroll: true });
+    comparison.current?.scrollIntoView({ block: 'start' });
+  }, [reviewing, reviewable]);
+  function closeReview() {
+    if (!active()) return;
+    const link = [...(surface.current?.querySelectorAll<HTMLAnchorElement>('[data-fact-receipt]') ?? [])].find(
+      (entry) => entry.dataset.factReceipt === reviewing?.property,
+    );
+    setReviewing(undefined);
+    link?.focus({ preventScroll: true });
+    link?.scrollIntoView({ block: 'center' });
+  }
   const excluded = drafts.filter((draft) => !admitted.has(draft.property));
   // A retained unsent holder must be reconciled before any new batch is sealed.
   // Existing commands keep their original native replay boundary.
@@ -241,6 +273,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   const reloadFields = (
     <Button
       type="button"
+      data-slot="reload-manga-fields"
       className="ui-control-sm"
       variant="ghost"
       size="sm"
@@ -259,6 +292,10 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
         <>
           <WorkIdentity
             heading="h1"
+            caption={m.context_global({}, o)}
+            fallbackType={
+              subject.type === 'schema:PublicationVolume' ? m.manga_reader_volume({}, o) : m.manga_reader_series({}, o)
+            }
             actions={reloadFields}
             subject={subject}
             release={current.release}
@@ -272,24 +309,39 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
               </>
             }
           >
-            <DefinitionGuideLink locale={locale} address={{ type: subject.type }} />
+            {hasFields && <DefinitionGuideLink locale={locale} address={{ type: subject.type }} />}
           </WorkIdentity>
-          <WorkSections
-            compact
-            title={m.manga_edit({}, o)}
-            locale={locale}
-            sections={[
-              ...fieldGroups.map(({ group, label }) => ({
-                id: section + '-' + group,
-                label,
-              })),
-              ...(!disabled && ports && classifications.length
-                ? [{ id: section + '-classification', label: labels.classification }]
-                : []),
-              ...(ports ? [{ id: section + '-relations', label: m.relation_title({}, o) }] : []),
-              ...(ports && groups.writing.length ? [{ id: section + '-writing', label: labels.writing }] : []),
-            ]}
-          />
+          {!hasFields ? <p role="status">{m.correction_no_fields({}, o)}</p> : null}
+          {hasFields && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-6 border-y border-border">
+              <SubjectFieldIndex
+                locale={locale}
+                label={m.candidate_choose_field({}, o)}
+                fields={fieldGroups.flatMap(({ fields }) =>
+                  fields.map((property) => {
+                    const label = pageText(current.release.properties[property]?.labels, locale);
+                    return { id: fieldId(property), property, label: label.text || property, lang: label.lang };
+                  }),
+                )}
+              />
+              <WorkSections
+                compact
+                title={m.manga_edit({}, o)}
+                locale={locale}
+                sections={[
+                  ...fieldGroups.map(({ group, label }) => ({
+                    id: section + '-' + group,
+                    label,
+                  })),
+                  ...(!disabled && ports && classifications.length
+                    ? [{ id: section + '-classification', label: labels.classification }]
+                    : []),
+                  ...(ports && relations ? [{ id: section + '-relations', label: m.relation_title({}, o) }] : []),
+                  ...(ports && groups.writing.length ? [{ id: section + '-writing', label: labels.writing }] : []),
+                ]}
+              />
+            </div>
+          )}
           {!!excluded.length && <EditorFailure reason="stale" locale={locale} />}
           {excluded.map((draft) => (
             <ExcludedFact
@@ -302,66 +354,125 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
               onDiscard={discard}
             />
           ))}
-          {fieldGroups.map(({ group, fields, label }) => (
-            <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" key={group}>
-              <ContentItemHeading
-                level={2}
-                id={section + '-' + group}
-                tabIndex={-1}
-                className={`${workSectionTarget} border-b border-border pb-2 font-sans text-xl font-semibold`}
-              >
-                {label}
-              </ContentItemHeading>
-              {group === 'membership' && <p className="text-sm text-muted-foreground">{m.manga_order_help({}, o)}</p>}
-              {fields.map((property) =>
-                correctionProperty(current.release, subject.type, property) ? (
-                  <FactField
-                    key={property}
-                    property={property}
-                    read={current}
-                    locale={locale}
-                    href={href}
-                    busy={busy || disabled || !ports}
-                    canStage={drafts.length < factLimit}
-                    draft={drafts.find((draft) => draft.property === property)}
-                    onDiscard={discard}
-                    onChange={change}
-                    reviewPath={(draft) => batchReview.fieldAction(draft, locale, busy || disabled || !ports || needsReconciliation)}
-                    inspectionAvailability={inspection}
-                    onReview={(address) => active() && setReviewing(address)}
-                    onStage={(source) => {
-                      if (!active()) return;
-                      const next = stageFact(current, property, source);
-                      if (next)
-                        draftLabels.current.set(
-                          property,
-                          pageText(current.release.properties[property]!.labels, locale),
-                        );
-                      if (next)
-                        active() &&
-                          setDrafts((previous) => (previous.length < factLimit ? [...previous, next] : previous));
-                    }}
-                  />
-                ) : (
-                  <section key={property} className="min-w-0 [overflow-wrap:anywhere]">
-                    <ContentItemFrame
-                      as="div"
-                      className="grid min-w-0 items-start gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-6 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
+          {fieldGroups.map(({ group, fields, label }) => {
+            const relationGroup =
+              (group === 'creators' || group === 'membership') && fields.every((property) => !admitted.has(property));
+            const rows = fields.map((property) =>
+              correctionProperty(current.release, subject.type, property) ? (
+                <FactField
+                  key={property}
+                  fieldId={fieldId(property)}
+                  property={property}
+                  read={current}
+                  locale={locale}
+                  href={href}
+                  busy={busy || disabled || !ports}
+                  canStage={drafts.length < factLimit}
+                  draft={drafts.find((draft) => draft.property === property)}
+                  onDiscard={discard}
+                  onChange={change}
+                  reviewPath={(draft) =>
+                    batchReview.fieldAction(draft, locale, busy || disabled || !ports || needsReconciliation)
+                  }
+                  inspectionAvailability={inspection}
+                  onReview={(address) => active() && setReviewing(address)}
+                  onStage={(source) => {
+                    if (!active()) return;
+                    const next = stageFact(current, property, source);
+                    if (next)
+                      draftLabels.current.set(property, pageText(current.release.properties[property]!.labels, locale));
+                    if (next)
+                      active() &&
+                        setDrafts((previous) => (previous.length < factLimit ? [...previous, next] : previous));
+                  }}
+                />
+              ) : (
+                <section key={property} className="min-w-0 [overflow-wrap:anywhere]">
+                  <ContentItemFrame
+                    as="div"
+                    className="grid min-w-0 items-start gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-6 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
+                  >
+                    <ContentItemHeading
+                      level={3}
+                      id={fieldId(property)}
+                      tabIndex={-1}
+                      className={workSectionTarget + ' whitespace-normal text-base font-medium'}
+                      lang={pickText(current.release.properties[property]!.labels, locale).lang ?? undefined}
                     >
-                      <ContentItemHeading
-                        level={3}
-                        className="min-w-0 whitespace-normal text-lg font-semibold"
-                        lang={pickText(current.release.properties[property]!.labels, locale).lang ?? undefined}
-                      >
-                        {pickText(current.release.properties[property]!.labels, locale).text}
-                      </ContentItemHeading>
-                      <SelectedFacts property={property} read={current} locale={locale} />
-                    </ContentItemFrame>
-                  </section>
-                ),
-              )}
-            </section>
-          ))}
+                      {pickText(current.release.properties[property]!.labels, locale).text}
+                    </ContentItemHeading>
+                    <SelectedFacts property={property} read={current} locale={locale} />
+                  </ContentItemFrame>
+                </section>
+              ),
+            );
+
+            if (relationGroup)
+              return (
+                <details key={group} data-field-family className="min-w-0 border-b border-border pb-2">
+                  <NativeDisclosureSummary className="min-h-11 py-2">
+                    <h2
+                      id={section + '-' + group}
+                      tabIndex={-1}
+                      className={workSectionTarget + ' text-base font-semibold'}
+                    >
+                      {label}
+                    </h2>
+                  </NativeDisclosureSummary>
+                  {rows}
+                </details>
+              );
+            return (
+              <section className="min-w-0 wrap-anywhere" key={group}>
+                <ContentItemHeading
+                  level={2}
+                  id={section + '-' + group}
+                  tabIndex={-1}
+                  className={workSectionTarget + ' border-b border-border pb-2 font-sans text-xl font-semibold'}
+                >
+                  {label}
+                </ContentItemHeading>
+                {rows}
+              </section>
+            );
+          })}
+        </>
+      )}
+      {subject && current && groups && (
+        <>
+          {drafts.length > 1 && (
+            <p className="max-w-prose text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
+          )}
+          <FactBatchReviewControls
+            drafts={drafts}
+            read={current}
+            locale={locale}
+            review={batchReview}
+            surface={surface}
+            busy={busy}
+            disabled={disabled || !ports || needsReconciliation}
+            onSubmit={() => void submit()}
+          />
+          {reviewable && reviewing && ports && (
+            <div
+              ref={comparison}
+              tabIndex={-1}
+              className="min-w-0 space-y-2 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            >
+              <p className="text-sm text-muted-foreground wrap-anywhere">
+                <bdi lang={label?.lang ?? undefined}>{label?.text || m.subject_value_unlabelled({}, o)}</bdi> ·{' '}
+                {m.context_global({}, o)}
+              </p>
+              <ExactReview
+                key={reviewing.candidate}
+                id={subject.id}
+                locale={locale}
+                address={reviewing}
+                review={ports.review}
+                onClose={closeReview}
+              />
+            </div>
+          )}
         </>
       )}
       {!disabled && ports && classificationRead && (
@@ -384,30 +495,10 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
           review={ports.review}
         />
       )}
-      {subject && current && groups && (
-        <>
-          {!!drafts.length && (
-            <p className="max-w-prose text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
-          )}
-          <FactBatchReviewControls
-            drafts={drafts}
-            read={current}
-            locale={locale}
-            review={batchReview}
-            surface={surface}
-            busy={busy}
-            disabled={disabled || !ports || needsReconciliation}
-            onSubmit={() => void submit()}
-          />
-          {reviewing && ports && inspection === 'allowed' && admitted.has(reviewing.property) && (
-            <ExactReview id={subject.id} locale={locale} address={reviewing} review={ports.review} />
-          )}
-        </>
-      )}
       {ports && (
         <div className="space-y-6">
-          <section className="space-y-4">
-            {subject && (
+          <section className="space-y-4" hidden={!relations}>
+            {subject && relations && (
               <>
                 <h2
                   tabIndex={-1}
@@ -416,22 +507,18 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
                 >
                   {m.relation_title({}, o)}
                 </h2>
-                <p className="text-muted-foreground">{m.manga_relation_help({}, o)}</p>
+                <p className="max-w-prose text-sm text-muted-foreground">{m.manga_relation_help({}, o)}</p>
               </>
             )}
             {ports.relations}
           </section>
           {authored.current && (
-            <section className="space-y-4">
-              {subject && !!groups?.writing.length && (
-                <h2
-                  tabIndex={-1}
-                  id={section + '-writing'}
-                  className={`${workSectionTarget} border-t border-border pt-5 font-sans text-xl font-semibold`}
-                >
-                  {m.authored_title({}, o)}
-                </h2>
-              )}
+            <section
+              hidden={!groups?.writing.length}
+              id={section + '-writing'}
+              tabIndex={-1}
+              className={workSectionTarget}
+            >
               {ports.authored}
             </section>
           )}

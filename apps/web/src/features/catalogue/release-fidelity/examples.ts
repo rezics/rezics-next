@@ -1,3 +1,5 @@
+import { relationActions } from '../../../kernel/fake/catalogue-actions';
+import { readStatementEditor } from '../statement-editor';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import definitions from '../../../kernel/recorded/definitions-release.json';
@@ -14,7 +16,17 @@ const source = visitRelease,
   selectedContext = visitContext;
 
 /** Actual released definitions; only native response data is supplied by this bounded producer. */
-export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631656', locale = 'en') {
+export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631656', locale = 'en', varied = false) {
+  const companions = new Map(
+    Array.from(
+      { length: 22 },
+      (_, index) =>
+        [
+          index === 0 ? target : id(1000 + index),
+          `Lantern Bay · 1.${1 - Math.floor(index / 12)}.${2 - Math.floor((index % 12) / 4)} · ${['Windows', 'macOS', 'Linux', 'Switch'][index % 4]} · 日本語`,
+        ] as const,
+    ),
+  );
   const calls: { path: string; cursor: string | null; session: string | null; context: string | null }[] = [];
   const statement = (n: number, property: string, value: unknown) => ({
     id: id(n),
@@ -47,7 +59,9 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
     context,
     release: definitions.digest,
     revision: 1,
-    labels: { en: 'Long release title 日本語の長い題名 繁體中文版本' },
+    labels: {
+      en: varied ? 'Lantern Bay · 1.2.0 · Windows · 日本語' : 'Long release title 日本語の長い題名 繁體中文版本',
+    },
     descriptions: {},
     aliases: {},
     resolution: {},
@@ -83,7 +97,7 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
     unavailable = false,
     streamFailure = 0;
   let reads = 0;
-  const client = () => {
+  const client = (canPropose = false) => {
     const nativeSession = `native-current-session-${++reads}`;
     return createKernelClient('https://release.test', {
       fetch: (async (input, init) => {
@@ -95,34 +109,48 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
           session: request.headers.get('rezics-session-token'),
           context: url.searchParams.get('context'),
         });
-        if (url.pathname.includes('/definitions/releases/')) return Response.json(definitions);
-        const labels = { en: 'Companion release 文庫' };
+        if (url.pathname.endsWith('/viewerActions'))
+          return relationActions(request, await request.json(), [source], canPropose);
+        if (url.pathname.endsWith('/definitions/active') || url.pathname.includes('/definitions/releases/'))
+          return Response.json(definitions);
+        const detailId = url.pathname.split('/').at(-1)!;
+        const labelFor = (key: string) => (varied ? companions.get(key) : 'Companion release 文庫');
+        const labels = { en: labelFor(target) };
         const related = {
           [target]: { type, labels: concealed ? {} : labels },
-          [work]: { type: type === 'bf:Instance' ? 'schema:Book' : 'wd:Q689445', labels: { en: 'Original work 原作' } },
+          [work]: {
+            type: type === 'bf:Instance' ? 'schema:Book' : 'wd:Q689445',
+            labels: { en: varied ? 'Lantern Bay' : 'Original work 原作' },
+          },
         };
         if (url.pathname.endsWith('/relations') || url.pathname.endsWith('/links')) {
           if (streamFailure) return Response.json({}, { status: streamFailure });
           const property = url.searchParams.get('property')!;
           const later = url.searchParams.get('cursor') === 'later';
-          const rows = Array.from({ length: removed ? 0 : later ? 2 : 20 }, (_, index) => ({
-            statement: statement((later ? 200 : 100) + index, property, { type: 'value', content: target }),
-            summary: {
-              id: target,
-              type: property === 'schema:associatedMedia' ? 'schema:MediaObject' : type,
-              types: [type],
-              label: concealed ? undefined : { value: labels.en, language: 'en' },
-              creativeWork: true,
-              cover: null,
-            },
-            related: { [target]: { type, label: concealed ? undefined : { value: labels.en, language: 'en' } } },
-          }));
+          const rows = Array.from({ length: removed ? 0 : later ? 2 : 20 }, (_, index) => {
+            const ordinal = index + (later ? 20 : 0);
+            const companion = varied && ordinal > 0 ? id(1000 + ordinal) : target;
+            return {
+              statement: statement((later ? 200 : 100) + index, property, { type: 'value', content: companion }),
+              summary: {
+                id: companion,
+                type: property === 'schema:associatedMedia' ? 'schema:MediaObject' : type,
+                types: [type],
+                label: concealed ? undefined : { value: labelFor(companion), language: 'en' },
+                creativeWork: true,
+                cover: null,
+              },
+              related: {
+                [companion]: { type, label: concealed ? undefined : { value: labelFor(companion), language: 'en' } },
+              },
+            };
+          });
           return Response.json(
             {
               relations: rows,
               links: rows.map((row) => ({
                 ...row,
-                subject: target,
+                subject: row.summary.id,
                 assertion: row.statement,
                 statement: row.statement.id,
               })),
@@ -132,13 +160,13 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
           );
         }
         if (!url.pathname.endsWith(source) && unavailable) return Response.json({}, { status: 503 });
-        const detail = url.pathname.endsWith(target);
+        const detail = companions.has(detailId);
         return Response.json({
           subject: detail
             ? {
                 ...subject,
-                id: target,
-                labels,
+                id: detailId,
+                labels: { en: labelFor(detailId) },
                 statements: {
                   'schema:datePublished': [
                     {
@@ -169,6 +197,7 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
     });
   return {
     read,
+    readFacts: (canPropose: boolean) => readStatementEditor(client(canPropose), { id: source }, 'Bearer reader'),
     calls,
     subject,
     withhold: () => {

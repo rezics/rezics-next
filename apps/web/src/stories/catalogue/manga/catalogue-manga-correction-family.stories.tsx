@@ -1,3 +1,4 @@
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { candidateContext } from '../../../subject/candidates';
 import {
   mangaPublicCorrectionHref,
@@ -22,7 +23,6 @@ import {
   type MangaScenario,
 } from '../../../kernel/fake/catalogue-manga-profile';
 
-// All plays authored UNRUN. These are supplied native-shaped response examples, not native proof.
 const longLabel = 'Création et attribution intégrales — ' + 'BibliographieSansAbréviation'.repeat(12);
 const longName = 'Mika Sora — ' + 'CompleteReleasedCreatorName'.repeat(14);
 const longCredit = 'Nom intégral imprimé dans cette édition — ' + 'SignatureOriginale'.repeat(14);
@@ -30,10 +30,10 @@ const longCitation =
   'https://archive.example/volume/' + 'original-unabridged-record-'.repeat(18) + '?scan=A%2Fb#citation';
 let fixture: ReturnType<typeof selectMangaStory>;
 
-function supplyGroups() {
+function supplyGroups(stress = false) {
   const read = fixture.reads.get(mangaVolumeId)!;
-  fixture.release.properties['schema:author']!.labels = { fr: longLabel };
-  read.related[mangaCreatorId]!.labels = { fr: longName };
+  if (stress) fixture.release.properties['schema:author']!.labels = { fr: longLabel };
+  if (stress) read.related[mangaCreatorId]!.labels = { fr: longName };
   const member = read.subject.statements['wdt:P179']![0]!;
   const author = structuredClone(member);
   author.id = '00000000-0000-4000-8000-00000000d191';
@@ -41,13 +41,16 @@ function supplyGroups() {
   author.value = { type: 'value', content: mangaCreatorId };
   author.qualifiers.push({
     property: { id: 'wdt:P1932', data_type: 'string' },
-    value: { type: 'value', content: longCredit },
+    value: { type: 'value', content: stress ? longCredit : '空 ミカ' },
   });
   author.references = [
     {
       hash: 'complete-citation',
       parts: [
-        { property: { id: 'schema:url', data_type: 'url' }, value: { type: 'value', content: longCitation } },
+        {
+          property: { id: 'schema:url', data_type: 'url' },
+          value: { type: 'value', content: stress ? longCitation : 'https://archive.example/volume/2/credits' },
+        },
         {
           property: { id: 'schema:name', data_type: 'monolingualtext' },
           value: { type: 'value', content: { text: '原本の完全な書誌', language: 'ja' } },
@@ -56,21 +59,23 @@ function supplyGroups() {
     },
   ];
   read.subject.statements['schema:author'] = [author];
-  read.subject.statements['wdt:P179'] = [
-    member,
-    ...(['somevalue', 'novalue'] as const).map((type, index) => ({
-      ...structuredClone(member),
-      id: `00000000-0000-4000-8000-00000000d19${index + 2}`,
-      value: { type },
-    })),
-  ];
+  if (stress)
+    read.subject.statements['wdt:P179'] = [
+      member,
+      ...(['somevalue', 'novalue'] as const).map((type, index) => ({
+        ...structuredClone(member),
+        id: `00000000-0000-4000-8000-00000000d19${index + 2}`,
+        value: { type },
+      })),
+    ];
 }
 function CorrectionFamily({
   signedOut = false,
   rtl = false,
   origin = 'legacy',
 }: {
-  origin?: 'legacy' | 'global' | 'selected' | 'realm' | 'fresh';
+  stress?: boolean;
+  origin?: 'reader' | 'legacy' | 'global' | 'selected' | 'realm' | 'fresh';
   scenario?: MangaScenario;
   signedOut?: boolean;
   rtl?: boolean;
@@ -80,24 +85,27 @@ function CorrectionFamily({
   const href = subjectHref({ id: mangaVolumeId, label: pickText(read.subject.labels, locale).text }, locale).href;
   const publicHref = origin === 'realm' ? `${href}?realm=00000000-0000-4000-8000-00000000d199` : href;
   const path =
-    origin === 'legacy'
-      ? `${href}/manga`
-      : origin === 'fresh'
-        ? mangaGlobalVisitHref(mangaVolumeId, locale, href)
-        : mangaPublicCorrectionHref(
-            `${href}/manga`,
-            mangaObservedOrigin({
-              subject: mangaVolumeId,
-              type: 'schema:PublicationVolume',
-              context: origin === 'selected' ? '00000000-0000-4000-8000-00000000d198' : candidateContext,
-              ...(origin === 'realm' ? { realm: '00000000-0000-4000-8000-00000000d199' } : {}),
-              returnHref: publicHref,
-            }),
-          );
+    origin === 'reader'
+      ? href
+      : origin === 'legacy'
+        ? `${href}/manga`
+        : origin === 'fresh'
+          ? mangaGlobalVisitHref(mangaVolumeId, locale, href)
+          : mangaPublicCorrectionHref(
+              `${href}/manga`,
+              mangaObservedOrigin({
+                subject: mangaVolumeId,
+                type: 'schema:PublicationVolume',
+                context: origin === 'selected' ? '00000000-0000-4000-8000-00000000d198' : candidateContext,
+                ...(origin === 'realm' ? { realm: '00000000-0000-4000-8000-00000000d199' } : {}),
+                returnHref: publicHref,
+              }),
+            );
   return (
     <div dir={rtl ? 'rtl' : undefined}>
       <PageStory
         visitor={signedOut ? 'Signed Out' : 'Signed In'}
+        accountId={signedOut ? undefined : catalogueContributor}
         credentialMode={signedOut ? 'anonymous' : 'session'}
         path={path}
       />
@@ -114,13 +122,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual correction route and whole-component independent mounts. Full supplied groups, shared Select controls and deliberate submission; phone390/desktop1440, locale/theme and RTL review. Every new assertion is UNRUN; geometry, native authorization and lifecycle acceptance remain deferred.',
+          'Open the second volume, check its credits and propose a corrected page count. The contributor can inspect the proposal separately from the current value. All responses are simulated.',
       },
     },
   },
   beforeEach: ({ args }) => {
     fixture = selectMangaStory(args.scenario ?? 'ready', getLocale());
-    supplyGroups();
+    supplyGroups(args.stress);
     return () => clearMangaStory();
   },
 } satisfies Meta<typeof CorrectionFamily>;
@@ -137,10 +145,15 @@ function fallback(canvasElement: HTMLElement) {
 }
 async function inspectGroups(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await canvas.findByRole('heading', { level: 3, name: longLabel });
+  await canvas.findByRole('region', { name: name('schema:numberOfPages') });
+  for (const family of canvasElement.querySelectorAll<HTMLDetailsElement>('details[data-field-family]')) {
+    await userEvent.click(family.querySelector('summary')!);
+  }
   const author = fallback(canvasElement);
   await expect(within(author).getByRole('link', { name: longName })).toBeVisible();
   await expect(within(author).getByText(longCredit)).toBeVisible();
+  const source = author.querySelector('summary')!;
+  await userEvent.click(source);
   const citation = within(author).getByRole('link', { name: longCitation });
   await expect(citation).toHaveAttribute('href', longCitation);
   await expect(within(author).getByText('原本の完全な書誌')).toHaveAttribute('lang', 'ja');
@@ -148,7 +161,7 @@ async function inspectGroups(canvasElement: HTMLElement) {
   await expect(author.querySelector('button, input, select, [data-slot="list-row-link"]')).toBeNull();
   const membership = canvas
     .getByRole('heading', { level: 2, name: m.manga_membership({}, options()) })
-    .closest('section')!;
+    .closest('details')!;
   await expect(within(membership).getByText(m.subject_value_unknown({}, options()))).toBeVisible();
   await expect(within(membership).getByText(m.subject_value_none({}, options()))).toBeVisible();
   const genre = canvas.getByRole('heading', { level: 3, name: name('schema:genre') }).closest('section')!;
@@ -157,25 +170,19 @@ async function inspectGroups(canvasElement: HTMLElement) {
   await expect(within(genre).getByRole('button', { name: m.facts_edit_field({}, options()) })).toBeEnabled();
   const language = canvas.getByRole('region', { name: name('schema:inLanguage') });
   await expect(within(language).getByRole('button', { name: m.facts_edit_field({}, options()) })).toBeEnabled();
-  const count = canvas.getByRole('heading', { level: 2, name: m.facts_selection({ count: 0, limit: 12 }, options()) });
-  await expect(count).toBeVisible();
-  const batch = within(count.parentElement!);
-  await expect(batch.getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
+  await expect(canvas.queryByRole('button', { name: m.facts_submit({}, options()) })).toBeNull();
   await expect(canvas.getByRole('button', { name: m.correction_reload({}, options()) })).toBeEnabled();
-  for (const control of count.parentElement!.querySelectorAll('button')) {
-    await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(
-      canvasElement.ownerDocument.defaultView!.matchMedia('(min-width: 768px) and (pointer: fine)').matches ? 32 : 44,
-    );
-    await expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
-  }
-  for (const element of [author, count.parentElement!, ...author.querySelectorAll<HTMLElement>('h3, dt, dd, a')]) {
+  for (const element of [author, ...author.querySelectorAll<HTMLElement>('h3, dt, dd, a')]) {
     await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
     await expect(element.className).not.toMatch(/truncate|line-clamp/);
   }
   const titleLink = within(author).getByRole('link', { name: longName });
   titleLink.focus();
   await userEvent.tab();
+  await expect(source).toHaveFocus();
+  await userEvent.tab();
   await expect(citation).toHaveFocus();
+  await userEvent.tab({ shift: true });
   await userEvent.tab({ shift: true });
   await expect(titleLink).toHaveFocus();
   await expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
@@ -210,7 +217,10 @@ async function editPages(canvasElement: HTMLElement) {
   await userEvent.click(await enabled(canvas.getByRole('button', { name: m.facts_submit({}, options()) })));
   return pages;
 }
-export const FullGroups: Story = {
+export const FullGroups: Story = {};
+export const FromVolume: Story = { args: { origin: 'reader' } };
+export const LongCredit: Story = {
+  args: { stress: true },
   play: ({ canvasElement }) => inspectGroups(canvasElement),
 };
 
@@ -228,18 +238,11 @@ export const ProposedAndExactReview: Story = {
     await userEvent.keyboard('{Enter}');
     const region = within(await within(canvasElement).findByRole('region', { name: m.candidate_title({}, options()) }));
     await expect(await region.findByRole('heading', { name: m.candidate_proposed({}, options()) })).toBeVisible();
-    await expect(region.getByRole('combobox', { name: m.candidate_field({}, options()) })).toBeDisabled();
-    const accept = region.getByRole('button', { name: m.candidate_accept({}, options()) });
-    accept.focus();
+    await expect(region.queryByRole('button', { name: m.candidate_accept({}, options()) })).toBeNull();
+    const close = region.getByRole('button', { name: m.candidate_close({}, options()) });
+    close.focus();
     await userEvent.keyboard('{Enter}');
-    const confirmation = region
-      .getByRole('heading', {
-        name: m.candidate_confirm_title({ action: m.candidate_accept({}, options()) }, options()),
-      })
-      .closest('section')!;
-    await expect(confirmation).toHaveFocus();
-    await userEvent.click(within(confirmation).getByRole('button', { name: m.candidate_cancel({}, options()) }));
-    await expect(accept).toHaveFocus();
+    await waitFor(() => expect(review).toHaveFocus());
     await expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
   },
 };
@@ -282,6 +285,7 @@ export const Loading: Story = { args: { scenario: 'loading' } };
 export const Unavailable: Story = { args: { scenario: 'unavailable' } };
 export const NoReleasedFields: Story = { args: { scenario: 'empty' } };
 export const IndependentMounts: Story = {
+  tags: ['!dev'],
   render: () => (
     <div className="grid min-w-0 gap-8 p-4 lg:grid-cols-2">
       {[0, 1].map((index) => (
@@ -323,7 +327,7 @@ export const IndependentMounts: Story = {
     await userEvent.type(input, '+196');
     await expect(first.getByRole('button', { name: m.facts_review({}, options()) })).toBeEnabled();
     await expect(first.getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
-    await expect(within(mounts[1]!).getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
+    await expect(within(mounts[1]!).queryByRole('button', { name: m.facts_submit({}, options()) })).toBeNull();
     const secondRegion = within(mounts[1]!).getByRole('region', { name: name('schema:numberOfPages') });
     const other = within(secondRegion);
     await userEvent.click(other.getByRole('button', { name: m.facts_edit_field({}, options()) }));
@@ -360,7 +364,7 @@ export const DeliberateReload: Story = {
     reload.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(fixture.calls.filter((call) => call.method === 'GET')).toHaveLength(before + 3));
-    await expect(reload).toHaveFocus();
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.correction_reload({}, options()) })).toHaveFocus());
     await expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
   },
 };

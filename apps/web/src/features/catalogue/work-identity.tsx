@@ -24,6 +24,8 @@ export function WorkIdentity({
   href,
   name,
   help,
+  caption,
+  fallbackType,
   heading: Heading = 'h2',
   actions,
   children,
@@ -34,6 +36,8 @@ export function WorkIdentity({
   href: string;
   name: string;
   help: ReactNode;
+  caption?: string;
+  fallbackType?: string;
   heading?: 'h1' | 'h2';
   actions?: ReactNode;
   children: ReactNode;
@@ -60,8 +64,9 @@ export function WorkIdentity({
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm">
           <span lang={type.lang ?? undefined} className="text-muted-foreground">
-            {type.text || m.guide_missing({}, o)}
+            {type.text || fallbackType || m.guide_missing({}, o)}
           </span>
+          {caption && <span className="text-muted-foreground">{caption}</span>}
           <SubjectTermsEntry id={subject.id} label={title.text} locale={locale} className={workLink} />
         </div>
       </section>

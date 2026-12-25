@@ -681,10 +681,7 @@ function CharacterClassificationLive({
   const [source, setSource] = useState(selected.length === 1 ? selected[0]!.id : '');
   const selectedIndex = selected.findIndex((statement) => statement.id === source);
   const sourceChoice = selectedIndex >= 0 ? source : '';
-  const sourceName =
-    selectedIndex >= 0
-      ? selectedClassificationTarget(selected[selectedIndex]!, read.public.related, locale)
-      : undefined;
+  const sources = selected.map((statement) => selectedClassificationTarget(statement, read.public.related, locale));
   useLayoutEffect(() => {
     if (source && !selected.some((statement) => statement.id === source)) setSource('');
   }, [selected, source]);
@@ -701,7 +698,7 @@ function CharacterClassificationLive({
   const [picked, setPicked] = useState<EntityPickerSubject[]>([]);
   const [localBusy, setLocalBusy] = useState(false);
   const busy = parentBusy || localBusy;
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewTrigger, setReviewTrigger] = useState<HTMLButtonElement>();
   const [confirmation, setConfirmation] = useState<{ draft: FactDraft; active: () => boolean }>();
   const running = useRef(false);
   const retired = useRef(false);
@@ -798,7 +795,7 @@ function CharacterClassificationLive({
       setDraft(undefined);
       setPicked([]);
       setConfirmation(undefined);
-      setReviewing(false);
+      setReviewTrigger(undefined);
       setSource(selected.length === 1 ? selected[0]!.id : '');
     },
   );
@@ -827,8 +824,8 @@ function CharacterClassificationLive({
   const result = draft?.result;
   const feedback = admitted && draft ? factStatementFeedback(draft, read.release, locale, feedbackId) : undefined;
   const reviewTransport = useMemo(
-    () => (reviewing && result?.ok ? review(property, result.session) : null),
-    [review, property, result, reviewing],
+    () => (reviewTrigger && result?.ok ? review(property, result.session) : null),
+    [review, property, result, reviewTrigger],
   );
   const label = admitted
     ? pageText(definition.labels, locale)
@@ -853,7 +850,7 @@ function CharacterClassificationLive({
     const baseline = selectedSource ? classificationStatementInput(selectedSource) : null;
     setConfirmation(undefined);
     setPicked([]);
-    setReviewing(false);
+    setReviewTrigger(undefined);
     const next: FactDraft = {
       holder: crypto.randomUUID(),
       property,
@@ -918,7 +915,7 @@ function CharacterClassificationLive({
     setConfirmation(undefined);
     setDraft(undefined);
     setPicked([]);
-    setReviewing(false);
+    setReviewTrigger(undefined);
     setSource(selected.length === 1 ? selected[0]!.id : '');
   };
   const discard = () => {
@@ -980,15 +977,42 @@ function CharacterClassificationLive({
       const entry = selectedClassificationTarget(statement, read.public.related, locale);
       return entry.state === 'available' && entry.label === identity.label && entry.id !== identity.id;
     });
+  function sourceLabel(index: number) {
+    const item = sources[index];
+    if (!item) return m.correction_choose({}, o);
+    const position = m.facts_selected_value({ number: index + 1 }, o);
+    if (item.state === 'hidden') return position;
+    const duplicate = sources.some((peer, i) => i !== index && peer.label === item.label);
+    return (
+      <>
+        {item.label && <bdi lang={item.lang}>{item.label}</bdi>}
+        {(!item.label || duplicate) && (
+          <>
+            {item.label && ' · '}
+            <bdi dir="ltr">{shortenIdentifier(item.id, peers)}</bdi>
+          </>
+        )}
+        {' · '}
+        {position}
+      </>
+    );
+  }
   const fieldSubmit = !reviewChangedSet || !!draft?.command;
   return (
-    <section className="min-w-0" data-classification-property={property}>
+    <section
+      className="min-w-0 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      data-classification-property={property}
+      tabIndex={-1}
+      aria-labelledby={`${feedbackId}-property`}
+    >
       <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t py-4 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <ContentItemHeading
             level={3}
             id={`${feedbackId}-property`}
-            className="min-w-0 text-lg font-semibold leading-snug first-letter:uppercase"
+            data-fact-holder={draft ? factHolder(draft) : undefined}
+            tabIndex={draft ? -1 : undefined}
+            className="min-w-0 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-ring text-lg font-semibold leading-snug first-letter:uppercase"
             lang={label.lang}
             dir="auto"
           >
@@ -1002,13 +1026,8 @@ function CharacterClassificationLive({
               </code>
             ) : null}
           </ContentItemHeading>
-          {draft && (
-            <div
-              data-fact-holder={factHolder(draft)}
-              aria-describedby={`${feedbackId}-property`}
-              tabIndex={-1}
-              className="flex items-center gap-1.5 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            >
+          {draft && !draft.command && !result?.ok && (
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <LockKeyhole className="size-3.5" aria-hidden />
               {m.facts_private({}, o)}
             </div>
@@ -1035,24 +1054,14 @@ function CharacterClassificationLive({
                         className="w-full min-w-0 max-w-full [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-2 [&:focus-visible]:outline-ring"
                         aria-label={m.facts_choose_value({}, o)}
                       >
-                        <SelectValue>
-                          {sourceName
-                            ? [
-                                m.facts_selected_value({ number: selectedIndex + 1 }, o),
-                                sourceName.label,
-                                sourceName.state !== 'hidden' && shortenIdentifier(sourceName.id, peers),
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')
-                            : m.correction_choose({}, o)}
-                        </SelectValue>
+                        <SelectValue>{sourceLabel(selectedIndex)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
                           <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
                           {selected.map((statement, index) => (
                             <SelectItem key={statement.id} value={statement.id}>
-                              {m.facts_selected_value({ number: index + 1 }, o)}
+                              {sourceLabel(index)}
                             </SelectItem>
                           ))}
                         </SelectGroup>
@@ -1287,11 +1296,13 @@ function CharacterClassificationLive({
             {result?.ok ? (
               <>
                 <p role="status">{m.correction_proposed({}, o)}</p>
-                <p className="text-sm text-muted-foreground">{m.classification_review_native({}, o)}</p>
                 <Button
                   className={actionClassName}
-                  onClick={() => {
-                    if (usable()) setReviewing(true);
+                  aria-expanded={!!reviewTrigger}
+                  onClick={(event) => {
+                    if (!usable()) return;
+                    event.currentTarget.focus({ preventScroll: true });
+                    setReviewTrigger(event.currentTarget);
                   }}
                 >
                   {m.correction_review({}, o)}
@@ -1301,13 +1312,18 @@ function CharacterClassificationLive({
                     {m.classification_read_current({}, o)}
                   </Button>
                 )}
-                {reviewing && reviewTransport && (
+                {reviewTrigger && reviewTransport && (
                   <div className="min-w-0 [&_button]:[overflow-wrap:anywhere] [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-ring [&_[data-slot=select-trigger]]:w-full [&_label]:flex-wrap [&_label]:whitespace-normal">
                     <CandidateReview
                       id={read.public.subject.id}
                       locale={locale}
                       initialProperty={property}
                       exactCandidate={result.candidate}
+                      reviewTrigger={reviewTrigger}
+                      onClose={() => {
+                        setReviewTrigger(undefined);
+                        reviewTrigger.focus();
+                      }}
                       slot={classificationCandidateSlot(draft.statement, read.release)}
                       transport={reviewTransport}
                     />

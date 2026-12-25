@@ -1,3 +1,4 @@
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { inspectCorrectionIdentity } from '../../support/correction-identity';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -38,6 +39,8 @@ function MangaStory({
   return (
     <PageStory
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
+      accountId={signedOut ? undefined : catalogueContributor}
+      credentialMode={signedOut ? 'anonymous' : 'session'}
       path={correction ? `${href}/manga` : '/catalogue/manga'}
     />
   );
