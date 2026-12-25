@@ -108,7 +108,8 @@ test('mounted work, series and edition use supplied grain, authors, directed ord
     expect(volumeRows()).toHaveLength(8);
     const volume = volumeRows()[0]!;
     expect(volume.closest('li')?.textContent).toContain('上巻・02a');
-    expect(volume.querySelector('button')?.textContent).toBe('Harbour work');
+    expect(volume.querySelector('a')?.textContent).toBe('Harbour work');
+    expect(volume.querySelector('button')?.getAttribute('aria-label')).toContain('Harbour work');
     expect(volume.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
     expect(volume.querySelector('details')).toBeNull();
     expect(volume.querySelector('a[data-slot="volume-cover"]')?.getAttribute('href')).toContain(literaryIds.member);

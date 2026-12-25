@@ -38,7 +38,7 @@ claimed focus. Equal actual values preserve the visit; later changes to either f
 preferences, retire it permanently. First preparation never excuses a source or authority replacement.
 
 Each relation window keeps its own heading, admitted count, rows and continuation.
-In Contents, the volume title toggles its chapters and its cover links to the exact volume. Each group
+In Contents, the title and cover open the exact volume. Chapters expands its contents in place. Each group
 shows up to eight rows and can reveal another batch in place. Each appended native window retains its
 own cursor for returns. Show less discards appended windows and restores the first eight rows. Counts are omitted if any row
 is concealed. Overview offers one link for each available destination. Escape closes the inspector and restores its row control.

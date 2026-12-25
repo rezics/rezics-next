@@ -7,6 +7,7 @@ import {
   literaryGrainRow,
   literaryIds,
 } from '../../../features/catalogue/literary-reader/examples';
+import { getLocale } from '../../../paraglide/runtime';
 import { LiteraryVisit } from '../../support/literary-overview-story';
 
 const client = new QueryClient();
@@ -43,7 +44,7 @@ function Addressed({ args, search = '' }: { args: ComponentProps<typeof Literary
   return (
     <QueryClientProvider client={client}>
       <div className="mx-auto max-w-5xl p-4">
-        <LiteraryReaderEntry {...args} />
+        <LiteraryReaderEntry {...args} locale={getLocale()} compactContents={args.view === 'contents'} />
       </div>
     </QueryClientProvider>
   );
@@ -69,11 +70,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Series: Story = {
+  name: 'Series as a member',
   render: () => <LiteraryVisit subject="series" view="overview" />,
   parameters: { controls: { disable: true } },
 };
 export const Visitor: Story = {
-  render: () => <LiteraryVisit subject="series" view="overview" visitor />,
+  name: 'Book as a visitor',
+  render: () => <LiteraryVisit subject="work" view="overview" visitor />,
   parameters: { controls: { disable: true } },
 };
 export const EditionVisitor: Story = {

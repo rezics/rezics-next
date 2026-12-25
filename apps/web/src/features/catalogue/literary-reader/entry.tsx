@@ -57,6 +57,7 @@ export function LiteraryReaderEntry({
   selectedStreamDirection,
   viewer = null,
   compactContents = false,
+  directoryNodes,
   pageOwnsTitle = false,
 }: {
   work: Subject;
@@ -78,6 +79,7 @@ export function LiteraryReaderEntry({
   selectedStreamDirection?: 'forward' | 'inverse' | undefined;
   viewer?: string | null;
   compactContents?: boolean;
+  directoryNodes?: readonly string[] | undefined;
   pageOwnsTitle?: boolean;
 }) {
   const anchor = usePanelAnchor('literary-reader');
@@ -545,6 +547,7 @@ export function LiteraryReaderEntry({
                   <LiteraryStreams
                     key={kind}
                     candidates={candidates}
+                    directoryOwnsChoices={candidates.every(({ node }) => directoryNodes?.includes(node))}
                     active={active}
                     definitions={definitions}
                     locale={locale}
