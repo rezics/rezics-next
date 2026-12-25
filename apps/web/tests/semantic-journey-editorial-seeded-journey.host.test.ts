@@ -320,13 +320,16 @@ nativeTest(
         await route.continue();
       };
       await page.route('**/_serverFn/**', dropFirstProposalResponse);
-      await form.getByRole('button', { name: m.correction_submit() }).focus();
+      await form.getByRole('button', { name: m.authored_preview_draft() }).click();
+      await page.getByRole('button', { name: m.authored_continue_review() }).click();
+      await page.getByRole('button', { name: m.authored_submit_contribution() }).focus();
       await page.keyboard.press('Enter');
       const retry = page.getByRole('button', { name: m.correction_retry() });
       await visible(retry).toBeVisible();
       await retry.click();
       await page.unroute('**/_serverFn/**', dropFirstProposalResponse);
       await visible(page.getByRole('button', { name: m.correction_review() })).toBeVisible();
+      await page.getByRole('button', { name: m.authored_compose_step() }).click();
       await visible(page.getByRole('region', { name: m.authored_selected() })).toContainText(currentText);
       await visible(page.getByRole('region', { name: m.authored_selected() })).not.toContainText(replacementText);
       await stack.syncKernelRequests();
@@ -364,8 +367,7 @@ nativeTest(
       await visible(review).toBeVisible();
       await review.getByRole('button', { name: m.candidate_accept() }).click();
       await review.getByRole('button', { name: m.candidate_accept() }).last().click();
-      await visible(review.getByText(m.candidate_accepted())).toBeVisible();
-      await review.getByRole('button', { name: m.candidate_reload() }).click();
+      await visible(review.getByText(m.candidate_unselected())).toBeVisible();
       const oldChoice = review.locator('[data-candidate-choice]').filter({ hasText: currentText });
       const newChoice = review.locator('[data-candidate-choice]').filter({ hasText: replacementText });
       await oldChoice.getByRole('checkbox').click();

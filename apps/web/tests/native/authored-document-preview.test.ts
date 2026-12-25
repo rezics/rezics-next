@@ -125,6 +125,8 @@ test('a contributor previews, edits, submits and explicitly selects the exact au
     await form.getByLabel(m.authored_language()).fill('en');
     await form.getByLabel(m.authored_licence()).fill('CC-BY-4.0');
     await form.getByLabel(m.authored_citation()).fill(citation);
+    await form.getByRole('button', { name: m.authored_citation_options() }).click();
+    await expect(form.getByLabel(m.authored_citation())).toHaveValue(citation);
     await chooseBrowserSelect(form.getByLabel(m.correction_add_part(), { exact: true }), 'language');
     await form.getByRole('button', { name: m.correction_add() }).click();
     await form.getByLabel(m.correction_value()).last().fill('en');
@@ -149,7 +151,7 @@ test('a contributor previews, edits, submits and explicitly selects the exact au
     await expect(review).toBeFocused();
     await expect(review).toContainText(m.authored_submit_notice());
     await review.getByRole('button', { name: m.authored_edit_draft() }).click();
-    await expect(page.getByRole('button', { name: m.authored_review_step() })).toBeDisabled();
+    await expect(page.getByRole('button', { name: m.authored_submit_contribution() })).toHaveCount(0);
     await expect(original).toBeFocused();
     await form.getByLabel(m.authored_language()).fill('fr');
     await form.getByRole('button', { name: m.authored_preview_draft() }).click();

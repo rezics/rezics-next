@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { profileTarget } from '../profile-sections';
 import { ProducerHistoryEntry } from '../producer-history/entry';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
@@ -62,6 +63,7 @@ function BiographyGroup({
   review: (property: string, session?: string) => CandidateTransport;
   restoredAssertion?: string | undefined;
 }) {
+  const fields = group.fields.filter((field) => field.status !== 'unsupported');
   return (
     <section
       id={`people-group-${group.kind}`}
@@ -72,8 +74,12 @@ function BiographyGroup({
       <ContentItemHeading level={2} className="text-xl font-semibold tracking-tight">
         {groupTitle(group.kind, locale)}
       </ContentItemHeading>
-      <p className="max-w-prose text-sm leading-6 text-muted-foreground">{groupHelp(group.kind, locale)}</p>
-      {group.fields.map((field) =>
+      {fields.length > 0 ? (
+        <p className="max-w-prose text-sm leading-6 text-muted-foreground">{groupHelp(group.kind, locale)}</p>
+      ) : (
+        <p role="status">{m.people_biography_unsupported({}, { locale: locale as never })}</p>
+      )}
+      {fields.map((field) =>
         field.kind === 'biography' ? (
           <PeopleBiographyDocuments
             key={field.id}
@@ -82,10 +88,7 @@ function BiographyGroup({
             locale={locale}
             restoredAssertion={restoredAssertion}
           />
-        ) : field.editor === 'relation' ||
-          field.status === 'unsupported' ||
-          field.facts.length > 0 ||
-          (search && field.editor === 'item') ? (
+        ) : field.editor === 'relation' || field.facts.length > 0 || (search && field.editor === 'item') ? (
           <PeopleSelectedItems
             key={field.id}
             field={field}
@@ -124,6 +127,7 @@ export function PeopleBiographyGroups({
 }) {
   const o = { locale: locale as never };
   const subject = read.public.subject;
+  const router = useRouter({ warn: false });
   const active = useCurrentReadingActive();
   const visible = useCurrentReadingVisible();
   const title = peopleSubjectLabel(subject, locale).text;
@@ -136,7 +140,7 @@ export function PeopleBiographyGroups({
   const focused = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!visible || !active()) return;
-    const url = new URL(window.location.href);
+    const url = new URL(router?.history.location.href ?? window.location.href, window.location.href);
     const locator = personBiographyReturn(url.hash);
     if (!locator) {
       setVisit(undefined);
@@ -149,6 +153,7 @@ export function PeopleBiographyGroups({
       url.searchParams.get('context') === locator.context &&
       subject.context === locator.context &&
       !!field &&
+      field.status !== 'unsupported' &&
       (!locator.assertion || field.facts.some((fact) => fact.id === locator.assertion));
     setVisit({ locator, current });
   }, [active, groups, subject, read.release, visible]);

@@ -270,7 +270,7 @@ test('a contributor submits, retries, reviews and selects an original abstract t
       .getByRole('region', { name: m.candidate_confirm_title({ action: m.candidate_accept() }), exact: true })
       .getByRole('button', { name: m.candidate_accept(), exact: true })
       .click();
-    await expect(review.getByText(m.candidate_accepted())).toBeVisible();
+    await expect(review.getByText(m.candidate_unselected())).toBeVisible();
     await expect(selectedRegion).toContainText(currentText);
 
     const afterAcceptance = await stack.kernel(`/v1/subjects/${subjectId}`);
@@ -280,7 +280,6 @@ test('a contributor submits, retries, reviews and selects an original abstract t
     };
     expect(acceptedBody.subject.statements[property]?.map((statement) => statement.id)).toEqual([initialStatementId]);
 
-    await review.getByRole('button', { name: m.candidate_reload() }).click();
     const oldChoice = review.locator('[data-candidate-choice]').filter({ hasText: currentText });
     const newChoice = review.locator('[data-candidate-choice]').filter({ hasText: replacementText });
     const oldCheckbox = oldChoice.getByRole('checkbox');

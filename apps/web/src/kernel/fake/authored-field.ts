@@ -1,4 +1,5 @@
-import { createKernelClient } from '@rezics/client';
+import { relationActions } from './catalogue-actions';
+import { createKernelClient, type SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { candidateFixture } from './subject-candidates';
@@ -38,6 +39,7 @@ export const authoredProperty = 'schema:abstract';
 
 export type AuthoredFixtureOptions = {
   selected?: boolean;
+  contributorSubject?: SubjectRead;
   holdRead?: () => Promise<void>;
 };
 
@@ -48,7 +50,7 @@ export function authoredFixture(
   options: AuthoredFixtureOptions = {},
 ) {
   const field = scenario === 'history' ? 'rezics:history' : authoredProperty;
-  const base = candidateFixture('ready', locale, field);
+  const base = candidateFixture('ready', locale, field, options.contributorSubject);
   const release = structuredClone(definitions.release) as Release;
   if (scenario === 'empty')
     release.types[base.publicRead.subject.type]!.properties = release.types[
@@ -171,6 +173,8 @@ export function authoredFixture(
     });
     if (path === '/v1/viewerActions' && scenario === 'actions-unavailable')
       return json({ code: 'dependency_unavailable' }, 503);
+    if (path === '/v1/viewerActions' && options.contributorSubject)
+      return relationActions(request, body, [base.id], scenario !== 'actions-denied');
     if (path === '/v1/viewerActions') {
       const viewerActions =
         scenario === 'actions-denied'
