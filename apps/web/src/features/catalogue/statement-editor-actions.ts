@@ -30,6 +30,11 @@ export function editorAddress(value: unknown): EditorAddress {
   };
 }
 
+/** Revalidate the public source and released definitions without asking for viewer capabilities. */
+export const readPublicCorrection = createServerFn({ method: 'GET', strict: false })
+  .validator(editorAddress)
+  .handler(async ({ data }): Promise<EditorRead> => readStatementEditor(kernelClient(), data));
+
 // POST actions use the existing origin, session and CSRF middleware. Credentials stay on the server.
 export const readCorrection = createServerFn({ method: 'POST', strict: false })
   .validator(originalReaderInput(editorAddress))

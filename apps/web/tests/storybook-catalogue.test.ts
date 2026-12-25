@@ -363,7 +363,10 @@ describe('Storybook catalogue', () => {
   test('opens Launcher from Overview and follows the original installation bookmark', async () => {
     await withPage(async (page) => {
       const docs = await overview(page);
-      await docs.getByRole('link', { name: 'Launcher library', exact: true }).click();
+      const filter = docs.getByRole('searchbox', { name: 'Filter examples' });
+      await filter.fill('launcher library');
+      await filter.press('Tab');
+      await page.keyboard.press('Enter');
       const launcherFrame = page.frameLocator('#storybook-ref-launcher');
       const search = launcherFrame.getByRole('searchbox', { name: 'Search installed games' });
       await search.fill('Orchard');

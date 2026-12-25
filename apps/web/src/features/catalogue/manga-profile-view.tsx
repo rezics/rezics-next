@@ -111,11 +111,13 @@ function MangaProfileEditorLive({
   correction,
   retrySession,
   identityIntake,
+  returnTo,
   visit,
 }: {
   id?: string | undefined;
   visit?: MangaPublicVisit | undefined;
   address?: string | undefined;
+  returnTo?: string | undefined;
   locale: string;
   session: string;
   transport: MangaTransport;
@@ -201,7 +203,7 @@ function MangaProfileEditorLive({
   const pending = retrying || (failed && query.isFetching);
   return (
     <article className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-      {(!id || session !== 'signed-in' || !read?.public) && (
+      {(!id || !read?.public || (session !== 'signed-in' && session !== 'signed-out')) && (
         <ViewHeadingActions
           headingClassName={id ? 'font-sans text-lg sm:text-xl' : 'font-sans'}
           label={id ? m.manga_edit({}, o) : m.manga_title({}, o)}
@@ -212,6 +214,7 @@ function MangaProfileEditorLive({
         <MangaPublicVisitNotice id={id} locale={locale} visit={visit} changed={!!candidate && !originMatches} />
       )}
       {session !== 'signed-in' &&
+        (!id || session !== 'signed-out') &&
         (session === 'unavailable' ? (
           <div className="space-y-3">
             <p role="alert">{m.catalogue_create_unavailable({}, o)}</p>
@@ -252,6 +255,13 @@ function MangaProfileEditorLive({
         )}
         {id ? (
           <MangaCorrections
+            key={session}
+            guestReturnTo={
+              session === 'signed-out' && subject && read?.public
+                ? (returnTo ??
+                  `${subjectHref({ id, label: pickText(subject.labels, locale).text }, locale).href}/manga`)
+                : undefined
+            }
             read={read}
             revision={String(query.dataUpdatedAt)}
             locale={locale}

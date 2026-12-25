@@ -75,10 +75,14 @@ export const GuestTraversal: Story = {
       await expect(
         canvasElement.querySelector('[data-phone-navigation], [data-shell-header], [data-shell-desktop-navigation]'),
       ).toBeNull();
-      const outline = canvas.getByText(m.book_reader_outline(), { selector: 'summary span' }).closest('summary')!;
+      const outline = canvas.getByText(m.book_reader_context(), { selector: 'summary span' }).closest('summary')!;
       await userEvent.click(outline);
       const trail = canvas.getByRole('navigation', { name: m.book_reader_context() });
-      const links = [...trail.querySelectorAll('a')];
+      const path = within(trail);
+      const folded = path.queryByText(m.book_reader_full_path())?.closest('summary');
+      if (folded) await userEvent.click(folded);
+      const links = path.getAllByRole('link');
+      for (const link of links) await expect(link).toBeVisible();
       await expect(links.map((link) => link.textContent)).toEqual([
         m.book_reader_root(),
         catalogueStressVolume(1),
@@ -89,12 +93,11 @@ export const GuestTraversal: Story = {
     };
     await chapterReady(1);
 
-    const next = await canvas.findAllByRole('link', { name: `${m.book_reader_next()} ${chapterTitle(2)}` });
-    await userEvent.click(next[0]!);
+    const next = await canvas.findByRole('link', { name: `${m.book_reader_next()} ${chapterTitle(2)}` });
+    await userEvent.click(next);
     await chapterReady(2);
     await expect(canvas.queryByRole('button', { name: m.book_reader_checkpoint_save() })).toBeNull();
     await expect(canvas.queryByText(m.book_reader_bookmarks())).toBeNull();
-    await userEvent.click(canvas.getByText(m.book_reader_tools(), { selector: 'summary span' }).closest('summary')!);
     const contents = canvas.getByRole('link', { name: m.book_reader_contents() });
     const origin = new URL(contents.getAttribute('href')!, window.location.origin);
     await expect(origin.searchParams.get('view')).toBe('contents');
@@ -308,8 +311,7 @@ export const FirstSaveReturn: Story = {
       expect(gap).toBeGreaterThanOrEqual(0);
       expect(gap).toBeLessThan(32);
     });
-    const footer = within(canvas.getByRole('navigation', { name: m.book_reader_navigation() }));
-    footer.getByRole('button', { name: m.book_reader_contents() }).focus();
+    canvas.getByRole('link', { name: m.book_reader_contents() }).focus();
     await userEvent.keyboard('{Enter}');
     const selected = await canvas.findByRole('link', {
       name: `${m.book_reader_open_chapter()} · ${chapterTitle(2)}`,

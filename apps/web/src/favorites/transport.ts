@@ -2,6 +2,7 @@ import { contentFavorites } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { presentSavedSubjects } from './subject';
 import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../moderation/private-reader-origin';
@@ -72,16 +73,20 @@ export const readFavorites = createServerFn({ method: 'GET' })
             ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
           },
         });
-        return result.status === 200 &&
-          !result.error &&
-          result.data &&
-          result.data.collectionId === data.collectionId &&
-          Array.isArray(result.data.entries) &&
-          result.data.entries.every(
+        const page = result.data;
+        if (
+          result.status !== 200 ||
+          result.error ||
+          !page ||
+          page.collectionId !== data.collectionId ||
+          !Array.isArray(page.entries) ||
+          !page.entries.every(
             (entry) => (entry.audience === 'public' || entry.audience === 'private') && isFavoriteNote(entry.note),
           )
-          ? { kind: 'list', readerOrigin, page: result.data }
-          : failure(result.status);
+        )
+          return failure(result.status);
+        await presentSavedSubjects(page.entries, options.fetch.signal, options.headers.authorization);
+        return { kind: 'list', readerOrigin, page };
       }
       const scope = data.copies ? { copies: data.copies } : {};
       const result = await client.states.get({

@@ -103,7 +103,8 @@ export function BangumiRowReview({
         <div className="min-w-0 space-y-1">
           <h3 className="h-auto text-lg font-medium [overflow-wrap:anywhere]">{title}</h3>
           <p className="text-sm text-muted-foreground">
-            {bangumiMediumLabel(row.evidence.medium)} · {bangumiMatchLabel(match, draft.skip)}
+            {bangumiMediumLabel(row.evidence.medium)}
+            {reviewed || !draft.target ? ' · ' + bangumiMatchLabel(match, draft.skip) : null}
           </p>
           {typeof row.evidence.source.subject_id === 'number' ? (
             <p className="h-auto text-sm [overflow-wrap:anywhere]">
@@ -120,36 +121,31 @@ export function BangumiRowReview({
         </section>
       ) : null}
       <ImportChoice title={m.library_import_state()}>
-        {row.review?.current || meta?.current ? (
-          <p>
-            {m.library_bangumi_current({
-              state: (row.review?.current ?? meta?.current)!.state,
-              revision: (row.review?.current ?? meta?.current)!.revision,
-            })}
-          </p>
-        ) : (
-          <p>{m.library_bangumi_absence()}</p>
-        )}
-        {(row.review?.proposedState ?? meta?.proposedState) ? (
-          <p>{m.library_bangumi_proposed({ state: (row.review?.proposedState ?? meta?.proposedState)! })}</p>
-        ) : (
-          <p>{m.library_bangumi_unsupported_status()}</p>
-        )}
-        {row.review?.conflict || meta?.conflict ? <p>{m.library_bangumi_conflict_entry()}</p> : null}
-        {bangumiHasUnsupportedProposal(row) ? <p>{m.library_bangumi_empty_fields()}</p> : null}
-        {meta?.target && row.review?.target && meta.target !== row.review.target ? (
-          <p>{m.library_bangumi_changed_target()}</p>
-        ) : null}
-        {canTarget ? (
-          <ImportTargetById
-            help={m.library_bangumi_target_help()}
-            label={m.library_bangumi_target_id()}
-            validId={SUBJECT_ID}
-            inputMarker="data-bangumi-target"
-            disabled={busy}
-            value={draft.target}
-            onChange={(target) => update({ ...draft, target })}
-          />
+        {reviewed && draft.target ? (
+          <>
+            {row.review?.current || meta?.current ? (
+              <p>
+                {m.library_bangumi_current({
+                  state: (row.review?.current ?? meta?.current)!.state,
+                  revision: (row.review?.current ?? meta?.current)!.revision,
+                })}
+              </p>
+            ) : (
+              <p>{m.library_bangumi_absence()}</p>
+            )}
+            {(row.review?.proposedState ?? meta?.proposedState) ? (
+              <p>{m.library_bangumi_proposed({ state: (row.review?.proposedState ?? meta?.proposedState)! })}</p>
+            ) : (
+              <p>{m.library_bangumi_unsupported_status()}</p>
+            )}
+            {row.review?.conflict || meta?.conflict ? <p>{m.library_bangumi_conflict_entry()}</p> : null}
+            {bangumiHasUnsupportedProposal(row) ? <p>{m.library_bangumi_empty_fields()}</p> : null}
+            {meta?.target && row.review?.target && meta.target !== row.review.target ? (
+              <p>{m.library_bangumi_changed_target()}</p>
+            ) : null}
+          </>
+        ) : draft.target ? (
+          <p role="status">{m.library_mal_review_unsaved()}</p>
         ) : null}
         <ImportCheck
           id={`${base}-skip`}
@@ -174,6 +170,17 @@ export function BangumiRowReview({
             disabled={busy}
             label={m.library_bangumi_omit()}
             onToggle={(on) => update({ ...draft, state: on ? 'omit' : 'preserve' })}
+          />
+        ) : null}
+        {canTarget ? (
+          <ImportTargetById
+            help={m.library_bangumi_target_help()}
+            label={m.library_bangumi_target_id()}
+            validId={SUBJECT_ID}
+            inputMarker="data-bangumi-target"
+            disabled={busy}
+            value={draft.target}
+            onChange={(target) => update({ ...draft, target, state: 'preserve', score: scoreDraftFrom(null) })}
           />
         ) : null}
       </ImportChoice>

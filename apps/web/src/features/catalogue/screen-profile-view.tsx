@@ -4,10 +4,8 @@ import {
   SpecialistSignIn,
   UnfilledFields,
   specialistHeading,
-  specialistLink,
   specialistPage,
   specialistRow,
-  specialistTitle,
 } from './specialist-profile';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
@@ -818,7 +816,6 @@ function ScreenCorrection({
   const visible = !!current && session === 'signed-in';
   const readingTitle = m.candidate_current({}, o);
   const groups = current ? readingGroups(current) : undefined;
-  const kind = pickText(current?.release.types[subject?.type ?? '']?.labels ?? {}, locale);
   const unfilled =
     current && subject && groups
       ? Object.values(groups)
@@ -894,55 +891,42 @@ function ScreenCorrection({
           <>
             {readingChanged ? <p role="status">{m.screen_visit_reading_changed({}, o)}</p> : null}
             {inspectionRetired ? <p role="status">{m.screen_visit_occurrence_missing({}, o)}</p> : null}
-            {visible ? (
-              <WorkIdentity
-                summary={current?.public?.summary}
-                subject={subject}
-                release={current.release}
-                locale={locale}
-                href={href}
-                heading="h1"
-                name={m.screen_edit({}, o)}
-                help={<p>{m.screen_intro({}, o)}</p>}
-                actions={reloadFields}
-              >
-                {returnLink}
-                {groups?.authored.length ? (
-                  <a className={workLink} href={authored.href}>
-                    {authored.label}
-                  </a>
-                ) : null}
-                <a className={workLink} href={publication.href}>
-                  {publication.label}
+            <WorkIdentity
+              summary={current?.public?.summary}
+              subject={subject}
+              release={current.release}
+              locale={locale}
+              href={href}
+              heading="h1"
+              name={m.screen_edit({}, o)}
+              help={<p>{m.screen_intro({}, o)}</p>}
+              actions={reloadFields}
+            >
+              {returnLink}
+              {groups?.authored.length ? (
+                <a className={workLink} href={authored.href}>
+                  {authored.label}
                 </a>
-              </WorkIdentity>
-            ) : (
-              <header className="min-w-0 space-y-2">
-                <h1 className={specialistTitle}>
-                  <a href={href} lang={label.lang ?? undefined} className={specialistLink}>
-                    {label.text || m.subject_value_unlabelled({}, o)}
-                  </a>
-                </h1>
-                <div className="flex flex-wrap items-center gap-x-4 text-sm">
-                  <span className="text-muted-foreground" lang={kind.lang ?? undefined}>
-                    {kind.text}
-                  </span>
-                  {reloadFields}
-                  {returnLink}
-                </div>
-              </header>
-            )}
+              ) : null}
+              <a className={workLink} href={publication.href}>
+                {publication.label}
+              </a>
+            </WorkIdentity>
           </>
         )}
         {session !== 'signed-in' ? (
           current && (
             <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
-              {session === 'signed-out'
-                ? m.catalogue_create_signed_out({}, o)
-                : session === 'unavailable'
-                  ? m.candidate_unavailable({}, o)
-                  : m.candidate_loading({}, o)}
-              {session === 'signed-out' && <SpecialistSignIn locale={locale} />}
+              {session === 'signed-out' ? (
+                <SpecialistSignIn
+                  locale={locale}
+                  fallback={`${subjectHref({ id: current.public.subject.id, label: label.text }, locale).href}/screen`}
+                />
+              ) : session === 'unavailable' ? (
+                m.candidate_unavailable({}, o)
+              ) : (
+                m.candidate_loading({}, o)
+              )}
             </div>
           )
         ) : (

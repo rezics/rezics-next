@@ -92,7 +92,8 @@ const canonicalFile = createServerFn({ method: 'GET', strict: false })
           search,
         ),
       );
-    return { id: canonical.value.id };
+    const { id, label, subject, read, href } = canonical.value;
+    return { id, identity: { id, typeId: subject.type, summary: read.summary, href, label } };
   });
 
 export const Route = createFileRoute('/subjects/$id_/$slug_/file')({
@@ -127,12 +128,13 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/file')({
 
 function FileRoute() {
   const { reviewProperty, candidate, fileSource, via, origin } = Route.useSearch();
-  const id = Route.useLoaderData().id;
+  const { id, identity } = Route.useLoaderData();
   const originMatchesSubject = origin.kind === 'valid' && origin.origin.subject.toLowerCase() === id.toLowerCase();
   const parsedOrigin = originMatchesSubject ? origin.origin : undefined;
   return (
     <SpecialistVisit>
       <CatalogueFileProfileSession
+        identity={identity}
         id={id}
         locale={getLocale()}
         context={parsedOrigin?.context}

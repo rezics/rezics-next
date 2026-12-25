@@ -1,3 +1,4 @@
+import { validConnectProfile, type ConnectProfile, type TrustedAccessPorts } from '@rezics/auth-contract';
 import { createHmac } from 'node:crypto';
 import { EncryptJWT, jwtDecrypt } from 'jose';
 import { serializeCookie } from 'better-call';
@@ -50,4 +51,40 @@ export function browserAccounts(issuer: string, secret: string) {
     });
   }
   return { pair, read, write, capacity, present: (headers: Headers) => Boolean(pair(headers, name)) };
+}
+
+/** Labels have a short independent budget. No browser-supplied identifier participates. */
+export async function chooserLabels(
+  access: TrustedAccessPorts,
+  current: string | null,
+  others: readonly { account_id: string }[],
+) {
+  const labels = new Map<string, ConnectProfile>();
+  if (!access.readChooserProfiles) return labels;
+  const ids = new Set(others.map((item) => item.account_id));
+  if (current) ids.add(current);
+  if (!ids.size || ids.size > capacity + 1) return labels;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      access.readChooserProfiles([...ids]),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 400);
+      }),
+    ]);
+    for (const id of ids) {
+      const profile = result?.get(id);
+      if (!profile) continue;
+      const name = validConnectProfile({ name: profile.name, preferred_username: null }) ? profile.name : null;
+      const handle = validConnectProfile({ name: null, preferred_username: profile.preferred_username })
+        ? profile.preferred_username
+        : null;
+      if (name || handle) labels.set(id, { name, preferred_username: handle });
+    }
+  } catch {
+    // Native identities remain usable if optional profile display is unavailable.
+  } finally {
+    clearTimeout(timer);
+  }
+  return labels;
 }

@@ -1,3 +1,4 @@
+import { CorrectionFieldVisit } from '../../features/catalogue/correction-field-return';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -93,7 +94,9 @@ function AlbumRoute() {
       renderCorrection={() => <AlbumProfileSession id={id} locale={locale} currentVisit />}
     />
   ) : currentVisit.state === 'none' ? (
-    <AlbumProfileSession id={id} locale={locale} />
+    <CorrectionFieldVisit>
+      <AlbumProfileSession id={id} locale={locale} />
+    </CorrectionFieldVisit>
   ) : (
     <AlbumCurrentVisitUnsupported id={id} slug={slug} locale={locale} />
   );

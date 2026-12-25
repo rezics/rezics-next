@@ -18,6 +18,7 @@ import {
   inboxSeenAccessStory,
   inboxSeenRecoveryStory,
   largeInboxNoticeCount,
+  resetLargeInbox,
 } from '../../../kernel/fake/notifications';
 import { INBOX_PAGE_SIZE } from '../../../inbox/inbox-work';
 import { env } from '../../../../.storybook/cloudflare-workers';
@@ -231,7 +232,15 @@ const largeInboxDescription = {
 
 export const LargeInbox: Story = {
   name: '247 notices',
+  render: () => <InboxStory fixture="large-inbox" />,
   parameters: largeInboxDescription,
+  beforeEach: resetLargeInbox,
+};
+
+export const FirstUnread: Story = {
+  tags: ['interaction'],
+  parameters: largeInboxDescription,
+  beforeEach: resetLargeInbox,
   render: () => <InboxStory fixture="large-inbox" />,
   play: async ({ canvasElement }) => {
     const list = await inboxNoticeList(canvasElement);
@@ -293,6 +302,7 @@ export const UnreadReturn: Story = {
 export const LargeInboxPagination: Story = {
   tags: ['!dev'],
   parameters: largeInboxDescription,
+  beforeEach: resetLargeInbox,
   render: () => <InboxStory fixture="large-inbox" />,
   play: async ({ canvasElement }) => {
     const main = within(await inboxMain(canvasElement));

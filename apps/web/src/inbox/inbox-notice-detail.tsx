@@ -7,7 +7,7 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { inboxOpenHref, inboxTargetContext, type InboxPageQuery, type InboxSelection } from './inbox-read';
 import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import type { InboxContentPort } from './ports/content';
-import { inboxNoticeSummary } from './notice-summary';
+import { inboxNoticeSummary, noticeDiscussionTitle } from './notice-summary';
 import { inboxNoticeDateFormat } from './notice-time';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 
@@ -36,7 +36,10 @@ export function InboxNoticeBackLink({
       ref={ref}
       onClick={onBack}
       href={inboxNoticeBackHref(selection, cursor, kind)}
-      className={buttonVariants({ variant: 'link', className: 'h-auto min-h-11 min-w-11 w-fit max-w-full whitespace-normal' })}
+      className={buttonVariants({
+        variant: 'link',
+        className: 'h-auto min-h-11 min-w-11 w-fit max-w-full whitespace-normal',
+      })}
     >
       <ArrowLeft aria-hidden="true" className="shrink-0 rtl:rotate-180" />
       <span className="min-w-0 wrap-anywhere">{m.inbox_notice_back()}</span>
@@ -99,7 +102,8 @@ export function InboxNoticeDetailView({
     },
     content.initials,
   );
-  const context = inboxTargetContext(notice.target);
+  const title = noticeDiscussionTitle(notice);
+  const context = title ? notice.target.boardTitle : inboxTargetContext(notice.target);
   const summary = inboxNoticeSummary(notice);
   const reason = inboxNoticeReason(notice, !!destination);
   const date = new Date(notice.createdAt);
@@ -124,7 +128,7 @@ export function InboxNoticeDetailView({
                 id="inbox-notice-heading"
                 className="font-display text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl"
               >
-                {summary}
+                {title ?? summary}
               </h1>
               {context && context !== summary ? (
                 <p className="mt-1 leading-relaxed">
@@ -140,7 +144,6 @@ export function InboxNoticeDetailView({
                 <div className="flex min-w-0 items-center gap-3">
                   <InboxNoticeActorVisual
                     presentation={actorPresentation}
-                    size="default"
                     avatarClassName="shrink-0"
                     fallbackClassName="mt-1 shrink-0 text-muted-foreground"
                     notice={notice}
@@ -152,6 +155,7 @@ export function InboxNoticeDetailView({
                         @{actorPresentation.handle}
                       </bdi>
                     ) : null}
+                    {title ? <span className="ms-2 font-normal">{summary}</span> : null}
                   </p>
                 </div>
                 <time className="wrap-anywhere text-sm text-muted-foreground" dateTime={notice.createdAt}>

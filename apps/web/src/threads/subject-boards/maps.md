@@ -14,7 +14,7 @@ writing and local recovery retain the layout and discard the upload. Reattach a 
 ## Reading
 
 The map and searchable list share one result set and selection. A numbered pin groups nearby
-markers at the current zoom. Open the number to choose a place from that group. **Locate** centers
+markers at the current zoom. Open the number to choose a place from that group. Close its details to return to the same group. **Locate** centers
 and enlarges the selected place. Expanding and closing the map preserves zoom and
 keeps the same location in view. **Layers** shows which categories are visible.
 
@@ -40,7 +40,7 @@ Guests keep a tab journal. Signed-in readers can review
 the local journal in Library and choose whether to synchronize it. [Exploration](../../atlas/progress.md)
 describes account changes, limits and recovery. Draft previews never record progress.
 
-Choose **Create atlas** on a published map to start a [world atlas](../../../../../docs/atlas.md).
+Choose **Start an atlas with this map** on a published map to start a [world atlas](../../../../../docs/atlas.md).
 An atlas can bind markers across several drawings to one goal. These playthroughs follow the atlas
 across versions. The original Post keeps its separate checklist.
 

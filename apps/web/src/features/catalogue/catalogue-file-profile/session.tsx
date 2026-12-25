@@ -1,3 +1,4 @@
+import { CorrectionSubject, type CorrectionSubjectIdentity } from '../correction-subject';
 import { SpecialistSignIn, specialistPage, specialistHeading, specialistLink } from '../specialist-profile';
 import { ViewHeading } from '../../pages/view-heading';
 import { candidateSession } from '../../../subject/candidate-lifetime';
@@ -21,6 +22,7 @@ import { CatalogueFileProfileContextUnavailable } from './context-unavailable';
 export const CatalogueFileProfileSession = candidateSession(CatalogueFileProfileSessionLive);
 
 function CatalogueFileProfileSessionLive({
+  identity,
   id,
   locale,
   context,
@@ -33,6 +35,7 @@ function CatalogueFileProfileSessionLive({
   returnHref,
 }: {
   id: string;
+  identity?: CorrectionSubjectIdentity | undefined;
   locale: string;
   context?: string | undefined;
   realm?: string | undefined;
@@ -60,15 +63,19 @@ function CatalogueFileProfileSessionLive({
     return (
       <section className={specialistPage}>
         <ViewHeading label={m.catalogue_file_title({}, o)} headingClassName={specialistHeading} />
-        <p role="status">
-          {state === 'signed-out'
-            ? m.catalogue_create_signed_out({}, o)
-            : state === 'unavailable'
-              ? m.candidate_unavailable({}, o)
-              : m.candidate_loading({}, o)}
-        </p>
+        {identity && identity.id === id && <CorrectionSubject identity={identity} heading="h2" />}
+        {state === 'signed-out' ? (
+          <p className="max-w-prose text-sm text-muted-foreground">{m.catalogue_file_disclaimer({}, o)}</p>
+        ) : (
+          <p role="status">{state === 'unavailable' ? m.candidate_unavailable({}, o) : m.candidate_loading({}, o)}</p>
+        )}
         <div className="flex min-w-0 flex-wrap items-center gap-4">
-          {state === 'signed-out' && <SpecialistSignIn locale={locale} />}
+          {state === 'signed-out' && (
+            <SpecialistSignIn
+              locale={locale}
+              label={initialReview ? m.candidate_entry({}, o) : m.release_fidelity_current_edit({}, o)}
+            />
+          )}
           {back && (
             <a href={back} className={specialistLink}>
               {m.catalogue_file_reader_return({}, o)}

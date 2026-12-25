@@ -34,7 +34,10 @@ arithmetic supplies a predecessor.
 
 Goodreads uses the same bounded coordinate history and reads the addressed page from its in-memory CSV through the
 generated native preview. A new page retires local review authority, and confirmation includes only its explicitly
-reviewed rows. Skip, retain and acknowledged results follow the current file by source row. While confirmation is
+reviewed rows. Compare the bounded set of editions directly, including existing private status and exact IDs
+for identical labels. Switching editions clears the status and review. The native label stays authoritative
+when cover previews fail. Skip, retain and acknowledged results follow the current file by source row, including
+the exact retained or added edition and its status. While confirmation is
 uncertain, the visit offers only the frozen apply request for retry. The shared browser-observation lifecycle retires
 the file and unacknowledged choices on departure, credential change or locale change.
 
@@ -228,6 +231,9 @@ per bounded render, without fetching more private rows or refilling the page. Re
 together through the reader-scoped subject preview. Only subject IDs go into that lookup. Keep the original
 provider title and selected ID authoritative through editing, confirmation and results. A missing preview or a
 redirect never changes the command, and catalogue links open separately to preserve the draft.
+Changing the destination withdraws prior approval to replace its Library state or vote. Show current facts only
+for the observed target. A destination awaiting review is not evidence that no entry exists. Label reviews
+with independent destinations show their own subject beside the label choices.
 Preserve replacement/privacy warnings and unknown-command
 custody at confirmation. Empty pages and unacknowledged results offer review and Library return.
 

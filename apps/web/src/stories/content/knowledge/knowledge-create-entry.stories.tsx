@@ -75,7 +75,7 @@ const notebookTitle = 'Annotations on memory';
 const noteTitle = 'The narrator remembers';
 const noteText = 'A memory in the final letter changes how the opening scene reads.';
 
-export const SignedInCreate: Story = {
+export const CreateFromSubject: Story = {
   parameters: { admitted: knowledgeCreateAdmission },
   render: () => (
     <PageStory
@@ -86,11 +86,19 @@ export const SignedInCreate: Story = {
       prepareFixture={admittedAuthoring}
     />
   ),
+};
+
+export const SignedInCreate: Story = {
+  ...CreateFromSubject,
   play: async ({ canvas, userEvent }) => {
     const main = within(await canvas.findByRole('main'));
-    const notebook = await main.findByRole('textbox', { name: m.knowledge_private_notebook_title() });
+    // Admission can replace the preparing form. Use the fields owned by the admitted visit.
+    const notebook = await waitFor(async () => {
+      const field = main.getByRole('textbox', { name: m.knowledge_private_notebook_title() });
+      await expect(field).toBeEnabled();
+      return field;
+    });
     const createNotebook = main.getByRole('button', { name: m.knowledge_private_create_notebook() });
-    await waitFor(() => expect(notebook).toBeEnabled());
     await expect(knowledgeCreateCalls()).toEqual([]);
     await userEvent.clear(notebook);
     await userEvent.type(notebook, notebookTitle);
@@ -113,7 +121,9 @@ export const SignedInCreate: Story = {
 
     await expect(await main.findByRole('heading', { level: 1, name: noteTitle })).toBeVisible();
     await expect(await main.findByText(m.knowledge_private_current_head())).toBeVisible();
-    await expect(await main.findByRole('textbox', { name: m.knowledge_private_body() })).toHaveTextContent(noteText);
+    await expect(await main.findByRole('article', { name: noteTitle })).toHaveTextContent(noteText);
+    await expect(main.getByText(m.knowledge_collaboration_read_only())).toBeVisible();
+    await expect(main.queryByText(m.knowledge_private_denied())).toBeNull();
     const calls = knowledgeCreateCalls()!;
     await expect(calls.filter((call) => call === 'create-notebook' || call === 'create-document')).toEqual([
       'create-notebook',
@@ -139,8 +149,11 @@ export const FromChapter: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const main = within(await canvas.findByRole('main'));
-    const create = await main.findByRole('button', { name: m.knowledge_private_create_notebook() });
-    await waitFor(() => expect(create).toBeEnabled());
+    const create = await waitFor(async () => {
+      const button = main.getByRole('button', { name: m.knowledge_private_create_notebook() });
+      await expect(button).toBeEnabled();
+      return button;
+    });
     await userEvent.click(create);
     await userEvent.click(await main.findByRole('button', { name: m.knowledge_chapter_insert() }));
     await userEvent.click(main.getByText(m.knowledge_private_review()));

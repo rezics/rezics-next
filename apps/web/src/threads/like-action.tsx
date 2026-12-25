@@ -21,7 +21,7 @@ import { readLikes, writeLike, type LikePage, type LikeTarget } from './likes';
 
 type Props = {
   target: LikeTarget;
-  record?: { audience: RecordAudience; title: string };
+  record?: { audience: RecordAudience; title: string; visual?: ReactNode };
   savePanel?: {
     open: boolean;
     render: (row?: ReactNode, editing?: boolean) => ReactNode;
@@ -341,9 +341,12 @@ function LikeControl({
         <DialogContent finalFocus={trigger} className="max-h-[90dvh] overflow-y-auto" showCloseButton={!busy}>
           <DialogTitle className="pe-8 wrap-anywhere">{m.library_manage_likes()}</DialogTitle>
           {record && (
-            <p dir="auto" className="wrap-anywhere">
-              {record.title}
-            </p>
+            <div className="flex items-center gap-3">
+              {record.visual}
+              <p dir="auto" className="min-w-0 font-medium wrap-anywhere">
+                {record.title}
+              </p>
+            </div>
           )}
           {editor}
           {editing && recovery}

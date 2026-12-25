@@ -5,46 +5,69 @@ import { UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from './paraglide/messages.js';
 
+export function privateAccountLines(email: string | null, name?: string | null, handle?: string | null) {
+  const username = handle ? '@' + handle : null;
+  const primary = name?.trim() || username || email;
+  const secondary = email || username;
+  return { primary, secondary, username };
+}
+
 /** Only use the identity disclosed by the current Auth read. Never resolve a public profile here. */
 export function PrivateAccount({
   accountId,
   email,
   label,
-  separateDomain = false,
+  name,
+  handle,
   fallback,
 }: {
   accountId: string;
   email: string | null;
   label?: ReactNode;
-  separateDomain?: boolean;
+  name?: string | null | undefined;
+  handle?: string | null | undefined;
   fallback: ReactNode;
 }) {
+  const { primary, secondary, username } = privateAccountLines(email, name, handle);
   const at = email?.lastIndexOf('@') ?? -1;
-  const mailbox = email && at > 0 ? email.slice(0, at) : email;
-  const domain = email && at > 0 ? email.slice(at) : '';
+  const address =
+    email && at > 0 ? (
+      <>
+        {email.slice(0, at)}
+        <wbr />
+        {email.slice(at)}
+      </>
+    ) : (
+      email
+    );
+
   return (
     <span className="flex min-w-0 items-center gap-3 text-start wrap-anywhere">
       <AccountAvatar accountId={accountId}>
-        {mailbox ? initials(mailbox + ' ' + domain) : <UserRound className="size-5" />}
+        {primary ? initials(primary === email ? primary.replace('@', ' ') : primary) : <UserRound className="size-5" />}
       </AccountAvatar>
       <span className="grid min-w-0 gap-0.5">
         {label && <span className="text-sm font-normal text-muted-foreground">{label}</span>}
-        {mailbox ? (
+        {primary && (
           <bdi
-            dir="ltr"
-            className={
-              separateDomain ? 'text-[0.9375rem] leading-snug font-medium' : 'text-base leading-snug font-semibold'
-            }
+            dir={primary === email || primary === username ? 'ltr' : 'auto'}
+            className="text-base leading-snug font-semibold text-foreground"
           >
-            {mailbox}
-            <wbr />
-            <span className={separateDomain ? 'mt-0.5 block font-semibold' : 'inline-block max-w-full font-medium'}>
-              {domain}
-            </span>
+            {primary === email ? (
+              address
+            ) : primary === username ? (
+              primary
+            ) : (
+              <span className="line-clamp-2">{primary}</span>
+            )}
           </bdi>
-        ) : (
-          fallback
         )}
+        {secondary && secondary !== primary && (
+          <bdi dir="ltr" className="text-sm leading-snug font-normal text-muted-foreground">
+            {secondary === email ? address : secondary}
+          </bdi>
+        )}
+        {!secondary && fallback}
       </span>
     </span>
   );

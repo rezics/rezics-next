@@ -1,3 +1,4 @@
+import { correctionFieldFragment } from './correction-field-address';
 import { candidateContext } from '../pages/visit-host-port';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn } from '../pages/subject-visit-navigation';
@@ -128,6 +129,9 @@ export function parseMangaPublicVisit(
     !mangaPublicIntentFits(`${address.pathname}${address.search}${address.hash}`)
   )
     return { kind: 'invalid' };
+  // An unscoped profile can point at one rendered public field after sign-in.
+  // A field anchor never carries a visit, selects an assertion or authorizes a draft.
+  if (correctionFieldFragment(search)) return;
   if (address.hash || /%(?![0-9a-f]{2})/i.test(search)) return { kind: 'invalid' };
   const params = new URLSearchParams(search);
   const keys = [...params.keys()];

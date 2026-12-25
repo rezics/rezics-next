@@ -1,3 +1,5 @@
+import { cataloguePreviews } from '../imports/catalogue';
+import { reviewBooks } from '../../../kernel/fixtures/collection-showcase';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -75,8 +77,15 @@ const archivedNote = 'Compare the two maps after chapter six.';
 const localNote = 'Check the handwritten key on the endpaper.';
 const book = 'The Atlas of Borrowed Days';
 const archiveName = 'Library export — reading notes and annotations — December 2026.json';
-type EntryStage = 'upload-unknown' | 'review' | 'unsupported' | 'sparse' | 'unknown' | 'complete' | 'note';
+type EntryStage = 'entry' | 'upload-unknown' | 'review' | 'unsupported' | 'sparse' | 'unknown' | 'complete' | 'note';
 function EntryStory({ stage }: { stage: EntryStage }) {
+  useEffect(
+    () =>
+      stage === 'entry'
+        ? cataloguePreviews({ [subjectId]: reviewBooks[0]!, [reviewBooks[1]!.id]: reviewBooks[1]! })
+        : undefined,
+    [stage],
+  );
   const [journey, setJourney] = useState<ArchiveEntryRecoveryJourney | null>(null);
   useEffect(() => {
     let active = true;
@@ -144,6 +153,18 @@ function EntryStory({ stage }: { stage: EntryStage }) {
         reviewRevision: 0,
       },
     ];
+    if (stage === 'entry') {
+      status.rows = 1;
+      status.coverage = [{ section: 'entries', rows: 1, capture: 'present', treatment: 'requires-explicit-mapping' }];
+      rows.splice(0, rows.length, {
+        ordinal: 0,
+        section: 'entries',
+        evidence: { title: 'Atlas of Quiet Harbours', state: 'planned' },
+        status: 'unresolved',
+        review: null,
+        reviewRevision: 0,
+      });
+    }
     if (stage === 'note') {
       status.rows = 1;
       status.coverage = status.coverage.filter((section) => section.section === 'annotations');
@@ -183,6 +204,8 @@ function EntryStory({ stage }: { stage: EntryStage }) {
             records.push({ ...address, classification: 'unsupported', reasons: ['section-retained-as-evidence'] });
           } else if (!('kind' in item)) {
             records.push({ ...address, classification: 'unbound', reasons: ['mapping-required'] });
+          } else if (item.kind === 'entry' && row.section === 'entries') {
+            records.push({ ...address, classification: 'conflict', reasons: ['state'] });
           } else if (item.kind === 'label' && row.section === 'labels') {
             records.push(
               item.target.mode === 'create'
@@ -203,6 +226,11 @@ function EntryStory({ stage }: { stage: EntryStage }) {
         for (const choice of selected) {
           const row = rows.find((item) => item.ordinal === choice.ordinal)!;
           row.reviewRevision = reviewRevision;
+          if (choice.kind === 'entry') {
+            row.status = choice.action === 'preserve' ? 'preserved' : 'current_conflict';
+            row.review = { current: { revision: 3, state: 'active' } };
+            continue;
+          }
           row.status = choice.kind === 'label' ? 'create' : 'mapped';
           row.review =
             choice.kind === 'label'
@@ -247,6 +275,14 @@ function EntryStory({ stage }: { stage: EntryStage }) {
             uploadId,
             applied: choices.map((choice) => {
               const { ordinal } = choice;
+              if (choice.kind === 'entry')
+                return choice.action === 'preserve'
+                  ? { ordinal, status: 'preserved', result: null }
+                  : {
+                      ordinal,
+                      status: 'acknowledged',
+                      result: { effect: 'entry.put', subjectId: choice.subjectId, state: choice.stateId },
+                    };
               if (choice.kind === 'label')
                 return { ordinal, status: 'acknowledged', result: { effect: 'label.create', labelId, revision: 1 } };
               if (choice.kind === 'journal')
@@ -307,14 +343,18 @@ function EntryStory({ stage }: { stage: EntryStage }) {
       cancel: async () => ({ kind: 'ok', value: { ...status, state: 'cancelled' } }),
       prune: async () => ({ kind: 'ok', value: { uploadId, removed: 4, complete: true } }),
       entry: async (id) =>
-        id === subjectId
+        id === subjectId || (stage === 'entry' && id === reviewBooks[1]!.id)
           ? {
               kind: 'ok',
               value: {
                 libraryEntry: {
-                  subjectId,
+                  subjectId: id,
                   incarnationId,
-                  subject: { id: subjectId, type: 'schema:Book', label: book },
+                  subject: {
+                    id,
+                    type: 'schema:Book',
+                    label: stage === 'entry' ? reviewBooks[id === subjectId ? 0 : 1]!.labels.en! : book,
+                  },
                   state: 'in_progress',
                   audience: 'private',
                   revision: 3,
@@ -382,7 +422,14 @@ function EntryStory({ stage }: { stage: EntryStage }) {
     setJourney(mounted);
     void (async () => {
       await mounted.upload(new File(['synthetic completed archive'], archiveName));
-      if (stage === 'note' || stage === 'upload-unknown' || stage === 'sparse' || stage === 'unsupported') return;
+      if (
+        stage === 'entry' ||
+        stage === 'note' ||
+        stage === 'upload-unknown' ||
+        stage === 'sparse' ||
+        stage === 'unsupported'
+      )
+        return;
       mounted.choose({ ordinal: 2, kind: 'label', target: { mode: 'create' } });
       mounted.choose({
         ordinal: 5,
@@ -430,6 +477,7 @@ export const InterruptedUpload: Story = {
     await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_retry_original() })).toBeNull();
   },
 };
+export const ChooseBook: Story = { render: () => <EntryStory stage="entry" /> };
 export const PopulatedReview: Story = {
   render: () => <EntryStory stage="review" />,
   play: async ({ canvasElement }) => {

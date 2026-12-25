@@ -209,7 +209,7 @@ const meta = {
   args: { scenario: 'existing' },
   argTypes: { scenario: { control: false } },
   parameters: {
-    layout: 'fullscreen',
+    layout: 'padded',
     viewport: { options: knowledgeViewports },
     docs: {
       description: {
@@ -266,6 +266,7 @@ export const ExistingNotebook: Story = {
     await userEvent.click(place);
     const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
     await expect(review.getByText(m.knowledge_private_destination_root())).toBeVisible();
+    await userEvent.click(canvas.getByText(m.knowledge_private_template(), { selector: 'summary' }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template_inspiration() }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved inspiration' })).toBeVisible();
@@ -288,6 +289,7 @@ export const NestedParent: Story = {
     const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
     await expect(review.getByRole('heading', { name: m.knowledge_private_review_destination() })).toBeVisible();
     await expect(review.getByText('Character arc')).toBeVisible();
+    await userEvent.click(canvas.getByText(m.knowledge_private_template(), { selector: 'summary' }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template_scene() }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved scene' })).toBeVisible();

@@ -1,3 +1,4 @@
+import { CorrectionFieldVisit } from '../../features/catalogue/correction-field-return';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -78,17 +79,19 @@ function StoryArcRoute() {
   const { id, slug } = Route.useParams();
   const locale = getLocale();
   return (
-    <StoryArcProfileSession
-      id={Route.useLoaderData().id}
-      locale={locale}
-      work={work}
-      realm={realm}
-      context={context}
-      definition={definition}
-      via={via}
-      address={JSON.stringify([definition, via])}
-      globalChoiceHref={storyArcGlobalChoiceHref({ id, slug, locale, ...(via ? { via } : {}) })}
-      {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
-    />
+    <CorrectionFieldVisit>
+      <StoryArcProfileSession
+        id={Route.useLoaderData().id}
+        locale={locale}
+        work={work}
+        realm={realm}
+        context={context}
+        definition={definition}
+        via={via}
+        address={JSON.stringify([definition, via])}
+        globalChoiceHref={storyArcGlobalChoiceHref({ id, slug, locale, ...(via ? { via } : {}) })}
+        {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
+      />
+    </CorrectionFieldVisit>
   );
 }

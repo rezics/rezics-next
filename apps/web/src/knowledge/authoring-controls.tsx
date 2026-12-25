@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import {
@@ -6,7 +7,7 @@ import {
   type KnowledgePlacementChoice,
   type KnowledgeTemplateKind,
 } from './authoring.ts';
-import { KnowledgeDetails, knowledgeControl as controlClass } from './workspace';
+import { KnowledgeDetails, knowledgeControl as controlClass, knowledgeSummary } from './workspace';
 
 function localeOptions(locale: string) {
   return { locale: locale as never };
@@ -80,12 +81,10 @@ export function KnowledgePlacementChoiceBar({
 
 export function KnowledgeTemplatePicker({
   locale,
-  selected,
   disabled,
   onSelect,
 }: {
   locale: string;
-  selected: KnowledgeTemplateKind | null;
   disabled: boolean;
   onSelect: (kind: KnowledgeTemplateKind) => void;
 }) {
@@ -97,18 +96,17 @@ export function KnowledgeTemplatePicker({
         ? m.knowledge_private_template_arc({}, options)
         : m.knowledge_private_template_scene({}, options);
   return (
-    <section className="min-w-0 space-y-3" aria-labelledby="knowledge-private-template">
-      <h2 id="knowledge-private-template" className="text-lg font-semibold">
+    <details className="min-w-0">
+      <NativeDisclosureSummary className={knowledgeSummary}>
         {m.knowledge_private_template({}, options)}
-      </h2>
+      </NativeDisclosureSummary>
       <div role="group" aria-label={m.knowledge_private_template({}, options)} className="flex min-w-0 flex-wrap gap-3">
         {knowledgeTemplateKinds.map((kind) => (
           <Button
             key={kind}
             type="button"
-            variant={selected === kind ? 'default' : 'outline'}
+            variant="outline"
             className={controlClass}
-            aria-pressed={selected === kind}
             disabled={disabled}
             onClick={() => onSelect(kind)}
           >
@@ -116,7 +114,7 @@ export function KnowledgeTemplatePicker({
           </Button>
         ))}
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -135,21 +133,25 @@ export function KnowledgeDestinationReview({
       ? m.knowledge_private_destination_root({}, options)
       : (destination.parentTitle ?? destination.parentPlacementId);
   return (
-    <section
-      className="min-w-0 space-y-3 border-t border-border pt-5"
-      aria-labelledby="knowledge-private-destination-review"
-    >
-      <h3 id="knowledge-private-destination-review" className="font-medium">
+    <section className="min-w-0 space-y-1" aria-labelledby="knowledge-private-destination-review">
+      <h2 id="knowledge-private-destination-review" className="text-sm text-muted-foreground">
         {m.knowledge_private_review_destination({}, options)}
-      </h3>
-      <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-        <div className="min-w-0 space-y-1">
-          <dt className="text-sm font-medium text-foreground">{m.knowledge_private_notebook_title({}, options)}</dt>
-          <dd className="min-w-0 break-words">{destination.notebookTitle}</dd>
+      </h2>
+      <dl className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-medium">
+        <div className="min-w-0">
+          <dt className="sr-only">{m.knowledge_private_notebook_title({}, options)}</dt>
+          <dd>
+            <bdi>{destination.notebookTitle}</bdi>
+          </dd>
         </div>
-        <div className="min-w-0 space-y-1">
-          <dt className="text-sm font-medium text-foreground">{m.knowledge_private_destination_parent({}, options)}</dt>
-          <dd className="min-w-0 break-words">{parent}</dd>
+        <div className="min-w-0">
+          <dt className="sr-only">{m.knowledge_private_destination_parent({}, options)}</dt>
+          <dd>
+            <span aria-hidden className="me-2 text-muted-foreground">
+              /
+            </span>
+            <bdi>{parent}</bdi>
+          </dd>
         </div>
       </dl>
       <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
@@ -159,7 +161,9 @@ export function KnowledgeDestinationReview({
             <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">{destination.notebookId}</dd>
           </div>
           <div className="min-w-0 space-y-1">
-            <dt className="text-sm font-medium text-foreground">{m.knowledge_private_structure_revision({}, options)}</dt>
+            <dt className="text-sm font-medium text-foreground">
+              {m.knowledge_private_structure_revision({}, options)}
+            </dt>
             <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">
               {destination.structureRevisionId}
             </dd>

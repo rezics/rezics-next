@@ -3,6 +3,8 @@ import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import preferences from '../recorded/settings-preferences.json';
 import book from '../recorded/subject-page.json';
+import { summary } from '../recorded/subject.json';
+import definitions from '../recorded/definitions-release.json';
 import { thread } from '../recorded/thread.json';
 
 export const likeReader = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
@@ -76,6 +78,32 @@ function activeVisit(request: Request) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      const current = activeVisit(request);
+      if (
+        !current?.entries.some((entry) => entry.targetId === summary.id) ||
+        new URL(request.url).searchParams.get('ids') !== summary.id
+      )
+        return;
+      const locale = request.headers.get('accept-language')?.split(',')[0] ?? 'en';
+      const labels: Record<string, string> = definitions.release.types['schema:Book'].labels;
+      const typeLabel = labels[locale] ?? labels.en ?? '';
+      return {
+        status: 200,
+        previews: [
+          {
+            original: summary.id,
+            summary,
+            typeLabel: typeLabel.charAt(0).toUpperCase() + typeLabel.slice(1),
+            artwork: [],
+          },
+        ],
+      };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/accounts/${likeReader}/preferences`,

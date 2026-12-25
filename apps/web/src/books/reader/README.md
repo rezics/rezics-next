@@ -252,7 +252,7 @@ checks the chosen release again before showing any entries. The Books catalogue 
 
 Both the standalone publication chooser and inline Subject Contents carry the discovery window into the chapter,
 including when the only publication opens automatically. Nested branches keep that window separate from their own
-contents cursor. The admitted chapter offers Discussion for the associated work, including for original writing
+contents cursor. The admitted chapter offers **Book discussion** for the associated work, including for original writing
 without a Thread. Activating it checks the exact catalogue, publication and structure in that discovery window,
 resolves the original literary Subject, and rechecks
 current native disclosure of the selected chapter body before navigating. If any proof is unavailable, the reader
@@ -260,7 +260,7 @@ stays on the chapter and allows retry. Ordinary chapter loads and chapter naviga
 The discussion request belongs to the active chapter and viewer. Browser Back restores the exact chapter URL,
 including its language, selected body and chooser coordinates.
 
-A chapter that explicitly reuses a Post from a current release also offers **Open this post in the thread**. This works
+A chapter that explicitly reuses a Post from a current release also offers **Source post**. This works
 without a Subject. On activation, the reader rechecks the exact placement and asks the source Thread
 for access to the Post. Consent for inclusion in a Book alone cannot open a private conversation.
 The destination resolves the Post's position under the reader's session. An original chapter has no
@@ -358,7 +358,7 @@ and appearance providers but omits its header, search, sidebar, drawer, phone ta
 The chooser, Contents and the work remain browsing destinations. Android's hosted WebView uses this same
 boundary. Its packaged offline reader already mounts the reading surface directly.
 
-A chapter opens with a single reader bar, the publication and served language when supplied, and a centered
+A chapter opens with a compact top bar, the publication and served language when supplied, and a centered
 chapter title. Show an identical title once. Keep the article in the shared multilingual renderer with its
 measured prose, wide blocks, sections, references and authored anchors. The first passage should be visible
 at 360 px. A live saved-list visit returns to Library as described above. **Back to work** retains the admitted
@@ -366,7 +366,7 @@ public return, including its window and row. Otherwise the arrow leads back to t
 available. A saved link with only a Subject ID leads to that work's overview, where the Subject route checks
 access. A visit without any of those origins returns to Books.
 
-When the chapter heading scrolls away, **Outline** uses its existing space in the bar to identify the active
+When the chapter heading scrolls away, **Chapter context** uses its existing space in the bar to identify the active
 chapter and, when space permits, the publication. Opening it discloses the full titles, served language when
 known, any confirmed earlier publication and the chapter path and expandable branches. Keep the root and
 nearest parent accessible and fold intermediate ancestors on phones or deep paths. **All contents** opens the
@@ -374,16 +374,21 @@ publication root with the same language preference. On direct entry **Expand out
 Use Enter, Space or direction-aware arrows on branch controls. Containers with a body keep separate Read and
 expand actions. Keep the current selection focusable and preserve the precise operands of More and Retry.
 
-**Tools** includes the canonical Contents link, appearance, language, chapter search, named bookmarks, pinning
-and available publication actions. An online guest can sign in from here and return to this reading address.
-Native hosts expose their download list here while reading online. The footer's Contents action and the Tools
-link return to the originating window and restore keyboard focus to the selected occurrence when present.
+**Tools** includes appearance, language, chapter search, named bookmarks and available publication
+actions. An online guest can sign in from here and return to this reading address. Native hosts expose
+their download list here while reading online.
+
+The single bottom row keeps **Contents**, a quiet chapter position indicator and its percentage together.
+**Contents** is the only navigation action there. It returns to the originating window and restores keyboard
+focus to the selected occurrence when present. Keep the host's canonical link for modified activation.
+A host without a link uses the same exact return through the reader. Chapter context stays in place
+when opened and lets readers inspect the publication path without leaving the text.
 For a chapter opened without a previous window, use the parent in the admitted publication revision's
 chapter metadata. Start on that part's first page. Preserve an explicit root continuation even if the
 selected chapter is nested.
 Embedded controls, text selection and input methods keep their arrow keys.
 
-The bar keeps **Save position** and **Continue reading** within reach. The saved title describes Continue
+The top bar keeps **Save position** and **Continue reading** within reach. The saved title describes Continue
 and appears in Contents, on wide screens and in **Saved position** with **Open Library** and Clear.
 A confirmed passage save marks that same details button so the bar stays clear of the paragraph.
 One work holds one server checkpoint. Show the admitted version and language with the saved chapter, even
@@ -395,7 +400,7 @@ ordinary saves in the same publication immediate.
 Keep a chapter-only confirmation explicit when there was no visible passage to save. A failed checkpoint read has
 one alert-marked Retry action with the explanation as its accessible description. Keep uncertain or conflicting
 writes visible with the original request and last observation. Announce a confirmed save or clear once.
-Keep discussion, the source Post, share and report at the end of the text. Library progress appears there
+Keep **Book discussion**, **Source post**, share and report after the chapter steps. Library progress appears there
 only for an available action or recovery. Starting a session is explicit.
 
 Opening a panel uses the bar's space and leaves reading controls mounted. Escape returns focus to the
@@ -403,13 +408,17 @@ disclosure without erasing drafts. Closing Tools suspends chapter search and clo
 Reopening a bookmark list rechecks its source. Account bookmarks group this chapter separately from other
 bookmarks in the edition. Device bookmarks describe this book on this device.
 
-Chapter steps belong at the end of the text by default. They remain available when a center tap hides
-the top controls. **Pin chapter navigation** in Tools keeps the steps and chapter position visible during
-reading. Only a saved pin opts in. Resetting typography preserves the choice. The top reader bar keeps exit,
-Save and Tools reachable in either mode. Its open panel scrolls within a bounded height. At short viewport heights controls
-flow with the text. On phones use large touch targets, with arrow icons and full accessible names for the
-pinned steps. Unpinned steps include neighbour titles. Explain an unavailable step. The percentage describes
-only the visible extent of the article and changes neither the checkpoint nor Library progress.
+A hosted chapter ends after its own text. Scrolling never loads another chapter. Show the available
+**Previous chapter** and **Next chapter** links with their supplied titles directly after the article.
+Omit a known beginning and mark a known end. If a neighbour cannot be established, show which direction
+is unavailable without offering a guessed destination. Only activation or the existing direction-aware
+arrow shortcut opens a chapter. Admission runs again for that exact target. Neither scrolling nor the
+position indicator writes a checkpoint or advances Library progress.
+
+On touch, a center tap hides the top and bottom bars together. Chapter steps stay in the reading flow.
+At short viewport heights both bars flow with the text. Keep exit, Save and Tools within reach when
+available. Open panels scroll within a bounded height. Display preferences govern typography only.
+A downloaded chapter keeps the position indicator without any online destination or chapter steps.
 
 Print, EPUB, native download and [interactive reading](../../narrata/README.md) use only their respective offers.
 Keep server-supplied links usable during initial rendering. A refused or retired reading drops the offered actions
@@ -523,10 +532,9 @@ and interactive controls, modifiers, held keys and input methods. Controls wrap 
 area spacing; the document's language/direction is independent of the interface locale. Eight launch locales cover
 controls and recovery: en, zh-Hant, zh-Hans, ja, ko, de, fr and es.
 
-The chapter position bar shows how much of the current article the viewport has reached. It follows the navigation
-bar's pinned or in-flow placement and also works for offline chapters. A scroll or resize schedules at most one
-measurement per frame, scoped to the current article. This display reads viewport geometry and belongs to the
-chapter presentation. Saved positions and account reading progress keep their separate controls.
+Chapter position measures the visible extent of the current article above the entire bottom row.
+A scroll or resize schedules at most one measurement per frame, scoped to the current article. Saved
+positions and account reading progress keep their separate controls.
 
 Decision: initial checkpoint observation and successful save/clear readback use the published
 `libraryHostedReading.metadata.get` endpoint, one body-free private request per observation. The checkpoint UI never
@@ -542,7 +550,7 @@ occurrence and exact target, so a URL Subject never creates authority.
 Decision: explicit Save records the visible stable `data-block-id` within the admitted chapter article with offset
 `0`; native nonzero offsets are preserved on read and resume at their containing block. The shared checkpoint
 controls stay available while scrolling, and all eight locales label the block save. No character precision is
-inferred from geometry. Exclude concealed anchors and text behind pinned chapter navigation. If no visible
+inferred from geometry. Exclude concealed anchors and text behind the bottom row. If no visible
 anchor exists, Save retains the exact chapter with a null position and confirms a chapter-only save. The shared
 renderer keeps authored IDs on code and table defaults or caller-output wrappers, so a code-only chapter can save
 and restore its existing block identity together with its authored language and direction.
@@ -708,7 +716,7 @@ translation in [hosted-book-reader-fixtures.ts](../../stories/book/reader/hosted
 
 | Section or state                                                                                                                                     | Mounted example                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Publication heading, breadcrumbs, chapter outline, Contents, reading column, chapter find, reading display, reading-position indicator and neighbors | `ReadingChapter` shows the ordinary signed-in opening. `ChapterReadingTools` exercises its controls. `ExactChapter` shows a distinct long multilingual chapter and display changes. `NestedContents`, `SparseContinuation`, `FailedPageRecovery`, `MovedOccurrence` and `UnavailableNavigation` exercise signed-out and unavailable navigation.                      |
+| Publication heading, breadcrumbs, chapter outline, Contents, reading column, chapter find, reading display, reading-position indicator and neighbors | `ReadingChapter` shows the ordinary signed-in opening. `OpeningChapter` shows a short first chapter. `OfflineChapter` renders a fictional download through the offline receiver. `ChapterReadingTools` exercises its controls. `ExactChapter` shows a distinct long multilingual chapter and display changes. `NestedContents`, `SparseContinuation`, `FailedPageRecovery`, `MovedOccurrence` and `UnavailableNavigation` exercise signed-out and unavailable navigation.                      |
 | Document headings, concealed text, links, wide content and original-language text                                                                    | The first chapter supplies the outline, spoiler and link examples. The harbor and night chapters supply the table, long prose and code examples in the same renderer. `IndependentToolRecovery` starts with the short first chapter and switches to a separately hashed short French body.                                          |
 | Named passage and cross-chapter return | `PassageBookmarks` saves in Dawn, opens from the same text in a different occurrence and returns to a different paragraph. It leaves the list open to repeat the visit. `PassageRecovery` keeps an unconfirmed save available to retry. Both use a simulated account and the installed device store. |
 | Reading language, account and device passage bookmarks, saved position, discussion action and progress review                                        | `ChapterReadingTools` mounts the installed Reader controls and keeps drafts through close and reopen. `SavedContinue` opens and closes the saved-position panel and follows its link to the exact repeated chapter. `IndependentToolRecovery` shows a retained, withheld checkpoint and recovers a failed language list without disturbing the chapter. |

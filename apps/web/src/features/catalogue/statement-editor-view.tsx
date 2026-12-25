@@ -1,9 +1,15 @@
+import { CorrectionEntry } from './correction-entry';
 import { CorrectionIdentityDetails } from './correction-identity-details';
 import { cn } from '@rezics/ui/utils';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
-import { SubjectArtworkEditor, artworkQualifiers } from '../../subject/artwork-editor';
+import {
+  GalleryProposal,
+  GalleryProposalImage,
+  SubjectArtworkEditor,
+  artworkQualifiers,
+} from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
 import { FileSourceFields } from './file-source-fields';
 import { SubjectChangesLink } from './subject-changes-link';
@@ -1127,6 +1133,24 @@ export function StatementFields({
   const urlProperty = current.release.properties['schema:url'];
   const allowUrl =
     editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
+  const comparison = !!current.source && draft.property.id === 'rezics:galleryImage' && !!artworkSubject;
+  const fieldGuide = (
+    <>
+      <DefinitionGuideLink
+        locale={locale}
+        field
+        address={{
+          type: current.public.subject.type,
+          property: draft.property.id,
+          release: current.source?.rezics.release,
+          returnTo: guideReturn,
+        }}
+      />
+      <p className="text-sm text-muted-foreground">
+        <DefinitionMeaning values={definition?.descriptions} locale={locale} />
+      </p>
+    </>
+  );
   const introduction = isPostPlacement(draft.property.id) && definition?.datatype === 'monolingualtext';
   const duplicateNotice = useId();
   const duplicates = useMemo(() => duplicateReferenceGroups(draft, current.release), [draft, current.release]);
@@ -1152,7 +1176,7 @@ export function StatementFields({
               valueControl
             ) : (
               <ContentItemFrame as="div" className="min-w-0 space-y-3">
-                {Heading === 'parent' ? null : Heading === 'h3' ? (
+                {comparison || Heading === 'parent' ? null : Heading === 'h3' ? (
                   <ContentItemHeading
                     level={3}
                     className={headingClassName}
@@ -1170,19 +1194,7 @@ export function StatementFields({
                     </p>
                   </>
                 )}
-                <DefinitionGuideLink
-                  locale={locale}
-                  field
-                  address={{
-                    type: current.public.subject.type,
-                    property: draft.property.id,
-                    release: current.source?.rezics.release,
-                    returnTo: guideReturn,
-                  }}
-                />
-                <p className="text-sm text-muted-foreground">
-                  <DefinitionMeaning values={definition?.descriptions} locale={locale} />
-                </p>
+                {!comparison && fieldGuide}
                 {introduction ? (
                   <AboutPostFields draft={draft} locale={locale} change={change} feedback={scalarFeedback('fact')} />
                 ) : artworkSubject ? (
@@ -1206,6 +1218,7 @@ export function StatementFields({
                     />
                   ))
                 )}
+                {comparison && fieldGuide}
                 {draft.property.id === 'schema:contentUrl' && definition?.datatype === 'url' && (
                   <FileSourceFields
                     locale={locale}
@@ -1511,6 +1524,7 @@ function StatementEditorWorkspace(props: Parameters<typeof StatementEditorLive>[
 
 function StatementEditorLive({
   initial,
+  guestReturnTo,
   locale,
   transport,
   review,
@@ -1519,6 +1533,7 @@ function StatementEditorLive({
   sourceReturn: suppliedReturn,
 }: {
   initial: EditorRead;
+  guestReturnTo?: string | undefined;
   locale: string;
   transport: EditorTransport;
   review: (session: string | undefined) => CandidateTransport;
@@ -1530,8 +1545,10 @@ function StatementEditorLive({
   const o = { locale: locale as never };
   const feedbackId = useId();
   const [read, setRead] = useState(initial);
-  const [baseline, setBaseline] = useState<StatementInput | null>(() => initialEditorDraft(initial));
-  const [draft, setDraft] = useState<StatementInput | null>(() => initialEditorDraft(initial));
+  const [baseline, setBaseline] = useState<StatementInput | null>(() =>
+    guestReturnTo ? null : initialEditorDraft(initial),
+  );
+  const [draft, setDraft] = useState<StatementInput | null>(() => (guestReturnTo ? null : initialEditorDraft(initial)));
   const [failure, setFailure] = useState<Extract<ProposalResult, { ok: false }> | null>(null);
   const [result, setResult] = useState<Extract<ProposalResult, { ok: true }> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1584,17 +1601,19 @@ function StatementEditorLive({
   const label = subject ? pageText(subject.labels, locale).text : '';
   const href = subject ? subjectHref({ id: subject.id, label }, locale).href : undefined;
   const original = address.current?.source;
+  const galleryHref =
+    href && original && ['rezics:galleryImage', 'rezics:galleryVideo'].includes(original.property.id)
+      ? `${href}/gallery#media-${original.id}`
+      : undefined;
   const sourceReturn =
     suppliedReturn ??
-    (href && original && ['rezics:galleryImage', 'rezics:galleryVideo'].includes(original.property.id) ? (
-      <a
-        className={buttonVariants({ variant: 'ghost', className: actionClassName })}
-        href={`${href}/gallery#media-${original.id}`}
-      >
+    (galleryHref ? (
+      <a className={buttonVariants({ variant: 'ghost', className: actionClassName })} href={galleryHref}>
         {m.subject_gallery({}, o)}
       </a>
     ) : undefined);
-  const definition = draft && current ? current.release.properties[draft.property.id] : undefined;
+  const field = draft?.property.id ?? current?.source?.property.id;
+  const definition = field && current ? current.release.properties[field] : undefined;
   const feedback: StatementFeedback = {
     id: feedbackId,
     errors:
@@ -1602,6 +1621,7 @@ function StatementEditorLive({
         ? presentStatementViolations(failure?.errors ?? [], draft, current.release, locale, feedbackId)
         : [],
   };
+  const galleryImage = field === 'rezics:galleryImage' && definition?.datatype === 'media';
   const proposalSummary = current && draft && !cleared && (
     <div className="min-w-0 space-y-1 wrap-anywhere">
       <p className="text-sm text-muted-foreground">
@@ -1609,8 +1629,22 @@ function StatementEditorLive({
         {pageText(definition?.labels, locale).text || draft.property.id}
       </p>
       <div className="font-semibold">
-        <PartValue part={draft} read={current} locale={locale} />
+        {galleryImage && draft.value.type === 'value' ? (
+          <GalleryProposalImage media={draft.value.content} locale={locale} />
+        ) : (
+          <PartValue part={draft} read={current} locale={locale} />
+        )}
       </div>
+      {(galleryImage || draft.property.id === 'rezics:galleryVideo') &&
+        draft.qualifiers?.map((part, index) => (
+          <div key={index} className="text-sm">
+            <span className="me-2 text-muted-foreground">
+              {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
+                m.subject_value_unlabelled({}, o)}
+            </span>
+            <PartValue part={part} read={current} locale={locale} />
+          </div>
+        ))}
     </div>
   );
   const dirty = !result && statementDraftChanged(baseline, draft);
@@ -1649,7 +1683,7 @@ function StatementEditorLive({
       setRead(next.read);
       if (next.read.ok) {
         address.current ??= next.read;
-        if (next.draft) {
+        if (!guestReturnTo && next.draft) {
           setBaseline(next.baseline ?? next.draft);
           setDraft(next.draft);
         }
@@ -1666,7 +1700,7 @@ function StatementEditorLive({
   }
   async function submit() {
     if (!lifetime.active()) return;
-    if (!draft || !subject || running.current) return;
+    if (guestReturnTo || !draft || !subject || running.current) return;
     if (!pending.current) {
       const decision = proposalDecision(draft, current?.release, proposalAvailability);
       if ('blocked' in decision) return;
@@ -1707,7 +1741,44 @@ function StatementEditorLive({
       setBusy(false);
     }
   }
-  return (
+  const evidence = current?.source && (
+    <section className="min-w-0 [overflow-wrap:anywhere]">
+      <ContentItemFrame as="div" className="min-w-0 space-y-3 border-y border-border py-5 @3xl:border-t-0 @3xl:pt-0">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <ContentItemHeading level={2} className={headingClassName}>
+            {m.candidate_current({}, o)} · {pageText(definition?.labels, locale).text}
+          </ContentItemHeading>
+          {guestReturnTo && (
+            <CorrectionEntry className={actionClassName} returnTo={guestReturnTo} label={m.facts_edit_field({}, o)} />
+          )}
+        </div>
+        {galleryImage && current.source.value.type === 'value' ? (
+          <GalleryProposalImage media={current.source.value.content} locale={locale} />
+        ) : (
+          <PartValue part={current.source} read={current} locale={locale} />
+        )}
+        {current.source.qualifiers.map((part, index) => (
+          <div key={index} className="grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3">
+            <span className="text-sm text-muted-foreground">
+              {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
+                m.subject_value_unlabelled({}, o)}
+              :{' '}
+            </span>
+            <div className="min-w-0">
+              <PartValue part={part} read={current} locale={locale} />
+            </div>
+          </div>
+        ))}
+        <StatementReferenceGroups
+          references={current.source.references}
+          locale={locale}
+          label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+          value={(part) => <PartValue part={part} read={current} locale={locale} />}
+        />
+      </ContentItemFrame>
+    </section>
+  );
+  const editor = (
     <article
       className="@container mx-auto min-w-0 w-full max-w-4xl space-y-6 p-4 [overflow-wrap:anywhere] [&_[tabindex='-1']:focus]:outline-2 [&_[tabindex='-1']:focus]:outline-offset-2 [&_[tabindex='-1']:focus]:outline-ring sm:p-6"
       aria-busy={busy}
@@ -1722,7 +1793,7 @@ function StatementEditorLive({
                 id: subject.id,
                 typeId: subject.type,
                 summary: current?.public.summary,
-                href,
+                href: galleryHref ?? href,
                 label: label || m.subject_value_unlabelled({}, o),
                 lang: pageText(subject.labels, locale).lang,
                 type: pageText(current?.release.types[subject.type]?.labels, locale).text,
@@ -1734,11 +1805,16 @@ function StatementEditorLive({
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.correction_global({}, o)}</p>
           {subject && <CorrectionIdentityDetails subject={subject} locale={locale} />}
         </div>
-        {proposalAvailability === 'unavailable' && current && (
+        {!guestReturnTo && proposalAvailability === 'unavailable' && current && (
           <p role="status">{m.correction_actions_unavailable({}, o)}</p>
         )}
         {proposalAvailability === 'denied' && current && <p role="status">{m.correction_denied({}, o)}</p>}
-        {subject && <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: guideReturn }} />}
+        {subject && (
+          <DefinitionGuideLink
+            locale={locale}
+            address={{ type: subject.type, returnTo: guestReturnTo ?? guideReturn }}
+          />
+        )}
       </SubjectEditHeading>
       {!read.ok && !result && !busy && (
         <div ref={recovery} tabIndex={-1}>
@@ -1817,6 +1893,8 @@ function StatementEditorLive({
             />
           )}
         </section>
+      ) : guestReturnTo && evidence ? (
+        evidence
       ) : draft && current ? (
         <form
           ref={form}
@@ -1825,7 +1903,9 @@ function StatementEditorLive({
           aria-label={m.correction_title({}, o)}
           className={
             current.source
-              ? 'grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
+              ? galleryImage
+                ? 'grid min-w-0 items-start gap-6 @3xl:grid-cols-2'
+                : 'grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
               : 'min-w-0 space-y-6'
           }
           onSubmit={(event) => {
@@ -1833,39 +1913,11 @@ function StatementEditorLive({
             void submit();
           }}
         >
-          {current.source && (
-            <section className="min-w-0 [overflow-wrap:anywhere]">
-              <ContentItemFrame
-                as="div"
-                className="min-w-0 space-y-3 border-y border-border py-5 @3xl:border-t-0 @3xl:pt-0"
-              >
-                <ContentItemHeading level={2} className={headingClassName}>
-                  {m.candidate_current({}, o)} · {pageText(definition?.labels, locale).text}
-                </ContentItemHeading>
-                <PartValue part={current.source} read={current} locale={locale} />
-                {current.source.qualifiers.map((part, index) => (
-                  <div key={index} className="grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3">
-                    <span className="text-sm text-muted-foreground">
-                      {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
-                        m.subject_value_unlabelled({}, o)}
-                      :{' '}
-                    </span>
-                    <div className="min-w-0">
-                      <PartValue part={part} read={current} locale={locale} />
-                    </div>
-                  </div>
-                ))}
-                <StatementReferenceGroups
-                  references={current.source.references}
-                  locale={locale}
-                  label={(id) => pageText(current.release.properties[id]?.labels, locale)}
-                  value={(part) => <PartValue part={part} read={current} locale={locale} />}
-                />
-              </ContentItemFrame>
-            </section>
-          )}
+          {evidence}
           <fieldset disabled={busy || !!pending.current} className="min-w-0 space-y-6">
-            <legend className="text-xl font-semibold">{m.facts_private({}, o)}</legend>
+            <legend className={galleryImage ? headingClassName : 'text-xl font-semibold'}>
+              {m.facts_private({}, o)}
+            </legend>
             <StatementFields
               draft={draft}
               current={current}
@@ -1955,5 +2007,12 @@ function StatementEditorLive({
         </div>
       )}
     </article>
+  );
+  return galleryImage && subject ? (
+    <GalleryProposal subject={subject.id} locale={locale}>
+      {editor}
+    </GalleryProposal>
+  ) : (
+    editor
   );
 }

@@ -805,7 +805,16 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
               const previous = drafts[draft.row] ?? draftFromRow(rowByIndex.get(draft.row)!);
               if (previous.target !== draft.target) {
                 setVoteReadbacks(new Map());
-                setDrafts((current) => ({ ...current, [draft.row]: { ...draft, score: undefined } }));
+                setDrafts((current) => ({
+                  ...current,
+                  [draft.row]: {
+                    ...draft,
+                    replace: false,
+                    score: undefined,
+                    labels: [],
+                    fields: draft.fields.filter((field) => field !== 'tags'),
+                  },
+                }));
               } else {
                 setDrafts((current) => ({ ...current, [draft.row]: draft }));
               }

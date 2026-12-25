@@ -90,7 +90,7 @@ test('the Archive mapping action submits the current profile form', () => {
   });
   const native: Port<ProgressChoices> = {
     ...base,
-    choices: async () => ({ kind: 'ok', value: [] }),
+    choices: async (subjectId) => ({ kind: 'ok', value: { subjectId, choices: [] } }),
   };
   const journey = new ProgressRecoveryJourney(native, crypto.randomUUID(), () => true);
   const html = renderToStaticMarkup(
@@ -124,6 +124,27 @@ test('the Archive mapping action submits the current profile form', () => {
     }),
   );
   expect(html.match(/<form[\s\S]*?<\/form>/u)?.[0]).toMatch(/<button[^>]+type="submit"/u);
+});
+
+test('editing a mapped work withdraws its profile and confirmation before choosing again', async () => {
+  const native = port(async () => {
+    throw new Error('Retired review must not apply');
+  });
+  native.choices = async (subjectId) => ({ kind: 'ok', value: { subjectId, choices: [] } });
+  const journey = new ProgressRecoveryJourney(native, crypto.randomUUID(), () => true);
+  await journey.upload(new File(['{}'], 'archive.json'));
+  await journey.mapSubject(id);
+  await journey.review(input);
+  expect(journey.snapshot().review?.reviewId).toBe(id);
+  journey.invalidateMapping();
+  await journey.confirm(id);
+  expect(journey.snapshot()).toMatchObject({
+    mappedSubject: null,
+    choices: undefined,
+    review: null,
+    operands: null,
+    application: null,
+  });
 });
 
 test('generated native transport sends original JSON bytes and quotes each logical key exactly once', async () => {

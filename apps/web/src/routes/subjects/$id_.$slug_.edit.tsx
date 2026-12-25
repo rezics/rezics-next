@@ -1,4 +1,5 @@
-import { websiteSignInHref } from '../../session/return-target';
+import { CorrectionEntry } from '../../features/catalogue/correction-entry';
+import { CandidateReviewEntry } from '../../subject/candidate-review';
 import { SubjectEditHeading } from '../../features/catalogue/subject-edit-layout';
 import { editorRequest } from '../../features/catalogue/editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -12,6 +13,7 @@ import { setResponseHeader } from '@tanstack/react-start/server';
 import { StatementEditor, EditorFailure } from '../../features/catalogue/statement-editor-view';
 import {
   readCorrection,
+  readPublicCorrection,
   submitCorrection,
   readCorrectionReview,
   confirmCorrection,
@@ -92,7 +94,12 @@ const canonicalEditor = createServerFn({ method: 'GET', strict: false })
         ),
       );
     }
-    return { id: canonical.value.id, label: canonical.value.label };
+    return {
+      id: canonical.value.id,
+      label: canonical.value.label,
+      typeId: canonical.value.subject.type,
+      summary: canonical.value.read.summary,
+    };
   });
 
 export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
@@ -169,7 +176,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
 
 function CorrectionRoute(): ReactElement {
   const queryClient = useQueryClient();
-  const { id, label, visit } = Route.useLoaderData();
+  const { id, label, typeId, summary, visit } = Route.useLoaderData();
   const searchStr = useLocation({ select: (location) => location.searchStr });
   const { slug } = Route.useParams();
   const { property, statement, reviewProperty, candidate, context, returnTo, reviewInvalid } = Route.useSearch();
@@ -267,7 +274,17 @@ function CorrectionRoute(): ReactElement {
         </p>
       )
     ) : null;
+  const guest = state === 'signed-out';
   const read = async () => {
+    if (guest)
+      return readPublicCorrection({
+        data: {
+          id,
+          ...(property !== undefined ? { property } : {}),
+          ...(statement !== undefined ? { statement } : {}),
+        },
+      });
+
     if (!candidateWork.live() || !editorWork.live()) return { ok: false, reason: 'denied' } as const;
     const result = await readCorrection({
       data: editorRequest({ id, property, statement }, editorWork),
@@ -276,9 +293,22 @@ function CorrectionRoute(): ReactElement {
     return editorWork.live() ? result : ({ ok: false, reason: 'denied' } as const);
   };
   const query = useQuery({
-    queryKey: ['statement-editor', id, property, statement, locale, candidateWork.generation, editorWork.generation],
-    queryFn: () => (candidateWork.live() ? read() : Promise.resolve({ ok: false, reason: 'denied' } as const)),
-    enabled: state === 'signed-in' && !reviewInvalid && visit.kind !== 'invalid' && !unsupportedVisit,
+    queryKey: [
+      'statement-editor',
+      id,
+      property,
+      statement,
+      locale,
+      state,
+      candidateWork.generation,
+      editorWork.generation,
+    ],
+    queryFn: read,
+    enabled:
+      (state === 'signed-in' || (guest && !reviewProperty)) &&
+      !reviewInvalid &&
+      visit.kind !== 'invalid' &&
+      !unsupportedVisit,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -307,7 +337,7 @@ function CorrectionRoute(): ReactElement {
       <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
         <SubjectEditHeading
           title={m.facts_title()}
-          identity={{ href: subjectHref({ id, label }, locale).href, label }}
+          identity={{ id, typeId, summary, href: subjectHref({ id, label }, locale).href, label }}
         />
         <p role="alert">{m.facts_public_invalid()}</p>
       </article>
@@ -322,7 +352,8 @@ function CorrectionRoute(): ReactElement {
       </a>
     ) : null;
   const title = reviewProperty ? m.candidate_review() : statement ? m.correction_title() : m.facts_title();
-  if (state === 'signed-out' || state === 'unavailable') {
+  let guestReturnTo: string | undefined;
+  if (guest || state === 'unavailable') {
     const href = subjectHref({ id, label }, locale).href;
     // Keep only admitted operands on the sign-in round trip.
     const resumeQuery = new URLSearchParams();
@@ -335,22 +366,30 @@ function CorrectionRoute(): ReactElement {
     }
     if (returnTo) resumeQuery.set('returnTo', returnTo);
     const resume = visit.kind === 'legacy' ? (resumeQuery.size ? `?${resumeQuery}` : '') : searchStr;
-    return (
-      <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
-        {publicVisitReturn}
-        {sourceReturn}
-        <SubjectEditHeading title={title} identity={{ href, label }}>
-          {state === 'unavailable' && <p role="alert">{m.correction_unavailable()}</p>}
-          <p>{reviewProperty ? m.candidate_intro() : statement ? m.correction_intro() : m.facts_intro()}</p>
-        </SubjectEditHeading>
-        <a
-          className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          href={websiteSignInHref(`${href}/edit${resume}`)}
-        >
-          {m.account_sign_in()}
-        </a>
-      </article>
-    );
+    guestReturnTo = `${href}/edit${resume}`;
+    if (state === 'unavailable' || reviewProperty) {
+      return (
+        <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+          {publicVisitReturn}
+          {sourceReturn}
+          <SubjectEditHeading title={title} identity={{ id, typeId, summary, href, label }}>
+            {state === 'unavailable' && <p role="alert">{m.correction_unavailable()}</p>}
+          </SubjectEditHeading>
+          {reviewProperty ? (
+            <CandidateReviewEntry locale={locale} signInTo={guestReturnTo} />
+          ) : (
+            <CorrectionEntry returnTo={guestReturnTo} label={title} />
+          )}
+        </article>
+      );
+    }
+  }
+  function guestFieldTarget(field: string, source: string | null) {
+    // A scoped public visit is atomic. Never drop its realm, return address or explicit fresh read.
+    if (visit.kind !== 'legacy' || returnTo) return guestReturnTo!;
+    const fields = new URLSearchParams({ property: field });
+    if (source) fields.set('statement', source);
+    return `${subjectHref({ id, label }, locale).href}/edit?${fields}`;
   }
   if (query.isError)
     return (
@@ -358,7 +397,10 @@ function CorrectionRoute(): ReactElement {
         {publicVisitReturn}
         {sourceReturn}
         {correctionReturnLink}
-        <SubjectEditHeading title={title} identity={{ href: subjectHref({ id, label }, locale).href, label }} />
+        <SubjectEditHeading
+          title={title}
+          identity={{ id, typeId, summary, href: subjectHref({ id, label }, locale).href, label }}
+        />
         {reviewProperty && returnHref && (
           <Link className="inline-flex ui-control items-center underline" to={returnHref as never}>
             {returnTo === 'queue' ? m.prq_return_to_queue() : m.changes_return_to_changes()}
@@ -369,7 +411,7 @@ function CorrectionRoute(): ReactElement {
           className="ui-control"
           type="button"
           variant="outline"
-          onClick={() => candidateWork.live() && void query.refetch()}
+          onClick={() => (guest || candidateWork.live()) && void query.refetch()}
         >
           {m.subject_view_retry()}
         </Button>
@@ -388,7 +430,8 @@ function CorrectionRoute(): ReactElement {
         {publicVisitReturn}
         {correctionReturnLink}
         <SubjectFacts
-          key={visitKey}
+          key={JSON.stringify([visitKey, state])}
+          guestTarget={guest ? guestFieldTarget : undefined}
           onlyProperty={property}
           initial={query.data}
           locale={locale}
@@ -471,7 +514,8 @@ function CorrectionRoute(): ReactElement {
             </Link>
           )
         }
-        key={visitKey}
+        key={JSON.stringify([visitKey, state])}
+        guestReturnTo={guestReturnTo}
         initial={query.data}
         locale={locale}
         transport={{

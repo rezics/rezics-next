@@ -1,7 +1,10 @@
 import type { Release } from '@rezics/definitions';
 import { Gallery, type GalleryEntry, type GalleryMessages } from '@rezics/ui/gallery';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState, type ReactNode } from 'react';
+import { useRouter, useLocation } from '@tanstack/react-router';
+import { galleryItemHref, useGallerySelection } from './return';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StatementCorrectionLink } from '../statement-editor-link';
 import { GalleryCopyLink } from './copy-link';
 import { canonicalMediaId } from '../subject-artwork/read';
@@ -15,6 +18,8 @@ import { SubjectArtwork, SubjectArtworkBoundary, useArtworkVisit } from '../subj
 import { projectSubjectGallery, type GalleryPurpose, type SubjectGalleryEntry } from './model';
 import { GalleryThumbnail } from './thumbnail';
 import style from './gallery.module.css';
+
+export { galleryItemHref };
 
 export type SubjectGalleryMessages = GalleryMessages & {
   entryTitle: (purpose: GalleryPurpose, index: number) => string;
@@ -35,10 +40,6 @@ type SubjectGalleryProps = {
   target?: string | undefined;
   galleryHref?: string | undefined;
 };
-
-export function galleryItemHref(href: string, id: string) {
-  return canonicalMediaId(id) ? href.split('#')[0] + '#media-' + id : href;
-}
 
 export function SubjectGalleryTab(props: SubjectGalleryProps) {
   return (
@@ -78,6 +79,62 @@ type AdmittedGallery = SubjectGalleryProps & {
 };
 
 function GalleryBoundary(props: AdmittedGallery) {
+  const router = useRouter({ warn: false });
+  return router && (props.section || props.filmstrip || props.carousel) ? (
+    <OverviewArrival {...props} />
+  ) : (
+    <GallerySurface {...props} />
+  );
+}
+
+function OverviewArrival(props: AdmittedGallery) {
+  const router = useRouter();
+  const hash = useLocation({ select: (location) => location.hash });
+  const admitted = (id: string) => canonicalMediaId(id) && props.admitted.some((entry) => entry.id === id);
+  const anchor = hash.startsWith('media-') && admitted(hash.slice(6)) ? hash.slice(6) : undefined;
+  const root = useRef<HTMLDivElement>(null);
+  const [back, setBack] = useState<string>();
+  const target = back && admitted(back) ? back : anchor;
+  const owner = props.subject.id;
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const restored = restoreHistoryReturnFocus(router, 'subject-gallery', node, owner, (id) => {
+      if (!admitted(id)) return;
+      setBack(id);
+      return node.querySelector<HTMLAnchorElement>('a[href*="#media-"]') ?? undefined;
+    });
+    if (restored || !anchor) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active === document.body || active?.id === 'main-content') {
+        node.scrollIntoView({ block: 'start' });
+        node
+          .querySelector<HTMLElement>('a[href*="#media-"],select,button[aria-pressed=true]')
+          ?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [router, owner, anchor]);
+  return (
+    <div
+      ref={root}
+      id={anchor ? hash : undefined}
+      className="scroll-mt-32"
+      onClickCapture={(event) => {
+        const link =
+          event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href*="#media-"]') : null;
+        if (!link) return;
+        const key = link.hash.slice(7);
+        if (admitted(key)) rememberHistoryReturnFocus(router, 'subject-gallery', event, owner, { link, key });
+      }}
+    >
+      <GallerySurface {...props} target={target} />
+    </div>
+  );
+}
+
+function GallerySurface(props: AdmittedGallery) {
   return (
     <SubjectArtworkBoundary
       source={props.subject}
@@ -122,6 +179,12 @@ function GalleryVisit({
   const title = pageText(subject.labels, locale).text;
   const selected = picked ?? target;
   const current = selected === undefined ? entries[0] : byId.get(selected);
+  const remember = useGallerySelection();
+  const activeId = current?.id;
+  useLayoutEffect(() => {
+    remember?.(activeId);
+    return () => remember?.(undefined);
+  }, [remember, activeId]);
   if (selected !== undefined && !current) {
     return (
       <div className="space-y-3">
@@ -179,7 +242,7 @@ function GalleryVisit({
               locale={locale}
               suitability={reader.suitability}
               preview={previewSelectedImage}
-              inlineCredit={!!browse}
+              galleryPage={browse !== undefined}
               stage={carousel || !!filmstrip}
             />
           </DocumentImageGallery.Provider>

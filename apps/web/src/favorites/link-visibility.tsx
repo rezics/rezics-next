@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { SavedItemVisual } from './saved-item';
 import { audienceLabel, type RecordAudience } from '../library/record-audience';
 import { RecordVisibility } from '../library/record-visibility';
 import type { FavoriteEntry } from './contract';
@@ -37,6 +38,7 @@ export function LinkVisibility({
         key={entry.audience}
         id={entry.id}
         title={title}
+        visual={<SavedItemVisual target={entry.target} />}
         detail={destination}
         value={entry.audience}
         disabled={busy}

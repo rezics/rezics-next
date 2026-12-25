@@ -260,14 +260,24 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     });
     await this.page('units');
   }
-  async mapSubject(subjectId: string) {
-    if (!this.#editable() || this.#state.cancelled) return;
-    const epoch = ++this.#selection;
-    this.#state.review = null;
-    this.#state.operands = null;
+  #clearMapping() {
+    this.#selection++;
     this.#state.choices = undefined;
     this.#state.mappedSubject = null;
     this.#state.unitSupport = [];
+    this.#state.review = null;
+    this.#state.operands = null;
+    this.#state.result = null;
+  }
+  invalidateMapping() {
+    if (!this.#editable() || this.#state.cancelled) return;
+    this.#clearMapping();
+    this.#emit();
+  }
+  async mapSubject(subjectId: string) {
+    if (!this.#editable() || this.#state.cancelled) return;
+    this.#clearMapping();
+    const epoch = this.#selection;
     await this.#work(async () => {
       const reply = await this.port.choices(subjectId);
       if (!this.#live() || epoch !== this.#selection) return;

@@ -256,21 +256,22 @@ and can continue or open the existing sign-in form to switch accounts. A `prompt
 interactive sign-in. The projection is advice only; `/authorize` and `/signin` still evaluate the current native
 session and request when used.
 
-Continue belongs to the active identity. `PrivateAccount` uses the address and account ID supplied
-by Auth, without requesting a public profile. Separate the domain in the saved list so two accounts
-with the same mailbox are easy to distinguish. When email is missing, show a generic icon, the
-missing-email label and a distinguishable short ID. The current account and **Manage** allow full
-inspection and copying outside the selection button.
+Continue belongs to the active identity. Show the chooser's optional display name with the admitted
+email, falling back to @handle for an account without email. Without a display name, lead with @handle
+or the native email. Suppress duplicate lines. Keep long domains together when they fit. Without either
+address or handle, provide a distinguishable short ID with inspection and copying outside the action.
+Use the same identity in the list, current account and sign-out review. No profile or image requests
+leave the browser to populate these rows. Labels never select a session.
 
 Selecting a saved account returns focus to the identity read back from Auth. Warn if a different
 account comes back, even if it was the one active before selection. **Manage** switches the other
 rows to sign-out controls until **Done**. Confirm the saved identity before ending its session.
 The session check lives there or appears directly without other accounts. Failed list reads offer a
-fresh review. **Use a different account** shows the affected identity and the effects of replacing or
+fresh review. **Add another account** shows the affected identity and the effects of replacing or
 retaining it when the browser chooser is available. A full or unreadable list cannot offer retention.
 With no active account, show saved choices first on entry and credentials first after explicit addition.
 
-**Add an account** retains the current login on a trusted browser and starts an empty sign-in
+Confirming **Add another account** retains the current login on a trusted browser and starts an empty sign-in
 form. Up to four retained accounts can appear alongside the active account. Selecting one always
 returns to review. Signing out a saved account revokes its original session. Continue rechecks the
 displayed account and destination before leaving the chooser. Vault's explicit account switch

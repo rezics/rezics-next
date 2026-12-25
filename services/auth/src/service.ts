@@ -92,7 +92,7 @@ import { composeSecurityPage, projectNamedDevice } from './security-page.ts';
 import { accountData } from './account-data.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
 import { normalizeConsentRequestedScopes, parseConsentRequestedScopes, projectConsentPage } from './consent-page.ts';
-import { browserAccounts } from './browser-accounts.ts';
+import { browserAccounts, chooserLabels } from './browser-accounts.ts';
 import { signInPage, type SignInPageViewer } from './signin-page.ts';
 import { isRecoveryPageStage, observeRecoveryViewer, recoveryPage } from './recovery-page.ts';
 import {
@@ -1796,7 +1796,15 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const item = await active(entry);
         if (item && item.account_id !== session?.session.userId) others.push(item);
       }
-      return json({ current, account: session?.session.userId ?? null, others });
+      // Only the identities admitted above may receive display labels. Commands never use them.
+      const account = session?.session.userId ?? null;
+      const labels = await chooserLabels(trustedAccess, account, others);
+      return json({
+        current,
+        account,
+        profile: account ? labels.get(account) : undefined,
+        others: others.map((item) => ({ ...item, profile: labels.get(item.account_id) })),
+      });
     }
     if (body.current !== current) throw new Denied(409);
     const remaining = saved.filter((item) => item.id !== current && item.id !== body.target);

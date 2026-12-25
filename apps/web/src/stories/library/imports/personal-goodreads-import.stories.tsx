@@ -6,22 +6,33 @@ import { GoodreadsPortContext, type GoodreadsPort } from '../../../library/perso
 import { AdmittedImportSources } from '../../../library/personal-list-import/admitted-sources';
 import type { VndbVisit } from '../../../library/personal-list-import/visit';
 import { m } from '../../../paraglide/messages.js';
-import { PatternStory } from '../../page';
+import { reviewBooks, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
+import { cataloguePreviews } from './catalogue';
+import { PageStory, PatternStory } from '../../page';
 
-const title = 'The Left Hand of Darkness';
-const existing = 'The Dispossessed';
+const title = reviewBooks[0]!.labels.en!;
+const existing = reviewBooks[1]!.labels.en!;
 const unmatched =
   'The Wind’s Twelve Quarters and The Compass Rose — illustrated bilingual reading group edition with an afterword';
-const author = 'Ursula K. Le Guin';
+const author = reviewBooks[0]!.creator!.label;
 const sample = [
   'Title,Author,Exclusive Shelf',
   `${title},${author},read`,
-  `${existing},${author},to-read`,
+  `${existing},${reviewBooks[1]!.creator!.label},to-read`,
   `${unmatched},${author},to-read`,
   '',
 ].join('\r\n');
 const edition = '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa';
 const previous = '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb';
+const illustrated = reviewLiterary[1]!;
+const paperback = title + ' · Paperback';
+function prepareCatalogue() {
+  return cataloguePreviews({
+    [edition]: { ...reviewBooks[0]!, id: edition, type: 'bf:Instance', labels: { en: paperback } },
+    [illustrated.id]: illustrated,
+    [previous]: { ...reviewBooks[1]!, id: previous, type: 'bf:Instance' },
+  });
+}
 const states = [
   { id: 'completed', label: 'Read' },
   { id: 'reading', label: 'Reading' },
@@ -29,7 +40,9 @@ const states = [
 
 function fixture(uncertain: boolean): GoodreadsPort {
   let received: Parameters<GoodreadsPort['apply']>[0] | undefined;
-  let added: string | null = null;
+  type Choice = { targetId: string; state: string };
+  const choices = new Map<string, Choice>();
+  let added: Choice | undefined;
   return {
     preview: async ({ csv }) =>
       csv !== sample
@@ -46,23 +59,29 @@ function fixture(uncertain: boolean): GoodreadsPort {
                   title,
                   author,
                   isbn: null,
-                  isbn13: '9780441478125',
+                  isbn13: null,
                   exclusiveShelf: 'read',
-                  match: 'exact',
+                  match: 'multiple',
                   rowToken: 'matched-title',
                   candidates: [
                     {
                       id: edition,
-                      label: title + ' · Ace paperback',
+                      label: paperback,
                       states,
-                      existingState: added,
+                      existingState: added?.targetId === edition ? added.state : null,
+                    },
+                    {
+                      id: illustrated.id,
+                      label: illustrated.labels.en!,
+                      states,
+                      existingState: added?.targetId === illustrated.id ? added.state : null,
                     },
                   ],
                 },
                 {
                   ordinal: 1,
                   title: existing,
-                  author,
+                  author: reviewBooks[1]!.creator!.label,
                   isbn: null,
                   isbn13: null,
                   exclusiveShelf: 'to-read',
@@ -84,7 +103,11 @@ function fixture(uncertain: boolean): GoodreadsPort {
               ],
             },
           },
-    review: async ({ targetId, state }) => ({ kind: 'ok', value: { ordinal: 0, targetId, state, reviewToken: state } }),
+    review: async ({ targetId, state }) => {
+      const reviewToken = targetId + state;
+      choices.set(reviewToken, { targetId, state });
+      return { kind: 'ok', value: { ordinal: 0, targetId, state, reviewToken } };
+    },
     apply: async (body) => {
       if (uncertain && !received) {
         received = body;
@@ -93,16 +116,17 @@ function fixture(uncertain: boolean): GoodreadsPort {
       if (received && received !== body) throw new Error('The original confirmation must be reused');
       const row = body.rows[0];
       if (body.rows.length !== 1 || !row) throw new Error('Expected only the reviewed edition');
-      added = row.reviewToken;
+      added = choices.get(row.reviewToken);
+      if (!added) throw new Error('Missing reviewed edition');
       return {
         kind: 'ok',
-        value: { rows: [{ ordinal: 0, targetId: edition, state: added, outcome: 'applied' }] },
+        value: { rows: [{ ordinal: 0, ...added, outcome: 'applied' }] },
       };
     },
   };
 }
 
-function GoodreadsStory({ uncertain = false }: { uncertain?: boolean }) {
+function GoodreadsStory({ uncertain = false, catalogue = false }: { uncertain?: boolean; catalogue?: boolean }) {
   const [port] = useState(() => fixture(uncertain));
   const [visit] = useState<VndbVisit>(() => {
     const controller = new AbortController();
@@ -114,6 +138,17 @@ function GoodreadsStory({ uncertain = false }: { uncertain?: boolean }) {
       retire: () => controller.abort(),
     };
   });
+  if (catalogue)
+    return (
+      <GoodreadsPortContext.Provider value={port}>
+        <PageStory
+          path="/library/import-goodreads"
+          visitor="Signed In"
+          prepareSessionOnEntry
+          prepareFixture={prepareCatalogue}
+        />
+      </GoodreadsPortContext.Provider>
+    );
   return (
     <PatternStory path="/library/import-goodreads" visitor="Signed In">
       <AdmittedImportSources current="goodreads">
@@ -133,7 +168,7 @@ function GoodreadsStory({ uncertain = false }: { uncertain?: boolean }) {
 const meta = {
   title: 'Library/Imports/Goodreads Import',
   component: GoodreadsStory,
-  parameters: { layout: 'fullscreen', admitted: ['library_portability'] },
+  parameters: { layout: 'fullscreen', admitted: ['personal_library', 'library_portability'] },
 } satisfies Meta<typeof GoodreadsStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -159,21 +194,31 @@ async function jumpToFirstMissingChoice(canvasElement: HTMLElement, name: string
   await expect(canvas.getByRole('heading', { level: 3, name })).toHaveFocus();
 }
 
-async function review(canvasElement: HTMLElement) {
+async function upload(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.upload(
     await canvas.findByLabelText(m.library_goodreads_file()),
     new File([sample], 'goodreads.csv', { type: 'text/csv' }),
   );
   await userEvent.click(canvas.getByRole('button', { name: m.library_goodreads_preview() }));
-  const first = within(await canvas.findByRole('listitem', { name: title }));
+  await canvas.findByRole('listitem', { name: title });
+}
+export const CatalogueEditions: Story = {
+  args: { catalogue: true },
+  play: async ({ canvasElement }) => upload(canvasElement),
+};
+
+async function review(canvasElement: HTMLElement) {
+  await upload(canvasElement);
+  const canvas = within(canvasElement);
+  const first = within(canvas.getByRole('listitem', { name: title }));
   await expect(canvas.queryByText(m.rw_portability_change_source())).toBeNull();
   const retained = within(canvas.getByRole('listitem', { name: existing }));
-  await userEvent.selectOptions(retained.getByRole('combobox'), previous);
+  await userEvent.click(retained.getByRole('radio'));
   await expect(retained.queryByRole('button', { name: m.library_goodreads_review_choice() })).toBeNull();
   await userEvent.click(retained.getByRole('button', { name: m.library_goodreads_keep_existing() }));
   await expect(canvas.getByRole('button', { name: m.library_anilist_continue_confirm() })).toBeDisabled();
-  await userEvent.selectOptions(first.getByRole('combobox'), edition);
+  await userEvent.click(first.getByRole('radio', { name: paperback }));
   await userEvent.selectOptions(first.getByRole('combobox', { name: m.library_goodreads_state() }), 'completed');
   await jumpToFirstMissingChoice(canvasElement, title);
   await expect(first.getByRole('combobox', { name: m.library_goodreads_state() })).toHaveValue('completed');
@@ -183,6 +228,7 @@ async function review(canvasElement: HTMLElement) {
 }
 
 export const PreviewAndConfirm: Story = {
+  args: { catalogue: true },
   play: async ({ canvasElement }) => {
     await review(canvasElement);
     await jumpToFirstMissingChoice(canvasElement, unmatched);
@@ -191,7 +237,7 @@ export const PreviewAndConfirm: Story = {
 };
 
 export const RetryOriginal: Story = {
-  args: { uncertain: true },
+  args: { uncertain: true, catalogue: true },
   play: async ({ canvasElement }) => {
     await review(canvasElement);
     const canvas = within(canvasElement);

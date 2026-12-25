@@ -2,6 +2,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useFavoritesReader } from '../favorites/current';
+import { SavedItem, savedIdentity, SavedItemVisual } from '../favorites/saved-item';
+import { useRecordVisit } from './record-visit';
 import { favoriteHref } from '../favorites/destination';
 import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
@@ -58,7 +60,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     true,
   );
   const canVerify = useOperationAdmission('follow.get', undefined, true);
-  const [pages, setPages] = useState<string[]>([]);
+  const { pages, setPages, remember, returnTo } = useRecordVisit();
   const flight = useRef(false);
   const [saving, setSaving] = useState(false);
   const [outcome, setOutcome] = useState<{ audience: RecordAudience; label?: string | undefined } | 'failed' | null>(
@@ -150,13 +152,38 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
           entries.map(({ id }, index) => ({ id, name: links[index]?.title ?? m.favorites_content_unavailable() })),
         )
       : [];
+  const favorites =
+    kind === 'favorites'
+      ? entries.map(({ target, id, savedAt }) => ({
+          id,
+          savedAt,
+          target: target && 'resourceKind' in target && target.resourceKind === 'realm_category' ? null : target,
+        }))
+      : [];
+  function restore(region: HTMLDivElement | null) {
+    focus.restore(region);
+    const row = returnTo.current;
+    if (!region || !row || busy) return;
+    returnTo.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.id !== 'main-content') return;
+    const index = entries.findIndex((entry) => entry.id === row.id);
+    const list = region.querySelectorAll('li');
+    const current = list.item(index < 0 ? Math.min(row.index, list.length - 1) : index);
+    const link =
+      ((row.destination && current?.querySelector<HTMLElement>('[data-saved-destination]')) ||
+        current?.querySelector<HTMLElement>('[data-saved-source],button[data-record-id]:enabled')) ??
+      region;
+    link.focus({ preventScroll: true });
+    link.scrollIntoView({ block: 'nearest' });
+  }
   const savedDates = entries.map(({ destination, savedAt }) =>
     destination === null && savedAt
       ? new Date(savedAt).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
       : null,
   );
   return (
-    <div ref={focus.restore} tabIndex={-1} className="min-w-0 space-y-3" aria-busy={busy}>
+    <div ref={restore} tabIndex={-1} className="min-w-0 space-y-3" aria-busy={busy}>
       {!publicView && kind === 'favorites' && entries.length > 0 && (
         <p className="text-sm text-muted-foreground">{m.favorites_link_visibility()}</p>
       )}
@@ -184,7 +211,9 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         {entries.map(({ id, audience: value, transactionId, destination }, index) => {
           const link = links[index];
           const reference = references[index];
-          const title = link?.title ?? m.favorites_content_unavailable();
+          const favorite = favorites[index];
+          const identity = favorite && savedIdentity(favorite, favorites);
+          const title = identity?.label ?? link?.title ?? m.favorites_content_unavailable();
           const name = reference ? title + ' · ' + reference : title;
           const duplicate =
             destination?.kind === 'collection' &&
@@ -201,39 +230,49 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
               : null;
           return (
             <li key={id ?? index} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
-              <div className="min-w-0 flex-1 basis-36 wrap-anywhere">
-                {link ? (
-                  <a
-                    className="ui-control inline-flex max-w-full items-center font-medium hover:underline"
-                    href={link.href}
-                    aria-label={reference ? name : undefined}
-                    dir="auto"
-                  >
-                    {title}
-                  </a>
-                ) : (
-                  <span className="text-muted-foreground">{title}</span>
-                )}
-                {reference && <bdi className="ms-2 font-mono text-sm text-muted-foreground">{reference}</bdi>}
-                {location && (
-                  <div className="text-sm text-muted-foreground">
-                    {destination?.kind === 'collection' ? (
+              {favorite && identity ? (
+                <SavedItem
+                  identity={identity}
+                  target={favorite.target}
+                  onVisit={id && !publicView ? (event) => remember(event, { id, index }) : undefined}
+                  detail={
+                    location &&
+                    (destination?.kind === 'collection' ? (
                       <a
+                        data-saved-destination=""
                         href={discoveryCollectionHref(destination.id, getLocale())}
-                        className="underline-offset-4 hover:underline"
+                        className="underline underline-offset-4 hover:text-foreground"
+                        onClick={id ? (event) => remember(event, { id, index, destination: true }) : undefined}
                       >
                         <bdi>{location}</bdi>
                       </a>
                     ) : (
                       <bdi>{location}</bdi>
-                    )}
-                  </div>
-                )}
-              </div>
+                    ))
+                  }
+                />
+              ) : (
+                <div className="min-w-0 flex-1 basis-36 wrap-anywhere">
+                  {link ? (
+                    <a
+                      className="ui-control inline-flex max-w-full items-center font-medium hover:underline"
+                      href={link.href}
+                      aria-label={reference ? name : undefined}
+                      dir="auto"
+                    >
+                      {title}
+                    </a>
+                  ) : (
+                    <span className="text-muted-foreground">{title}</span>
+                  )}
+                  {reference && <bdi className="ms-2 font-mono text-sm text-muted-foreground">{reference}</bdi>}
+                </div>
+              )}
               {!publicView && id && value && (
                 <RecordVisibility
                   id={id}
                   title={name}
+                  visual={favorite && <SavedItemVisual target={favorite.target} />}
                   detail={location ?? recordKindLabel(kind)}
                   value={value}
                   disabled={

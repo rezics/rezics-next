@@ -227,6 +227,10 @@ export function fill(input: HTMLInputElement, value: string) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
+export function accountChoice(canvas: HTMLElement, email: string) {
+  return [...canvas.querySelectorAll('button bdi')].find((line) => line.textContent === email)?.closest('button');
+}
+
 export function button(canvas: HTMLElement, label: string): HTMLButtonElement | undefined {
   const controls = [...canvas.querySelectorAll('button')];
   return (

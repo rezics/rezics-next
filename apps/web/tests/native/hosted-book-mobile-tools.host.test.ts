@@ -48,8 +48,8 @@ async function expectToolbar(page: Page, expected: 'visible' | 'hidden') {
       !!top &&
       getComputedStyle(top).opacity === (state === 'visible' ? '1' : '0') &&
       !!tools &&
-      getComputedStyle(tools).opacity === '1' &&
-      getComputedStyle(tools).position !== 'sticky'
+      getComputedStyle(tools).opacity === (state === 'visible' ? '1' : '0') &&
+      (getComputedStyle(tools).position === 'sticky') === matchMedia('(height > 28rem)').matches
     );
   }, expected);
 }
