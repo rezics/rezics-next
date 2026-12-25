@@ -42,6 +42,25 @@ export type RefinementConditions = {
   condition?: FilterDocument;
 };
 
+/** Portable links encode even simple facets as a condition. Only independent, single-value
+ * conjuncts can use the same labels and removal controls without changing the Boolean meaning. */
+export function conditionFacets(condition: FilterDocument | undefined) {
+  if (!condition) return [];
+  const clauses = 'and' in condition ? condition.and : [condition];
+  const facets: { property: string; value: string; clause: FilterDocument }[] = [];
+  for (const clause of clauses) {
+    if ('type' in clause && clause.type.in.length === 1) {
+      facets.push({ property: 'type', value: clause.type.in[0]!, clause });
+    } else if ('statement' in clause) {
+      const field = clause.statement;
+      if (!('in' in field) || field.in.length !== 1 || field.inverse || field.concept || field.qualifiers?.length)
+        return [];
+      facets.push({ property: field.property, value: field.in[0]!, clause });
+    } else return [];
+  }
+  return facets;
+}
+
 /** Released own/base order, with no preview allowlist or per-vertical form. */
 export function refinementProperties(
   release: RefinementRelease,

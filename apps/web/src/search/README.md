@@ -261,6 +261,11 @@ selected platform name even when the relationship falls late in definition order
 value has no label, say that its name is unavailable. Keep the exact selection, URL and constraint in
 labelled technical details. Clear-one and Clear-all, the existing local header authority, closed result rows,
 one bounded native request and SSR fences remain unchanged.
+A reopened portable link may express a type and selected values together as a condition. For a flat conjunction
+of single-value types and direct properties, use that same bounded preview to label each removable condition
+before title languages. Removing one preserves the remaining clauses, including repeated properties. Keep nested
+groups, qualifiers, inverse relations, concepts, ranges and alternatives together in the advanced editor.
+
 Selected-label presentation belongs to `search.tsx`, preserving the delivered `results.tsx` contract, and adds no
 per-chip fetch, substitute constraint or broadened query. New locale keys for this presentation stay within
 `search_constraint_identity_*`; Search retains native scope without a competing writer.

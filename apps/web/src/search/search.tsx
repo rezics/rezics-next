@@ -67,7 +67,7 @@ import { PageHeading } from '../shell/page-heading';
 import { localizedLabel } from './results.tsx';
 
 import { discoveryRequest, isBookCatalogueSearch, realmSearchRequest } from './search-request.ts';
-import { applicableRefinementProperties } from './refinement/model';
+import { applicableRefinementProperties, conditionFacets } from './refinement/model';
 import { Refinement } from './refinement/refinement';
 import { readRefinement } from './refinement/server';
 import type { FacetState, RequestedFacet } from './refinement/request';
@@ -648,64 +648,72 @@ export function SearchPage({
       description.lang ?? undefined,
     );
   }
-  for (const [property, values] of Object.entries(selectedFacets))
-    for (const value of values) {
-      const page = data?.refinement?.initial;
-      const valueLabels =
-        property === RESOURCE_LANGUAGE_PROPERTY
-          ? page?.status === 'ready'
-            ? page.page.facets
-                .find((entry) => entry.property === RESOURCE_LANGUAGE_PROPERTY)
-                ?.values.find((entry) => entry.value === value)?.labels
-            : undefined
-          : page?.status === 'ready'
-            ? page.page.facets
-                .find((entry) => entry.property === property)
-                ?.values.find((entry) => entry.value === value)?.labels
-            : undefined;
-      const selectedLanguage =
-        property === RESOURCE_LANGUAGE_PROPERTY
-          ? resourceLanguage?.selected.find((entry) => entry.value === value)
-          : undefined;
-      const languageLabel =
-        property === RESOURCE_LANGUAGE_PROPERTY ? localizedLabel(valueLabels ?? {}, locale) : undefined;
-      const fallbackValue =
-        property === RESOURCE_LANGUAGE_PROPERTY
-          ? selectedLanguage?.needsRepair
-            ? m.search_resource_language_repair({ value }, options)
-            : (selectedLanguage?.canonical ?? value)
-          : initialOptionsPending
-            ? m.candidate_loading({}, options)
-            : m.search_constraint_identity_value_unavailable({}, options);
-      add(
-        `facet:${property}:${value}`,
-        `${
-          property === 'type'
-            ? m.search_subject_types({}, options)
-            : property === RESOURCE_LANGUAGE_PROPERTY
-              ? m.search_resource_language({}, options)
-              : label(
-                  data?.conditionMetadata?.properties[property]?.labels,
-                  presentationPending
-                    ? m.candidate_loading({}, options)
-                    : m.search_constraint_identity_property_unavailable({}, options),
-                )
-        }: ${
-          property === RESOURCE_LANGUAGE_PROPERTY
-            ? languageLabel?.text.trim() || fallbackValue
+  const addFacet = (key: string, property: string, value: string, remaining: SearchLoaderDeps) => {
+    const page = data?.refinement?.initial;
+    const valueLabels =
+      page?.status === 'ready'
+        ? page.page.facets.find((entry) => entry.property === property)?.values.find((entry) => entry.value === value)
+            ?.labels
+        : undefined;
+    const selectedLanguage =
+      property === RESOURCE_LANGUAGE_PROPERTY
+        ? resourceLanguage?.selected.find((entry) => entry.value === value)
+        : undefined;
+    const languageLabel =
+      property === RESOURCE_LANGUAGE_PROPERTY ? localizedLabel(valueLabels ?? {}, locale) : undefined;
+    const fallbackValue =
+      property === RESOURCE_LANGUAGE_PROPERTY
+        ? selectedLanguage?.needsRepair
+          ? m.search_resource_language_repair({ value }, options)
+          : (selectedLanguage?.canonical ?? value)
+        : initialOptionsPending
+          ? m.candidate_loading({}, options)
+          : m.search_constraint_identity_value_unavailable({}, options);
+    add(
+      key,
+      `${
+        property === 'type'
+          ? !type && (selectedFacets.type?.length ?? 0) < 2
+            ? m.search_subject_type({}, options)
+            : m.search_subject_types({}, options)
+          : property === RESOURCE_LANGUAGE_PROPERTY
+            ? m.search_resource_language({}, options)
             : label(
-                valueLabels ?? (property === 'type' ? data?.conditionMetadata?.types[value]?.labels : undefined),
-                data?.selectedFacetLabels[property]?.[value]?.text.trim() || fallbackValue,
+                data?.conditionMetadata?.properties[property]?.labels,
+                presentationPending
+                  ? m.candidate_loading({}, options)
+                  : m.search_constraint_identity_property_unavailable({}, options),
               )
-        }`,
-        {
-          ...committedState,
-          facets: { ...selectedFacets, [property]: values.filter((entry) => entry !== value) },
-        },
-        { property, value },
-        property === RESOURCE_LANGUAGE_PROPERTY ? languageLabel?.lang : undefined,
-      );
-    }
+      }: ${
+        property === RESOURCE_LANGUAGE_PROPERTY
+          ? languageLabel?.text.trim() || fallbackValue
+          : label(
+              valueLabels ?? (property === 'type' ? data?.conditionMetadata?.types[value]?.labels : undefined),
+              data?.selectedFacetLabels[property]?.[value]?.text.trim() || fallbackValue,
+            )
+      }`,
+      remaining,
+      { property, value },
+      languageLabel?.lang,
+    );
+  };
+  for (const [property, values] of Object.entries(selectedFacets))
+    for (const value of values)
+      addFacet(`facet:${property}:${value}`, property, value, {
+        ...committedState,
+        facets: { ...selectedFacets, [property]: values.filter((entry) => entry !== value) },
+      });
+  const simpleConditions = conditionFacets(committedState.condition);
+  if (simpleConditions.length) {
+    simpleConditions.forEach(({ property, value }, index) => {
+      const rest = simpleConditions.filter((_, position) => position !== index).map(({ clause }) => clause);
+      addFacet(`condition:${index}`, property, value, {
+        ...committedState,
+        condition: rest.length > 1 ? { and: rest } : rest[0],
+      });
+    });
+  } else if (committedState.condition)
+    add('condition', m.condition_heading({}, options), { ...committedState, condition: undefined });
   for (const [property, range] of Object.entries(data?.ranges ?? {}))
     add(
       `range:${property}`,
@@ -734,8 +742,6 @@ export function SearchPage({
       ...committedState,
       languages: committedState.languages?.filter((entry) => entry !== tag),
     });
-  if (committedState.condition)
-    add('condition', m.condition_heading({}, options), { ...committedState, condition: undefined });
   const composer = useSearchComposer();
   if (standalone && !composer && !fixedResourceScope && currentScope)
     add(
@@ -1119,7 +1125,9 @@ export function SearchPage({
     navigate(anchor.getAttribute('href')!);
   };
   // Keep the subject family, exact result kind and a distinguishing facet together.
-  const visibleFilterCount = type && committedState.kinds?.length === 1 ? 3 : 2;
+  const hasSubjectType =
+    type || selectedFacets.type?.length || simpleConditions.some(({ property }) => property === 'type');
+  const visibleFilterCount = hasSubjectType && committedState.kinds?.length === 1 ? 3 : 2;
   const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
