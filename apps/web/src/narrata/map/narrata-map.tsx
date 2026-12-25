@@ -42,7 +42,9 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
+  ComboboxTrigger,
 } from '@rezics/ui/shadcn/combobox';
+import { InputGroupButton } from '@rezics/ui/shadcn/input-group';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@rezics/ui/shadcn/sheet';
@@ -421,6 +423,7 @@ function MapCanvas({
     [dense, nodes, positions, labels.status, onActivate, onFocus, onBlur, vertical, nodeSize, selectedId, currentNode],
   );
   const needsLocator = nodes.length > 1;
+  const browse = overview ? labels.browseMap : labels.browseChapters;
   const prompt = overview ? labels.findOnMap : labels.findChapter;
   const searchable = useMemo(
     () => (needsLocator ? nodes.map(({ id, title }) => ({ id, title, index: title.toLocaleLowerCase() })) : []),
@@ -545,10 +548,19 @@ function MapCanvas({
                 aria-label={prompt}
                 placeholder={prompt}
                 className="min-w-0 flex-1 max-w-sm bg-background"
-              />
+                showTrigger={false}
+              >
+                <InputGroupButton
+                  size="icon-xs"
+                  aria-label={browse}
+                  render={<ComboboxTrigger />}
+                  className="ui-touch-target -me-1 data-pressed:bg-transparent"
+                />
+              </ComboboxInput>
               <ComboboxContent className="min-w-[min(22rem,calc(100vw-2rem))]">
                 <ComboboxEmpty>{overview ? labels.noMatches : labels.noChaptersFound}</ComboboxEmpty>
                 <ComboboxList
+                  aria-label={browse}
                   onScroll={({ currentTarget: list }) => {
                     if (list.scrollHeight - list.scrollTop - list.clientHeight < 80) showMore();
                   }}
@@ -784,6 +796,9 @@ function MapCanvas({
                     </Button>
                   )}
                 </div>
+              )}
+              {details.node.href === null && (
+                <p className="text-sm text-muted-foreground">{labels.chapterUnavailable}</p>
               )}
               {details.choices.length > 0 && (
                 <div className="space-y-2">

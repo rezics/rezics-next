@@ -56,7 +56,7 @@ test('the convergence, loop and withheld routes stay consistent between both pro
     new Set(all.edges.filter(({ target }) => target === checkpoint.id).map(({ source }) => source)).size,
   ).toBeGreaterThan(3);
   const sealed = all.nodes.find((node) => node.title === stormHiddenEndingTitle[0])!;
-  expect(sealed.href).toBeUndefined();
+  expect(sealed.href).toBeNull();
   const saved = harborLightsMap({ kind: 'revealed' }, 'en');
   const revealed = new Set(saved.nodes.map(({ id }) => id));
   expect(saved.nodes.filter(({ status }) => status === 'ending')).toHaveLength(1);

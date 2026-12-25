@@ -1,3 +1,4 @@
+import { useSuspenseQuery } from '@tanstack/react-query';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -27,6 +28,7 @@ import { parsePlaySearch, playReadingLinks } from './reading-address';
 import { getLocale, deLocalizeUrl, localizeUrl } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/app-shell';
+import { sessionQuery } from '../session/query';
 import { PatternStory } from '../stories/page';
 import { harborLightsMap, stormHiddenEndingTitle } from './map/harbor-lights-map-fixture';
 import { HarborExcerpt } from './map/harbor-excerpt';
@@ -97,6 +99,8 @@ function StormLedgerPreview({ fromChapter = false, interrupted = false }: Previe
       path: '/books/$id/read',
       validateSearch: parseHostedBookSearch,
       component: function Read(): ReactElement {
+        // This memory route has no shell loader to reopen a read on the first session observation.
+        useSuspenseQuery(sessionQuery);
         const search = read.useSearch();
         const origin = book.contents(search.returnParent, search.returnCursor);
         const contents = book.contents(search.parent, search.cursor);

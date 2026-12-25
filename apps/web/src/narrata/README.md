@@ -35,8 +35,11 @@ retrying its pending operation. A conflicting write requires reloading the confi
 again. Story progress and the ordinary chapter checkpoint are independent.
 
 My route and Full story map are optional disclosures. Mount only the selected map. My route requires a ready,
-confirmed save. Full story map requires the publisher's grant. Escape closes the map and returns focus to its
-opener. Neither map is a prerequisite for revisiting passages.
+confirmed save. Offer Full story map only for the publisher's grant on the active artifact. A save can
+restore an earlier edition with a different grant. The manifest supplies that hint without loading a map.
+Recheck the grant for every full map read. For both maps, check chapter availability in the story language
+and use only the chapter addresses returned with the current projection. Escape closes the map and returns
+focus to its opener. Neither map is a prerequisite for revisiting passages.
 
 Open a map at reading size. Show the current passage when available, or the entry and its branches.
 Narrow diagrams progress down the page. Wide diagrams progress across it. Fit shows the whole graph.
