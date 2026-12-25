@@ -192,7 +192,7 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
     <div
       data-shell-desktop-navigation
       data-shell-rail-ready={hydrated || undefined}
-      className="hidden min-w-8 shrink-0 md:block"
+      className="hidden min-w-8 shrink-0 [overflow-anchor:none] md:block"
     >
       <div
         data-shell-rail-divider
