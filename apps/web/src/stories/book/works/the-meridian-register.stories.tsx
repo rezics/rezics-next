@@ -188,6 +188,7 @@ export const SharedChapterAndStandaloneVolume: Story = {
     await atView(context, 'overview');
     await expect(await canvas.findByRole('heading', { level: 1, name: subject.label })).toBeVisible();
     await visit(context, 'contents');
+    await openFormat(canvas, m.book_catalogue_read());
     await expand(canvas, catalogueStressPartLabel(1));
     const standaloneChapter = await canvas.findByRole('link', { name: chapterTitle });
     const standalone = exactTarget(standaloneChapter);

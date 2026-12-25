@@ -21,6 +21,29 @@ The reader uses Library's native hosted-reading checkpoint with explicit save, r
 positions. Opening a book leaves Library and Progress unchanged. Hosts use the declared `books/reader/route.tsx`
 composition entry.
 
+## Chapters and online reading
+
+A Book, edition or volume can list Chapter Subjects in Contents before any text is published. Chapters opens
+these Subjects. Read online opens the separate hosted outline. The native order and `schema:position` come
+from the holder’s `rezics:chapter` assertions. The same Chapter can belong to several books or occur more than
+once. Its incoming assertion selects the parent and the precise row to focus on return. Previous and Next
+require that exact row in the parent’s current forward list. Changing the parent changes both neighbours.
+
+The list reveals eight rows at a time. Its reader asks for 24 placements per native page, redacting spoilers
+before sending labels to the browser. A cold visit seeks through at most five pages automatically. Readers
+can request more when the placement is farther away. A missing or withheld placement grants no navigation.
+
+Link a reading accepts a public Reader link copied from the exact published chapter. The ordinary correction
+workflow proposes the `rezics:hostedChapter` value with that source. Only an accepted statement and matching
+disclosed metadata can expose Read on the Chapter. The release, occurrence, language and full body selection
+must agree. Matching titles or numbers never create a link. The Reader returns to this Chapter and preserves
+the selected parent. The catalogue identity, discussion and collections survive a withheld or replaced text.
+
+See [Dream of the Red Chamber](../../stories/book/works/dream-of-the-red-chamber.stories.tsx) for a 120-row
+example with one linked reading. Chapter 2 has the same title as a hosted item and no explicit match.
+
+## Hosted visit lifetime
+
 The entry's `hostedBookNavigationForRouter` owns the revealed outline, bounded chooser/focus visit and subscriptions.
 File routes supply their existing Router and QueryClient. Search-only loader replacement retains that Router's
 visit; successful session replacement and `pagehide` retire its coordinates and pending focus. Moving between Book

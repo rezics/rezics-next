@@ -77,7 +77,7 @@ export const EditionsOverTwelve: Story = {
     await expect(context.canvasElement.querySelector('main h1')).toHaveTextContent('Editions');
     await expect(context.canvasElement.querySelector('[data-slot="literary-reader"]')).toBeNull();
     const first = within(stream).getByRole('link', { name: traversalSubjects.edition.label });
-    await expect(first).toHaveAttribute('target', '_blank');
+    await expect(first).not.toHaveAttribute('target', '_blank');
     const address = new URL(first.getAttribute('href')!, window.location.origin);
     await expect(address.searchParams.get('via')).toContain('/editions?realm=' + traversalRealm);
     const moreEditions = m.subject_section_more({ label: 'Editions' });

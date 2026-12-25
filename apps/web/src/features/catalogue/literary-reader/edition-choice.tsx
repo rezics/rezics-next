@@ -129,11 +129,7 @@ function EditionColumn({
       <div className="min-w-0">
         <h4 lang={row.label.lang} className="break-words font-medium">
           {current ? (
-            <ExactEditionLink
-              aria-description={m.books_catalogue_new_tab({}, o)}
-              href={href}
-              className={literaryStyle.link}
-            >
+            <ExactEditionLink href={href} className={literaryStyle.link}>
               {editionTitle(row, locale)}
             </ExactEditionLink>
           ) : (

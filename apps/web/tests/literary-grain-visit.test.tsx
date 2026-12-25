@@ -81,7 +81,7 @@ test('mounted literary visit re-reads bounded addresses and returns focus only t
   try {
     await render();
     const currentWindow = host.querySelector('[data-slot="literary-window"]');
-    expect(host.querySelector('[data-slot="literary-window"] a[target="_blank"]')).toBeNull();
+    expect(host.querySelector('[data-slot="literary-window"] li[data-statement-id] a[href*="via="]')).toBeNull();
     expect(host.textContent).not.toContain(m.literary_reader_stale());
     const concealedNext = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
       (link) => new URL(link.href).searchParams.get('cursor') === input.windows[0]!.next,
@@ -104,7 +104,9 @@ test('mounted literary visit re-reads bounded addresses and returns focus only t
       (link) => new URL(link.href).searchParams.get('cursor') === input.windows[0]!.next,
     )!;
     expect(JSON.parse(new URL(next.href).searchParams.get('history')!)).toHaveLength(3);
-    const volume = host.querySelector<HTMLAnchorElement>('[data-slot="literary-window"] a[target="_blank"]')!;
+    const volume = host.querySelector<HTMLAnchorElement>(
+      '[data-slot="literary-window"] li[data-statement-id] a[href*="via="]',
+    )!;
     const returnTo = new URL(new URL(volume.href).searchParams.get('via')!, 'https://site.test');
     expect(returnTo.searchParams.get('context')).toBe(context.id);
     expect(returnTo.searchParams.get('node')).toBe('members');
@@ -142,7 +144,9 @@ test('mounted literary visit re-reads bounded addresses and returns focus only t
     };
     await render();
     const edition = [
-      ...host.querySelectorAll<HTMLAnchorElement>('[data-slot="literary-window"] a[target="_blank"]'),
+      ...host.querySelectorAll<HTMLAnchorElement>(
+        '[data-slot="literary-window"] li[data-statement-id] a[href*="via="]',
+      ),
     ].find((link) => link.textContent === 'Harbour, 2nd edition')!;
     const editionAddress = new URL(edition.href);
     const volumeReturn = new URL(editionAddress.searchParams.get('via')!, 'https://site.test');
@@ -156,7 +160,7 @@ test('mounted literary visit re-reads bounded addresses and returns focus only t
     input = { ...input, reader: { spoilerLevel: 1, suitability: 'show' } };
     await render();
     expect(host.querySelector('[data-slot="literary-window"]')).toBe(editionWindow);
-    expect(host.querySelector('[data-slot="literary-window"] a[target="_blank"]')).toBe(edition);
+    expect(host.querySelector('[data-slot="literary-window"] li[data-statement-id] a[href*="via="]')).toBe(edition);
     expect(edition.href).toBe(editionAddress.href);
 
     const editionInput = literaryGrainExample('bf:Instance');
@@ -172,7 +176,9 @@ test('mounted literary visit re-reads bounded addresses and returns focus only t
     input = { ...prepared, source: {} };
     await render();
     expect(window.document.activeElement?.id).toBe(literaryFocusId(focus));
-    const returned = host.querySelector<HTMLAnchorElement>('[data-slot="literary-window"] a[target="_blank"]')!;
+    const returned = host.querySelector<HTMLAnchorElement>(
+      '[data-slot="literary-window"] li[data-statement-id] a[href*="via="]',
+    )!;
     expect(new URL(new URL(returned.href).searchParams.get('via')!, 'https://site.test').search).toBe(returnTo.search);
     input = { ...input, windows: [{ ...input.windows[0]!, rows: [] }] };
     await render();

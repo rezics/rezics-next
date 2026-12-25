@@ -762,7 +762,7 @@ export const EditionReturnInteraction: Story = {
     await bookReady(context);
     await visit(context, 'editions');
     const edition = await canvas.findByRole('link', { name: editionTitle });
-    await expect(edition).toHaveAttribute('target', '_blank');
+    await expect(edition).not.toHaveAttribute('target', '_blank');
     const editionHref = linkHref(edition);
     const destination = new URL(editionHref, window.location.origin);
     const returnHref = viaAddress(destination);

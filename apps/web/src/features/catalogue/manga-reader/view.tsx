@@ -530,6 +530,9 @@ export function MangaReader({
                             className="min-w-0 py-2"
                           >
                             <VolumeContents
+                              context={observation.context ?? undefined}
+                              realm={observation.realm ?? undefined}
+                              spoiler={reader.spoilerLevel}
                               subjectId={row.id}
                               type={row.type}
                               title={label}

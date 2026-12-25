@@ -330,8 +330,6 @@ export function LiteraryReaderEntry({
         <a
           {...props}
           href={literaryDestination(match[1]!, decodeURIComponent(match[2]!), locale, returnAddress, realm, context)}
-          target="_blank"
-          rel="noopener noreferrer"
         />
       ) : (
         <a {...props} href={href} />

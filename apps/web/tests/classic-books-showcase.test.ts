@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import classics from '../../../fixtures/literature/classics.json';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { prepareClassicBookFixture } from '../src/kernel/fake/classic-books';
 import { recordedBookState } from '../src/kernel/fake/library-entry-states';
+import { chapterWindow, type ChapterPlacement } from '../src/books/reader/catalogue-chapters';
 import { QUESTION } from '../src/ratings/question-ids';
 import { classicBook, classicBooks, classicSubjectRead } from '../src/kernel/fixtures/classic-books';
 
@@ -108,45 +109,26 @@ test('a localized family keyword opens all four classics and the historical genr
   expect(await works(family.id, 'schema:genre')).toEqual([]);
 });
 
-test('all 120 Cheng–Jia chapters have stable ordered CreativeWork membership across native pages', async () => {
+test('all 120 Cheng–Jia chapters have stable ordered membership and share their placement with the inverse', async () => {
   const kernel = client();
-  const book = classicBook('dream-of-the-red-chamber');
-  const seen = [];
+  const { id } = classicBook('dream-of-the-red-chamber');
+  const seen: ChapterPlacement[] = [];
+  const signal = new AbortController().signal;
+  const query = { context: PAGE_GLOBAL_CONTEXT, locale: 'zh-Hant', spoiler: 0 };
   let cursor: string | null = null;
-  for (let window = 0; window < 10; window++) {
-    const response = await kernel.pages.$read.post({
-      target: { subject: book.id, view: 'contents' },
-      languages: ['zh-Hant'],
-      ...(cursor ? { continuation: { node: 'parts', cursor } } : {}),
-    });
-    expect(response.status).toBe(200);
-    const data = response.data!;
-    const plan = planReads(platformRegistry, data.document as CompositionDocument, {
-      subject: book.id,
-      ...(cursor ? { continuation: { node: 'parts', cursor } } : {}),
-    });
-    const result = data.reads[plan.nodes.parts!]!.body as {
-      links: Array<{
-        subject: string;
-        label: string;
-        type: string;
-        assertion: { qualifiers: { value: { content: string } }[] };
-      }>;
-      count: { value: number; exact: boolean };
-      next: string | null;
-    };
-    expect(result.count).toEqual({ value: 120, exact: true });
-    expect(result.links).toHaveLength(12);
-    seen.push(...result.links);
-    cursor = result.next;
-  }
-  expect(cursor).toBeNull();
-  expect(new Set(seen.map(({ subject }) => subject)).size).toBe(120);
-  expect(seen.map(({ assertion }) => assertion.qualifiers[0]!.value.content)).toEqual(
-    Array.from({ length: 120 }, (_, index) => String(index + 1)),
-  );
-  expect(seen[0]).toMatchObject({ label: '第一回', type: 'schema:CreativeWork' });
-  expect(seen.at(-1)).toMatchObject({ label: '第一百二十回', type: 'schema:CreativeWork' });
+  do {
+    const page = await chapterWindow(kernel, { ...query, id, inverse: false, cursor }, signal);
+    if (!page || seen.length >= 120) throw new Error('Invalid chapter window');
+    seen.push(...page.items);
+    cursor = page.next;
+  } while (cursor);
+  expect(new Set(seen.map(({ id }) => id)).size).toBe(120);
+  expect(seen.map(({ position }) => position)).toEqual(Array.from({ length: 120 }, (_, index) => String(index + 1)));
+  expect(seen[0]!.label).toBe('第一回');
+  expect(seen.at(-1)!.label).toBe('第一百二十回');
+  const chapter = seen[24]!;
+  const parents = await chapterWindow(kernel, { ...query, id: chapter.id, inverse: true, cursor: null }, signal);
+  expect(parents?.items).toMatchObject([{ id, statement: chapter.statement, position: '25' }]);
 });
 
 test('the real classic has an independent writable member Library state and successful empty commerce', async () => {

@@ -1,8 +1,7 @@
 # Book catalogue entry
 
-Decision: retain the installed canonical typed Search handoff and separate-tab exact-type Library/reader visits;
-extend their native composition and currentness assertions, with native/browser acceptance in the dev verifier. Route
-composition imports the declared `route.tsx` facade, which re-exports the existing page and loader owners.
+Books opens Search, the chosen work or edition and personal shelves in the current tab.
+Use Back to return through the reader and the Search results to Books.
 
 `/{locale}/books` is the public Book catalogue entry. Its owner navigation contribution is installed in the shared
 shell, including phone navigation. Interface copy covers all eight launch locales. The entry offers Book,
@@ -15,7 +14,7 @@ falls back to the localized display name for the type.
 Search comes first. Each ready type has one Browse link spanning the row. The supplied name keeps its own language inside the localized action.
 Guests get one Library link that explains sign-in. While session status is unknown the link uses the
 private Library label. Signed-in readers can open each ready shelf and Continue, even when only Continue
-is available. Search and Library links announce that they open a new tab.
+is available.
 
 ## Discovery and reading
 
@@ -27,7 +26,7 @@ The entry does not imply that an available definition makes Search's production 
 
 The header has one **Title or ISBN** field. For titles the chip shows the selected type. The expanded
 header offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
-opens the query and exact type in a separate tab. Without a mounted header the same form supplies the
+submits the query and exact type. Without a mounted header the same form supplies the
 input and selector. Replacing the ready set resets the selection. ISBN lookup remains available when
 none of the type descriptors can be read.
 
@@ -42,7 +41,7 @@ empty continuable page, which offers an explicit restart. That restart retains t
 display-language chain and clears only the frontier. Unavailable recovery repeats the exact failed page. Neither
 case triggers refill reads here.
 
-Discovery opens in a separate tab, retaining the entry. Search's existing result links open the supplied Subject
+Search results open the supplied Subject
 identity and retain the initiating query, type, filters and opaque frontier through its existing return owner.
 The ordinary Subject composition supplies covers, names, facts and admitted context. Its literary reader owns
 the actual work, series or Edition identity and directed bibliography windows. Semantic bibliography does not
@@ -104,11 +103,10 @@ Decision: native Book discovery evidence seeds actual Book, BookSeries and Editi
 default Search response, follows exact types into the literary reader and separate Library shelf, changes Book state
 through its existing shelf command, and reads the new revision independently. Native execution remains post-integration.
 
-Shelf links open separately so the originating entry or reader remains at its current window. The shelf receives
-only `type`: omitted state, order, layout, size and columns retain native URL/default-preference resolution. The
+Shelf links supply only `type`. Library resolves state, order, layout, size and columns from native preferences. The
 destination's existing private route owns safe sign-in, session admission, private request retirement, entry actions,
-progress and readback. The entry uses shell session status and never reads private shelf data. Closing the shelf tab
-returns to the initiating visit; existing owners still re-admit results when required.
+progress and readback. The entry uses shell session status and never reads private shelf data. Back returns to
+the originating page, where the reader checks access to the requested window again.
 
 Continue links to its existing localized route without a type condition. A book shelf is not a replacement for
 that independent progress stream. Book, Series and Edition shelves are separate exact-type visits, not a fabricated
@@ -126,12 +124,9 @@ output. The focused [composition assertions](../../../tests/book-library-catalog
 all eight localized entries, exact shelf/default and Search filter/frontier propagation, bounded page requests,
 literary reading retirement, safe sign-in and the existing shelf entry action/readback.
 
-Decision: the maintainer's source-only review window retains existing test files unchanged and defers test writing,
-tests, typing, builds, browser checks and captures to the dev verifier; the existing Web publisher owns publication.
-
 The **Library → Reading → Book Library Visit** stories use the actual application router.
 `pages-books-catalogue--public-entry` opens `/books` and `--member-shelf-handoff` presents the signed-in shelf handoff.
-The preview follows the entry's separate-tab links and GET forms in its mounted router. The public entry uses sourced classics for Book and separate illustrative records for BookSeries and Edition.
+The preview follows the entry's links and GET forms in its mounted router. The public entry uses sourced classics for Book and separate illustrative records for BookSeries and Edition.
 [Book Library visit stories](../../stories/library/reading/book-library-catalogue.stories.tsx)
 
 In **Discover → Search → Book Results**, `discover-search-book-results--complete-book-list` opens the global Book results.

@@ -8,6 +8,15 @@ type Related = SubjectRead['related'] & Record<string, SubjectRead['related'][st
 /** The page-owned vocabulary for the current Semantic profile and visit capabilities. */
 export type SemanticPageComponent<Props extends object> = (props: Props) => ReactNode;
 
+export type CataloguePartEditorProps = {
+  id: string;
+  type: string;
+  label?: string | undefined;
+  locale: string;
+  context: string;
+  realm?: string | undefined;
+};
+
 export type WorkTagReadingProps = {
   previewHref?: string | undefined;
   classification?: boolean | undefined;
@@ -137,6 +146,8 @@ export type GuideRelease = Pick<Release, 'types' | 'properties'> & { digest: str
 /** Concrete Web adapters implement these capabilities; callers depend only on this page-owned contract. */
 export type SemanticRenderPort = {
   components: {
+    cataloguePartEditor: SemanticPageComponent<CataloguePartEditorProps>;
+    hostedChapterEditor: SemanticPageComponent<CataloguePartEditorProps>;
     workTagReading: SemanticPageComponent<WorkTagReadingProps>;
     recipeCurrentVisitReturn: SemanticPageComponent<RecipeCurrentVisitReturnProps>;
     albumCurrentVisitReturn: SemanticPageComponent<AlbumCurrentVisitReturnProps>;

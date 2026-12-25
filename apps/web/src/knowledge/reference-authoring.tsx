@@ -26,7 +26,8 @@ import {
   type ReferenceDraft,
 } from './reference-model';
 import { LocalReferencePicker, type LocalReferenceSource } from './reference-local';
-import { appendChapter, containsChapter, pastedChapter } from './chapter-source';
+import { pastedChapter } from '../books/reader/address';
+import { appendChapter, containsChapter } from './chapter-source';
 import { inspectPastedReference, referenceAddressLimit } from './reference-paste';
 import { referenceCopy } from './reference-copy';
 import {
