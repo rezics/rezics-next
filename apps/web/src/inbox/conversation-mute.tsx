@@ -29,6 +29,7 @@ export function ConversationMute({
         variant="ghost"
         size="sm"
         className="ui-control-sm min-h-11 px-1"
+        data-inbox-notice-mute=""
         aria-expanded={expanded}
         aria-controls={expanded ? id : undefined}
         onClick={onToggle}

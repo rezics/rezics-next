@@ -1,3 +1,4 @@
+import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -7,7 +8,6 @@ import { readSettingsPage } from '../../../settings/actions';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import type { MutedDiscussionsIO } from '../../../settings/muted-discussions-native';
 import type { SettingsPage } from '../../../settings/preferences';
-import { SettingsPageView } from '../../../settings/settings-page';
 import type { WatchManagementIO } from '../../../settings/watch-native';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
@@ -85,7 +85,7 @@ function Preview() {
     void readSettingsPage().then(setPage);
   }, []);
   return page ? (
-    <SettingsPageView
+    <SettingsWorkspacePage
       page={page}
       csrfToken={null}
       watchesIO={watches}

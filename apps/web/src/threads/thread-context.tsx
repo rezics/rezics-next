@@ -1,7 +1,8 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
 import { m } from '../paraglide/messages.js';
+import { returnToDiscussionBoard } from './discussion-trail';
 import { initials } from './initials';
 import { ConversationContextBreadcrumb } from './conversation-context-breadcrumb';
 
@@ -16,22 +17,25 @@ export function PublicationContext({
   prominent?: boolean;
   returnHref?: string | undefined;
 }) {
+  const router = useRouter();
   const visit = useDiscussionRealmVisit();
   if (!realm && !global) return null;
   const title = realm?.title ?? m.board_directory_global();
   const link = returnHref
-    ? { href: returnHref }
+    ? { render: <a href={returnHref} onClick={(event) => returnToDiscussionBoard(router, event)} /> }
     : realm
       ? { render: <Link to="/realms/$id" params={{ id: realm.id }} onClick={(event) => visit(event, realm.id)} /> }
       : { render: <Link to="/discussions" /> };
   return (
     <ConversationContextBreadcrumb
       items={[{ key: 'place', label: title, link }]}
-      leading={prominent ? (
-        <Avatar aria-hidden="true" size="sm">
-          <AvatarFallback>{initials(title)}</AvatarFallback>
-        </Avatar>
-      ) : null}
+      leading={
+        prominent ? (
+          <Avatar aria-hidden="true" size="sm">
+            <AvatarFallback>{initials(title)}</AvatarFallback>
+          </Avatar>
+        ) : null
+      }
     />
   );
 }

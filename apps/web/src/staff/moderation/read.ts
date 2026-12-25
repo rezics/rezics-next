@@ -44,7 +44,7 @@ async function metrics(
       ? [
           {
             key: scope.kind === 'publication' ? scope.id : 'catalogue',
-            label: parent ? `${parent.label} · ${label}` : label,
+            label: parent && parent.label !== label ? `${parent.label} · ${label}` : label,
           },
         ]
       : [],

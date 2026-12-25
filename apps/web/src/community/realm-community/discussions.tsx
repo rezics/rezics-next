@@ -2,28 +2,22 @@ import { SortOption } from '@rezics/ui/sort-selector';
 import { DiscussionSort } from '../../threads/discussion-sort';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { ContentItem } from '@rezics/ui/content-item';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Shapes } from 'lucide-react';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
-import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { browserObservation, browserSessionOwner, useReaderVisit } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
-import { Byline } from '../../threads/byline';
 import { discussionFilters } from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
 import { DiscussionActions } from '../../threads/discussion-actions';
+import { DiscussionRows } from '../../threads/discussion-rows';
+import { DiscussionPages } from '../../threads/discussion-pages';
 import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
-import { DiscussionRowActions } from '../../threads/discussion-row-actions';
-import { ConversationKind } from '../../threads/conversation-presentation';
 import { useDiscussionRestoration, useDiscussionTrail } from '../../threads/discussion-trail';
-import { QuestionStatus } from '../../threads/question-status';
-import { threadLocation } from '../../threads/thread-href';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import type { RealmDiscussionPage } from './discussion-reader';
@@ -156,9 +150,21 @@ function RealmWindow({ realmId, search }: RealmList) {
     page.state === 'ready' ? page.next : null,
     resultCurrent,
   );
-  const questions = new Map(
-    page.state === 'ready' ? page.questions?.map(({ threadId, status }) => [threadId, status] as const) : undefined,
-  );
+  const pages =
+    page.state === 'ready'
+      ? {
+          trail,
+          href: (next?: string) => href(sort, next),
+          count: page.pinnedThreads.length + page.threads.length,
+          nextLabel: filtered ? m.board_discussion_search_next() : m.threads_next_page(),
+        }
+      : null;
+  const results = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (page.state !== 'ready' || !results.current || !trail.takeFocus()) return;
+    results.current.scrollIntoView({ block: 'start' });
+    results.current.focus({ preventScroll: true });
+  }, [entry, page.state]);
   function emptyLabel(hasNext: boolean) {
     if (hasNext) return filtered ? m.board_discussion_search_sparse() : m.board_threads_page_empty();
     if (cursor) return m.board_discussion_search_end();
@@ -167,7 +173,7 @@ function RealmWindow({ realmId, search }: RealmList) {
     return filters.questionsOnly ? m.home_questions_empty() : m.subject_threads_empty();
   }
   return (
-    <div ref={root} className="mx-auto w-full max-w-3xl space-y-5 py-3">
+    <div ref={root} className="mx-auto w-full max-w-3xl space-y-1 py-3">
       <header className="space-y-2">
         {page.state === 'ready' ? (
           <nav
@@ -211,7 +217,7 @@ function RealmWindow({ realmId, search }: RealmList) {
             />
           ) : null}
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 empty:hidden [&>details[open]]:order-last [&>details[open]]:basis-full">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 empty:hidden [&:has(>details[open])>nav]:hidden [&>details[open]]:order-last [&>details[open]]:basis-full">
           {page.state === 'ready' || page.state === 'expired' ? (
             <DiscussionSort order={sort}>
               {(option, label) => (
@@ -255,6 +261,7 @@ function RealmWindow({ realmId, search }: RealmList) {
               isCurrent={rowOrigin.isCurrent}
             />
           ) : null}
+          {pages && <DiscussionPages {...pages} top />}
         </div>
       </header>
       {page.state === 'loading' ? <p role="status">{m.realm_shelf_loading()}</p> : null}
@@ -300,114 +307,27 @@ function RealmWindow({ realmId, search }: RealmList) {
       {page.state === 'ready' ? (
         <section
           aria-label={heading}
-          className="min-w-0 space-y-4"
+          ref={results}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] border-t focus-visible:outline-2 focus-visible:outline-ring"
           onClick={navigation.visit}
           onAuxClick={navigation.guard}
           onContextMenu={navigation.guard}
         >
           {page.pinnedThreads.length || page.threads.length ? (
-            <FeedRows aria-label={heading}>
-              {[...page.pinnedThreads, ...page.threads].map((thread, index) => {
-                const status = questions.get(thread.id);
-                const readerHref = threadLocation(locale, thread, undefined, undefined, undefined, returnHref);
-                return (
-                  <ContentItem
-                    key={thread.id}
-                    id={`discussion-${thread.id}`}
-                    className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
-                    density="compact"
-                    railPlacement="beside"
-                    primaryLinkDataSlot={thread.id}
-                    title={thread.title ?? m.threads_untitled()}
-                    href={readerHref}
-                    actions={
-                      rowOrigin ? (
-                        <DiscussionRowActions
-                          key={rowOrigin.key}
-                          thread={thread}
-                          href={readerHref}
-                          origin={rowOrigin}
-                          reader={viewer?.subject ?? null}
-                        />
-                      ) : undefined
-                    }
-                    metadata={
-                      <>
-                        <Byline
-                          locale={locale}
-                          author={page.authors?.[thread.authorId]}
-                          createdAt={thread.createdAt}
-                          now={page.now}
-                          compact
-                          size="sm"
-                        />
-                        {thread.question && !status ? <ConversationKind kind="discussion" question /> : null}
-                        {status ? <QuestionStatus status={status} /> : null}
-                      </>
-                    }
-                    state={
-                      index < page.pinnedThreads.length ? (
-                        <Badge variant="secondary">{m.board_pin_badge()}</Badge>
-                      ) : undefined
-                    }
-                    preview={
-                      thread.excerpt && thread.excerpt.trim() !== thread.title?.trim() ? (
-                        <p className="line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-1">
-                          {thread.excerpt}
-                        </p>
-                      ) : undefined
-                    }
-                  />
-                );
-              })}
-            </FeedRows>
+            <DiscussionRows
+              key={returnHref}
+              realm
+              page={page}
+              returnHref={returnHref}
+              actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}
+            />
           ) : (
-            <p role="status" className="text-muted-foreground">
+            <p role="status" className="py-8 text-sm text-muted-foreground">
               {emptyLabel(!!trail.next)}
             </p>
           )}
-          {cursor || trail.next ? (
-            <nav aria-label={heading} className="flex flex-wrap justify-between gap-2">
-              {cursor && trail.previous !== null ? (
-                <a
-                  href={href()}
-                  onClick={trail.onFirst}
-                  data-history-return-key="first"
-                  data-discovery-focus="discussions"
-                  className={buttonVariants({
-                    variant: 'outline',
-                    className: 'ui-control',
-                  })}
-                >
-                  <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
-                  {m.realms_first_page()}
-                </a>
-              ) : null}
-              {trail.previous !== undefined ? (
-                <a
-                  href={href(sort, trail.previous ?? undefined)}
-                  onClick={trail.onPrevious}
-                  data-history-return-key="previous"
-                  data-discovery-focus="discussions"
-                  className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                >
-                  <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
-                  {m.board_directory_previous()}
-                </a>
-              ) : null}
-              {trail.next ? (
-                <a
-                  data-history-return-key="next"
-                  data-discovery-focus="discussions"
-                  href={href(sort, trail.next)}
-                  onClick={trail.onNext}
-                  className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                >
-                  {filtered ? m.board_discussion_search_next() : m.threads_next_page()}
-                </a>
-              ) : null}
-            </nav>
-          ) : null}
+          {pages && <DiscussionPages {...pages} />}
         </section>
       ) : null}
     </div>

@@ -293,7 +293,7 @@ export const NativeRows: Story = {
     const view = within(canvasElement);
     const list = within(await view.findByRole('list', { name: m.inbox_heading() }));
     await expect(list.getAllByRole('listitem')).toHaveLength(3);
-    const first = list.getByRole('link', { name: /A useful update summary/ });
+    const first = list.getByRole('link', { name: (name) => name.startsWith(recordedThread.thread.title) });
     const { id, title } = recordedThread.thread;
     await expect(first).toHaveAttribute(
       'href',

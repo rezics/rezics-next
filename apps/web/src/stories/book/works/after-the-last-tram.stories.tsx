@@ -6,6 +6,7 @@ import {
   mangaCatalogueStress,
 } from '../../../kernel/fixtures/book-catalogue-stress';
 import { m } from '../../../paraglide/messages.js';
+import { MangaShowcase } from '../../subjects/manga/manga-showcase';
 import { atView } from '../../support/book-showcase-story';
 import {
   CatalogueStory,
@@ -24,19 +25,24 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {
+  render: () => <MangaShowcase />,
+  play: (context) => catalogueStoryReady(context, mangaCatalogueStress, 'overview'),
+};
+
+export const CoverlessSeries: Story = {
   render: () => <CatalogueStory series={mangaCatalogueStress} view="overview" />,
   play: (context) => catalogueStoryReady(context, mangaCatalogueStress, 'overview'),
 };
 
 export const Contents: Story = {
-  render: () => <CatalogueStory series={mangaCatalogueStress} />,
+  render: () => <MangaShowcase view="contents" member />,
   play: (context) => atView(context, 'contents'),
 };
 
 export const MangaChaptersAndVolumes: Story = {
   name: 'Interaction · chapter and volume identity',
   tags: ['!dev', 'interaction'],
-  render: () => <CatalogueStory series={mangaCatalogueStress} />,
+  render: () => <MangaShowcase view="contents" member />,
   play: async (context) => {
     await atView(context, 'contents');
     const canvas = within(context.canvasElement);

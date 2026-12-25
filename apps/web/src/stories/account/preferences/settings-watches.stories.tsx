@@ -1,9 +1,9 @@
+import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { readSettingsPage } from '../../../settings/actions';
 import type { SettingsPage } from '../../../settings/preferences';
-import { SettingsPageView } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import type { ManagedWatch, StopWatch, WatchKind, WatchManagementIO } from '../../../settings/watch-native';
 import { m } from '../../../paraglide/messages.js';
@@ -176,7 +176,7 @@ function Preview({ view, attempts }: { view: View; attempts: StopWatch[] }) {
     void readSettingsPage().then(setPage);
   }, []);
   return page ? (
-    <SettingsPageView page={page} csrfToken={null} watchesIO={io} content={settingsContent} />
+    <SettingsWorkspacePage page={page} csrfToken={null} watchesIO={io} content={settingsContent} />
   ) : (
     <p role="status">{m.settings_watches_loading()}</p>
   );
@@ -244,6 +244,8 @@ function story(view: View): Story {
         await expect(canvas.getByRole('button', { name: m.settings_watches_next() })).toBeEnabled();
       } else {
         await canvas.findByRole('link', { name: 'Reading together: autumn discoveries' });
+        await canvas.findByRole('searchbox', { name: m.rwsettingsearch_label() });
+        await expect(canvas.getByRole('main').querySelector('[data-settings-sections]')).toBeNull();
       }
     },
   };
@@ -266,7 +268,10 @@ export const LargeInventoryPaging: Story = {
     await expect(canvas.queryByRole('link', { name: watchTitle(0) })).toBeNull();
     await expect(canvas.getAllByRole('button', { name: m.settings_watches_stop() })).toHaveLength(20);
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.settings_watches_stop() })[0]).toHaveFocus());
-    await userEvent.click(canvas.getByRole('button', { name: m.settings_watches_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.settings_watches_next() }));
+    await expect(await canvas.findByRole('link', { name: watchTitle(40) })).toBeVisible();
+    const pages = canvas.getByRole('combobox', { name: m.catalogue_page_jump() });
+    await userEvent.selectOptions(pages, m.subject_connections_page_status({ page: 1 }));
     await expect(await canvas.findByRole('link', { name: watchTitle(0) })).toBeVisible();
   },
 };

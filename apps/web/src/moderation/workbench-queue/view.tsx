@@ -28,6 +28,8 @@ import {
   workbenchWithoutContinuation,
   type WorkbenchSearch,
 } from './scope';
+import { useDirectoryTitle } from './directory-visit';
+import type { ReadMore } from './directory-list';
 import { ModerationDirectory } from './directory-view';
 import { ManualModerationScope } from './manual-scope';
 import { workbenchQueueScope, type WorkbenchCase, type WorkbenchCaseReference, type WorkbenchRead } from './read';
@@ -60,6 +62,7 @@ export type WorkbenchViewProps = {
       >
     >;
   onSearch: (search: WorkbenchSearch) => void;
+  readMore?: ReadMore;
   onRetry?: (event?: MouseEvent<HTMLButtonElement>) => void;
   onRestart?: () => void;
   selection?: ReportsBulkAction;
@@ -165,6 +168,7 @@ function CaseRow({
 
 export function WorkbenchView({
   page,
+  readMore,
   onSearch,
   onRetry,
   onRestart,
@@ -203,6 +207,7 @@ export function WorkbenchView({
   const boardId = scope.kind === 'board' ? scope.boardId : undefined;
   const unsupported = scope.kind === 'catalogue' && search.queue === 'appeals';
   const admitted = !unsupported && page.state === 'ready' && isCurrent?.() !== false;
+  const title = useDirectoryTitle(admitted ? search : undefined);
   const place = boardId ?? (queueScope?.kind === 'container' ? queueScope.target.id : undefined);
   // The destination checks its own permissions, including for reports-only moderators.
   const realmModerationHref =
@@ -294,7 +299,16 @@ export function WorkbenchView({
       className="mx-auto w-full min-w-0 max-w-5xl space-y-5 text-foreground [overflow-wrap:anywhere]"
     >
       <header className="min-w-0 space-y-3 border-b pb-4">
-        {realmModerationHref ? (
+        {search.directory && queueScope && admitted ? (
+          <a
+            href={directoryHref}
+            className={moderationLink}
+            onClick={(event) => navigate(event, directoryHref, directory)}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+            {m.moderation_directory_return()}
+          </a>
+        ) : realmModerationHref ? (
           <a
             className={moderationLink}
             href={realmModerationHref}
@@ -319,13 +333,14 @@ export function WorkbenchView({
               </PageHeading>
               <div className="min-w-0 sm:max-w-sm">
                 <ModerationScope
+                  compact
                   kind={queueScope.kind === 'container' ? queueScope.target.kind : queueScope.kind}
                   {...(place ? { id: place } : {})}
                   {...(boardId
                     ? {
                         label: boardLabel(
                           boardId,
-                          admitted ? page.boards.find((board) => board.id === boardId)?.title : null,
+                          admitted ? (title ?? page.boards.find((board) => board.id === boardId)?.title) : null,
                         ),
                       }
                     : {})}
@@ -333,7 +348,12 @@ export function WorkbenchView({
               </div>
             </>
           ) : (
-            <PageHeading>{m.moderation_workbench_heading()}</PageHeading>
+            <>
+              <PageHeading>{m.moderation_workbench_heading()}</PageHeading>
+              {page.state === 'ready' ? (
+                <ManualModerationScope search={search} onSearch={onSearch} {...(isCurrent ? { isCurrent } : {})} />
+              ) : null}
+            </>
           )}
         </div>
       </header>
@@ -373,13 +393,11 @@ export function WorkbenchView({
       ) : null}
       {page.state === 'ready' && (scope.kind === 'none' || scope.kind === 'realm') ? (
         <div className="min-w-0 space-y-3">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-            {scope.kind === 'realm' ? directoryReturn : null}
-            <ManualModerationScope search={search} onSearch={onSearch} {...(isCurrent ? { isCurrent } : {})} />
-          </div>
+          {scope.kind === 'realm' ? directoryReturn : null}
           <div className="min-w-0">
             <ModerationDirectory
               page={page.directory}
+              {...(readMore ? { readMore } : {})}
               search={search}
               onSearch={onSearch}
               {...(onRetry ? { onRetry } : {})}
@@ -565,19 +583,9 @@ export function WorkbenchView({
             </p>
           ) : (
             <>
-              {selection &&
-              boardId &&
-              onAction &&
-              search.queue === 'reports' &&
-              page.reports?.some((report) => report.outcome === null) ? (
-                <WorkbenchSelection
-                  controller={selection}
-                  boardId={boardId}
-                  onAction={onAction}
-                  {...(onRefresh ? { onRefresh } : {})}
-                />
+              {page.cases.length > 1 ? (
+                <p className="hidden text-xs text-muted-foreground md:pointer-fine:block">{m.staff_triage_keys()}</p>
               ) : null}
-              {page.cases.length > 1 ? <p className="text-xs text-muted-foreground">{m.staff_triage_keys()}</p> : null}
               <ul
                 key={identity}
                 className="min-w-0 divide-y divide-border"
@@ -626,6 +634,18 @@ export function WorkbenchView({
                   />
                 ))}
               </ul>
+              {selection &&
+              boardId &&
+              onAction &&
+              search.queue === 'reports' &&
+              page.reports?.some((report) => report.outcome === null) ? (
+                <WorkbenchSelection
+                  controller={selection}
+                  boardId={boardId}
+                  onAction={onAction}
+                  {...(onRefresh ? { onRefresh } : {})}
+                />
+              ) : null}
             </>
           )}
           {windowControls ? (

@@ -149,8 +149,9 @@ import { ContextNavigation, contextHref } from './context-navigation';
 import { candidateContext } from '../../subject/candidates';
 import { subjectVisitReturn, withSubjectVisitReturn, zoneVisitReturn } from './subject-visit-navigation';
 import { MangaReaderEntry } from './work-reading-binding';
+import { MangaSeriesNavigation } from '../catalogue/manga-reader/entry';
 import { isMangaReaderType, mangaReaderWindowScope } from '../catalogue/manga-reader/model';
-import { mangaReaderAddress } from '../catalogue/manga-reader/navigation';
+import { mangaReaderAddress, mangaSeriesOrigin } from '../catalogue/manga-reader/navigation';
 import type { WorkFranchiseReadingProps, WorkFranchiseSelection } from './showcase-work';
 import { WorkFranchiseOverview } from './showcase-work/overview';
 import { LiteraryOverviewFocus, LiteraryOverviewGaps } from '../catalogue/page-render-binding';
@@ -792,12 +793,13 @@ export function SubjectPage({
     target.focus();
   }, [currentAddress, gameReturnStatus]);
   const showcaseWork = read && !page.account ? showcaseWorkKind(read.subject.type, read.summary?.types) : undefined;
-  const bookOverview = isBookOverview(read?.subject.type, view, !!page.account, !!literarySubject);
+  const catalogueBook = !!literarySubject || !!mangaSubject;
+  const bookOverview = isBookOverview(read?.subject.type, view, !!page.account, catalogueBook);
   const readingDomain = readingOverviewDomain({
     type: read?.subject.type,
     view,
     account: !!page.account,
-    literary: !!literarySubject,
+    literary: catalogueBook,
     game: !!semanticProfiles?.gameReader,
     screen: !!read && isScreenType(read.subject.type),
   });
@@ -1559,7 +1561,7 @@ export function SubjectPage({
       shelfType={bookOverview && literaryDefinitions ? literarySubject?.type : undefined}
       active={detailTop ? (selected === 'chapters' ? 'contents' : selected) : view}
       account={!!page.account}
-      book={!!literarySubject || !!mangaSubject || read?.subject.type === 'schema:Book'}
+      book={catalogueBook || read?.subject.type === 'schema:Book'}
       {...(workLanguages.length > 1 && defaultWorkLanguage
         ? {
             workLanguage: {
@@ -1636,6 +1638,10 @@ export function SubjectPage({
   const audience = read && audienceProfile?.entryStateSet && (
     <WorkAudienceStatus subjectId={read.subject.id} locale={locale} />
   );
+  const seriesOrigin =
+    bookParts && !framed && visitReturn && mangaSubject?.type === 'schema:PublicationVolume'
+      ? mangaSeriesOrigin(visitReturn, mangaSubject.id, realm)
+      : undefined;
   const bookLead = bookParts
     ? {
         creditsHref: viewHref('credits'),
@@ -1644,13 +1650,26 @@ export function SubjectPage({
         workPublication,
         audience,
         edition: bookEdition,
-        parentWork: bookParts.parentWork && bookParts.parentWork.content.length > 0 && (
-          <CompositionRender
-            document={bookParts.parentWork}
-            definitions={pageDefinitions}
-            components={pageComponents(framed)}
-            root={PageRoot}
+        parentWork: mangaSubject ? (
+          <MangaSeriesNavigation
+            subject={mangaSubject}
+            locale={locale}
+            returnTo={seriesOrigin?.href}
+            windows={profileRelationWindows(page)}
+            definitions={relations ?? EMPTY_RELATION_DEFINITIONS}
+            reader={reader ?? defaultReader}
+            showOverview={() => select('overview')}
           />
+        ) : (
+          bookParts.parentWork &&
+          bookParts.parentWork.content.length > 0 && (
+            <CompositionRender
+              document={bookParts.parentWork}
+              definitions={pageDefinitions}
+              components={pageComponents(framed)}
+              root={PageRoot}
+            />
+          )
         ),
         showRatings: () => select('overview'),
         menu: (
@@ -2031,6 +2050,7 @@ export function SubjectPage({
       <MangaReaderEntry
         source={page}
         subject={mangaSubject}
+        returnSeries={seriesOrigin?.id}
         related={bookRead!.related}
         label={subjectPageTitle(page, locale)}
         locale={locale}
@@ -2292,7 +2312,7 @@ export function SubjectPage({
             {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
           />
         ) : null}
-        {visitReturn && !framed && !screenReturn && !collectionVisit ? (
+        {visitReturn && !framed && !screenReturn && !collectionVisit && !seriesOrigin ? (
           <p>
             <a
               className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
@@ -2773,7 +2793,7 @@ export function SubjectPage({
       <BookReadActionProvider
         subjectId={read.subject.id}
         locale={locale}
-        workReturn={literaryReturn ?? mangaReturn}
+        workReturn={seriesOrigin?.href ?? literaryReturn ?? mangaReturn}
         contents={contents + bookContentsChaptersFragment}
         openContents={() => {
           select('chapters');

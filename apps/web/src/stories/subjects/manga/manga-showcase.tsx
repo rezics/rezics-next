@@ -21,7 +21,7 @@ function exactSubject(url: URL, member: boolean) {
     member ? 'pages-subjects-manga-showcase--series' : 'pages-subjects-manga-showcase--visitor',
   );
   preview.searchParams.set('globals', 'locale:' + locale);
-  preview.searchParams.set('subject', url.pathname + url.search);
+  preview.searchParams.set('subject', url.pathname + url.search + url.hash);
   return preview;
 }
 

@@ -18,8 +18,8 @@ const threadReport: Report = {
   reason: 'spam',
   evidence: null,
 };
-export const currentText = 'Edited current text with the address removed.';
-export const revisionText = 'Original reported text.';
+export const currentText = 'For Saturday’s book exchange, please use the library drop box.';
+export const revisionText = 'For Saturday’s book exchange, leave the books at Mina’s flat, 4 Lantern Lane.';
 export const reason = 'Private address disclosure.';
 
 // Contract-shaped presenter inputs, shared with the canonical pages; no reporter identities or moderator notes.

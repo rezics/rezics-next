@@ -4,7 +4,7 @@ import { SearchIcon, XIcon } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { readReplyPage, replySearchTerm } from './reply-search-page';
-import { ReplySearchResults, type ReplyPage, type ReplyPosition } from './reply-search-results';
+import { firstReplyPosition, ReplySearchResults, type ReplyPage, type ReplyPosition } from './reply-search-results';
 
 type Props = {
   thread: { id: string; title: string | null };
@@ -16,7 +16,6 @@ type Props = {
   subjectReturn?: string | undefined;
 };
 
-const first: ReplyPosition = { cursor: null, previous: [] };
 const control = 'ui-touch-target size-9 shrink-0 rounded-full text-muted-foreground';
 
 /** One explicitly requested page. The parent keys the disclosure by conversation and reader visit. */
@@ -161,7 +160,7 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
         className="items-center rounded-full border bg-background focus-within:ring-2 focus-within:ring-ring"
         onSubmit={(event) => {
           event.preventDefault();
-          void read(first);
+          void read(firstReplyPosition);
         }}
       >
         <Button

@@ -80,10 +80,16 @@ export function inboxPageQuery(
     queryFn: ({ signal }) =>
       forInboxViewer(
         viewer,
-        async () => {
+        async (): Promise<InboxPage> => {
           if (!ownerCurrent()) throw new DOMException('Inbox owner changed', 'AbortError');
           const result = await loadPage(query, signal);
           if (!ownerCurrent()) throw new DOMException('Inbox owner changed', 'AbortError');
+          if (result.signedIn && result.state === 'ready' && result.viewer.accountId !== viewer.subject)
+            return {
+              signedIn: true,
+              state: 'unavailable',
+              failure: { status: 403, code: 'forbidden' },
+            };
           return result;
         },
         signal,

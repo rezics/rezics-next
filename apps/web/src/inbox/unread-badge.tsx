@@ -80,12 +80,19 @@ function unreadSummaryCopy(
     // A page can contradict an older exact total, but cannot supply a replacement total.
     if (data.count < loadedUnread) return { status: m.inbox_unread_mismatch(), retry: true };
     if (data.count === 0) return { status: m.inbox_unread_none(), retry: false };
+    if (data.count === 1) return { status: m.inbox_unread_one(), retry: false };
     return { status: m.inbox_unread_count({ count: String(data.count) }), retry: false };
   }
   return { status: m.inbox_unread_loading(), retry: false };
 }
 
-export function InboxUnreadSummary({ loadedUnread }: { loadedUnread: number }) {
+export function InboxUnreadSummary({
+  loadedUnread,
+  showPageStatus,
+}: {
+  loadedUnread: number;
+  showPageStatus?: boolean;
+}) {
   const { now } = useInboxAmbient();
   const { viewer, data, isPending, isError, isFetching, refetch } = useInboxUnreadCount();
   const failure = data?.signedIn && data.state === 'unavailable' ? data.failure : undefined;
@@ -93,6 +100,13 @@ export function InboxUnreadSummary({ loadedUnread }: { loadedUnread: number }) {
   if (!viewer) return null;
   const blocked = unreadCountFetchBlocked(viewer, now());
   const copy = unreadSummaryCopy(data, loadedUnread, isPending, isError);
+  const caughtUp =
+    !isError &&
+    data?.signedIn &&
+    data.state === 'ready' &&
+    data.count === 0 &&
+    !data.capped &&
+    data.basis === 'current-visible-unread';
   return (
     <section
       role="status"
@@ -101,6 +115,9 @@ export function InboxUnreadSummary({ loadedUnread }: { loadedUnread: number }) {
       className="mt-1 min-w-0 space-y-1"
     >
       <p className="wrap-anywhere text-sm text-muted-foreground">{copy.status}</p>
+      {showPageStatus && !caughtUp ? (
+        <p className="text-sm text-muted-foreground">{m.inbox_triage_no_unread_loaded()}</p>
+      ) : null}
       {blocked ? <p className="wrap-anywhere text-sm text-muted-foreground">{m.settings_retry_wait()}</p> : null}
       {copy.retry ? (
         <Button

@@ -6,6 +6,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ResourceMoreActions } from '../report/content-actions';
 import type { VerificationConfig } from '../report/turnstile';
 import { ConversationKind } from './conversation-presentation';
+import { useDiscussionOpening } from './discussion-trail';
 import { DiscussionRowActions } from './discussion-row-actions';
 import { QuestionStatus } from './question-status';
 import { Byline } from './byline';
@@ -19,15 +20,20 @@ export function DiscussionRows({
   page,
   returnHref,
   verification,
+  realm = false,
   actions,
 }: {
-  page: ReadyPage;
+  page: Pick<ReadyPage, 'pinnedThreads' | 'threads' | 'authors' | 'now' | 'next'> & {
+    questions?: ReadyPage['questions'];
+  };
+  realm?: boolean;
   returnHref: string;
-  verification: VerificationConfig;
+  verification?: VerificationConfig;
   actions?: { reader: string | null; origin: { key: string; isCurrent: () => boolean } } | null;
 }) {
+  const rememberOpening = useDiscussionOpening(returnHref);
   const locale = getLocale();
-  const questions = new Map(page.questions.map(({ threadId, status }) => [threadId, status]));
+  const questions = new Map(page.questions?.map(({ threadId, status }) => [threadId, status]));
   function row(thread: ReadyPage['threads'][number], pinned: boolean) {
     const status = questions.get(thread.id);
     const href = threadLocation(locale, thread, undefined, undefined, undefined, returnHref);
@@ -35,13 +41,19 @@ export function DiscussionRows({
       <ContentItem
         key={thread.id}
         id={`discussion-${thread.id}`}
+        onClick={rememberOpening}
         density="compact"
         railPlacement="beside"
-        primaryLinkDataSlot="discussion"
+        primaryLinkDataSlot={realm ? thread.id : 'discussion'}
         headingLevel={pinned ? 3 : 2}
         title={thread.title ?? m.threads_untitled()}
         href={href}
-        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 [overflow-wrap:anywhere] [&_[data-content-item-slot=metadata]]:mt-1 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=title]]:text-base [&_[data-content-item-slot=title]]:leading-snug sm:[&_[data-content-item-slot=title]]:text-[17px]"
+        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 [overflow-wrap:anywhere]
+          [&_[data-content-item-slot=title]]:text-base [&_[data-content-item-slot=title]]:leading-snug sm:[&_[data-content-item-slot=title]]:text-[17px]
+          [&_[data-content-item-slot=metadata]]:mt-1 [&_[data-content-item-slot=preview]]:mt-1
+          max-sm:[&_div:has(>[data-content-item-slot=title])]:contents
+          max-sm:[&_div:has(>[data-content-item-slot=actions])]:col-start-2 max-sm:[&_div:has(>[data-content-item-slot=actions])]:row-start-1
+          max-sm:[&_[data-content-item-slot=metadata]]:col-span-full max-sm:[&_[data-content-item-slot=preview]]:col-span-full"
         metadata={
           <>
             <Byline
@@ -75,11 +87,11 @@ export function DiscussionRows({
               origin={actions.origin}
               reader={actions.reader}
             />
-          ) : (
+          ) : realm ? undefined : (
             <ResourceMoreActions
               target={{ kind: 'thread', id: thread.id }}
               canonicalHref={threadLocation(locale, thread)}
-              {...(thread.revisionId ? { revisionId: thread.revisionId, verification } : {})}
+              {...(thread.revisionId && verification ? { revisionId: thread.revisionId, verification } : {})}
             />
           )
         }
@@ -103,7 +115,7 @@ export function DiscussionRows({
         </section>
       ) : null}
       {page.threads.length ? (
-        <FeedRows as="ol" aria-label={m.board_directory_discussion()}>
+        <FeedRows as="ol" aria-label={realm ? m.rw_discover_all() : m.board_directory_discussion()}>
           {page.threads.map((item) => row(item, false))}
         </FeedRows>
       ) : page.next || !page.pinnedThreads.length ? (

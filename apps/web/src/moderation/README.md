@@ -166,20 +166,21 @@ has no parent or appeals. No counts, reporters, evidence, grants or membership f
 is never command authority. Only native permitted advice creates enabled queue controls or a native destination.
 
 `directoryCursor` is independent of the selected queue's `cursor`; it belongs to the private read key and captured
-URL. A failed continuation retries the same search/frontier. A ready sparse page with `next` explains that more scopes
-may exist; it never declares a complete empty result. Unknown or malformed source data becomes unavailable. Expired
+URL. A failed continuation retries the same search/frontier. The [mounted directory](workbench-queue/README.md) advances
+through sparse results in bounded batches. Unknown or malformed source data becomes unavailable. Expired
 observations discard all directory labels, cursors and controls. Selection handlers check the original observation and
 private visit at activation, so retained or late callbacks cannot navigate with retired advice. The private reader
 owns account, credential/session, locale and route retirement and async generation guards.
 
 ### Cost: workbench queue and scope
 
-- Touches: unselected discovery invokes one installed native moderation-directory page read through the local seam;
-  a directly selected board queue or catalogue reports queue makes one exact native page read without directory,
-  Realm membership or Realm board-list reads.
-- Bound: the directory consumer retains at most 20 records, three queue choices each, 128-character identifiers,
-  two 1024-character labels per item, a 256-character source observation and one 4096-character continuation. Queue
-  reads retain one native page and cursor, without target or reported-revision hydration or a page accumulator. These
+- Touches: unselected discovery reads one native page and up to three more for an empty page with continuation.
+  Each explicit continuation reads up to three pages. A directly selected board queue or catalogue reports
+  queue makes one exact native page read without directory, Realm membership or Realm board-list reads.
+- Bound: the mounted directory keeps up to five contributing pages of twenty records alongside the loader page.
+  Each record has up to three queue choices, 128-character identifiers and two 1024-character labels. Each page has
+  a 256-character source observation and 4096-character opaque cursors. The last twenty cursor addresses
+  guard against cycles. Queue reads retain one native page and cursor, without target or reported-revision hydration or a page accumulator. These
   browser bounds do not establish native materialization or work bounds.
 - Growth check: `tests/moderation-directory-consumer.test.tsx` covers consumer admission and retained limits. Native
   candidate, grant, membership and repair populations, final disclosure observations and actual worker operations

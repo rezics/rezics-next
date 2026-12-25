@@ -8,6 +8,7 @@ import {
   conversationLong,
   conversationUntitled,
   discussionAuthors,
+  largeBoardThread,
   largeConversationThread,
   otherAuthorsQuestionThread,
   questionThread,
@@ -23,9 +24,16 @@ import { PageStory } from '../../page';
 
 const hotCursor = 'translation group/hot+next==';
 const newCursor = 'translation group/new+next==';
-const newest = [largeConversationThread, conversationLong, unansweredQuestionThread, otherAuthorsQuestionThread];
-const hot = [otherAuthorsQuestionThread, largeConversationThread, conversationLong, unansweredQuestionThread];
-const second = [questionThread, conversationUntitled];
+const more = Array.from({ length: 16 }, (_, index) => largeBoardThread(index + 1));
+const newest = [
+  largeConversationThread,
+  ...more,
+  conversationLong,
+  unansweredQuestionThread,
+  otherAuthorsQuestionThread,
+];
+const hot = [otherAuthorsQuestionThread, largeConversationThread, ...more, conversationLong, unansweredQuestionThread];
+const second = [questionThread, ...Array.from({ length: 8 }, (_, index) => largeBoardThread(index + 17))];
 const authors = [
   [conversationDiscussion.authorId, 'Mira Okabe', 'mira'],
   [conversationLong.authorId, 'Jonas Lind', 'jonas'],
@@ -57,12 +65,14 @@ function directory(scenario: Scenario) {
       const rank = searchParams.get('sort') === 'hot';
       const next = rank ? hotCursor : newCursor;
       const cursor = searchParams.get('cursor');
-      if (cursor && cursor !== next) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      const last = next + 'last';
+      if (cursor && cursor !== next && cursor !== last)
+        return Response.json({ code: 'invalid_cursor' }, { status: 400 });
       if (scenario === 'unavailable' && !failed) {
         failed = true;
         return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
       }
-      if (rank && scenario === 'delayed' && !cursor) {
+      if (rank && scenario === 'delayed' && !cursor && !releaseHot) {
         await new Promise<void>((resolve) => {
           releaseHot = resolve;
         });
@@ -73,7 +83,7 @@ function directory(scenario: Scenario) {
       const questionsOnly = searchParams.get('questionsOnly') === 'yes' || !!status;
       const matches = (row: typeof questionThread) =>
         ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query);
-      const ordinary = cursor ? second : rank ? hot : newest;
+      const ordinary = [...(rank ? hot : newest), ...second, conversationUntitled];
       const rows =
         status === 'answered'
           ? [otherAuthorsQuestionThread, questionThread]
@@ -82,13 +92,19 @@ function directory(scenario: Scenario) {
             : status
               ? []
               : ordinary;
-      const threads = blank
-        ? []
-        : rows.filter(matches).flatMap((row) => {
-            if ([otherAuthorsQuestionThread, questionThread, unansweredQuestionThread].includes(row))
-              return [{ ...row, question: true }];
-            return questionsOnly ? [] : [row];
-          });
+      const found =
+        scenario === 'empty'
+          ? []
+          : rows.filter(matches).flatMap((row) => {
+              if ([otherAuthorsQuestionThread, questionThread, unansweredQuestionThread].includes(row))
+                return [{ ...row, question: true }];
+              return questionsOnly ? [] : [row];
+            });
+      // Preserve a final short window so the story can revisit two prior cursors.
+      const boundary = newest.length + second.length;
+      const start = cursor === last ? boundary : cursor ? newest.length : 0;
+      const end = cursor === last ? found.length : cursor ? boundary : newest.length;
+      const threads = blank ? [] : found.slice(start, end);
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
         pinnedThreads: questionsOnly || blank || cursor ? [] : [conversationDiscussion].filter(matches),
@@ -99,7 +115,7 @@ function directory(scenario: Scenario) {
             return [{ threadId: id, status: 'answered' }];
           return [];
         }),
-        next: status || scenario === 'empty' || cursor ? null : next,
+        next: found.length > end ? (cursor ? last : next) : null,
         rankRefreshedAt: rank && threads.length ? '2026-12-01T09:30:00.000Z' : null,
       });
     }) as typeof fetch;
@@ -303,8 +319,8 @@ export const SortAndReturnInteraction: Story = {
         otherAuthorsQuestionThread.title!,
       ),
     );
-    const pages = within(canvas.getByRole('navigation', { name: m.rw_discussion_pages() }));
-    const next = pages.getByRole('link', { name: m.board_directory_next() });
+    const pages = () => within(canvas.getAllByRole('navigation', { name: m.rw_discussion_pages() }).at(-1)!);
+    const next = pages().getByRole('link', { name: m.board_directory_next() });
     next.focus();
     await userEvent.keyboard('{Enter}');
     const question = await canvas.findByRole('link', { name: questionThread.title! });
@@ -324,6 +340,14 @@ export const SortAndReturnInteraction: Story = {
     await expect(back).toHaveAttribute('href', `${origin}#discussion-${questionThread.id}`);
     await userEvent.click(back);
     await waitFor(() => expect(canvas.getByRole('link', { name: questionThread.title! })).toHaveFocus());
+    await expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible();
+    await expect(pages().getByText(m.library_window_number({ page: 2 }))).toBeVisible();
+    await userEvent.click(pages().getByRole('link', { name: m.board_directory_next() }));
+    const choice = await canvas.findByRole('combobox', { name: m.library_shelf_address_cursor() });
+    await expect(choice).toHaveValue('3');
+    await userEvent.selectOptions(choice, '1');
+    await canvas.findByRole('region', { name: m.board_pin_section_heading() });
+    await expect(pages().getByText(m.library_window_number({ page: 1 }))).toBeVisible();
     await expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible();
   },
 };

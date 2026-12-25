@@ -1,3 +1,5 @@
+import { useDirectoryTitle } from '../workbench-queue/directory-visit';
+import { workbenchSearch } from '../workbench-queue/scope';
 import { useCaseReturn } from '../case-visit';
 import { ArrowLeft } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -218,6 +220,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
   return (
     <WorkbenchCaseDetail
       key={current.page.generation}
+      {...(props.search ? { search: props.search } : {})}
       report={result.report}
       {...(currentPage.page.readerOrigin && currentPage.page.inspection
         ? {
@@ -259,6 +262,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
 }
 
 export function WorkbenchCaseDetail({
+  search,
   origin,
   canTriage,
   onContinue,
@@ -277,6 +281,7 @@ export function WorkbenchCaseDetail({
   onAction,
   onRefresh,
 }: {
+  search?: WorkbenchCaseSearch;
   origin?: PrivateReaderOrigin;
   canTriage?: () => boolean;
   onContinue?: (source: HTMLElement) => void;
@@ -295,6 +300,9 @@ export function WorkbenchCaseDetail({
   onAction: ReportQueueAction;
   onRefresh?: () => Promise<void>;
 }) {
+  const title = useDirectoryTitle(
+    boardId && search?.directory ? workbenchSearch({ ...search, place: boardId }) : undefined,
+  );
   const [controller] = useState(() => createReportsBulkAction([report], isCurrent));
   const [settled, setSettled] = useState(false);
   const [advance, setAdvance] = useState(false);
@@ -328,7 +336,7 @@ export function WorkbenchCaseDetail({
         </WorkbenchCaseReturnLink>
         <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere">{m.moderation_queue_submission()}</h1>
-          {boardId ? <ModerationScope kind="board" id={boardId} label={boardLabel(boardId)} /> : null}
+          {boardId ? <ModerationScope kind="board" id={boardId} label={boardLabel(boardId, title)} /> : null}
           {report.target.kind === 'realm' ? <ModerationScope kind="realm" id={report.target.id} /> : null}
         </header>
         <ReportReviewCard
@@ -469,7 +477,14 @@ function WorkbenchCaseReturnLink({
       className={moderationLink}
       href={tasks?.href ?? href}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-        if ((!tasks && !onReturnQueue) || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        if (
+          (!tasks && !onReturnQueue) ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
           return;
         event.preventDefault();
         const source = event.currentTarget;

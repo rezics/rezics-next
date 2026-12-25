@@ -1,6 +1,4 @@
-import { WorkspaceSectionButton } from '../shell/workspace-section';
-import { ShellContextNavigation } from '../shell/contextual-navigation';
-import type { SettingsWorkspaceProps } from '../settings/sections-navigation';
+import { SettingsWorkspacePage } from './-settings-workspace';
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
 import { NativeVerificationProvider } from '../settings/adapters/verification-view.tsx';
 import { PublishedProfile } from '../accounts/public-profile/reader-presentation/published-profile';
@@ -15,7 +13,6 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from '../settings/adapters/library-view.tsx';
 import { RecordReviewNavigation } from '../settings/record-defaults';
 import type { CollectionNavigation } from '../settings/collection-privacy';
-import { SettingsPageView } from '../settings/settings-page';
 import { settingsContent } from '../settings/adapters/presentation';
 import { m } from '../paraglide/messages.js';
 
@@ -46,17 +43,6 @@ export const Route = createFileRoute('/settings')({
   component: SettingsRoute,
 });
 
-function SettingsWorkspace({ current, children }: SettingsWorkspaceProps) {
-  return (
-    <>
-      <ShellContextNavigation workspace label={m.settings_sections_label()}>
-        {children}
-      </ShellContextNavigation>
-      <WorkspaceSectionButton label={m.settings_sections_label()} current={current} />
-    </>
-  );
-}
-
 function usePrivacyNavigation(scope: 'settings-collections' | 'settings-records'): CollectionNavigation {
   const router = useRouter();
   return {
@@ -83,8 +69,7 @@ function SettingsRoute() {
     <NativeAccountsProvider PublishedProfile={PublishedProfile} profileHref={accountProfileHref}>
       <NativeVerificationProvider>
         <RecordReviewNavigation.Provider value={review}>
-          <SettingsPageView
-            Workspace={SettingsWorkspace}
+          <SettingsWorkspacePage
             page={page}
             csrfToken={requestSession?.csrfToken ?? null}
             requestSession={requestSession}
