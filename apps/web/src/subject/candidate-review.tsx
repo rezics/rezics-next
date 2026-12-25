@@ -4,7 +4,7 @@ import { introductionChoices } from './introduction-choices';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useRef, useState, type ComponentProps, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useCandidateWork, type CandidateWork } from './candidate-lifetime';
 import { ComparisonValue } from '../features/catalogue/comparison-value';
@@ -16,6 +16,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { CandidateValue, pageText } from '../features/pages/data';
 import { webUrl, type LinkProps, type Snak } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
+import { websiteSignInHref } from '../session/return-target';
 import { subjectHref } from './subject-href';
 import { candidateCanSelect, editCandidateDraft, refreshCandidateDraft, type CandidateDraft } from './candidate-draft';
 import {
@@ -65,6 +66,87 @@ export type CandidateRepair = (
   session: string | undefined,
   trigger: HTMLButtonElement,
 ) => void;
+
+/** Keep the public entry independent of the private candidate reader and its work lease. */
+export function CandidateReviewPanel({
+  locale,
+  intro = true,
+  region,
+  focusable,
+  returnHref,
+  returnLabel,
+  canReturn,
+  status,
+  children,
+}: {
+  locale: string;
+  intro?: boolean;
+  region?: Ref<HTMLElement>;
+  focusable?: boolean;
+  returnHref?: string | undefined;
+  returnLabel?: string | undefined;
+  canReturn?: () => boolean;
+  status?: ReactNode;
+  children: ReactNode;
+}) {
+  const options = { locale: locale as never };
+  return (
+    <section
+      id="candidate-review"
+      ref={region}
+      tabIndex={focusable ? -1 : undefined}
+      aria-label={m.candidate_title({}, options)}
+      className="min-w-0 scroll-mt-24 space-y-4 [overflow-wrap:anywhere] [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
+    >
+      <div className="space-y-1">
+        <ContentItemHeading
+          level={2}
+          tabIndex={-1}
+          className="w-fit scroll-mt-16 text-xl font-semibold md:scroll-mt-20"
+        >
+          {m.candidate_title({}, options)}
+        </ContentItemHeading>
+        {intro && <p className="text-sm text-muted-foreground">{m.candidate_intro({}, options)}</p>}
+        {returnHref && (
+          <Link
+            className="inline-flex ui-touch-target items-center text-sm font-medium text-primary underline underline-offset-4"
+            to={returnHref as never}
+            onClick={(event) => {
+              if (canReturn && !canReturn()) event.preventDefault();
+            }}
+          >
+            {returnLabel ?? m.changes_return_to_changes()}
+          </Link>
+        )}
+        {status}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function CandidateReviewEntry({
+  locale,
+  entryRef,
+  ...intent
+}: {
+  locale: string;
+  entryRef?: Ref<HTMLButtonElement> | undefined;
+} & ({ onOpen: () => void } | { signInTo: string })) {
+  return (
+    <Button
+      className="ui-control scroll-mt-28"
+      ref={entryRef}
+      data-review-entry
+      variant="outline"
+      {...('signInTo' in intent
+        ? { nativeButton: false, render: <a role="link" href={websiteSignInHref(intent.signInTo)} /> }
+        : { type: 'button' as const, onClick: intent.onOpen })}
+    >
+      {m.candidate_entry({}, { locale: locale as never })}
+    </Button>
+  );
+}
 
 /** A session-only region: the owning subject route mounts it only after sign-in hydration. */
 export function CandidateReview(props: Omit<ComponentProps<typeof CandidateReviewLive>, 'work'>) {
@@ -824,78 +906,57 @@ function CandidateReviewLive({
   );
 
   return (
-    <section
-      id="candidate-review"
-      ref={reviewRegion}
-      tabIndex={reviewTrigger ? -1 : undefined}
-      aria-label={m.candidate_title({}, options)}
-      className="min-w-0 scroll-mt-24 space-y-4 [overflow-wrap:anywhere] [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
-    >
-      <div className="space-y-1">
-        <ContentItemHeading
-          level={2}
-          tabIndex={-1}
-          className="w-fit scroll-mt-16 text-xl font-semibold md:scroll-mt-20"
-        >
-          {m.candidate_title({}, options)}
-        </ContentItemHeading>
-        {!exactCandidate && !isContextReview && !readOnlyComparison && (
-          <p className="text-sm text-muted-foreground">{m.candidate_intro({}, options)}</p>
-        )}
-        {safeReturnHref && !busy && confirmation === null && !request.current && (
-          <Link
-            className="inline-flex ui-touch-target items-center text-sm font-medium text-primary underline underline-offset-4"
-            to={safeReturnHref as never}
-            onClick={(event) => {
-              if (!work.live() || busy || confirmation !== null || request.current) event.preventDefault();
-            }}
-          >
-            {returnLabel ?? m.changes_return_to_changes()}
-          </Link>
-        )}
-        {returnUnavailable && <p role="status">{m.candidate_unavailable({}, options)}</p>}
-        {!actionObservationRequired && current && actionReadUnavailable && !result && (
-          <div role="status" className="space-y-2">
-            <p>{m.candidate_actions_unavailable({}, options)}</p>
-            <Button
-              className="ui-control"
-              variant="outline"
+    <CandidateReviewPanel
+      locale={locale}
+      region={reviewRegion}
+      focusable={!!reviewTrigger}
+      intro={!exactCandidate && !isContextReview && !readOnlyComparison}
+      returnHref={!busy && confirmation === null && !request.current ? safeReturnHref : undefined}
+      returnLabel={returnLabel}
+      canReturn={() => work.live() && !busy && confirmation === null && !request.current}
+      status={
+        <>
+          {returnUnavailable && <p role="status">{m.candidate_unavailable({}, options)}</p>}
+          {!actionObservationRequired && current && actionReadUnavailable && !result && (
+            <div role="status" className="space-y-2">
+              <p>{m.candidate_actions_unavailable({}, options)}</p>
+              <Button
+                className="ui-control"
+                variant="outline"
 
-              disabled={busy || !!request.current}
-              onClick={() => void load()}
-            >
-              {m.candidate_reload({}, options)}
-            </Button>
-          </div>
-        )}
-        {!actionObservationRequired && current?.actions && !actionReadUnavailable && actionDenied && (
-          <p role="status">
-            {readOnlyComparison
-              ? m.candidate_read_only_comparison({}, options)
-              : m.candidate_action_denied({}, options)}
-          </p>
-        )}
-        {actionObservationRequired && current && !actionProjectionUnavailable && !actionFailure && actionDenied && (
-          <p role="status">
-            {readOnlyComparison
-              ? m.candidate_read_only_comparison({}, options)
-              : m.candidate_action_denied({}, options)}
-          </p>
-        )}
-      </div>
+                disabled={busy || !!request.current}
+                onClick={() => void load()}
+              >
+                {m.candidate_reload({}, options)}
+              </Button>
+            </div>
+          )}
+          {!actionObservationRequired && current?.actions && !actionReadUnavailable && actionDenied && (
+            <p role="status">
+              {readOnlyComparison
+                ? m.candidate_read_only_comparison({}, options)
+                : m.candidate_action_denied({}, options)}
+            </p>
+          )}
+          {actionObservationRequired && current && !actionProjectionUnavailable && !actionFailure && actionDenied && (
+            <p role="status">
+              {readOnlyComparison
+                ? m.candidate_read_only_comparison({}, options)
+                : m.candidate_action_denied({}, options)}
+            </p>
+          )}
+        </>
+      }
+    >
       {!opened ? (
-        <Button
-          className="ui-control scroll-mt-28"
-          ref={entryRef}
-          data-review-entry
-          variant="outline"
-          onClick={() => {
+        <CandidateReviewEntry
+          locale={locale}
+          entryRef={entryRef}
+          onOpen={() => {
             followEntry.current = true;
             void load();
           }}
-        >
-          {m.candidate_entry({}, options)}
-        </Button>
+        />
       ) : (
         <>
           {busy && <p role="status">{m.candidate_loading({}, options)}</p>}
@@ -1555,7 +1616,7 @@ function CandidateReviewLive({
           </Button>
         </>
       )}
-    </section>
+    </CandidateReviewPanel>
   );
 }
 
