@@ -5,6 +5,19 @@ import * as Stories from './list-presentation.stories';
 
 # List presentation
 
+Use [LayoutSelect](./?path=/story/data-display-shelves-layout-select--collection-layout) from
+`@rezics/ui/layout-select` to switch views. The page supplies supported options and keeps the current selection.
+For a Collection, use `MemberReadingItem` from `@rezics/ui/list-presentation` to render that selection.
+Compare [the same members in a list](./?path=/story/data-display-list-presentation--collection-reading-list)
+and [in a grid](./?path=/story/data-display-list-presentation--collection-reading-grid). Open Inspect on a repeated
+work to check that only its own note expands.
+
+For linked summaries with secondary actions, start with
+[ContentItem](./?path=/story/data-display-content-item--composed). Use
+[SearchResultRow](./?path=/story/data-display-search-result--with-match-and-credit) for highlighted matches and credits.
+
+## Cover proportions and facts
+
 List rows and cards keep each member's real Type. A released `listPresentation` may choose its image aspect and up to
 four ordered fact properties for that Type. The nearest annotation replaces the whole inherited value. Without an
 annotation, known current Types share the portrait default. Unknown Types use the list's composition ratio or the
@@ -16,7 +29,7 @@ language remain part of the shared `Cover` renderer. Only facts already supplied
 
 ## Member reading
 
-`MemberListRow` remains the `ContentItem` adapter for Search and other supplied member lists. It keeps its
+`MemberListRow` adapts `ContentItem` for a supplied member in Library’s presentation preview. It keeps its
 semantic title, stretched primary link, decorative cover and independent metadata and trailing controls.
 
 `MemberReadingItem.detail` places the selected occurrence's supplied `MemberReadingDetail` after its compact

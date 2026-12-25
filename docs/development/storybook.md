@@ -258,6 +258,20 @@ and retain its terminal result. Smoke, interaction and visual checks run indepen
 
 ## Agent access
 
+To choose a shared component, start in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
+or query the [same inventory](../../packages/ui/README.md#inventory-and-local-review) from the repository root.
+For example, find the layout control and compare the Web pagers before starting a preview.
+
+```sh
+bun scripts/storybook/ui-inventory.ts | jq '.modules[] | select(.names | index("LayoutSelect"))'
+bun scripts/storybook/ui-inventory.ts | jq '.decisions[] | select(.task | contains("pager"))'
+```
+
+A package entry gives the source and a companion file when available. A task gives example IDs, usage and
+the source of Web compositions. Check the target catalogue’s `index.json` for visible IDs, including stories
+without an extracted API. The [Web guide](../../apps/web/.storybook/README.md#ui-library) explains how to
+maintain these links.
+
 Use your worktree's local Storybook for uncommitted changes. Storybook 11 supplies the `component-docs`,
 `write-stories`, `test-stories` and `ui-review` skills. Read the installed skill for the task and apply it to the
 repository's catalogue and fixture conventions. The CLI and MCP expose the same workflows. From `apps/web` or

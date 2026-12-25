@@ -34,9 +34,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Composed: Story = {
+  name: 'Reading list with independent controls',
   args: { title },
-  render: () => <Example />,
-  async play({ canvasElement }) {
+  parameters: { controls: { include: ['title'] } },
+  render: ({ title }) => <Example title={title} />,
+  async play({ canvasElement, args: { title } }) {
     const canvas = within(canvasElement);
     onRowSelect.mockClear();
     const heading = canvas.getByRole('heading', { name: title });
@@ -154,7 +156,7 @@ export const Composed: Story = {
   },
 };
 
-function Example() {
+function Example({ title }: { title: string }) {
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState(false);
   const [enlarged, setEnlarged] = useState(false);
