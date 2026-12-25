@@ -1,4 +1,4 @@
-import { ContentActionMenu } from '@rezics/ui/content-actions';
+import { Button } from '@rezics/ui/shadcn/button';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { cn } from '@rezics/ui/utils';
@@ -46,7 +46,7 @@ export function ResourceDetailsDialog({
   );
 }
 
-/** Extend the resource's own menu when available. Read-only rows can use the default More trigger. */
+/** Extend the resource's own menu when available. A standalone reference opens directly. */
 export function ResourceDetails({
   label,
   locale,
@@ -85,12 +85,22 @@ export function ResourceDetails({
         {renderMenu ? (
           renderMenu(entries, triggerRef)
         ) : (
-          <ContentActionMenu
-            title={triggerLabel ?? m.report_more({}, locale ? { locale: locale as Locale } : undefined)}
-            entries={entries}
-            triggerRef={triggerRef}
-            closeOnNavigation
-          />
+          <Button
+            ref={triggerRef}
+            type="button"
+            data-slot="content-action-trigger"
+            variant="ghost"
+            size="icon-sm"
+            className="ui-touch-target text-muted-foreground"
+            aria-label={triggerLabel ?? label}
+            title={triggerLabel ?? label}
+            data-opens-details=""
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => change(true)}
+          >
+            <InfoIcon aria-hidden />
+          </Button>
         )}
       </span>
       {open || expanded !== undefined ? (

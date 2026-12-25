@@ -1407,8 +1407,7 @@ async function restoreOwnerLibrary() {
     timeout: 60_000,
   });
   const evidenceName = await message('en', 'library_archive_entry_evidence');
-  await labelResult.locator('button[data-slot="content-action-trigger"]').click();
-  await page.getByText(evidenceName, { exact: true }).click();
+  await labelResult.getByRole('button', { name: evidenceName, exact: true }).click();
   const evidence = page.getByRole('dialog', { name: evidenceName });
   const labelEvidence = evidence.locator('pre');
   const labelMapping = JSON.parse((await labelEvidence.textContent()) ?? 'null') as {
@@ -1459,8 +1458,7 @@ async function restoreOwnerLibrary() {
     has: page.getByRole('heading', { name: await message('en', 'library_archive_entry_current'), exact: true }),
   });
   await currentLabel.getByText(prepared.labelName, { exact: true }).waitFor({ state: 'visible' });
-  await currentLabel.locator('button[data-slot="content-action-trigger"]').click();
-  await page.getByText(evidenceName, { exact: true }).click();
+  await currentLabel.getByRole('button', { name: evidenceName, exact: true }).click();
   const displayed = JSON.parse((await evidence.locator('pre').textContent()) ?? 'null') as {
     label?: { id?: unknown; name?: unknown; revision?: unknown };
   } | null;

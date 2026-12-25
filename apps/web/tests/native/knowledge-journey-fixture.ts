@@ -335,7 +335,6 @@ export async function startKnowledgeJourneyFixture({
         const labelText = page.getByText(label, { exact: true });
         const title = m.knowledge_workspace_notebook_details();
         await page.locator(`[data-details-label="${title}"] button[data-slot="content-action-trigger"]`).last().click();
-        await page.getByText(title, { exact: true }).click();
         const details = page.getByRole('dialog', { name: title });
         const value = details.getByRole('term').and(labelText).locator('xpath=following-sibling::dd').first();
         await expect(value).toBeVisible();

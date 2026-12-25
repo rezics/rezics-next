@@ -182,10 +182,8 @@ test('selected Search identities retain exact operands, local keyboard actions a
       const details = page.locator('[data-search-constraint-details]');
       const control = page.locator('[data-search-constraints] + [data-slot="resource-details"]');
       const openDetails = async () => {
-        const label = await control.getAttribute('data-details-label');
         await control.locator('button').focus();
         await page.keyboard.press('Enter');
-        await page.locator('[data-slot="menu-entry-label"]').filter({ hasText: label! }).click();
         await details.waitFor();
       };
       const closeDetails = async () => {
