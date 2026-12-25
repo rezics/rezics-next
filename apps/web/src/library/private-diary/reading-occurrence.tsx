@@ -1,8 +1,10 @@
 import { ResourceDetailsDialog } from '../../resource-details';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Cover } from '@rezics/ui/cover';
+import { coverSrc } from '../../media/cover-src';
 import { ListRow } from '@rezics/ui/list-row';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { formatJournalAssessment, formatJournalDate } from '@rezics/progress';
@@ -11,7 +13,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
 import { displayLibraryTitle } from '../title';
 import { diaryReturnContext, type DiaryAddress } from './address';
-import { recordedDayLabel } from './timeline';
+import { recordedDay, recordedDayLabel } from './timeline';
 
 type ReportedDate = Extract<DiaryOccurrence['reportedDates'], { availability: 'available' }>['startDate'];
 
@@ -86,6 +88,7 @@ type ReadingWindow = {
   address: DiaryAddress;
   returnTo: string;
   canOpenSession: boolean;
+  onOpen: MouseEventHandler<HTMLAnchorElement>;
 };
 
 /** The chooser indexes this adjacent group only. A continuation may contain more entries for the same day. */
@@ -189,6 +192,7 @@ function ReadingOccurrence({
   open,
   onOpenChange,
   canOpenSession,
+  onOpen,
   day,
 }: ReadingWindow & {
   occurrence: DiaryOccurrence;
@@ -215,20 +219,22 @@ function ReadingOccurrence({
   const startDate = dateReading(occurrence, dates.availability === 'available' ? dates.startDate : null);
   const finishDate = dateReading(occurrence, dates.availability === 'available' ? dates.finishDate : null);
   const facts = [
-    { id: 'subject-language', label: m.library_diary_subject_language(), value: subjectLanguage },
+    [m.library_diary_recorded_start(), nativeTime(occurrence.recordedStartedAt)],
+    [m.library_diary_recorded_completion(), nativeTime(occurrence.recordedCompletedAt)],
+    [m.library_diary_reported_start(), startDate],
+    [m.library_diary_reported_finish(), finishDate],
+  ] as const;
+  const technical = [
+    [m.library_diary_subject_language(), subjectLanguage],
     versionAttached
-      ? {
-          id: 'version-language',
-          label: m.library_diary_version_language(),
-          value: occurrence.versionSubject?.language ?? m.library_diary_language_unavailable(),
-        }
-      : { id: 'version-subject', label: m.library_diary_version_subject(), value: versionLabel },
-    { id: 'recorded-start', label: m.library_diary_recorded_start(), value: nativeTime(occurrence.recordedStartedAt) },
-    {
-      id: 'recorded-completion',
-      label: m.library_diary_recorded_completion(),
-      value: nativeTime(occurrence.recordedCompletedAt),
-    },
+      ? [
+          m.library_diary_version_language(),
+          occurrence.versionSubject?.language ?? m.library_diary_language_unavailable(),
+        ]
+      : [m.library_diary_version_subject(), versionLabel],
+    [m.library_diary_occurrence_id(), occurrence.id],
+    [m.library_diary_occurrence_revision(), String(occurrence.revision)],
+    [m.library_diary_page_revision(), page.currentness?.revision ?? m.library_diary_page_revision_unavailable()],
   ];
   const returnContext = diaryReturnContext({
     ...address,
@@ -258,40 +264,62 @@ function ReadingOccurrence({
     ) : null;
   return (
     <ListRow className="min-w-0 space-y-2 py-3 [overflow-wrap:anywhere]">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span>{stateLabel(occurrence.state)}</span>
-        {day ? (
-          <time dateTime={occurrence.recordedStartedAt} className="tabular-nums">
-            {new Intl.DateTimeFormat(getLocale(), { timeZone: 'UTC', timeStyle: 'medium' }).format(
-              new Date(occurrence.recordedStartedAt),
-            )}{' '}
-            UTC
-          </time>
+      <div className="flex items-start gap-3">
+        {occurrence.subject?.label ? (
+          <Cover
+            decorative
+            size="sm"
+            maxBlockSize={88}
+            src={coverSrc}
+            cover={null}
+            subject={{ id: occurrence.subject.id, title: title.text, types: [] }}
+          />
         ) : null}
+        <div className="min-w-0 space-y-1">
+          <ContentItemHeading lang={title.lang} level={3} className="text-lg font-semibold">
+            {canOpenSession ? (
+              <Link
+                className="scroll-mt-28 rounded-sm underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
+                aria-label={[
+                  title.text,
+                  stateLabel(occurrence.state),
+                  recordedDayLabel(recordedDay(occurrence.recordedStartedAt), getLocale()),
+                  new Intl.DateTimeFormat(getLocale(), { timeZone: 'UTC', timeStyle: 'medium' }).format(
+                    new Date(occurrence.recordedStartedAt),
+                  ) + ' UTC',
+                  m.library_diary_open_occurrence(),
+                ].join(' · ')}
+                id={occurrenceId}
+                data-history-return-key={occurrence.id}
+                onClick={onOpen}
+                aria-describedby={choiceId}
+                to="/library/progress/$id"
+                params={{ id: occurrence.id }}
+                search={{ history: returnContext }}
+              >
+                <bdi lang={title.lang}>{title.text}</bdi>
+              </Link>
+            ) : (
+              <bdi lang={title.lang}>{title.text}</bdi>
+            )}
+          </ContentItemHeading>
+          {versionAttached ? (
+            <p className="text-sm text-muted-foreground">
+              {m.library_diary_version_subject()}{' '}
+              <bdi lang={occurrence.versionSubject?.language ?? undefined}>{versionLabel}</bdi>
+            </p>
+          ) : null}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">{stateLabel(occurrence.state)}</span>
+            <time dateTime={occurrence.recordedStartedAt} className="tabular-nums">
+              {new Intl.DateTimeFormat(getLocale(), { timeZone: 'UTC', timeStyle: 'medium' }).format(
+                new Date(occurrence.recordedStartedAt),
+              )}{' '}
+              UTC
+            </time>
+          </div>
+        </div>
       </div>
-      <ContentItemHeading lang={title.lang} level={3} className="text-lg font-semibold">
-        {canOpenSession ? (
-          <Link
-            className="scroll-mt-28 rounded-sm underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
-            aria-label={title.text + ' · ' + m.library_diary_open_occurrence()}
-            id={occurrenceId}
-            aria-describedby={choiceId}
-            to="/library/progress/$id"
-            params={{ id: occurrence.id }}
-            search={{ history: returnContext }}
-          >
-            <bdi lang={title.lang}>{title.text}</bdi>
-          </Link>
-        ) : (
-          <bdi lang={title.lang}>{title.text}</bdi>
-        )}
-      </ContentItemHeading>
-      {versionAttached ? (
-        <p className="text-sm text-muted-foreground">
-          {m.library_diary_version_subject()}{' '}
-          <bdi lang={occurrence.versionSubject?.language ?? undefined}>{versionLabel}</bdi>
-        </p>
-      ) : null}
       <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-2 text-sm">
         <div className="min-w-0">
           <dt className="h-auto min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
@@ -330,41 +358,42 @@ function ReadingOccurrence({
           }}
         >
           <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
-            <p>
-              <span className="font-medium">{m.library_diary_page_order()}:</span>{' '}
-              {new Intl.NumberFormat(getLocale()).format(position)} /{' '}
-              {new Intl.NumberFormat(getLocale()).format(page.occurrences.length)}
-            </p>
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">{stateLabel(occurrence.state)}</p>
+              <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">
+                <bdi lang={title.lang}>{title.text}</bdi>
+              </h3>
+              {versionAttached ? (
+                <p className="text-sm">
+                  <bdi lang={occurrence.versionSubject?.language ?? undefined}>{versionLabel}</bdi>
+                </p>
+              ) : null}
+            </div>
             <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
-              {facts.map(({ id, label, value }) => (
-                <div className="min-w-0" key={id}>
-                  <dt className="h-auto min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{label}</dt>
-                  <dd className="h-auto mt-1 min-w-0 [overflow-wrap:anywhere]">{value}</dd>
+              {facts.map(([label, value]) => (
+                <div className="min-w-0" key={label}>
+                  <dt className="text-sm font-medium [overflow-wrap:anywhere]">{label}</dt>
+                  <dd className="mt-1 [overflow-wrap:anywhere]">{value}</dd>
                 </div>
               ))}
-              <div className="min-w-0">
-                <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
-                  {m.library_diary_occurrence_id()}
-                </dt>
-                <dd className="mt-1 break-all font-mono text-sm">{occurrence.id}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
-                  {m.library_diary_occurrence_revision()}
-                </dt>
-                <dd className="mt-1 font-mono text-sm">{String(occurrence.revision)}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
-                  {m.library_diary_page_revision()}
-                </dt>
-                <dd className="mt-1 break-all font-mono text-sm">
-                  {page.currentness?.revision ?? m.library_diary_page_revision_unavailable()}
-                </dd>
-              </div>
             </dl>
             <AssessmentReading occurrence={occurrence} />
             {backToDay}
+            <details className="border-t pt-2 text-sm">
+              <LibraryDisclosureSummary>{m.catalogue_technical_details()}</LibraryDisclosureSummary>
+              <p className="my-2">
+                {m.library_diary_page_order()}: {new Intl.NumberFormat(getLocale()).format(position)} /{' '}
+                {new Intl.NumberFormat(getLocale()).format(page.occurrences.length)}
+              </p>
+              <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
+                {technical.map(([label, value]) => (
+                  <div className="min-w-0" key={label}>
+                    <dt className="font-medium [overflow-wrap:anywhere]">{label}</dt>
+                    <dd className="mt-1 font-mono [overflow-wrap:anywhere]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
           </div>
         </ResourceDetailsDialog>
         {returned ? backToDay : null}

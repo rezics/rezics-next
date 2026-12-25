@@ -17,7 +17,7 @@ import { m } from '../../paraglide/messages.js';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import type { QuestionBoundRatingInput, SubjectRatingFormHint } from './rating-actions';
 import { CoverRating } from './cover-rating';
-import { BookRatingStars, bookStarUnits, CoverRatingContext } from './book-rating-stars';
+import { BookRatingStars, bookStarUnits, CoverRatingContext, GuestRatingLink } from './book-rating-stars';
 import { sessionQueryKey, type BrowserSession } from '../../session';
 import {
   personalScoreWriteCommand,
@@ -214,7 +214,10 @@ export function RatingControlView({
     state.kind === 'ready' ? state.units : null,
   ]);
   const fallback =
-    nativeFallback && !cover && !(bookStars && (state.kind === 'ready' || recovering)) ? (
+    nativeFallback &&
+    !cover &&
+    state.kind !== 'signed-out' &&
+    !(bookStars && (state.kind === 'ready' || recovering)) ? (
       <NoScriptForm
         question={question}
         subjectId={subjectId}
@@ -296,20 +299,14 @@ export function RatingControlView({
         data-slot="rating-control-reserved"
       >
         {!hideQuestionLabel && <p className="text-sm font-medium wrap-anywhere">{question.label}</p>}
-        <p className="text-sm text-muted-foreground wrap-anywhere" role="status">
-          {state.kind === 'unknown'
-            ? m.subject_rating_control_preparing({}, options)
-            : state.kind === 'signed-out'
-              ? m.subject_rating_control_signed_out({}, options)
+        {state.kind === 'signed-out' ? (
+          <GuestRatingLink locale={locale} returnTo={returnTo} />
+        ) : (
+          <p className="text-sm text-muted-foreground wrap-anywhere" role="status">
+            {state.kind === 'unknown'
+              ? m.subject_rating_control_preparing({}, options)
               : m.subject_rating_control_unavailable({}, options)}
-        </p>
-        {state.kind === 'signed-out' && (
-          <a
-            className={`inline-flex items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80 ${actionClassName}`}
-            href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
-          >
-            {m.account_sign_in({}, options)}
-          </a>
+          </p>
         )}
         {failure !== null && (
           <p className="text-sm" role="status">

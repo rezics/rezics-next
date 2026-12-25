@@ -32,6 +32,6 @@ export function subjectCover(
 }
 
 /** Subject navigation stays separate from the cover's suitability control. */
-export function SubjectCover({ data }: { data: SubjectCoverData }) {
-  return <Cover subject={data.subject} cover={data.cover} size="xs" src={coverSrc} priority decorative />;
+export function SubjectCover({ data, size = 'xs' }: { data: SubjectCoverData; size?: 'xs' | 'sm' }) {
+  return <Cover subject={data.subject} cover={data.cover} size={size} src={coverSrc} priority decorative />;
 }

@@ -80,7 +80,7 @@ type EditorState = {
   error: StudioFailure | null;
   review: Exclude<Command, { kind: 'save' }> | null;
   created: HostedOwnedBook | null;
-  placementRevision: string | null;
+  placed: { revisionId: string; title: string } | null;
   acknowledged: boolean;
 };
 
@@ -116,7 +116,7 @@ export class ManuscriptEditorVisit {
     error: null,
     review: null,
     created: null,
-    placementRevision: null,
+    placed: null,
     acknowledged: false,
   };
   private readonly listeners = new Set<() => void>();
@@ -497,7 +497,7 @@ export class ManuscriptEditorVisit {
         if (result.value.catalogueId !== base.catalogueId || result.value.revisionId === expectedRevisionId)
           return uncertain();
         this.command = null;
-        this.update({ phase: 'placed', placementRevision: result.value.revisionId, review: null });
+        this.update({ phase: 'placed', placed: { revisionId: result.value.revisionId, title }, review: null });
         return;
       }
       const result = await this.writeDocument(command);

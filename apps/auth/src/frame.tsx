@@ -23,6 +23,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
 export function AuthPage({
   heading,
+  context,
   children,
   returnToSecurity = false,
   showLeaveNotice = true,
@@ -32,6 +33,7 @@ export function AuthPage({
   headingTabIndex,
 }: {
   heading: string;
+  context?: string;
   children?: ReactNode;
   returnToSecurity?: boolean;
   showLeaveNotice?: boolean;
@@ -43,6 +45,7 @@ export function AuthPage({
   return (
     <main className="auth-main">
       <section role="region" className="auth-card" aria-labelledby="auth-heading">
+        {context && <p className="mb-1 text-sm text-muted-foreground">{context}</p>}
         <h1
           id="auth-heading"
           ref={headingRef}

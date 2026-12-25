@@ -3,7 +3,7 @@ import { type ReactNode, useContext, useMemo, useSyncExternalStore } from 'react
 import { m } from '../../paraglide/messages.js';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { browserObservation, type BrowserObservationSnapshot } from '../../session';
-import { SignInPrompt } from '../../threads/write-prompts';
+import { WatchAction } from '../../threads/thread-watch-guidance';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';
@@ -107,10 +107,10 @@ export function SubjectCommunityInteractions({
   });
   const readAuthority = useMemo(() => Object.freeze({}), [lifetime.key]);
   const options = { locale: locale as never };
-  const replyHref = `${href}${href.includes('#') ? '' : '#reply'}`;
   const reactionSignIn =
     (review || !compact) && advice?.reaction === 'sign_in_required' && reader === null && session.state !== 'signed-in';
-  const watchSignIn = !compact && advice?.watch?.state === 'sign_in_required' && reader === null;
+  const watchSignIn =
+    !compact && advice?.watch?.state === 'sign_in_required' && reader === null && session.state === 'signed-out';
   const showOverflow = advice?.overflow === true;
 
   const replyCount = subjectReplyCount(thread);
@@ -144,7 +144,7 @@ export function SubjectCommunityInteractions({
       viewerId={reader!}
       sessionStamp={source}
       admitted
-      returnTo={replyHref}
+      returnTo={href}
       {...(currentWatch ? { initialWatching: currentWatch.watching } : {})}
       readAuthority={readAuthority}
       isCurrent={lifetime.isCurrent}
@@ -159,7 +159,7 @@ export function SubjectCommunityInteractions({
       viewerId={reader!}
       sessionStamp={source}
       admitted
-      returnTo={replyHref}
+      returnTo={href}
       adviceState={watchAdviceState!}
       readAuthority={readAuthority}
       isCurrent={lifetime.isCurrent}
@@ -167,7 +167,12 @@ export function SubjectCommunityInteractions({
       {...(preparedWatch ? { native: preparedWatch } : {})}
     />
   ) : watchSignIn ? (
-    <SignInPrompt returnTo={replyHref} label={m.thread_watch_anonymous({}, options)} compact />
+    <WatchAction
+      scope="thread"
+      target={thread.title ?? m.threads_untitled({}, options)}
+      returnTo={href}
+      current={lifetime.isCurrent}
+    />
   ) : null;
   const title = thread.title ?? m.threads_untitled({}, options);
   const cardWatch = watchAdviceState === 'denied' || (!review && watch) ? false : canWatch ? watch : undefined;

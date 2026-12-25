@@ -1,3 +1,4 @@
+import { FollowSignIn } from '../../library/follow-sign-in';
 import { FollowAction } from '../../library/follow-action';
 import type { RecordAudience } from '../../library/record-audience';
 import { realmRulesAnchor } from '../../community/realm-destination';
@@ -79,12 +80,7 @@ export function RealmEntryControls({
   return (
     <div className="flex flex-wrap items-center gap-2" data-search-realm-actions={id}>
       {signIn ? (
-        <a
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), control)}
-          href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
-        >
-          {m.search_realm_sign_in({}, options)}
-        </a>
+        <FollowSignIn returnTo={returnTo} locale={options.locale} />
       ) : follow?.state === 'current' ? (
         <FollowAction
           key={owner.generation}

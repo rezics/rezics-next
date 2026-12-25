@@ -136,10 +136,9 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
       expect(slots).toHaveLength(1);
       const slot = slots[0]!;
       expect(tools.contains(slot)).toBe(true);
-      expect(reader.querySelectorAll('a[data-library-sign-in]')).toHaveLength(1);
-      expect(slot.querySelector('a[data-library-sign-in]')!.getAttribute('href')).toBe(
-        `/auth/sign-in?return_to=${encodeURIComponent(current)}`,
-      );
+      expect(reader.querySelectorAll('button[data-library-sign-in]')).toHaveLength(1);
+      expect(slot.querySelector('button[data-library-sign-in]')!.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(slot.querySelector('a[href^="/auth/"]')).toBeNull();
       expect(slot.querySelector('form, [name="intent"]')).toBeNull();
       expect(reader.querySelector('[name="csrf_token"]')).toBeNull();
       expect(slot.innerHTML).not.toContain('private-context');
@@ -150,19 +149,6 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
       expect(frame.contains(heading)).toBe(false);
       expect(reader.querySelector('[data-slot="subject-frame"], h1')).toBe(frame);
       expect(sent).toEqual([]);
-    } finally {
-      client.clear();
-    }
-  });
-
-  test('unrelated router contexts retain the existing canonical fallback for the actual current subject', async () => {
-    const client = new QueryClient();
-    try {
-      const html = await readerMarkup(signedOut, client, '/en/search?realm=borrowed&return_to=https%3A%2F%2Fevil.test', [
-        'personal_library',
-      ]);
-      expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(canonical)}"`);
-      expect(html).not.toContain('return_to=https');
     } finally {
       client.clear();
     }
@@ -199,18 +185,18 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
         viewer,
       ]) {
         const html = await readerMarkup(session, client);
-        expect(html).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
+        expect(html).not.toMatch(/<button\b[^>]*\sdata-library-sign-in\b/);
         expect(html).not.toContain('Private reader state');
         expect(html).not.toContain('private-state');
       }
       const guest = await readerMarkup(signedOut, client);
-      expect(guest).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
+      expect(guest).not.toMatch(/<button\b[^>]*\sdata-library-sign-in\b/);
       expect(guest).not.toContain('private-state');
       const denied = await readerMarkup(signedOut, client, untrusted, []);
-      expect(denied).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
+      expect(denied).not.toMatch(/<button\b[^>]*\sdata-library-sign-in\b/);
       expect(denied).not.toContain('private-state');
       const admitted = await readerMarkup(signedOut, client, current, ['personal_library']);
-      expect(admitted).toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
+      expect(admitted).toMatch(/<button\b[^>]*\sdata-library-sign-in\b/);
       expect(admitted).not.toContain('private-state');
     } finally {
       client.clear();

@@ -146,7 +146,7 @@ test('Moderation cases prioritize human outcomes while exact support references 
 
     const details = host.querySelector('details');
     expect(details?.open).toBe(false);
-    expect(details?.querySelector('summary')?.textContent).toBe(m.reporter_status_reference());
+    expect(details?.querySelector('summary')?.textContent).toBe(m.moderation_workbench_case_reference());
     const referenceValues = [...(details?.querySelectorAll('dd') ?? [])];
     expect(referenceValues.map((value) => value.textContent)).toEqual([appealId, decisionId]);
     const summary = details?.querySelector('summary');

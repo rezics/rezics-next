@@ -1,3 +1,4 @@
+import { CorrectionIdentityDetails } from './correction-identity-details';
 import { cn } from '@rezics/ui/utils';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
@@ -1515,7 +1516,7 @@ function StatementEditorLive({
   review,
   lifecycle,
   onLifecycleClear,
-  sourceReturn,
+  sourceReturn: suppliedReturn,
 }: {
   initial: EditorRead;
   locale: string;
@@ -1582,6 +1583,17 @@ function StatementEditorLive({
   const subject = current?.public.subject;
   const label = subject ? pageText(subject.labels, locale).text : '';
   const href = subject ? subjectHref({ id: subject.id, label }, locale).href : undefined;
+  const original = address.current?.source;
+  const sourceReturn =
+    suppliedReturn ??
+    (href && original && ['rezics:galleryImage', 'rezics:galleryVideo'].includes(original.property.id) ? (
+      <a
+        className={buttonVariants({ variant: 'ghost', className: actionClassName })}
+        href={`${href}/gallery#media-${original.id}`}
+      >
+        {m.subject_gallery({}, o)}
+      </a>
+    ) : undefined);
   const definition = draft && current ? current.release.properties[draft.property.id] : undefined;
   const feedback: StatementFeedback = {
     id: feedbackId,
@@ -1707,6 +1719,9 @@ function StatementEditorLive({
         identity={
           subject && href
             ? {
+                id: subject.id,
+                typeId: subject.type,
+                summary: current?.public.summary,
                 href,
                 label: label || m.subject_value_unlabelled({}, o),
                 lang: pageText(subject.labels, locale).lang,
@@ -1715,14 +1730,10 @@ function StatementEditorLive({
             : undefined
         }
       >
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.correction_global({}, o)}
-          {subject && (
-            <span className="block text-xs">
-              {m.specialist_identity_subject_id({}, o)} <code dir="ltr">{subject.id}</code>
-            </span>
-          )}
-        </p>
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.correction_global({}, o)}</p>
+          {subject && <CorrectionIdentityDetails subject={subject} locale={locale} />}
+        </div>
         {proposalAvailability === 'unavailable' && current && (
           <p role="status">{m.correction_actions_unavailable({}, o)}</p>
         )}

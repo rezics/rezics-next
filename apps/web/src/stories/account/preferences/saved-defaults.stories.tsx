@@ -6,6 +6,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { collections } from '../../../kernel/recorded/library-collections.json';
 import { defaultAudienceQuery } from '../../../library/record-audience';
 import { selectSharedOption } from '../../support/shared-select-interaction';
+import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
 import { prepareFavoriteChoices, savedAudience } from '../../../kernel/fake/favorite-defaults';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
@@ -26,6 +27,7 @@ const meta = {
     layout: 'fullscreen',
     admitted: [
       'content_favorite.states',
+      'content_favorite.records',
       'content_favorite.save',
       'content_favorite.update',
       'content_favorite.remove',
@@ -259,5 +261,58 @@ export const RetryOneCopy: Story = {
     await expect(dialog.getByRole('radio', { name: collections[1]!.title })).toHaveAccessibleDescription(
       m.favorites_saved() + ' · ' + m.library_visibility_public(),
     );
+  },
+};
+function priorSaves() {
+  const reset = prepareStoryServerRequests();
+  const release = prepareRoutedReadingFixture(
+    settingsCurator,
+    readingFixture('default', { shelf: { recordAudiences: { favorite: 'public' } } }),
+  );
+  const links = prepareSavedLinks();
+  const likes = prepareLikes(true, settingsCurator);
+  setCollectionStoryMode('settings', true);
+  return () => {
+    links();
+    likes();
+    setCollectionStoryMode('many');
+    release();
+    reset();
+  };
+}
+export const PublicSaves: Story = { render: () => render('/settings#privacy', priorSaves, settingsCurator) };
+export const ReviewEarlierLinks: Story = {
+  ...PublicSaves,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const chooser = () => page.getByRole('combobox', { name: m.favorites_save() });
+    const review = () => page.getByRole('link', { name: m.library_review_public_links() });
+    await waitFor(() => expect(chooser()).toHaveTextContent(m.library_visibility_public()));
+    await selectSharedOption(chooser(), m.library_visibility_private());
+    await userEvent.click(page.getByRole('button', { name: m.settings_save_visibility_defaults() }));
+    await page.findByText(m.settings_saved(), { exact: true });
+    await userEvent.click(review());
+    const copy = [
+      m.library_visibility_public(),
+      'The Little Prince',
+      m.favorites_heading(),
+      m.saved_manage_audience(),
+    ].join(' · ');
+    const other = [
+      m.library_visibility_public(),
+      'The Little Prince',
+      m.favorites_destination_collection({ title: 'Books I come back to' }),
+      m.saved_manage_audience(),
+    ].join(' · ');
+    await userEvent.click(await page.findByRole('button', { name: copy }));
+    await userEvent.click(await body.findByRole('radio', { name: m.library_visibility_private() }));
+    await userEvent.click(body.getByRole('button', { name: m.library_subject_save() }));
+    await expect(await page.findByRole('button', { name: other })).toBeEnabled();
+    await expect(page.queryByRole('button', { name: copy })).toBeNull();
+    current!.router.history.back();
+    await waitFor(() => expect(review()).toHaveFocus());
+    await expect(chooser()).toHaveTextContent(m.library_visibility_private());
   },
 };

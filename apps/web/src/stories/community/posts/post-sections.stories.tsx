@@ -90,7 +90,6 @@ function PreparedSections({ state }: { state: State }) {
           session="signed-out"
           personal={undefined}
           returnTo={returnHref}
-          signedOut={m.threads_sign_in_to_reply()}
           renderHeader={() => <h1 className="mb-6 text-2xl font-semibold">Choose a section and return</h1>}
           onMutation={async () => {}}
           onPageRefresh={async () => supplied.page}

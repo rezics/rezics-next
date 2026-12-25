@@ -533,7 +533,7 @@ function AppealCard({
             {...(isCurrent ? { isCurrent } : {})}
           />
         </ModerationActionRegion>
-        <ModerationReference
+        <ModerationReference label={m.moderation_workbench_case_reference()}
           fields={[
             { label: m.moderation_case_details_appeal_id(), value: appeal.id },
             { label: m.moderation_case_details_decision_id(), value: appeal.decisionId },

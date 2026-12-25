@@ -51,9 +51,9 @@ function Picker({
         if (next && next !== value) change(next);
       }}
     >
-      <SelectTrigger aria-label={label} className="min-w-0 max-w-full">
-        {value ? <span className="truncate text-muted-foreground">{label}</span> : null}
-        <SelectValue placeholder={label} className="min-w-0 truncate" />
+      <SelectTrigger aria-label={label} className="h-auto min-h-11 min-w-0 max-w-full">
+        {value ? <span className="hidden text-muted-foreground sm:inline">{label}</span> : null}
+        <SelectValue placeholder={label} className="min-w-0 whitespace-normal text-start wrap-anywhere" />
       </SelectTrigger>
       <SelectContent align="start">
         <SelectGroup>

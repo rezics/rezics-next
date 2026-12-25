@@ -132,7 +132,6 @@ const baseline = (): Props => ({
   session: 'signed-in',
   personal: undefined,
   Post: CapturePost,
-  signedOut: null,
   returnTo: '/',
   renderHeader: () => null,
   onMutation: async () => {},

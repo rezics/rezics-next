@@ -9,5 +9,9 @@ export function VndbPendingReview({ snap }: { snap: VndbJourneySnapshot }) {
   ).length;
   const unseen = snap.total - snap.rows.length;
   if (!pending && !unseen) return null;
-  return <p role="status">{m.library_vndb_rows_pending({ count: pending, unseen })}</p>;
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      {m.library_vndb_rows_pending({ count: pending, unseen })}
+    </p>
+  );
 }

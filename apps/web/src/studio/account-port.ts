@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { checkDocument, hasDocumentContent, serializeDocument } from '@rezics/document';
 import { editionDocumentDigest } from '../content-editions/edition-model';
 import { m } from '../paraglide/messages.js';
@@ -100,7 +101,7 @@ type OpeningPost = Pick<
   'id' | 'threadId' | 'revisionId' | 'revisedAt' | 'createdAt' | 'licence' | 'subjectIds' | 'mediaIds' | 'boardId'
 >;
 
-function openingEntry(post: OpeningPost, title: string, authorId: string): OwnDraftEntry {
+function openingEntry(post: OpeningPost, title: string, authorId: string, boardTitle: string | null): OwnDraftEntry {
   return {
     id: post.id,
     threadId: post.threadId,
@@ -114,7 +115,7 @@ function openingEntry(post: OpeningPost, title: string, authorId: string): OwnDr
     licence: post.licence,
     subjectIds: [...post.subjectIds],
     mediaIds: [...post.mediaIds],
-    board: { id: post.boardId, title: null, realmId: null },
+    board: { id: post.boardId, title: boardTitle, realmId: null },
     language: null,
     actions: {
       resume: `/v1/accounts/${authorId}/drafts/${post.id}?threadId=${post.threadId}`,
@@ -137,7 +138,10 @@ export function createStudioAccountPort(
     locale: string;
     isCurrent: () => boolean;
   }>,
-): StudioPort & { resume(postId: string, signal: AbortSignal): Promise<StudioResult<StudioSelection>> } {
+): StudioPort & {
+  resume(postId: string, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
+  articlePresentation(review: PublicationReview): { destinationLabel?: string };
+} {
   const { identity, reader, commands, source, locale } = input;
   const accountId = identity.accountId;
   const projectId = accountId;
@@ -208,7 +212,13 @@ export function createStudioAccountPort(
         !documents.isCurrent()
       )
         return { ok: false, error: unavailable(locale) };
-      return await openEntry(openingEntry(post, title, post.authorId), signal, async () => {
+      const listed = visibleEntries.get(post.id);
+      const destination =
+        listed && listed.threadId === post.threadId && listed.board.id === post.boardId && listed.revisionId === post.revisionId
+          ? listed.board.title
+          : null;
+      const label = destination ?? (head.value.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, accountOptions(locale)) : null);
+      return await openEntry(openingEntry(post, title, post.authorId, label), signal, async () => {
         const selection = await projectPostDocumentHead(head.value, source.read().csrfReady && !!input.csrfToken);
         return selection ? { ok: true, value: selection } : { ok: false, error: unavailable(locale) };
       });
@@ -268,6 +278,7 @@ export function createStudioAccountPort(
       { ...post, boardId: thread.boardId, licence: thread.licence, subjectIds: thread.subjectIds },
       thread.title,
       post.authorId,
+      thread.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, accountOptions(locale)) : null,
     );
     visibleEntries.delete(post.id);
     visibleEntries.set(post.id, entry);
@@ -459,6 +470,16 @@ export function createStudioAccountPort(
     isCurrent,
     draftDeviceAccount: () => (isCurrent() ? accountId : null),
     resume,
+    articlePresentation(review) {
+      if (!isCurrent() || review.target.kind !== 'article') return {};
+      const exact = review.target.document;
+      const entry = selectedEntries.get(exact.postId);
+      const selected = selections.get(exact.postId);
+      if (!entry || !selected || !sameExact(exact, selected.revision.exact) ||
+        entry.revisionId !== exact.revisionId || entry.board.id !== review.articleSnapshot?.boardId) return {};
+      const destinationLabel = entry.board.title?.trim();
+      return destinationLabel ? { destinationLabel } : {};
+    },
     async documents(request, signal) {
       if (!isCurrent() || request.projectId !== projectId)
         return failure('denied', m.studio_open_current_account({}, accountOptions(locale)));

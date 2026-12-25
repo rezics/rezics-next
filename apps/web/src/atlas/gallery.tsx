@@ -182,7 +182,10 @@ export function GalleryContent({
   const pending = remote.status === 'loading';
   const navigation = useGalleryNavigation(query, remote.status === 'ready');
   const failed = remote.status === 'error' || remote.status === 'unavailable';
-  const canCreate = session.writable && (scope !== 'realm' || (remote.status === 'ready' && page?.list.canManageRealm));
+  const createHref = atlasNewHref(undefined, query.realmId);
+  const canCreate =
+    (signedOut && scope === 'public') ||
+    (session.writable && (scope !== 'realm' || (remote.status === 'ready' && page?.list.canManageRealm)));
   const change = useCallback<Change>(
     (next, resetScroll = false) => void router.navigate({ href: atlasListHref(next), resetScroll }),
     [router],
@@ -212,7 +215,10 @@ export function GalleryContent({
           ))}
         </nav>
         {canCreate ? (
-          <a className={buttonVariants({ className: control })} href={atlasNewHref(undefined, query.realmId)}>
+          <a
+            className={buttonVariants({ className: control })}
+            href={signedOut ? websiteSignInHref(createHref) : createHref}
+          >
             <Plus aria-hidden />
             {query.realmId ? m.atlas_gallery_new_realm() : m.atlas_gallery_new()}
           </a>

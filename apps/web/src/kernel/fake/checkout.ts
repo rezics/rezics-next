@@ -1,3 +1,4 @@
+import { purchaseSubject } from './purchase-subject';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 import { fixedEditionTerms, mappedEntitlement, setPurchaseHistory } from './entitlements';
@@ -146,19 +147,21 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/orders$/,
     story: ({ request }) => {
       if (!request.headers.has('authorization')) return;
-      if (similar) return { status: 200, orders: purchaseOrders, next: null };
+      if (similar) return { status: 200, orders: purchaseOrders.map(purchaseSubject), next: null };
       if (!receiptMoney) return;
       if (new URL(request.url).searchParams.has('cursor')) return { status: 409, code: 'stale_cursor' };
       return {
         status: 200,
-        orders: [failed, paid, pending].map(({ order }) => ({
-          ...order,
-          ...receiptStoryMoney,
-          offerRevision: 1,
-          contentEdition: null,
-          recordedCharge: order.settlement === 'paid' ? receiptStoryMoney.recordedCharge : null,
-          amountTaxMinor: order.settlement === 'paid' ? receiptStoryMoney.amountTaxMinor : null,
-        })),
+        orders: [failed, paid, pending].map(({ order }) =>
+          purchaseSubject({
+            ...order,
+            ...receiptStoryMoney,
+            offerRevision: 1,
+            contentEdition: null,
+            recordedCharge: order.settlement === 'paid' ? receiptStoryMoney.recordedCharge : null,
+            amountTaxMinor: order.settlement === 'paid' ? receiptStoryMoney.amountTaxMinor : null,
+          }),
+        ),
         next: null,
       };
     },
@@ -191,19 +194,21 @@ export const routes: FakeRoute[] = [
         (currency === 'usd' || currency === 'jpy' || currency === 'eur');
       return {
         ...recording,
-        offer: sold
-          ? {
-              ...localized,
-              ...fixedOfferTerms('usd'),
-              id,
-              contentEdition: sold.contentEdition,
-              contentPost: sold.contentPost,
-            }
-          : post
-            ? { ...localized, ...postSubjectOffer }
-            : current
-              ? { ...localized, ...fixedOfferTerms(currency) }
-              : localized,
+        offer: purchaseSubject(
+          sold
+            ? {
+                ...localized,
+                ...fixedOfferTerms('usd'),
+                id,
+                contentEdition: sold.contentEdition,
+                contentPost: sold.contentPost,
+              }
+            : post
+              ? { ...localized, ...postSubjectOffer }
+              : current
+                ? { ...localized, ...fixedOfferTerms(currency) }
+                : localized,
+        ),
       };
     },
   },
@@ -216,7 +221,7 @@ export const routes: FakeRoute[] = [
       if (similar) {
         if (!request.headers.has('authorization')) return { status: 401 };
         const order = purchaseOrders.find((row) => row.id === id);
-        return order ? { status: 200, order } : { status: 404 };
+        return order ? { status: 200, order: purchaseSubject(order) } : { status: 404 };
       }
       const recording = Object.values(recordings).find((candidate) => {
         const order = candidate.order;
@@ -229,7 +234,7 @@ export const routes: FakeRoute[] = [
       if (!localized) return;
       return {
         ...recording,
-        order: {
+        order: purchaseSubject({
           ...localized,
           ...(mappedOrder ? { contentEdition: fixedEditionTerms } : {}),
           ...(receiptMoney
@@ -239,7 +244,7 @@ export const routes: FakeRoute[] = [
                 recordedCharge: localized.settlement === 'paid' ? receiptStoryMoney.recordedCharge : null,
               }
             : {}),
-        },
+        }),
       };
     },
   },

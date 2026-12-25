@@ -1,3 +1,4 @@
+import { FollowSignIn } from '../../../library/follow-sign-in';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef } from 'react';
 import { PatternStory } from '../../page';
@@ -114,7 +115,7 @@ function Example({
                 }
               />
             ) : (
-              <></>
+              session.state === 'signed-out' && target?.state === 'available' && <FollowSignIn />
             );
           },
         }}

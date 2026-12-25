@@ -142,7 +142,6 @@ async function withReader(
         session={signedIn ? 'signed-in' : 'signed-out'}
         readerSubject={signedIn ? viewerId : null}
         Post={Post}
-        signedOut={null}
         returnTo="/"
         renderHeader={(title) => <h1>{title}</h1>}
         onMutation={async () => {}}

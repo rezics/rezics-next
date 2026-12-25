@@ -2,6 +2,7 @@ import type { Release } from '@rezics/definitions';
 import { Gallery, type GalleryEntry, type GalleryMessages } from '@rezics/ui/gallery';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState, type ReactNode } from 'react';
+import { StatementCorrectionLink } from '../statement-editor-link';
 import { GalleryCopyLink } from './copy-link';
 import { canonicalMediaId } from '../subject-artwork/read';
 import { m } from '../../../paraglide/messages.js';
@@ -29,6 +30,7 @@ type SubjectGalleryProps = {
   imagesOnly?: boolean;
   previewSelectedImage?: boolean;
   carousel?: boolean;
+  browse?: boolean;
   section?: (id: string, gallery: ReactNode) => ReactNode;
   target?: string | undefined;
   galleryHref?: string | undefined;
@@ -41,7 +43,12 @@ export function galleryItemHref(href: string, id: string) {
 export function SubjectGalleryTab(props: SubjectGalleryProps) {
   return (
     <SubjectArtworkSession locale={props.locale}>
-      <SubjectGallery key={props.target} {...props} />
+      <SubjectGallery
+        key={props.target}
+        {...props}
+        previewSelectedImage={props.reader.suitability === 'show'}
+        browse={props.reader.suitability === 'show'}
+      />
     </SubjectArtworkSession>
   );
 }
@@ -96,6 +103,7 @@ function GalleryVisit({
   reader,
   messages,
   galleryHref,
+  browse,
   imagesOnly = false,
   previewSelectedImage = false,
   carousel = false,
@@ -130,13 +138,26 @@ function GalleryVisit({
     <Gallery
       entryAction={
         current && galleryHref && canonicalMediaId(current.id) ? (
-          <GalleryCopyLink key={current.id} href={galleryItemHref(galleryHref, current.id)} />
+          <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1 md:flex-col">
+            <GalleryCopyLink key={current.id} href={galleryItemHref(galleryHref, current.id)} />
+            <StatementCorrectionLink
+              gallery
+              id={subject.id}
+              title={title}
+              locale={locale}
+              statement={current.id}
+              property={current.kind === 'image' ? 'rezics:galleryImage' : 'rezics:galleryVideo'}
+              datatype={current.kind === 'image' ? 'media' : 'url'}
+            />
+          </div>
         ) : undefined
       }
       selection={{ id: selected, onChange: setPicked }}
       entries={entries}
       messages={messages}
-      navigation={filmstrip ? 'filmstrip' : carousel ? 'carousel' : imagesOnly ? 'numbered' : 'select'}
+      navigation={
+        browse ? 'browse' : filmstrip ? 'filmstrip' : carousel ? 'carousel' : imagesOnly ? 'numbered' : 'select'
+      }
       captionAction={current && filmstrip?.captionAction(current.id)}
       closeInspector={m.subject_gallery_close({}, { locale: locale as never })}
       expandVideo={m.subject_gallery_expand({}, { locale: locale as never })}
@@ -158,6 +179,7 @@ function GalleryVisit({
               locale={locale}
               suitability={reader.suitability}
               preview={previewSelectedImage}
+              inlineCredit={!!browse}
               stage={carousel || !!filmstrip}
             />
           </DocumentImageGallery.Provider>

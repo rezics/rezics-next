@@ -86,3 +86,20 @@ export const ChangeScope: Story = {
     />
   ),
 };
+
+export const WinterReading: Story = {
+  name: 'Change a named collection while keeping the query and order',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={searchHistoryAccount}
+      credentialMode="session"
+      path={`/search?${new URLSearchParams({
+        q: 'Mira',
+        sort: 'rating',
+        filter: JSON.stringify({ collection: { id: '438cb7b1-e7a2-4a40-831e-a90b1b143264' } }),
+      })}`}
+      prepareFixture={scopes}
+    />
+  ),
+};

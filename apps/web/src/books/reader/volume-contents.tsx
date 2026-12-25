@@ -1,7 +1,10 @@
+import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useId, useState, type Ref } from 'react';
+import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { contentsBranchKeyDown } from './chapter-contents-list';
 import { HostedSubjectContents } from './subject-contents';
@@ -9,6 +12,7 @@ import { HostedSubjectContents } from './subject-contents';
 export function VolumeContents({
   subjectId,
   title,
+  position,
   lang,
   type,
   cover,
@@ -22,6 +26,7 @@ export function VolumeContents({
 }: {
   subjectId: string;
   title: string;
+  position?: string | undefined;
   lang?: string | undefined;
   type: string;
   cover?: CoverSummary | undefined;
@@ -36,51 +41,53 @@ export function VolumeContents({
   const panel = useId();
   const [open, setOpen] = useState(false);
   const toggle = () => setOpen((current) => !current);
-  // A withheld thumbnail would add a reveal button inside the navigation link.
-  const image = cover?.withheld && suitability !== 'show' ? null : (cover ?? null);
+  const chapters = m.book_contents_chapters({}, { locale: locale as never });
   return (
     <div data-slot="volume-contents" className="min-w-0">
-      <div className="flex min-w-0 items-stretch gap-3">
-        <Button
-          variant="ghost"
-          ref={buttonRef}
-          type="button"
-          aria-expanded={open}
-          aria-controls={panel}
-          className="ui-control h-auto min-h-11 min-w-0 flex-1 justify-start gap-2 rounded-md px-2 py-2 text-start text-base font-medium whitespace-normal"
-          onClick={toggle}
-          onKeyDown={(event) => contentsBranchKeyDown(event, open, toggle)}
-        >
-          {open ? (
-            <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-          )}
-          <bdi lang={lang} className="min-w-0 wrap-anywhere">
-            {title}
-          </bdi>
-        </Button>
-        <a
-          id={focusId}
-          href={href}
-          data-slot="volume-cover"
-          aria-label={title}
-          lang={lang}
-          target={newTab ? '_blank' : undefined}
-          rel={newTab ? 'noopener noreferrer' : undefined}
-          className="shrink-0 self-center rounded-lg hover:ring-2 hover:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Cover
-            subject={{ id: subjectId, title, types: [type] }}
-            cover={image}
-            suitability={suitability}
-            size="xs"
-            decorative
-            src={coverSrc}
-          />
-        </a>
-      </div>
-      <div id={panel} hidden={!open} className="ms-3 mt-1 min-w-0 border-s ps-2">
+      <ContentItemFrame as="div" className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <Cover
+          subject={{ id: subjectId, title, types: [type] }}
+          cover={cover ?? null}
+          suitability={suitability}
+          size="xs"
+          decorative
+          src={coverSrc}
+          className={cover?.withheld && suitability !== 'show' ? 'relative z-10' : ''}
+        />
+        <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
+          <ContentItemHeading level={3} className="text-base leading-snug font-semibold">
+            <a
+              id={focusId}
+              href={href}
+              data-slot="volume-cover"
+              lang={lang}
+              target={newTab ? '_blank' : undefined}
+              rel={newTab ? 'noopener noreferrer' : undefined}
+              className="list-row-overlay scroll-my-28 after:absolute after:inset-0 after:z-[1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <bdi>{title}</bdi>
+            </a>
+          </ContentItemHeading>
+          {position && <p className="text-sm text-muted-foreground tabular-nums">{position}</p>}
+        </div>
+        <ListRowControl className="max-w-[38%] shrink-0">
+          <Button
+            variant="secondary"
+            ref={buttonRef}
+            type="button"
+            aria-expanded={open}
+            aria-label={chapters + ' · ' + title}
+            aria-controls={panel}
+            className="ui-control-sm max-w-full whitespace-normal"
+            onClick={toggle}
+            onKeyDown={(event) => contentsBranchKeyDown(event, open, toggle)}
+          >
+            {chapters}
+            <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
+          </Button>
+        </ListRowControl>
+      </ContentItemFrame>
+      <div id={panel} hidden={!open} className="mt-2 min-w-0 sm:ms-16">
         {open && <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />}
       </div>
     </div>

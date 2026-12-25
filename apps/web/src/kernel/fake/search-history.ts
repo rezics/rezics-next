@@ -1,3 +1,4 @@
+import { recentReplayDestination } from '../../search/recent-replay';
 import { recentHistoryKey } from '../../search/recent-history';
 import type { RecentNativeItem } from '../../search/recent-contract';
 import type { FakeRoute } from '../fake-modules';
@@ -28,13 +29,15 @@ function resource(
   name: string,
   lastUsed: string,
   scope: { kind: 'collection' | 'realm'; id: string },
+  query?: string,
 ): RecentNativeItem {
+  const entry: RecentNativeItem['entry'] = query ? { kind: 'query', text: query, scope } : { kind: 'scope', scope };
   return {
     id,
     lastUsed,
     revision: 1,
-    entry: { kind: 'scope', scope },
-    display: { name, href: `/${scope.kind === 'realm' ? 'realms' : 'collections'}/${scope.id}`, avatar: null },
+    entry,
+    display: { name, href: recentReplayDestination(entry)!, avatar: null },
   };
 }
 
@@ -53,10 +56,16 @@ export function prepareSearchHistory(mode: 'queries' | 'empty' | 'scopes' = 'que
                   kind: 'collection',
                   id: '438cb7b1-e7a2-4a40-831e-a90b1b143264',
                 }),
-                resource(otherId, 'Readers Across Languages', new Date(now - 60_000).toISOString(), {
-                  kind: 'realm',
-                  id: '5a522c45-d94f-4d36-8b2a-3af80d988cff',
-                }),
+                resource(
+                  otherId,
+                  'Readers Across Languages',
+                  new Date(now - 60_000).toISOString(),
+                  {
+                    kind: 'realm',
+                    id: '5a522c45-d94f-4d36-8b2a-3af80d988cff',
+                  },
+                  otherHistoryQuery,
+                ),
               ]
             : [
                 item(historyId, historyQuery, new Date(now).toISOString()),

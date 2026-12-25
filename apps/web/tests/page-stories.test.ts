@@ -7,6 +7,7 @@ import { m } from '../src/paraglide/messages.js';
 import { locales, type Locale } from '../src/paraglide/runtime.js';
 import collectionRecord from '../src/kernel/recorded/library-collection.json';
 import listed from '../src/kernel/recorded/library-collections.json';
+import { threadHref } from '../src/threads/thread-href';
 import { conversationDiscussion } from '../src/kernel/fake/board-conversation';
 import failed from '../src/kernel/recorded/order-failed.json';
 import subjectPage from '../src/kernel/recorded/subject-page.json';
@@ -550,7 +551,7 @@ test(
     for (const { locale, size } of visits) {
       await withPreviews(size, async (open) => {
         const options = { locale };
-        const signIn = { name: m.threads_sign_in_to_reply({}, options), exact: true };
+        const write = { name: m.thread_reply_placeholder({}, options), exact: true };
         const reply = { name: m.thread_reply_label({}, options), exact: true };
         const send = { name: m.thread_write_send({}, options), exact: true };
         const signedIn = await open('pages-community-thread-conversation--populated-discussion', locale);
@@ -558,15 +559,17 @@ test(
         const composer = member.getByRole('region', reply);
         await composer.getByRole('textbox', reply).and(composer.locator('[contenteditable="true"]')).waitFor();
         expect(await composer.getByRole('button', send).isDisabled()).toBe(true);
-        expect(await member.getByRole('link', signIn).count()).toBe(0);
+        expect(await member.getByRole('button', write).isEnabled()).toBe(true);
 
         const signedOut = await open('pages-community-thread-conversation--signed-out-discussion', locale);
         const guest = signedOut.getByRole('main');
-        const href = await guest.getByRole('link', signIn).getAttribute('href');
-        const target = `/${locale}/threads/${conversationDiscussion.id}#reply`;
-        expect(href).toBe(`/auth/sign-in?return_to=${encodeURIComponent(target)}`);
         expect(await guest.getByRole('textbox', reply).count()).toBe(0);
         expect(await guest.getByRole('button', send).count()).toBe(0);
+        await guest.getByRole('button', write).click();
+        const dialog = signedOut.getByRole('dialog', write);
+        const href = await dialog.getByRole('link', { name: m.account_sign_in({}, options) }).getAttribute('href');
+        const target = `/${locale}${threadHref(conversationDiscussion)}#reply`;
+        expect(href).toBe(`/auth/sign-in?return_to=${encodeURIComponent(target)}`);
       });
     }
   },

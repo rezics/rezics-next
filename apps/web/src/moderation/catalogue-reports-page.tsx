@@ -1,8 +1,12 @@
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
+import { csrfHeaders } from '../session/browser-state';
+import { useCaseReturn } from './case-visit';
 import { TriagePanel } from './triage-panel';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown, RefreshCw } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Field, FieldLabel, FieldDescription } from '@rezics/ui/shadcn/field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -29,7 +33,11 @@ import {
   type CatalogueReportsReader,
   type CatalogueSubjectReader,
 } from './catalogue-reports-read';
-import { createCatalogueReportsJourney, type CatalogueReportsPageState } from './catalogue-reports-journey';
+import {
+  canRequestRestore,
+  createCatalogueReportsJourney,
+  type CatalogueReportsPageState,
+} from './catalogue-reports-journey';
 import { indexCatalogueReports, RelatedCatalogueReports } from './catalogue-related';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
@@ -79,7 +87,7 @@ function outcomeLabel(report: CatalogueReport) {
 
 function actionLabel(action: CatalogueReportActionInput['action']) {
   if (action === 'take-down') return m.catalogue_reports_take_down_manuscript();
-  if (action === 'dismiss') return m.moderation_dismiss();
+  if (action === 'dismiss') return m.staff_audit_dismiss();
   if (action === 'hide') return m.catalogue_reports_hide_subject();
   return m.catalogue_reports_restore_subject();
 }
@@ -89,6 +97,37 @@ function reportVisibilityLabel(visibility: string): string {
   if (visibility === 'hidden') return m.catalogue_reports_visibility_hidden();
   if (visibility === 'taken_down') return m.catalogue_reports_visibility_taken_down();
   return visibility;
+}
+
+function CatalogueReturn({ queue, onlyOrigin = false }: { queue?: WorkbenchSearch | undefined; onlyOrigin?: boolean }) {
+  const router = useRouter({ warn: false });
+  const origin = useCaseReturn();
+  const href = origin?.href ?? localizeHref(workbenchQueueHref(queue ?? workbenchSearch({ scope: 'catalogue' })));
+  if (onlyOrigin && !origin) return null;
+  return (
+    <a
+      href={href}
+      className={moderationLink}
+      onClick={(event) => {
+        if (
+          !router ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        if (origin) return origin.back();
+        void router.navigate({ href });
+      }}
+    >
+      <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+      {origin?.label ?? (queue ? m.moderation_workbench_history_return() : m.moderation_workbench_catalogue())}
+    </a>
+  );
 }
 
 export function CatalogueReportsView(props: CatalogueReportsViewProps) {
@@ -119,6 +158,7 @@ export function CatalogueReportsView(props: CatalogueReportsViewProps) {
         className="mx-auto w-full min-w-0 max-w-6xl space-y-4 py-4 wrap-anywhere sm:py-6"
         aria-labelledby="catalogue-reports-heading"
       >
+        <CatalogueReturn onlyOrigin />
         <h1 ref={noticeHeading} tabIndex={-1} id="catalogue-reports-heading" className="text-2xl font-semibold">
           {m.moderation_reports_heading()}
         </h1>
@@ -170,14 +210,21 @@ function CatalogueReview({
   targetKind = 'subject',
   onSelectKind,
 }: CatalogueReportsViewProps & { page: Loaded; refreshButton: RefObject<HTMLButtonElement | null> }) {
-  const router = useRouter({ warn: false });
   const selected = page.reports.find((report) => report.id === page.selectedId);
   const related = useMemo(
-    () => exact ? undefined : indexCatalogueReports(page.reports, targetKind),
+    () => (exact ? undefined : indexCatalogueReports(page.reports, targetKind)),
     [exact, page.reports, targetKind],
   );
   const selectedGroup = selected && related?.get(selected.id);
   const selectedButton = useRef<HTMLButtonElement>(null);
+  const [showList, setShowList] = useState(false);
+  const returnToList = useRef(false);
+  useLayoutEffect(() => {
+    if (showList && returnToList.current) {
+      returnToList.current = false;
+      selectedButton.current?.focus();
+    }
+  }, [showList]);
   const detail = useRef<HTMLHeadingElement>(null);
   const focusReport = useRef<string | null>(null);
   const commandSource = useRef<HTMLButtonElement | null>(null);
@@ -197,23 +244,18 @@ function CatalogueReview({
     reportReviewDepartureMessages(),
     reportReviewNavigationContext,
   );
-  const href = localizeHref(workbenchQueueHref(queue ?? workbenchSearch({ scope: 'catalogue' })));
   const subjectSelected = selected?.target.kind === 'subject';
   const manuscript =
     selected?.target.kind === 'manuscript' && page.manuscript?.state === 'loaded' ? page.manuscript : undefined;
   const canDismiss =
     selected?.outcome === null &&
-    (subjectSelected ||
+    ((subjectSelected && selected.canDismiss !== false) ||
       (selected.target.kind === 'account' && page.account?.state === 'loaded' && page.account.canDismiss) ||
       manuscript?.canDismiss);
   const canTakeDown =
     selected?.outcome === null && !!selected.revisionId && manuscript?.available && manuscript.canTakeDown;
   const canHide = subjectSelected && selected?.outcome === null && page.subject.state === 'loaded';
-  const canRestore =
-    subjectSelected &&
-    (selected?.outcome === null || selected?.outcome === 'actioned') &&
-    (page.subject.state === 'unavailable' ||
-      (page.subject.state === 'changed' && page.subject.visibility !== 'visible'));
+  const canRestore = selected && canRequestRestore(selected, page.subject);
   const visibilityAction = canTakeDown ? 'take-down' : canHide ? 'hide' : canRestore ? 'restore' : null;
 
   useLayoutEffect(() => {
@@ -227,15 +269,20 @@ function CatalogueReview({
     commandSource.current = null;
     if (!source || source.isConnected) return;
     const document = source.ownerDocument;
-    if (document.activeElement === document.body || document.activeElement === source) receipt.current?.focus();
+    if (document.activeElement === document.body || document.activeElement === source) {
+      receipt.current?.focus({ preventScroll: true });
+      receipt.current?.scrollIntoView?.({ block: 'start' });
+    }
   }, [page.action]);
 
   function inspect(reportId: string) {
     if (reportId === selected?.id) {
+      setShowList(false);
       detail.current?.focus();
       return;
     }
     const proceed = () => {
+      setShowList(false);
       focusReport.current = reportId;
       onSelect(reportId);
     };
@@ -248,41 +295,43 @@ function CatalogueReview({
     <Button
       ref={refreshButton}
       type="button"
-      className={control}
+      className={locked ? control : 'ui-control max-sm:size-11 max-sm:p-0'}
       variant="outline"
       disabled={dirty || appealUnresolved || appealDetail}
       onClick={onRefresh}
     >
-      {m.moderation_queue_refresh()}
+      <RefreshCw className="size-4" aria-hidden />
+      <span className={locked ? undefined : 'max-sm:sr-only'}>{m.moderation_queue_refresh()}</span>
     </Button>
   );
   const continuation = page.next;
-  const pagination = !exact && (hasCursor || continuation) ? (
-    <div className="flex flex-wrap gap-2">
-      {hasCursor ? (
-        <Button
-          type="button"
-          className={control}
-          variant="outline"
-          disabled={unsettled || appealUnresolved}
-          onClick={onRestart}
-        >
-          {m.moderation_workbench_first()}
-        </Button>
-      ) : null}
-      {continuation ? (
-        <Button
-          type="button"
-          className={control}
-          variant="outline"
-          disabled={unsettled || appealUnresolved}
-          onClick={() => onNext(continuation)}
-        >
-          {m.threads_next_page()}
-        </Button>
-      ) : null}
-    </div>
-  ) : null;
+  const pagination =
+    !exact && (hasCursor || continuation) ? (
+      <div className="flex flex-wrap gap-2">
+        {hasCursor ? (
+          <Button
+            type="button"
+            className={control}
+            variant="outline"
+            disabled={unsettled || appealUnresolved}
+            onClick={onRestart}
+          >
+            {m.moderation_workbench_first()}
+          </Button>
+        ) : null}
+        {continuation ? (
+          <Button
+            type="button"
+            className={control}
+            variant="outline"
+            disabled={unsettled || appealUnresolved}
+            onClick={() => onNext(continuation)}
+          >
+            {m.threads_next_page()}
+          </Button>
+        ) : null}
+      </div>
+    ) : null;
 
   return (
     <section
@@ -290,27 +339,7 @@ function CatalogueReview({
       aria-labelledby="catalogue-reports-heading"
     >
       <header className="space-y-3 border-b pb-4">
-        <a
-          href={href}
-          className={moderationLink}
-          onClick={(event) => {
-            if (
-              !router ||
-              event.defaultPrevented ||
-              event.button !== 0 ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey
-            )
-              return;
-            event.preventDefault();
-            void router.navigate({ href });
-          }}
-        >
-          <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-          {queue ? m.moderation_workbench_history_return() : m.moderation_workbench_catalogue()}
-        </a>
+        <CatalogueReturn queue={queue} />
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <h1 id="catalogue-reports-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {m.moderation_reports_heading()}
@@ -323,6 +352,11 @@ function CatalogueReview({
                   key={kind}
                   type="button"
                   variant={kind === targetKind ? 'secondary' : 'ghost'}
+                  aria-label={{
+                    subject: m.catalogue_reports_subject_reports,
+                    account: m.catalogue_reports_account_reports,
+                    manuscript: m.catalogue_reports_manuscript_reports,
+                  }[kind]()}
                   aria-pressed={kind === targetKind}
                   disabled={unsettled || appealUnresolved}
                   className={control}
@@ -331,9 +365,9 @@ function CatalogueReview({
                   }}
                 >
                   {{
-                    subject: m.catalogue_reports_subject_reports,
-                    account: m.catalogue_reports_account_reports,
-                    manuscript: m.catalogue_reports_manuscript_reports,
+                    subject: m.moderation_workbench_triage_target_subject,
+                    account: m.staff_nav_account,
+                    manuscript: m.decision_manuscript,
                   }[kind]()}
                 </Button>
               ))}
@@ -358,46 +392,64 @@ function CatalogueReview({
         >
           {!exact ? (
             <nav aria-label={m.moderation_reports_tab()} className="grid min-w-0 content-start gap-3">
-              <ol className="max-h-[min(32dvh,16rem)] min-w-0 divide-y overflow-y-auto overscroll-contain p-1 lg:max-h-[65dvh]">
-                {page.reports.map((report) => {
-                  const active = report.id === selected?.id;
-                  const group = related?.get(report.id);
-                  return (
-                    <li key={report.id} className="min-w-0 py-1">
-                      <Button
-                        ref={active ? selectedButton : undefined}
-                        type="button"
-                        variant="ghost"
-                        disabled={appealUnresolved}
-                        aria-pressed={active}
-                        aria-controls="catalogue-inspection"
-                        onClick={() => inspect(report.id)}
-                        className="grid h-auto min-h-11 w-full min-w-0 grid-cols-1 justify-stretch gap-1.5 rounded-none border-s-2 border-transparent px-3 py-3 text-start whitespace-normal wrap-anywhere aria-pressed:border-primary aria-pressed:bg-muted/50"
-                      >
-                        <span className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                          <span className="min-w-0 font-semibold">{submittedReason(report.reason)}</span>
-                          <span className="text-xs font-normal text-muted-foreground">{outcomeLabel(report)}</span>
-                        </span>
-                        {report.evidence ? (
-                          <span className="line-clamp-2 min-w-0 text-sm leading-5 font-normal">{report.evidence}</span>
-                        ) : null}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          <ReportTime instant={report.createdAt} />
-                        </span>
-                        {group ? (
-                          <span className="text-xs font-medium">
-                            {m.gapmoddesk_count({ count: String(group.length) })}
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control w-full justify-between lg:hidden"
+                aria-expanded={showList}
+                aria-controls="catalogue-report-list"
+                onClick={() => setShowList(!showList)}
+              >
+                {m.moderation_reports_tab()}
+                <ChevronDown aria-hidden className={showList ? 'size-4 rotate-180' : 'size-4'} />
+              </Button>
+              <div
+                id="catalogue-report-list"
+                className={showList ? 'grid min-w-0 gap-3' : 'hidden min-w-0 gap-3 lg:grid'}
+              >
+                <ol className="max-h-[min(32dvh,16rem)] min-w-0 divide-y overflow-y-auto overscroll-contain p-1 lg:max-h-[65dvh]">
+                  {page.reports.map((report) => {
+                    const active = report.id === selected?.id;
+                    const group = related?.get(report.id);
+                    return (
+                      <li key={report.id} className="min-w-0 py-1">
+                        <Button
+                          ref={active ? selectedButton : undefined}
+                          type="button"
+                          variant="ghost"
+                          disabled={appealUnresolved}
+                          aria-pressed={active}
+                          aria-controls="catalogue-inspection"
+                          onClick={() => inspect(report.id)}
+                          className="grid h-auto min-h-11 w-full min-w-0 grid-cols-1 justify-stretch gap-1.5 rounded-none border-s-2 border-transparent px-3 py-3 text-start whitespace-normal wrap-anywhere aria-pressed:border-primary aria-pressed:bg-muted/50"
+                        >
+                          <span className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                            <span className="min-w-0 font-semibold">{submittedReason(report.reason)}</span>
+                            <span className="text-xs font-normal text-muted-foreground">{outcomeLabel(report)}</span>
                           </span>
-                        ) : null}
-                        <span className="sr-only">
-                          {report.target.id} {report.id}
-                        </span>
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ol>
-              {pagination}
+                          {report.evidence ? (
+                            <span className="line-clamp-2 min-w-0 text-sm leading-5 font-normal">
+                              {report.evidence}
+                            </span>
+                          ) : null}
+                          <span className="text-xs font-normal text-muted-foreground">
+                            <ReportTime instant={report.createdAt} />
+                          </span>
+                          {group ? (
+                            <span className="text-xs font-medium">
+                              {m.gapmoddesk_count({ count: String(group.length) })}
+                            </span>
+                          ) : null}
+                          <span className="sr-only">
+                            {report.target.id} {report.id}
+                          </span>
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {pagination}
+              </div>
             </nav>
           ) : null}
           {selected ? (
@@ -406,8 +458,7 @@ function CatalogueReview({
               className="min-w-0 space-y-6"
               onClickCapture={(event) => {
                 const button = (event.target as Element).closest('button');
-                commandSource.current =
-                  button && event.detail === 0 && button.ownerDocument.activeElement === button ? button : null;
+                commandSource.current = button;
               }}
             >
               {locked ? (
@@ -420,15 +471,10 @@ function CatalogueReview({
                 </div>
               ) : null}
               <article className="min-w-0 space-y-5" aria-label={m.moderation_queue_submission()}>
-                <header className="min-w-0 space-y-2">
+                <CatalogueTarget heading={detail} page={page} selected={selected} onRetrySubject={onRetrySubject} />
+                <header className="min-w-0 space-y-2 border-t pt-4">
                   <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
-                    <h2
-                      ref={detail}
-                      tabIndex={-1}
-                      className="min-w-0 scroll-mt-24 rounded-sm text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      {submittedReason(selected.reason)}
-                    </h2>
+                    <h3 className="text-base font-semibold">{submittedReason(selected.reason)}</h3>
                     <Badge variant="secondary" className="h-auto max-w-full whitespace-normal wrap-anywhere">
                       {outcomeLabel(selected)}
                     </Badge>
@@ -444,7 +490,6 @@ function CatalogueReview({
                     ) : null}
                   </div>
                 </header>
-                <CatalogueTarget page={page} selected={selected} onRetrySubject={onRetrySubject} />
                 {selected.evidence ? (
                   <section className="space-y-2">
                     <h3 className="text-sm font-semibold">{m.moderation_submitted_evidence_label()}</h3>
@@ -463,12 +508,12 @@ function CatalogueReview({
                     outcome={outcomeLabel}
                   />
                 ) : null}
-                {exact && isCurrent && readerOrigin && selected.canTriage !== undefined ? (
+                {exact && isCurrent && readerOrigin && selected.canDismiss !== undefined ? (
                   <TriagePanel
                     key={selected.id}
                     report={selected}
                     origin={readerOrigin}
-                    canWrite={selected.canTriage && !locked && !appealUnresolved && selected.outcome === null}
+                    canWrite={selected.canDismiss && !locked && !appealUnresolved && selected.outcome === null}
                     isCurrent={isCurrent}
                   />
                 ) : null}
@@ -513,6 +558,21 @@ function CatalogueReview({
                     ) : null}
                     {visibilityAction ? (
                       <Field className="min-w-0 gap-3">
+                        {subjectSelected ? (
+                          <div className="space-y-1 text-sm">
+                            <p className="font-semibold">
+                              {actionLabel(visibilityAction)} ·{' '}
+                              <bdi>
+                                {page.subject.state === 'loaded' && page.subject.subject.label
+                                  ? page.subject.subject.label
+                                  : selected.target.id}
+                              </bdi>
+                            </p>
+                            <p id="catalogue-effect">
+                              {canHide ? m.catalogue_reports_hide_effect() : m.catalogue_reports_restore_effect()}
+                            </p>
+                          </div>
+                        ) : null}
                         <FieldLabel htmlFor="catalogue-reason">{m.moderation_reason_label()}</FieldLabel>
                         <Textarea
                           id="catalogue-reason"
@@ -522,7 +582,9 @@ function CatalogueReview({
                           disabled={appealUnresolved}
                           value={page.reason}
                           aria-invalid={page.action.state === 'invalid'}
-                          aria-describedby="catalogue-reason-hint"
+                          aria-describedby={
+                            subjectSelected ? 'catalogue-effect catalogue-reason-hint' : 'catalogue-reason-hint'
+                          }
                           onChange={(event) => onReason(event.currentTarget.value)}
                         />
                         <FieldDescription id="catalogue-reason-hint">
@@ -542,6 +604,7 @@ function CatalogueReview({
                         <Button
                           type="button"
                           disabled={appealUnresolved}
+                          aria-describedby={subjectSelected ? 'catalogue-effect' : undefined}
                           variant={canHide || canTakeDown ? 'destructive' : 'outline'}
                           className={`${control} self-start`}
                           onClick={() => onAct(visibilityAction, selected.id)}
@@ -558,7 +621,13 @@ function CatalogueReview({
                   type="button"
                   className={control}
                   variant="ghost"
-                  onClick={() => selectedButton.current?.focus()}
+                  onClick={() => {
+                    if (selectedButton.current?.getClientRects().length) selectedButton.current.focus();
+                    else {
+                      returnToList.current = true;
+                      setShowList(true);
+                    }
+                  }}
                 >
                   <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
                   {m.rw_casework_back_to_list()}
@@ -573,22 +642,30 @@ function CatalogueReview({
 }
 
 function CatalogueTarget({
+  heading,
   page,
   selected,
   onRetrySubject,
 }: {
   page: Loaded;
+  heading: RefObject<HTMLHeadingElement | null>;
   selected: CatalogueReport;
   onRetrySubject: () => void;
 }) {
+  const headingProps = {
+    ref: heading,
+    tabIndex: -1,
+    className:
+      'min-w-0 scroll-mt-24 space-y-1 rounded-sm font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+  };
   if (selected.target.kind === 'manuscript') {
     const takenDown =
       page.action.state === 'confirmed' &&
       page.action.result.kind === 'taken-down' &&
       page.action.result.documentId === selected.target.id;
     return (
-      <section className="min-w-0 space-y-2 border-t pt-5">
-        <h3 className="font-semibold">{m.decision_manuscript()}</h3>
+      <section className="min-w-0 space-y-2">
+        <h2 {...headingProps}>{m.decision_manuscript()}</h2>
         {takenDown ? (
           <p className="text-sm text-muted-foreground">{m.moderation_target_taken_down()}</p>
         ) : page.manuscript?.state === 'loaded' ? (
@@ -609,24 +686,25 @@ function CatalogueTarget({
       </section>
     );
   }
+  const profile = page.account?.state === 'loaded' ? page.account.profile : null;
   const subjectSelected = selected.target.kind === 'subject';
   return (
     <>
       {subjectSelected ? (
-        <section className="min-w-0 space-y-2 border-t pt-5" aria-label={m.catalogue_reports_current_subject()}>
-          <h3 className="space-y-1">
+        <section className="min-w-0 space-y-2" aria-label={m.catalogue_reports_current_subject()}>
+          <h2 {...headingProps}>
             <span className="block text-sm font-medium text-muted-foreground">
               {m.catalogue_reports_current_subject()}
             </span>
             {page.subject.state === 'loaded' ? (
               <a
-                className="block w-fit text-lg font-semibold underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current"
+                className="block w-fit text-xl font-semibold underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current"
                 href={subjectHref(page.subject.subject, getLocale()).href}
               >
                 {page.subject.subject.label || m.subject_value_unlabelled()}
               </a>
             ) : null}
-          </h3>
+          </h2>
           {page.subject.state === 'loading' || page.subject.state === 'idle' ? (
             <p role="status" className="mt-2 text-sm text-muted-foreground">
               {m.moderation_queue_loading()}
@@ -638,7 +716,7 @@ function CatalogueTarget({
           ) : page.subject.state === 'error' ? (
             <div className="mt-2">
               <p role="alert" className="text-sm text-muted-foreground">
-                {m.moderation_appeals_read_unavailable()}
+                {m.subject_section_failed()}
               </p>
               <Button className="ui-control-sm" size="sm" variant="outline" onClick={onRetrySubject}>
                 {m.moderation_queue_retry()}
@@ -651,7 +729,27 @@ function CatalogueTarget({
           )}
         </section>
       ) : (
-        <section className="min-w-0 space-y-2 border-t pt-5">
+        <section className="min-w-0 space-y-2">
+          <h2 {...headingProps}>
+            {profile ? (
+              <span className="flex min-w-0 items-center gap-3">
+                <AccountAvatar accountId={selected.target.id}>
+                  {initials(profile.displayName || profile.handle)}
+                </AccountAvatar>
+                <span className="min-w-0 wrap-anywhere">
+                  <a
+                    className="block w-fit underline underline-offset-4"
+                    href={accountHref(getLocale(), profile.handle)}
+                  >
+                    {profile.displayName && <bdi className="block text-xl font-semibold">{profile.displayName}</bdi>}
+                    <bdi>@{profile.handle}</bdi>
+                  </a>
+                </span>
+              </span>
+            ) : (
+              m.moderation_current_target_label()
+            )}
+          </h2>
           <dl className="text-sm">
             <dt className="font-semibold">{m.lifecycle_account_id()}</dt>
             <dd className="mt-1 break-all">{selected.target.id}</dd>
@@ -668,20 +766,9 @@ function CatalogueTarget({
               </Button>
             </ModerationReadNotice>
           ) : null}
-          {page.account?.state === 'loaded' &&
-            (page.account.profile ? (
-              <dl className="mt-3 text-sm">
-                <dt className="font-semibold">{m.moderation_current_target_label()}</dt>
-                <dd className="mt-1 break-all">
-                  <a className={moderationLink} href={accountHref(getLocale(), page.account.profile.handle)}>
-                    {page.account.profile.displayName && `${page.account.profile.displayName} · `}@
-                    {page.account.profile.handle}
-                  </a>
-                </dd>
-              </dl>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">{m.moderation_target_unavailable()}</p>
-            ))}
+          {page.account?.state === 'loaded' && !profile ? (
+            <p className="mt-2 text-sm text-muted-foreground">{m.moderation_target_unavailable()}</p>
+          ) : null}
         </section>
       )}
     </>
@@ -712,7 +799,28 @@ function CatalogueReceipt({
       className="min-w-0 space-y-3 border-s-2 border-foreground ps-4"
       aria-label={page.command ? actionLabel(page.command.input.action) : m.decision_current_outcome()}
     >
-      {page.command ? <h2 className="text-lg font-semibold">{actionLabel(page.command.input.action)}</h2> : null}
+      {page.command ? (
+        <h2 className="text-lg font-semibold">
+          {actionLabel(page.command.input.action)}
+          {page.command.targetLabel && (
+            <>
+              {' '}
+              · <bdi>{page.command.targetLabel}</bdi>
+            </>
+          )}
+        </h2>
+      ) : null}
+      {page.action.state === 'confirmed' ? (
+        <p role="status" className="text-sm font-medium">
+          {page.action.result.kind === 'dismissed'
+            ? m.moderation_dismissed()
+            : page.action.result.kind === 'taken-down'
+              ? m.moderation_queue_takedown_confirmed()
+              : m.catalogue_reports_visibility_confirmed({
+                  visibility: reportVisibilityLabel(page.action.result.visibility),
+                })}
+        </p>
+      ) : null}
       {page.action.state === 'uncertain' ? (
         <p role="alert" className="text-sm text-destructive">
           {m.moderation_queue_uncertain()}
@@ -720,7 +828,7 @@ function CatalogueReceipt({
       ) : null}
       {page.command ? (
         <>
-          <dl className="mt-4 grid gap-3 text-sm">
+          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <div>
               <dt className="font-medium">{m.moderation_queue_details_report_id()}</dt>
               <dd className="mt-1 break-all">{page.command.report.id}</dd>
@@ -730,13 +838,13 @@ function CatalogueReceipt({
                 {{
                   account: m.lifecycle_account_id,
                   manuscript: m.decision_manuscript,
-                  subject: m.catalogue_reports_current_subject,
+                  subject: m.moderation_workbench_triage_target_subject,
                 }[page.command.report.target.kind]()}
               </dt>
               <dd className="mt-1 break-all">{page.command.report.target.id}</dd>
             </div>
             {'reason' in page.command.input ? (
-              <div>
+              <div className="sm:col-span-2">
                 <dt className="font-medium">{m.moderation_reason_label()}</dt>
                 <dd className="mt-1 whitespace-pre-wrap wrap-anywhere">{page.command.input.reason}</dd>
               </div>
@@ -770,7 +878,20 @@ function CatalogueReceipt({
       {page.action.state === 'uncertain' ? (
         <>
           <p className="text-sm text-muted-foreground">{m.moderation_queue_retry_hint()}</p>
-          <Button type="button" className={control} onClick={onRetryAction}>
+          {page.command && page.selectedId !== page.command.report.id ? (
+            <p id="catalogue-retry-target" className="text-sm font-semibold">
+              {actionLabel(page.command.input.action)} ·{' '}
+              <bdi>{page.command.targetLabel || page.command.report.target.id}</bdi>
+            </p>
+          ) : null}
+          <Button
+            type="button"
+            className={control}
+            onClick={onRetryAction}
+            aria-describedby={
+              page.command && page.selectedId !== page.command.report.id ? 'catalogue-retry-target' : undefined
+            }
+          >
             {m.moderation_queue_retry_action()}
           </Button>
         </>
@@ -778,17 +899,6 @@ function CatalogueReceipt({
       {failedText ? (
         <p role="alert" className="text-sm text-destructive">
           {failedText}
-        </p>
-      ) : null}
-      {page.action.state === 'confirmed' ? (
-        <p role="status" className="text-sm font-medium">
-          {page.action.result.kind === 'dismissed'
-            ? m.moderation_dismissed()
-            : page.action.result.kind === 'taken-down'
-              ? m.moderation_queue_takedown_confirmed()
-              : m.catalogue_reports_visibility_confirmed({
-                  visibility: reportVisibilityLabel(page.action.result.visibility),
-                })}
         </p>
       ) : null}
       {page.action.state === 'confirmed' || page.action.state === 'failed' ? refresh : null}
@@ -852,7 +962,8 @@ export function CatalogueReportsCurrent({
   );
 }
 
-const nativeAction: CatalogueReportCommand = async (input) => actOnCatalogueReport({ data: input });
+const nativeAction: CatalogueReportCommand = async (input) =>
+  actOnCatalogueReport({ data: input, headers: csrfHeaders() });
 
 export function CatalogueReportsVisit({
   queue,

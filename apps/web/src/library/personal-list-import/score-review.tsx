@@ -1,3 +1,4 @@
+import { ImportDetails, ImportTarget } from './presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useState } from 'react';
@@ -137,6 +138,9 @@ export function VndbScoreReview({
       <h4 className="font-medium">
         {targetMatchesPreview ? m.library_vndb_score_title() : m.library_vndb_field_score()}
       </h4>
+      {targetMatchesPreview ? (
+        <ImportTarget target={targetId} candidate={!row.decision?.targetId && !scoreDecision} />
+      ) : null}
       <p className="h-auto break-words text-sm">{m.library_vndb_score_source({ value: sourceText(row) })}</p>
       {source.scale ? (
         <p className="text-sm text-muted-foreground">
@@ -166,9 +170,6 @@ export function VndbScoreReview({
         <p role="status">{m.library_vndb_score_question_unavailable()}</p>
       )}
       {targetMatchesPreview && question ? <p className="h-auto break-words text-sm">{currentVoteLabel(row)}</p> : null}
-      {targetMatchesPreview && previewTarget ? (
-        <p className="h-auto break-words text-sm">{m.library_vndb_target_id({ id: previewTarget })}</p>
-      ) : null}
       {row.kind === 'vn' && source.kind === 'value' && !sourceSupported ? (
         <p className="h-auto break-words text-sm text-muted-foreground">{m.library_vndb_score_source_unsupported()}</p>
       ) : null}
@@ -188,14 +189,17 @@ export function VndbScoreReview({
       ) : null}
       {scoreDecision ? (
         <div className="space-y-1 rounded-sm bg-muted/40 p-2 text-sm" data-vndb-score-decision={scoreDecision.reviewId}>
+          {scoreDecision.targetId !== targetId ? <ImportTarget target={scoreDecision.targetId} /> : null}
           <p role="status">{m.library_vndb_score_reviewed({ status: scoreDecision.status })}</p>
           <p>
             {scoreDecision.action === 'vote'
               ? m.library_vndb_score_selected_vote({ units: scoreDecision.units ?? 0 })
               : m.library_vndb_score_selected_clear()}
           </p>
-          <p className="h-auto break-words">{m.library_vndb_score_receipt({ id: scoreDecision.reviewId })}</p>
-          <p className="h-auto break-words">{m.library_vndb_target_id({ id: scoreDecision.targetId })}</p>
+          <ImportDetails>
+            <p>{m.library_vndb_score_receipt({ id: scoreDecision.reviewId })}</p>
+            <p>{m.library_vndb_target_id({ id: scoreDecision.targetId })}</p>
+          </ImportDetails>
         </div>
       ) : null}
       {scoreNotice ? (

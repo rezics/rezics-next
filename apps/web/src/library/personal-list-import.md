@@ -224,7 +224,11 @@ Keep supplied title, provider identity, matching state and chosen target togethe
 and label controls in that item's card. Source evidence, exact keys and reopen identifiers use labelled secondary
 details. Keep AniList's review subtree mounted through confirmation and results so label-search intent and native
 review ownership survive returning; label confirmation remains a separate native operation. Use one metadata index
-per bounded render, without row hydration or refill. Preserve replacement/privacy warnings and unknown-command
+per bounded render, without fetching more private rows or refilling the page. Resolve nearby catalogue targets
+together through the reader-scoped subject preview. Only subject IDs go into that lookup. Keep the original
+provider title and selected ID authoritative through editing, confirmation and results. A missing preview or a
+redirect never changes the command, and catalogue links open separately to preserve the draft.
+Preserve replacement/privacy warnings and unknown-command
 custody at confirmation. Empty pages and unacknowledged results offer review and Library return.
 
 Verification decision: deliver source and focused composition acceptance for the dev verifier. Compiler, test, native

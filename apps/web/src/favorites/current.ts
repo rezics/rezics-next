@@ -113,12 +113,17 @@ export function useFavoriteCommand(
     setFailed(false);
     if (moves) setBatch(moves);
     let confirmed = moves?.confirmed ?? 0;
+    function refreshLinks() {
+      void client.invalidateQueries({ queryKey: favoritesKey });
+      if (command.kind === 'visibility' || command.kind === 'remove' || command.kind === 'save')
+        void client.invalidateQueries({ queryKey: ['saved-records'] });
+    }
     function pause() {
       if (moves) setBatch({ ...moves, confirmed, phase: 'uncertain' });
       else {
         setFailed(true);
         // A toggle may have succeeded despite the lost response. Reconcile before offering another change.
-        if (!expected && retry.current?.command === identity()) void client.invalidateQueries({ queryKey: favoritesKey });
+        if (command.kind === 'visibility' || (!expected && retry.current?.command === identity())) refreshLinks();
       }
     }
     try {
@@ -153,12 +158,12 @@ export function useFavoriteCommand(
           if (moves) setBatch({ ...moves, confirmed, phase: 'stopped' });
           else setFailed(true);
           retry.current = null;
-          void client.invalidateQueries({ queryKey: favoritesKey });
+          refreshLinks();
           return;
         }
         retry.current = null;
         if (!moves && !allowed()) {
-          void client.invalidateQueries({ queryKey: favoritesKey });
+          refreshLinks();
           return;
         }
         if (!moves) break;
@@ -178,7 +183,7 @@ export function useFavoriteCommand(
       }
     }
     if (moves) setBatch(null);
-    void client.invalidateQueries({ queryKey: favoritesKey });
+    refreshLinks();
     onSuccess?.();
   }
 

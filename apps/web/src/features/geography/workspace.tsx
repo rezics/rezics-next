@@ -17,7 +17,6 @@ import {
 import { GeoChoice } from '../../geo/controls';
 import { PageHeading } from '../../shell/page-heading';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
-import { Link } from '@tanstack/react-router';
 import {
   lazy,
   Suspense,
@@ -34,7 +33,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
 import type { GeoMapCamera, GeoMapViewport } from './map-canvas';
-import { GeoResultList, layerLabel } from './results';
+import { AreaSubscriptionLink, GeoResultList, layerLabel } from './results';
 import { readGeoSearchVisit } from './search-handoff';
 import {
   cameraForGeometry,
@@ -61,7 +60,7 @@ import { useScopedGeoClusters } from './use-scoped-geo-clusters';
 const MapCanvas = lazy(() => import('./map-canvas'));
 const radii = [1, 5, 25, 50] as const;
 type Radius = (typeof radii)[number];
-type Visit = { key: string; scope: string; applied: GeoQuery; nearby: boolean; cursors: readonly string[] };
+type Visit = { key: string; scope: string; applied: GeoQuery; nearby: Radius | false; cursors: readonly string[] };
 type Result = Visit & ({ state: 'ready'; page: GeoPage; nearbySelection?: string } | { state: 'unavailable' });
 type Basemap = Awaited<ReturnType<GeoReaderPort['basemap']>>;
 const unstyledMap: Basemap = { version: 8, sources: {}, layers: [] };
@@ -149,17 +148,7 @@ function AreaFollow({
           {label ?? resolved ?? area}
         </bdi>
       </div>
-      <Link
-        ref={linkRef}
-        to="/geography/subscriptions"
-        search={{ area }}
-        preload={false}
-        aria-describedby={kindId + ' ' + nameId}
-        className="inline-flex ui-control max-w-full items-center gap-2 font-medium underline underline-offset-4"
-      >
-        <BellIcon className="size-4 shrink-0" aria-hidden="true" />
-        {m.rw_geography_follow({}, { locale })}
-      </Link>
+      <AreaSubscriptionLink area={area} locale={locale} linkRef={linkRef} describedBy={kindId + ' ' + nameId} />
     </div>
   );
 }
@@ -177,6 +166,7 @@ export function GeographyWorkspace({
   const resultsId = useId();
   const locationNoticeId = useId();
   const selectionTarget = useRef<HTMLButtonElement>(null);
+  const arrivalSelection = useRef<string | undefined>(undefined);
   const focusSelection = useRef<string | undefined>(undefined);
   const followTarget = useRef<HTMLAnchorElement>(null);
   const openingArea = useRef<string | undefined>(undefined);
@@ -247,12 +237,13 @@ export function GeographyWorkspace({
     () => page?.items.map(({ id, geometry, label }) => ({ id, geometry, label })) ?? [],
     [page],
   );
+  const frameSearch = !zone && !bounds && !!visible?.applied.search.q;
   const focusedCamera = useMemo(
     () =>
-      (subject || area || searchVisit) && page?.items.length
+      (subject || area || searchVisit || frameSearch) && page?.items.length
         ? cameraForGeometry(page.items.map(({ geometry }) => geometry))
         : undefined,
-    [subject, area, searchVisit, page],
+    [subject, area, searchVisit, frameSearch, page],
   );
   const styleCenter = basemap?.center;
   const initialCamera = focusedCamera
@@ -260,7 +251,8 @@ export function GeographyWorkspace({
     : styleCenter
       ? { longitude: styleCenter[0] ?? 0, latitude: styleCenter[1] ?? 24, zoom: basemap?.zoom ?? 1 }
       : defaultGeoCamera;
-  const defaultCamera = search.lon === undefined ? initialCamera : cameraForSearch(search);
+  const pageCamera = replacing && viewport ? viewport.camera : initialCamera;
+  const defaultCamera = search.lon === undefined ? pageCamera : cameraForSearch(search);
   const camera = temporaryCamera?.key === queryKey ? temporaryCamera.camera : defaultCamera;
   const mapLocale = useMemo(
     () => ({
@@ -441,18 +433,43 @@ export function GeographyWorkspace({
     if (link && link.ownerDocument.activeElement === link.ownerDocument.body) link.focus();
   }, [area, replacing, visible]);
 
+  // The shell parks focus on main while an incoming address waits for its admitted page.
+  useLayoutEffect(() => {
+    if (visible && !replacing && !visible.nearby) return;
+    arrivalSelection.current = visible?.nearby ? undefined : search.selected;
+    if (!search.selected) return;
+    const controller = new AbortController();
+    const cancel = () => {
+      arrivalSelection.current = undefined;
+    };
+    for (const event of ['keydown', 'pointerdown', 'wheel']) {
+      document.addEventListener(event, cancel, { capture: true, passive: true, signal: controller.signal });
+    }
+    return () => controller.abort();
+  }, [replacing, search.selected, visible]);
+
   useLayoutEffect(() => {
     const target = selectionTarget.current;
-    if (!target || !selected || replacing) return;
-    if (selected.id === focusSelection.current) {
-      target.focus();
-      focusSelection.current = undefined;
-    } else if (search.selected === selected.id && !visible?.nearby) {
-      // A restored address resolves after the list mounts. Keep focus if the reader has already moved on.
-      const document = target.ownerDocument;
-      if (document.activeElement === document.body) target.focus();
-    }
-  }, [replacing, search.selected, selected, visible?.nearby]);
+    if (!visible || replacing) return;
+    const arrival = arrivalSelection.current;
+    arrivalSelection.current = undefined;
+    if (!target || !selected) return;
+    const document = target.ownerDocument;
+    const active = document.activeElement;
+    const returning =
+      arrival === selected.id &&
+      search.selected === arrival &&
+      !visible.nearby &&
+      (active === document.body || (active?.id === 'main-content' && active.contains(target)));
+    if (selected.id !== focusSelection.current && !returning) return;
+    focusSelection.current = undefined;
+    target.focus({ preventScroll: true });
+    // Give the newly opened actions room above phone navigation, after route scroll restoration.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === target) target.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [replacing, search.selected, selected, visible]);
 
   function selectPlacement(id: string) {
     if (busy || replacing) return;
@@ -467,7 +484,7 @@ export function GeographyWorkspace({
       search: geoSearch({ q, layer }),
       window: { kind: 'radius', center, radiusMeters: radius * 1_000 },
     };
-    void load(request, { key: queryKey, scope, applied: query, nearby: true, cursors: [] });
+    void load(request, { key: queryKey, scope, applied: query, nearby: radius, cursors: [] });
   }
 
   function requestDeviceLocation() {
@@ -719,7 +736,7 @@ export function GeographyWorkspace({
               onClick={copyMapLink}
               aria-label={m.geography_copy_link({}, localized)}
               title={m.geography_copy_link({}, localized)}
-              disabled={visible?.nearby || replacing}
+              disabled={!!visible?.nearby || replacing}
             >
               <LinkIcon aria-hidden="true" />
               <span className="hidden @xl:inline">{m.geography_copy_link({}, localized)}</span>
@@ -799,10 +816,14 @@ export function GeographyWorkspace({
           port={port}
           zone={zone}
           onDenied={onDenied}
-          onDefault={defaultVisit}
+          onDefault={() => {
+            arrivalSelection.current = search.selected;
+            defaultVisit();
+          }}
           onSelect={(id) => {
             const row = page?.items.find((item) => item.id === id);
             if (!row || busy || replacing) return;
+            if (selected?.id !== id) focusSelection.current = id;
             if (visible?.nearby) {
               setTemporaryCamera({ key: queryKey, camera: cameraForGeometry([row.geometry]) });
               selectPlacement(id);

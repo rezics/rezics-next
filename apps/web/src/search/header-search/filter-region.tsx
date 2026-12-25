@@ -3,6 +3,7 @@ import type { SearchLoaderDeps } from '../search-params';
 
 export type HeaderSearchFilterRegion = {
   activeCount: number;
+  pendingLabel?: string | undefined;
   conditions?: readonly { label: string; href: string }[];
   expanded?: boolean;
   controls?: string;

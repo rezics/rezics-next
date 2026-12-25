@@ -121,7 +121,7 @@ test('My Books opens the empty original workspace and returns with no discussion
     const title = getByRole(host, 'textbox', { name: 'Book title' });
     const body = await waitFor(() => getByRole(host, 'textbox', { name: 'Opening text' }));
     await act(async () => {
-      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(title, 'The thaw');
+      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(title, 'The thaw');
       title.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
       body.focus();
       const clipboardData = new dom.window.DataTransfer();

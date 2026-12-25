@@ -14,6 +14,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 const entries: FavoriteEntry[] = [
   {
     id: 'favorite-discussion',
+    audience: 'public',
     note: null,
     createdAt: '2026-11-17T01:00:00.000Z',
     updatedAt: '2026-11-17T01:00:00.000Z',
@@ -21,6 +22,7 @@ const entries: FavoriteEntry[] = [
   },
   {
     id: 'favorite-post',
+    audience: 'private',
     note: 'Return to the translation discussion.',
     createdAt: '2026-11-18T01:00:00.000Z',
     updatedAt: '2026-11-18T01:00:00.000Z',
@@ -28,6 +30,7 @@ const entries: FavoriteEntry[] = [
   },
   {
     id: 'favorite-hidden',
+    audience: 'private',
     note: 'Review my notes next week.',
     createdAt: '2026-11-16T01:00:00.000Z',
     updatedAt: '2026-11-16T01:00:00.000Z',
@@ -105,6 +108,10 @@ function PrivateFavoritesFixture({
               return;
             setSaved((current) => {
               if (command.kind === 'remove') return current.filter((entry) => entry.id !== command.id);
+              if (command.kind === 'visibility')
+                return current.map((entry) =>
+                  entry.id === command.id ? { ...entry, audience: command.audience } : entry,
+                );
               if (command.kind === 'move') {
                 const moving = current.find((entry) => entry.id === command.id);
                 return moving ? [moving, ...current.filter((entry) => entry !== moving)] : current;
@@ -160,6 +167,37 @@ export const HeaderFinder: Story = {
       onReady={captureFinder}
     />
   ),
+};
+
+export const HideUnavailableLink: Story = {
+  ...HeaderFinder,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const note = 'Compare the earlier translation.';
+    const row = () => within(page.getByText(note).closest('li')!);
+    await page.findByText(note);
+    const edit = row().getByRole('button', {
+      name: [
+        m.library_visibility_public(),
+        m.favorites_content_unavailable(),
+        m.favorites_heading(),
+        m.saved_manage_audience(),
+      ].join(' · '),
+    });
+    await userEvent.click(edit);
+    await userEvent.click(await body.findByRole('radio', { name: m.library_visibility_private() }));
+    await userEvent.click(body.getByRole('button', { name: m.library_subject_save() }));
+    await waitFor(() => expect(row().getByText(m.library_visibility_private())).toBeVisible());
+    await expect(row().queryByRole('link')).toBeNull();
+    await expect(row().queryByRole('button', { name: new RegExp(m.saved_manage_audience()) })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.favorites_next() }));
+    await page.findByText('Read the translation aloud.');
+    await userEvent.click(page.getByRole('button', { name: m.favorites_previous() }));
+    await page.findByText(note);
+    await expect(row().getByText(m.library_visibility_private())).toBeVisible();
+  },
 };
 
 export const KeepPrivateFilter: Story = {

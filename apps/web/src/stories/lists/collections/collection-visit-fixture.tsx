@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { collectionReviewPath, resetCollectionReview } from '../../../kernel/fake/a-collection-review';
+import { collectionReviewPath, prepareCollectionVisit } from '../../../kernel/fake/a-collection-review';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 
@@ -14,8 +14,13 @@ export function CollectionVisit({
   query?: string;
 }) {
   const locale = getLocale();
-  useMemo(() => resetCollectionReview(), [kind, member, query, locale]);
+  const prepareFixture = useMemo(() => () => prepareCollectionVisit(kind, locale), [kind, locale]);
   return (
-    <PageStory previewNewTabs visitor={member ? 'Signed In' : 'Signed Out'} path={collectionReviewPath(kind, query)} />
+    <PageStory
+      prepareFixture={prepareFixture}
+      previewNewTabs
+      visitor={member ? 'Signed In' : 'Signed Out'}
+      path={collectionReviewPath(kind, query)}
+    />
   );
 }

@@ -153,6 +153,7 @@ function SubscriptionVisit({
     <SubscriptionInventory
       initial={retryList ? { kind: 'unavailable' } : fixture.initial}
       port={fixture.port}
+      areaQuery={mapFixture.query}
       viewer={changed ? id(40) : viewer}
       credential={fixture.initial.csrfToken}
       area={parseGeoSubscriptionId(search.area)}
@@ -214,7 +215,8 @@ export const FollowArea: Story = {
   render: FollowAreaVisit,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(area);
+    expect(await canvas.findByRole('heading', { name: cityLabel })).toBeVisible();
+    expect(canvas.getByText(area, { selector: 'code' })).toBeVisible();
     mapReturn(canvas);
     fits(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.settings_notification_save() }));
@@ -227,7 +229,7 @@ export const FollowArea: Story = {
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.geo_subscription_resume() })).toHaveLength(2));
     const create = canvas.getByRole('button', { name: m.geo_subscription_new_heading() });
     await userEvent.click(create);
-    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue('');
+    expect(await canvas.findByRole('combobox', { name: m.geography_areas() })).toHaveValue('');
     await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
     await waitFor(() => expect(create).toHaveFocus());
     const row = canvas.getByText(/121\.5654/u).closest('li');
@@ -299,14 +301,15 @@ export const CancelAreaPrefill: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.geo_subscription_unavailable());
     await userEvent.click(canvas.getByRole('button', { name: m.guide_retry() }));
-    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(area);
+    expect(await canvas.findByRole('heading', { name: cityLabel })).toBeVisible();
+    expect(canvas.getByText(area, { selector: 'code' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
     const create = await canvas.findByRole('button', { name: m.geo_subscription_new_heading() });
     await waitFor(() => expect(create).toHaveFocus());
     expect(canvas.queryByRole('link', { name: m.geography_open_subject() })).toBeNull();
     mapReturn(canvas);
     await userEvent.keyboard('{Enter}');
-    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue('');
+    expect(await canvas.findByRole('combobox', { name: m.geography_areas() })).toHaveValue('');
     expect(canvas.getByRole('heading', { name: m.geo_subscription_new_heading() })).toHaveFocus();
     fits(canvasElement);
   },
@@ -316,6 +319,7 @@ export const OriginalAreaFromDraft: Story = {
   render: FollowAreaVisit,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.geo_subscription_area_id() }));
     const input = await canvas.findByLabelText(m.geo_subscription_area_id());
     await userEvent.clear(input);
     await userEvent.type(input, id(32));

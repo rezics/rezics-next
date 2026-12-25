@@ -90,7 +90,6 @@ function EntryThread({
       personal={{ viewerId, idempotencyKey: operationId, reactions: {}, reviewVotes: {} }}
       session="signed-in"
       Post={ThreadReadingPost}
-      signedOut={null}
       returnTo={threadHref(page.thread)}
       renderHeader={(title) => <ThreadReadingHeader page={page} title={title} />}
       onMutation={async () => {}}

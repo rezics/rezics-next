@@ -1,4 +1,6 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareFavoriteChoices, savedAudience } from '../../../kernel/fake/favorite-defaults';
+import { collections } from '../../../kernel/recorded/library-collections.json';
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -102,36 +104,88 @@ export const Home: Story = {
   },
 };
 
+function saveRealmVisit() {
+  const release = participationFixture(true);
+  const clear = prepareFavoriteChoices(undefined, false, { resourceKind: 'realm', resourceId: interfaceRealmId });
+  return () => {
+    clear();
+    release();
+  };
+}
+
 export const ToggleSavedRealm: Story = {
   tags: ['!dev', 'interaction'],
-  render: Home.render!,
+  parameters: {
+    admitted: [
+      'personal_library',
+      'collections',
+      'content_favorite.states',
+      'content_favorite.save',
+      'content_favorite.remove',
+      'content_favorite.update',
+    ],
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={realmPath}
+      accountId={participationAccountId}
+      nativeFavorites
+      prepareFixture={saveRealmVisit}
+    />
+  ),
   play: async (context) => {
-    const header = within((await realmHome(context)).getByRole('region', { name: interfaceRealmTitle }));
+    const page = within(context.canvasElement);
     const portal = within(context.canvasElement.ownerDocument.body);
-    const more = header.getByRole('button', { name: m.report_more() });
-    await waitFor(() => expect(more).toBeEnabled());
+    await page.findByRole('button', { name: m.realm_joined() });
+    await page.findByRole('button', { name: m.realm_follow_notifications() });
+    const more = () =>
+      within(page.getByRole('region', { name: interfaceRealmTitle })).getByRole('button', { name: m.report_more() });
+    const destination = collections[0]!;
     const open = async () => {
-      await userEvent.click(more);
-      await userEvent.click(
-        await portal.findByText(m.favorites_save(), { selector: '[data-slot="menu-entry-label"]' }),
-      );
-      return within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
+      await waitFor(() => {
+        expect(more()).toBeEnabled();
+      });
+      await userEvent.click(more());
+      const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+        ? await portal.findByRole('dialog', { name: m.report_more() })
+        : await portal.findByRole('menu');
+      const save = await within(menu).findByText(m.favorites_save(), { exact: true });
+      if (menu.getAttribute('role') === 'dialog')
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      await userEvent.click(save);
+      const dialog = within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
+      const button = await dialog.findByRole('radio', { name: destination.title });
+      await waitFor(() => expect(button).toBeEnabled());
+      await expect(dialog.getByRole('radio', { name: m.favorites_heading() })).toBeChecked();
+      await userEvent.click(button);
+      return dialog;
     };
-    const dismiss = async (label: string) => {
+    async function dismiss(label: string) {
       const dialog = within(portal.getByRole('dialog', { name: m.favorites_save_to() }));
-      await userEvent.click(dialog.getByRole('button', { name: label }));
-      await waitFor(() => expect(portal.queryByRole('dialog', { name: m.favorites_save_to() })).toBeNull());
-    };
+      const button = await dialog.findByRole('button', { name: label });
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+      await waitFor(() => expect(more()).toHaveFocus());
+    }
     await open();
     await dismiss(m.action_cancel());
-    const first = await open();
-    expect(first.getByRole('radio', { name: m.favorites_heading() })).toBeChecked();
-    await userEvent.click(first.getByRole('radio', { name: 'For reference' }));
+    await expect(savedAudience(destination.id)).toBeUndefined();
+    await open();
     await dismiss(m.favorites_save());
+    await expect(savedAudience(destination.id)).toBeDefined();
     const second = await open();
-    expect(second.getByRole('button', { name: m.favorites_save() })).toBeEnabled();
-    await userEvent.click(second.getByRole('radio', { name: 'For reference' }));
-    await dismiss(m.favorites_unsave());
+    const remove = await second.findByRole('button', { name: m.favorites_unsave() });
+    await waitFor(() => expect(remove).toBeEnabled());
+    await userEvent.click(remove);
+    await expect(second.getByRole('status')).toHaveTextContent(destination.title);
+    await userEvent.click(second.getByRole('button', { name: m.rw_personal_undo() }));
+    await expect(remove).toHaveFocus();
+    await expect(savedAudience(destination.id)).toBeDefined();
+    await userEvent.click(remove);
+    await dismiss(m.rw_personal_confirm());
+    await expect(savedAudience(destination.id)).toBeUndefined();
   },
 };
 
@@ -724,10 +778,17 @@ export const Join: Story = {
       'href',
       `/${getLocale()}/discussions/new/${interfaceRealmId}`,
     );
-    await userEvent.click(join);
+    join.focus();
+    await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('button', { name: m.realm_joined() })).toBeVisible();
     await expect(view.queryByRole('button', { name: m.realm_join() })).toBeNull();
-    await expect(await view.findByRole('button', { name: m.realm_follow_notifications() })).toBeVisible();
+    const notifications = await view.findByRole('button', { name: m.realm_follow_notifications() }, { timeout: 6000 });
+    await expect(notifications).toBeVisible();
+    const membership = view.getByRole('region', { name: m.realm_membership_label() });
+    await expect(membership).toHaveFocus();
+    const guide = within(membership).getByText(m.gapwelcome_title()).closest('details')!;
+    await expect(guide).toHaveAttribute('open');
+    await expect(within(guide).getByText(interfaceThreadTitle)).toBeVisible();
   },
 };
 

@@ -61,7 +61,7 @@ export const PreviewReturn: Story = {
     const preview = within(collection).getByRole('link', { name: 'A Garden for the Rain' });
     const occurrence = preview.closest<HTMLElement>('[data-collection-member-id]')!.dataset.collectionMemberId;
     const history = context.canvasElement.ownerDocument.defaultView!.history;
-    const detail = () => canvas.findByRole<HTMLAnchorElement>('link', { name: m.recording_reader_return() });
+    const detail = () => canvas.findByRole<HTMLAnchorElement>('link', { name: m.rw_collections_back() });
     preview.focus();
     await userEvent.keyboard('{Enter}');
     for (let visit = 0; visit < 2; visit++) {

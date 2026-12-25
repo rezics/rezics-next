@@ -539,7 +539,11 @@ export const SignedOut: Story = {
     const start = await canvas.findByRole('link', { name: m.book_subject_read() });
     await expect(start).toHaveAttribute('href', expect.stringContaining(catalogueStressId(220201)));
     const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
-    const link = await invitation.findByRole('link', { name: m.thread_review_sign_in() });
+    const rate = await canvas.findByRole('link', { name: m.subject_book_rate_label(), exact: true });
+    const ratingLogin = new URL(rate.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(ratingLogin.pathname).toBe('/auth/sign-in');
+    await expect(ratingLogin.searchParams.get('return_to')).toContain(classicBook(frontPageClassic).id);
+    const link = await invitation.findByRole('link', { name: m.subject_book_review_write(), exact: true });
     const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
     await expect(signIn.pathname).toBe('/auth/sign-in');
     const composer = new URL(signIn.searchParams.get('return_to')!, signIn);

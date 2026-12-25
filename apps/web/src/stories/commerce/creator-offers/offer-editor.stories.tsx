@@ -8,6 +8,7 @@ import { formatMinorAmount } from '../../../checkout/money';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, PatternStory, pageReady } from '../../page';
+import { SuppliedEditor } from './selected-edition';
 
 type PriceArgs = CreatorPriceIntent & {
   disabled: boolean;
@@ -36,7 +37,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The offer editor opens on its product route. The price field examples use the production fields with illustrative USD and EUR rules, including an empty currency and a frozen form.',
+          'Edit a draft for Night Train with sample USD and EUR prices. Changing currency clears the amount. Publication is disabled in this example. The unselected route starts with the edition inventory and publication choices.',
       },
     },
   },
@@ -62,8 +63,41 @@ function PriceExample({ currency, text, disabled, onPriceChange }: PriceArgs) {
     </PatternStory>
   );
 }
+export const SelectedEdition: Story = {
+  name: 'Set a price for Night Train',
+  parameters: { controls: { disable: true } },
+  render: () => <SuppliedEditor />,
+};
+
+export const ActualRoute: Story = {
+  name: 'Choose an edition to offer',
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={creatorOfferFixture.contentEdition!.creatorAccountId}
+      path="/creator/offers/new"
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    await expect(await main.findByText(m.rw_creator_edition_choice())).toBeVisible();
+    await expect(main.getByRole('link', { name: m.creator_editions_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/editions`,
+    );
+    await expect(main.getByRole('link', { name: m.creator_publish_edition() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/editions/new`,
+    );
+    await expect(main.queryByRole('button', { name: m.creator_create() })).toBeNull();
+  },
+};
+
 export const PriceIntent: Story = {
-  name: 'Enter and Validate a Price',
+  name: 'Compare price formats',
   render: function ControlledPrice() {
     const [args, updateArgs] = useArgs<PriceArgs>();
     return (
@@ -79,6 +113,7 @@ export const PriceIntent: Story = {
 };
 
 export const DisabledPriceFields: Story = {
+  tags: ['!dev', 'interaction'],
   args: { currency: 'usd', text: '12.99', disabled: true },
   play: async ({ canvasElement, args }) => {
     const view = within(canvasElement);
@@ -139,32 +174,6 @@ export const PriceIntentJourney: Story = {
       ),
     ).toBeVisible();
     await expect(args.onPriceChange).toHaveBeenLastCalledWith({ currency: 'eur', text: '12.99' });
-  },
-};
-export const ActualRoute: Story = {
-  name: 'Open the Offer Editor',
-  parameters: { controls: { disable: true } },
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      accountId={creatorOfferFixture.contentEdition!.creatorAccountId}
-      path="/creator/offers/new"
-    />
-  ),
-  play: async (context) => {
-    await pageReady(context);
-    const main = within(within(context.canvasElement).getByRole('main'));
-    await expect(await main.findByText(m.rw_creator_edition_choice())).toBeVisible();
-    await expect(main.getByRole('link', { name: m.creator_editions_heading() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/editions`,
-    );
-    await expect(main.getByRole('link', { name: m.creator_publish_edition() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/editions/new`,
-    );
-    await expect(main.queryByRole('button', { name: m.creator_create() })).toBeNull();
   },
 };
 // Kept for links filed before Offer History became the owner of the list route.

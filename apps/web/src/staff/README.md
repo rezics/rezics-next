@@ -22,7 +22,8 @@ its own deeper task navigation. Use the overview to switch duties. The applicati
 
 My tasks puts the transfer offer before the current assignee. The report reference opens separately
 from the case so copying it never navigates. Inside the case, inspect the assignment and note authors
-before taking over. Back rereads the selected window for the same session and history entry. Keep
+before taking over. Return from a case to the staff list or exact lookup that opened it, including
+after an automatic return on resolution. A direct visit keeps the scoped queue destination. Back rereads the selected window for the same session and history entry. Keep
 continuations in memory and return focus only if the original case is still available.
 
 Press Control+K or Command+K to focus the shared search. The focus panel offers the exact account

@@ -10,7 +10,7 @@ import type { CurrentPost } from '../threads/studio-document';
 import type { StudioResult } from './contract';
 
 type AvailablePost = Extract<CurrentPost, { availability: 'available' }>;
-export type PostDocumentHead = Readonly<{ post: AvailablePost; title: string; viewerId: string }>;
+export type PostDocumentHead = Readonly<{ post: AvailablePost; title: string; viewerId: string; placeId?: string }>;
 const contentId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const accountId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -86,7 +86,13 @@ export const readPostDocumentHead = createServerFn({ method: 'GET' })
       if (data.ownDiscussionOpening && (thread.kind !== 'discussion' || thread.firstPost.id !== post.id))
         return unavailable();
       // Post revisions have no title field. This is the current conversation label, never a saved title.
-      return { ok: true, value: { post, title: thread.title, viewerId } };
+      return {
+        ok: true,
+        value: {
+          post, title: thread.title, viewerId,
+          ...(data.ownDiscussionOpening && thread.boardId === post.boardId ? { placeId: thread.placeId } : {}),
+        },
+      };
     } catch {
       return unavailable();
     }

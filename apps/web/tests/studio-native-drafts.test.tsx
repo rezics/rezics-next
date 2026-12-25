@@ -527,7 +527,7 @@ async function mountComposer(fixture = port(), initialInput = input()) {
     await act(async () => {
       const control = field(name);
       control.focus();
-      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(control, value);
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value')!.set!.call(control, value);
       control.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
   };
@@ -582,6 +582,7 @@ async function mountComposer(fixture = port(), initialInput = input()) {
       });
     },
     fill: async () => {
+      await act(async () => getByText(form(), m.studio_account_review_destination(), { exact: false }).click());
       await change(m.studio_account_board(), boardId);
       await change(m.studio_account_title(), 'Structured before save');
       await paste(structuredHtml);
@@ -629,7 +630,7 @@ test('native unsent preview, metadata and undo survive return to the same saved 
     await v.enter();
     expect(getByRole(v.form(), 'region', { name: m.studio_workspace_preview_region() })).toBeTruthy();
     expect((v.field(m.studio_account_board()) as HTMLInputElement).value).toBe(boardId);
-    expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('Structured before save');
+    expect((v.field(m.studio_account_title()) as HTMLTextAreaElement).value).toBe('Structured before save');
     await v.click(m.studio_workspace_write());
     expect(v.field(m.studio_account_body())).toBe(editor);
     await v.history('historyUndo');
@@ -680,7 +681,7 @@ test('real initial composer previews and creates one structured snapshot with al
       expect(queryByRole(v.host, 'textbox', { name: m.studio_workspace_article_document() })).not.toBeNull(),
     );
     await v.enter();
-    expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('');
+    expect((v.field(m.studio_account_title()) as HTMLTextAreaElement).value).toBe('');
     await act(async () => getByRole(v.host, 'button', { name: workbenchCopy.en.returnToDocument }).click());
     const command = f.createCalls[0]!;
     expect(command).toMatchObject({
@@ -714,7 +715,7 @@ test('pending and invalid editor snapshots cannot preview or submit a stale body
     await v.insertText('x'.repeat(2 * 1024 * 1024), editor);
     expect(v.form().querySelector('[data-slot="post-reading-body"]')).toBeNull();
     expect(v.button(m.studio_account_create()).disabled).toBe(true);
-    expect(v.button(m.studio_workspace_preview()).disabled).toBe(true);
+    expect(v.button(m.studio_workspace_write()).disabled).toBe(false);
     await act(async () => v.form().dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
     expect(f.createCalls).toHaveLength(0);
     await waitFor(() => expect(v.form().textContent).toContain(m.studio_workspace_snapshot_error()));
@@ -724,7 +725,7 @@ test('pending and invalid editor snapshots cannot preview or submit a stale body
     await v.history('historyUndo');
     await v.paste('<p>Recovered working text</p>');
     await waitFor(() => expect(v.button(m.studio_account_create()).disabled).toBe(false));
-    expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('Structured before save');
+    expect((v.field(m.studio_account_title()) as HTMLTextAreaElement).value).toBe('Structured before save');
     await v.click(m.studio_workspace_preview());
     expect(v.form().querySelector('[data-slot="post-reading-body"]')).not.toBeNull();
   } finally {
@@ -755,8 +756,8 @@ for (const panel of ['references', 'code'] as const) {
         try {
           await v.fill();
           const editor = v.field(m.studio_account_body());
-          const write = v.button(m.studio_workspace_write());
           await v.click(m.studio_workspace_preview());
+          const write = v.button(m.studio_workspace_write());
           await v.click(panel === 'references' ? m.post_references_title() : m.wide_document_code_inspect());
           const dialog = getByRole(document.body, 'dialog');
           if (panel === 'references')
@@ -817,7 +818,7 @@ test('unknown creation replays its original structured intent and preserves late
     await v.click(m.studio_native_retry());
     await waitFor(() => expect(v.form().textContent).toContain(m.studio_native_retained()));
     expect(f.createCalls[1]).toEqual(frozen);
-    expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('Later unsent title');
+    expect((v.field(m.studio_account_title()) as HTMLTextAreaElement).value).toBe('Later unsent title');
     expect((v.field(m.studio_account_board()) as HTMLInputElement).value).toBe('a-later-destination');
     expect(v.field(m.studio_account_body()).textContent).toContain('Later unsent heading');
     expect(f.current()?.revision.body).toEqual(frozen.body);
@@ -849,7 +850,7 @@ test('definite failure retains the document and cancellation uses explicit disca
     await v.click(m.studio_workspace_discard_review());
     await v.click(m.studio_workspace_discard());
     expect(v.form().querySelector('[data-slot="post-reading-body"]')).toBeNull();
-    expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('');
+    expect((v.field(m.studio_account_title()) as HTMLTextAreaElement).value).toBe('');
     expect(v.field(m.studio_account_body()).textContent).toBe('');
     expect(v.warnsOnBrowserDeparture()).toBe(false);
   } finally {
@@ -878,6 +879,7 @@ test('visit and locale replacement retire the unsent editor, old creation result
       expect(signal.aborted).toBe(false);
       await v.replace(replacement);
       expect(signal.aborted).toBe(true);
+      await act(async () => getByText(v.host, m.studio_account_review_destination(), { exact: false }).click());
       const destination = v.field(m.studio_account_board());
       await act(async () => {
         destination.focus();
@@ -944,7 +946,7 @@ test('a delayed first acknowledgement keeps edits made while creation is sending
     const reader = v.form().querySelector('[data-slot="post-reading-body"]');
     await act(async () => release());
     await waitFor(() => expect(v.form().textContent).toContain(m.studio_native_retained()));
-    expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('Written while sending');
+    expect((v.field(m.studio_account_title()) as HTMLTextAreaElement).value).toBe('Written while sending');
     expect(reader?.textContent).toContain('Later working body');
     expect(v.form().querySelector('[data-slot="post-reading-body"]')).toBe(reader);
     expect(v.form().textContent).toContain(m.studio_workspace_preview_unsaved());

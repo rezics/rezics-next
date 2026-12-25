@@ -1,0 +1,13 @@
+/* The heading and prose share a page. Keep the editor's own reading width and focus outline. */
+.knowledge-writing > [data-editor-surface] {
+  border: 0;
+  border-radius: 0;
+}
+
+.knowledge-writing [data-editor-surface] .ProseMirror {
+  --editor-gutter: 0.25rem;
+}
+
+.knowledge-writing [data-block-id] {
+  scroll-margin-block: calc(var(--shell-header-height, 4rem) + 5rem) 7rem;
+}

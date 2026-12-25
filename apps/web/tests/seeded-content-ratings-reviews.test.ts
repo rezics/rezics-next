@@ -241,9 +241,9 @@ async function signInFromSubject(
   subjectPath: string,
 ) {
   await page.goto(`${stack.web}/en/${subjectPath}`, { waitUntil: 'domcontentloaded' });
-  const rating = await openRating(page);
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   const target = new URL(page.url()).pathname;
-  const link = rating.getByRole('link', { name: en.account_sign_in, exact: true });
+  const link = page.locator(workRatings).getByRole('link', { name: en.work_rating_rate, exact: true });
   expect(await link.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(target)}`);
   try {
     await link.click();
@@ -662,8 +662,9 @@ walk(
                 name: 'anonymous-subject',
                 mean: published.mean,
               });
-        const guestRating = await openRating(anonymousPage);
-        await guestRating.locator('a[href^="/auth/sign-in?"]').waitFor();
+        await anonymousPage
+          .locator(`${workRatings} a[data-slot="book-rating-personal"][href^="/auth/sign-in?"]`)
+          .waitFor();
         expect(await anonymousPage.locator(workRatings).getByRole('slider').count()).toBe(0);
         step('anonymous-subject-served');
 

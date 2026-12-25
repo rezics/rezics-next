@@ -128,6 +128,8 @@ export function StudioPublication({
   const unsaved = selected?.dirty || selected?.snapshotPending || selected?.invalid || selected?.uploading;
   const book = Boolean(state.structure);
   const hasChapters = state.structure?.placements.some((row) => row.target.kind === 'chapter');
+  const readback = state.published?.readbackSelection;
+  const showingArticle = !book && Boolean(review || readback);
   const privateOpening = controller.input.profile.kind === 'book' && controller.input.profile.manuscript === 'draft';
   let hasTarget = false;
   try {
@@ -144,7 +146,7 @@ export function StudioPublication({
     );
   return (
     <section className="studio-stack" aria-label={m.studio_release_region({}, options)}>
-      <div className="studio-section-heading">
+      <div className={showingArticle ? 'sr-only' : 'studio-section-heading'}>
         <h2 ref={reviewHeading} tabIndex={book && review ? -1 : undefined} className="scroll-mt-20">
           {book && review ? controller.input.title : m.own_drafts_publish({}, options)}
         </h2>
@@ -171,7 +173,7 @@ export function StudioPublication({
           </NativeDisclosure>
         </div>
       ) : null}
-      {!withdrawal && !(book && review) ? (
+      {!withdrawal && !review && !readback ? (
         <p className="studio-help">
           {book ? m.studio_release_book_help({}, options) : m.studio_release_article_help({}, options)}
         </p>
@@ -334,7 +336,7 @@ export function StudioPublication({
           </div>
         </section>
       ) : null}
-      {!withdrawal ? (
+      {!withdrawal && (!readback || hasTarget) ? (
         <Button
           type="button"
           ref={releaseTrigger}

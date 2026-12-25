@@ -25,7 +25,11 @@ type FollowRead = FollowListPage;
 type RawFollow = FollowEdge;
 /** FULL can carry live or deleted agent attribution from the point contract. */
 type AccountFollowTarget = Extract<NonNullable<FollowPointPage['follow']>['target'], { displayName: string | null }>;
-type FollowingSummary = LibrarySubject & { accountKind?: 'actor' | 'organization'; accountHandle?: string };
+type FollowingSummary = LibrarySubject & {
+  accountKind?: 'actor' | 'organization';
+  accountHandle?: string;
+  avatarAccountId?: string;
+};
 
 export type MineFollow = {
   targetId: string;
@@ -67,6 +71,7 @@ function followSubject(target: RawFollow['target'] | AccountFollowTarget, follow
   return {
     id: follow.targetId,
     accountKind: target.kind,
+    avatarAccountId: target.id,
     ...('accountHandle' in follow && isCanonicalPublicHandle(follow.accountHandle)
       ? { accountHandle: follow.accountHandle }
       : {}),

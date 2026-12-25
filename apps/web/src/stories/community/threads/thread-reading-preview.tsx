@@ -7,10 +7,8 @@ import type { ThreadPost } from '../../../threads/thread-page';
 import { ThreadReadingHeader, ThreadReadingPost } from '../../../threads/thread-page-view';
 import { needsThreadReviewVotes, threadPageQuery, threadPersonalQuery } from '../../../threads/thread-queries';
 import { useSession } from '../../../session/query';
-import { SignInPrompt } from '../../../threads/composer';
 import { AppShell, ErrorPage, NotFoundPage } from '../../../shell/shell';
 import { PendingPage, pendingLayout } from '../../../shell/pending';
-import { m } from '../../../paraglide/messages.js';
 import { threadHref, threadLocation } from '../../../threads/thread-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { discussionReaderId } from '../../../kernel/fake/thread-reading-page';
@@ -141,7 +139,6 @@ function Connected({ state }: { state: ReadingState }) {
       session={session}
       returnTo={returnTo}
       renderHeader={(title) => <ThreadReadingHeader page={page} title={title} />}
-      signedOut={<SignInPrompt compact returnTo={returnTo + '#reply'} label={m.threads_sign_in_to_reply()} />}
       onPostIdsChange={setPostIds}
       onMutation={async () => {
         await queryClient.invalidateQueries();

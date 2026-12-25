@@ -15,6 +15,7 @@ export const unavailableTermsAuthority: TermsPageAuthority = {
   actions: { state: 'unavailable' },
 };
 export type TermsSnapshot = {
+  summary?: SubjectRead['summary'];
   subject: Pick<SubjectRead['subject'], 'id' | 'type' | 'revision' | TermField>;
   etag: string;
   href: string;

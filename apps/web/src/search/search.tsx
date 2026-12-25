@@ -827,6 +827,7 @@ export function SearchPage({
   const filterRegion = useMemo(
     () => ({
       activeCount: activeFilterCount,
+      pendingLabel: editing ? filterCopy.pending : undefined,
       conditions: [
         ...(firstText && firstHref ? [{ label: firstText, href: firstHref }] : []),
         ...(secondText && secondHref ? [{ label: secondText, href: secondHref }] : []),
@@ -835,7 +836,18 @@ export function SearchPage({
       expanded: filterSurface !== undefined,
       controls: filterPanelId,
     }),
-    [activeFilterCount, openFilters, filterSurface, filterPanelId, firstText, firstHref, secondText, secondHref],
+    [
+      activeFilterCount,
+      editing,
+      filterCopy.pending,
+      openFilters,
+      filterSurface,
+      filterPanelId,
+      firstText,
+      firstHref,
+      secondText,
+      secondHref,
+    ],
   );
   const outlet = useRegisterHeaderSearchFilters(hasFilterPanel && !localEditor, filterRegion);
   const mountedPanel = standalone ? outlet : null;

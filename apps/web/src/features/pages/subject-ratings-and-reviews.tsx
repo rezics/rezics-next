@@ -13,12 +13,14 @@ export function SubjectRatingsAndReviews({
   subjectId,
   locale,
   invitation,
+  ratings,
   linkedReviewPlace,
   children,
 }: {
   subjectId: string;
   locale: string;
   invitation?: ReactNode;
+  ratings?: ReactNode;
   linkedReviewPlace?: string | undefined;
   children?: ReactNode;
 }) {
@@ -38,12 +40,13 @@ export function SubjectRatingsAndReviews({
           tabIndex={-1}
           className="flex min-w-0 scroll-mt-32 flex-wrap items-center justify-between gap-x-4 gap-y-2"
         >
-          <h2 id={headingId} className={headingClass}>
+          <h2 id={headingId} className={headingClass + ' max-sm:text-xl'}>
             {domain === 'book' ? m.subject_book_ratings_authoring({}, options) : m.work_ratings_title({}, options)}
           </h2>
           {invitation}
         </section>
       )}
+      {ratings}
       {domain && (
         <RatingControlContext value={null}>
           <WorkRatings

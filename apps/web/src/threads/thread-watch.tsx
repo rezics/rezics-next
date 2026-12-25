@@ -1,14 +1,12 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { SignInPrompt } from './write-prompts';
-import { WatchGuidance, WatchRequest } from './thread-watch-guidance';
+import { WatchAction, WatchGuidance, WatchRequest } from './thread-watch-guidance';
 import { useThreadWatchCurrent, type ThreadWatchProps, type ThreadWatchView } from './thread-watch-current';
 
 export type { ThreadWatchProps } from './thread-watch-current';
 
-const actionClass =
-  'ui-control-sm shrink text-start leading-snug';
+const actionClass = 'ui-control-sm shrink text-start leading-snug';
 
 function status(view: ThreadWatchView): string {
   const confirmation =
@@ -19,7 +17,11 @@ function status(view: ThreadWatchView): string {
         : '';
   const observed =
     confirmation ||
-    (typeof view.watching === 'boolean' ? (view.watching ? m.thread_watch_watching() : m.thread_watch_not_watching()) : '');
+    (typeof view.watching === 'boolean'
+      ? view.watching
+        ? m.thread_watch_watching()
+        : m.thread_watch_not_watching()
+      : '');
   if (view.refreshingAdvice) return `${observed} ${m.thread_watch_refreshing()}`.trim();
   if (view.phase === 'advice-refresh-failed') return `${observed} ${m.thread_watch_refresh_failed()}`.trim();
   switch (view.phase) {
@@ -51,7 +53,7 @@ function status(view: ThreadWatchView): string {
 }
 
 /** The existing header's private, deliberate point control. Conversation and shared actions remain independent. */
-export function ThreadWatch(props: ThreadWatchProps) {
+export function ThreadWatch(props: ThreadWatchProps & { title?: string }) {
   const { visit, view } = useThreadWatchCurrent(props);
   const host = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
@@ -85,8 +87,19 @@ export function ThreadWatch(props: ThreadWatchProps) {
       }}
     >
       {!props.sessionKnown || (signedIn && !props.viewerId) ? <p role="status">{m.thread_watch_checking()}</p> : null}
-      {props.sessionKnown && !signedIn ? (
-        <SignInPrompt returnTo={props.returnTo} label={m.thread_watch_anonymous()} />
+      {props.sessionKnown && props.session === 'signed-out' && props.admitted ? (
+        <>
+          <WatchAction
+            scope="thread"
+            target={props.title ?? m.thread_reply_notifications()}
+            returnTo={props.returnTo}
+            current={props.isCurrent}
+          />
+          <WatchGuidance scope="thread" />
+        </>
+      ) : null}
+      {props.sessionKnown && !signedIn && (props.session !== 'signed-out' || !props.admitted) ? (
+        <p role="status">{m.thread_watch_unavailable()}</p>
       ) : null}
       {signedIn && !props.admitted ? <p role="status">{m.thread_watch_access_lost()}</p> : null}
       {signedIn && props.admitted && props.viewerId ? (
@@ -99,9 +112,7 @@ export function ThreadWatch(props: ThreadWatchProps) {
           !adviceRefreshBusy &&
           visit.canBegin() &&
           (typeof props.initialWatching !== 'boolean' || view.watching === props.initialWatching) ? (
-            <Button type="button" variant="outline" size="sm" className={actionClass} onClick={visit.begin}>
-              {view.watching ? m.thread_watch_stop() : m.thread_watch_watch()}
-            </Button>
+            <WatchAction scope="thread" watching={!!view.watching} begin={visit.begin} />
           ) : null}
           {visit.ready && view.command && canRecover ? (
             <WatchRequest action={view.command.watching ? m.thread_watch_watch() : m.thread_watch_stop()} />

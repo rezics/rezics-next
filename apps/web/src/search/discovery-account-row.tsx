@@ -1,3 +1,6 @@
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
+import { UserRound } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../media/cover-src';
@@ -25,16 +28,23 @@ export function AccountResultRow({
   const biography = account.context?.biography;
   const description =
     biography?.state === 'available' && biography.text ? biography.text + (biography.truncated ? '…' : '') : undefined;
+  const avatarName = account.displayName || account.handle;
   const visual = (
-    <div className="w-[72px] sm:w-24">
-      <Cover
-        subject={{ id: account.id, title, types: [] }}
-        cover={account.avatar}
-        ratio="1:1"
-        size="fill"
-        src={coverSrc}
-        decorative
-      />
+    <div className="flex w-[72px] justify-center sm:w-24">
+      {account.avatar ? (
+        <Cover
+          subject={{ id: account.id, title, types: [] }}
+          cover={account.avatar}
+          ratio="1:1"
+          size="fill"
+          src={coverSrc}
+          decorative
+        />
+      ) : (
+        <AccountAvatar size="xl" accountId={account.id} organization={account.accountKind === 'organization'}>
+          {avatarName ? initials(avatarName) : <UserRound aria-hidden className="size-6" />}
+        </AccountAvatar>
+      )}
     </div>
   );
   return (
@@ -48,7 +58,7 @@ export function AccountResultRow({
         title,
         subtitle: account.handle ? `@${account.handle}` : kind,
         description,
-        visual: account.avatar && visual,
+        visual,
       }}
       preview={
         description ? (

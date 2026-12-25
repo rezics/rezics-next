@@ -1,6 +1,6 @@
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { useState } from 'react';
-import { ImportDetails, ImportEmpty, ImportReturn } from './presentation';
+import { ImportDetails, ImportEmpty, ImportReturn, ImportTarget } from './presentation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectHref } from '../../subject/subject-href';
@@ -46,16 +46,14 @@ export function VndbResultPage({
   const renderTarget = (targetId: string | null) => {
     if (!targetId) return null;
     return (
-      <a
-        className="underline underline-offset-2"
+      <ImportTarget
+        target={targetId}
         href={withSubjectVisitReturn(
           subjectHref({ id: targetId, label: '' }, getLocale()).href,
           importLibraryReturnHref(getLocale()),
           getLocale(),
         )}
-      >
-        {m.library_vndb_effect_target({ id: targetId })}
-      </a>
+      />
     );
   };
   return (
@@ -119,11 +117,12 @@ export function VndbResultPage({
             data-vndb-effect={effect.settled ? undefined : effect.kind}
             data-vndb-review-id={effect.settled ? undefined : effect.reviewId}
           >
+            {renderTarget(effect.targetId)}
             <p>{resultLabel(effect.status)}</p>
             <ImportDetails>
               <p>{m.library_vndb_effect_review_id({ id: effect.reviewId })}</p>
+              {effect.targetId ? <p>{m.library_vndb_target_id({ id: effect.targetId })}</p> : null}
             </ImportDetails>
-            {renderTarget(effect.targetId)}
           </ImportBatchItem>
         ))}
       </ImportBatchList>

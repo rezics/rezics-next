@@ -1,3 +1,4 @@
+import { CollectionVisitLink } from './collection-visit-link';
 import { subjectBody } from './subject-read';
 import { subjectPageRealm } from './subject-page-summary';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
@@ -195,6 +196,7 @@ export function SubjectFrame({
     tabs: withCurrent(tabs, view),
   };
   const questions = activeTab === 'questions';
+  const collectionVisit = returnTo?.startsWith(`/${locale}/collections/`) ? returnTo : undefined;
   const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
   return (
     <div
@@ -202,6 +204,7 @@ export function SubjectFrame({
       data-view-page={activeTab ?? view}
       className="group/frame @container relative min-w-0 border-b border-border pb-3"
     >
+      {collectionVisit ? <CollectionVisitLink href={collectionVisit} locale={locale} /> : null}
       <header data-slot="subject-header" className="flex min-h-11 min-w-0 items-center gap-[10px] pe-[52px]">
         <Cover
           subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}
@@ -407,7 +410,7 @@ export function SubjectFrame({
         </div>
       </details>
       {navigation}
-      {returnTo ? (
+      {returnTo && !collectionVisit ? (
         <a
           href={returnTo}
           className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
@@ -495,8 +498,13 @@ export function SubjectViewPage({
     }
   }
   visit(page.page.document.content);
+  const type = page.detailIdentity?.subject.type;
+  const bookContents =
+    page.view === 'contents' &&
+    type !== undefined &&
+    (literaryReaderType(type, page.detailIdentity?.summary?.types) || isMangaReaderType(type));
   const credits = page.view === 'credits';
-  const windows = credits ? profileRelationWindows(page.page, { includeAliases: true }) : [];
+  const windows = credits || bookContents ? profileRelationWindows(page.page, { includeAliases: true }) : [];
   const emptyRoles = new Set(
     windows
       .filter(
@@ -511,19 +519,19 @@ export function SubjectViewPage({
       .map((window) => window.node),
   );
   const directory =
-    credits && page.page.streams
-      ? { ...page.page.streams, entries: page.page.streams.entries.filter((entry) => !emptyRoles.has(entry.node)) }
+    (credits || bookContents) && page.page.streams
+      ? {
+          ...page.page.streams,
+          entries: page.page.streams.entries.filter(
+            (entry) => !emptyRoles.has(entry.node) || (bookContents && entry.node === page.page.streams?.selected),
+          ),
+        }
       : page.page.streams;
   const visibleStreams = page.page.streams?.selected
     ? streams.filter(({ props }) => props.id === page.page.streams?.selected)
     : streams;
-  const type = page.detailIdentity?.subject.type;
   const gameContents =
     page.view === 'contents' && type !== undefined && gameReaderEntry(type, page.detailIdentity?.summary?.types);
-  const bookContents =
-    page.view === 'contents' &&
-    type !== undefined &&
-    (literaryReaderType(type, page.detailIdentity?.summary?.types) || isMangaReaderType(type));
   const catalogue = page.page.catalogue;
   // Without a released vocabulary the ordinary list still owns its rows and heading.
   const generalEditions =
@@ -565,9 +573,10 @@ export function SubjectViewPage({
     directory &&
     directory.entries.length > 1;
   return (
-    <div className={cn('flex w-full min-w-0 flex-col', page.view === 'reviews' ? 'gap-4' : 'gap-8')}>
+    <div className={cn('flex w-full min-w-0 flex-col', page.view === 'reviews' || bookContents ? 'gap-4' : 'gap-8')}>
       {frame}
       {!catalogueDetail &&
+        !bookContents &&
         !credits &&
         (personRoles ? (
           <NativeDisclosure
@@ -589,6 +598,7 @@ export function SubjectViewPage({
         ) : (
           <ViewHeadingActions label={label} actions={actions} />
         ))}
+      {bookContents && streamDirectory}
       {catalogueDetail ? (
         <SubjectCatalogueDetail
           page={page.page}

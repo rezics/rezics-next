@@ -141,10 +141,10 @@ use the author's own manuscript and outline.
 
 Decision: native creation uses the installed shared rich editor and its admitted `DocumentSnapshot` from the first
 keystroke. Write and private preview retain one editor lifetime; pending or invalid snapshots cannot create or preview
-an older body. The supplied destination ID stays explicit, with no inferred board choices or permission. Licence,
+an older body. The destination disclosure names Global by default. Expanding it lets an author specify a different place ID.
+The summary repeats the chosen destination before the first save. A place ID does not establish board permissions. Licence,
 Subject IDs and media IDs keep native admission and live in labelled disclosures. Saving remains private and
-publication requires its separate review. Before the first selection, the creation canvas uses the available width;
-acknowledgement hands off to the existing document layout. Actions keep the workspace's wrapping, focus and minimum
+publication requires its separate review. The first save and later edits use the same writing width. Actions keep the workspace's wrapping, focus and minimum
 touch-target styles.
 
 Decision: before the first save, Book and column creation share the same composer's `PostReadingBody` preview,
@@ -197,7 +197,11 @@ reference groups only for supplied subjects and media. Each review owns its disc
 inspector. Replacement or retirement removes those views and suppresses late focus. Supplied destination,
 licence and operand labels may lead presentation,
 but exact IDs remain inspectable and an absent destination label stays unnamed. `StudioPublication.articlePresentation`
-is a synchronous, caller-supplied label projection of that exact review; it performs no reads. Media IDs never resolve attachments;
+is a synchronous, caller-supplied label projection of that exact review. It performs no reads.
+Studio can display an admitted board title or the Global place confirmed by the Thread.
+The board ID and place ID are distinct. The default licence has a readable name and retains its exact value in details.
+After confirmed publication, **Open thread** targets the acknowledged Thread and opening Post. A later observation
+cannot change that destination. Media IDs never resolve attachments;
 there are no new reads or mention lookups. Notes use the admitted document's paragraphs/lists and shared spoiler
 disclosure; Studio adds no footnote schema. Consent belongs to one review object. Sending and uncertain same-intent
 retry use existing controller actions; acknowledged publication and a later current observation are distinct.
@@ -358,7 +362,8 @@ Post revision or manuscript reader. Switching occurrences, replacing the review 
 the read. A failed read never substitutes another version. **Publish reviewed chapters** confirms an
 original manuscript release. Reused Posts, notices and withdrawal keep the separate acknowledgement.
 The receipt leads with admitted reader links and keeps revision IDs in details.
-Return to documents hides the unsent composer. New draft reopens the same form.
+If a selection, document or continuation is available, Return to documents hides the unsent composer.
+New draft reopens the same form.
 During creation, the submitted title, destination and replay action stay together in the form. The workspace
 retains recovery when the form is hidden. Version history is a
 secondary disclosure opened only by an explicit action; it temporarily occupies the canvas and closes back to the

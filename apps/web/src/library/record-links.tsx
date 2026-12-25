@@ -1,6 +1,6 @@
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDownIcon, EyeIcon } from 'lucide-react';
+import { ChevronDownIcon, ChevronRight, EyeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { LibraryKinds, libraryKindLink } from './library-kinds';
 import { m } from '../paraglide/messages.js';
@@ -47,6 +47,19 @@ export function recordHref(locale: string, selection: RecordSelection) {
 }
 
 export function ManageRecordVisibility({ selection, menu = false }: { selection: RecordSelection; menu?: boolean }) {
+  if (selection.kind === 'likes' && !menu)
+    return (
+      <a
+        className="ui-control flex min-w-0 items-center justify-between gap-3 py-1 text-sm font-medium hover:underline"
+        href={recordHref(getLocale(), selection)}
+      >
+        <span className="grid gap-1">
+          {m.library_liked_all()}
+          <span className="text-muted-foreground font-normal">{m.library_manage_likes()}</span>
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+      </a>
+    );
   return (
     <a
       className={

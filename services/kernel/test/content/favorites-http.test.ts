@@ -13,6 +13,7 @@ const exposurePath = '/v1/platform/exposure';
 
 type FavoriteEntry = {
   id: string;
+  audience: 'public' | 'private';
   note: string | null;
   createdAt: string;
   updatedAt: string;
@@ -207,6 +208,8 @@ test('native private favorites preserve the owner’s notes and order through cu
     });
     const publicEntry = { target: { ...target, title: 'Reading notes' } };
     expect((await get(owner, shared)).value.entries).toEqual([publicEntry, publicEntry]);
+    expect((await page(owner)).entries[0]).toMatchObject({ id: bookmark.value.id, audience: 'public' });
+    expect((await page(owner, inReference)).entries[0]).toMatchObject({ id: second.value.id, audience: 'public' });
     const revision = (await get(owner, '/v1/collections/' + reference)).value.collection.revision;
     expect((await call(owner, 'DELETE', '/v1/collections/' + reference + '?revision=' + revision)).status).toBe(204);
     expect((await get(owner, favorites + '/records?audience=public')).value.entries[0]).toMatchObject({
@@ -341,6 +344,7 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect(first.entries).toEqual([
       {
         id: replyId,
+        audience: 'private',
         note,
         createdAt: expect.any(String),
         updatedAt: expect.any(String),

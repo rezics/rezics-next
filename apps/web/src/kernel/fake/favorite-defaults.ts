@@ -9,7 +9,10 @@ let copies: Map<string, Copy> | undefined;
 let refuse = false;
 let failRead = false;
 let discussion: string | undefined;
-export function prepareFavoriteChoices(threadId?: string, adverse = false) {
+const book = { resourceId: subject.id, resourceKind: 'subject' };
+let page = book;
+export function prepareFavoriteChoices(threadId?: string, adverse = false, resource = book) {
+  page = resource;
   discussion = threadId;
   const current = new Map<string, Copy>();
   refuse = failRead = adverse;
@@ -100,7 +103,7 @@ export const routes: FakeRoute[] = [
             .map((postId) => ({ postId, favoriteId: favorite(postId) })),
         };
       }
-      if (query.get('resourceId') !== subject.id || query.get('resourceKind') !== 'subject') return;
+      if (query.get('resourceId') !== page.resourceId || query.get('resourceKind') !== page.resourceKind) return;
       if (failRead && query.has('copies')) {
         failRead = false;
         return { status: 503 };
@@ -111,8 +114,7 @@ export const routes: FakeRoute[] = [
         ...scoped,
         ...(collectionId ? { collectionId } : {}),
         resource: {
-          resourceId: subject.id,
-          resourceKind: 'subject',
+          ...page,
           favoriteId: copies.get(collectionId ?? '')?.id ?? null,
         },
         threadId: null,
@@ -136,7 +138,7 @@ export const routes: FakeRoute[] = [
         audience,
       } = (await request.json()) as Record<string, string>;
       if (
-        (discussion ? threadId !== discussion : resourceId !== subject.id || resourceKind !== 'subject') ||
+        (discussion ? threadId !== discussion : resourceId !== page.resourceId || resourceKind !== page.resourceKind) ||
         (audience !== 'private' && audience !== 'public') ||
         (collectionId && !collections.some((row) => row.id === collectionId))
       )

@@ -520,9 +520,7 @@ export function KnowledgeDiscoverySlot({ subjectId, locale, visitHref }: Knowled
       <KnowledgeDiscoveryCaller
         key={`${subjectId}:${locale}:${returnTo}:${sessionRevision}`}
         binding={binding}
-        noteAction={session.state === 'signed-in' && session.subject && csrfToken
-          ? <KnowledgeSubjectNoteAction subjectId={subjectId} locale={locale} />
-          : null}
+        noteAction={<KnowledgeSubjectNoteAction subjectId={subjectId} locale={locale} />}
         returnTo={returnTo}
         current={current}
         read={(request) =>

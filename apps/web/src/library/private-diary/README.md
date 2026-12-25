@@ -12,15 +12,22 @@ retry. If the page also failed, the page retry refreshes both reads.
 
 Direct visits return to the localized Library by default. A supplied safe caller survives period and page changes.
 On wide screens the timeline leads beside the totals. On narrow screens the period precedes the timeline.
+All-time totals open on demand there so the first reading and its details fit above phone navigation.
+Keep selected month and year totals visible, along with any failed summary's recovery.
 Each occurrence opens its recording details directly. Its title opens the session only with read permission.
-On days with several entries the recorded UTC start time and state distinguish repeated titles.
+Group the title, version, state and recorded UTC start time together so repeat readings can be distinguished.
+The bounded diary label supplies the shared decorative cover placeholder when available. Never fetch
+additional catalogue data for the timeline or derive a cover from a withheld identity. In the session,
+use its admitted subject cover and repeat the reading identity beside editing, review and the outcome.
+Show the same target before a lifecycle change. Keep native identifiers and revisions in technical details.
 
 Web serializes string search values. History, Insights and Goals keep year and month as URL strings through
 route validation, navigation and return. Convert to numbers for the selected period and native reads.
 A saved target and a failed refresh appear together. Refresh reads the year without resending the change.
 
 Reported dates stay beside each entry. Recording details hold exact UTC times, languages, record
-identifiers, revisions and the private assessment. The member’s reported dates never reorder entries.
+identifiers, revisions and the private assessment. A supported null score shows no assessment. The
+projection cannot tell a first reading without a score from one whose score was removed. The member’s reported dates never reorder entries.
 The page size and response budget remain transport limits.
 
 ## Finding an entry on a recorded day
@@ -33,7 +40,10 @@ The chooser never fills gaps from other pages or assigns a day to a partial repo
 Opening a session requires its own read admission. When the existing History return names that session and
 History is admitted, the session header offers its recorded start day even if the journal is unavailable.
 The existing return preserves the reported period, cursor, applicable snapshot and caller. History restores
-focus only for an occurrence on the current admitted page. No date selection is persisted separately.
+focus only for an occurrence on the current admitted page. Browser traversal restores the last session opened from that exact History entry before considering
+an older explicit return in its URL. Match the viewer, session lifetime, page snapshot and readable occurrence.
+Keep the day shortcut with that session. A direct link still uses the supplied occurrence. No date selection
+is persisted separately.
 
 ## Consumption history transport
 
@@ -64,6 +74,27 @@ the read-only main checkout `.reference/INDEX.md`.
 Acceptance source: `private-diary-transport.test.ts` exercises the real generated HTTP seam for exact operands,
 private fetch policy, request signal propagation, independent sibling failures and replacement/abort. Execution is
 deferred to integration verification, followed by the existing mounted history/journal and native acceptance.
+
+## Journal revision and draft recovery
+
+Review shows only selected fields, with their original and proposed values. Correct returns to the first
+selected field in editor order. A decimal keyboard may type a local comma in a half-point score. Normalize
+that separator for the shared parser while preserving the typed draft. Zero remains a score and a blank edit
+requires correction or explicit Clear.
+
+A rejected revision belongs to the occurrence, independently of the draft. Hide that obsolete readout and
+block another save until a newer read arrives. Cancel discards the draft and requests current values if
+needed. A failed refresh retains retry and any selections the reader kept. A fresh read during review
+also requires comparison before sending. Never replace the sealed comparison for an uncertain command.
+Use the same private occurrence query for accepted readback and later reads so older responses cannot
+replace a newer revision. An acknowledged command keeps its receipt revision through retry. Suppress
+earlier values until the current read catches up. A fresh permission refusal leaves the draft available
+for correction or Cancel. Refusal of a replay cannot prove what happened to the first dispatch.
+
+After a settled correction, offer a fresh timeline visit for the accepted finish month. A year without
+a month belongs in unallocated finishes. Sessions without a completed finish return to all time.
+Keep the original History return and its snapshot separate. Restarting an expired selection drops the
+old snapshot and cursor but can focus the same session if it still appears on the new first page.
 
 ## Journal departure
 
@@ -127,3 +158,9 @@ Acceptance source adds unsent cancellation, pending and unknown preservation, ex
 newer journal fields and departure, lifecycle conflict without opening the journal editor, and reader/authority
 retirement with late results. Source review does not establish execution: occurrence/departure suites, compiler,
 native lifecycle/journal acceptance and phone/desktop/theme/locale/keyboard/promotion remain with the verifier.
+
+The mounted Progress reader reconciles an accepted reopen into its current session and refreshes the
+selected history through its existing read guard. A conflict or separate current-occurrence read uses
+the same refresh without applying a receipt. Route replacement would retire the private editor and
+discard its unsent draft. A definitive refusal of the initial change releases its review. Refusal of
+a retry leaves the original outcome unknown.

@@ -1,3 +1,4 @@
+import { changeAssignment } from '../../../kernel/fake/report-assignment';
 import { SESSION_HEADER } from '@rezics/client';
 import type { TriageChange } from '../../../moderation/triage-action';
 import type { Triage, TriageCase } from '../../../moderation/triage-model';
@@ -18,8 +19,8 @@ export function createModerationResponses(viewer: string) {
     revisionId: null,
     reporterId: null,
     evidence: 'Several posts in this discussion link to an unrelated store.',
-    outcome: null,
-    resolvedAt: null,
+    outcome: null as null | 'dismissed',
+    resolvedAt: null as string | null,
     triage: {
       revision: 2,
       urgent: index === 0 || index === 3,
@@ -35,16 +36,16 @@ export function createModerationResponses(viewer: string) {
   return (url: URL, input: RequestInfo | URL, init?: RequestInit) => {
     if (url.pathname === '/v1/me/moderation-tasks') {
       const reportId = url.searchParams.get('reportId');
-      const rows = reports.filter((row) => (reportId ? row.id === reportId : mine(row)));
+      const rows = reports.filter((row) => (reportId ? row.id === reportId : !row.outcome && mine(row)));
       const limit = Math.min(3, Number(url.searchParams.get('limit') ?? '20'));
       const offset = url.searchParams.get('cursor') === 'tasks-next' ? 3 : 0;
-      const entries = rows.slice(offset, offset + limit).map(({ id, target, reason, createdAt, triage }) => ({
+      const entries = rows.slice(offset, offset + limit).map(({ id, target, reason, createdAt, triage, outcome }) => ({
         reportId: id,
         targetKind: target.kind,
         targetId: target.id,
         placeId,
         publicationKind: 'discussion',
-        pending: true,
+        pending: !outcome,
         reason,
         createdAt,
         triage,
@@ -59,7 +60,7 @@ export function createModerationResponses(viewer: string) {
             (filter === 'mine' && mine(row)) ||
             (filter === 'urgent' && row.triage.urgent) ||
             (filter === 'unassigned' && !row.triage.assigneeId)) &&
-          url.searchParams.get('status') !== 'resolved' &&
+          (url.searchParams.get('status') === 'resolved') === !!row.outcome &&
           ['all', row.target.kind, null].includes(url.searchParams.get('targetKind')),
       );
       return Response.json({ reports: filtered, next: null }, { headers });
@@ -82,46 +83,22 @@ export function createModerationResponses(viewer: string) {
         { headers },
       );
     }
-    const match = /^\/v1\/reports\/([a-f0-9-]+)(:triage)?$/.exec(url.pathname);
+    const match = /^\/v1\/reports\/([a-f0-9-]+)(:triage|:dismiss)?$/.exec(url.pathname);
     const report = reports.find((row) => row.id === match?.[1]);
     if (!report) return;
     const request = new Request(input, init);
     if (!request.headers.has('authorization')) return new Response(null, { status: 403 });
     if (match?.[2] && request.method === 'POST') {
+      if (report.outcome) return new Response(null, { status: 409 });
+      if (match[2] === ':dismiss') {
+        report.outcome = 'dismissed';
+        report.resolvedAt = new Date().toISOString();
+        return Response.json({ reportId: report.id, outcome: report.outcome }, { headers });
+      }
       return request.json().then((value) => {
         const change = value as TriageChange;
+        if (!changeAssignment(report, change, viewer, notes)) return new Response(null, { status: 409 });
         const state = report.triage;
-        const conflict = () => new Response(null, { status: 409 });
-        if (state.revision !== change.revision) return conflict();
-        switch (change.action) {
-          case 'claim':
-            if (state.assigneeId && state.offeredTo !== viewer) return conflict();
-            state.assigneeId = viewer;
-            state.offeredTo = null;
-            break;
-          case 'release':
-          case 'cancel':
-            if (state.assigneeId !== viewer) return conflict();
-            if (change.action === 'release') state.assigneeId = null;
-            state.offeredTo = null;
-            break;
-          case 'offer':
-            if (state.assigneeId !== viewer || change.accountId === viewer) return conflict();
-            state.offeredTo = change.accountId;
-            break;
-          case 'priority':
-            state.urgent = change.urgent;
-            break;
-          case 'note':
-            notes.set(report.id, [
-              { revision: state.revision + 1, actorId: viewer, text: change.text, writtenAt: new Date().toISOString() },
-              ...(notes.get(report.id) ?? []).slice(0, 9),
-            ]);
-            break;
-          default:
-            return conflict();
-        }
-        state.revision++;
         return Response.json({ reportId: report.id, revision: state.revision }, { headers });
       });
     }
@@ -132,7 +109,7 @@ export function createModerationResponses(viewer: string) {
         inspection: {
           reportedRevision: { state: 'unavailable', value: null, destination: null },
           currentTarget: { state: 'withheld', value: null, destination: null },
-          viewer: { canDismiss: true, canTakeDown: false },
+          viewer: { canDismiss: !report.outcome, canTakeDown: false },
           notes: notes.get(report.id) ?? [],
         },
       },

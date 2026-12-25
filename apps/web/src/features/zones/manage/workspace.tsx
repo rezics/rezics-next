@@ -1,8 +1,8 @@
+import { websiteSignInHref } from '../../../session/return-target';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Trash2, Files, Globe2, Link2, LockKeyhole, Plus, RefreshCw } from 'lucide-react';
 import { pickZoneName } from '@rezics/composition';
-import { initials } from '@rezics/ui/avatar-initials';
-import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { SiteAvatar } from './site-avatar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   AlertDialog,
@@ -21,7 +21,6 @@ import { cn } from '@rezics/ui/utils';
 import { ShellPathLink } from '../../../shell/path-link';
 import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
-import { zoneImageSrc } from '../../../zones/appearance';
 import { LayoutIdentity, type LayoutSummary } from './layout-summary';
 import { DuplicateZone } from './create';
 import { ZoneFeedback, useSettlementFocus, type KeyboardActivation } from './feedback';
@@ -293,14 +292,31 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
       if (!owner || owner.isCurrent(admission)) setBusy(false);
     }
   }
-  if (owner && !owner.isCurrent(capture))
-    return outcome?.kind === 'signed-out' ? (
-      <div className={ownerFeedbackClassName}>
-        <ZoneFeedback failure={{ kind: 'signed-out' }} locale={locale} returnTo={listHref(locale, input)} />
-      </div>
-    ) : (
-      <p role="status">{m.zones_owner_loading({}, options)}</p>
+  const createClass = cn(buttonVariants({ size: 'lg' }), 'ui-control-lg min-w-0 text-center');
+  const header = (
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <PageHeading className="min-w-0 flex-1 basis-44">{m.zones_owner_title({}, options)}</PageHeading>
+      {outcome?.kind === 'signed-out' ? (
+        <a href={websiteSignInHref(paths.create)} className={createClass}>
+          <Plus aria-hidden="true" />
+          {m.zones_owner_create({}, options)}
+        </a>
+      ) : (
+        <ShellPathLink path="/my/zones/new" className={createClass} href={paths.create}>
+          <Plus aria-hidden="true" />
+          {m.zones_owner_create({}, options)}
+        </ShellPathLink>
+      )}
+    </header>
+  );
+  if (outcome?.kind === 'signed-out')
+    return (
+      <article className={`mx-auto w-full max-w-4xl space-y-4 text-foreground ${ownerFeedbackClassName}`}>
+        {header}
+        <ZoneFeedback failure={outcome} locale={locale} returnTo={listHref(locale, input)} />
+      </article>
     );
+  if (owner && !owner.isCurrent(capture)) return <p role="status">{m.zones_owner_loading({}, options)}</p>;
   if (duplicate && duplicateLayout && (!owner || owner.isCurrent(duplicate.admission)))
     return (
       <DuplicateZone
@@ -331,17 +347,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
       aria-busy={busy || !visibleOutcome}
     >
       <div className="space-y-4">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <PageHeading className="min-w-0 flex-1 basis-44">{m.zones_owner_title({}, options)}</PageHeading>
-          <ShellPathLink
-            path="/my/zones/new"
-            className={cn(buttonVariants({ size: 'lg' }), 'ui-control-lg min-w-0 text-center')}
-            href={paths.create}
-          >
-            <Plus aria-hidden="true" />
-            {m.zones_owner_create({}, options)}
-          </ShellPathLink>
-        </header>
+        {header}
         <nav
           aria-label={m.zones_owner_views({}, options)}
           className="flex flex-wrap items-center gap-2 border-b border-border pb-3"
@@ -517,12 +523,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                   : {})}
                 title={title}
                 {...(name.lang ? { titleLang: name.lang } : {})}
-                visual={
-                  <Avatar aria-hidden="true" className="mt-0.5 size-10 sm:size-12">
-                    {zone.avatar && <AvatarImage src={zoneImageSrc(zone.avatar)} alt="" />}
-                    <AvatarFallback className="text-foreground">{initials(title)}</AvatarFallback>
-                  </Avatar>
-                }
+                visual={<SiteAvatar zone={zone} />}
                 metadata={
                   <>
                     <span className="inline-flex items-center gap-1.5">

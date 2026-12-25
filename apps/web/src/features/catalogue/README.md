@@ -95,6 +95,12 @@ visits the literary editor with its own return address. Opening Global starts a 
 page requests correction access on demand for the same Global subject, type, revision and definitions.
 A mismatch before editing requires a fresh release read. A change of reader or target ends that access.
 
+Use `CorrectionSubject` for one linked identity in a correction header. `WorkIdentity` and
+`SubjectEditHeading` share the public cover, title and type. Only the current matching summary can
+supply artwork. Keep inspection details separate from the name, and keep the name independent of the
+proposal. In a mixed form, show current facts before unfilled fields. Keep any stronger edition or
+identifier ordering and never reorder a field because someone opened a draft.
+
 The field chooser searches localized names and property codes only within the admitted form. Choosing a
 result opens its enclosing disclosure and focuses its heading without replacing the route. A manga volume
 leads with existing publication facts. Inspect membership and creator evidence separately.

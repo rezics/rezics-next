@@ -3,9 +3,12 @@ import { createFileRoute, useBlocker } from '@tanstack/react-router';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import { AuthButton as Button } from '../button';
 import { KeyRound } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { PasswordSignInFields } from '../password-sign-in-fields';
 import { m } from '../paraglide/messages.js';
+import { activityMessages } from '../activity-messages';
+import { accountDataMessages } from '../account-data-messages';
+import { sharingMessages } from '../sharing-messages';
 import { AuthPage } from '../frame';
 import { AuthActions, AuthHelp, AuthTask, AuthTaskSection } from '../auth-task-view';
 import { RECOVERY_COMPLETE_NOTICE_KEY } from '../api';
@@ -69,11 +72,41 @@ function LoginPage() {
     );
   return <SignInPage />;
 }
+
+// Name only a destination from the reviewed page. Request parameters are never identity or display copy.
+function destinationLabel(href?: string) {
+  switch (href?.split('?', 1)[0]) {
+    case '/security':
+      return m.auth_security_heading();
+    case '/activity':
+      return activityMessages().heading;
+    case '/sharing':
+      return sharingMessages().heading;
+    case '/data':
+      return accountDataMessages().heading;
+    case '/device':
+      return m.auth_device_heading();
+    case '/developers':
+      return m.auth_home_developers();
+    case '/account/delete':
+      return m.auth_home_delete();
+    case '/organizations/new':
+      return m.auth_home_organization();
+    case '/consent':
+      return m.auth_consent_heading();
+  }
+}
+
 export function SignInPage({ initialHistory }: { initialHistory?: LoginReturnHistory }) {
   const { journey, records, dismiss } = useLoginJourney(initialHistory);
   const heading = useRef<HTMLHeadingElement>(null);
-  return (
-    <AuthPage heading={m.auth_login_heading()} headingRef={heading} headingTabIndex={-1}>
+  const renderPage = (content: ReactNode, choosing = false, destination?: string) => (
+    <AuthPage
+      context={destinationLabel(destination)}
+      heading={choosing ? m.auth_login_choose() : m.auth_login_heading()}
+      headingRef={heading}
+      headingTabIndex={-1}
+    >
       <AuthTask>
         <LoginReturnView
           records={records}
@@ -82,13 +115,20 @@ export function SignInPage({ initialHistory }: { initialHistory?: LoginReturnHis
             heading.current?.focus();
           }}
         />
-        {journey ? (
-          <LoginForm key={journey.key} query={journey.query} attempt={journey.attempt} restored={journey.restored} />
-        ) : (
-          <p role="status">{m.auth_inventory_loading()}</p>
-        )}
+        {content}
       </AuthTask>
     </AuthPage>
+  );
+  return journey ? (
+    <LoginForm
+      key={journey.key}
+      query={journey.query}
+      attempt={journey.attempt}
+      restored={journey.restored}
+      renderPage={renderPage}
+    />
+  ) : (
+    renderPage(<p role="status">{m.auth_inventory_loading()}</p>)
   );
 }
 
@@ -158,7 +198,17 @@ function LoginDeparture({
   );
 }
 
-function LoginForm({ query, attempt, restored }: { query: string; attempt: LoginAttempt; restored: boolean }) {
+function LoginForm({
+  query,
+  attempt,
+  restored,
+  renderPage,
+}: {
+  query: string;
+  attempt: LoginAttempt;
+  restored: boolean;
+  renderPage: (content: ReactNode, choosing: boolean, destination?: string) => ReactNode;
+}) {
   const navigate = useEntryNavigation();
   const released = useRef(false);
   const unfinished = useRef(false);
@@ -577,8 +627,9 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     choice.page.chooser &&
     !choice.page.continuation.requires_sign_in &&
     (choice.mode === 'current' || choice.page.viewer.kind === 'signed-out');
+  const choosing = !stepUp && !challenge && (loginCanContinue(choice) || (!!showSaved && !!saved?.others.length));
   const recoveryLink = <RecoveryLink query={query} />;
-  return (
+  return renderPage(
     <>
       <LoginDeparture
         unfinished={unfinished}
@@ -706,7 +757,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
         <div className="grid min-w-0 gap-3">
           <AuthHelp
             aria-label={m.auth_login_help()}
-            className="text-muted-foreground [&_a]:no-underline [&_a:hover]:text-foreground"
+            className="text-muted-foreground justify-center [&_a]:no-underline [&_a:hover]:text-foreground"
           >
             {challenge || !showCredentials || !pageData ? recoveryLink : null}
             <a href={`/signup${query}`} onClick={navigate}>
@@ -720,6 +771,8 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
           </AuthHelp>
         </div>
       </AuthTaskSection>
-    </>
+    </>,
+    choosing,
+    pageData?.continuation.href,
   );
 }

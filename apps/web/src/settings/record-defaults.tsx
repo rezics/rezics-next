@@ -1,4 +1,8 @@
-import { useRef, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { recordHref } from '../library/record-links';
+import { getLocale } from '../paraglide/runtime.js';
+import type { CollectionNavigation } from './collection-privacy';
+import { SettingsSessionContext } from './settings-session-owner';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ContentSection,
@@ -20,6 +24,8 @@ import type { ReadingIO } from './reading-preferences';
 import { useSettingsNavigationDraft } from './reading-navigation';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 
+export const RecordReviewNavigation = createContext<CollectionNavigation | null>(null);
+
 /** Save only edited defaults. Publishing previous records always takes a separate action. */
 export function RecordDefaults({
   initial,
@@ -33,6 +39,13 @@ export function RecordDefaults({
   enabled: boolean;
 }) {
   const client = useQueryClient();
+  const owner = useContext(SettingsSessionContext);
+  const navigation = useContext(RecordReviewNavigation);
+  const region = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (navigation && owner?.subject && owner.readCurrent() && region.current)
+      navigation.restore(region.current, owner.subject);
+  }, [navigation, owner]);
   const ambient = useSettingsAmbient();
   const [baseline, setBaseline] = useState(initial);
   const [edits, setEdits] = useState<AudienceDefaults>({});
@@ -104,7 +117,7 @@ export function RecordDefaults({
         </ContentSectionTitle>
         <ContentSectionDescription>{m.library_record_defaults_help()}</ContentSectionDescription>
       </ContentSectionHeader>
-      <ContentSectionBody className="space-y-2">
+      <ContentSectionBody ref={region} className="space-y-2">
         {options.map(([kind, label, help]) => (
           <div key={kind} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm">
             <span className="wrap-anywhere">{label}</span>
@@ -119,7 +132,26 @@ export function RecordDefaults({
                 setStatus('idle');
               }}
             />
-            {help && <p className="col-span-2 text-muted-foreground">{help}</p>}
+            {help && (
+              <p className="col-span-2 text-muted-foreground">
+                {help}{' '}
+                {(kind === 'favorite' || kind === 'like') && (
+                  <a
+                    className="inline-block font-medium text-foreground underline underline-offset-4"
+                    data-history-return-key={kind}
+                    href={recordHref(getLocale(), {
+                      kind: kind === 'favorite' ? 'favorites' : 'likes',
+                      audience: 'public',
+                    })}
+                    onClick={(event) => {
+                      if (owner?.subject && owner.readCurrent()) navigation?.open(event, owner.subject);
+                    }}
+                  >
+                    {kind === 'favorite' ? m.library_review_public_links() : m.library_review_public_likes()}
+                  </a>
+                )}
+              </p>
+            )}
           </div>
         ))}
         <div className="flex flex-wrap items-center gap-2">

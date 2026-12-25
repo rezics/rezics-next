@@ -320,7 +320,9 @@ test('sending and uncertain publication replay the same frozen intent without re
     expect(f.commands).toHaveLength(2);
     expect(f.commands[1]).toEqual(f.commands[0]);
     expect(f.commands[1]?.review).toEqual(frozen);
-    expect(getByRole(view.host, 'region', { name: m.studio_article_acknowledged() })).toBeTruthy();
+    const outcome = getByRole(view.host, 'region', { name: m.studio_article_acknowledged() });
+    const open = getByRole(outcome, 'link', { name: m.board_feed_open_thread() });
+    expect(open.getAttribute('href')).toContain('/threads/thread?post=post#post-post');
     expect(view.host.querySelector('[data-slot="post-reading-body"]')).toBeNull();
     expect(queryByRole(view.host, 'region', { name: m.studio_article_current() })).toBeNull();
     await act(async () => {

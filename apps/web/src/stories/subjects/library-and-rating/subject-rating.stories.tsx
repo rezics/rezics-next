@@ -227,7 +227,7 @@ export const SignedOut: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const signIn = within(canvasElement).getByRole('link', { name: m.account_sign_in() });
+    const signIn = within(canvasElement).getByRole('link', { name: m.work_rating_rate() });
     await expect(signIn).toHaveAttribute(
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/subjects/${subject}/kokoro`)}`,

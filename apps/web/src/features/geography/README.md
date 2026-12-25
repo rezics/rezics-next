@@ -35,6 +35,8 @@ Device coordinates live in the POST body for that query. The client keeps them o
 browser storage, browser query cache, basemap, and saved subscriptions. A late fix is ignored after a viewer or
 visit change. The map may center on an admitted result. Nearby selection stays local and leaving Nearby restores
 the original visit. A failed nearby search requires another explicit center or device choice.
+Show the requested radius beside the results even when the reader changes the next radius. Changing the
+selector alone never requests device location or relabels a previous result.
 Area subscriptions open their own native surface from an
 exact administrative area. The hosted Android WebView uses its system location prompt after the same control.
 Electron uses the same map-center and text queries under its current location policy.
@@ -53,6 +55,8 @@ The [December 12 reference review](../../../../../ref/web/reference-structure.md
 GitHub Discussions kept the selected category beside its results and Reddit separated review from public activity.
 Geography keeps a selected pin and its evidence together. The map and current page share a desktop row. On a
 phone the map leaves room for the list, and keyboard users can skip straight to results. A pin focuses its row.
+On return, focus and reveal the exact selected placement once the current page admits it. Leave focus alone
+when the reader has already interacted or the selected version no longer appears.
 Draw point names from that same page as soon as the style is ready, independently of tile and font downloads.
 Prefer the selected point when labels compete for space. A label selects its pin. The list keeps the full
 names and keyboard actions even when labels do not fit or the map cannot render.
@@ -90,3 +94,11 @@ identifies the exact Subject, candidate, observed version when present, geometry
 source transfer. Cancel preserves the form. An uncertain result only retries the frozen selection and key.
 Focus the recorded version or failure before the next action. A previous observation cannot represent the
 current version after a decision. Denial removes the proposal, operands and commands together.
+
+A venue's administrative areas offer two separate routes. Open the area to browse it, or follow the named
+area directly while retaining the venue's exact map address in browser history. The subscription link carries
+only the administrative Subject ID. In an area visit keep the single follow action beside the current area.
+Transient nearby selections and fixed Zone visits do not offer this shortcut.
+
+A new unbounded place name frames its admitted page, even when the reader panned away first. Keep
+an explicit search window, fixed scope or manually restored camera. Frame only admitted geometry.

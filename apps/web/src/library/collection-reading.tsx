@@ -252,6 +252,17 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         );
       })
     : [];
+  const requestedMember = find?.kind === 'member' ? find.id : undefined;
+  const foundMember = requestedMember && matches.length === 1 ? requestedMember : undefined;
+  useEffect(() => {
+    if (!foundMember || !pageReady) return;
+    const document = region.current?.ownerDocument;
+    const row = document?.getElementById(`collection-member-${foundMember}`);
+    if (!document || !row || !region.current?.contains(row) || document.activeElement !== document.body) return;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView?.({ block: 'center' });
+  }, [foundMember, pageReady]);
+
   const titleAt = (index: number) =>
     labels[index]?.text || (members[index]!.subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
   const items = positions.map((index) => {
@@ -389,7 +400,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       ref={region}
       aria-label={m.library_collection_members()}
       data-slot="collection-reading-region"
-      className="min-w-0 space-y-2"
+      className="min-w-0 space-y-2 [&_[data-collection-occurrence-availability]:focus]:bg-accent/60"
     >
       {find && (
         <div data-collection-find className="flex min-w-0 items-center gap-2 border-b pb-2 text-sm">

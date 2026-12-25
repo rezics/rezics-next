@@ -128,14 +128,14 @@ export function AniListRowReview({
       data-anilist-match={match ?? 'pending'}
       data-anilist-started={started ? 'true' : 'false'}
     >
-      <header className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(15rem,0.65fr)] sm:items-start">
+      <header className="grid min-w-0 gap-2">
         <div className="min-w-0 space-y-1">
           <h3 className="h-auto text-lg font-semibold [overflow-wrap:anywhere]">{title}</h3>
           <p className="text-sm text-muted-foreground">
             {aniListMediaLabel(mediaType)} · {aniListMatchLabel(match, draft.skip)}
           </p>
         </div>
-        <div className="min-w-0 rounded-md bg-muted/40 p-3">
+        <div className="min-w-0">
           <ImportTarget target={draft.target} />
         </div>
       </header>

@@ -78,7 +78,7 @@ test('Offer places the actionable purchase decision with its price', async () =>
   expect(document.body.innerHTML.indexOf(m.benefit_heading())).toBeLessThan(
     document.body.innerHTML.indexOf('data-slot="offer-decision"'),
   );
-  expect(benefit.textContent).toContain(m.benefit_acquisition());
+  expect(decision.textContent).toContain(m.benefit_acquisition());
   expect(benefit.textContent).toContain(m.benefit_fixed_version());
   expect(benefit.textContent).toContain(fixedEditionTerms.source.licence);
   expect(document.body.textContent).not.toContain(m.benefit_open_reader());

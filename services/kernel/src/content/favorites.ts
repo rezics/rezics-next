@@ -479,6 +479,7 @@ export async function listFavorites(
     ...(input.collectionId ? { collectionId: input.collectionId } : {}),
     entries: page.map((row, index) => ({
       id: row.id,
+      audience: row.audience === 'public' ? ('public' as const) : ('private' as const),
       note: row.note,
       createdAt: new Date(row.createdAt).toISOString(),
       updatedAt: new Date(row.updatedAt).toISOString(),

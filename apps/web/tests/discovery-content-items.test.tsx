@@ -51,6 +51,7 @@ test('mixed discovery composes account ContentItems with catalogue rows and pres
   expect(links[1]?.closest('[data-content-item-slot="metadata"]')).not.toBeNull();
   expect(accountRow!.querySelector('[data-content-item-slot="visual"] [data-slot="cover"]')).not.toBeNull();
 
+  expect(handlelessRow!.querySelector('[data-content-item-slot="visual"] [data-slot="avatar"]')).not.toBeNull();
   expect(handlelessRow!.querySelector('h2')?.textContent).toBe('Mira Reading Room');
   expect(handlelessRow!.querySelector('a')).toBeNull();
   expect(rows[2]!.querySelector('a')?.getAttribute('href')).toBe(

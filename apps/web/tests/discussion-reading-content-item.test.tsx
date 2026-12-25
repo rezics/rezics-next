@@ -45,7 +45,6 @@ async function renderThread(page: ThreadReadingPage, personal?: ThreadReadingPer
     Post: ThreadReadingPost,
     session: personal ? 'signed-in' : 'signed-out',
     returnTo: '/',
-    signedOut: 'Sign in to reply',
     renderHeader: (title) => createElement(ThreadReadingHeader, { page, title }),
     onMutation: async () => {},
     onPageRefresh: async () => page,

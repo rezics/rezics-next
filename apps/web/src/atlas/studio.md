@@ -13,7 +13,7 @@ the map or remove the sheet.
 
 1. Give the atlas a title. Add a description and related Subjects for discovery. Name the calendar
    and set its first, last and opening dates. The initial example uses days 1 through 30.
-2. Order the sheets with the arrow buttons. The first sheet must be at the top level. A parent
+2. Use **Sheet settings** to move a sheet up or down. The first sheet must be at the top level. A parent
    gives a reader a way back, and a floor label distinguishes levels. Add a second sheet and
    select a marker on the map or in the list to create a link. A return link is a separate choice.
 3. Use the same location ID on two markers to combine visits and private notes for that location
@@ -41,6 +41,11 @@ Replacing a map assigns a fresh sheet key. Links to that sheet and its children 
 replacement. Marker settings are cleared and event text stays on the sheet without its old
 marker association. Removing a sheet also removes its events and incoming links. Children
 move up a level. Other settings on incoming markers stay intact.
+
+Starting from a drawing carries the selected sheet and visible marker into Studio. The link
+above the title returns to that view on the original revision. Preview and save follow the
+sheet and marker being edited. If a window changed, they use the nearest valid date and the
+branch required by the marker or its ancestors. The reader still checks access and spoilers.
 
 **Preview** opens the [reader](reader.tsx) with the same validated draft used by **Save draft**.
 Preview leaves the reader’s exploration records alone. Save opens the exact saved revision on

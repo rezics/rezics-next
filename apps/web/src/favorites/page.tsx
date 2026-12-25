@@ -145,6 +145,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       const entry = page.entries.find((item) => item.id === action.id);
       if (!entry) return false;
       if (action.kind === 'move') return manual;
+      if (action.kind === 'visibility' && (editing || (!entry.target && action.audience !== 'private'))) return false;
       if (
         action.kind === 'annotate' &&
         (!editing || noteConflict?.phase === 'reload' || action.expectedNote !== entry.note)

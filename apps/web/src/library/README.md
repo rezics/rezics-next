@@ -15,6 +15,15 @@ loads. An untouched suggestion alone never triggers a departure warning. Unliste
 an explicit choice. The Collection editor reads its actual visibility. Private copies and saved rules
 always start private.
 
+## Finding a Like
+
+The Liked collection only lists Subjects. Its owner can open the complete list of Likes on Subjects,
+discussions and posts, even when the Subject view is empty. Keep exact posts distinct from their
+discussion in both navigation and visibility edits. The owner list rechecks the selected record before
+editing. If it changed or disappeared, refresh the list without recreating the Like. A same-tab return
+to the same history entry and live reader restores the current page and selected row after a fresh
+read. Retain at most 20 previous cursors in memory. A fresh visit starts on the first page.
+
 ## Manage one Subject’s status
 
 On a book, open **Collections** to choose the shelf state. With no hosted chapters, show the saved
@@ -105,8 +114,17 @@ retires pending reads permanently, including A/B/A and equal successful observat
 
 ## Collection reading entrance
 
-The reading header identifies the Collection, curator and known extent. It can include a supplied description,
-visibility, update time and curator-selected presentation type. Dynamic Collections keep the applicable saved or
+Put the Collection label, known extent and kind with the heading. Keep the curator, visibility and date
+together. On the unfiltered opening page a member-sourced cover can show the next two distinct, admitted
+covers behind it. The selected cover alone owns the viewer. The curator’s description and ordered notes
+explain why the works belong together.
+
+A visitor can choose Follow and sign in for the named collection. Keep the reading address through that
+prompt. Members use the live Follow control. When opening a Subject from a collection, keep the validated
+Back to collection link above the work, including on companion views. On return visibly mark the exact
+focused item for touch and keyboard.
+
+Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 
 When a reading page shows several items, scope the header field to this page. In both the reader and editor,
@@ -860,6 +878,9 @@ Expose Edit beside Add items when the current reader can edit. Keep deletion in 
 the draft visibility beside Save, including the original audience when it changes. Each note stays beside
 its own item. In Add items, review the title, media type and available year. Keep an unsent note
 with its selected subject until that form closes, even across a switch between identical titles.
+After a successful refresh, confirm the addition with the chosen title. Find the exact new item by the
+returned occurrence ID, even across a retry of just the readback. Focus that item here or offer the
+next page to check. Start unfiltered if necessary and never substitute an earlier copy.
 The editor replaces its preview while open.
 
 Item details admit editing only from a current occurrence with a native ID. Match that ID again on the
@@ -887,6 +908,8 @@ the freshly read collection. A partial member save must never broaden access to 
 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
+Only offer selection when the member can act on a selection. Show removal and transfer separately according
+to their admission and retain pending review even if the corresponding command becomes unavailable.
 The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.
 Submitting a new position edits only the current draft, even with unsaved metadata or notes. Focus follows the
 moved occurrence's position control. Leaving the page still requires review until the draft is saved or discarded.

@@ -113,7 +113,7 @@ test('guests can sign in to rate or review the displayed Book', () => {
   const document = renderedDocument(html);
   const links = Array.from(document.querySelectorAll('a[href^="/auth/sign-in?"]'));
   expect(links).toHaveLength(2);
-  const ratings = links.filter((link) => link.textContent?.includes('Sign in to read or change your rating.'));
+  const ratings = links.filter((link) => link.textContent === 'Rate this book');
   expect(ratings).toHaveLength(1);
   for (const rating of ratings) {
     expect(rating.getAttribute('href')).toContain(encodeURIComponent(returnTo));
@@ -122,7 +122,7 @@ test('guests can sign in to rate or review the displayed Book', () => {
   expect(section.querySelector('h2')?.textContent).toBe('Ratings & Reviews');
   expect(section.querySelectorAll('button, a')).toHaveLength(1);
   const link = section.querySelector('[data-slot=book-write-review]')!;
-  expect(link.textContent).toBe('Sign in to write a review');
+  expect(link.textContent).toBe('Write a Review');
   const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
   expect(signIn.pathname).toBe('/auth/sign-in');
   const composer = new URL(signIn.searchParams.get('return_to')!, signIn);

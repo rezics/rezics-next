@@ -30,13 +30,18 @@ Choose **Chapter drafts** in the editor to return to the same page and document,
 chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
 recently updated drafts move to the top. If the page has expired, reload the first page to choose again.
 
+The chapter title wraps as you type. When it scrolls out of view, choose its name in the toolbar to return to the title.
 **Preview** reads the current text before or after saving. Choose **Write** or press Escape to return
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
-**Review addition to outline** uses the saved title by default. Expand **Placement title** to give the
+After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
 to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.
+
+After signing in again to the same account, **Resume draft** checks current ownership.
+The editor still requires the same occurrence and outline revision. No draft changes are submitted.
+A draft list or new chapter link reopens that destination after its own ownership check.
 
 To change an existing placement, open its chapter from the table of contents. The link identifies
 one occurrence and one outline revision. Studio reads the Book again and verifies both before
@@ -47,7 +52,8 @@ The editor shows the destination Book and the original placement title while you
 pinned to that occurrence. **Version history** reads an exact saved version without
 replacing the working copy. Saving an edit leaves every pin in place. **Review new pin** and **Pin this version**
 update just the selected occurrence after a fresh document check against the reviewed version and a conditional
-write against the observed outline revision. The return to the outline reads the current owner and outline page.
+write against the observed outline revision. The confirmation shows the reviewed table of contents title,
+which can differ from the document title and the previous placement title. The return to the outline reads the current owner and outline page.
 A stale draft or outline requires a new review. Copy any unsaved text before discarding it.
 If another session has saved a newer version, **Copy title and plain text** preserves your wording.
 **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the

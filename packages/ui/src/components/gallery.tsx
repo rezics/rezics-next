@@ -54,7 +54,7 @@ export function Gallery({
 }: GalleryOptions & {
   entries: readonly GalleryEntry[];
   messages: GalleryMessages;
-  navigation?: 'select' | 'numbered' | 'carousel' | 'filmstrip';
+  navigation?: 'select' | 'numbered' | 'carousel' | 'filmstrip' | 'browse';
   /** Mount only the selected image, through the caller's admitted media reader. */
   renderImage: (entry: Extract<GalleryEntry, { kind: 'image' }>, inspection?: GalleryInspection) => ReactNode;
 }) {
@@ -118,6 +118,17 @@ export function Gallery({
         <Maximize aria-hidden />
       </DialogTrigger>
     ) : null;
+  const browse = navigation === 'browse';
+  const strip = count > 1 && (
+    <GalleryFilmstrip
+      entries={entries}
+      messages={messages}
+      index={index}
+      onSelect={onSelect}
+      activeRef={activeRef}
+      renderThumbnail={options.renderThumbnail}
+    />
+  );
   const stage = staged && (
     <section data-slot="gallery" aria-label={messages.label} className="min-w-0">
       <div
@@ -134,16 +145,7 @@ export function Gallery({
       </div>
       {navigation === 'filmstrip' ? (
         <>
-          {count > 1 && (
-            <GalleryFilmstrip
-              entries={entries}
-              messages={messages}
-              index={index}
-              onSelect={onSelect}
-              activeRef={activeRef}
-              renderThumbnail={options.renderThumbnail}
-            />
-          )}
+          {strip}
           <div className="flex min-w-0 items-center gap-3 pt-1 text-sm">
             <h2
               lang={entry.lang}
@@ -228,11 +230,16 @@ export function Gallery({
           </div>
         ) : (
           <div className="min-w-0 grow basis-40 space-y-1">
-            <label htmlFor={selectId} className="block text-sm font-medium">
+            <label htmlFor={selectId} className="flex flex-wrap justify-between gap-1 text-sm font-medium">
               {messages.choose}
+              {browse && (
+                <span dir="ltr" className="text-muted-foreground tabular-nums">
+                  {index + 1} / {count}
+                </span>
+              )}
             </label>
             <NativeSelect
-              ref={activeRef}
+              ref={browse ? undefined : activeRef}
               id={selectId}
               className="w-full"
               value={entry.id}
@@ -246,24 +253,26 @@ export function Gallery({
             </NativeSelect>
           </div>
         )}
-        <div className="flex gap-1">
-          <MediaButton
-            type="button"
-            aria-label={messages.previous}
-            aria-disabled={index === 0}
-            onClick={() => index > 0 && onSelect(index - 1)}
-          >
-            <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
-          </MediaButton>
-          <MediaButton
-            type="button"
-            aria-label={messages.next}
-            aria-disabled={index === entries.length - 1}
-            onClick={() => index < entries.length - 1 && onSelect(index + 1)}
-          >
-            <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
-          </MediaButton>
-        </div>
+        {!browse && (
+          <div className="flex gap-1">
+            <MediaButton
+              type="button"
+              aria-label={messages.previous}
+              aria-disabled={index === 0}
+              onClick={() => index > 0 && onSelect(index - 1)}
+            >
+              <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
+            </MediaButton>
+            <MediaButton
+              type="button"
+              aria-label={messages.next}
+              aria-disabled={index === entries.length - 1}
+              onClick={() => index < entries.length - 1 && onSelect(index + 1)}
+            >
+              <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
+            </MediaButton>
+          </div>
+        )}
       </div>
     ) : null;
 
@@ -287,7 +296,7 @@ export function Gallery({
             options.entryAction && 'md:grid-rows-[auto_1fr]',
           )}
         >
-          {!numbered && controls}
+          {!numbered && !browse && controls}
           <div
             aria-labelledby={headingId}
             role="group"
@@ -297,13 +306,19 @@ export function Gallery({
               options.entryAction && 'md:row-end-3',
             )}
           >
-            <h2 id={headingId} lang={entry.lang} aria-live="polite" className="font-medium [overflow-wrap:anywhere]">
+            <h2
+              id={headingId}
+              lang={entry.lang}
+              aria-live="polite"
+              className={browse && count > 1 ? 'sr-only' : 'font-medium [overflow-wrap:anywhere]'}
+            >
               {entry.title}
             </h2>
             {media}
             {expandVideo}
+            {browse && strip}
           </div>
-          {numbered && controls}
+          {(numbered || browse) && controls}
           {options.entryAction}
         </section>
       )}

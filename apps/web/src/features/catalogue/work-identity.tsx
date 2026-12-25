@@ -1,5 +1,4 @@
-import { ChevronRight } from 'lucide-react';
-import { ContentItemTitleLink } from '@rezics/ui/content-item';
+import { CorrectionSubject } from './correction-subject';
 import { pickText } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
@@ -19,6 +18,7 @@ export const workLink =
 /** Render only the caller's current released identity. Recovery holders never supply this summary. */
 export function WorkIdentity({
   subject,
+  summary,
   release,
   locale,
   href,
@@ -31,6 +31,7 @@ export function WorkIdentity({
   children,
 }: {
   subject: SubjectRead['subject'];
+  summary?: SubjectRead['summary'] | undefined;
   release: Release;
   locale: string;
   href: string;
@@ -48,27 +49,23 @@ export function WorkIdentity({
   return (
     <header className="min-w-0 wrap-anywhere">
       <section aria-label={name} className="min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <Heading className="min-w-0 font-serif text-2xl font-semibold leading-tight sm:text-3xl">
-            <ContentItemTitleLink
-              stretch={false}
-              className="ui-touch-target inline-flex max-w-full items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              href={href}
-              lang={title.lang ?? undefined}
-            >
-              <span className="min-w-0">{title.text || m.subject_value_unlabelled({}, o)}</span>
-              <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-            </ContentItemTitleLink>
-          </Heading>
-          <CorrectionIdentityDetails subject={subject} locale={locale} />
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm">
-          <span lang={type.lang ?? undefined} className="text-muted-foreground">
-            {type.text || fallbackType || m.guide_missing({}, o)}
-          </span>
+        <CorrectionSubject
+          heading={Heading}
+          identity={{
+            id: subject.id,
+            typeId: subject.type,
+            summary,
+            href,
+            lang: title.lang ?? undefined,
+            label: title.text || m.subject_value_unlabelled({}, o),
+            typeLang: type.lang ?? undefined,
+            type: type.text || fallbackType || m.guide_missing({}, o),
+          }}
+          actions={<CorrectionIdentityDetails subject={subject} locale={locale} />}
+        >
           {caption && <span className="text-muted-foreground">{caption}</span>}
           <SubjectTermsEntry id={subject.id} label={title.text} locale={locale} className={workLink} />
-        </div>
+        </CorrectionSubject>
       </section>
       <div className="flex flex-wrap items-center gap-x-3">
         <nav

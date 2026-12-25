@@ -87,7 +87,7 @@ export function CollectionMemberSummary({
       {note ? (
         <p
           data-collection-note-available
-          className="line-clamp-2 border-s-2 ps-2 whitespace-pre-line text-foreground wrap-anywhere"
+          className="line-clamp-3 sm:line-clamp-2 border-s-2 ps-2 whitespace-pre-line text-foreground wrap-anywhere"
         >
           <span className="sr-only">{m.collection_reading_note()} </span>
           {note}

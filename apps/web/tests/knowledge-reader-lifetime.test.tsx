@@ -207,9 +207,12 @@ test('sign-in to reuse a public document returns to the exact publication and ke
   const mounted = await mount(visitOf(knowledgeLiveRequest, knowledgeReady), knowledgeLiveRequest, {
     returnTo: subjectReturn,
   });
-  const signInLink = () => mounted.host.querySelector('a[href^="/auth/sign-in?"]');
+  const signInLink = () =>
+    Array.from(mounted.host.querySelectorAll('a[href^="/auth/sign-in?"]')).find(
+      (link) => link.textContent === m.knowledge_transfer_copy(),
+    );
   try {
-    expect(signInLink()?.textContent).toBe(m.knowledge_private_sign_in());
+    expect(signInLink()).toBeDefined();
     const signIn = new URL(signInLink()!.getAttribute('href')!, 'https://site.test');
     const returned = new URL(signIn.searchParams.get('return_to')!, 'https://site.test');
     expect(returned.pathname).toBe(`/en/knowledge/documents/${knowledgeReadyDocument.documentId}`);
@@ -220,7 +223,9 @@ test('sign-in to reuse a public document returns to the exact publication and ke
       ...knowledgeExactRequest,
       citation: { sha256: knowledgeReadyDocument.sourceSha256, publicationId: knowledgeReadyDocument.publicationId },
     });
-    expect(mounted.host.textContent).not.toContain(m.knowledge_transfer_copy());
+    expect(Array.from(mounted.host.querySelectorAll('button'), (button) => button.textContent)).not.toContain(
+      m.knowledge_transfer_copy(),
+    );
     await mounted.show(visitOf(request!, { state: 'not-found', status: 404 }), request!);
     expect(mounted.host.textContent).toContain(m.knowledge_not_found());
     expect(mounted.host.textContent).not.toContain(knowledgePublicationText);
@@ -259,7 +264,10 @@ test('an abandoned navigation leaves the committed public document and its exact
   const first = visitOf(knowledgeLiveRequest, knowledgeReady);
   const next = { ...knowledgeLiveRequest, documentId: knowledgeOtherRevisionId };
   const mounted = await mount(first, knowledgeLiveRequest);
-  const signInHref = () => mounted.host.querySelector('a[href^="/auth/sign-in?"]')?.getAttribute('href');
+  const signInHref = () =>
+    Array.from(mounted.host.querySelectorAll('a[href^="/auth/sign-in?"]'))
+      .find((link) => link.textContent === m.knowledge_transfer_copy())
+      ?.getAttribute('href');
   try {
     const originalHref = signInHref();
     expect(originalHref).toBeDefined();

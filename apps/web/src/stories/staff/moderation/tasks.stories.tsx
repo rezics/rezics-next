@@ -34,7 +34,9 @@ export const AcceptHandoff: StoryObj<typeof meta> = {
     backToStaff(canvasElement);
     await waitFor(() => expect(view.getByText(m.staff_triage_urgent()).closest('a')).toHaveFocus());
     await userEvent.click(view.getByRole('button', { name: m.moderation_workbench_previous() }));
-    await userEvent.click(await view.findByText(m.staff_triage_incoming()));
+    const offer = await view.findByText(m.staff_triage_incoming());
+    const href = offer.closest('a')!.getAttribute('href');
+    await userEvent.click(offer);
     await expect(await view.findByText(handoffNote)).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.staff_triage_accept() }));
     await expect(await view.findByRole('button', { name: m.staff_triage_release() })).toBeEnabled();
@@ -45,5 +47,7 @@ export const AcceptHandoff: StoryObj<typeof meta> = {
     await userEvent.click(view.getByRole('button', { name: m.staff_triage_add_note() }));
     await expect(await view.findByText(note, { selector: 'li p' })).toBeVisible();
     await expect(view.getByLabelText(m.staff_triage_note())).toHaveValue('');
+    await userEvent.click(within(view.getByRole('main')).getByRole('link', { name: m.staff_triage_mine() }));
+    await waitFor(() => expect(canvasElement.ownerDocument.activeElement?.getAttribute('href')).toBe(href));
   },
 };

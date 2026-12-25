@@ -426,9 +426,9 @@ test('private outline lives in the main navigation while branches, retry and dir
     const other = rail.getByRole('link', { name: `${m.knowledge_navigation_open_document()}: Other branch` });
     expect(other.getAttribute('href')).toBe(`/knowledge/notebooks/${notebookId}/documents/${otherDocumentId}`);
     await view.click(other);
-    await view.findText(m.thread_authoring_leave_unsaved());
-    const prompt = within(document.body).getByRole('alertdialog', { name: m.thread_authoring_leave_title() });
-    expect(prompt.textContent).toContain(m.thread_authoring_leave_unsaved());
+    await view.findText(m.knowledge_note_leave_unsaved());
+    const prompt = within(document.body).getByRole('alertdialog', { name: m.knowledge_note_leave_title() });
+    expect(prompt.textContent).toContain(m.knowledge_note_leave_unsaved());
     await view.click(within(prompt).getByRole('button', { name: m.thread_authoring_stay() }));
     expect(title.value).toBe('Retain this unsaved draft');
     expect(document.querySelector('[contenteditable="true"]')).toBe(editor);

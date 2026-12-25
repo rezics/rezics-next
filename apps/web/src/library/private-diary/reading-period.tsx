@@ -1,3 +1,5 @@
+import { useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { monthName, monthLink, ReportedMonths } from '../reported-months';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
@@ -16,10 +18,16 @@ function SummaryReading({
   summary: ConsumptionSummary | ReportedYearSummary;
   counts: ConsumptionSummary | ReportedYearSummary['monthUnallocated'];
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const allTime = !('year' in summary);
   const presentation = reportPresentation(summary, counts, getLocale());
   return (
-    <div className="min-w-0 space-y-2">
-      <dl className="grid grid-cols-3 items-end gap-x-3 text-sm">
+    <div className="flex min-w-0 flex-col gap-2">
+      <dl
+        id={id + '-counts'}
+        className={`${allTime && !expanded ? 'hidden @min-[50rem]/diary:grid' : 'grid'} grid-cols-3 items-end gap-x-3 text-sm`}
+      >
         {Object.values(presentation.counts).map(({ label, value }) => (
           <div key={label} className="min-w-0">
             <dt className="text-muted-foreground">{label}</dt>
@@ -27,33 +35,59 @@ function SummaryReading({
           </div>
         ))}
       </dl>
-      <details className="border-y text-sm">
-        <LibraryDisclosureSummary className="font-medium">{m.rw_progress_about_counts()}</LibraryDisclosureSummary>
-        <div className="min-w-0 space-y-2 pb-3">
-          <p>
-            {presentation.finishPrecision
-              ? `${presentation.finishPrecision.label}: ${presentation.finishPrecision.value}`
-              : presentation.precisionUnavailable}
-          </p>
-          <p>
-            {presentation.unknownProfile.label}: {presentation.unknownProfile.value}
-          </p>
-          <p>{presentation.coverageMeaning}</p>
-          <p>{presentation.coverageScope}</p>
-          {presentation.ownerCoverage ? (
-            <>
-              <p>{presentation.ownerCoverage}</p>
-              <p>{presentation.ownerScope}</p>
-            </>
-          ) : null}
-          <p>{presentation.unknownHistory}</p>
-          <p className="text-xs text-muted-foreground">
-            {presentation.snapshot.label} · <bdi dir="ltr">{presentation.snapshot.revision}</bdi>
-          </p>
-        </div>
-      </details>
+      <Button
+        variant="ghost"
+        type="button"
+        className={`ui-control w-full whitespace-normal text-start justify-start gap-2 rounded-none border-y px-0 text-sm font-medium ${allTime ? 'order-first @min-[50rem]/diary:order-none' : ''}`}
+        aria-expanded={expanded}
+        aria-controls={allTime ? `${id}-counts ${id}` : id}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {allTime ? (
+          <>
+            <span className="me-auto @min-[50rem]/diary:hidden">{m.library_diary_all_time_counts()}</span>
+            <span className="hidden @min-[50rem]/diary:inline">{m.rw_progress_about_counts()}</span>
+          </>
+        ) : (
+          m.rw_progress_about_counts()
+        )}
+        <ChevronDown aria-hidden="true" className={expanded ? 'rotate-180' : ''} />
+      </Button>
+      <div id={id} hidden={!expanded} className="min-w-0 space-y-2 pb-3 text-sm">
+        <p>
+          {presentation.finishPrecision
+            ? `${presentation.finishPrecision.label}: ${presentation.finishPrecision.value}`
+            : presentation.precisionUnavailable}
+        </p>
+        <p>
+          {presentation.unknownProfile.label}: {presentation.unknownProfile.value}
+        </p>
+        <p>{presentation.coverageMeaning}</p>
+        <p>{presentation.coverageScope}</p>
+        {presentation.ownerCoverage ? (
+          <>
+            <p>{presentation.ownerCoverage}</p>
+            <p>{presentation.ownerScope}</p>
+          </>
+        ) : null}
+        <p>{presentation.unknownHistory}</p>
+        <p className="text-xs text-muted-foreground">
+          {presentation.snapshot.label} · <bdi dir="ltr">{presentation.snapshot.revision}</bdi>
+        </p>
+      </div>
     </div>
   );
+}
+
+export function diaryPeriodTitle(address: Pick<DiaryAddress, 'year' | 'month'>) {
+  const { month } = address;
+  return address.year === undefined
+    ? m.library_diary_period_all_time()
+    : month === undefined
+      ? m.library_diary_period_year({ year: address.year })
+      : month === 'unallocated'
+        ? m.library_diary_period_unallocated({ year: address.year })
+        : m.library_diary_period_month({ month: monthName(month), year: address.year });
 }
 
 export function ReadingPeriod({
@@ -83,17 +117,13 @@ export function ReadingPeriod({
         ? yearSummary.monthUnallocated
         : yearSummary.months.find((bucket) => bucket.month === month)
       : summary;
-  const title = allTimeSelected
-    ? m.library_diary_period_all_time()
-    : month === undefined
-      ? m.library_diary_period_year({ year: address.year! })
-      : month === 'unallocated'
-        ? m.library_diary_period_unallocated({ year: address.year! })
-        : m.library_diary_period_month({ month: monthName(month), year: address.year! });
+  const title = diaryPeriodTitle(address);
 
   return (
     <section aria-labelledby="library-diary-active-period" className="min-w-0 space-y-4">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
+      <div
+        className={`${allTimeSelected && summary ? 'sr-only @min-[50rem]/diary:not-sr-only' : ''} flex min-w-0 flex-wrap items-center justify-between gap-x-3`}
+      >
         <div className="min-w-0">
           <h2 id="library-diary-active-period" className="h-auto text-lg font-semibold [overflow-wrap:anywhere]">
             {title}
@@ -132,7 +162,7 @@ export function ReadingPeriod({
           {!allTimeSelected ? (
             <p className="text-sm text-muted-foreground">{m.library_diary_period_membership()}</p>
           ) : null}
-          <SummaryReading summary={summary} counts={counts} />
+          <SummaryReading key={title} summary={summary} counts={counts} />
           {yearSummary ? (
             <details key={yearSummary.year} className="min-w-0">
               <LibraryDisclosureSummary className="text-sm font-medium text-primary">

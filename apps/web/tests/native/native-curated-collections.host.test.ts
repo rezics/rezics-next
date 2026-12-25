@@ -774,7 +774,7 @@ async function expectEditorClosed(page: Page) {
 async function moveToCollectionBoundary(page: Page, member: NativeMember, boundary: 'start' | 'end') {
   const row = occurrenceRow(page, member.id);
   await row.getByRole('button', { name: /^More actions:/ }).click();
-  await page.getByRole('menuitem', { name: `Move to ${boundary}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: `Move to ${boundary} now`, exact: true }).click();
   await browserExpect(page.locator('[data-collection-boundary]')).toContainText(`to the Collection ${boundary}.`);
   await expectEditorClosed(page);
 }
@@ -927,7 +927,7 @@ async function sharePublishedBookOccurrence() {
 
   await reader.bringToFront();
   await reader
-    .getByRole('link', { name: 'Return to the source page', exact: true })
+    .getByRole('link', { name: 'Back to collection', exact: true })
     .and(reader.locator(`a[href=${JSON.stringify(returnAddress)}]`))
     .click();
   await browserExpect(reader).toHaveURL(sharedUrl.href);

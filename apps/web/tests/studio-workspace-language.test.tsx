@@ -193,7 +193,7 @@ async function mount(f: Awaited<ReturnType<typeof fixture>>, input = f.input, bo
     open: async (name: string) => {
       await act(async () => button(name).click());
     },
-    title: () => getByRole(host, 'textbox', { name: m.studio_workspace_title(), exact: true }) as HTMLInputElement,
+    title: () => getByRole(host, 'textbox', { name: m.studio_workspace_title(), exact: true }) as HTMLTextAreaElement,
     change: async (node: HTMLElement, value: string) => {
       await act(async () => {
         const prototype =
@@ -463,6 +463,7 @@ test('native composer completion clears operands even when completion wording di
   try {
     await v.click(workbenchCopy.ja.newDraft);
     const field = (name: string) => getByRole(v.host, 'textbox', { name, exact: true }) as HTMLInputElement;
+    await act(async () => (v.host.querySelector('.studio-native-create details summary') as HTMLElement).click());
     await v.change(field(m.studio_account_board()), 'board');
     await v.change(field(m.studio_account_title()), 'Created <原稿>');
     await act(async () => {
@@ -471,7 +472,7 @@ test('native composer completion clears operands even when completion wording di
       const clipboardData = new dom.window.DataTransfer();
       clipboardData.setData('text/html', '<h2>New private body</h2>');
       editor.dispatchEvent(new dom.window.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
-      (v.host.querySelector('.studio-native-create details summary') as HTMLElement).click();
+      (v.host.querySelector('.studio-native-create details:last-of-type summary') as HTMLElement).click();
     });
     await waitFor(() => expect(v.button(m.studio_account_create()).disabled).toBe(false));
     await v.change(field(m.own_drafts_subjects()), 'subject');

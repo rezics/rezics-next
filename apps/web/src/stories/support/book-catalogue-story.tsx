@@ -68,7 +68,7 @@ export function exactTarget(link: HTMLElement) {
 }
 
 export async function openPublishedChapters(canvas: Canvas, label: string) {
-  const volume = await canvas.findByRole('button', { name: label });
+  const volume = await canvas.findByRole('button', { name: m.book_contents_chapters() + ' · ' + label });
   const row = within(volume.closest('li')!);
   const book = row.getByRole('link', { name: label });
   await expect(book).toHaveAttribute('data-slot', 'volume-cover');

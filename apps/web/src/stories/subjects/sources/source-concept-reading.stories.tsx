@@ -1,3 +1,4 @@
+import { LibraryApplicationBoundary } from '../../../session/library-application';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
@@ -275,28 +276,30 @@ function Example({ state }: { state: State }) {
       : undefined;
   return (
     <PatternStory path={`/subjects/${id}/time-travel/concepts`}>
-      <main className="mx-auto min-w-0 max-w-screen-xl px-4 py-6 sm:px-8">
-        <SourceConceptView
-          key={state}
-          id={id}
-          locale={locale}
-          role={originalRole}
-          worksRoute={works}
-          onWorksChange={(patch) => {
-            const { condition, ...changes } = patch;
-            setWorks((previous) => ({
-              ...previous,
-              ...changes,
-              ...('condition' in patch ? { conditionText: condition ? JSON.stringify(condition) : undefined } : {}),
-            }));
-          }}
-          returnTo={origin}
-          {...(hierarchyAddress ? { hierarchyAddress } : {})}
-          {...(conceptVisit ? { conceptVisit } : {})}
-          pinUnsupported={state === 'current'}
-          transport={transport}
-        />
-      </main>
+      <LibraryApplicationBoundary>
+        <main className="mx-auto min-w-0 max-w-screen-xl px-4 py-6 sm:px-8">
+          <SourceConceptView
+            key={state}
+            id={id}
+            locale={locale}
+            role={originalRole}
+            worksRoute={works}
+            onWorksChange={(patch) => {
+              const { condition, ...changes } = patch;
+              setWorks((previous) => ({
+                ...previous,
+                ...changes,
+                ...('condition' in patch ? { conditionText: condition ? JSON.stringify(condition) : undefined } : {}),
+              }));
+            }}
+            returnTo={origin}
+            {...(hierarchyAddress ? { hierarchyAddress } : {})}
+            {...(conceptVisit ? { conceptVisit } : {})}
+            pinUnsupported={state === 'current'}
+            transport={transport}
+          />
+        </main>
+      </LibraryApplicationBoundary>
     </PatternStory>
   );
 }

@@ -33,3 +33,16 @@ A failed item read offers retry in that row. A missing item or stale revision re
 before another change. Hide other commands while editing or resolving an uncertain write. For uncertain pause,
 resume and deletion, show the action and saved condition beside retry. An account or credential mismatch
 removes the inventory, drafts and confirmation.
+
+With a current Geography read grant, a blank area editor starts with name search across cities and
+administrative areas. A selection supplies the exact Subject ID for review. Searching for a replacement
+does not submit the previous ID. The explicit ID field also works without map admission. An admitted point cannot
+stand in for a boundary. Offer a fixed radius for a point and copy the location only by explicit choice
+into empty coordinates. The native area operation requires an AdministrativeArea Polygon or MultiPolygon.
+Only the subscription operation can confirm that the boundary is approved and current. If it rejects an
+area, keep the draft and offer the same radius alternative. A rejected resume identifies the saved row.
+Clear obsolete validation when revising the draft without moving focus away from the changed field.
+
+For a fixed radius, the optional map search copies an admitted point into the editable coordinate fields.
+Do not derive a point from an area or a device. Clear the place label on manual coordinate edits. The
+saved condition contains only the fixed center and distance. It does not track the place.

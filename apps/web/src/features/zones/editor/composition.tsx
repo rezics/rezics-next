@@ -94,12 +94,14 @@ function PreviewFields({ children, isLoading }: { children: ReactNode; isLoading
 /** The COMMON editor configuration, with Zone Save/visibility controls supplied by the resource form. */
 export default function CompositionEditor({
   document,
+  title,
   metadata,
   locale,
   onChange,
   block,
 }: {
   document: CompositionDocument;
+  title: string;
   metadata: ConditionMetadata | undefined;
   locale: string;
   onChange(document: CompositionDocument): void;
@@ -120,6 +122,7 @@ export default function CompositionEditor({
       <EditorLocale.Provider value={locale}>
         <BlockRequest.Provider value={block}>
           <Puck
+            headerTitle={title}
             config={config}
             data={data}
             onChange={(edited) => {

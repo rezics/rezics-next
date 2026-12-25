@@ -327,6 +327,7 @@ export function CollectionMemberList({
   busy = false,
   canMove = true,
   canRemove = true,
+  selectable = true,
   canEditNote = true,
   textSubmitted = false,
   selectedIds = new Set(),
@@ -353,6 +354,7 @@ export function CollectionMemberList({
   busy?: boolean;
   canMove?: boolean;
   canRemove?: boolean;
+  selectable?: boolean;
   canEditNote?: boolean;
   textSubmitted?: boolean;
   selectedIds?: ReadonlySet<string>;
@@ -474,12 +476,14 @@ export function CollectionMemberList({
                     <GripVerticalIcon aria-hidden="true" />
                   </span>
                 ) : null}
-                <Checkbox
-                  checked={selectedIds.has(member.id)}
-                  disabled={busy || !onSelectionChange}
-                  aria-label={m.library_collection_select_member({ title: actionContext })}
-                  onCheckedChange={(checked) => onSelectionChange?.(member.id, checked === true)}
-                />
+                {selectable ? (
+                  <Checkbox
+                    checked={selectedIds.has(member.id)}
+                    disabled={busy || !onSelectionChange}
+                    aria-label={m.library_collection_select_member({ title: actionContext })}
+                    onCheckedChange={(checked) => onSelectionChange?.(member.id, checked === true)}
+                  />
+                ) : null}
               </ListRowControl>
             ) : null}
             <div data-content-item-slot="visual" className="min-w-0 [&_button]:relative [&_button]:z-10">
@@ -508,6 +512,7 @@ export function CollectionMemberList({
                 {editing ? (
                   <CollectionMemberSummary
                     member={member}
+                    showNote={canEditNote}
                     listPresentations={listPresentations}
                     comparisonDefinitions={comparisonDefinitions}
                   />
@@ -532,14 +537,18 @@ export function CollectionMemberList({
                 />
               </ListRowControl>
             ) : null}
-            {!editing && member.subject && member.note ? (
-              <CollectionNoteReader note={member.note} occurrence={actionContext} className="col-start-2" />
+            {(!editing || !canEditNote) && member.subject && member.note ? (
+              <CollectionNoteReader
+                note={member.note}
+                occurrence={actionContext}
+                className={editing ? 'col-span-full' : 'col-start-2'}
+              />
             ) : null}
             <ListRowControl
               data-content-item-slot="actions"
               className={`flex min-w-0 flex-wrap items-center gap-1 ${editing ? 'col-span-full @min-[44rem]/rows:not-has-[details[open]]:col-start-4 @min-[44rem]/rows:not-has-[details[open]]:row-start-1' : 'col-start-2'}`}
             >
-              {editing && member.subject ? (
+              {editing && canEditNote && member.subject ? (
                 <details
                   className="min-w-0 open:basis-full"
                   data-collection-note-editor
@@ -628,42 +637,49 @@ export function CollectionMemberList({
               ) : null}
               {editing ? (
                 <div className="ms-auto flex items-center gap-2">
-                  <Button
-                    className="ui-touch-target"
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={actionLabel(m.library_member_move_up())}
-                    title={actionLabel(m.library_member_move_up())}
-                    disabled={busy || !movable || moveUpAfter === undefined}
-                    onClick={(event) => step(event.currentTarget, moveUpAfter)}
-                  >
-                    <ArrowUpIcon aria-hidden="true" />
-                  </Button>
-                  <Button
-                    className="ui-touch-target"
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={actionLabel(m.library_member_move_down())}
-                    title={actionLabel(m.library_member_move_down())}
-                    disabled={busy || !movable || nextAfter === undefined}
-                    onClick={(event) => step(event.currentTarget, nextAfter)}
-                  >
-                    <ArrowDownIcon aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="ui-touch-target ms-2"
-                    aria-label={actionLabel(m.library_member_remove())}
-                    title={actionLabel(m.library_member_remove())}
-                    disabled={busy || !canRemove}
-                    onClick={() => onRemove?.(member.id)}
-                  >
-                    <Trash2Icon aria-hidden="true" />
-                  </Button>
+                  {canMove ? (
+                    <>
+                      {' '}
+                      <Button
+                        className="ui-touch-target"
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={actionLabel(m.library_member_move_up())}
+                        title={actionLabel(m.library_member_move_up())}
+                        disabled={busy || !movable || moveUpAfter === undefined}
+                        onClick={(event) => step(event.currentTarget, moveUpAfter)}
+                      >
+                        <ArrowUpIcon aria-hidden="true" />
+                      </Button>
+                      <Button
+                        className="ui-touch-target"
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={actionLabel(m.library_member_move_down())}
+                        title={actionLabel(m.library_member_move_down())}
+                        disabled={busy || !movable || nextAfter === undefined}
+                        onClick={(event) => step(event.currentTarget, nextAfter)}
+                      >
+                        <ArrowDownIcon aria-hidden="true" />
+                      </Button>
+                    </>
+                  ) : null}
+                  {canRemove ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="ui-touch-target ms-2"
+                      aria-label={actionLabel(m.library_member_remove())}
+                      title={actionLabel(m.library_member_remove())}
+                      disabled={busy}
+                      onClick={() => onRemove?.(member.id)}
+                    >
+                      <Trash2Icon aria-hidden="true" />
+                    </Button>
+                  ) : null}{' '}
                 </div>
               ) : null}
             </ListRowControl>

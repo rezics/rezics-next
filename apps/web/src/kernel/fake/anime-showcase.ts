@@ -53,7 +53,9 @@ import {
   bookFixtureReviewQuery,
   bookFixtureSort,
   showcaseThreadPage,
+  workThreadReadPath,
   workThreadReadingPage,
+  openingPostLocation,
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures, ratingPopulationRealms } from './ratings';
 import { storyAccountId } from './identities';
@@ -825,7 +827,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
+    path: workThreadReadPath,
     story: ({ request, match }) => {
       if (!match?.[1]?.startsWith('0193a000-')) return;
       const member = request.headers.has('authorization');
@@ -834,6 +836,7 @@ export const routes: FakeRoute[] = [
         .concat(visitorReview(member))
         .find((row) => row.id === match[1]);
       if (!thread) return;
+      if (match?.[3]) return openingPostLocation(thread, match[3]);
       if (match[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match[2]) return { status: 200, thread };
       const page = workThreadReadingPage(thread, animeSummary(thread.subjectIds[0]!, language(request)));
