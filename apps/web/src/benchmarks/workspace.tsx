@@ -3,7 +3,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { BrowserSession } from '../session/browser-state';
@@ -165,6 +165,26 @@ function Workspace({
   const send: Send = (command, confirmed) => {
     if (!locked) void run({ key: crypto.randomUUID(), command, confirmed });
   };
+  // Reading another page replaces the activating control. Leave focus alone for background
+  // refreshes and whenever the reader has already moved to another control.
+  const pageStart = useRef<HTMLButtonElement | null>(null);
+  const directoryStart = useRef<HTMLElement | null>(null);
+  const turn = useRef<HTMLButtonElement | null>(null);
+  function turnPage(button: HTMLButtonElement, next: string[]) {
+    turn.current = button;
+    setHistory(next);
+  }
+  useLayoutEffect(() => {
+    const button = turn.current;
+    if (!button || read.isPlaceholderData || read.isPending || manual) return;
+    turn.current = null;
+    const { activeElement, body } = button.ownerDocument;
+    if (activeElement !== body && activeElement !== button) return;
+    const target = pageStart.current ?? directoryStart.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  });
+
   const refresh = async () => {
     setManual(true);
     setError(undefined);
@@ -186,11 +206,20 @@ function Workspace({
     return (
       <div className={row}>
         <p role="alert">{failure(read.data && !read.data.ok ? read.data.reason : 'unavailable')}</p>
-        <Button variant="outline" onClick={refresh} disabled={read.isFetching}>
+        <Button
+          ref={pageStart}
+          className="scroll-mt-24"
+          variant="outline"
+          onClick={(event) => {
+            turn.current = event.currentTarget;
+            void refresh();
+          }}
+          disabled={read.isFetching}
+        >
           {m.knowledge_retry()}
         </Button>
         {cursor && (
-          <Button variant="outline" onClick={() => setHistory(history.slice(0, -1))}>
+          <Button variant="outline" onClick={(event) => turnPage(event.currentTarget, history.slice(0, -1))}>
             {m.contribute_back()}
           </Button>
         )}
@@ -200,12 +229,20 @@ function Workspace({
   const pager = (cursor || page.nextCursor) && (
     <nav className={row + ' mt-4'} aria-label={page.detail ? m.authored_evidence() : m.benchmark_versions()}>
       {cursor && (
-        <Button variant="outline" disabled={locked} onClick={() => setHistory(history.slice(0, -1))}>
+        <Button
+          variant="outline"
+          disabled={locked}
+          onClick={(event) => turnPage(event.currentTarget, history.slice(0, -1))}
+        >
           {m.geography_previous()}
         </Button>
       )}
       {page.nextCursor && page.nextCursor !== cursor && (
-        <Button variant="outline" disabled={locked} onClick={() => setHistory([...history, page.nextCursor!])}>
+        <Button
+          variant="outline"
+          disabled={locked}
+          onClick={(event) => turnPage(event.currentTarget, [...history, page.nextCursor!])}
+        >
           {m.geography_next()}
         </Button>
       )}
@@ -230,9 +267,11 @@ function Workspace({
         <Publish providers={page.providers} subjectId={search.subjectId} send={send} locked={locked} />
       ) : page.detail ? (
         <Version
+          pageStart={pageStart}
           accountId={accountId}
           history={history}
           visit={visit}
+          updatedAt={read.dataUpdatedAt}
           detail={page.detail}
           pager={pager}
           cursor={read.data?.cursor}
@@ -244,6 +283,7 @@ function Workspace({
         />
       ) : (
         <Directory
+          pageStart={directoryStart}
           returned={returned}
           history={history}
           initialComparison={compare}

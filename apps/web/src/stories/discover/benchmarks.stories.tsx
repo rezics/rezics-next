@@ -4,8 +4,9 @@ import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
 import { prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
 
+const extended = () => prepareBenchmarks('extended');
 const prepare = () => prepareBenchmarks();
-const recover = () => prepareBenchmarks(true);
+const recover = () => prepareBenchmarks('retry');
 const meta = {
   title: 'Discover/Benchmarks',
   id: 'pages-discover-benchmarks',
@@ -78,4 +79,32 @@ export const RetryEvidence: Story = {
     await expect(within(answer).getByRole('link', { name: /example\.org/ })).toBeVisible();
     answer.scrollIntoView({ block: 'center' });
   },
+};
+
+// The measured runs end before the external report starts.
+export const SplitEvidence: Story = {
+  ...Rankings,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    const buttons = await page.findAllByRole('button', { name: m.board_compare_action() });
+    await userEvent.click(buttons[0]!);
+    await userEvent.click(buttons[2]!);
+    await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
+    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_tasks() }), '2');
+    const answers = page.getAllByRole('article');
+    await expect(within(answers[0]!).getByText('08:45')).toBeVisible();
+    await expect(within(answers[1]!).getByText('08:30')).toBeVisible();
+    await expect(within(answers[1]!).getByRole('link', { name: /example\.org\/model-report/ })).toBeVisible();
+    answers[0]!.scrollIntoView({ block: 'center' });
+  },
+};
+
+export const LongRankings: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={extended} />,
+};
+
+export const LongIndex: Story = {
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={extended} />,
 };
