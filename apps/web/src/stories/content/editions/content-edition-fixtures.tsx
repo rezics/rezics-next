@@ -27,7 +27,26 @@ export const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
 export const creatorId = '0192f3a0-6c1e-7b2a-9d4e-000000000090';
 export const revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
 export const editionText =
-  'The quiet ending leaves room for the reader to pause. A fixed edition preserves the words as they were published.';
+  'On the last page of my copy there is a pencil mark beside a drawing of two low hills. I used to think it was a third hill.';
+export const editionEnding = 'I left the pencil mark where it was.';
+const passage = [
+  editionText,
+  'The line runs partway up the slope, stops, then starts again a little higher. When I was seven I put a fingertip on it every time my father reached the end. I wanted him to read that part again.',
+  'Years later I bought another copy. The hills were still there. The little line was gone.',
+];
+const longPassage = [
+  ...passage,
+  'For a while I had the two books open on the kitchen table. The new one lay flat. The old one had to be held open with the salt cellar. I was supposed to be packing for a move.',
+  'My sister came in carrying a roll of tape. She bent over the table and said, “Oh, I remember doing that.”',
+  'She had been trying to draw a path over the hill.',
+  'In her version of the story the little figure walked out of sight, took the long way round and came back on the other side. She wanted to know where to look for him when he did.',
+  'I asked why she had stopped halfway.',
+  '“The pencil broke.”',
+  'There was a jar of pencils on the windowsill. For the first time in years we sat down to read together. She read the words and I turned the pages. The afternoon light moved across the table until the salt cellar cast a shadow the length of a finger.',
+  'When we reached the drawing she held the book out to me. I could hear the removal van backing into the lane.',
+  'There was room to finish the path. It would have taken a couple of seconds.',
+  editionEnding,
+];
 export const editionImageAlt = 'Three connected panels lead from a draft to the highlighted fixed edition.';
 export const editionImage: DocumentImagePresentation = {
   id: '0192f3a0-6c1e-7b2a-9d4e-000000000070',
@@ -62,10 +81,7 @@ export type EditionExampleState =
 /** Constructed exact native responses, never a recording or proof of buyer delivery. */
 export async function editionFixture(state: EditionExampleState = 'published') {
   // Paragraph IDs participate in the canonical digest. Repeated reads of this revision must keep them.
-  const lines =
-    state === 'longtext'
-      ? Array.from({ length: 32 }, (_, index) => `${index + 1}. ${editionText}`).join('\n\n')
-      : editionText;
+  const lines = state === 'longtext' ? longPassage : passage;
   const illustrated = state === 'published-images' || state === 'missing-image';
   const body = normalizeDocument({
     version: documentVersion,
@@ -73,10 +89,10 @@ export async function editionFixture(state: EditionExampleState = 'published') {
     doc: {
       type: 'doc',
       content: [
-        ...lines.split('\n').map((text, index) => ({
+        ...lines.map((text, index) => ({
           type: 'paragraph',
           attrs: { id: `edition-paragraph-${index + 1}` },
-          ...(text ? { content: [{ type: 'text', text }] } : {}),
+          content: [{ type: 'text', text }],
         })),
         ...(illustrated
           ? [{ type: 'image', attrs: { id: 'edition-illustration', src: editionImage.id, alt: editionImageAlt } }]

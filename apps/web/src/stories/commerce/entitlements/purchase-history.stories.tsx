@@ -162,14 +162,13 @@ export const InspectAccessAndReturn: Story = {
     await expect(entry).toHaveAttribute('href', `/${getLocale()}/entitlements/${activeEntitlement.id}${suffix}`);
     entry.focus();
     await userEvent.keyboard('{Enter}');
-    await canvas.findByRole('heading', { name: m.rw_buyer_access_history() });
+    await canvas.findByRole('heading', { level: 2, name: m.rw_buyer_access_history() });
     await userEvent.click(canvas.getByRole('link', { name: m.benefit_open_reader() }));
     await canvas.findByText(editionText);
-    const returns = await canvas.findAllByRole('link', { name: m.content_edition_return_entitlement() });
-    await expect(returns).toHaveLength(2);
-    for (const link of returns) await expect(link).toHaveAttribute('href', entry.getAttribute('href'));
-    await userEvent.click(returns[1]!);
-    await canvas.findByRole('heading', { name: m.rw_buyer_access_history() });
+    const back = await canvas.findByRole('link', { name: m.content_edition_return_entitlement() });
+    await expect(back).toHaveAttribute('href', entry.getAttribute('href'));
+    await userEvent.click(back);
+    await canvas.findByRole('heading', { level: 2, name: m.rw_buyer_access_history() });
     const receipt = canvas.getByRole('link', { name: m.order_receipt() });
     await expect(receipt).toHaveAttribute('href', `/${getLocale()}/orders/${activeEntitlement.orderId}${suffix}`);
     await userEvent.click(receipt);
@@ -180,7 +179,7 @@ export const InspectAccessAndReturn: Story = {
       `/${getLocale()}/orders?cursor=order-window&entitlementsCursor=access-window`,
     );
     await userEvent.click(order.getByRole('link', { name: m.entitlements_detail_heading() }));
-    await canvas.findByRole('heading', { name: m.rw_buyer_access_history() });
+    await canvas.findByRole('heading', { level: 2, name: m.rw_buyer_access_history() });
     const history = within(canvas.getByRole('main')).getByRole('link', { name: m.entitlements_heading() });
     await expect(history).toHaveAttribute(
       'href',

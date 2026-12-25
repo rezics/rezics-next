@@ -7,7 +7,9 @@ The displayed Book reader match uses a bare main landmark for chapters, publishe
 [Book](../books/reader/README.md#presentation) owns exit, the outline and chapter tools. Do not mount
 the global header, search, navigation, sidebar shortcut or phone clearance while reading. Match the displayed
 path and selection together because a new address can arrive while the previous page still owns focus.
-The work, chooser and Contents use normal shell navigation.
+The work, chooser and Contents use normal shell navigation. The displayed [fixed edition reader](../content-editions/README.md)
+also uses the bare main during loading and reading, with its own purchase return. Creation and purchase records
+use normal navigation.
 
 The shell owns the single main landmark. Its `#main-content` receives skip links and navigation focus.
 Use a plain layout container inside `AppShell`, including in preview fixtures. A workspace that also

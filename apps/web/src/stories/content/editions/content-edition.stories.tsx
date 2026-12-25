@@ -7,7 +7,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import {
   ContentEditionExample,
   editionFixture,
-  type EditionExampleState,
+  editionEnding,
   editionImage,
   editionImageAlt,
   editionText,
@@ -27,13 +27,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function inspectDetails(canvasElement: HTMLElement, state: EditionExampleState = 'published') {
+async function inspectDetails(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const { metadata } = await editionFixture(state);
+  const { metadata } = await editionFixture();
   await expect(canvas.queryByText(metadata.revisionId)).toBeNull();
   const details = await openResourceDetails(canvasElement, m.content_edition_details());
+  await expect(details.getByText(metadata.licence)).toBeVisible();
+  await expect(details.getByText(m.content_edition_attribution())).toBeVisible();
+  for (const toggle of details.getAllByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }))
+    await userEvent.click(toggle);
   for (const value of [metadata.revisionId, metadata.editionId, metadata.editionRevision, metadata.sha256])
-    await waitFor(() => expect(details.getByText(value, { exact: true })).toBeVisible());
+    await expect(details.getByText(value, { exact: true })).toBeVisible();
+  for (const toggle of details.getAllByRole('button', { name: (name) => name.startsWith(m.resource_id_hide()) }))
+    await userEvent.click(toggle);
   await closeEditionDetails(canvasElement, m.content_edition_details());
 }
 
@@ -44,17 +50,14 @@ export const Published: Story = {
     await canvas.findByText(editionText);
     const heading = canvas.getByRole('heading', { level: 1, name: 'Reading the quiet ending' });
     await expect(heading).toBeVisible();
-    await expect(canvas.getByText('CC-BY-SA-4.0')).toBeVisible();
-    await inspectDetails(canvasElement);
+    await expect(canvas.queryByText('CC-BY-SA-4.0')).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.content_edition_details() })).toBeVisible();
+    await expect(canvasElement.querySelector('#phone-account-menu-button, [data-slot="sidebar"]')).toBeNull();
     const reader = within(heading.closest('article')!);
-    const returns = reader.getAllByRole('link', { name: m.content_edition_purchases() });
-    await expect(returns).toHaveLength(2);
-    for (const back of returns) await expect(back).toHaveAttribute('href', `/${getLocale()}/orders`);
+    const back = reader.getByRole('link', { name: m.content_edition_purchases() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}/orders`);
     const link = reader.getByRole('link', { name: 'Reading the quiet ending' });
     await expect(link).toHaveAttribute('href', expect.stringContaining(`/${getLocale()}/subjects/${subjectId}/`));
-    returns[0]!.focus();
-    await userEvent.tab();
-    await expect(link).toHaveFocus();
   },
 };
 export const Publishedimages: Story = {
@@ -66,7 +69,10 @@ export const Publishedimages: Story = {
     const image = await canvas.findByRole('img', { name: editionImageAlt });
     await expect(image).toHaveAttribute('alt', editionImageAlt);
     await expect(image).toHaveAttribute('src', expect.stringMatching(`/media/${editionImage.id}/webp-(320|640)$`));
-    const inspect = canvas.getByRole('button', { name: (label) => label.startsWith(m.document_image_inspect()) });
+    image.scrollIntoView({ block: 'center' });
+    const inspect = await canvas.findByRole('button', {
+      name: (label) => label.startsWith(m.document_image_inspect()),
+    });
     await userEvent.click(inspect);
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
     await expect(dialog).toHaveTextContent(editionImage.credit!.rightsHolder);
@@ -75,7 +81,7 @@ export const Publishedimages: Story = {
       editionImage.credit!.via.url,
     );
     await userEvent.keyboard('{Escape}');
-    await inspectDetails(canvasElement, 'published-images');
+    await waitFor(() => expect(inspect).toHaveFocus());
   },
 };
 export const Missingimage: Story = {
@@ -86,21 +92,24 @@ export const Missingimage: Story = {
     await canvas.findByText(editionText);
     await expect(await canvas.findByRole('img', { name: (label) => label.includes(editionImageAlt) })).toBeVisible();
     await expect(canvas.queryByText(editionImage.credit!.via.name)).toBeNull();
-    await expect(canvasElement.querySelector('img')).toBeNull();
-    await inspectDetails(canvasElement, 'missing-image');
+    await expect(canvas.queryByRole('img', { name: editionImageAlt })).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: (label) => label.startsWith(m.document_image_inspect()) }),
+    ).toBeNull();
   },
 };
 export const Longtext: Story = {
   tags: ['interaction'],
   args: { state: 'longtext' },
   play: async ({ canvasElement }) => {
-    const last = await within(canvasElement).findByText(`32. ${editionText}`);
+    const last = await within(canvasElement).findByText(editionEnding);
     last.scrollIntoView({ block: 'center' });
     await expect(last).toBeVisible();
     const reader = within(last.closest('article')!);
-    const returns = reader.getAllByRole('link', { name: m.content_edition_purchases() });
-    expect(returns).toHaveLength(2);
-    expect(returns[0]!.getAttribute('href')).toBe(returns[1]!.getAttribute('href'));
+    const back = reader.getByRole('link', { name: m.content_edition_purchases() });
+    const bounds = back.getBoundingClientRect();
+    expect(bounds.top).toBeGreaterThanOrEqual(0);
+    expect(bounds.bottom).toBeLessThanOrEqual(last.getBoundingClientRect().top);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
@@ -111,7 +120,7 @@ export const Loading: Story = {
     await expect(within(canvasElement).getByRole('status')).toHaveTextContent(m.content_edition_loading());
     await expect(canvasElement.querySelector('[data-slot="document-body"]')).toBeNull();
     await expect(within(canvasElement).queryByRole('button', { name: m.content_edition_retry() })).toBeNull();
-    await expect(within(canvasElement).queryByRole('link', { name: m.content_edition_purchases() })).toBeNull();
+    await expect(within(canvasElement).getByRole('link', { name: m.content_edition_purchases() })).toBeVisible();
   },
 };
 export const Unavailable: Story = {

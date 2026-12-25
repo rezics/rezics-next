@@ -756,6 +756,7 @@ function ShellContent({
         search?.view === 'opening' ||
         (search?.view === undefined && Boolean(search?.occurrence));
       const reading =
+        (match?.routeId === '/editions/$id' && (match.status === 'pending' || match.status === 'success')) ||
         (chapter && /^\/books\/[^/]+\/read\/?$/.test(path)) ||
         (match?.status === 'success' && /^\/books\/[^/]+\/play\/?$/.test(path));
       return { path, reading };

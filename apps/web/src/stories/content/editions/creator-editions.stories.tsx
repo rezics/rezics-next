@@ -49,14 +49,18 @@ export const Editions: Story = {
       'href',
       localizeHref(`/creator/offers/new?editionId=${publishedEditionFixture.editionId}`, options),
     );
-    const more = publishedRow.getByRole('button', { name: m.report_more({}, options) });
+    const info = publishedRow.getByRole('button', { name: m.edition_identity_details({}, options) });
     published.focus();
     await userEvent.tab();
-    await expect(more).toHaveFocus();
+    await expect(info).toHaveFocus();
     const details = await openResourceDetails(published.closest('li')!, m.edition_identity_details({}, options));
-    await expect(details.getByText(publishedEditionFixture.revisionId)).toBeVisible();
+    const revision = details.getByText(m.creator_editions_revision({}, options)).closest('div')!;
+    const toggle = within(revision).getByRole('button', { expanded: false });
+    await userEvent.click(toggle);
+    await expect(within(revision).getByText(publishedEditionFixture.revisionId)).toBeVisible();
+    await userEvent.click(toggle);
     await closeEditionDetails(canvasElement, m.edition_identity_details({}, options));
-    await waitFor(() => expect(more).toHaveFocus());
+    await waitFor(() => expect(info).toHaveFocus());
     await userEvent.tab();
     await expect(offer).toHaveFocus();
     const withdrawn = canvas.getByRole('heading', { name: m.edition_identity_withheld({}, options) }).closest('li')!;

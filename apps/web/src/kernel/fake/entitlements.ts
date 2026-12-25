@@ -53,7 +53,7 @@ export const fixedEditionTerms: ContentEditionTerms = {
     resource: { route: 0, id: '0192f3a0-6c1e-7b2a-9d4e-000000000001' },
     version: {
       revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000003',
-      sha256: '34fc4b717354c95781aadbecb503c4fff3e36a45d06298f4502294bcf672f161',
+      sha256: '6aabdac5708f7a23e415ab8e517cf070d9b27e7e3eeb4bb512a6b7a6ffb5ef2e',
     },
     action: 'edition:read',
   },
