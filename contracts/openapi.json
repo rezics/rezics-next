@@ -71999,6 +71999,43 @@
                           "type": "array",
                           "uniqueItems": true
                         },
+                        "interests": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "concept": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "label": {
+                                "maxLength": 120,
+                                "minLength": 1,
+                                "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                                "type": "string"
+                              },
+                              "property": {
+                                "enum": [
+                                  "schema:keywords",
+                                  "schema:genre"
+                                ],
+                                "type": "string"
+                              },
+                              "scheme": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "property",
+                              "scheme",
+                              "concept",
+                              "label"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
                         "sections": {
                           "items": {
                             "additionalProperties": false,
@@ -72044,6 +72081,101 @@
                               "collapsed",
                               "limit",
                               "items"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        },
+                        "topicFeeds": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "pinned": {
+                                "type": "boolean"
+                              },
+                              "terms": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "concept": {
+                                      "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "maxLength": 120,
+                                      "minLength": 1,
+                                      "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                                      "type": "string"
+                                    },
+                                    "property": {
+                                      "enum": [
+                                        "schema:keywords",
+                                        "schema:genre"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "scheme": {
+                                      "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "property",
+                                    "scheme",
+                                    "concept",
+                                    "label"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 2,
+                                "minItems": 1,
+                                "type": "array"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "zone": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "group": {
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "node": {
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "type": "string"
+                                  },
+                                  "route": {
+                                    "maxLength": 255,
+                                    "pattern": "^(?!subjects(?:/|$))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "route",
+                                  "node"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "pinned",
+                              "terms"
                             ],
                             "type": "object"
                           },
@@ -74269,6 +74401,43 @@
                         "type": "array",
                         "uniqueItems": true
                       },
+                      "interests": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "concept": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "label": {
+                              "maxLength": 120,
+                              "minLength": 1,
+                              "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                              "type": "string"
+                            },
+                            "property": {
+                              "enum": [
+                                "schema:keywords",
+                                "schema:genre"
+                              ],
+                              "type": "string"
+                            },
+                            "scheme": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "property",
+                            "scheme",
+                            "concept",
+                            "label"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 16,
+                        "type": "array"
+                      },
                       "sections": {
                         "items": {
                           "additionalProperties": false,
@@ -74314,6 +74483,101 @@
                             "collapsed",
                             "limit",
                             "items"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 32,
+                        "type": "array"
+                      },
+                      "topicFeeds": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "pinned": {
+                              "type": "boolean"
+                            },
+                            "terms": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "concept": {
+                                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "maxLength": 120,
+                                    "minLength": 1,
+                                    "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                                    "type": "string"
+                                  },
+                                  "property": {
+                                    "enum": [
+                                      "schema:keywords",
+                                      "schema:genre"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "scheme": {
+                                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "property",
+                                  "scheme",
+                                  "concept",
+                                  "label"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 2,
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "title": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                              "type": "string"
+                            },
+                            "zone": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "group": {
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "node": {
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                  "type": "string"
+                                },
+                                "route": {
+                                  "maxLength": 255,
+                                  "pattern": "^(?!subjects(?:/|$))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "route",
+                                "node"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "pinned",
+                            "terms"
                           ],
                           "type": "object"
                         },
@@ -76267,6 +76531,43 @@
                           "type": "array",
                           "uniqueItems": true
                         },
+                        "interests": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "concept": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "label": {
+                                "maxLength": 120,
+                                "minLength": 1,
+                                "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                                "type": "string"
+                              },
+                              "property": {
+                                "enum": [
+                                  "schema:keywords",
+                                  "schema:genre"
+                                ],
+                                "type": "string"
+                              },
+                              "scheme": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "property",
+                              "scheme",
+                              "concept",
+                              "label"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
                         "sections": {
                           "items": {
                             "additionalProperties": false,
@@ -76312,6 +76613,101 @@
                               "collapsed",
                               "limit",
                               "items"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        },
+                        "topicFeeds": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "pinned": {
+                                "type": "boolean"
+                              },
+                              "terms": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "concept": {
+                                      "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "maxLength": 120,
+                                      "minLength": 1,
+                                      "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                                      "type": "string"
+                                    },
+                                    "property": {
+                                      "enum": [
+                                        "schema:keywords",
+                                        "schema:genre"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "scheme": {
+                                      "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "property",
+                                    "scheme",
+                                    "concept",
+                                    "label"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 2,
+                                "minItems": 1,
+                                "type": "array"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "zone": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "group": {
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "node": {
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "type": "string"
+                                  },
+                                  "route": {
+                                    "maxLength": 255,
+                                    "pattern": "^(?!subjects(?:/|$))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "route",
+                                  "node"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "pinned",
+                              "terms"
                             ],
                             "type": "object"
                           },
