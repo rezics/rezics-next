@@ -10,6 +10,8 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
+import { Undo2 } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
@@ -207,10 +209,44 @@ function ReadingVisit({
     returnFromFootnotes,
   ]);
   const renderTools = useContext(ReadingToolsLayout);
+  // Sections and References replace the same visit bookmark. Only the last jump can be undone.
+  const [jump, setJump] = useState<'section' | 'reference'>();
+  const options = { locale: locale as never };
+  const returnLabel =
+    jump === 'reference' ? m.post_references_return_previous({}, options) : m.post_sections_return({}, options);
   const tools = (
     <>
-      {!inlineOutline && <PostReadingOutlineView outline={outline} position={position} locale={locale} />}
-      <PostReferenceView references={projection.references} position={position} locale={locale} />
+      {!inlineOutline && (
+        <PostReadingOutlineView
+          outline={outline}
+          position={position}
+          locale={locale}
+          onJump={() => setJump('section')}
+        />
+      )}
+      <PostReferenceView
+        references={projection.references}
+        position={position}
+        locale={locale}
+        onJump={() => setJump('reference')}
+      />
+      {jump && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="ui-control ms-auto"
+          title={returnLabel}
+          aria-label={returnLabel}
+          onClick={() => {
+            if (!position.requestReturn()) return;
+            position.complete();
+            if (position.isCurrent()) setJump(undefined);
+          }}
+        >
+          <Undo2 aria-hidden className="size-4 rtl:rotate-180" />
+          {m.post_sections_return_short({}, options)}
+        </Button>
+      )}
     </>
   );
   return (
@@ -233,6 +269,7 @@ function ReadingVisit({
     >
       <div
         data-slot="post-reading-controls"
+        data-post-navigation={!renderTools && !inlineOutline && outline.entries.length > 0 ? '' : undefined}
         className={renderTools ? 'mb-2' : 'mx-auto mb-3 max-w-(--post-prose-measure)'}
         lang={locale}
       >

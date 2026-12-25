@@ -11344,6 +11344,7 @@
   "post_sections_entry": "Encabezado de nivel {level}: {label}",
   "post_sections_overflow": "Hay {count} secciones visibles más que no se muestran. Continúa leyendo la publicación completa.",
   "post_sections_return": "Volver a la posición anterior",
+  "post_sections_return_short": "Volver",
   "post_sections_title": "Secciones",
   "post_sections_unavailable": "Esta sección ya no está disponible. Continúa leyendo la publicación actual.",
   "presentation_editor_active_version_details": "Detalles de la versión activa",

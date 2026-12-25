@@ -79,7 +79,7 @@ test('one bounded projection preserves visible hierarchy, duplicate positions, U
   for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
     const html = renderToStaticMarkup(<PostReadingBody document={body} locale={locale} />);
     expect(html).toContain('<h1');
-    expect(html).not.toContain('data-slot="post-reading-sections"'); // script-free full reading
+    expect(html).toContain('More 99'); // The script-free document still includes headings beyond the outline limit.
   }
 });
 

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import { lastLine } from '../post-section-article';
 import { openPostDetails } from '../post-details-interaction';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ThreadReadingPreview } from './thread-reading-preview';
@@ -63,7 +64,7 @@ export const LongDocument: Story = {
   args: { state: 'long-document', visitor: 'Signed Out' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('The final canonical paragraph remains visible in the complete discussion document.');
+    await canvas.findByText(lastLine);
     const frames = canvasElement.querySelectorAll('[data-slot="content-item-frame"]');
     await expect(frames.length).toBeGreaterThan(0);
     const document = canvasElement.querySelector('[data-slot="document-body"]');

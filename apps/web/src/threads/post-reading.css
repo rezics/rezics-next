@@ -324,7 +324,46 @@
   border-radius: 0;
 }
 
-[data-slot='post-reading-controls']:has(> div:empty) {
+/* A long post owns its navigation until its last line. Embedded outlines keep their own placement. */
+:is(.post-reading-frame, .exact-revision-reading) [data-post-navigation] {
+  position: sticky;
+  top: var(--shell-header-height, 0px);
+  container: post-navigation / inline-size;
+  z-index: 2;
+  padding-block: 0.25rem;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+
+:is(.post-reading-frame, .exact-revision-reading) [data-post-navigation] button {
+  scroll-margin-block-start: var(--shell-header-height, 0px);
+}
+
+:is(.post-reading-frame, .exact-revision-reading) .post-reading-document :is(h1, h2, h3, h4, h5, h6, a) {
+  scroll-margin-block-start: calc(var(--shell-header-height, 0px) + 4rem);
+}
+
+@container post-navigation (width < 21rem) {
+  [data-post-navigation] button {
+    padding-inline: 0.5rem;
+  }
+
+  [data-post-navigation] button[aria-haspopup] svg {
+    display: none;
+  }
+}
+
+@container post-navigation (width < 18rem) {
+  [data-post-navigation] button {
+    padding-inline: 0.25rem;
+  }
+
+  [data-post-navigation] button svg {
+    display: none;
+  }
+}
+
+[data-slot='post-reading-controls']:has(> div:empty):not(:has(nav)) {
   display: none;
 }
 

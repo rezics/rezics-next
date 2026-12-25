@@ -11344,6 +11344,7 @@
   "post_sections_entry": "見出しレベル {level}：{label}",
   "post_sections_overflow": "表示可能なセクションがほかに {count} 件あります。投稿全体を続けてお読みください。",
   "post_sections_return": "前の読書位置に戻る",
+  "post_sections_return_short": "戻る",
   "post_sections_title": "セクション",
   "post_sections_unavailable": "このセクションは利用できなくなりました。現在の投稿を続けてお読みください。",
   "presentation_editor_active_version_details": "有効なバージョンの詳細",

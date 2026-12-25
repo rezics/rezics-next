@@ -11344,6 +11344,7 @@
   "post_sections_entry": "第 {level} 級標題：{label}",
   "post_sections_overflow": "另有 {count} 個可見章節未列出。請繼續閱讀完整貼文。",
   "post_sections_return": "返回先前閱讀位置",
+  "post_sections_return_short": "返回",
   "post_sections_title": "章節",
   "post_sections_unavailable": "此章節已無法使用。請繼續閱讀目前的貼文。",
   "presentation_editor_active_version_details": "生效版本詳情",

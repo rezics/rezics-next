@@ -11344,6 +11344,7 @@
   "post_sections_entry": "Titre de niveau {level} : {label}",
   "post_sections_overflow": "{count} autres sections visibles ne sont pas répertoriées. Continuez à lire la publication complète.",
   "post_sections_return": "Revenir à la position précédente",
+  "post_sections_return_short": "Revenir",
   "post_sections_title": "Sections",
   "post_sections_unavailable": "Cette section n’est plus disponible. Continuez à lire la publication actuelle.",
   "presentation_editor_active_version_details": "Détails de la version active",

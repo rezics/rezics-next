@@ -141,7 +141,7 @@ export function ExactRevisionView({
         </div>
       ) : null}
       {page.state === 'ready' ? (
-        <section className="min-w-0 space-y-5" aria-label={m.exact_revision_heading()}>
+        <section className="exact-revision-reading min-w-0 space-y-5" aria-label={m.exact_revision_heading()}>
           <RevisionArticle
             inlineOutline={comparison}
             onCitation={setCitation}

@@ -787,9 +787,13 @@ owns its namespace independently of drafts, history, reply anchors and permalink
 the reader and keeps concealed bodies unmounted.
 
 Sections uses the shared scrollable BottomSheet on phones and Dialog on desktop. Dismissal refocuses the launcher.
-A choice closes the modal before instantly scrolling to and focusing the heading. Compact sticky
-controls wrap within the prose width. Jumps reserve the six-rem shell offset, measured launcher and a wrapping Return row.
-A missing target reports unavailability and focuses the reader.
+A choice closes the modal before instantly scrolling to and focusing the heading. A repeated label includes
+its occurrence and nearest displayed parent in the accessible name. The opening post and exact reader keep
+Sections and a single Return beside References while reading. Each jump replaces that return position.
+The row stays within the article and clears the shell header. A missing target reports unavailability and
+focuses the reader. Inline About previews three sections and returns from the heading to the selected row.
+Use `interfaces-community-post-sections--outline-journey` to browse the post, or
+`patterns-community-thread-reading--long-document` for the same document with replies.
 
 Sections and References save window and nested scroll offsets plus the last reading focus on opening. Return
 restores those offsets and focus. If an originally visible element now has no fragment inside the viewport and
