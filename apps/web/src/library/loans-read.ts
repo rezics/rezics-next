@@ -125,7 +125,7 @@ export async function loadLoansPage(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: LoansFilters & { cursor?: string; limit?: number },
+  input: LoansFilters & { cursor?: string; limit?: number; copyIds?: readonly string[] },
 ): Promise<LoansPageData> {
   const refused = await prepareSession(request, sessionEnv);
   const authorization = refused ? null : viewerCredential(request);
@@ -134,8 +134,14 @@ export async function loadLoansPage(
   const provenance = { ...predicates, requestedCursor: cursor ?? null };
   if (!authorization) return { signedIn: false, ...provenance, boundary: null, items: [], next: null };
   try {
-    const limit = input.limit ?? (filter === 'history' ? 50 : 20);
-    const query = { ...predicates, ...(cursor ? { cursor } : {}), limit };
+    const selected = input.copyIds ? new Set(input.copyIds) : null;
+    const limit = selected?.size ?? input.limit ?? (filter === 'history' ? 50 : 20);
+    const query = {
+      ...predicates,
+      ...(cursor ? { cursor } : {}),
+      ...(selected ? { copyIds: [...selected].join(',') } : {}),
+      limit,
+    };
     const result = await client['copy-loans'].get({
       query,
       headers: { authorization },
@@ -152,8 +158,10 @@ export async function loadLoansPage(
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     if (
       result.data.filter !== filter ||
+      (selected && result.data.nextCursor !== null) ||
       result.data.items.some(({ loan, copy }) => {
         if (loan.viewer?.state !== 'owner' || copy?.id !== loan.copyId) return true;
+        if (selected && !selected.delete(loan.copyId)) return true;
         if (direction && loan.direction !== direction) return true;
         if (loan.state === 'voided')
           return filter !== 'history' || loan.returnedOn !== null || !loanCalendarDay(loan.voidedOn);
@@ -250,6 +258,8 @@ export async function submitLoan(
     const { idempotencyKey, ...body } = draft;
     const result = await client['copy-loans'].post(body, { headers: writeHeaders(authorization, idempotencyKey) });
     if (result.error || !result.data?.loan) return writeLoanFailure(result.status, result.error);
+    if (result.data.loan.copyId !== draft.copyId || result.data.loan.viewer.state !== 'owner')
+      return { ok: false, reason: 'unavailable' };
     return { ok: true, loan: result.data.loan, boundary: result.data.boundary };
   } catch (error) {
     if (isPlatformClosedError(error) || error instanceof PlatformClosedError) return { ok: false, reason: 'closed' };

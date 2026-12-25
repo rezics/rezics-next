@@ -2,7 +2,7 @@ import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router';
 import { returnToCopies } from './copy-inventory-return';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { SessionRecoveryPage } from '../session';
@@ -194,10 +194,9 @@ function ExactCopyDetails({
   const [openLoan, setOpenLoan] = useState<boolean>();
   const canReview = guard.isCurrent('copy.list');
   const reviewing = canReview && review !== 'idle';
-  function closeReview() {
-    setReview('closed');
-    loanControl.current?.focus();
-  }
+  useLayoutEffect(() => {
+    if (review === 'closed') loanControl.current?.focus();
+  }, [review]);
   const originating: CopiesOrigin = {
     ...guard,
     viewer,
@@ -229,48 +228,50 @@ function ExactCopyDetails({
   }
   return (
     <>
-      {saved ? <p role="status">{m.library_copy_exact_saved()}</p> : null}
-      <CopyRow
-        as="div"
-        copy={copy}
-        ratio={rowRatio([copy.subject])}
-        showReadingContext={false}
-        detailActions={
-          <div className="flex flex-wrap gap-2 py-2">
-            {canReview ? (
-              <Button
-                ref={loanControl}
-                type="button"
-                className="ui-control"
-                aria-expanded={review === 'open'}
-                aria-controls={panelId}
-                onClick={() => {
-                  if (!guard.isCurrent('copy.list')) return;
-                  setReview(review === 'open' ? 'closed' : 'open');
-                }}
-              >
-                {m.library_loans_inspect()}
-              </Button>
-            ) : null}
-            {guard.headers('copy.update') || guard.headers('copy.delete') ? (
-              <Button
-                ref={editControl}
-                type="button"
-                variant="outline"
-                className="ui-control"
-                disabled={locked}
-                onClick={() => {
-                  if (locked || !guard.isCurrent('copy.get')) return;
-                  setSaved(false);
-                  setEditing(true);
-                }}
-              >
-                {m.library_copy_edit()}
-              </Button>
-            ) : null}
-          </div>
-        }
-      />
+      <div hidden={canReview && review === 'open'}>
+        {saved ? <p role="status">{m.library_copy_exact_saved()}</p> : null}
+        <CopyRow
+          as="div"
+          copy={copy}
+          ratio={rowRatio([copy.subject])}
+          showReadingContext={false}
+          detailActions={
+            <div className="flex flex-wrap gap-2 py-2">
+              {canReview ? (
+                <Button
+                  ref={loanControl}
+                  type="button"
+                  className="ui-control"
+                  aria-expanded={review === 'open'}
+                  aria-controls={panelId}
+                  onClick={() => {
+                    if (!guard.isCurrent('copy.list')) return;
+                    setReview('open');
+                  }}
+                >
+                  {m.library_loans_inspect()}
+                </Button>
+              ) : null}
+              {guard.headers('copy.update') || guard.headers('copy.delete') ? (
+                <Button
+                  ref={editControl}
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  disabled={locked}
+                  onClick={() => {
+                    if (locked || !guard.isCurrent('copy.get')) return;
+                    setSaved(false);
+                    setEditing(true);
+                  }}
+                >
+                  {m.library_copy_edit()}
+                </Button>
+              ) : null}
+            </div>
+          }
+        />
+      </div>
       <div id={panelId} hidden={review !== 'open'}>
         {reviewing ? (
           <CopyLoanPanel
@@ -280,7 +281,7 @@ function ExactCopyDetails({
             viewer={viewer}
             disabled={editing}
             onLoanChange={setOpenLoan}
-            standalone={{ open: review === 'open', onClose: closeReview, onLockChange: setLocked }}
+            standalone={{ open: review === 'open', onClose: () => setReview('closed'), onLockChange: setLocked }}
           />
         ) : null}
       </div>

@@ -6,23 +6,23 @@ one retained command intent. It neither resolves identities nor invents a return
 
 ## Finding a holding and reviewing a loan
 
-A nonempty Copies inventory makes one owner-scoped Open read of up to 100 loans per requested window.
-Return only the viewer, cursor coordinates, holding IDs, directions, due days and overdue flags to this
-surface. Keep matches by exact ID on the current inventory page. A matching loan can be shown immediately.
-Only exhaustion establishes that another holding has no open loan. Offer More for an unfinished lookup and
-Refresh for a failed one. Keep known matches through a pending or interrupted continuation. Retry the same
-cursor or restart from the first window. A rejected viewer or mismatched response drops the matches.
-An admitted exact check takes precedence over inventory hints in an open editor. Ignore retired visits, responses
-for another viewer and replaced inventory pages. A fresh review supplies the actual commands.
+Look up open loans for the visible inventory in one owner-scoped `copyIds` read per group of at most 100
+visible holdings, including local additions on a full page. Each selected copy
+has at most one match, even when thousands of unrelated loans have earlier due dates. Project only the
+viewer, holding IDs, directions, due days and overdue flags to the shelf and comparison. A partial page,
+duplicate or unrelated match, changed viewer or failure cannot establish that any copy is free. Retry
+the same set and retire the result when the page or viewer changes.
 
-From Loans, Record a loan leads to Copies. Open the holding by its label or inventory row. Review loan on
-the exact holding starts the same bounded lookup as the editor. A continuation offers More. Only exhaustion
-on an eligible holding can offer creation. A result for a different viewer or holding supplies neither facts
-nor actions. Both places share `CopyLoanPanel`, `LoanControls` and `LoanCommandIntent`.
+From Loans, Record a loan leads to Copies. Open the holding by its label or inventory row. The editor
+and exact holding review use the same scoped lookup for one ID. Only a complete, authorized read with
+no open match can offer creation. Keep the selected cover, title, shelf and note or source beside the
+form and matching receipt. Send only the exact copy ID and revision as copy operands. An admitted
+review takes precedence over shelf hints. No loan command changes a personal record or its progress.
 
-The exact holding and editor supply the title and saved status. Loan review keeps the label download next
-to the loan controls. Missing holdings and identical titles keep their exact references in the Loans list.
-Opening review moves focus to its heading. Close returns to the launch button and retains the mounted review.
+Review replaces the holding summary or editor with a compact view of the saved copy. Keep unsaved
+edits in the mounted editor, separate from the loan. Review focuses its heading and keeps the copy
+label download next to the loan controls. Close restores the summary or draft, returns focus to Review
+and retains the mounted review. Missing holdings and identical titles keep their exact references in Loans.
 While that review exists the editor starts no second lookup. A pending or uncertain command prevents editing
 the holding until it settles. Replacing the holding revision or losing the visit retires that review.
 

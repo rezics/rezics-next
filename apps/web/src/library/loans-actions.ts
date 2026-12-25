@@ -118,89 +118,41 @@ export const voidRecordedLoan = createServerFn({ method: 'POST' })
     return voidLoan(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
-export type OpenCopyLoanOutcome =
-  | { kind: 'found'; item: LoansPageData['items'][number] }
-  | { kind: 'continuation'; cursor: string }
-  | { kind: 'exhausted' };
+export type OpenCopyLoanRead =
+  | {
+      sessionSubject: string;
+      copyId: string;
+      boundary: NonNullable<LoansPageData['boundary']>;
+      item: LoansPageData['items'][number] | null;
+    }
+  | { error: 'forbidden' | 'unavailable' };
 
-export type OpenCopyLoanRead = {
-  sessionSubject: string | null;
-  copyId: string | null;
-  requestedCursor?: string | null;
-  page: LoansPageData;
-  item: LoansPageData['items'][number] | null;
-  outcome?: OpenCopyLoanOutcome | null;
-};
+async function openLoansForCopies(
+  request: Request,
+  copyIds: string[],
+): Promise<
+  | { sessionSubject: string; boundary: NonNullable<LoansPageData['boundary']>; items: LoansPageData['items'] }
+  | { error: 'forbidden' | 'unavailable' }
+> {
+  const page = await loadLoansPage(kernelClient(requestLocale(request) ?? 'en'), request, env as Partial<SessionEnv>, {
+    filter: 'open',
+    copyIds,
+  });
+  const subject = viewerCredential(request) && sessionSubject(request);
+  if (!subject || !page.signedIn || page.inventoryState === 'forbidden') return { error: 'forbidden' };
+  if (page.inventoryState || !page.boundary) return { error: 'unavailable' };
+  return { sessionSubject: subject, boundary: page.boundary, items: page.items };
+}
 
 export const readOpenCopyLoan = createServerFn({ method: 'GET' })
-  .validator((input: unknown) => input)
+  .validator((input: { copyId: string }) => input)
   .handler(async ({ data }): Promise<OpenCopyLoanRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const copyId =
-      data && typeof data === 'object' && 'copyId' in data && typeof data.copyId === 'string' ? data.copyId : null;
-    const request = getRequest();
-    const address = loansAddress(
-      {
-        filter: 'open',
-        ...(data && typeof data === 'object' && 'cursor' in data ? { cursor: data.cursor } : {}),
-      },
-      requestLocale(request) ?? 'en',
-    );
-    const requestedCursor = address.issue ? null : address.cursor;
-    if (address.issue) {
-      const refused = await prepareSession(request, env as Partial<SessionEnv>);
-      const subject = sessionSubject(request);
-      const credential = viewerCredential(request);
-      return {
-        sessionSubject: refused || !subject || !credential ? null : subject,
-        copyId,
-        requestedCursor,
-        page: {
-          signedIn: !refused && !!subject && !!credential,
-          filter: 'open',
-          requestedCursor,
-          inventoryState: 'unavailable',
-          boundary: null,
-          items: [],
-          next: null,
-        },
-        item: null,
-        outcome: null,
-      };
-    }
-    const page = await loadLoansPage(kernelClient(address.locale), request, env as Partial<SessionEnv>, {
-      filter: 'open',
-      ...(address.cursor !== null ? { cursor: address.cursor } : {}),
-      limit: 100,
-    });
-    const subject = sessionSubject(request);
-    const credential = viewerCredential(request);
-    if (!page.signedIn || !subject || !credential)
-      return {
-        sessionSubject: null,
-        copyId,
-        requestedCursor,
-        page: { ...page, signedIn: false, items: [], next: null },
-        item: null,
-        outcome: null,
-      };
-    const item = copyId ? (page.items.find((row) => row.loan.copyId === copyId) ?? null) : null;
-    const outcome =
-      !page.inventoryState && page.boundary && copyId
-        ? item
-          ? { kind: 'found' as const, item }
-          : page.next !== null
-            ? { kind: 'continuation' as const, cursor: page.next }
-            : { kind: 'exhausted' as const }
-        : null;
-    return {
-      sessionSubject: subject,
-      copyId,
-      requestedCursor,
-      page: { ...page, csrfToken: requestCsrfToken(request) },
-      item,
-      outcome,
-    };
+    const copyId = loanAddressId(data?.copyId);
+    if (!copyId) return { error: 'unavailable' };
+    const result = await openLoansForCopies(getRequest(), [copyId]);
+    if ('error' in result) return result;
+    return { sessionSubject: result.sessionSubject, copyId, boundary: result.boundary, item: result.items[0] ?? null };
   });
 
 /** The inventory needs no names, loan IDs or actions. Commands always use a fresh exact review. */
@@ -212,54 +164,38 @@ export type CopyLoanSummary = {
 };
 
 export const readCopyLoanSummaries = createServerFn({ method: 'GET' })
-  .validator((input: { cursor?: string }) => input)
-  .handler(
-    async ({
-      data,
-    }): Promise<{
-      sessionSubject: string;
-      cursor: string | null;
-      open: CopyLoanSummary[];
-      unavailable?: true;
-      next: string | null;
-    } | null> => {
-      setResponseHeader('cache-control', 'private, no-store');
-      const request = new Request(getRequest());
-      const address = loansAddress({ filter: 'open', cursor: data?.cursor }, requestLocale(request) ?? 'en');
-      if (address.issue || request.headers.has('authorization')) return null;
-      const page = await loadLoansPage(kernelClient(address.locale), request, env as Partial<SessionEnv>, {
-        filter: 'open',
-        limit: 100,
-        ...(address.cursor ? { cursor: address.cursor } : {}),
-      });
-      const subject = viewerCredential(request) && sessionSubject(request);
-      if (!subject || !page.signedIn || page.requestedCursor !== address.cursor) return null;
-      if (page.inventoryState === 'unavailable')
-        return { sessionSubject: subject, cursor: address.cursor, unavailable: true, open: [], next: null };
-      if (
-        page.inventoryState ||
-        !page.boundary ||
-        page.items.some(
-          ({ loan, copy }) =>
-            !loanAddressId(loan.copyId) ||
-            loan.copyId !== copy.id ||
-            copy.state !== 'available' ||
-            loan.viewer.state !== 'owner' ||
-            (loan.direction !== 'lent' && loan.direction !== 'borrowed') ||
-            (loan.dueOn !== null && !loanCalendarDay(loan.dueOn)),
-        )
+  .validator((input: { copyIds: string[] }) => input)
+  .handler(async ({ data }): Promise<{ sessionSubject: string; open: CopyLoanSummary[] } | null> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = new Request(getRequest());
+    const ids = data?.copyIds;
+    if (
+      request.headers.has('authorization') ||
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 100 ||
+      ids.some((id) => !loanAddressId(id)) ||
+      new Set(ids).size !== ids.length
+    )
+      return null;
+    const result = await openLoansForCopies(request, ids);
+    if (
+      'error' in result ||
+      result.items.some(
+        ({ loan, copy }) =>
+          copy.state !== 'available' ||
+          (loan.direction !== 'lent' && loan.direction !== 'borrowed') ||
+          (loan.dueOn !== null && !loanCalendarDay(loan.dueOn)),
       )
-        return null;
-      return {
-        sessionSubject: subject,
-        cursor: address.cursor,
-        open: page.items.map(({ loan }) => ({
-          copyId: loan.copyId,
-          direction: loan.direction,
-          dueOn: loan.dueOn,
-          overdue: loan.state === 'overdue',
-        })),
-        next: page.next,
-      };
-    },
-  );
+    )
+      return null;
+    return {
+      sessionSubject: result.sessionSubject,
+      open: result.items.map(({ loan }) => ({
+        copyId: loan.copyId,
+        direction: loan.direction,
+        dueOn: loan.dueOn,
+        overdue: loan.state === 'overdue',
+      })),
+    };
+  });

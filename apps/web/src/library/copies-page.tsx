@@ -652,7 +652,7 @@ export function CopyForm({
         aria-label={title}
         data-idempotency-key={copy?.idempotencyKey ?? addKey}
         onSubmit={submit}
-        className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere]"
+        className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere] [&:has(+[data-loan-review=open])]:hidden"
         aria-busy={pending}
         onKeyDown={(event) => {
           if (confirming && event.key === 'Escape') {

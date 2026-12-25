@@ -265,16 +265,11 @@ test('initial Copy read preserves an edited field and deliberate refresh returns
     refreshStarted.resolve(undefined);
     return refreshed.promise;
   };
-  const unavailable: OpenCopyLoanRead = {
-    sessionSubject: 'viewer',
-    copyId: 'selected-copy',
-    page: { ...source(), inventoryState: 'unavailable', boundary: null, items: [] },
-    item: null,
-  };
+  const unavailable: OpenCopyLoanRead = { error: 'unavailable' };
   const current: OpenCopyLoanRead = {
     sessionSubject: 'viewer',
     copyId: 'selected-copy',
-    page: { ...source(), items: [] },
+    boundary: loanStoryBoundary,
     item: null,
   };
   const copy = {
@@ -579,7 +574,19 @@ test('create snapshots the supplied exact copy and response day without trimming
   respond = () => (calls.length === 1 ? first.promise : retry.promise);
   const view = await mount(
     <LoanControls
-      copy={{ id: 'exact-copy', revision: 19 }}
+      copy={{
+        id: 'exact-copy',
+        revision: 19,
+        status: 'owned',
+        kind: 'physical',
+        subject: null,
+        location: 'Reading room',
+        note: 'Cloth binding',
+        source: null,
+        acquiredOn: null,
+        disposedOn: null,
+        idempotencyKey: 'copy-key',
+      }}
       today="2026-11-14"
       originating={origin}
       onRefresh={() => {}}
@@ -597,6 +604,7 @@ test('create snapshots the supplied exact copy and response day without trimming
       input.dispatchEvent(new window.Event('change', { bubbles: true }));
     });
     const heading = view.host.querySelector(`${commandForm} h4`);
+    expect(view.host.querySelector(commandForm)?.textContent).toContain('Cloth binding');
     const save = button(view.host, m.library_loans_submit());
     await act(async () => save.focus());
     await submit(view.host);
