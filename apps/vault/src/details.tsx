@@ -1,4 +1,4 @@
-import { ManagePassword } from './login-password';
+import { ManagePassword, type PasswordAction } from './login-password';
 import { useRef } from 'react';
 import { CertificateDetails } from './certificates';
 import { AuthenticatorCode } from './authenticator-code';
@@ -186,6 +186,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
 export function Details({
   view,
   rows,
+  manage,
   groups,
   writable,
   owner,
@@ -194,6 +195,7 @@ export function Details({
 }: {
   view: View;
   rows: Entry[];
+  manage: (action: PasswordAction) => void;
   groups: Groups;
   writable: boolean;
   owner: boolean;
@@ -275,7 +277,9 @@ export function Details({
               follow={follow}
               canSpend={writable && !row.deleted && !conflict}
             />
-            {writable && !conflict && row.value.kind === 'login' && <ManagePassword view={view} row={row} />}
+            {writable && !conflict && row.value.kind === 'login' && (
+              <ManagePassword view={view} row={row} manage={manage} />
+            )}
             <NativeDisclosure label={items.details}>
               <Value label={items.id} value={row.item} />
               <Value label={items.revision} value={row.id} />

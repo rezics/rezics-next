@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Entry, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
+import { PasswordHistory, passwordVersions, versionName, type LoginVersion } from './password-history';
 import { PasswordGenerator } from './password-generator';
 import { Account } from './site-login-picker';
 import { origin } from './site-origin';
@@ -9,9 +10,17 @@ import { useProfileDestination } from './vault-profile';
 import { IdleWarning, useEditorActivity } from './editor-activity';
 import { CancelPrompt, date, Failure, Field, Prompt, useClient, useReveal, useTask } from './ui';
 
-export function ManagePassword({ view, row }: { view: View; row: Entry }) {
+export type PasswordAction = { login: Login; history?: boolean };
+export function ManagePassword({
+  view,
+  row,
+  manage,
+}: {
+  view: View;
+  row: Entry;
+  manage: (action: PasswordAction) => void;
+}) {
   const client = useClient();
-  const [editing, edit] = useState<Login>();
   const site = origin(row.value.url);
   const login =
     site &&
@@ -20,11 +29,18 @@ export function ManagePassword({ view, row }: { view: View; row: Entry }) {
     );
   if (!login) return null;
   return (
-    <div>
-      <Button variant="outline" onClick={() => edit(login)}>
+    <div className="flex flex-wrap gap-2">
+      <Button variant="outline" onClick={() => manage({ login })}>
         Update password
       </Button>
-      {editing && <PasswordChange login={editing} close={() => edit(undefined)} />}
+      {login.prior &&
+        !login.audience.readers &&
+        !login.audience.standby &&
+        view.directory.owner === client.snapshot().profileId && (
+          <Button variant="outline" onClick={() => manage({ login, history: true })}>
+            Recover password
+          </Button>
+        )}
     </div>
   );
 }
@@ -33,26 +49,32 @@ const stale = 'This login or its access changed. Open the login again to review 
 
 export function PasswordChange({
   login: initial,
+  history = false,
   fromSite = false,
   retry,
   close,
-}: {
-  login: Login;
+}: PasswordAction & {
   fromSite?: boolean;
   retry?: (login: Login) => void;
   close: () => void;
 }) {
   const [login, select] = useState(initial);
   const client = useClient();
-  const identity = useProfileDestination(login.id);
+
   const { pending, run, error, clearError } = useTask();
   const [shown, reveal] = useReveal();
-  const [restore, setRestore] = useState(false);
+  const [restore, setRestore] = useState(history);
+  const [version, choose] = useState<LoginVersion>();
+  const identity = useProfileDestination(JSON.stringify([login.id, restore, version?.revision]));
   const [saved, setSaved] = useState(false);
   useEditorActivity(saved ? undefined : fromSite ? 'site' : 'login');
   const [draft, change] = useState('');
   const [generated, markGenerated] = useState(false);
   const [replacement, setReplacement] = useState<string>();
+  const review = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (version) review.current?.focus();
+  }, [version]);
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -86,18 +108,34 @@ export function PasswordChange({
   function save(password: string) {
     run(async () => {
       if (candidate()?.id !== login.id) throw Error(stale);
-      const ids = restore && prior && personal ? [login.revision, prior] : [login.revision];
+      const source = version?.revision ?? prior;
+      if (history) {
+        if (fromSite || !version || !restore || !personal) throw Error(stale);
+        const choices = await passwordVersions(client, login);
+        if (!mounted.current || document.hidden || document.documentElement.hasAttribute('data-vault-covered')) return;
+        if (
+          candidate()?.id !== login.id ||
+          !choices.some(
+            (choice) =>
+              choice.revision === source &&
+              choice.recorded === version.recorded &&
+              choice.distance === version.distance,
+          )
+        )
+          throw Error(stale);
+      }
+      const ids = restore && source && personal ? [login.revision, source] : [login.revision];
       const entries = await client.entries(login.vaultId, ids);
       const entry = entries.find((e) => e.id === login.revision);
       if (!matchesLogin(entry, login, site)) throw Error(stale);
       if (restore) {
-        const previous = entries.find((e) => e.id === prior);
+        const previous = entries.find((e) => e.id === source);
         if (
           !personal ||
-          !prior ||
+          !source ||
           entry.parents.length !== 1 ||
           entry.parents[0] !== prior ||
-          !matchesLogin(previous, { ...login, revision: prior }, site)
+          !matchesLogin(previous, { ...login, revision: source }, site)
         )
           throw Error('No available previous password for this account and website. Review History in this vault.');
         password = previous.value.secret;
@@ -124,7 +162,15 @@ export function PasswordChange({
       setSaved(true);
     });
   }
-  const title = restore ? 'Restore saved password' : 'Update password';
+  if (!latest || (!saved && latest.id !== login.id && !pending)) {
+    return (
+      <Prompt title="Login changed" description={stale} close={close}>
+        <Button onClick={close}>Close</Button>
+      </Prompt>
+    );
+  }
+  const choosing = history && !version;
+  const title = choosing ? 'Recover password' : restore ? 'Restore saved password' : 'Update password';
   return (
     <Prompt
       title={saved ? 'Password saved in Vault' : title}
@@ -166,18 +212,13 @@ export function PasswordChange({
           )}
           <Button onClick={close}>Done</Button>
         </div>
-      ) : latest?.id !== login.id && !pending ? (
-        <div className="grid gap-4">
-          <Failure message={stale} />
-          <Button onClick={close}>Close</Button>
-        </div>
       ) : (
         <form
           className="grid min-w-0 gap-4"
           autoComplete="off"
           onSubmit={(event) => {
             event.preventDefault();
-            if (pending || identity.blocked) return;
+            if (choosing || pending || identity.blocked) return;
             save(restore ? '' : draft);
           }}
         >
@@ -186,14 +227,25 @@ export function PasswordChange({
           <div className="rounded-lg bg-muted p-3">
             <Account login={login} review />
           </div>
-          {restore ? (
+          {choosing ? (
+            <PasswordHistory login={login} choose={choose} />
+          ) : restore ? (
             <div className="grid gap-2">
+              {version ? (
+                <div tabIndex={-1} ref={review} className="outline-none" role="status">
+                  <p className="font-semibold">{versionName(version)}</p>
+                  <p>{date(version.recorded)}</p>
+                </div>
+              ) : (
+                <p>
+                  Use only the password from the previous version of this login
+                  {login.recorded && <> before {date(login.recorded)}</>}.
+                </p>
+              )}
               <p>
-                Use only the password from the previous version of this login
-                {login.recorded && <> before {date(login.recorded)}</>}.
-              </p>
-              <p>
-                It must match this username and website. Other fields stay as they are. The password may be unchanged.
+                {version
+                  ? 'Restore only the password from this version. Keep the current notes and all other fields.'
+                  : 'It must match this username and website. Other fields stay as they are. The password may be unchanged.'}
               </p>
             </div>
           ) : (
@@ -246,35 +298,47 @@ export function PasswordChange({
                   </Button>
                 )}
               </div>
+              {fromSite && prior && personal && !draft && (
+                <p className="text-sm text-muted-foreground">
+                  Need an older password? Open the account in Logins and choose Recover password.
+                </p>
+              )}
               {!personal && prior && (
                 <p className="text-xs text-muted-foreground">For shared logins, review older versions in History.</p>
               )}
             </>
           )}
-          <p role="status" className="text-sm text-muted-foreground">
-            {ended && <strong className="text-foreground">The page request ended. </strong>}
-            Saving replaces this password in Vault only. The website stays unchanged.
-          </p>
-          {identity.review}
+          {!choosing && (
+            <>
+              <p role="status" className="text-sm text-muted-foreground">
+                {ended && <strong className="text-foreground">The page request ended. </strong>}
+                Saving replaces this password in Vault only. The website stays unchanged.
+              </p>
+              {identity.review}
+            </>
+          )}
           <Failure message={error} />
           <div className="flex flex-wrap justify-end gap-2">
-            {restore && (
+            {restore && !choosing && (
               <Button
                 type="button"
                 variant="ghost"
                 disabled={pending}
                 onClick={() => {
                   clearError();
-                  setRestore(false);
+                  if (history) choose(undefined);
+                  else setRestore(false);
                 }}
               >
                 Back
               </Button>
             )}
             {!pending && <CancelPrompt />}
-            <Button type="submit" disabled={pending || identity.blocked || (!draft && !restore)}>
-              {restore ? 'Restore password' : 'Save password'}
-            </Button>
+            {!choosing && (
+              <Button type="submit" disabled={pending || identity.blocked || (!draft && !restore)}>
+                {restore ? 'Restore password' : 'Save password'}
+              </Button>
+            )}
           </div>
         </form>
       )}

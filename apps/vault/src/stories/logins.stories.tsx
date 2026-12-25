@@ -241,6 +241,39 @@ export const RecoverLogin: Story = {
   },
 };
 
+export const ManualReplacement: Story = {
+  name: 'Review undo after updating in Logins',
+  args: { scenario: 'similar', page: 'logins' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: /Studio mail.*mina@example.invalid.*North Quay/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Update password' }));
+    await userEvent.click(await body.findByRole('button', { name: 'Generate password' }));
+    await userEvent.click(body.getByRole('button', { name: 'Save password' }));
+    const confirmation = within(await body.findByRole('dialog', { name: 'Password saved in Vault' }));
+    await expect(confirmation.getByText('mina@example.invalid')).toBeVisible();
+    await expect(confirmation.getByRole('button', { name: 'Review undo' })).toBeVisible();
+  },
+};
+
+export const RecoverPassword: Story = {
+  name: 'Recover a password after a later edit',
+  args: { scenario: 'rejectedLogin', page: 'logins' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: /Studio mail.*mina@example.invalid/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Recover password' }));
+    const history = within(await body.findByRole('dialog', { name: 'Recover password' }));
+    const older = await history.findByRole('button', { name: /2 versions ago/ });
+    await expect(history.getAllByRole('listitem')).toHaveLength(2);
+    await expect(history.queryByRole('button', { name: 'Restore password' })).toBeNull();
+    await userEvent.click(older);
+    const confirmation = within(await body.findByRole('dialog', { name: 'Restore saved password' }));
+    await expect(confirmation.getByText('mina@example.invalid')).toBeVisible();
+    await expect(confirmation.getByRole('button', { name: 'Restore password' })).toBeEnabled();
+  },
+};
+
 export const PreviousPassword: Story = {
   name: 'Undo a password update for one account',
   render: () => <Website many />,

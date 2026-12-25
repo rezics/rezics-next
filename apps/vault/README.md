@@ -32,8 +32,9 @@ action. Use **Back to logins** to keep your search or **All items** to browse th
 **New item** starts with Login selected. Review where the new item will be stored and who can read it.
 Locking or restarting clears the search and any unsaved draft. Nothing from the list is sent to a site.
 For a Login with a username, password and complete HTTPS address, choose **Update password**
-to change only its saved password. For a personal login, **Use previous version** recovers the
-password from the immediately preceding version when the account and origin match.
+to change only its saved password. For a personal login, **Review undo** is available after saving.
+Later, choose **Recover password** on the item to review recent versions by date and restore just
+the password. This also works offline after a restart.
 See [Update a saved login](AUTOFILL.md#update-a-saved-login) for recovery limits and
 [Fill a saved login in Chromium](AUTOFILL.md) for explicit website requests.
 When [creating an account](AUTOFILL.md#create-an-account-on-a-website), save the login and
