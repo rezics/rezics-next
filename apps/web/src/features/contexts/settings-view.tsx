@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -192,15 +193,16 @@ export function SettingsPicker({
   const o = options(locale);
   const field = useId();
   const [query, setQuery] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [requested, setRequested] = useState(1);
+  const picker = useRef<HTMLElement>(null);
   const snapshot = inventory?.kind === 'ready' ? inventory.snapshot : null;
   const listed = snapshot ? filterSettings(snapshot, query, locale) : [];
-  const page = pageSettings(listed, offset);
+  const page = pageSettings(listed, requested);
   const choice = selected && snapshot ? settingsChoice(snapshot, selected) : undefined;
   const selectedMissing = !!selected && snapshot && !choice;
   const optionsOnPage = choice && !page.items.includes(choice) ? [choice, ...page.items] : page.items;
   return (
-    <section className="space-y-3" data-context-settings-picker>
+    <section ref={picker} className="scroll-mt-20 space-y-3" data-context-settings-picker>
       <h2 id={`${field}-title`} className="text-lg font-semibold">
         {m.ctxw_policy({}, o)}
       </h2>
@@ -247,10 +249,26 @@ export function SettingsPicker({
               disabled={disabled}
               onChange={(event) => {
                 setQuery(event.target.value);
-                setOffset(0);
+                setRequested(1);
               }}
             />
           </Field>
+          <CataloguePageNavigation
+            page={page.page}
+            pages={page.pages}
+            labels={{
+              navigation: m.ctxw_policy({}, o),
+              previous: m.ctxw_previous({}, o),
+              next: m.ctxw_next({}, o),
+              page: (number) => m.library_window_number({ page: number }, o),
+            }}
+            disabled={disabled}
+            onPageChange={(target) => {
+              if (target === page.page) return;
+              setRequested(target);
+              picker.current?.scrollIntoView?.({ block: 'start' });
+            }}
+          />
           <RadioGroup
             aria-labelledby={`${field}-title`}
             className="gap-1"
@@ -293,30 +311,6 @@ export function SettingsPicker({
             </p>
           ) : null}
           {selectedMissing ? <p role="status">{m.ctxw_policy_unknown({}, o)}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            {page.previous !== null ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={actionClassName}
-                disabled={disabled}
-                onClick={() => setOffset(page.previous!)}
-              >
-                {m.ctxw_previous({}, o)}
-              </Button>
-            ) : null}
-            {page.next !== null ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={actionClassName}
-                disabled={disabled}
-                onClick={() => setOffset(page.next!)}
-              >
-                {m.ctxw_next({}, o)}
-              </Button>
-            ) : null}
-          </div>
         </>
       ) : null}
     </section>

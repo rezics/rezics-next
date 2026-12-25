@@ -3,6 +3,7 @@ import { pickText } from '@rezics/composition';
 import { ContextReturnLink } from '../contexts/return-link';
 import { editorialSubjectLinks } from './editorial-context-navigation';
 import { EditorialContextWorkspace } from './editorial-context-view';
+import { policyFixture } from '../../kernel/fake/context-policies';
 import { editorialContextFixture, type EditorialScenario } from '../../kernel/fake/editorial-context';
 import { CandidateReview } from '../../subject/candidate-review';
 import { subjectHref } from '../../subject/subject-href';
@@ -21,7 +22,17 @@ export function EditorialContextStory({
   embedded?: boolean;
 }) {
   const locale = getLocale();
-  const fixture = useMemo(() => editorialContextFixture(scenario, locale), [scenario, locale]);
+  const fixture = useMemo(() => {
+    const sample = editorialContextFixture(scenario, locale);
+    if (scenario === 'create') {
+      const policies = policyFixture({ 'schema:url': 'suppress' });
+      sample.transport.settings = {
+        choices: async () => policies,
+        captured: async (digest) => (digest === policies.snapshot.digest ? policies : { kind: 'unavailable' }),
+      };
+    }
+    return sample;
+  }, [scenario, locale]);
   const create = ['create', 'invalid', 'conflict', 'uncertain'].includes(scenario);
   const subject = fixture.review.id;
   const label = pickText(fixture.review.publicRead.subject.labels, locale).text;

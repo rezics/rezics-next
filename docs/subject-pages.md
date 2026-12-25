@@ -2080,7 +2080,9 @@ link back to Editorial Contexts. Catalogue entries with a validated Subject and 
 that Subject. Neither path transfers permission.
 
 An admitted Subject review can return to the same tab’s original Context picker and then to the selected
-directory page. The handoff retains only the latest route coordinates and keyboard intent in memory. After
+directory page. The handoff keeps the latest route coordinates, bounded
+[visited positions](filtered-lists.md#context-directory-consumer), row offset and keyboard intent in memory.
+Restore the named row in view and return keyboard focus there, falling back to the heading if it disappeared. After
 the same session rereads the active Context, the picker makes one private, authenticated Subject read with
 that Context. Only a matching Subject and Context with a current label restore the selection. A direct visit,
 changed session, failed read or redirect leaves the picker empty. Typing or choosing another Subject takes

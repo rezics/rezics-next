@@ -298,7 +298,10 @@ test('original prepared Context reader must match before any native directory, c
             : mode === 'search'
               ? actions.readContextTargets({ data: { text: 'Private', locale: 'en' }, headers })
               : mode === 'choice'
-                ? actions.readContextSubjectChoice({ data: { id: choiceId, context: fixtureId, locale: 'en' }, headers })
+                ? actions.readContextSubjectChoice({
+                    data: { id: choiceId, context: fixtureId, locale: 'en' },
+                    headers,
+                  })
                 : actions.changeContextWorkspace({ data: command, headers });
     serverReader = readerB;
     waiting.resolve();
@@ -334,7 +337,10 @@ test('the return read uses one exact authenticated Context, refusing other ident
       expect(searchNativeCalls).toHaveLength(0);
       expect(result).toEqual(
         response === 'ready'
-          ? { kind: 'ready', value: { id: choiceId, context: fixtureId, title: 'こころ', lang: 'ja', type: 'test:work' } }
+          ? {
+              kind: 'ready',
+              value: { id: choiceId, context: fixtureId, title: 'こころ', lang: 'ja', type: 'test:work' },
+            }
           : { kind: 'unavailable' },
       );
     }
@@ -718,9 +724,7 @@ test('the chooser return requires the exact review entry and the original sessio
         await enterText(input, ' ');
       } else if (outcome === 'choice') {
         await act(async () =>
-          picker.onValueChange?.([
-            { id: readerB, title: 'Another subject', types: [], typeLabel: '', cover: null },
-          ]),
+          picker.onValueChange?.([{ id: readerB, title: 'Another subject', types: [], typeLabel: '', cover: null }]),
         );
       } else if (outcome === 'aba') await act(async () => replace(client, 'aba'));
       await act(async () => gate.delivery.resolve(outcome === 'failure' || outcome === 'throw' ? outcome : 'success'));
@@ -797,45 +801,42 @@ test('directory cursor replacements keep admitted history while query, deleted a
       </QueryClientProvider>,
     ),
   );
-  const link = (label: string) => [...host.querySelectorAll('a')].find((node) => node.textContent?.trim() === label)!;
-  const move = async (label: string) => {
-    const node = link(label);
+  const link = (rel: string) => host.querySelector<HTMLAnchorElement>(`nav a[rel="${rel}"]`);
+  const move = async (rel: string) => {
+    const node = link(rel)!;
     node.focus();
     await act(async () => node.click());
     await flush();
   };
   try {
-    await until(() => !!link(m.ctxw_next()));
+    await until(() => !!link('next'));
     ready('third');
-    await move(m.ctxw_next());
-    await until(() => !!link(m.library_collections_previous()));
+    await move('next');
+    await until(() => !!link('prev'));
     expect(document.activeElement?.tagName).toBe('H1');
     ready(null);
-    await move(m.ctxw_next());
+    await move('next');
     expect(router.state.location.search.cursor).toBe('third');
-    directoryResult = { ...supplied, page: { kind: 'stale' } };
-    await move(m.library_collections_previous());
-    await until(() => host.textContent?.includes(m.ctxw_stale()) === true);
-    expect(link(m.library_collections_previous()).getAttribute('href')).toContain('cursor=second');
+    directoryResult = { ...supplied, page: { kind: 'unavailable' } };
+    await move('prev');
+    await until(() => host.textContent?.includes(m.ctxw_unavailable()) === true);
+    expect(router.state.location.search.cursor).toBe('second');
+    expect(link('prev')).toBeNull();
     ready(null);
     await act(async () => button(host as unknown as HTMLElement, m.prq_retry_page()).click());
-    await until(
-      () =>
-        !!link(m.library_collections_previous()) &&
-        !link(m.library_collections_previous()).getAttribute('href')?.includes('cursor='),
-    );
-    expect(link(m.library_collections_previous()).getAttribute('href')).not.toContain('cursor=');
-    await move(m.library_collections_first_page());
-    expect(link(m.library_collections_previous())).toBeUndefined();
+    await until(() => !!link('prev') && !link('prev')!.getAttribute('href')?.includes('cursor='));
+    expect(link('prev')!.getAttribute('href')).not.toContain('cursor=');
+    await move('prev');
+    expect(link('prev')).toBeNull();
     for (const replacement of ['query', 'deleted', 'same', 'aba'] as const) {
       ready('second');
       await act(async () => router.navigate({ href: '/en/my/contexts' }));
       // Reload through a fresh selection so the next coordinate is available.
       await act(async () => router.navigate({ href: '/en/my/contexts?query=Readers' }));
-      await until(() => !!link(m.ctxw_next()));
+      await until(() => !!link('next'));
       ready(null);
-      await move(m.ctxw_next());
-      expect(link(m.library_collections_previous())).toBeDefined();
+      await move('next');
+      expect(link('prev')).not.toBeNull();
       if (replacement === 'query' || replacement === 'deleted')
         await act(async () =>
           router.navigate({
@@ -847,13 +848,13 @@ test('directory cursor replacements keep admitted history while query, deleted a
         );
       else await act(async () => replace(client, replacement));
       await flush();
-      expect(link(m.library_collections_previous())).toBeUndefined();
+      expect(link('prev')).toBeNull();
     }
     ready('late');
     await act(async () => router.navigate({ href: '/en/my/contexts?query=Late' }));
-    await until(() => !!link(m.ctxw_next()));
+    await until(() => !!link('next'));
     const gate = hold('directory');
-    await move(m.ctxw_next());
+    await move('next');
     await gate.entered.promise;
     await act(async () => replace(client, 'aba'));
     await flush();
@@ -862,7 +863,7 @@ test('directory cursor replacements keep admitted history while query, deleted a
     await act(async () => gate.delivery.resolve('success'));
     await flush();
     expect(document.activeElement).toBe(search);
-    expect(link(m.library_collections_previous())).toBeUndefined();
+    expect(link('prev')).toBeNull();
   } finally {
     directoryResult = undefined;
     await act(async () => root.unmount());
