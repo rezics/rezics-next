@@ -60,7 +60,7 @@ import { useScopedGeoClusters } from './use-scoped-geo-clusters';
 const MapCanvas = lazy(() => import('./map-canvas'));
 const radii = [1, 5, 25, 50] as const;
 type Radius = (typeof radii)[number];
-type Visit = { key: string; scope: string; applied: GeoQuery; nearby: boolean; cursors: readonly string[] };
+type Visit = { key: string; scope: string; applied: GeoQuery; nearby: Radius | false; cursors: readonly string[] };
 type Result = Visit & ({ state: 'ready'; page: GeoPage; nearbySelection?: string } | { state: 'unavailable' });
 type Basemap = Awaited<ReturnType<GeoReaderPort['basemap']>>;
 const unstyledMap: Basemap = { version: 8, sources: {}, layers: [] };
@@ -482,7 +482,7 @@ export function GeographyWorkspace({
       search: geoSearch({ q, layer }),
       window: { kind: 'radius', center, radiusMeters: radius * 1_000 },
     };
-    void load(request, { key: queryKey, scope, applied: query, nearby: true, cursors: [] });
+    void load(request, { key: queryKey, scope, applied: query, nearby: radius, cursors: [] });
   }
 
   function requestDeviceLocation() {
@@ -734,7 +734,7 @@ export function GeographyWorkspace({
               onClick={copyMapLink}
               aria-label={m.geography_copy_link({}, localized)}
               title={m.geography_copy_link({}, localized)}
-              disabled={visible?.nearby || replacing}
+              disabled={!!visible?.nearby || replacing}
             >
               <LinkIcon aria-hidden="true" />
               <span className="hidden @xl:inline">{m.geography_copy_link({}, localized)}</span>

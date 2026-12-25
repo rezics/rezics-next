@@ -68,7 +68,7 @@ type ResultListProps = {
   page: GeoPage | undefined;
   unavailable: boolean;
   busy: boolean;
-  nearby: boolean;
+  nearby: number | false;
   selected: GeoRow | undefined;
   selectionMissing: boolean;
   zone: string | undefined;
@@ -128,8 +128,8 @@ export function GeoResultList({
         <h2 id={headingId} className="scroll-mt-24 text-lg font-semibold tracking-tight" tabIndex={-1} ref={heading}>
           {m.geography_results({}, localized)}
         </h2>
-        {!!page?.items.length && !busy && (
-          <span role="status" className={nearby ? 'sr-only' : 'text-xs text-muted-foreground tabular-nums'}>
+        {!nearby && !!page?.items.length && !busy && (
+          <span role="status" className="text-xs text-muted-foreground tabular-nums">
             {m.geography_result_count({ count: page.items.length }, localized)}
           </span>
         )}
@@ -139,6 +139,12 @@ export function GeoResultList({
           </Button>
         )}
       </div>
+      {nearby && !busy && (
+        <p role="status" className="pt-2 text-sm text-muted-foreground tabular-nums">
+          {m.geography_nearby({}, localized)} · {m.geography_kilometers({ distance: String(nearby) }, localized)}
+          {page && <> · {m.geography_result_count({ count: page.items.length }, localized)}</>}
+        </p>
+      )}
       {busy && page && (
         <p role="status" className="py-2 text-sm text-muted-foreground">
           {[m.rw_geography_updating({}, localized), applied?.q, applied?.layer && layerLabel(applied.layer, locale)]

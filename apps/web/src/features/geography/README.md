@@ -35,6 +35,8 @@ Device coordinates live in the POST body for that query. The client keeps them o
 browser storage, browser query cache, basemap, and saved subscriptions. A late fix is ignored after a viewer or
 visit change. The map may center on an admitted result. Nearby selection stays local and leaving Nearby restores
 the original visit. A failed nearby search requires another explicit center or device choice.
+Show the requested radius beside the results even when the reader changes the next radius. Changing the
+selector alone never requests device location or relabels a previous result.
 Area subscriptions open their own native surface from an
 exact administrative area. The hosted Android WebView uses its system location prompt after the same control.
 Electron uses the same map-center and text queries under its current location policy.
