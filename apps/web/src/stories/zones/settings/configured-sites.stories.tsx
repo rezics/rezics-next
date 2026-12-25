@@ -99,7 +99,7 @@ export const SavedListSource = {
       if (!field) throw new Error('The selected list filter did not receive focus.');
       return field;
     });
-    expect(canvas.getByRole('button', { name: m.zone_editor_compose() })).toHaveAttribute('aria-expanded', 'true');
+    expect(canvas.getByRole('button', { name: m.zone_editor_finish_blocks() })).toHaveAttribute('aria-expanded', 'true');
     const pages = within(canvas.getByRole('region', { name: m.zone_editor_pages() }));
     await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));
     await userEvent.click(area.getByRole('button', { name: m.rwzonehandoff_return() }));

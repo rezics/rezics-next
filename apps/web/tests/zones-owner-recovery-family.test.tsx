@@ -206,16 +206,22 @@ test('connected starter sign-in and unavailable sessions preserve the actual cre
   for (const session of ['signed-out', 'unavailable'] as const) {
     const api = zonesFixture();
     const navigate = mock(() => {});
-    await mounted(<CreateZone locale="ja" session={session} onCreate={api.create} onNavigate={navigate} />, (host) => {
-      const alert = host.querySelector('[role="alert"]')!;
-      expect(alert.querySelector('button')).toBeNull();
-      expect(alert.querySelector('a')?.getAttribute('href')).toBe(
-        session === 'signed-out' ? '/auth/sign-in?return_to=%2Fja%2Fmy%2Fzones%2Fnew' : '/ja/my/zones/new',
-      );
-      focusAction(alert.querySelector('a')!);
-      expect(api.calls).toHaveLength(0);
-      expect(navigate).not.toHaveBeenCalled();
-    });
+    await mounted(
+      <CreateZone locale="ja" initialStarter="simple" session={session} onCreate={api.create} onNavigate={navigate} />,
+      (host) => {
+        const action = host.querySelector<HTMLAnchorElement>(
+          session === 'signed-out' ? 'a[href^="/auth/sign-in"]' : '[role="alert"] a',
+        )!;
+        expect(action.getAttribute('href')).toBe(
+          session === 'signed-out'
+            ? '/auth/sign-in?return_to=%2Fja%2Fmy%2Fzones%2Fnew%3Fstarter%3Dsimple'
+            : '/ja/my/zones/new',
+        );
+        focusAction(action);
+        expect(api.calls).toHaveLength(0);
+        expect(navigate).not.toHaveBeenCalled();
+      },
+    );
   }
 });
 

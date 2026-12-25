@@ -12,7 +12,7 @@ import { enableFixtureWriting } from '../settings/routed-settings';
 import { installRoutedZoneFixture } from '../settings/routed-fixture';
 import { ZoneOwnerStory } from './owner-visit';
 
-function WorkspaceStory({ scenario = 'list' }: { scenario?: Scenario | 'loading' }) {
+function WorkspaceStory({ scenario = 'list' }: { scenario?: Scenario | 'loading' | 'signed-out' }) {
   const deleted = scenario === 'trash' || scenario === 'expired';
   return <ZoneOwnerStory path={`/my/zones?deleted=${deleted}`} scenario={scenario} />;
 }
@@ -137,6 +137,7 @@ export const DuplicateLayout: Story = {
     );
   },
 };
+export const SessionEnded: Story = { name: 'Return to My Zones after sign-out', args: { scenario: 'signed-out' } };
 export const Empty: Story = { args: { scenario: 'empty' } };
 export const Trash: Story = {
   args: { scenario: 'trash' },

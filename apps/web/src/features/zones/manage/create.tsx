@@ -1,3 +1,4 @@
+import { websiteSignInHref } from '../../../session/return-target';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   useEffect,
@@ -50,6 +51,7 @@ type NamedCommand = Pick<DuplicateCommand, 'labels' | 'primaryLanguage' | 'key'>
 type DraftProps = {
   locale: string;
   session: NavigationSession;
+  initialStarter?: string | null;
   owner?: OwnerLifetime;
   onNavigate: (href: string) => void;
 };
@@ -97,7 +99,7 @@ function ZoneDraft<T extends CreateCommand | DuplicateCommand>(props: DraftFormP
     props.owner?.snapshot ?? fixtureSnapshot,
     props.owner?.snapshot ?? fixtureSnapshot,
   );
-  return <CreateVisit key={snapshot?.incarnation ?? 'fixture'} {...props} />;
+  return <CreateVisit key={`${snapshot?.incarnation ?? 'fixture'}:${props.session}`} {...props} />;
 }
 
 function CreateVisit<T extends CreateCommand | DuplicateCommand>({
@@ -105,6 +107,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
   session,
   owner,
   duplicate,
+  initialStarter,
   makeCommand,
   onCreate,
   onNavigate,
@@ -113,8 +116,10 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
   const options = { locale: locale as never };
   const settlementFocus = useSettlementFocus();
   const initialLanguage = UI_LOCALES.find((language) => language === locale) ?? 'en';
-  const [starter, setStarter] = useState('');
-  const [labels, setLabels] = useState<ZoneConfiguration['labels'] | null>(duplicate ? {} : null);
+  const guest = !duplicate && session === 'signed-out';
+  const initial = (!duplicate && starterChoices.find((choice) => choice.id === initialStarter)?.id) || '';
+  const [starter, setStarter] = useState(initial);
+  const [labels, setLabels] = useState<ZoneConfiguration['labels'] | null>(duplicate || initial ? {} : null);
   const [primaryLanguage, setPrimaryLanguage] = useState<ZoneLanguage>(initialLanguage);
   const [command, setCommand] = useState<T | null>(null);
   const [result, setResult] = useState<CommandOutcome | null>(null);
@@ -230,7 +235,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
     );
   }
 
-  if (owner && !owner.isCurrent(capture))
+  if (!guest && owner && !owner.isCurrent(capture))
     return session === 'signed-out' ? (
       <ZoneFeedback failure={{ kind: 'signed-out' }} locale={locale} returnTo={signInReturnTo} />
     ) : (
@@ -238,7 +243,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
     );
   const invalid = result?.kind === 'invalid';
   const hasAuthoredNames = Object.values(labels ?? {}).some((name) => name.length > 0);
-  const hasEffectiveDraft = starter !== '' || primaryLanguage !== initialLanguage || hasAuthoredNames;
+  const hasEffectiveDraft = starter !== initial || primaryLanguage !== initialLanguage || hasAuthoredNames;
   const requestMayComplete = busy || inFlight.current || result?.kind === 'unavailable';
   const createdName = result?.kind === 'saved' ? pickZoneName(result.zone, locale) : null;
   const requestStarter =
@@ -258,7 +263,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
         session={session}
         {...(owner ? { owner } : {})}
         capture={capture}
-        needsDecision={() => !creationSucceeded.current && (hasEffectiveDraft || requestMayComplete)}
+        needsDecision={() => !guest && !creationSucceeded.current && (hasEffectiveDraft || requestMayComplete)}
         requestMayComplete={requestMayComplete}
         onLeave={() => {
           leftVisit.current = true;
@@ -309,13 +314,13 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
         </section>
       ) : session === 'unknown' ? (
         <p role="status">{m.zones_owner_loading({}, options)}</p>
-      ) : session !== 'signed-in' ? (
+      ) : !guest && session !== 'signed-in' ? (
         <ZoneFeedback
           failure={{ kind: session === 'signed-out' ? 'signed-out' : 'unavailable' }}
           locale={locale}
           returnTo={signInReturnTo}
         />
-      ) : owner && !capture ? (
+      ) : !guest && owner && !capture ? (
         <p role="status">{m.zones_owner_loading({}, options)}</p>
       ) : (
         <form
@@ -365,7 +370,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                       })),
                     ]}
                     onValueChange={(value) => {
-                      if (!isCurrent(capture)) return;
+                      if (!guest && !isCurrent(capture)) return;
                       const id = value ?? '';
                       setStarter(id);
                       setLabels(
@@ -448,7 +453,9 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   )}
                 </div>
                 <FieldDescription id={`${starterId}-zone-starter-help`} className="text-sm leading-relaxed">
-                  {selectedStarter?.id === 'simple' ? m.zones_create_simple_help({}, options) : m.zones_create_starter_help({}, options)}
+                  {selectedStarter?.id === 'simple'
+                    ? m.zones_create_simple_help({}, options)
+                    : m.zones_create_starter_help({}, options)}
                 </FieldDescription>
               </section>
             ) : null}
@@ -467,7 +474,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   locale={locale}
                   labels={labels}
                   primaryLanguage={primaryLanguage}
-                  disabled={frozen}
+                  disabled={guest || frozen}
                   errors={invalid ? result.fields : undefined}
                   onChange={(names) => {
                     if (!isCurrent(capture)) return;
@@ -555,7 +562,14 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                 {m.rwzonestart_review({}, options)}
               </Button>
             ) : null}
-            {duplicate || selectedStarter ? (
+            {guest && selectedStarter ? (
+              <a
+                className={cn(buttonVariants({ size: 'lg' }), 'ui-control-lg min-w-0 text-start')}
+                href={websiteSignInHref(signInReturnTo + '?starter=' + encodeURIComponent(selectedStarter.id))}
+              >
+                {m.zones_create_submit({}, options)}
+              </a>
+            ) : duplicate || selectedStarter ? (
               <Button
                 className="ui-control-lg min-w-0 text-start"
                 size="lg"

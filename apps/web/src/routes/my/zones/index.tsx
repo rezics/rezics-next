@@ -1,3 +1,4 @@
+import { requireSignedIn } from '../../../session/guard';
 import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useSession } from '../../../session/query';
@@ -10,6 +11,7 @@ import { captureOwnerRead, sameOwnerRead, useOwnerLifetime } from '../../../feat
 import type { CommandOutcome, ListOutcome } from '../../../features/zones/manage/model';
 
 export const Route = createFileRoute('/my/zones/')({
+  beforeLoad: requireSignedIn,
   validateSearch: listInput,
   loaderDeps: ({ search }) => ({ input: listInput(search), locale: getLocale() }),
   loader: async ({ context, deps, abortController }) => {
