@@ -20,36 +20,22 @@ import { catalogueIntakeFixture } from '../changes-and-corrections/catalogue-cre
 const source = { id: '01939240-28a1-7c61-870c-f64ca28d03f2', label: 'North Quay · Winter colours' };
 const live = () => true;
 
-function MissingWorkExample({ refused = false, part }: { refused?: boolean; part?: 'chapter' | 'track' | 'scene' }) {
-  const property =
-    part === 'scene'
-      ? 'rezics:scene'
-      : part === 'chapter'
-        ? 'rezics:chapter'
-        : part === 'track'
-          ? 'schema:track'
-          : 'rezics:variantOf';
-  const title =
-    part === 'scene'
-      ? 'The Last Crossing'
-      : part === 'chapter'
-        ? 'The Night Train · Illustrated edition'
-        : part === 'track'
-          ? 'Harbour sessions'
-          : source.label;
+const examples = {
+  variant: { property: 'rezics:variantOf', title: source.label, type: 'rezics:CreativeAsset' },
+  scene: { property: 'rezics:scene', title: 'The Last Crossing', type: 'schema:Movie' },
+  chapter: { property: 'rezics:chapter', title: 'The Night Train · Illustrated edition', type: 'bf:Instance' },
+  track: { property: 'schema:track', title: 'Harbour sessions', type: 'schema:MusicAlbum' },
+  bundle: { property: 'rezics:includedWork', title: 'Harbour lights · Complete collection', type: 'rezics:GameBundle' },
+} as const;
+
+function MissingWorkExample({ refused = false, part }: { refused?: boolean; part?: keyof typeof examples }) {
+  const { property, title, type } = examples[part ?? 'variant'];
   const locale = getLocale();
   const { creation, relations } = useMemo(() => {
     const read = structuredClone(recorded) as unknown as SubjectRead;
     Object.assign(read.subject, {
       id: source.id,
-      type:
-        part === 'scene'
-          ? 'schema:Movie'
-          : part === 'chapter'
-            ? 'bf:Instance'
-            : part === 'track'
-              ? 'schema:MusicAlbum'
-              : 'rezics:CreativeAsset',
+      type,
       release: definitions.digest,
       labels: { en: title },
       statements: {},
@@ -58,7 +44,7 @@ function MissingWorkExample({ refused = false, part }: { refused?: boolean; part
     const relations = relationFixture('empty', locale, read);
     relations.setActions(['subject.propose']);
     return { creation: catalogueIntakeFixture('ready', locale, false, refused ? 'gate' : undefined), relations };
-  }, [locale, refused, part, title]);
+  }, [locale, refused, type, title]);
   const [token, setToken] = useState<string>();
   const [returned, setReturned] = useState<RelatedWorkHandoff>();
   const path = subjectViewHref({ id: source.id, label: title }, locale, 'relation-edit');
@@ -222,6 +208,7 @@ function addPart(part: 'chapter' | 'track'): StoryObj<typeof meta> {
 export const AddPrintChapter = addPart('chapter');
 export const AddTrackWithoutAudio = addPart('track');
 
+export const Bundle: StoryObj<typeof meta> = { args: { part: 'bundle' } };
 export const Scene: StoryObj<typeof meta> = { args: { part: 'scene' } };
 export const AddSceneWithoutVideo: StoryObj<typeof meta> = {
   args: { part: 'scene' },
