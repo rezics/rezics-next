@@ -1,19 +1,21 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useCriteriaQuery } from './header-search/criteria-query';
-import { useRouter } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { captureSearchResultReturn, settleSearchResultReturn } from './search-window/result-return';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Search } from 'lucide-react';
 import { PageHeading } from '../shell/page-heading';
 import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';
-import { browserSessionOwner, type BrowserSession } from '../session/browser-state';
+import { websiteSignInHref } from '../session/return-target';
+import { readerSessionSource } from '../reader/lifetime';
+import type { BrowserSession } from '../session/browser-state';
 import { searchSessionOwner } from './search-session-owner';
-import { parseRealmAuthor, realmAuthorHref, realmIdPattern } from './realm-author';
+import { parseRealmAuthor, realmAuthorHref, realmIdPattern, type RealmAuthorFields } from './realm-author';
 import { RealmAuthorResults } from './realm-author-results';
 import { readRealmAuthor } from './realm-author-server';
 
@@ -40,16 +42,29 @@ export function RealmAuthorSearchPage({
   session: BrowserSession;
 }) {
   const { fields, valid } = parsed;
-  const owner = searchSessionOwner(session);
-  const { revision } = useSyncExternalStore(
-    browserSessionOwner.subscribe,
-    browserSessionOwner.getSnapshot,
-    browserSessionOwner.getServerSnapshot,
-  );
-  const active = valid && !!fields.author && !!fields.realm;
+  const self = fields.scope === 'self';
+  const source = readerSessionSource(useQueryClient());
+  const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
+  const signedIn = session.state === 'signed-in' && !!session.subject && source.read()?.subject === session.subject;
+  const owner = !self || signedIn ? searchSessionOwner(session) : null;
+  const active = valid && (self || !!fields.author) && !!fields.realm;
+  const [departure, setDeparture] = useState({ hidden: false, visit: 0 });
+  useLayoutEffect(() => {
+    if (!self) return;
+    const hide = () => setDeparture(({ visit }) => ({ hidden: true, visit: visit + 1 }));
+    const show = (event: PageTransitionEvent) => {
+      if (event.persisted) setDeparture(({ visit }) => ({ hidden: false, visit: visit + 1 }));
+    };
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', show);
+    return () => {
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', show);
+    };
+  }, [self]);
   const rows = useQuery({
-    queryKey: ['realm-author', locale, owner, revision, fields],
-    enabled: active && owner !== null,
+    queryKey: ['realm-author', locale, owner, revision, fields, departure.visit],
+    enabled: active && owner !== null && !departure.hidden,
     queryFn: ({ signal }) => readRealmAuthor({ data: { ...fields, locale, owner: owner! }, signal }),
     retry: false,
     gcTime: 0,
@@ -63,6 +78,118 @@ export function RealmAuthorSearchPage({
     if (router && owner && active)
       settleSearchResultReturn(router, reader, fields.cursor ?? null, locale, !rows.isFetching, results.current);
   }, [router, owner, reader, fields.cursor, locale, active, rows.isFetching]);
+  const showError =
+    active && (session.state === 'unavailable' || (owner && (rows.isError || rows.data?.state === 'unavailable')));
+  if (departure.hidden) return null;
+  const personalRealm =
+    self && owner && !rows.isError && !rows.isFetching && rows.data?.state === 'ready' ? rows.data : null;
+  return (
+    <div
+      className={
+        self ? 'mx-auto w-full max-w-3xl space-y-3 pb-6' : 'mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-8'
+      }
+    >
+      {self ? (
+        <>
+          {personalRealm ? (
+            <Link
+              to="/realms/$id"
+              params={{ id: personalRealm.realmId }}
+              className="inline-flex min-h-11 items-center gap-2 text-sm hover:underline"
+            >
+              <ArrowRight className="size-4 shrink-0 rotate-180" aria-hidden="true" />
+              <bdi className="wrap-anywhere">{personalRealm.realmTitle}</bdi>
+            </Link>
+          ) : (
+            <Link to="/realms" className="inline-flex min-h-11 items-center gap-2 text-sm hover:underline">
+              <ArrowRight className="size-4 rotate-180" aria-hidden="true" />
+              {m.realms_heading({}, options)}
+            </Link>
+          )}
+          <PageHeading>{m.my_realms_contributions({}, options)}</PageHeading>
+        </>
+      ) : (
+        <RealmAuthorForm
+          fields={fields}
+          locale={locale}
+          title={rows.data?.state === 'ready' ? rows.data.realmTitle : undefined}
+        />
+      )}
+      {!valid ? (
+        <p role="alert">
+          {self ? m.search_realm_author_missing({}, options) : m.search_realm_author_invalid({}, options)}
+        </p>
+      ) : self && session.state === 'signed-out' ? (
+        <a
+          className="inline-flex min-h-11 items-center underline"
+          href={websiteSignInHref(
+            realmAuthorHref(locale, {
+              scope: 'self',
+              realm: fields.realm,
+              kind: fields.kind,
+              ...(fields.order ? { order: fields.order } : {}),
+            }),
+          )}
+        >
+          {m.account_sign_in({}, options)}
+        </a>
+      ) : showError ? (
+        <div role="status">
+          <p>
+            {self
+              ? m.my_realms_contributions_unavailable({}, options)
+              : m.search_reader_results_unavailable({}, options)}
+          </p>
+          {owner && (
+            <Button type="button" variant="link" className="ui-touch-target px-0" onClick={() => void rows.refetch()}>
+              {m.public_account_retry({}, options)}
+            </Button>
+          )}
+        </div>
+      ) : (
+        active &&
+        (owner && rows.data && (!self || !rows.isFetching) ? (
+          <div
+            ref={results}
+            tabIndex={-1}
+            onClick={(event) => {
+              if (
+                !router ||
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-author-result]');
+              if (!link || link.origin !== window.location.origin || rows.isFetching) return;
+              captureSearchResultReturn(router, reader, fields.cursor ?? null, locale, link);
+              event.preventDefault();
+              void router.navigate({ href: link.pathname + link.search + link.hash });
+            }}
+          >
+            <RealmAuthorResults locale={locale} fields={fields} result={rows.data} />
+          </div>
+        ) : (
+          <p role="status">{m.candidate_loading({}, options)}</p>
+        ))
+      )}
+    </div>
+  );
+}
+
+function RealmAuthorForm({
+  fields,
+  locale,
+  title,
+}: {
+  fields: RealmAuthorFields;
+  locale: Locale;
+  title: string | undefined;
+}) {
+  const options = { locale };
   const committed = fields.author && '@' + fields.author;
   const [author, setAuthor] = useState(committed);
   const { form, inHeader } = useCriteriaQuery({
@@ -74,11 +201,9 @@ export function RealmAuthorSearchPage({
   });
   const [realm, setRealm] = useState(fields.realm);
   const [editing, setEditing] = useState(false);
-  const realmTitle = rows.data?.state === 'ready' && realm === fields.realm ? rows.data.realmTitle : undefined;
-  const showError =
-    active && (session.state === 'unavailable' || (owner && (rows.isError || rows.data?.state === 'unavailable')));
+  const realmTitle = realm === fields.realm ? title : undefined;
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-8">
+    <>
       <PageHeading>{m.search_realm_author_title({}, options)}</PageHeading>
       <form
         ref={form}
@@ -139,46 +264,6 @@ export function RealmAuthorSearchPage({
           {m.search_submit({}, options)}
         </Button>
       </form>
-      {!valid && <p role="alert">{m.search_realm_author_invalid({}, options)}</p>}
-      {showError ? (
-        <div role="status">
-          <p>{m.search_reader_results_unavailable({}, options)}</p>
-          {owner && (
-            <Button type="button" variant="link" className="ui-touch-target px-0" onClick={() => void rows.refetch()}>
-              {m.public_account_retry({}, options)}
-            </Button>
-          )}
-        </div>
-      ) : (
-        active &&
-        (owner && rows.data ? (
-          <div
-            ref={results}
-            tabIndex={-1}
-            onClick={(event) => {
-              if (
-                !router ||
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-author-result]');
-              if (!link || link.origin !== window.location.origin || rows.isFetching) return;
-              captureSearchResultReturn(router, reader, fields.cursor ?? null, locale, link);
-              event.preventDefault();
-              void router.navigate({ href: link.pathname + link.search + link.hash });
-            }}
-          >
-            <RealmAuthorResults locale={locale} fields={fields} result={rows.data} />
-          </div>
-        ) : (
-          <p role="status">{m.candidate_loading({}, options)}</p>
-        ))
-      )}
-    </div>
+    </>
   );
 }

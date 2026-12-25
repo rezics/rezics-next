@@ -358,7 +358,7 @@ test('the actual signed-in route hydrates its one read through the current query
     expect(readCalls).toHaveLength(1);
     expect(visiblePrivateNames(surface)).toContain(m.my_realms_action_prohibited({ action: m.my_realms_open() }));
     expect(visiblePrivateNames(surface)).toContain(m.my_realms_action_prohibited({ action: m.my_realms_manage() }));
-    expect(visiblePrivateNames(surface)).toContain(m.realm_leave_owner_required());
+    expect(visiblePrivateNames(surface)).toContain(m.my_realms_leave_owner());
     expect(standingReads).toEqual([]);
     expect([...surface.host.querySelectorAll('button')].some((button) => button.textContent === m.realm_leave())).toBe(
       false,

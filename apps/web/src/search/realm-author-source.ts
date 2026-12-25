@@ -12,12 +12,13 @@ function failed(status: number, missing: 'missing-author' | 'missing-realm'): Fa
   return { state: status === 403 || status === 404 ? missing : 'unavailable' };
 }
 
-/** Resolve the public handle to an active account before opening its native Realm-scoped contribution list. */
+/** A self read is bound to the server session. Public searches still require an exact active handle. */
 export async function loadRealmAuthor(
   client: KernelClient,
   locale: string,
   fields: RealmAuthorFields,
   signal: AbortSignal,
+  principal?: string,
 ): Promise<RealmAuthorResult> {
   const options = { fetch: { signal, cache: 'no-store' as const } };
   async function resolveRealm(): Promise<Failure | { realmId: string; title: string }> {
@@ -32,14 +33,19 @@ export async function loadRealmAuthor(
     if (result.data.realm.realmId !== realmId) return { state: 'missing-realm' };
     return { realmId, title: result.data.realm.title };
   }
-  const [realm, lookup] = await Promise.all([
-    resolveRealm(),
-    client.accounts.get({ query: { handle: fields.author }, ...options }),
-  ]);
+  async function resolveAccount() {
+    if (fields.scope === 'self') {
+      return principal && realmIdPattern.test(principal)
+        ? { accountId: principal, handle: '' }
+        : ({ state: 'unavailable' } as const);
+    }
+    const lookup = await client.accounts.get({ query: { handle: fields.author }, ...options });
+    if (lookup.error) return failed(lookup.status, 'missing-author');
+    return selectExactAccount(lookup.data.accounts, fields.author) ?? ({ state: 'missing-author' } as const);
+  }
+  const [realm, account] = await Promise.all([resolveRealm(), resolveAccount()]);
   if ('state' in realm) return realm;
-  if (lookup.error) return failed(lookup.status, 'missing-author');
-  const account = selectExactAccount(lookup.data.accounts, fields.author);
-  if (!account) return { state: 'missing-author' };
+  if ('state' in account) return account;
   const owner = client.accounts({ accountId: account.accountId });
   const query = {
     realmId: realm.realmId,
@@ -54,6 +60,7 @@ export async function loadRealmAuthor(
       return fields.cursor && (result.status === 400 || result.status === 422)
         ? { state: 'restart' }
         : failed(result.status, 'missing-realm');
+    if (result.data.posts.some((post) => post.authorId !== account.accountId)) return { state: 'unavailable' };
     return {
       ...page,
       next: result.data.next,
@@ -71,6 +78,8 @@ export async function loadRealmAuthor(
     return fields.cursor && (result.status === 400 || result.status === 422)
       ? { state: 'restart' }
       : failed(result.status, 'missing-realm');
+  if (result.data.threads.some((thread) => thread.authorId !== account.accountId || thread.kind !== fields.kind))
+    return { state: 'unavailable' };
   return {
     ...page,
     next: result.data.next,

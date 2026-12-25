@@ -154,7 +154,7 @@ test('populated supplied pages preserve current identity and advice with continu
         expect(row).toContain(
           m.my_realms_action_prohibited({ action: m.my_realms_manage({}, { locale }) }, { locale }),
         );
-        expect(row).toContain(m.realm_leave_owner_required({}, { locale }));
+        expect(row).toContain(m.my_realms_leave_owner({}, { locale }));
         expect(row).not.toContain('<button');
       });
       expect(markup).not.toContain(m.realms_empty({}, { locale }));

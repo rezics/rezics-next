@@ -76,7 +76,7 @@ const thread = {
   id: id(12),
   title: interfaceThreadTitle,
   route: 1,
-  authorId: id(4),
+  authorId: id(21),
   kind: 'discussion',
   licence: 'CC-BY-4.0',
   subjectIds: [],
@@ -91,7 +91,7 @@ const thread = {
     id: id(14),
     threadId: id(12),
     route: 1,
-    authorId: id(4),
+    authorId: id(21),
     parentId: null,
     licence: 'CC-BY-4.0',
     subjectIds: [],
@@ -135,7 +135,7 @@ const fixtureVotes = new Map<string, Map<string, Vote>>();
 let votePosition = 1;
 const voteSource = () => ({ epoch: 1, position: String(votePosition) });
 const { mira, jonas } = discussionAuthors;
-const fixtureReplies = [
+const interfaceRealmReplies = [
   { writer: mira, text: 'I liked the one that kept the fox’s lines short.' },
   { writer: jonas, text: 'The older edition felt more direct to me.' },
   { writer: mira, text: 'The notes changed how I read the opening.' },
@@ -154,8 +154,8 @@ function discussionComments(threadId: string) {
   return threadId === thread.id
     ? {
         ...emptyComments,
-        count: { kind: 'exact' as const, value: fixtureReplies.length },
-        lastActivityAt: fixtureReplies.at(-1)!.createdAt,
+        count: { kind: 'exact' as const, value: interfaceRealmReplies.length },
+        lastActivityAt: interfaceRealmReplies.at(-1)!.createdAt,
       }
     : emptyComments;
 }
@@ -526,6 +526,58 @@ function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
 
 export const routes: FakeRoute[] = [
   {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      if (new URL(request.url).searchParams.get('ids') !== author.id) return;
+      return { status: 200, accounts: [{ ...author, state: 'active', kind: 'actor', automated: false }], next: null };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
+    story: ({ match }) => {
+      const selected = interfaceRealmDiscussionThreads.find((row) => row.id === match?.[1]);
+      if (!selected) return;
+      const post = match?.[2];
+      return selected.firstPost.id === post ||
+        (selected.id === thread.id && interfaceRealmReplies.some((reply) => reply.id === post))
+        ? { status: 200, cursor: null }
+        : { status: 404, code: 'not_found' };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/accounts\/([^/]+)\/(posts|threads)$/,
+    story: ({ match, request }) => {
+      const params = new URL(request.url).searchParams;
+      if (
+        params.get('realmId') !== interfaceRealmId ||
+        match?.[1] !== storyAccountId() ||
+        !request.headers.has('authorization')
+      )
+        return;
+      const reader = match[1];
+      const oldest = params.get('order') === 'oldest';
+      if (match[2] === 'posts') {
+        const posts = interfaceRealmReplies
+          .filter((post) => post.authorId === reader)
+          .map((post) => ({ ...post, thread: { id: thread.id, title: thread.title } }));
+        return { status: 200, posts: oldest ? posts : posts.reverse(), next: null };
+      }
+      const threads = newestRealmDiscussions.filter(
+        (row) => row.authorId === reader && row.kind === params.get('kind'),
+      );
+      if (oldest) threads.reverse();
+      const next = oldest ? 'newer/+posts=' : 'older/+posts=';
+      if (params.has('cursor'))
+        return params.get('cursor') === next && threads.length > 3
+          ? { status: 200, threads: threads.slice(3), next: null }
+          : { status: 400, code: 'invalid_cursor' };
+      return { status: 200, threads: threads.slice(0, 3), next: threads.length > 3 ? next : null };
+    },
+  },
+  {
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {
@@ -671,7 +723,7 @@ export const routes: FakeRoute[] = [
         ? { ...selected, ...observation }
         : { ...selected, reactions: observation.reactions };
       if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
-      const replies = selected.id === thread.id ? fixtureReplies : [];
+      const replies = selected.id === thread.id ? interfaceRealmReplies : [];
       const page = authoredReadingPage(countedThread, replies, replies.length ? [author, mira, jonas] : [author]);
       const comments = discussionComments(selected.id);
       page.conversationActivity = {

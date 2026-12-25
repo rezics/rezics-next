@@ -4,6 +4,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
 import { useId, type MouseEvent } from 'react';
 import { useDiscoveryNavigation } from '../../community/realm-community/discovery-navigation';
+import { realmAuthorHref } from '../../search/realm-author';
 import { realmDiscussionsHref } from '../../community/realm-community/discussion-address';
 import { managementOrigin } from '../../community/realm-management/address';
 import { FeedRows } from '../../features/feed/feed-results';
@@ -418,6 +419,15 @@ export function ParticipationView({
                 <Button className="ui-control" type="button" variant="outline" disabled={busy} focusableWhenDisabled onClick={onRead}>
                   {m.status_retry()}
                 </Button>
+              )}
+              {result.kind === 'denied' && current() && (
+                <a
+                  className={outline}
+                  href={realmAuthorHref(locale, { realm: realmId, scope: 'self' })}
+                  onClick={navigation.guard}
+                >
+                  {m.my_realms_contributions()}
+                </a>
               )}
               {result.kind !== 'closed' && (
                 <a className={back} href={home}>

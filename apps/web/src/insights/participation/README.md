@@ -8,6 +8,10 @@ distinct names. The [2026-12-12 comparison](../../../../../ref/web/reference-str
 informs two choices. Reddit separates community activity from moderation decisions. The LINUX DO
 directory puts the next conversation within reach of its date. A bounded page cannot support its posting rates.
 
+A signed-in reader who cannot manage the Realm can open [My contributions](../../community/my-realms-lifetime.md#my-contributions)
+instead. The link carries only the requested Realm and the self selection. It claims neither membership nor
+visibility. The destination obtains a fresh read and exposes no activity from this report.
+
 ## Follow up
 
 Show the selected period and its openings first. After the page controls, the **Active discussions**
