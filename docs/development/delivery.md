@@ -40,18 +40,21 @@ Link to that source. Skip extra records when the change explains itself.
 Assign directly only when the intended result is unambiguous. The owner can still choose how to get
 there. If two reasonable readings would solve different problems, discuss first.
 
-Ask the owner what they recommend and why. Share observations, constraints and the open question.
-Distinguish guesses from requirements. The owner investigates as needed, replies and stops.
-Hold edits, further delegation and Goal creation for that work. Independent work can continue.
+Start with what someone is trying to do and the moment that raised the question. Share the screen
+or example and real constraints. Leave room for the owner to challenge your interpretation.
+Ask what they would change, if anything, and why. The owner investigates, replies and stops.
+Hold implementation, further delegation and Goal creation for that issue. Independent work can continue.
 
-Wait for the full reply and read it. Reconsider the premise. Ask a follow-up in the same conversation
-if the answer could change the decision. Then stop, defer, investigate further or
-[assign the outcome](#visible-dispatch-and-continuity). A bounded change can finish in one turn.
-Use a [chat Goal](supermanager.md#scheduling-and-progress) when work needs to persist across turns.
-[Keep only the useful decision](#reuse-a-decision).
+Read the full reply. Look for an assumption that would change the decision. If one remains, bring
+a concrete case back to the same owner. For example, “Can I share my progress on one book while
+keeping another private?” distinguishes a single switch from visibility on each record. If the
+disagreement is visual, compare the same content in both layouts. Stop asking when the choice is clear.
 
-For example, “Why is this Collection hard to browse on Home?” invites a discussion. “Back from a
-previewed book should restore that same occurrence in the feed” is ready to assign.
+Decide whether to drop, defer, investigate or [assign the work](#visible-dispatch-and-continuity).
+Carry forward the outcome, what must stay possible and any boundary that changed. Removing a permanent
+spoiler icon can still leave a hint on hover and keyboard focus. [Keep only the useful decision](#reuse-a-decision).
+A bounded change can finish in one turn. Use a [chat Goal](supermanager.md#scheduling-and-progress)
+when work needs to persist across turns.
 
 ## Parallel ownership
 

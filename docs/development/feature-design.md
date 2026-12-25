@@ -1,8 +1,10 @@
 # Feature design
 
-Before briefing an interface, map the user's task and outcomes to the graph, definitions and shared
-capabilities. Separate [release scope](../scope.md#what-a-release-promises) from future uses. Review
-relevant products and standards. Adopt behaviour and acceptance in the owner document.
+[Discuss open outcomes](delivery.md#before-assigning-work) before briefing an interface. Map the
+user's task to the graph, definitions and shared capabilities. Review relevant products and standards.
+Identify the choice a pattern helps users make and where the analogy stops. A launcher can manage creative tools
+alongside games while still opening on Games. Separate [release scope](../scope.md#what-a-release-promises)
+from future uses. Adopt behaviour and acceptance in the owner document.
 
 For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
 [reference library](../../ref/README.md).
