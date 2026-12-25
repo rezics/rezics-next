@@ -1,3 +1,4 @@
+import { postAuthorName, savedPostSource } from '../favorites/post';
 import { FollowSignIn } from '../library/follow-sign-in';
 import { WatchPopover } from './discussion-watch-entry';
 import { publicationReturnForPlace } from './publication-return';
@@ -1635,13 +1636,11 @@ export function ThreadReadingPost({
               {editing ? null : (
                 <FavoriteButton
                   postId={post.id}
-                  source={[
-                    m.thread_branch_position({ position: pageIndex + 1 }),
-                    author && author.id === authorId && author.state !== 'deleted' ? author.displayName : null,
+                  source={savedPostSource(
                     threadTitle || m.threads_untitled(),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                    { createdAt: post.createdAt, isReply: post.parentId !== null },
+                    postAuthorName(author?.id === authorId ? author : undefined),
+                  )}
                   guestHref={
                     !signedIn && sessionKnown && sessionRecord?.state === 'signed-out'
                       ? threadPostShareLocation(getLocale(), post, threadTitle)

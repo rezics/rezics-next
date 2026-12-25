@@ -5,6 +5,7 @@ import { storyAccountId } from './identities';
 
 type Copy = { audience: 'private' | 'public'; id: string };
 let copies: Map<string, Copy> | undefined;
+const notes = new WeakMap<Copy, string | null>();
 
 let refuse = false;
 let failRead = false;
@@ -28,6 +29,11 @@ export function prepareFavoriteChoices(threadId?: string, adverse = false, resou
       discussion = undefined;
     }
   };
+}
+
+export function savedDiscussionCopies(threadId: string) {
+  if (discussion !== threadId || !copies) return;
+  return [...copies].map(([key, copy]) => [key, { ...copy, note: notes.get(copy) ?? null }] as const);
 }
 
 export function savedAudience(destination = '') {
@@ -154,9 +160,26 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/contentFavorites\/([^/]+)$/,
     story: async ({ request, match }) => {
       if (!copies || !request.headers.has('authorization') || !request.headers.has('idempotency-key')) return;
-      const copy = [...copies.values()].find((row) => row.id === match?.[1]);
-      if (!copy) return { status: 404 };
-      const { audience } = (await request.json()) as Record<string, string>;
+      const entry = [...copies].find(([, row]) => row.id === match?.[1]);
+      if (!entry) return { status: 404 };
+      const [key, copy] = entry;
+      const { audience, note, expectedNote, moveToFirst } = (await request.json()) as {
+        audience?: string;
+        note?: string | null;
+        expectedNote?: string | null;
+        moveToFirst?: boolean;
+      };
+      if (discussion && (note !== undefined || moveToFirst)) {
+        if (note !== undefined) {
+          if ((notes.get(copy) ?? null) !== expectedNote) return { status: 409 };
+          notes.set(copy, note);
+        }
+        if (moveToFirst) {
+          copies.delete(key);
+          copies.set(key, copy);
+        }
+        return { status: 200, id: copy.id };
+      }
       if (audience !== 'private' && audience !== 'public') return { status: 400 };
       if (refuse) {
         refuse = false;

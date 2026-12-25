@@ -41,6 +41,7 @@ export function cardReadingItems(page: FeedPage, long = false): FeedItem[] {
       title,
       createdAt: post.createdAt,
       author: conversationAuthor(post.authorId),
+      parentContext: { kind: 'reply', parent: { state: 'withheld' } },
       excerpt: documentText(post.body),
     },
     destination: { kind: 'post', id: post.id, threadId: id, postId: post.id, title },

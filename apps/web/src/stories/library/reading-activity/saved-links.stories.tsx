@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { posts } from '../../../kernel/recorded/thread-posts.json';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
+import { prepareSavedLinks, withholdSavedPost } from '../../../kernel/fake/favorite-records';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { settingsCurator, setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
@@ -164,10 +164,16 @@ export const EditOneReply: StoryObj = {
     const firstNote = 'Check the translation before the reading group.';
     const changed = 'Compare both translations on Friday.';
     const first = within((await page.findByText(firstNote)).closest('li')!);
-    const label = first.getByRole('link').getAttribute('aria-label');
+    const name = (label: string) => label.startsWith('Mira Okabe · ' + m.own_drafts_post());
+    await expect(first.getByRole('link', { name })).toHaveTextContent('Letters from B-612');
     const second = page.getByRole('link', {
-      name: (name) => name.startsWith(m.favorites_post_in({ title: 'Letters from B-612' })) && name !== label,
+      name: (name) => name.startsWith('Mira Okabe · ' + m.own_drafts_reply()),
     });
+    await expect(second).toHaveAttribute(
+      'href',
+      expect.stringContaining('?post=' + posts[2]!.id + '#post-' + posts[2]!.id),
+    );
+    await expect(canvasElement).not.toHaveTextContent('The rose was unique');
     await expect(first.getByRole('link')).not.toHaveAttribute('href', second.getAttribute('href'));
     await userEvent.click(first.getByRole('button', { name: m.favorites_edit_note() }));
     const note = await first.findByRole('textbox', { name: m.favorites_private_note() });
@@ -175,12 +181,25 @@ export const EditOneReply: StoryObj = {
     await userEvent.clear(note);
     await userEvent.type(note, changed);
     await userEvent.click(first.getByRole('button', { name: m.favorites_save_note() }));
-    await expect(await first.findByText(changed)).toBeVisible();
-    await expect(second.closest('li')).not.toHaveTextContent(changed);
-    await userEvent.click(first.getByRole('link'));
+    const updated = (await page.findByText(changed, { selector: 'bdi' })).closest('li')!;
+    const source = within(updated).getByRole('link', { name });
+    await expect(source).toBeVisible();
+    await expect(page.getAllByText(changed)).toHaveLength(1);
+    await userEvent.click(source);
     await waitFor(() => expect(canvasElement.ownerDocument.getElementById('post-' + posts[1]!.id)).toBeVisible());
     canvasElement.ownerDocument.defaultView!.history.back();
-    await waitFor(() => expect(page.getByRole('link', { name: label! })).toHaveFocus());
+    await waitFor(() => expect(page.getByRole('link', { name })).toHaveFocus());
     await expect(page.getByText(changed)).toBeVisible();
+
+    // A later visit loses access. Keep the owner's note and withdraw all source details on Back.
+    await userEvent.click(page.getByRole('link', { name }));
+    await waitFor(() => expect(canvasElement.ownerDocument.getElementById('post-' + posts[1]!.id)).toBeVisible());
+    withholdSavedPost(posts[1]!.id);
+    canvasElement.ownerDocument.defaultView!.history.back();
+    const unavailable = (await page.findByText(m.favorites_content_unavailable(), { selector: 'li p' })).closest('li')!;
+    await expect(unavailable).toHaveTextContent(changed);
+    await expect(unavailable).not.toHaveTextContent('Mira Okabe');
+    await expect(within(unavailable).queryByRole('link')).toBeNull();
+    await expect(within(unavailable).getByRole('button', { name: m.favorites_edit_note() })).toBeEnabled();
   },
 };

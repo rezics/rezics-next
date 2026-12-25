@@ -1,3 +1,4 @@
+import type { PageAuthor } from '../identity/read';
 import type { LibrarySubject } from '../library/reads';
 import type {
   FavoritePageKey,
@@ -7,7 +8,10 @@ import type {
 } from '@rezics/client';
 
 export type { FavoritePageKey, FavoriteSort, FavoriteStates } from '@rezics/client';
-export type FavoriteTarget = NonNullable<NativeEntry['target']> & { subject?: LibrarySubject | undefined };
+export type FavoriteTarget = NonNullable<NativeEntry['target']> & {
+  subject?: LibrarySubject | undefined;
+  author?: PageAuthor;
+};
 export type FavoriteEntry = Omit<NativeEntry, 'target'> & { target: FavoriteTarget | null };
 export type FavoritePage = Omit<NativePage, 'entries'> & { entries: FavoriteEntry[] };
 

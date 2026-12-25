@@ -144,6 +144,7 @@ export const SpoilerReferenceReturn: Story = {
 };
 const favoriteControls = {
   admitted: [
+    'content_favorite.list',
     'content_favorite.states',
     'content_favorite.save',
     'content_favorite.update',

@@ -62,15 +62,20 @@ function readingList(locale: string) {
     const summary = reviewSummary(entry, locale);
     return { resourceKind: 'subject', resourceId: entry.id, title: summary.label?.value ?? entry.labels.en };
   };
-  const reply = (postId: string | null) => ({ threadId: thread.id, postId, title: thread.title });
+  const discussion = { threadId: thread.id, postId: null, title: thread.title };
+  const reply = (post: (typeof posts)[number]) => ({
+    ...discussion,
+    postId: post.id,
+    post: { authorId: post.authorId, createdAt: post.createdAt, isReply: post.parentId !== null },
+  });
   const atlas = source(reviewBooks[0]!);
   const targets = [
     atlas,
     source(reviewMedia[0]!),
-    reply(posts[1]!.id),
+    reply(posts[1]!),
+    reply(posts[2]!),
     { resourceKind: 'subject', resourceId: subject.id, title: subject.labels.en },
-    reply(posts[2]!.id),
-    reply(null),
+    discussion,
     { resourceKind: 'collection', resourceId: collection.id, title: collection.title },
     ...reviewBooks.slice(1).map(source),
     ...reviewMedia.slice(1).map(source),
@@ -85,7 +90,7 @@ function readingList(locale: string) {
         : index === 2
           ? 'Check the translation before the reading group.'
           : null,
-    audience: index % 3 === 1 ? 'public' : 'private',
+    audience: index === 3 || index % 3 === 1 ? 'public' : 'private',
   }));
   return [
     {
@@ -98,13 +103,23 @@ function readingList(locale: string) {
   ].map((row, index) => ({
     ...row,
     id: crypto.randomUUID(),
-    savedAt: new Date(Date.UTC(2026, 10, 24, 8 - index * 4)).toISOString(),
+    // Two saves in one minute, by the same author in the same discussion.
+    savedAt:
+      'postId' in row.target && row.target.postId
+        ? '2026-11-23T20:00:00.000Z'
+        : new Date(Date.UTC(2026, 10, 24, 8 - index * 4)).toISOString(),
   }));
 }
 
 type Link = (ReturnType<typeof readingList>[number] | ReturnType<typeof savedLinks>[number]) & { note?: string | null };
 let visit: Link[] | undefined;
 let language = 'en';
+export function withholdSavedPost(postId: string) {
+  for (const row of visit ?? []) {
+    if (row.target && 'postId' in row.target && row.target.postId === postId) row.target = null;
+  }
+}
+
 export function prepareSavedLinks(locale?: string) {
   const rows = locale ? readingList(locale) : savedLinks();
   visit = rows;
@@ -178,7 +193,12 @@ export const routes: FakeRoute[] = [
     path: '/v1/publicFavoriteRecords',
     story: ({ request }) => {
       if (!visit || new URL(request.url).searchParams.get('accountId') !== collection.curatorAccountId) return;
-      const entries = visit.flatMap(({ target, audience }) => (audience === 'public' && target ? [{ target }] : []));
+      const entries = visit.flatMap(({ target, audience }) => {
+        if (audience !== 'public' || !target) return [];
+        const source =
+          'threadId' in target ? { threadId: target.threadId, postId: target.postId, title: target.title } : target;
+        return [{ target: source }];
+      });
       return { status: 200, entries, next: null };
     },
   },

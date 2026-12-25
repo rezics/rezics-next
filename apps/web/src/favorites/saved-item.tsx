@@ -1,3 +1,5 @@
+import { BylinePortrait } from '../threads/byline';
+import { postAuthorName, savedPostByline } from './post';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Folder, Globe, MapPin, MessageCircle, MessagesSquare, Notebook, Unlink } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
@@ -9,7 +11,12 @@ import { favoriteHref } from './destination';
 
 type Target = FavoriteTarget;
 type Entry = { target: Target | null; id?: string | undefined; createdAt?: string; savedAt?: string | undefined };
-type Identity = { title: string; label: string; saved?: string };
+type Identity = {
+  title: string;
+  label: string;
+  saved?: string;
+  post?: { thread: string; time: string; createdAt: string };
+};
 function savedTime(entry: Entry) {
   const time = entry.createdAt ?? entry.savedAt;
   return time
@@ -50,12 +57,40 @@ function kind(target: Target | null) {
   }
 }
 
+function postIdentity(target: Target | null) {
+  if (!target || !('threadId' in target) || !target.postId || !target.post) return null;
+  const { title, time } = savedPostByline(target.post, postAuthorName(target.author));
+  const thread = target.title || m.threads_untitled();
+  return { title, label: [title, thread, time].join(' · '), post: { thread, time, createdAt: target.post.createdAt } };
+}
+
 // Repeated placements keep the same source identity. Only collisions between different sources need a suffix.
 export function savedIdentity(entry: Entry, rows: readonly Entry[]): Identity {
   const title = name(entry.target);
   const key = (value: string) => value.normalize().trim().replace(/\s+/gu, ' ').toLowerCase();
   const id = source(entry);
   if (!entry.target || !id) return { title, label: title };
+  const identity = postIdentity(entry.target);
+  if (identity) {
+    const same = rows.filter((other) => {
+      const target = other.target;
+      return (
+        source(other) !== id &&
+        target &&
+        'threadId' in target &&
+        target.post?.createdAt.slice(0, 19) === identity.post.createdAt.slice(0, 19) &&
+        postIdentity(target)?.label === identity.label
+      );
+    });
+    if (!same.length) return identity;
+    const suffix =
+      ' · ' +
+      shortenIdentifier(
+        id,
+        same.flatMap((other) => source(other) ?? []),
+      );
+    return { ...identity, title: identity.title + suffix, label: identity.label + suffix };
+  }
   const peers = rows.filter((other) => source(other) !== id && key(name(other.target)) === key(title));
   if (!peers.length && (!entry.target || entry.target.title)) return { title, label: title };
   // Only the owner receives the save time. A visitor or a same-minute collision needs an exact reference.
@@ -88,7 +123,7 @@ export function SavedItem({
   children?: ReactNode;
 }) {
   const { label } = kind(target);
-  const { title, saved } = identity;
+  const { title, saved, post } = identity;
   return (
     <div className="flex min-w-0 flex-1 items-start gap-3">
       <SavedItemVisual target={target} />
@@ -99,10 +134,21 @@ export function SavedItem({
             aria-label={saved ? identity.label : undefined}
             href={favoriteHref(getLocale(), target)}
             onClick={onVisit}
-            className="rounded-sm font-semibold leading-6 underline-offset-4 hover:underline focus-visible:underline"
+            className="inline-block max-w-full rounded-sm font-semibold leading-6 underline-offset-4 hover:underline focus-visible:underline"
             dir="auto"
           >
-            {title}
+            <bdi>{title}</bdi>
+            {post && (
+              <>
+                <bdi className="block font-normal">{post.thread}</bdi>
+                <time
+                  className="block text-sm font-normal tabular-nums text-muted-foreground"
+                  dateTime={post.createdAt}
+                >
+                  {post.time}
+                </time>
+              </>
+            )}
           </a>
         ) : (
           <p className="font-medium text-muted-foreground">{title}</p>
@@ -122,6 +168,12 @@ export function SavedItem({
 
 export function SavedItemVisual({ target }: { target: Target | null }) {
   const { Icon } = kind(target);
+  if (target && 'threadId' in target && target.post && target.author && postAuthorName(target.author))
+    return (
+      <span className="flex w-12 shrink-0 justify-center">
+        <BylinePortrait author={target.author} size="lg" />
+      </span>
+    );
   const subject = target?.subject;
   return subject && target && 'resourceId' in target && subject.id === target.resourceId ? (
     <SubjectCover subject={subject} ratio="2:3" size="xs" />

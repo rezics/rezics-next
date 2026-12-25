@@ -63,9 +63,9 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const { pages, setPages, remember, returnTo } = useRecordVisit();
   const flight = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [outcome, setOutcome] = useState<{ audience: RecordAudience; label?: string | undefined } | 'failed' | null>(
-    null,
-  );
+  const [outcome, setOutcome] = useState<
+    { audience: RecordAudience; label?: string | undefined; observed: number } | 'failed' | null
+  >(null);
   const cursor = pages.at(-1);
   const query = useQuery({
     queryKey: ['saved-records', getLocale(), reader?.id, kind, accountId, audience, cursor],
@@ -119,7 +119,10 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
       const confirmed = actual
         ? actual.transactionId === transactionId && actual.audience === next
         : kind === 'favorites' && saved && audience !== 'all';
-      setOutcome(confirmed ? { audience: next, label } : 'failed');
+      // A recheck can withdraw the saved source even when changing the audience succeeded.
+      // Never keep a former byline or title through a later disclosure.
+      const receipt = kind === 'favorites' && listed && !listed.target ? m.favorites_content_unavailable() : label;
+      setOutcome(confirmed ? { audience: next, label: receipt, observed: latest.dataUpdatedAt } : 'failed');
     } finally {
       flight.current = false;
       setSaving(false);
@@ -190,7 +193,8 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
       {outcome === 'failed' ? (
         <p role="alert">{m.favorites_action_failed()}</p>
       ) : (
-        outcome && (
+        outcome &&
+        (kind !== 'favorites' || outcome.observed === query.dataUpdatedAt) && (
           <p role="status" tabIndex={-1} className="wrap-anywhere">
             {m.settings_saved()} · {audienceLabel(outcome.audience)}
             {outcome.label && (

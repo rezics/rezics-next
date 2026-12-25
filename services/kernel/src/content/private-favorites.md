@@ -12,11 +12,18 @@ The Web address retains the sort and opaque continuation so Back can reopen the 
 visit. The server rechecks the reader, order and each source on return. An expired continuation offers a
 fresh first page. A saved discussion and a post in it remain separate destinations. Following the compact
 topic rows in the [December 12 directory review](../../../../ref/web/reference-structure.md#outside-references),
-lead with the destination, keep the save time beside it and put private notes and actions underneath.
-Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
-When two different targets have the same name, carry a distinct save time into the owner’s edit control.
-Use a short source reference when that time is unavailable or ambiguous. Multiple copies of one source
-keep the same identity and use their destinations to distinguish them. Never put a note in a public label.
+lead with the destination and put private notes and actions underneath. Show the save date for a page or
+discussion. Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
+
+For an exact post, carry the current author, Post or Reply label, discussion title and original post time
+from Save link through Favorites and the visibility editor. A position in a sorted discussion only applies
+to that particular page. Use one optional Accounts batch for the disclosed posts. A missing or deleted
+account leaves the post time and title in place without a name or portrait. Never substitute the opening
+author or quote a body, including for a spoiler. A private note stays separate from the link and its label.
+
+For different posts with an identical byline, topic and time to the second, use a short source reference.
+For other same-named targets use a distinct save time or a short reference when the time is unavailable or
+ambiguous. Multiple copies of one source keep the same identity and use their destinations to distinguish them.
 
 Once Content has disclosed a page, Web may request its Subject previews in one bounded batch with the
 same reader. Public records use an anonymous preview read. Show the shared cover and localized type only
@@ -24,7 +31,7 @@ on exact matches. Missing previews and redirects leave the disclosed link intact
 no preview. When returning from management, restore the selected source or destination after rereading
 the owner page. Keep the management cursor in memory for that history entry and reader only.
 
-Use the header to filter this page by disclosed title or private note. Keep kind and order beside the list.
+Use the header to filter this page by disclosed title, visible post author or private note. Keep kind and order beside the list.
 Match private notes even when the source is withheld. Disable the scoped field and switch while editing a
 note or refreshing the list. Switching to global search opens an empty search and discards the draft.
 Back restores the committed filter for the same live reader and exact entry. A standalone list without

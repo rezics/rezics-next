@@ -1,3 +1,4 @@
+import { savedPostSource } from '../../favorites/post';
 import type { ReactNode } from 'react';
 import { Folders } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
@@ -122,6 +123,22 @@ export function HomeFeedActions({
   const kind = destination.kind;
   if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return children;
   const thread = threadProps({ item, locale, signedIn, origin });
+  const { summary } = item;
+  if (
+    thread &&
+    destination.kind === 'post' &&
+    'threadId' in summary &&
+    summary.id === destination.postId &&
+    summary.threadId === destination.threadId &&
+    summary.createdAt
+  ) {
+    const author = summary.author;
+    thread.title = savedPostSource(
+      thread.title,
+      { createdAt: summary.createdAt, isReply: summary.parentContext?.kind === 'reply' },
+      author?.displayName || (author?.handle ? '@' + author.handle : null),
+    );
+  }
   const workId = admittedFeedWorkId(item);
   const activity = kind === 'thread' ? feedConversationActivity(item.summary) : null;
   const reaction = homeFeedReaction(item, {
