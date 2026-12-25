@@ -15957,7 +15957,6 @@
   "subject_synopsis_global_only": "이 수정은 Global 읽기에서만 할 수 있습니다. 줄거리와 근거를 보려면 선택한 읽기로 돌아가세요.",
   "subject_synopsis_loading": "선택한 줄거리를 읽는 중…",
   "subject_synopsis_missing": "선택한 줄거리 본문을 아직 사용할 수 없습니다.",
-  "subject_synopsis_none": "이용할 수 있는 작품 줄거리가 없습니다.",
   "subject_synopsis_retry": "다시 읽기",
   "subject_synopsis_return": "이 읽기로 돌아가기",
   "subject_synopsis_return_changed": "이전에 고른 줄거리가 바뀌었거나 더 이상 이용할 수 없습니다. 이것은 현재 읽기입니다.",

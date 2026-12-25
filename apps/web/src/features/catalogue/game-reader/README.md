@@ -4,11 +4,13 @@
 the current item. The artwork inspector supports zoom, image navigation, credits, suitability, retry and focus
 return. Video playback requires a deliberate choice. The desktop navigation keeps its usual expanded
 or collapsed state. Size the columns from the available page width after navigation.
-In the narrow left column, group the cover, studio, public score, short description, tags, form, platforms
-and first release date. Stack the two [Library actions](../../../library/subject-collection-journey.md#placement-on-subject-pages)
-below these facts, with the current state above Add to collection. The wider right column keeps the
-gallery and the single strip of current players and wish-list counts together. On narrow screens this
-media group follows the title. Omit the media column when no gallery is available.
+With a gallery, group the cover, studio, public score, short description, tags, form, platforms and
+first release date in the narrow column. Keep the gallery and current player counts together in the
+wider column. On narrow screens this media group follows the title.
+Without a gallery, place the introduction beside the cover and its actions where space permits. Let
+the introduction use the full width when there is no cover. Link the Details heading to the complete facts.
+Use one [Collections control](../../../library/subject-collection-journey.md#placement-on-subject-pages)
+for playing state and lists. Show the saved state on that control.
 The common review section owns personal ratings and the invitation to write a review.
 
 The ordinary Subject overview admits Game and Visual Novel work identities through the current immutable Release.

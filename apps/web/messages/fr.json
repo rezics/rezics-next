@@ -15957,7 +15957,6 @@
   "subject_synopsis_global_only": "Cette correction est disponible seulement pour les lectures Global. Revenez à la lecture sélectionnée pour voir son résumé et ses preuves.",
   "subject_synopsis_loading": "Lecture du résumé sélectionné…",
   "subject_synopsis_missing": "Le texte du résumé sélectionné n’est pas encore disponible.",
-  "subject_synopsis_none": "Aucun résumé de l’œuvre n’est disponible.",
   "subject_synopsis_retry": "Réessayer la lecture",
   "subject_synopsis_return": "Revenir à cette lecture",
   "subject_synopsis_return_changed": "La sélection de résumé précédente a changé ou n’est plus disponible. Ceci est la lecture actuelle.",

@@ -15957,7 +15957,6 @@
   "subject_synopsis_global_only": "この修正は、Global の閲覧でのみ利用できます。選択した閲覧に戻って、そのあらすじと根拠を見てください。",
   "subject_synopsis_loading": "選択したあらすじを読み込んでいます…",
   "subject_synopsis_missing": "選択したあらすじの本文はまだ利用できません。",
-  "subject_synopsis_none": "作品のあらすじは利用できません。",
   "subject_synopsis_retry": "もう一度読んでみる",
   "subject_synopsis_return": "この閲覧に戻る",
   "subject_synopsis_return_changed": "以前選択したあらすじは変更されたか、利用できなくなりました。現在の閲覧内容を表示しています。",

@@ -913,14 +913,14 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       return [{ id, label, shownValue }];
     });
     if (!qualifiers.length) return null;
-    return (
-      <dl className="ms-4 min-w-0 space-y-2 text-sm text-muted-foreground">
+    const fields = (
+      <dl className="@container/qualifiers min-w-0 space-y-2 text-sm text-muted-foreground">
         {qualifiers.map(({ id, label, shownValue }, index) => (
           <div
             className={
               Object.hasOwn(qualifierLabels, id)
                 ? 'flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1'
-                : 'grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'
+                : 'grid min-w-0 grid-cols-1 items-baseline gap-x-3 gap-y-1 @2xl/qualifiers:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'
             }
             data-property={id}
             key={index}
@@ -928,10 +928,21 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
             <dt lang={label.lang} className="min-w-0 [overflow-wrap:anywhere]">
               {label.text || options.messages.unlabelled}
             </dt>
-            <dd className="min-w-0 [overflow-wrap:anywhere]">{shownValue}</dd>
+            <dd className="min-w-0 text-foreground [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center">
+              {shownValue}
+            </dd>
           </div>
         ))}
       </dl>
+    );
+    if (qualifiers.length <= 3) return fields;
+    return (
+      <details className="min-w-0 text-sm" data-slot="fact-qualifiers">
+        <NativeDisclosureSummary className="min-h-11 w-fit py-3 text-muted-foreground">
+          {m.subject_qualifiers({}, { locale: options.locale as never })} ({qualifiers.length})
+        </NativeDisclosureSummary>
+        {fields}
+      </details>
     );
   }
   const disclosureKey = (statement: Stmt, text?: string) =>

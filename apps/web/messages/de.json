@@ -15957,7 +15957,6 @@
   "subject_synopsis_global_only": "Diese Korrektur ist nur für Global-Lesarten verfügbar. Kehre zur ausgewählten Lesart zurück, um ihre Zusammenfassung und ihre Belege anzusehen.",
   "subject_synopsis_loading": "Die ausgewählte Zusammenfassung wird gelesen…",
   "subject_synopsis_missing": "Der Text der ausgewählten Zusammenfassung ist noch nicht verfügbar.",
-  "subject_synopsis_none": "Es ist keine Werkzusammenfassung verfügbar.",
   "subject_synopsis_retry": "Erneut lesen",
   "subject_synopsis_return": "Zu dieser Lesart zurückkehren",
   "subject_synopsis_return_changed": "Die zuvor ausgewählte Zusammenfassung wurde geändert oder ist nicht mehr verfügbar. Dies ist die aktuelle Lesart.",
