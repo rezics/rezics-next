@@ -42,7 +42,7 @@ export const ReviewPort: Story = {
 
 export const AllowOneSite: Story = {
   name: 'Find a blocked site',
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByText('Blocked sites (9)'));
     const search = await canvas.findByRole('searchbox', { name: 'Search blocked sites' });
     await userEvent.type(search, 'work');
@@ -51,5 +51,8 @@ export const AllowOneSite: Story = {
     await userEvent.type(search, 'https://work.example.invalid/inbox');
     await expect(canvas.getByRole('button', { name: 'Allow logins for https://work.example.invalid' })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /8443/ })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Allow logins for https://work.example.invalid' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await waitFor(() => expect(dialog.getByText('https://work.example.invalid')).toBeVisible());
   },
 };

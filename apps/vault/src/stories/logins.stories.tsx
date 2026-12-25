@@ -168,7 +168,16 @@ function Website({
           if (!node) return;
           const expire = () => end(true);
           node.addEventListener('expire', expire);
-          return () => node.removeEventListener('expire', expire);
+          // Another manager can commit both changes while this one is suspended.
+          const interrupt = () => {
+            void client.setSiteException('https://mail.example.invalid', true);
+            void client.setSiteException('https://mail.example.invalid', false);
+          };
+          node.addEventListener('block-allow', interrupt);
+          return () => {
+            node.removeEventListener('expire', expire);
+            node.removeEventListener('block-allow', interrupt);
+          };
         }}
       >
         <SiteExceptions state={state} />
@@ -213,7 +222,12 @@ export const ReallowSite: Story = {
     await expect(await canvas.findByRole('button', { name: 'Review sign-up' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Block site' }));
     await userEvent.click(await body.findByRole('button', { name: 'Block logins' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Allow logins' }));
+    const allow = await canvas.findByRole('button', { name: 'Allow logins' });
+    await userEvent.click(allow);
+    const confirm = within(await body.findByRole('dialog', { name: 'Allow logins for this site?' }));
+    await waitFor(() => expect(confirm.getByText('https://mail.example.invalid')).toBeVisible());
+    await expect(canvas.queryByRole('button', { name: /Choose a login/ })).toBeNull();
+    await userEvent.click(confirm.getByRole('button', { name: 'Allow logins' }));
     await expect(await canvas.findByRole('button', { name: 'Choose a login (3)' })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Review sign-up' })).toBeNull();
   },
@@ -373,6 +387,25 @@ export const UpdatedLogin: Story = {
     await waitFor(() => expect(review.getByText(/^000001f6-/)).toBeVisible());
     await expect(review.getByText(/^00000262-/)).toBeVisible();
     await expect(review.getByRole('button', { name: 'Fill login' })).toBeEnabled();
+  },
+};
+
+export const InterruptedUpdate: Story = {
+  name: 'Another window blocked and allowed the site during a password update',
+  render: () => <Website twins />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
+    const picker = within(await body.findByRole('dialog'));
+    await userEvent.click((await picker.findAllByRole('button', { name: /Only this profile/ }))[0]!);
+    await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
+    const editor = within(await body.findByRole('dialog', { name: 'Update password' }));
+    await userEvent.type(editor.getByLabelText('New password'), 'fictional-sample');
+    canvasElement.querySelector('[data-site-fixture]')!.dispatchEvent(new Event('block-allow'));
+    const notice = await body.findByRole('dialog', { name: 'Site access changed' });
+    await waitFor(() => expect(notice).toBeVisible());
+    await expect(body.queryByLabelText('New password')).toBeNull();
+    await expect(body.queryByRole('button', { name: 'Fill login' })).toBeNull();
   },
 };
 

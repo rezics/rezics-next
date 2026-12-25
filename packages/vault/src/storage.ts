@@ -22,6 +22,7 @@ export type Disk = {
   device: string;
   profileName?: string;
   siteExceptions?: string;
+  siteBlock?: import('./client').State['siteBlock'];
   deviceLock?: import('./device-lock').DeviceLock;
   trust?: { id: string; protected: string; server: string; deviceUnlock: boolean };
   delegation?: string;
