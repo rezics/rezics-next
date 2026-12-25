@@ -197,7 +197,7 @@ export function FactsChangedReview({
                   {label}
                 </ContentItemHeading>
                 <div className="grid min-w-0 gap-4 md:grid-cols-2 md:gap-8">
-                  <section className="min-w-0 space-y-2" aria-label={m.facts_review_current({}, o)}>
+                  <div className="min-w-0 space-y-2">
                     <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
                     {existing.map((value, index) => (
                       <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere">
@@ -217,11 +217,11 @@ export function FactsChangedReview({
                         {item.source ? m.facts_source_unavailable({}, o) : m.facts_no_value({}, o)}
                       </p>
                     )}
-                  </section>
-                  <section className="min-w-0 space-y-2 border-s-2 border-primary ps-4" aria-label={proposed}>
+                  </div>
+                  <div className="min-w-0 space-y-2 border-s-2 border-primary ps-4">
                     <h4 className="text-sm font-semibold">{proposed}</h4>
                     <StatementSummary labelled statement={item.statement} read={read} locale={locale} />
-                  </section>
+                  </div>
                 </div>
                 <Button
                   type="button"
