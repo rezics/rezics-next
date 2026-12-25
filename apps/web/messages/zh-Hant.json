@@ -16900,6 +16900,7 @@
   "zone_editor_retry": "重試",
   "zone_editor_retry_after": "請於 {seconds} 秒後重試。",
   "zone_editor_route": "頁面路徑",
+  "zone_editor_route_unique": "請輸入此頁面的唯一路徑。",
   "zone_editor_route_help": "請使用小寫字母、數字和單一連字號，區段之間以 / 分隔。路徑開頭和結尾不可為 /。第一個區段不可為「subjects」。首頁路徑請留空。",
   "zone_editor_save": "儲存設定",
   "zone_editor_saved": "設定已儲存。",

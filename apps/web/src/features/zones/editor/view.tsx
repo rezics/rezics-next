@@ -54,6 +54,9 @@ function audience(visibility: Visibility) {
 }
 
 function pageChangeSummary({ saved, draft }: { saved: ZoneConfiguration; draft: ZoneConfiguration }) {
+  // Ambiguous paths cannot be matched to the saved page list until the owner finishes typing.
+  if (new Set(draft.pages.map(({ route }) => route)).size !== draft.pages.length)
+    return <p>{m.zone_editor_route_unique()}</p>;
   const previous = new Map(saved.pages.map(({ route, document }) => [route, document]));
   const current = new Set(draft.pages.map(({ route }) => route));
   const changes = [
@@ -250,7 +253,13 @@ export function ZoneConfigurationEditor({
   const editDisabled = disabled || !loaded.permissions.configure;
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
-  const href = saved && page ? savedReaderHref(saved, route, locale) : undefined;
+  const pages = draft?.configuration.pages ?? [];
+  const duplicate = (path: string) => pages.filter((item) => item.route === path).length > 1;
+  const newRouteTaken = !!newRoute && pages.some((item) => item.route === newRoute);
+  const pageLabel = (path: string, index: number) =>
+    index === 0 ? m.zone_home() : duplicate(path) ? [m.zone_recovery_route({ page: index + 1 }), path].join(' ') : path;
+  const ambiguous = selected > 0 && duplicate(route);
+  const href = saved && page && !ambiguous ? savedReaderHref(saved, route, locale) : undefined;
   useEffect(() => {
     previewOrigin.current = null;
     previewRequest.current = null;
@@ -371,13 +380,14 @@ export function ZoneConfigurationEditor({
     });
   }
   function changeRoute(value: string) {
-    if (!canEdit() || !draft) return;
-    if (!value || draft.configuration.pages.some((item) => item !== page && item.route === value)) return;
-    const pages = draft.configuration.pages
-      .map((item) => (item === page ? { ...item, route: value } : item))
-      .sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : 0));
+    if (!canEdit() || !draft || !page || selected === 0) return;
+    // Keep the renamed object selected even while the input matches Home or a prefix sibling.
+    const renamed = { ...page, route: value };
+    const pages = [...draft.configuration.pages.filter((item) => item !== page), renamed].sort((a, b) =>
+      a.route < b.route ? -1 : a.route > b.route ? 1 : 0,
+    );
     session.edit({ ...draft, configuration: { ...draft.configuration, pages } });
-    setSelected(pages.findIndex((item) => item.route === value));
+    setSelected(pages.indexOf(renamed));
     setComposing(false);
   }
   function toggle(id: string, checked: boolean, scope: boolean) {
@@ -654,7 +664,7 @@ export function ZoneConfigurationEditor({
                 {m.zone_editor_pages()}
               </h2>
               <p className="text-sm text-muted-foreground">{m.zone_editor_navigation_note()}</p>
-              {pageChanges}
+              {!ambiguous && pageChanges}
               <Field>
                 <FieldLabel htmlFor="zone-page">{m.zone_editor_page()}</FieldLabel>
                 <SharedSelect.Select
@@ -662,7 +672,7 @@ export function ZoneConfigurationEditor({
                   value={String(draft.configuration.pages.indexOf(page!))}
                   items={draft.configuration.pages.map((item, index) => ({
                     value: String(index),
-                    label: item.route || m.zone_home(),
+                    label: pageLabel(item.route, index),
                   }))}
                   onValueChange={(value) => {
                     if (value === null) return;
@@ -679,7 +689,7 @@ export function ZoneConfigurationEditor({
                     <SharedSelect.SelectGroup>
                       {draft.configuration.pages.map((item, index) => (
                         <SharedSelect.SelectItem key={`${index}:${item.route}`} value={String(index)}>
-                          {item.route || m.zone_home()}
+                          {pageLabel(item.route, index)}
                         </SharedSelect.SelectItem>
                       ))}
                     </SharedSelect.SelectGroup>
@@ -689,9 +699,9 @@ export function ZoneConfigurationEditor({
               {!composing && page && (
                 <SimplePageFields document={page.document} disabled={editDisabled} onChange={changeDocument} />
               )}
-              {page && route ? (
+              {page && selected > 0 ? (
                 <div className="flex flex-wrap items-end gap-3">
-                  <Field className="min-w-0 flex-1" data-invalid={invalid('zone-route')}>
+                  <Field className="min-w-0 flex-1" data-invalid={ambiguous || invalid('zone-route')}>
                     <FieldLabel htmlFor="zone-route">{m.zone_editor_route()}</FieldLabel>
                     <Input
                       id="zone-route"
@@ -699,13 +709,26 @@ export function ZoneConfigurationEditor({
                       disabled={editDisabled}
                       onChange={(event) => changeRoute(event.target.value)}
                       maxLength={255}
-                      aria-invalid={invalid('zone-route')}
-                      aria-describedby={['zone-route-help', descriptions['zone-route']].filter(Boolean).join(' ')}
+                      aria-invalid={ambiguous || invalid('zone-route')}
+                      aria-describedby={[
+                        ambiguous && 'zone-route-unique',
+                        'zone-route-help',
+                        descriptions['zone-route'],
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                     />
+                    {ambiguous && (
+                      <FieldDescription id="zone-route-unique" className="text-destructive">
+                        {m.zone_editor_route_unique()}
+                      </FieldDescription>
+                    )}
                   </Field>
                   <Dialog.AlertDialog>
                     <Dialog.AlertDialogTrigger
-                      render={<Button className={actionButtonClass} variant="outline" disabled={editDisabled} />}
+                      render={
+                        <Button className={actionButtonClass} variant="outline" disabled={editDisabled || ambiguous} />
+                      }
                     >
                       {m.zone_editor_remove()}
                     </Dialog.AlertDialogTrigger>
@@ -752,7 +775,10 @@ export function ZoneConfigurationEditor({
                   <FieldLabel htmlFor="zone-new-route">{m.zone_editor_new_route()}</FieldLabel>
                   <Input
                     id="zone-new-route"
-                    aria-describedby="zone-route-help"
+                    aria-invalid={newRouteTaken}
+                    aria-describedby={[newRouteTaken && 'zone-new-route-unique', 'zone-route-help']
+                      .filter(Boolean)
+                      .join(' ')}
                     value={newRoute}
                     onChange={(event) => {
                       if (current()) setNewRoute(event.target.value);
@@ -764,12 +790,7 @@ export function ZoneConfigurationEditor({
                 <Button
                   className={actionButtonClass}
                   variant="outline"
-                  disabled={
-                    editDisabled ||
-                    draft.configuration.pages.length >= 16 ||
-                    !newRoute ||
-                    draft.configuration.pages.some((item) => item.route === newRoute)
-                  }
+                  disabled={editDisabled || draft.configuration.pages.length >= 16 || !newRoute || newRouteTaken}
                   onClick={() => {
                     if (!canEdit()) return;
                     const pages = [
@@ -788,6 +809,11 @@ export function ZoneConfigurationEditor({
                   {m.zone_editor_add()}
                 </Button>
               </div>
+              {newRouteTaken && (
+                <FieldDescription id="zone-new-route-unique" className="text-destructive">
+                  {m.zone_editor_route_unique()}
+                </FieldDescription>
+              )}
               <FieldDescription id="zone-route-help">{m.zone_editor_route_help()}</FieldDescription>
               <Button
                 className={actionButtonClass}

@@ -16900,6 +16900,7 @@
   "zone_editor_retry": "다시 시도",
   "zone_editor_retry_after": "{seconds}초 후 다시 시도하세요.",
   "zone_editor_route": "페이지 경로",
+  "zone_editor_route_unique": "다른 페이지와 겹치지 않는 경로를 입력하세요.",
   "zone_editor_route_help": "소문자, 숫자, 단일 하이픈을 사용하고, 구간 사이는 /로 구분하세요. /로 시작하거나 끝내지 마세요. 첫 구간은 \"subjects\"일 수 없습니다. 홈 경로는 비워 두세요.",
   "zone_editor_save": "설정 저장",
   "zone_editor_saved": "설정을 저장했습니다.",

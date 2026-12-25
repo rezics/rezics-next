@@ -16900,6 +16900,7 @@
   "zone_editor_retry": "Réessayer",
   "zone_editor_retry_after": "Réessayez après {seconds} secondes.",
   "zone_editor_route": "Chemin de la page",
+  "zone_editor_route_unique": "Saisissez un chemin unique pour cette page.",
   "zone_editor_route_help": "Utilisez des lettres minuscules, des chiffres et des tirets simples, avec / entre les segments. Ne commencez ni ne terminez par /. Le premier segment ne peut pas être « subjects ». Laissez le chemin de l’accueil vide.",
   "zone_editor_save": "Enregistrer la configuration",
   "zone_editor_saved": "Configuration enregistrée.",

@@ -16900,6 +16900,7 @@
   "zone_editor_retry": "Retry",
   "zone_editor_retry_after": "Retry after {seconds} seconds.",
   "zone_editor_route": "Page path",
+  "zone_editor_route_unique": "Enter a unique path for this page.",
   "zone_editor_route_help": "Use lowercase letters, digits and single hyphens, with / between segments. Do not start or end with /. The first segment cannot be \"subjects\". Leave the Home path empty.",
   "zone_editor_save": "Save configuration",
   "zone_editor_saved": "Configuration saved.",

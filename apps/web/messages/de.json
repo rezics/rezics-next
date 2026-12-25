@@ -16900,6 +16900,7 @@
   "zone_editor_retry": "Erneut versuchen",
   "zone_editor_retry_after": "Nach {seconds} Sekunden erneut versuchen.",
   "zone_editor_route": "Seitenpfad",
+  "zone_editor_route_unique": "Gib einen eindeutigen Pfad für diese Seite ein.",
   "zone_editor_route_help": "Verwende Kleinbuchstaben, Ziffern und einzelne Bindestriche, mit / zwischen den Abschnitten. Beginne nicht mit / und ende nicht damit. Der erste Abschnitt darf nicht \"subjects\" sein. Lasse den Pfad der Startseite leer.",
   "zone_editor_save": "Konfiguration speichern",
   "zone_editor_saved": "Konfiguration gespeichert.",

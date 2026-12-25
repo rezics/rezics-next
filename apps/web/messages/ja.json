@@ -16900,6 +16900,7 @@
   "zone_editor_retry": "再試行",
   "zone_editor_retry_after": "{seconds} 秒後に再試行してください。",
   "zone_editor_route": "ページのパス",
+  "zone_editor_route_unique": "他のページと異なるパスを入力してください。",
   "zone_editor_route_help": "小文字、数字、単一のハイフンを使い、部分の間は / で区切ってください。先頭や末尾に / は付けないでください。最初の部分を「subjects」にすることはできません。ホームのパスは空のままにしてください。",
   "zone_editor_save": "設定を保存",
   "zone_editor_saved": "設定を保存しました。",

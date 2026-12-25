@@ -16900,6 +16900,7 @@
   "zone_editor_retry": "重试",
   "zone_editor_retry_after": "请于 {seconds} 秒后重试。",
   "zone_editor_route": "页面路径",
+  "zone_editor_route_unique": "请输入此页面的唯一路径。",
   "zone_editor_route_help": "使用小写字母、数字和单个连字符，各段之间用 / 分隔。不要以 / 开头或结尾。第一段不能是“subjects”。首页路径请留空。",
   "zone_editor_save": "保存配置",
   "zone_editor_saved": "配置已保存。",

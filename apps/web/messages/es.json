@@ -16900,6 +16900,7 @@
   "zone_editor_retry": "Reintentar",
   "zone_editor_retry_after": "Vuelve a intentarlo en {seconds} segundos.",
   "zone_editor_route": "Ruta de la página",
+  "zone_editor_route_unique": "Escribe una ruta única para esta página.",
   "zone_editor_route_help": "Usa letras minúsculas, dígitos y guiones simples, con / entre segmentos. No empieces ni termines con /. El primer segmento no puede ser \"subjects\". Deja vacía la ruta de Inicio.",
   "zone_editor_save": "Guardar configuración",
   "zone_editor_saved": "Configuración guardada.",
