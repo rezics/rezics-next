@@ -21,7 +21,9 @@ function differenceLabel(value: OfferDifference): string {
     case 'tax':
       return m.creator_inspect_change_tax();
     case 'mapping':
-      return m.creator_inspect_change_mapping();
+      return m.benefit_scope();
+    case 'post':
+      return m.benefit_post_id();
     case 'edition':
       return m.creator_inspect_change_edition();
     case 'version':
@@ -97,13 +99,29 @@ export function OfferObservationSummary({
       </div>
       <div>
         <dt>{m.creator_inspect_mapping_label()}</dt>
-        <dd>{terms === null ? m.creator_offers_unknown() : m.creator_offers_captured()}</dd>
+        <dd>
+          {offer.contentPost
+            ? m.benefit_post_scope()
+            : terms === null
+              ? m.creator_offers_unknown()
+              : m.creator_offers_captured()}
+        </dd>
       </div>
       {differences.includes('subject') && (
         <div>
           <dt>{m.creator_inspect_subject_reference()}</dt>
           <dd>
             <code>{offer.targetSubjectId}</code>
+          </dd>
+        </div>
+      )}
+      {offer.contentPost && (mappingChanged || differences.includes('post')) && (
+        <div>
+          <dt>{m.benefit_post_id()}</dt>
+          <dd>
+            <code>
+              {offer.contentPost.benefit.resource.route}/{offer.contentPost.benefit.resource.id}
+            </code>
           </dd>
         </div>
       )}
@@ -250,12 +268,7 @@ export function ChangedOfferReview({
           </section>
         </div>
       </details>
-      <Button
-        type="button"
-        variant="outline"
-        className="ui-control text-start"
-        onClick={review}
-      >
+      <Button type="button" variant="outline" className="ui-control text-start" onClick={review}>
         {m.rwpriceproof_review({ revision: status.current.revision })}
       </Button>
     </section>

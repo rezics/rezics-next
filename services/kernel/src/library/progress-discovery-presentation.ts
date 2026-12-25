@@ -26,6 +26,7 @@ export async function presentProgressDiscovery(
     profilePin: ProgressDiscoveryFact['profilePin'];
   }[],
   deadline: number,
+  languages: readonly string[] = [],
 ): Promise<Map<string, ProgressDiscoveryPresentation>> {
   if (facts.length > PROGRESS_DISCOVERY_BATCH)
     throw new RangeError('Progress discovery presentation accepts at most 50 sessions');
@@ -59,7 +60,7 @@ export async function presentProgressDiscovery(
       new Map(
         facts.map(({ session, profilePin }) => {
           const snapshot = profilePin ? (snapshots.get(profilePin.releaseDigest) ?? null) : null;
-          const presentation = presentProgressSession({ session, pin: profilePin }, snapshot, null);
+          const presentation = presentProgressSession({ session, pin: profilePin }, snapshot, null, languages);
           const measures = (session.measures ?? []).map((measure) => ({
             unit: measure.unit,
             presentation: presentProgressSession(
@@ -69,6 +70,7 @@ export async function presentProgressDiscovery(
               },
               snapshot,
               null,
+              languages,
             ),
           }));
           return [session.id, { presentation, measures }];

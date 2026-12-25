@@ -135,6 +135,9 @@ The mounted public Collection directory uses `CatalogueFilterTextField` for pres
 It retains the directory's sort control and identity disclosure. Its form hands submitted values to the existing
 directory selection callback, which validates the operands and commits a cursor-free address. Continuation carries
 that committed selection and order through the existing anonymous Search reader.
+When a reader revisits a public Collection preview with Forward and Back, restore the last opener at its
+previous viewport position on each return to that exact entry. Match the directory row and link together.
+A repeated title elsewhere cannot stand in for a missing occurrence.
 
 `PublicResultWindow` renders the caller's ready rows or a terminal or sparse empty state. Localized copy and
 clear-filter actions can describe the caller's resource. Supply sparse when a next window is reachable. Supply
@@ -174,7 +177,9 @@ trimmed draft so the owner can keep the other conditions and restart from the fi
 
 Use the badge’s remove button or a single Backspace or Delete with empty text. Keyboard deletion removes
 the last condition before the scope and ignores held keys and composition. Leaving a list starts a clean
-global draft on the same input. Returning restores only the committed list query. Ordinary list text stays out of
+global draft on the same input. Dismissing that detour with Escape, the close button or an outside
+click restores the mounted list and its committed query together. Keep both drafts separate. A submitted
+global visit uses only the text entered after switching. Ordinary list text stays out of
 global suggestions, syntax parsing, Recent and saved searches. The pathname, session, committed text and
 address identify a list draft. A page with presentation-only address changes can supply `list.draftKey`
 instead of the full address. Include every applied query field in that key and omit camera movement or selection.
@@ -199,7 +204,8 @@ when the workspace reader changes, and never mount a public fallback for a pendi
 The current admitted page can register a header search preset with its display scope, local Search action and
 the ordinary Search URL parameters. The same contract accepts a text query, nested conditions, exact kinds,
 properties, ranges, languages and sort. Search owns parsing, executing and editing those values. Use the shared
-Avatar for the scope identity. Entering a page seeds its draft. A committed result URL, including browser
+Avatar for the scope identity. Bound the visible return action to two lines, keep both ends of long names
+and preserve the full accessible name. Entering a page seeds its draft. A committed result URL, including browser
 Back and Forward, supplies the committed values. Presentation changes preserve the reader's edits.
 
 On focus, offer an admitted recent Realm or Collection as a starting point for a new query, or a

@@ -100,7 +100,10 @@ export function continuePageSchema<Summary extends TSchema>(summary: Summary) {
             subjectId: id,
             state: nullableString,
             lastActivityAt: t.String(),
-            activeProgressSession: t.Union([sessionSchema(), t.Null()]),
+            activeProgressSession: t.Union([
+              t.Object({ ...sessionSchema().properties, presentation: t.Optional(progressPresentationSchema) }, closed),
+              t.Null(),
+            ]),
             subject: t.Optional(t.Union([summary, t.Null()])),
           },
           closed,

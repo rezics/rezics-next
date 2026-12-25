@@ -130,7 +130,7 @@ export const VisitLocalDraftExit: Story = {
   render,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.board_start_thread() }));
+    await userEvent.click(view.getByRole('button', { name: m.realm_rules_authoring_create() }));
     await userEvent.type(view.getByLabelText(m.thread_title_label()), 'A multilingual rules update');
     await userEvent.type(
       view.getByRole('textbox', { name: m.thread_new_body_label() }),

@@ -5,6 +5,7 @@ import type { LoansPageData, LoanWriteResult } from '../src/library/loans-read';
 import type { OpenCopyLoanRead } from '../src/library/loans-actions';
 import type { LoansOrigin } from '../src/library/loan-intent';
 import type { LoansAddress } from '../src/library/loans-query';
+import { copiesAddress } from '../src/library/copies-query';
 import { loanVoidCopy } from '../src/library/loans-void-copy';
 import { illustrativeLoan, illustrativeLoanPage, loanStoryBoundary } from '../src/kernel/fake/loans';
 
@@ -24,6 +25,12 @@ const send = (input: { data: Record<string, unknown>; headers: HeadersInit }) =>
   calls.push(input);
   return respond(input);
 };
+let readHolding: (id: string) => Promise<unknown> = async () => {
+  throw new Error('Unexpected holding inspection');
+};
+mock.module('../src/library/copies-actions', () => ({
+  readCopyDetailCurrent: ({ data }: { data: { id: string } }) => readHolding(data.id),
+}));
 mock.module('../src/library/loans-actions', () => ({
   createLoan: send,
   updateLoanDue: send,
@@ -124,9 +131,10 @@ test('supplied rows keep their order and mount fields only for the deliberately 
 });
 
 test('calendar export only adds the exact private loan link after the owner checks the option', async () => {
-  const loan = illustrativeLoan();
+  const item = source().items[0]!;
+  const { loan } = item;
   const view = await mount(
-    <LoanControls loan={loan} today={loanStoryBoundary.today} originating={origin} onRefresh={() => {}} />,
+    <LoanControls item={item} today={loanStoryBoundary.today} originating={origin} onRefresh={() => {}} />,
   );
   const blobs: Blob[] = [];
   const createObjectUrl = spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
@@ -304,14 +312,19 @@ test('initial Copy read preserves an edited field and deliberate refresh returns
 });
 
 test('identical edition and borrower rows keep the second copy and loan together through return', async () => {
-  const page = source();
-  const first = page.items[0]!;
-  const other = page.items[1]!.loan;
-  const second = {
-    ...first,
-    loan: { ...first.loan, id: other.id, copyId: other.copyId },
-    copy: { ...first.copy, id: other.copyId },
-  };
+  const page = { ...source(), ...illustrativeLoanPage('paired') };
+  const [first, second] = page.items;
+  if (!first || !second) throw new Error('Missing paired loans');
+  const other = second.loan;
+  const viewer = 'owner';
+  const delayed = deferred<unknown>();
+  const detail = (id: string, note: string) => ({
+    id,
+    sessionSubject: viewer,
+    requested: copiesAddress({}, 'en'),
+    result: { ok: true, copy: { id, revision: second.copy.revision, note } },
+  });
+  readHolding = async (id) => (id === first.copy.id ? delayed.promise : detail(id, 'Blue binding'));
   respond = async () => ({
     ok: true,
     loan: illustrativeLoan({
@@ -323,9 +336,11 @@ test('identical edition and borrower rows keep the second copy and loan together
     }),
     boundary: loanStoryBoundary,
   });
-  const identical = { ...page, items: [first, second] };
-  const view = await mount(<LoansPage page={identical} address={address} originating={origin} onRefresh={() => {}} />);
+  const view = await mount(
+    <LoansPage page={page} address={address} originating={{ ...origin, viewer }} onRefresh={() => {}} />,
+  );
   try {
+    await click(button(view.host, m.library_loans_inspect()));
     const review = button(view.host, m.library_loans_inspect(), 1);
     const identity = document.getElementById(review.getAttribute('aria-describedby')!)!;
     expect(identity.textContent).toContain(other.copyId);
@@ -334,6 +349,9 @@ test('identical edition and borrower rows keep the second copy and loan together
     const mark = button(view.host, m.library_loans_return());
     await click(mark);
     const form = view.host.querySelector(commandForm)!;
+    await act(async () => delayed.resolve(detail(first.copy.id, 'Paperback')));
+    expect(form.textContent).toContain('Blue binding');
+    expect(form.textContent).not.toContain('Paperback');
     expect(form.textContent).toContain(other.copyId);
     expect(form.textContent).toContain(other.id);
     await click(button(form, m.library_loans_back()));

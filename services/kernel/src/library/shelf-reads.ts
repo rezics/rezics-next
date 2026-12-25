@@ -133,7 +133,7 @@ async function presentShelfProgress(
   const observed = new Map<string, ShelfProgressObservation>();
   for (let offset = 0; offset < facts.length; offset += PROGRESS_DISCOVERY_BATCH) {
     const batch = facts.slice(offset, offset + PROGRESS_DISCOVERY_BATCH);
-    const meanings = await presentProgressDiscovery(pool, batch, deadline);
+    const meanings = await presentProgressDiscovery(pool, batch, deadline, window.languages);
     for (const { session, profilePin } of batch) {
       session.presentation = meanings.get(session.id)!.presentation;
       observed.set(session.id, { pin: profilePin, presentation: session.presentation });

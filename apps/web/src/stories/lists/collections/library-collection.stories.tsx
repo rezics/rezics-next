@@ -1,8 +1,16 @@
+import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { PageStory, PatternStory, libraryCollectionReady, pagePaths, pageReady, type PageStoryContext } from '../../page';
+import {
+  PageStory,
+  PatternStory,
+  libraryCollectionReady,
+  pagePaths,
+  pageReady,
+  type PageStoryContext,
+} from '../../page';
 import { displayTypeLabel } from '../../../subject/definitions';
 import { pickText } from '@rezics/composition';
 import { defaultCoverRatio, parseListPresentation } from '@rezics/ui/cover';
@@ -12,6 +20,8 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import memberRecording from '../../../kernel/recorded/library-collection-members.json';
 import subjectRecording from '../../../kernel/recorded/subject.json';
 import definitionsRecording from '../../../kernel/recorded/definitions-release.json';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { resetCollectionStatus } from '../../../kernel/fake/collection-status';
 import { collectionStoryMembers, collectionStoryPaths } from '../../../kernel/fake/collection-stories';
 import {
   collectionLongNotesSparse,
@@ -596,6 +606,50 @@ export const Error: Story = {
   },
 };
 
+export const ReaderStatus: Story = {
+  name: 'Choose a status for matching Library entries',
+  parameters: {
+    admitted: [
+      'collections',
+      'personal_library',
+      'library_operation.preview',
+      'library_operation.confirm',
+      'library_operation.get',
+      'library_operation.outcomes',
+    ],
+  },
+  play: async (context) => {
+    await variantReady(context, variants.ReaderPublicMany.title);
+    const canvas = within(context.canvasElement);
+    // Session admission may replace the initial collection and its closed disclosure.
+    const picker = () => canvas.getByLabelText(m.library_filtered_status_state());
+    await waitFor(() => expect(picker()).toBeEnabled());
+    const disclosure = canvas.getByText(m.collection_reading_bulk_actions());
+    await userEvent.click(disclosure);
+    await waitFor(() => expect(picker()).toBeVisible());
+    await userEvent.selectOptions(picker(), 'planned');
+    await userEvent.click(disclosure);
+    await userEvent.click(disclosure);
+    await expect(picker()).toHaveValue('planned');
+    await expect(canvas.getByRole('button', { name: m.library_filtered_status_prepare() })).toBeEnabled();
+    await userEvent.selectOptions(picker(), '');
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`/collections/${variants.ReaderPublicMany.id}`}
+      prepareFixture={() => {
+        const release = prepareStoryServerRequests();
+        return () => {
+          resetCollectionStatus();
+          release();
+        };
+      }}
+    />
+  ),
+};
+
 export const AnotherReader: Story = {
   render: () => <PageStory visitor="Signed In" path={`/collections/${variants.ReaderPublicMany.id}`} />,
   play: async (context) => {
@@ -717,8 +771,12 @@ function CollectionPageFixture({
 }) {
   const prepareFixture = useCallback(() => {
     setCollectionStoryMode(mode);
-    return () => setCollectionStoryMode('many');
-  }, [mode]);
+    const release = visitor === 'Signed Out' ? installProfileAccessFixture('visitor') : undefined;
+    return () => {
+      release?.();
+      setCollectionStoryMode('many');
+    };
+  }, [mode, visitor]);
   const credentialMode = visitor === 'Signed In' ? 'session' : 'anonymous';
   return <PageStory visitor={visitor} path={path} credentialMode={credentialMode} prepareFixture={prepareFixture} />;
 }
@@ -787,6 +845,7 @@ export const UnlistedVisitor: Story = {
   render: () => render('unlisted', 'Signed Out'),
   play: async (context) => {
     const view = await detailReady(context);
+    await expect(context.canvasElement.querySelector('[data-collection-reading-tools]')).toBeNull();
     await expect(view.getByRole('button', { name: m.library_collection_actions() })).toBeVisible();
     await expect(view.getByText(collectionItemCount(0))).toBeVisible();
     await expect(view.getByText(m.library_collection_empty())).toBeVisible();
@@ -812,6 +871,7 @@ export const PublicVisitor: Story = {
   render: () => render('presentation', 'Signed Out'),
   play: async (context) => {
     const view = await detailReady(context);
+    await expect(context.canvasElement.querySelector('[data-collection-reading-tools]')).toBeNull();
     await view.findByRole('link', { name: 'The Tale of Genji' });
     const identity = context.canvasElement.querySelector('[data-collection-cover-source="owner"]');
     await expect(identity).toBeVisible();
@@ -822,7 +882,7 @@ export const PublicVisitor: Story = {
     );
     const { credit } = subjectRecording.summary.cover;
     const article = identity!.closest('article')!;
-    await expect(view.getByText(credit.rightsHolder)).toBeVisible();
+    await expect(article.lastElementChild).toBeVisible();
     await expect(article.lastElementChild).toHaveTextContent(credit.rightsHolder);
     const title = view.getByRole('heading', { level: 1 }).textContent!;
     const open = view.getByRole('button', { name: m.subject_cover_open({ title }) });

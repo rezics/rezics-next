@@ -17,7 +17,8 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
 import { homeFollowingCollectionCover } from '../pages/home-feed-destination';
-import { accountHref, subjectHref } from '../../subject/subject-href';
+import { ReviewedSubjectLink, RecordedRating } from '../../threads/review-attribution';
+import { accountHref } from '../../subject/subject-href';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { threadLocation } from '../../threads/thread-href';
 import { LanguageTag } from '../pages/values';
@@ -175,34 +176,6 @@ export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: stri
   );
 }
 
-/** The reviewed Subject is a secondary destination; its label keeps the supplied language. */
-function ReviewedSubjectLink({
-  id,
-  title,
-  language,
-  locale,
-}: {
-  id: string;
-  title: string | null;
-  language?: string | null | undefined;
-  locale: string;
-}) {
-  const options = { locale: locale as Locale };
-  const label = title || m.subject_value_unlabelled({}, options);
-  return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-2" data-feed-card-reviewed-subject>
-      <span>{m.home_card_review_subject({}, options)}</span>
-      <a
-        href={subjectHref({ id, label }, locale).href}
-        className={feedCardLinkClassName}
-        {...(language ? { lang: language } : {})}
-      >
-        <bdi>{label}</bdi>
-      </a>
-    </span>
-  );
-}
-
 export function feedReviewDetails(item: FeedItem, locale: string) {
   const citation = 'reviewContext' in item.summary ? item.summary.reviewContext?.citation : undefined;
   if (citation?.state !== 'available') return null;
@@ -243,7 +216,6 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
   // Posts inherit review context from their containing thread without carrying a summary kind.
   const context = 'reviewContext' in summary ? summary.reviewContext : undefined;
   if (context) {
-    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
     const target = context.target;
     const citation = context.citation;
     return (
@@ -251,6 +223,7 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
         {target.state === 'available' ? (
           <ReviewedSubjectLink
             id={target.subject.id}
+            type={target.subject.kind}
             title={target.subject.label?.value ?? null}
             language={target.subject.label?.language}
             locale={locale}
@@ -269,9 +242,13 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
             data-question-scale-max={citation.question.scale.max}
             data-question-display-step={citation.question.scale.displayStep}
           >
-            <bdi>{citation.question.label}</bdi>
-            <span> · </span>
-            {m.home_feed_review_cited_units({ units: number.format(citation.units) }, options)}
+            <RecordedRating
+              questionId={citation.question.id}
+              label={item.key.kind === 'post' ? m.home_card_review_rating({}, options) : citation.question.label}
+              scale={citation.question.scale}
+              units={citation.units}
+              locale={locale}
+            />
           </span>
         ) : citation.state === 'absent' ? null : (
           <span data-feed-review-citation="withheld">{m.post_history_score_concealed({}, options)}</span>
@@ -349,9 +326,14 @@ export function FeedCardParentContext({
     </p>
   ) : null;
   return (
-    <section className="flex min-w-0 flex-col gap-1" data-feed-card-parent="available">
+    <section
+      className="mt-3 flex min-w-0 flex-col gap-1 border-s-2 ps-3 text-sm text-muted-foreground"
+      data-feed-card-parent="available"
+    >
       <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-        <span>{m.thread_reply_parent({}, options)}</span>
+        <a href={parentHref} className={feedCardLinkClassName} data-feed-card-parent-post>
+          {m.thread_reply_parent_view({}, options)}
+        </a>
         <LanguageTag lang={parent.language} locale={locale} />
       </span>
       {parent.author ? (
@@ -378,19 +360,13 @@ export function FeedCardParentContext({
       ) : (
         passage
       )}
-      <span className="flex min-w-0 flex-wrap gap-x-2">
-        <a href={parentHref} className={feedCardLinkClassName} data-feed-card-parent-post>
-          {m.thread_reply_parent_view({}, options)}
-        </a>
-        <a
-          href={exactHref}
-          className={feedCardLinkClassName}
-          aria-label={`${m.thread_reply_parent_view({}, options)} ${parent.revisionId}`}
-          data-feed-card-parent-revision={parent.revisionId}
-        >
-          <bdi>{parent.revisionId}</bdi>
-        </a>
-      </span>
+      <a
+        href={exactHref}
+        className={feedCardLinkClassName + ' w-fit'}
+        data-feed-card-parent-revision={parent.revisionId}
+      >
+        {m.exact_revision_heading({}, options)}
+      </a>
     </section>
   );
 }

@@ -536,6 +536,7 @@ export function bookShowcasePage(
             page.next,
             read.place,
             bookReviewEntry(read.threadKind, subject, read.place, options.member, options.limited),
+            read.place === bookRealm ? 'The Tide Archive reading group' : undefined,
           ),
           ...bookReviewThemes(matching, read.reviewQuery, !read.cursor),
           ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
@@ -1117,6 +1118,7 @@ export const routes: FakeRoute[] = [
           page.next,
           place,
           bookReviewEntry(kind, subject, place, member, selected.scenario === 'limited'),
+          place === bookRealm ? 'The Tide Archive reading group' : undefined,
         ),
         ...(following ? { following: true } : {}),
         ...bookReviewThemes(

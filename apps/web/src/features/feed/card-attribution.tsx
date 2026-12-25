@@ -9,6 +9,8 @@ import { threadLocation } from '../../threads/thread-href';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ReviewedSubjectLink, RecordedRating } from '../../threads/review-attribution';
 import { feedCardLinkClassName } from './card-presentation';
 
 /** An explicit UTC zone keeps server and client rendering stable across midnight. */
@@ -30,17 +32,18 @@ export function FeedCardByline({ item, locale }: { item: FeedItem; locale: strin
   const authorAvatar = (author && 'avatar' in author ? author.avatar : null) as CoverSummary | null;
   const options = { locale: locale as Locale };
   const name = author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown({}, options));
-  const portrait = authorAvatar && !authorAvatar.withheld ? (
-    <Cover
-      subject={{ id: item.id, title: name, types: [] }}
-      cover={{ ...authorAvatar, variants: [...authorAvatar.variants] }}
-      ratio="1:1"
-      size="fill"
-      src={coverSrc}
-      inline
-      decorative
-    />
-  ) : null;
+  const portrait =
+    authorAvatar && !authorAvatar.withheld ? (
+      <Cover
+        subject={{ id: item.id, title: name, types: [] }}
+        cover={{ ...authorAvatar, variants: [...authorAvatar.variants] }}
+        ratio="1:1"
+        size="fill"
+        src={coverSrc}
+        inline
+        decorative
+      />
+    ) : null;
   const identity = (
     <span className="inline-flex min-w-0 max-w-full items-center gap-2 [overflow-wrap:anywhere]">
       {portrait && <span className="block w-8 shrink-0 overflow-hidden rounded-full">{portrait}</span>}
@@ -156,18 +159,17 @@ export function PublicReviewDetails({ context: supplied, locale }: { context: un
     <section className="min-w-0 space-y-1" data-feed-review-context>
       {subjectId ? (
         <p className="flex min-w-0 flex-wrap gap-x-2" data-feed-review-subject={subjectId}>
-          <span>{m.thread_review_details_selected_subject({ title: subjectLabel }, options)}</span>
-          <a
-            href={subjectHref({ id: subjectId, label: subjectLabel }, locale).href}
-            className={feedCardLinkClassName}
-            lang={subjectLanguage}
-          >
-            <bdi>{subjectLabel}</bdi>
-          </a>
+          <ReviewedSubjectLink
+            id={subjectId}
+            title={subjectLabel}
+            language={subjectLanguage}
+            type={typeof targetSubject?.kind === 'string' ? targetSubject.kind : undefined}
+            locale={locale}
+          />
         </p>
       ) : null}
       {question ? (
-        <div
+        <details
           className="min-w-0"
           data-feed-review-citation
           data-feed-review-question={question.id}
@@ -179,9 +181,16 @@ export function PublicReviewDetails({ context: supplied, locale }: { context: un
           data-feed-review-scale-max={question.scale?.max}
           data-feed-review-scale-step={question.scale?.displayStep}
         >
-          <p>
-            {m.post_history_question({}, options)}: <bdi>{question.label}</bdi>
-          </p>
+          <NativeDisclosureSummary className="w-fit">
+            <RecordedRating
+              questionId={question.id}
+              units={question.units}
+              label={question.label}
+              scale={question.scale}
+              locale={locale}
+            />
+          </NativeDisclosureSummary>
+          <p className="text-sm">{m.profile_contribution_historical_citation({}, options)}</p>
           {question.voteRevision === undefined ? (
             <p className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
               <span>{m.post_history_citation_identity()}</span>
@@ -216,7 +225,7 @@ export function PublicReviewDetails({ context: supplied, locale }: { context: un
               </>
             ) : null}
           </p>
-        </div>
+        </details>
       ) : status ? (
         <p role="status" data-feed-review-citation-state={citation?.state}>
           {status}
@@ -295,6 +304,7 @@ export function PublicReplyParent({
       {excerpt ? (
         spoiler ? (
           <SpoilerBlur
+            defer
             key={JSON.stringify([locale, thread.id, parentId, revisionId, excerpt])}
             label={m.thread_reveal_spoiler({}, options)}
             hideLabel={m.subject_spoiler_hide({}, options)}

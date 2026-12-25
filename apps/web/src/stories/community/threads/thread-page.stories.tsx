@@ -99,6 +99,7 @@ export const SavePost: Story = {
     admitted: [
       'content_favorite.states',
       'content_favorite.save',
+      'content_favorite.update',
       'content_favorite.remove',
       'collections',
       'personal_library',

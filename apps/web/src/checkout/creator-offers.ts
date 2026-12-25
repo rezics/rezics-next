@@ -8,7 +8,7 @@ import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { isContentPostTerms } from './benefit';
+import { capturedBenefit } from './benefit';
 import type { CreatorEditionMetadataReader } from './capabilities';
 import {
   parseMoneySchema,
@@ -139,20 +139,8 @@ function validOffer(row: CreatorOffer): boolean {
     Number.isSafeInteger(row.revision) &&
     row.revision >= 1 &&
     (row.state === 'active' || row.state === 'delisted') &&
-    (row.contentPost == null || isContentPostTerms(row.contentPost, row.targetSubjectId)) &&
-    (row.contentEdition === null ||
-      (!!row.contentEdition &&
-        row.contentEdition.benefit?.kind === 'content-edition' &&
-        row.contentEdition.benefit.resourceType === 'content.edition' &&
-        row.contentEdition.benefit.action === 'edition:read' &&
-        UUID.test(row.contentEdition.benefit.resource?.id) &&
-        UUID.test(row.contentEdition.benefit.version?.revisionId) &&
-        /^[a-f0-9]{64}$/.test(row.contentEdition.benefit.version.sha256) &&
-        row.contentEdition.targetSubjectId === row.targetSubjectId &&
-        typeof row.contentEdition.source?.licence === 'string' &&
-        row.contentEdition.delivery === 'fixed-content-edition' &&
-        row.contentEdition.acquisition === 'one-time-account-bound' &&
-        row.contentEdition.quantity === 1))
+    row.contentEdition !== undefined &&
+    capturedBenefit(row.contentEdition, row.targetSubjectId, row.contentPost).kind !== 'unavailable'
   );
 }
 /** One bounded private page using this request's current credential, with no owner selector or fanout. */

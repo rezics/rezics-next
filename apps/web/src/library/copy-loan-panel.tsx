@@ -327,7 +327,7 @@ function CopyLoanVisit({
                   </header>
                 ) : null}
                 <LoanControls
-                  {...(found ? { loan: found.loan } : {})}
+                  {...(found ? { item: found, inspectedCopy: copy } : {})}
                   {...(exhausted ? { copy: { id: copy.id, revision: copy.revision } } : {})}
                   today={read.page.boundary?.today ?? null}
                   originating={source}

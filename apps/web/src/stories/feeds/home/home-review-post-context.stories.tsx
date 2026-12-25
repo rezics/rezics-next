@@ -67,7 +67,7 @@ function reviewPost(id: string, context: ReviewContext): FollowingPost {
       threadId: ids.thread,
       title: 'A reply about the ending',
       createdAt: '2026-11-04T09:58:00Z',
-      author: { displayName: 'Reply reader', handle: 'reply_reader', avatar: null },
+      author: { displayName: 'Ren Ito', handle: 'ren', avatar: null },
       excerpt: 'I noticed the same connection. The repeated image makes more sense on a second reading.',
       reviewContext: context,
       parentContext: {
@@ -77,7 +77,7 @@ function reviewPost(id: string, context: ReviewContext): FollowingPost {
           id: ids.parent,
           revisionId: ids.revision,
           createdAt: '2026-11-04T09:40:00Z',
-          author: { id: ids.author, displayName: 'Parent reader', handle: 'parent_reader' },
+          author: { id: ids.author, displayName: 'Léonie Reed', handle: 'leonie' },
           excerpt: parentExcerpt,
           language: 'en',
           spoiler: true,
@@ -99,7 +99,7 @@ function reviewThread(context?: ReviewContext): FeedItem {
       kind: 'review',
       title: 'Reading the ending again',
       excerpt: 'The closing scene brought me back to the promise of the first chapter.',
-      author: { displayName: 'Review reader', handle: 'review_reader' },
+      author: { displayName: 'Mira Okabe', handle: 'mira' },
       subject: { id: ids.subject, title: 'Letters from B-612' },
       ...(context ? { reviewContext: context } : {}),
     },
@@ -215,7 +215,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Illustrative installed-format reviews and Following posts rendered by HomeFeed, including populated citations, concealed review targets, and removed or concealed immediate parents. Replacement keeps row and parent identities equal to exercise spoiler retirement. These stories are source evidence; native and phone/desktop acceptance remain deferred.',
+          'Compare a review with a reply to it in the same feed. The score belongs to the original review. Try opening a spoiler and switching visits or checking a reply whose parent is no longer available.',
       },
     },
   },
@@ -226,9 +226,12 @@ type Story = StoryObj<typeof meta>;
 export const PopulatedReviewPost: Story = {
   args: { scenario: 'populated' },
   play: async ({ canvasElement }) => {
-    for (const row of canvasElement.querySelectorAll('[data-feed-id]')) {
+    const rows = canvasElement.querySelectorAll('[data-feed-id]');
+    await expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      await expect(within(row as HTMLElement).getByText('17/20')).toBeVisible();
       for (const selector of [
-        'h2',
+        '[data-content-item-slot="title"]',
         '[data-feed-card-review-context]',
         '[data-feed-card-reviewed-subject]',
         '[data-feed-review-citation]',
@@ -236,7 +239,13 @@ export const PopulatedReviewPost: Story = {
         await expect(row.querySelectorAll(selector)).toHaveLength(1);
       await expect(row.querySelectorAll('[data-feed-review-context], [data-feed-parent-context]')).toHaveLength(0);
     }
-    await expect(canvasElement.querySelectorAll('[data-feed-card-parent]')).toHaveLength(1);
+    await expect(within(rows[1] as HTMLElement).getByText(m.home_card_review_rating())).toBeVisible();
+    const original = within(canvasElement).getByRole('link', { name: m.exact_revision_heading() });
+    await expect(original).toHaveAttribute(
+      'href',
+      expect.stringContaining('/posts/' + ids.parent + '/revisions/' + ids.revision),
+    );
+    await expect(canvasElement).not.toHaveTextContent(ids.revision);
     await expect(within(canvasElement).getByText(parentExcerpt).closest('[inert][aria-hidden="true"]')).not.toBeNull();
   },
 };

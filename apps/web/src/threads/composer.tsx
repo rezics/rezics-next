@@ -1862,6 +1862,7 @@ export function postEditFailureText(failure: EditFailure): string {
 }
 
 type InlinePostEditorProps = {
+  bodyLabel?: string;
   reviewScope?: SubjectPublicationScope | undefined;
   initialBody: DocumentSnapshot;
   initialTitle?: string | undefined;
@@ -1909,6 +1910,7 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 }
 
 function InlinePostEditorContent({
+  bodyLabel: customBodyLabel,
   initialBody,
   initialTitle,
   initialMediaIds = [],
@@ -1931,13 +1933,15 @@ function InlinePostEditorContent({
   const lifetime = useComposerLifetime();
   const editorRoot = useRef<HTMLDivElement>(null);
   const revealCaret = useRef<EditorEditPositionRestorer | null>(null);
-  const bodyLabel = ownDraftContext
-    ? m.own_drafts_body_heading()
-    : reviewOpening
-      ? m.thread_review_body()
-      : reviewScope
-        ? m.thread_new_body_label()
-        : m.thread_reply_body_label();
+  const bodyLabel =
+    customBodyLabel ??
+    (ownDraftContext
+      ? m.own_drafts_body_heading()
+      : reviewOpening
+        ? m.thread_review_body()
+        : reviewScope
+          ? m.thread_new_body_label()
+          : m.thread_reply_body_label());
   const appendBlocks = useRef<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>(null);
   const [editorGeneration, setEditorGeneration] = useState(0);
   const discardAction = useRef(onCancel);

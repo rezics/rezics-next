@@ -10,7 +10,7 @@ import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { cookie, SESSION_COOKIE } from '../session/cookies';
-import { capturedBenefit, isContentPostTerms } from './benefit';
+import { capturedBenefit } from './benefit';
 import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
 import { UUID } from './price';
 
@@ -135,10 +135,12 @@ export function parseSubjectOffersPage(value: unknown, subjectId: string): Subje
     )
       return null;
     // Native discovery confirms original/terminal identity. Preserve the actual captured target, even after a merge.
-    const benefit = capturedBenefit(row.contentEdition, row.targetSubjectId);
+    const benefit = capturedBenefit(
+      row.contentEdition,
+      row.targetSubjectId,
+      'contentPost' in row ? row.contentPost : null,
+    );
     if (benefit.kind === 'unavailable' || row.contentEdition === undefined) return null;
-    const contentPost = 'contentPost' in row ? row.contentPost : null;
-    if (contentPost !== null && !isContentPostTerms(contentPost, row.targetSubjectId)) return null;
     offers.push({
       id: row.id,
       targetSubjectId: row.targetSubjectId,
@@ -148,8 +150,10 @@ export function parseSubjectOffersPage(value: unknown, subjectId: string): Subje
       moneyUnit: recordedMoneyUnit(row),
       taxBehavior: recordedTaxBehavior(row),
       revision: row.revision,
-      contentEdition: benefit.kind === 'mapped' ? benefit.terms : null,
-      contentPost,
+      contentEdition:
+        benefit.kind === 'mapped' && benefit.terms.delivery === 'fixed-content-edition' ? benefit.terms : null,
+      contentPost:
+        benefit.kind === 'mapped' && benefit.terms.delivery === 'eligible-post-revisions' ? benefit.terms : null,
     });
   }
   if (new Set(offers.map((offer) => offer.id)).size !== offers.length) return null;

@@ -3,7 +3,7 @@ import { SavedPagesContext } from '../../favorites/menu';
 
 /** One visit owns all placements, including previews whose slugs have no native resource ID. */
 export function StorySavedResources({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
-  const [saved, setSaved] = useState(() => new Set<string>());
+  const [saved, setSaved] = useState(() => new Map<string, 'private' | 'public'>());
   if (!signedIn) return children;
   return (
     <SavedPagesContext.Provider
@@ -12,11 +12,12 @@ export function StorySavedResources({ signedIn, children }: { signedIn: boolean;
           { id: 'weekend', title: 'Weekend reading' },
           { id: 'reference', title: 'For reference' },
         ],
-        has: (key) => saved.has(key),
-        toggle: (key) =>
+        saved,
+        change: (key, audience) =>
           setSaved((previous) => {
-            const next = new Set(previous);
-            if (!next.delete(key)) next.add(key);
+            const next = new Map(previous);
+            if (audience) next.set(key, audience);
+            else next.delete(key);
             return next;
           }),
       }}

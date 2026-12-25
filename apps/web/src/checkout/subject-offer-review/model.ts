@@ -17,8 +17,14 @@ export function subjectOfferKey(offer: SubjectOffer): string {
 
 /** Public and owned presentation share captured terms, but no selection or command state. */
 export function readableSubjectOffer(offer: SubjectOffer) {
-  const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId);
-  return { ...offer, contentEdition: benefit.kind === 'mapped' ? benefit.terms : null };
+  const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId, offer.contentPost);
+  return {
+    ...offer,
+    contentEdition:
+      benefit.kind === 'mapped' && benefit.terms.delivery === 'fixed-content-edition' ? benefit.terms : null,
+    contentPost:
+      benefit.kind === 'mapped' && benefit.terms.delivery === 'eligible-post-revisions' ? benefit.terms : null,
+  };
 }
 
 export type CaptureLabel = { edition: number; version: number };
@@ -28,8 +34,8 @@ export function capturedPageLabels(offers: readonly SubjectOffer[]): ReadonlyMap
   const editions = new Map<string, { number: number; versions: Map<string, number> }>();
   const labels = new Map<string, CaptureLabel>();
   for (const offer of offers) {
-    const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId);
-    if (benefit.kind !== 'mapped') continue;
+    const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId, offer.contentPost);
+    if (benefit.kind !== 'mapped' || benefit.terms.delivery !== 'fixed-content-edition') continue;
     const { resource, version } = benefit.terms.benefit;
     const editionKey = JSON.stringify([resource.route, resource.id]);
     let edition = editions.get(editionKey);
@@ -55,7 +61,8 @@ export type OfferDifferences = {
   identity: SuppliedDifference;
   title: SuppliedDifference;
   target: SuppliedDifference;
-  edition: SuppliedDifference;
+  scope: SuppliedDifference;
+  resource: SuppliedDifference;
   version: SuppliedDifference;
   digest: SuppliedDifference;
   licence: SuppliedDifference;
@@ -68,26 +75,31 @@ const difference = (same: boolean): SuppliedDifference => (same ? 'same' : 'diff
 
 /** Equality of supplied facts only: no ranking, currency aggregation, tax calculation or catalogue resolution. */
 export function suppliedOfferDifferences(first: SubjectOffer, second: SubjectOffer): OfferDifferences {
-  const a = capturedBenefit(first.contentEdition, first.targetSubjectId);
-  const b = capturedBenefit(second.contentEdition, second.targetSubjectId);
-  const both = a.kind === 'mapped' && b.kind === 'mapped';
-  const sameEdition =
+  const left = readableSubjectOffer(first);
+  const right = readableSubjectOffer(second);
+  const a = left.contentPost ?? left.contentEdition;
+  const b = right.contentPost ?? right.contentEdition;
+  const both = a !== null && b !== null;
+  const fixed = a?.delivery === 'fixed-content-edition' && b?.delivery === 'fixed-content-edition';
+  const sameResource =
     both &&
-    a.terms.benefit.resource.route === b.terms.benefit.resource.route &&
-    a.terms.benefit.resource.id === b.terms.benefit.resource.id;
+    a.delivery === b.delivery &&
+    a.benefit.resource.route === b.benefit.resource.route &&
+    a.benefit.resource.id === b.benefit.resource.id;
   const knownMoney = first.moneyUnit !== null && second.moneyUnit !== null;
   return {
     identity: difference(sameSubjectOffer(first, second)),
     title: difference(first.title === second.title),
     target: difference(first.targetSubjectId === second.targetSubjectId),
-    edition: both ? difference(sameEdition) : 'unknown',
-    version: both
-      ? difference(sameEdition && a.terms.benefit.version.revisionId === b.terms.benefit.version.revisionId)
+    scope: both ? difference(a.delivery === b.delivery) : 'unknown',
+    resource: both ? difference(sameResource) : 'unknown',
+    version: fixed
+      ? difference(sameResource && a.benefit.version.revisionId === b.benefit.version.revisionId)
       : 'unknown',
-    digest: both ? difference(a.terms.benefit.version.sha256 === b.terms.benefit.version.sha256) : 'unknown',
-    licence: both ? difference(a.terms.source.licence === b.terms.source.licence) : 'unknown',
-    acquisition: both ? difference(a.terms.acquisition === b.terms.acquisition) : 'unknown',
-    quantity: both ? difference(a.terms.quantity === b.terms.quantity) : 'unknown',
+    digest: fixed ? difference(a.benefit.version.sha256 === b.benefit.version.sha256) : 'unknown',
+    licence: fixed ? difference(a.source.licence === b.source.licence) : 'unknown',
+    acquisition: both ? difference(a.acquisition === b.acquisition) : 'unknown',
+    quantity: both ? difference(a.quantity === b.quantity) : 'unknown',
     price: knownMoney
       ? difference(
           first.currency === second.currency &&

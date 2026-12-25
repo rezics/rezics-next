@@ -32,6 +32,8 @@ export type HomeFeedStory =
   | 'reading-unavailable'
   | 'reading-voted'
   | 'votes-unavailable'
+  | 'review-omitted'
+  | 'review-selected'
   | 'public-owners'
   | 'cards'
   | 'long-cards'
@@ -73,6 +75,8 @@ function readingFixture(story: HomeFeedStory) {
     story === 'reading-unavailable' ||
     story === 'reading-voted' ||
     story === 'votes-unavailable' ||
+    story === 'review-omitted' ||
+    story === 'review-selected' ||
     story === 'cards' ||
     story === 'long-cards'
   );
@@ -84,6 +88,7 @@ function readerVotes() {
   if (!votes) {
     votes = new Map<string, Vote>();
     if (selected === 'reading-voted') votes.set(littlePrinceWork.id, 'upvote');
+    if (selected === 'review-selected') votes.set(communityThread('review').id, 'upvote');
     votesByReader.set(reader, votes);
   }
   return votes;
@@ -218,6 +223,10 @@ function readingPage(
   }
   const review = communityThread('review');
   const reviewVotes = readingVotes(review.id, personal, active);
+  const reviewTarget = { targetKind: 'thread', targetId: review.id } as const;
+  const reviewAdvice = personal
+    ? ({ target: reviewTarget, state: 'current', allowed: ['upvote', 'downvote'] } as const)
+    : ({ target: reviewTarget, state: 'sign_in' } as const);
   const realm = littlePrinceRealm;
   const featured = work(state === 'long-reading' ? bookLong.id : book.id);
   const shelf = readingCollection(locale);
@@ -233,12 +242,14 @@ function readingPage(
       summary: {
         id: review.id,
         kind: 'review',
-        reactionTarget: { targetKind: 'thread', targetId: review.id },
-        reactions: reviewVotes.counts,
-        reactionAdvice: personal
-          ? { target: { targetKind: 'thread', targetId: review.id }, state: 'current', allowed: ['upvote', 'downvote'] }
-          : { target: { targetKind: 'thread', targetId: review.id }, state: 'sign_in' },
-        ...(personal ? { viewerReaction: reviewVotes.kind } : {}),
+        ...(state === 'review-omitted'
+          ? {}
+          : {
+              reactionTarget: reviewTarget,
+              reactions: reviewVotes.counts,
+              reactionAdvice: reviewAdvice,
+              ...(personal ? { viewerReaction: reviewVotes.kind } : {}),
+            }),
         title: review.title,
         author: { displayName: communityAuthor.displayName, handle: communityAuthor.handle },
         excerpt: documentText(review.firstPost.body),
@@ -441,6 +452,19 @@ export function homeFeedStoryPage(
   };
   if (reading && !cursor && !kind && !ratingQuestionId && !realmId) {
     const page = readingPage(locale, personal, state, continued);
+    if (state === 'review-omitted' || state === 'review-selected') {
+      // Guest discovery never includes the followed discussion or its reply.
+      const items = personal ? cardReadingItems(page) : page.feedItems;
+      return {
+        asOf: page.asOf,
+        next: null,
+        reactionsAsOf: page.reactionsAsOf ?? null,
+        feedItems: items
+          .filter((item) => item.key.owner === 'content')
+          .sort((a, b) => Number(b.key.kind === 'review') - Number(a.key.kind === 'review')),
+        sources: { ...page.sources, continue: 'not_requested' },
+      };
+    }
     return cards && personal ? { ...page, feedItems: cardReadingItems(page, state === 'long-cards') } : page;
   }
   const curated: FeedItem = {

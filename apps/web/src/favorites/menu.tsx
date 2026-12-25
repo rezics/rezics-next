@@ -57,8 +57,9 @@ export function FavoriteMenu({
 function CurrentFavorite(props: Location & { save: Save }) {
   const canRead = useFavoriteAdmission('states') === 'available';
   const canSave = useFavoriteAdmission('save') === 'available';
+  const canUpdate = useFavoriteAdmission('update') === 'available';
   const canRemove = useFavoriteAdmission('remove') === 'available';
-  return canRead && (canSave || canRemove) ? <PickerMenu {...props} /> : props.children();
+  return canRead && (canSave || canRemove || canUpdate) ? <PickerMenu {...props} /> : props.children();
 }
 
 function PickerMenu({ save, current, children, triggerRef }: Location & { save: Save }) {

@@ -34,10 +34,11 @@ export function FollowVisibility({
   const [saving, setSaving] = useState(false);
   const [outcome, setOutcome] = useState<'failed' | 'saved'>();
   const flight = useRef(false);
+  const retry = useRef<HTMLButtonElement>(null);
   const dismiss = useRef<HTMLButtonElement>(null);
   const current = () => address.isCurrent() && origin.current(0) && isCurrent?.() !== false;
   useLayoutEffect(() => {
-    if (outcome && !saving) dismiss.current?.focus();
+    if (outcome && !saving) (retry.current ?? dismiss.current)?.focus();
   }, [outcome, saving]);
   const read = useQuery(
     {
@@ -140,15 +141,19 @@ export function FollowVisibility({
         </>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <p role="alert">{m.library_follow_unavailable({}, options)}</p>
+          <p role="alert">
+            {outcome === 'failed' ? m.favorites_action_failed({}, options) : m.library_follow_unavailable({}, options)}
+          </p>
           {origin.allowed[0] && (
             <Button
+              ref={retry}
               className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
                 setDraft(undefined);
                 setOutcome(undefined);
+                dismiss.current?.focus();
                 void read.refetch();
               }}
             >
@@ -157,7 +162,7 @@ export function FollowVisibility({
           )}
         </div>
       )}
-      {outcome === 'failed' && <p role="alert">{m.favorites_action_failed({}, options)}</p>}
+      {record && outcome === 'failed' && <p role="alert">{m.favorites_action_failed({}, options)}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {!saving && remove}
         <Button ref={dismiss} className="ui-control" type="button" variant="ghost" onClick={close}>

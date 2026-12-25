@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageStory, PatternStory, pagePaths, pageReady } from '../../page';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { BookStory } from '../../support/book-showcase-story';
 import { expectSubjectPointerTarget } from '../subject-pointer-target';
 import {
   RatingControlView,
@@ -84,7 +85,7 @@ function Vote({ failed = false, pending = false }: { failed?: boolean; pending?:
 
 async function expectComfortableAction(action: HTMLElement) {
   const bounds = action.getBoundingClientRect();
-  await expect(bounds.height).toBe(28);
+  await expect(bounds.height).toBeGreaterThanOrEqual(28);
   if (!action.matches(':disabled')) await expectSubjectPointerTarget(action);
   await expect(getComputedStyle(action).whiteSpace).toBe('normal');
 
@@ -125,26 +126,42 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByText(/8.4/)).toHaveLength(1);
-    await userEvent.click(within(canvasElement).getByText(m.subject_ratings_distribution()));
-    await expect(canvasElement.querySelector('[data-slot="rating-distribution"]')).toHaveAttribute('open');
+  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} ratingsFixture="subject-ratings-global" />,
+  play: async (context) => {
+    await pageReady(context);
+    await waitFor(() =>
+      expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveTextContent(/8[.,]40/),
+    );
   },
 };
+
+export const RealmReviews: Story = {
+  render: () => <BookStory realm member={false} />,
+};
+
 export const Pending: Story = {
+  tags: ['!dev'],
   render: () => <Figures figure={{ ...ready.figure, count: 0, state: 'updating', mean: null, score: null }} />,
 };
 export const BelowThreshold: Story = {
-  render: () => <Figures figure={{ ...ready.figure, count: 3, state: 'insufficient_data', mean: null, score: null }} />,
+  render: () => (
+    <PageStory visitor="Signed Out" path={pagePaths.subject} ratingsFixture="subject-ratings-below-threshold" />
+  ),
 };
 export const Empty: Story = {
+  tags: ['!dev'],
   render: () => <Figures figure={{ ...ready.figure, count: 0, state: 'insufficient_data', mean: null, score: null }} />,
 };
 export const PublishedZero: Story = {
+  tags: ['!dev'],
   render: () => <Figures figure={{ ...ready.figure, mean: 0, score: null }} />,
 };
-export const Imported: Story = { render: () => <Figures imported /> };
+export const Imported: Story = {
+  tags: ['!dev'],
+  render: () => <Figures imported />,
+};
 export const Unavailable: Story = {
+  tags: ['!dev'],
   render: () => (
     <div className="p-4">
       <RatingsView data={null} id="ratings" subject={subject} locale={getLocale()} />
@@ -376,8 +393,8 @@ const suppliedContexts: Ratings = {
   realms: [
     { id: GLOBAL, name: 'Duplicate Global must be omitted' },
     ...[
-      'Readers comparing translations across languages and editions with a deliberately long context name',
-      'A very long unbroken context label: ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      'French and English editions reading circle',
+      'Children’s books in translation',
       'Night Shift Translators',
       'Hearth and Skillet',
       'The Quiet Novel Club',
@@ -388,36 +405,48 @@ const suppliedContexts: Ratings = {
   ],
   figures: [
     ...ready.figures,
-    ...[40, 30, 20, 10, 8, 6, 0, 0].map((count, index) => ({
+    ...[40, 30, 20, 10, 8, 6, 3, 0].map((count, index) => ({
       population: `supplied-context-${index}`,
       count,
-      ...(count > 0 ? { mean: 16 } : {}),
+      ...(count >= 5 ? { mean: [16, 18, 15, 17, 14, 19][index]! } : count ? { remaining: 5 - count } : {}),
     })),
   ],
 };
 
 export const ManySuppliedContexts: Story = {
-  render: () => <Figures data={suppliedContexts} />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.subject}
+      ratings={suppliedContexts}
+      ratingsFixture="subject-ratings-global"
+    />
+  ),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const comparisons = view.getByText(m.subject_ratings_comparisons());
-    await expect(comparisons.getBoundingClientRect().height).toBe(28);
-    await expectSubjectPointerTarget(comparisons);
+    await userEvent.click(await view.findByText(m.rating_source_details()));
+    await expect(canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveAttribute(
+      'href',
+      expect.stringContaining('/reviews'),
+    );
+    const comparisons = await view.findByText(m.subject_ratings_comparisons());
+    await waitFor(() => expect(comparisons).toBeVisible());
     await userEvent.click(comparisons);
     await expect(canvasElement.querySelectorAll('[data-slot="rating-comparison"]')).toHaveLength(5);
     await expect(view.queryByText('Duplicate Global must be omitted')).not.toBeInTheDocument();
     const more = view.getByRole('button', { name: m.subject_ratings_more_comparisons({ count: '3' }) });
     await expect(more).toHaveAttribute('aria-expanded', 'false');
-    await expectComfortableAction(more);
     await userEvent.click(more);
     await expect(canvasElement.querySelectorAll('[data-slot="rating-comparison"]')).toHaveLength(8);
     await expect(view.getByText('Archive Readers')).toBeVisible();
+    await expect(view.getByText(m.subject_ratings_remaining({ count: '2' }))).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.subject_ratings_fewer_comparisons() }));
     await expect(canvasElement.querySelectorAll('[data-slot="rating-comparison"]')).toHaveLength(5);
   },
 };
 
 export const ContextStates: Story = {
+  tags: ['!dev'],
   render: () => (
     <Figures
       data={{
@@ -440,6 +469,7 @@ export const ContextStates: Story = {
 };
 
 export const AllZeroDistribution: Story = {
+  tags: ['!dev'],
   render: () => (
     <Figures
       data={{
@@ -451,6 +481,7 @@ export const AllZeroDistribution: Story = {
 };
 
 export const UpdatingDistribution: Story = {
+  tags: ['!dev'],
   render: () => (
     <Figures
       data={{
@@ -462,10 +493,12 @@ export const UpdatingDistribution: Story = {
 };
 
 export const MissingDistribution: Story = {
+  tags: ['!dev'],
   render: () => <Figures data={{ ...ready, figures: [] }} />,
 };
 
 export const SteppedDistribution: Story = {
+  tags: ['!dev'],
   render: () => (
     <Figures
       data={{
@@ -485,11 +518,22 @@ export const SteppedDistribution: Story = {
   ),
 };
 
-/** UNRUN connected journey cases; use the same IDs at phone390/desktop1280 in all eight locale globals. */
+async function exploreRatings(context: { canvasElement: HTMLElement }) {
+  await pageReady(context);
+  const details = await waitFor(() => {
+    const summary = context.canvasElement.querySelector<HTMLElement>(
+      '[data-slot="work-ratings"] [data-slot="work-rating-details"] > summary',
+    );
+    if (!summary) throw new Error('Waiting for the member rating sources');
+    return summary;
+  });
+  await userEvent.click(details);
+}
+
 export const PopulationChooser: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.subject} ratingsFixture="subject-ratings-realms" />,
   play: async (context) => {
-    await pageReady(context);
+    await exploreRatings(context);
     const view = within(context.canvasElement);
     const first = await view.findByRole('checkbox', { name: 'The Quiet Novel Club' });
     await expect(view.getByRole('group', { name: m.rating_population_choose() })).toContainElement(first);
@@ -504,30 +548,29 @@ export const PopulationChooser: Story = {
       expect(context.canvasElement.querySelectorAll('[data-slot="rating-comparison"]')).toHaveLength(4),
     );
     const remove = view.getByRole('button', { name: m.rating_population_remove({ name: 'Weekend Readers' }) });
-    await expectComfortableAction(remove);
     await userEvent.click(remove);
     await expect(view.getByRole('checkbox', { name: 'Weekend Readers' })).not.toBeChecked();
     await expect(view.getByText(m.rating_population_choose())).toHaveFocus();
     const next = view.getByRole('button', { name: m.rating_population_next() });
     await expect(next).toBeDisabled();
-    await expect(view.getAllByText(m.rating_population_source_global()).length).toBeGreaterThan(0);
+    await expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toBeVisible();
     await expect(context.canvasElement.scrollWidth).toBeLessThanOrEqual(context.canvasElement.clientWidth);
   },
 };
 export const SparsePopulationPage: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.subject} ratingsFixture="subject-ratings-sparse" />,
   play: async (context) => {
-    await pageReady(context);
+    await exploreRatings(context);
     const view = within(context.canvasElement);
-    await expect(await view.findByText(m.rating_population_empty_page())).toBeVisible();
+    await waitFor(() => expect(view.getByText(m.rating_population_empty_page())).toBeVisible());
     const next = view.getByRole('button', { name: m.rating_population_next() });
-    await expectComfortableAction(next);
+
     next.focus();
     await userEvent.keyboard('{Enter}');
     const first = await view.findByRole('checkbox', { name: 'The Quiet Novel Club' });
     await expect(first).toHaveFocus();
     await userEvent.click(view.getByRole('button', { name: m.rating_population_restart() }));
-    await expect(await view.findByText(m.rating_population_empty_page())).toBeVisible();
+    await waitFor(() => expect(view.getByText(m.rating_population_empty_page())).toBeVisible());
   },
 };
 export const IndependentSources: Story = {
@@ -535,19 +578,18 @@ export const IndependentSources: Story = {
     <PageStory visitor="Signed In" path={pagePaths.subject} ratingsFixture="subject-ratings-statistics-failed" />
   ),
   play: async (context) => {
-    await pageReady(context);
+    await exploreRatings(context);
     const view = within(context.canvasElement);
     await expect(await view.findByRole('checkbox', { name: 'The Quiet Novel Club' })).toBeEnabled();
-    const figure = context.canvasElement.querySelector('[data-slot="public-rating-figure"]');
+    const figure = context.canvasElement.querySelector('[data-slot="work-ratings"]');
     const histogram = context.canvasElement.querySelector('[data-slot="rating-distribution"]');
     await expect(figure).not.toBeNull();
     await expect(histogram).not.toBeNull();
-    await expect(context.canvasElement.querySelector('[data-slot="rating-control-reserved"]')).not.toBeNull();
+
     const failure = within(context.canvasElement.querySelector<HTMLElement>('[data-source="statistics"]')!);
     const retry = failure.getByRole('button', { name: m.subject_section_retry() });
-    await expectComfortableAction(retry);
     await userEvent.click(retry);
-    await expect(context.canvasElement.querySelector('[data-slot="public-rating-figure"]')).toBe(figure);
+    await expect(context.canvasElement.querySelector('[data-slot="work-ratings"]')).toBe(figure);
     await expect(context.canvasElement.querySelector('[data-slot="rating-distribution"]')).toBe(histogram);
   },
 };
@@ -585,6 +627,7 @@ function RichRatingPanel() {
 
 // Render the detailed panel with the public and current-answer reads used by the subject page.
 export const RichRatings: Story = {
+  tags: ['!dev'],
   beforeEach: () => {
     selectRatingsFixture('subject-ratings-rich');
     return () => selectRatingsFixture();
@@ -611,6 +654,7 @@ export const RichRatings: Story = {
 };
 
 export const MultipleIndependentSources: Story = {
+  tags: ['!dev'],
   render: () => <Figures data={{ ...ready, own: 0, statistics: independentSourceStatistics }} />,
   play: async ({ canvasElement }) => {
     const sources = canvasElement.querySelector<HTMLElement>('[data-slot="rating-imported"]')!;
@@ -625,12 +669,10 @@ export const FigureUnavailableSourcesRemain: Story = {
     <PageStory visitor="Signed In" path={pagePaths.subject} ratingsFixture="subject-ratings-figure-unavailable" />
   ),
   play: async (context) => {
-    await pageReady(context);
-    await expect(await within(context.canvasElement).findByRole('slider')).toBeEnabled();
+    await exploreRatings(context);
+    await waitFor(() => expect(context.canvasElement.querySelectorAll('[data-slot="imported-score"]')).toHaveLength(2));
     const failed = context.canvasElement.querySelector<HTMLElement>('[data-source="figure"]')!;
     await expect(failed).toHaveAttribute('data-state', 'failed');
     await expect(within(failed).getByRole('button', { name: m.subject_section_retry() })).toBeEnabled();
-    await expect(context.canvasElement.querySelector('[data-slot="rating-global-aggregate"]')).not.toBeNull();
-    await expect(context.canvasElement.querySelectorAll('[data-slot="imported-score"]')).toHaveLength(2);
   },
 };

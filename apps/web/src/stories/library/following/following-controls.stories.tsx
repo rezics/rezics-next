@@ -82,7 +82,13 @@ export const HoldAndRetry: Story = {
     await userEvent.click(options.getByRole('button', { name }));
     await canvas.findByRole('alert');
     await expect(lostReply.mock.calls[0]![0].audience).toBe('public');
-    await userEvent.click(await canvas.findByRole('button', { name }));
+    const retry = await canvas.findByRole('button', { name });
+    await expect(canvas.queryByRole('button', { name: m.library_follow_visibility() })).toBeNull();
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    retry.focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await expect(body.queryByRole('dialog')).toBeNull();
+    await userEvent.click(retry);
     await expect(lostReply.mock.calls[1]![0]).toEqual(lostReply.mock.calls[0]![0]);
   },
 };
@@ -91,7 +97,8 @@ export const FollowAndRemove: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_follow() }));
-    await expect(canvas.getByText(m.library_following(), { exact: true })).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent(m.library_following());
+    await expect(canvas.getByRole('button', { name: m.library_follow_visibility() })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.library_follow_unfollow() }));
     await expect(canvas.getByText(m.library_follow_removed())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.library_follow() })).toBeEnabled();

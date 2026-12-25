@@ -312,7 +312,7 @@ export const Closed: Story = {
 function CollectionPicker() {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(true);
-  const [saved, setSaved] = useState<string[]>([]);
+  const [saved, setSaved] = useState(() => new Map<string, 'private' | 'public'>());
   return (
     <PatternStory path="/collections/reading" visitor="Signed In">
       <SavedPagesContext.Provider
@@ -322,11 +322,14 @@ function CollectionPicker() {
             { id: 'club-spring', title: 'Reading group' },
             { id: 'editions', title: 'Translation notes and annotated editions for the winter reading seminar' },
           ],
-          has: (key) => saved.includes(key),
-          toggle: (key) =>
-            setSaved((previous) =>
-              previous.includes(key) ? previous.filter((item) => item !== key) : [...previous, key],
-            ),
+          saved,
+          change: (key, audience) =>
+            setSaved((previous) => {
+              const next = new Map(previous);
+              if (audience) next.set(key, audience);
+              else next.delete(key);
+              return next;
+            }),
         }}
       >
         <Button ref={trigger} onClick={() => setOpen(true)}>

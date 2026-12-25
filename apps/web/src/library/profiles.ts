@@ -96,6 +96,33 @@ export function libraryStateOptions(release: Release, type: string, locale: stri
   }));
 }
 
+// A filtered command may span types and pages. Presentation type and visible rows
+// cannot determine eligibility. The native operation checks each existing entry.
+export function collectionStatusChoices(release: Release, locale: string): LibraryStateChoice[] {
+  const choices = new Map<string, LibraryStateChoice>();
+  const seen = new Set<LibraryProfile>();
+  for (const type of Object.keys(release.types)) {
+    const profile = libraryProfile(release, type);
+    if (!profile || seen.has(profile)) continue;
+    seen.add(profile);
+    for (const choice of libraryStateOptions(release, type, locale)) {
+      const existing = choices.get(choice.id);
+      if (!existing) choices.set(choice.id, choice);
+      else if (existing.label.text !== choice.label.text) existing.label = { text: choice.id, lang: locale };
+    }
+  }
+  const labels = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { label } of choices.values()) {
+    if (labels.has(label.text)) duplicates.add(label.text);
+    labels.add(label.text);
+  }
+  return [...choices.values()].map(({ id, label }) => ({
+    id,
+    label: duplicates.has(label.text) ? { ...label, text: `${label.text} (${id})` } : label,
+  }));
+}
+
 /** Resolve one profile's ordered declarations to constant-time ID lookups. */
 function index(profile: LibraryProfile): ProfileIndex {
   const remembered = indexes.get(profile);

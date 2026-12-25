@@ -1,3 +1,5 @@
+import recordedOffer from '../recorded/offer.json';
+import { fixedEditionTerms } from './entitlements';
 import type { CreatorOffer, CreatorOffersData } from '../../checkout/creator-offers';
 import type { CommerceMoneySchema, ConfiguredSaleCurrencyRule, StripeMoneyUnit } from '../../checkout/money-schema';
 import type { FakeRoute } from '../fake-modules';
@@ -64,7 +66,36 @@ export const delistedCreatorOfferFixture: CreatorOffer = {
   state: 'delisted',
   revision: 3,
 };
+const sameTitleEdition: CreatorOffer = {
+  ...creatorOfferFixture,
+  id: recordedOffer.offer.id,
+  title: recordedOffer.offer.title,
+  revision: 3,
+  unitAmountMinor: recordedOffer.offer.unitAmountMinor,
+  targetSubjectId: fixedEditionTerms.targetSubjectId,
+  contentEdition: fixedEditionTerms,
+};
+export const postOfferFixture: CreatorOffer = {
+  ...sameTitleEdition,
+  id: id(51),
+  contentEdition: null,
+  contentPost: {
+    benefit: {
+      kind: 'content-post',
+      resourceType: 'content.post',
+      resource: { route: 0x2200, id: id(52) },
+      action: 'post:read',
+    },
+    creatorAccountId: fixedEditionTerms.creatorAccountId,
+    targetSubjectId: fixedEditionTerms.targetSubjectId,
+    saleTermsReference: 'content-post-revisions-v1',
+    delivery: 'eligible-post-revisions',
+    acquisition: 'one-time-account-bound',
+    quantity: 1,
+  },
+};
 export type CreatorOffersStory =
+  | 'same-title'
   | 'history'
   | 'second-page'
   | 'later-empty'
@@ -86,6 +117,20 @@ export const creatorOffersLaterEmptyCursor = 'story-later-empty-cursor-placehold
 export const creatorOffersLaterEmptyContinuationCursor = 'story-later-empty-continuation-placeholder';
 
 export function creatorOffersStoryPage(state: CreatorOffersStory): CreatorOffersData {
+  if (state === 'same-title')
+    return {
+      kind: 'ready',
+      offers: [
+        sameTitleEdition,
+        postOfferFixture,
+        {
+          ...delistedCreatorOfferFixture,
+          title: sameTitleEdition.title,
+          targetSubjectId: sameTitleEdition.targetSubjectId,
+        },
+      ],
+      next: null,
+    };
   if (['denied', 'unavailable', 'error', 'stale', 'preparing'].includes(state)) {
     if (
       state === 'denied' ||

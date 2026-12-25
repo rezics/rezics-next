@@ -73,6 +73,7 @@ export function PostAuthorFollow({
 type Lookup = { request: AbortController; isCurrent: () => boolean; targetId?: string | null };
 
 function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
+  const [open, setOpen] = useState(false);
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const active = useRef<AbortController | null>(null);
   const [intent] = useState(createFollowIntent);
@@ -116,14 +117,16 @@ function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
   );
   return (
     <Dialog
+      open={open}
       onOpenChange={(open) => {
+        setOpen(open);
         if (open) void resolve();
       }}
     >
       <DialogTrigger render={<Button type="button" variant="ghost" size="icon" aria-label={label} title={label} />}>
         <UserRoundPlus aria-hidden />
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] gap-3 overflow-y-auto">
         <DialogTitle className="pe-8 wrap-anywhere">{label}</DialogTitle>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {visible?.targetId === undefined ? (
@@ -132,6 +135,7 @@ function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
             <Suspense fallback={loading}>
               <FollowTargetControl
                 targetId={visible.targetId}
+                dismissPanel={() => setOpen(false)}
                 labelContext={`@${handle}`}
                 origin={{ lifetime: visible.request, isCurrent: visible.isCurrent }}
                 intentOwner={intent}

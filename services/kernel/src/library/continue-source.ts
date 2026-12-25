@@ -6,6 +6,7 @@ import { decodeLibraryProfilePin } from './profile-pin.ts';
 import { progressUnit, resolveLibraryProfilePin, type LibraryProfilePin } from './profile.ts';
 import { currentOwnerState, readOwnerOriginalTruth } from './owner-index.ts';
 import type { ShelfSession } from './shelf-contract.ts';
+import { presentAcceptedUnit } from './progress-presentation.ts';
 import { createShelfActiveReader } from './shelf-active.ts';
 
 type Client = Pick<PoolClient, 'query'>;
@@ -63,6 +64,7 @@ export async function evaluateContinueSupports(
   state: ReturnType<typeof currentOwnerState>,
   session: ContinueActiveSession | null,
   sessionPin: LibraryProfilePin | null,
+  languages?: readonly string[],
 ) {
   if (state.status !== 'complete') throw new ProblemError('semantic_not_ready');
   let activeState = false;
@@ -72,12 +74,15 @@ export async function evaluateContinueSupports(
     if (meaning === undefined) throw new ProblemError('semantic_not_ready');
     activeState = meaning.role === 'active';
   }
+  let activeProgressSession = session;
   if (session !== null) {
     const profile = await acceptedProfile(pool, sessionPin);
-    if (session.state !== 'active' || progressUnit(profile, session.mode, session.unit) === null)
-      throw new ProblemError('semantic_not_ready');
+    const unit = progressUnit(profile, session.mode, session.unit);
+    if (session.state !== 'active' || unit === null) throw new ProblemError('semantic_not_ready');
+    // FULL can describe the primary value from this very admission. No additional release or session read.
+    if (languages !== undefined) activeProgressSession = { ...session, presentation: presentAcceptedUnit(unit, languages) };
   }
-  return { eligible: activeState || session !== null, state: state.state?.id ?? null, activeProgressSession: session };
+  return { eligible: activeState || session !== null, state: state.state?.id ?? null, activeProgressSession };
 }
 
 export type ContinueOriginalFacts = Awaited<ReturnType<typeof readContinueOriginalFacts>>;
@@ -91,6 +96,7 @@ export async function evaluateContinueGroup(
   pool: Pool,
   subjectId: string,
   originals: readonly ContinueOriginalFacts[],
+  languages?: readonly string[],
 ) {
   if (originals.length === 0 || originals.length > 100) throw new ProblemError('semantic_not_ready');
   const state = currentOwnerState(originals.map((original) => original.truth));
@@ -112,7 +118,13 @@ export async function evaluateContinueGroup(
   for (const original of originals)
     if (original.session !== null)
       await evaluateContinueSupports(pool, { status: 'complete', state: null }, original.session, original.sessionPin);
-  const supports = await evaluateContinueSupports(pool, state, active?.session ?? null, active?.sessionPin ?? null);
+  const supports = await evaluateContinueSupports(
+    pool,
+    state,
+    active?.session ?? null,
+    active?.sessionPin ?? null,
+    languages,
+  );
   if (!supports.eligible) return null;
   if (lastActivityAt === null) throw new ProblemError('semantic_not_ready');
   return { subjectId, state: supports.state, lastActivityAt, activeProgressSession: supports.activeProgressSession };

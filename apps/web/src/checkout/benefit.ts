@@ -7,8 +7,10 @@ import { isMoneyUnit } from './money-schema';
 
 type NativeOffer = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['offers']>['get']>>['data']>['offer'];
 export type ContentEditionTerms = NonNullable<NativeOffer['contentEdition']>;
-type ContentPostTerms = NonNullable<NativeOffer['contentPost']>;
-export type CapturedBenefit = { kind: 'mapped'; terms: ContentEditionTerms } | { kind: 'unknown' | 'unavailable' };
+export type ContentPostTerms = NonNullable<NativeOffer['contentPost']>;
+export type CapturedBenefit =
+  | { kind: 'mapped'; terms: ContentEditionTerms | ContentPostTerms }
+  | { kind: 'unknown' | 'unavailable' };
 
 /** Discovery and checkout must agree about which captured terms a buyer can accept. */
 export function hasPurchaseTerms(moneyUnit: unknown, taxBehavior: unknown, benefit: CapturedBenefit | undefined) {
@@ -56,7 +58,12 @@ const termsSchema = v.strictObject({
 });
 
 /** Preserve historical absence and the exact supplied capture; never fill it from today's offer or subject. */
-export function capturedBenefit(value: unknown, targetSubjectId: string): CapturedBenefit {
+export function capturedBenefit(value: unknown, targetSubjectId: string, post?: unknown): CapturedBenefit {
+  if (post != null) {
+    return value === null && isContentPostTerms(post, targetSubjectId)
+      ? { kind: 'mapped', terms: post }
+      : { kind: 'unavailable' };
+  }
   if (value === null || value === undefined) return { kind: 'unknown' };
   if (!v.is(termsSchema, value) || value.targetSubjectId !== targetSubjectId) return { kind: 'unavailable' };
   return { kind: 'mapped', terms: value };
@@ -67,13 +74,18 @@ export function sameCapturedBenefit(a: CapturedBenefit | undefined, b: CapturedB
   if (a?.kind !== 'mapped' || b.kind !== 'mapped') return false;
   const x = a.terms;
   const y = b.terms;
+  if (
+    x.creatorAccountId !== y.creatorAccountId ||
+    x.targetSubjectId !== y.targetSubjectId ||
+    x.saleTermsReference !== y.saleTermsReference ||
+    x.benefit.resource.route !== y.benefit.resource.route ||
+    x.benefit.resource.id !== y.benefit.resource.id
+  )
+    return false;
+  if (x.delivery === 'eligible-post-revisions') return y.delivery === x.delivery;
   return (
-    x.creatorAccountId === y.creatorAccountId &&
-    x.targetSubjectId === y.targetSubjectId &&
+    y.delivery === x.delivery &&
     x.source.licence === y.source.licence &&
-    x.saleTermsReference === y.saleTermsReference &&
-    x.benefit.resource.route === y.benefit.resource.route &&
-    x.benefit.resource.id === y.benefit.resource.id &&
     x.benefit.version.revisionId === y.benefit.version.revisionId &&
     x.benefit.version.sha256 === y.benefit.version.sha256
   );
@@ -82,15 +94,23 @@ export function sameCapturedBenefit(a: CapturedBenefit | undefined, b: CapturedB
 /** Navigation only. The served Content reader reauthorizes the current viewer and immutable source. */
 export function benefitReaderHref(benefit: CapturedBenefit, active: boolean, locale: string): string | null {
   const language = locales.find((candidate) => candidate === locale);
-  if (!active || benefit.kind !== 'mapped' || !language) return null;
+  if (!active || benefit.kind !== 'mapped' || benefit.terms.delivery !== 'fixed-content-edition' || !language)
+    return null;
   return localizeHref(`/editions/${encodeURIComponent(benefit.terms.benefit.resource.id)}`, { locale: language });
 }
 
 /** One optional public identity point for a detail's actual captured creator; never a subject's author. */
-export async function benefitCreatorName(client: KernelClient, benefit: CapturedBenefit): Promise<string | undefined> {
+export async function benefitCreator(client: KernelClient, benefit: CapturedBenefit) {
   if (benefit.kind !== 'mapped') return undefined;
   const id = benefit.terms.creatorAccountId;
   const author = (await readPageAuthors(client, [id]))?.[id];
   if (!author || author.id !== id || author.state === 'deleted') return undefined;
-  return author.displayName || (author.handle ? `@${author.handle}` : undefined);
+  return {
+    creatorName: author.displayName || (author.handle ? `@${author.handle}` : undefined),
+    creatorHandle: author.handle,
+  };
+}
+
+export async function benefitCreatorName(client: KernelClient, benefit: CapturedBenefit) {
+  return (await benefitCreator(client, benefit))?.creatorName;
 }

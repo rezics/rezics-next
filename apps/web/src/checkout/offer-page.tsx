@@ -198,7 +198,7 @@ function OfferPurchase({
             </PageHeading>
             {separateTitle && (
               <p className={`break-words text-base leading-relaxed ${longTitles ? 'line-clamp-3' : ''}`}>
-                <span className="font-medium">{m.offer_receives()}: </span>
+                <span className="font-medium">{m.subject_choice_title_label()}: </span>
                 {offer.title}
               </p>
             )}
@@ -294,7 +294,7 @@ function OfferPurchase({
       }
       benefitReview={
         offer.benefit?.kind === 'mapped' ? (
-          <BenefitDetails benefit={offer.benefit} creatorName={offer.creatorName} />
+          <BenefitDetails benefit={offer.benefit} creatorName={offer.creatorName} creatorHandle={offer.creatorHandle} />
         ) : null
       }
       supportingDetails={
@@ -304,7 +304,7 @@ function OfferPurchase({
             <p className="break-words">{offer.subject.subject.title}</p>
             {separateTitle && (
               <p className="break-words">
-                <span className="font-medium">{m.offer_receives()}: </span>
+                <span className="font-medium">{m.subject_choice_title_label()}: </span>
                 {offer.title}
               </p>
             )}

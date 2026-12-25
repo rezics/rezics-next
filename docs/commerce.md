@@ -37,7 +37,11 @@ The external provider and Work renewal paths remain closed.
 
 Implement and verify these paths with deterministic provider evidence and explicit account admission.
 This does not open public purchase entry, live charging, creator payouts or automatic renewals.
-Existing Post and fixed-Edition grants keep their captured scopes; no history is implicitly widened.
+Existing Post and fixed-Edition grants keep their captured scopes. Web shows the purchased scope separately
+from the seller's title and offer revision through selection, comparison, checkout review and receipts. Compare
+the routed Post for eligible revisions or the routed Edition and immutable version for fixed content.
+A missing historical capture stays unknown. Reject conflicting captures and target mismatches. Only an active,
+matching fixed Edition can lead to the edition reader. A Post grant supplies no particular revision to open.
 
 | Consumer job | Required behavior |
 | --- | --- |

@@ -46,7 +46,10 @@ Verify the unavailable row has no source link and retains only the owner's permi
 
 Choose Private or Public when saving. Settings → Privacy → Save link applies to every destination,
 including a link to a Collection itself. Choosing another audience in the dialog affects only this save.
-Repeating a save preserves its existing audience. In Favorites, open
+Repeating a save preserves its existing audience. Reopen Save link to check all copies of this
+exact source, select a destination and confirm a new audience there. Keep removal separate. A failed
+lookup offers retry without showing a default. After a change, including an uncertain response,
+confirm the same entry ID and audience against a fresh owner read. In Favorites, open
 Manage visibility to filter across destinations and change individual links. Sharing a link never shares
 the destination Collection, its members, notes, rank, dates or save ID. Saving the same target in two
 places creates independent records. Each must be made private to remove both links from the public view.
@@ -83,8 +86,12 @@ management actions require their respective current client scopes. Only the savi
 The supplied entry ID authorizes nothing. Lookups and changes constrain the full owner key before reading an
 entry. An unknown entry and another person's entry have the same outcomes.
 
-**Save link** opens a destination picker. Only confirming **Save link** or **Remove saved link** changes a link.
-Opening, cancelling or paging through the picker leaves the target unchanged. The picker reads one exact state per selected destination. A page is identified by `resourceKind`
+**Save link** opens a destination picker. Opening, cancelling or paging leaves the target unchanged.
+The picker requests `GET /v1/contentFavorites/states?copies=first` with one page, discussion or exact
+post. Each continuation binds the account, target and partition epoch. Read up to 21 rows from the
+owner and target index, disclose up to 20 destinations using the records rules, and include the selected
+copy even outside that window. Withhold the entire window if the exact source is unavailable. Batch
+thread checks omit `copies`. A page is identified by `resourceKind`
 and `resourceId` in both the state and save requests. Content asks the installed Library presentation
 reader for current Subject, Collection, Realm and Zone summaries. A Zone uses its native target adapter.
 Only the source owner supplies the displayed title. Save and Unsave leave following, membership and

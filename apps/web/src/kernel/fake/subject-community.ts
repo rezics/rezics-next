@@ -205,6 +205,7 @@ export function communityThreadPage(
   next: string | null,
   place = GLOBAL,
   entry?: unknown,
+  realmTitle = 'Selected Realm',
 ) {
   const context = {
     subject: {
@@ -218,7 +219,7 @@ export function communityThreadPage(
         : {
             kind: 'realm' as const,
             id: place,
-            title: 'Selected Realm',
+            title: realmTitle,
             headRevisionId: id('97'),
           },
     kind,
@@ -463,7 +464,7 @@ export const routes: FakeRoute[] = [
     [false, true].map((later): FakeRoute => ({
       method: 'GET',
       path: `/v1/threads/${communityPageThread(kind, later).id}/reading-page`,
-      story: ({ request }) => {
+      story: async ({ request }) => {
         const thread = communityPageThread(kind, later);
         const replies =
           kind === 'discussion' && !later
@@ -479,15 +480,22 @@ export const routes: FakeRoute[] = [
                 body: fromPlainText(text, 'blocks'),
               }))
             : [];
-        const page = authoredReadingPage(thread, replies, [
-          {
-            id: communityAuthor.id,
-            handle: communityAuthor.handle,
-            displayName: communityAuthor.displayName,
-            avatar: null,
-          },
-          ...(replies.length ? [visitor] : []),
-        ]);
+        const page =
+          kind === 'review'
+            ? (await import('./book-review-fixtures')).bookThreadReadingPage(thread, {
+                id: communitySubject.id,
+                type: 'schema:Book',
+                label: { value: communitySubject.label, language: 'en' },
+              })
+            : authoredReadingPage(thread, replies, [
+                {
+                  id: communityAuthor.id,
+                  handle: communityAuthor.handle,
+                  displayName: communityAuthor.displayName,
+                  avatar: null,
+                },
+                ...(replies.length ? [visitor] : []),
+              ]);
         const signedIn = request.headers.has('authorization');
         if (kind === 'discussion') {
           page.currentness.actions = 'current';

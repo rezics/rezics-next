@@ -98,7 +98,7 @@ export function WorkRatings({
   const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
   const publicAggregate = sources?.global.kind === 'ready' ? sources.global.value : undefined;
   const personal = !realmPage && control?.subjectId === subjectId ? control : null;
-  const { retryHref } = useRatingNavigation(subjectId, locale);
+  const { retryHref } = useRatingNavigation(subjectId);
   const owned = featured?.subjectId === subjectId ? featured : undefined;
   const press = owned?.press;
   const members = [...(owned?.realms ?? []), ...(press ? [press] : [])];
@@ -123,7 +123,55 @@ export function WorkRatings({
   ];
   const active = sourcesShown.find(({ key }) => key === (selected ?? (realmPage ? realm : undefined))) ?? audience;
   const comparison = hasWorkComparison(owned);
-  if (!comparison && (data === undefined || domain === 'book')) return null;
+  const details = sources && data && (
+    <details
+      data-slot="work-rating-details"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setExplored(true);
+      }}
+      className="min-w-0"
+    >
+      <DisclosureSummary className="min-h-10 w-fit max-w-full cursor-pointer content-center py-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+        {m.rating_source_details({}, options)}
+      </DisclosureSummary>
+      {explored && (
+        <div className="mt-3 min-w-0 space-y-5">
+          {!personal && sources.question.kind !== 'ready' && (
+            <RatingSourceStatus
+              source="question"
+              outcome={sources.question}
+              locale={locale}
+              owner={{ subject: subjectId }}
+              retry={recover ? () => recover('question') : undefined}
+            />
+          )}
+          {sources.global.kind !== 'ready' && (
+            <RatingSourceStatus
+              source="global"
+              outcome={sources.global}
+              locale={locale}
+              owner={{ subject: subjectId }}
+              retry={recover ? () => recover('global') : undefined}
+            />
+          )}
+          {question && publicAggregate && workRatingBands(question, publicAggregate, GLOBAL, headline) && (
+            <RatingDistribution figure={publicAggregate} headline={headline} question={question} locale={locale} />
+          )}
+          <RatingEvidence
+            showSourcesLink
+            id={anchor}
+            data={data}
+            subject={subjectId}
+            locale={locale}
+            control={personal}
+          />
+        </div>
+      )}
+    </details>
+  );
+  // Books without featured groups share the filterable chart with the reviews below.
+  if (!comparison && domain === 'book') return realmPage ? null : details;
+  if (!comparison && data === undefined) return null;
   const chosen = active.data;
   const activeQuestion = chosen?.question ?? question;
   const figure = chosen?.figure ?? publicAggregate;
@@ -199,7 +247,11 @@ export function WorkRatings({
               {chosen && chosen.id === press?.id && (
                 <p className="text-xs text-muted-foreground">{m.work_rating_media({}, options)}</p>
               )}
-              <h3 className={domain !== 'asset' && !hasRatingComparison(owned) && !realm ? 'sr-only' : 'text-sm font-semibold'}>
+              <h3
+                className={
+                  domain !== 'asset' && !hasRatingComparison(owned) && !realm ? 'sr-only' : 'text-sm font-semibold'
+                }
+              >
                 {caption}
               </h3>
               {(mean !== undefined || count !== undefined) && (
@@ -222,7 +274,7 @@ export function WorkRatings({
                 <p role="status" className="text-sm text-muted-foreground">
                   {m.rating_public_updating({}, options)}
                 </p>
-              ) : mean === undefined && (count ?? 0) > 0 ? (
+              ) : mean === undefined && (chosen || headline) && (count ?? 0) > 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {figure?.remaining
                     ? m.subject_ratings_remaining({ count: number.format(figure.remaining) }, options)
@@ -275,7 +327,7 @@ export function WorkRatings({
               <p role="status" className="text-muted-foreground">
                 {m.subject_ratings_figure_unavailable({}, options)}
               </p>
-              {data === null && (
+              {data === null && retryHref && (
                 <a href={retryHref} className="font-medium underline underline-offset-4">
                   {m.subject_section_retry({}, options)}
                 </a>
@@ -392,52 +444,7 @@ export function WorkRatings({
           </div>
         </details>
       )}
-      {sources && data && (
-        <details
-          data-slot="work-rating-details"
-          onToggle={(event) => {
-            if (event.currentTarget.open) setExplored(true);
-          }}
-          className="min-w-0"
-        >
-          <DisclosureSummary className="min-h-10 w-fit max-w-full cursor-pointer content-center py-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-            {m.rating_source_details({}, options)}
-          </DisclosureSummary>
-          {explored && (
-            <div className="mt-3 min-w-0 space-y-5">
-              {!personal && sources.question.kind !== 'ready' && (
-                <RatingSourceStatus
-                  source="question"
-                  outcome={sources.question}
-                  locale={locale}
-                  owner={{ subject: subjectId }}
-                  retry={recover ? () => recover('question') : undefined}
-                />
-              )}
-              {sources.global.kind !== 'ready' && (
-                <RatingSourceStatus
-                  source="global"
-                  outcome={sources.global}
-                  locale={locale}
-                  owner={{ subject: subjectId }}
-                  retry={recover ? () => recover('global') : undefined}
-                />
-              )}
-              {question && publicAggregate && workRatingBands(question, publicAggregate, GLOBAL, headline) && (
-                <RatingDistribution figure={publicAggregate} headline={headline} question={question} locale={locale} />
-              )}
-              <RatingEvidence
-                showSourcesLink
-                id={anchor}
-                data={data}
-                subject={subjectId}
-                locale={locale}
-                control={personal}
-              />
-            </div>
-          )}
-        </details>
-      )}
+      {details}
     </OverviewSection>
   );
 }

@@ -86,6 +86,7 @@ export type DynamicCollectionPage = CollectionPresentationData & {
   navigationCollections?: MineCollection[];
   following?: boolean | null;
   typeRatios?: Record<string, string>;
+  statusChoices?: import('./profiles').LibraryStateChoice[];
   listPresentations?: CollectionListPresentations;
   comparisonDefinitions?: CollectionComparisonDefinitions;
 };

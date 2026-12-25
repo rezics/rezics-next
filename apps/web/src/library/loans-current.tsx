@@ -178,7 +178,7 @@ function CurrentLoansRead({
   const guard = accepted
     ? origin.accept(queryKey, (value) => matches(value as LoansCurrentRead, subject, address), operations)
     : null;
-  const operand: LoansOrigin | undefined = guard ? { isCurrent: guard.isCurrent, headers: guard.headers } : undefined;
+  const operand: LoansOrigin | undefined = guard ? { viewer: subject, isCurrent: guard.isCurrent, headers: guard.headers } : undefined;
   if (!page || (hydrated && !guard))
     return (
       <LibraryPageStatus locale={address.locale} title={m.library_loans_heading()}>

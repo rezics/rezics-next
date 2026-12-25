@@ -27,7 +27,7 @@ export function ownVoteReviewComparison(entry: OwnVoteEntry, locale: string): st
   if (entry.question.grain !== 'work' || entry.question.id !== entry.questionId) return null;
   const { units, revision } = entry.own;
   const { id, label, scale } = entry.question;
-  const score = citationScore({ questionId: id, units, revision }, { id, label, scale }, locale);
+  const score = citationScore({ questionId: id, units }, { id, label, scale }, locale);
   if (!score) return null;
   return m.library_my_ratings_review_comparison(
     { score, revision: new Intl.NumberFormat(locale, { useGrouping: false }).format(revision) },

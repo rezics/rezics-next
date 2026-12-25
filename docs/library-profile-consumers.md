@@ -176,12 +176,17 @@ regression and promoted-main evidence remain required; local compiler success do
 `progressSession.presentation = {meaning, unitLabel?, unitLabelLanguage?, unitCountForms?, dimension?,
 structure: 'unverified', recording: {state, inputRules?}}`. This is independent of `view=FULL`, which continues to
 control current subject/version summaries under their own disclosure. All responses use private, no-store.
-BASIC, ordinary FULL without the opt-in, Continue, events and published snapshots retain their existing DTOs.
+BASIC, ordinary session FULL without the opt-in, events and published snapshots retain their existing DTOs.
+FULL Continue and the embedded Continue row may describe their primary session value in
+`activeProgressSession.presentation`. Use the already validated mode and unit from the winning session's
+accepted release. No extra read or measure array is needed. This list has no recording advice.
 No accepting type, profile ID, release digest or stored pin is exposed.
 
 Meaning is `known` only when the exact private accepted pin resolves in its original immutable release and declares
-the stored mode/unit pair. Display uses that release's English label and English count forms, with
-`unitLabelLanguage: 'en'`; no active-head or fixed legacy label fallback is allowed. A missing required release or
+the stored mode/unit pair. Select its label with the request's `Accept-Language` ranges and the shared
+`chooseLabel` rule, defaulting to that descriptor's English. Return the selected tag in
+`unitLabelLanguage` and only its count forms, if present. Neither the active head nor a fixed dictionary
+can supply a historical label. A missing required release or
 unresolvable pin is `unavailable`. An unpinned fact or unknown original pair is `unknown`, with raw values retained
 and no invented label. `unitCountForms` uses the existing Library count-form shape, including required `other`.
 The accepted profile is vocabulary/validation, not a verified content structure; an explicit `versionSubjectId` is

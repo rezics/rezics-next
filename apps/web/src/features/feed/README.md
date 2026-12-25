@@ -250,8 +250,14 @@ requires a supplied projection watermark at least as recent as that baseline; an
 watermark retains explicit recovery rather than claiming convergence. Known receipts retry only the point read.
 Home supplies the admitted watermark from the generated feed response when present.
 
-`home-native-reactions` uses prepared pages to show unavailable counts, replacement and viewer revocation. Its
-signed-in Discovery review at phone width shows disclosed counts, the supplied selection and current action advice.
+`home-native-reactions` opens Home with one Discovery review and its supplied vote state. The three visits show
+the same review without counts, with a signed-in vote that can change, and with sign-in links for a guest.
+
+On Home, public profiles and search results, identify the reviewed work by its supplied medium and title.
+Use released labels first and the exact known medium when the directory is incomplete. Format standard votes
+out of ten, including zero. Preserve a cited custom scale. A reply carries the original review's score and
+keeps the question in its details. Keep stored units and revision identifiers available through details
+or an exact link. A missing target never supplies a cover or label.
 
 Home receives the existing public verification configuration with its page result and reuses `PostActions` for
 reporting. The row's canonical destination also feeds that owner's copy and recovery flow. Realm recent cards pass

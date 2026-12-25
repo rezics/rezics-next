@@ -145,7 +145,7 @@ export const OlderDiscussion: Story = {
   play: async ({ canvasElement, userEvent, loaded }) => {
     const main = within(await within(canvasElement).findByRole('main'));
     const source = loaded.source as Fixture;
-    await userEvent.click(await main.findByRole('link', { name: m.favorites_order_oldest() }));
+    await userEvent.click(await main.findByRole('link', { name: m.library_sort_oldest() }));
     await userEvent.click(await main.findByRole('link', { name: m.public_account_next() }));
     const chosen = () => main.findByRole('link', { name: /Which translation stayed with you/ });
     (await chosen()).focus();
@@ -153,7 +153,7 @@ export const OlderDiscussion: Story = {
     await main.findByRole('heading', { level: 1, name: first.title });
     source.back();
     await waitFor(async () => expect(await chosen()).toHaveFocus());
-    await expect(main.getByRole('link', { name: m.favorites_order_oldest() })).toHaveAttribute('aria-current', 'page');
+    await expect(main.getByRole('link', { name: m.library_sort_oldest() })).toHaveAttribute('aria-current', 'page');
     await userEvent.click(main.getByRole('link', { name: m.board_directory_restart() }));
     await expect(await main.findByText(older.title)).toBeVisible();
   },

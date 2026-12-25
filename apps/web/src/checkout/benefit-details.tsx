@@ -1,7 +1,10 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { BookOpen } from 'lucide-react';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { PublicCredit } from '../identity/public-credit';
+import { getLocale } from '../paraglide/runtime.js';
 import { benefitReaderHref, type CapturedBenefit } from './benefit';
 
 export function BenefitReader({
@@ -51,9 +54,11 @@ export function BenefitReader({
 export function BenefitDetails({
   benefit,
   creatorName,
+  creatorHandle,
 }: {
   benefit: CapturedBenefit;
   creatorName?: string | undefined;
+  creatorHandle?: string | null | undefined;
 }) {
   if (benefit.kind !== 'mapped')
     return (
@@ -63,17 +68,34 @@ export function BenefitDetails({
         </AlertDescription>
       </Alert>
     );
+  const terms = benefit.terms;
+  const post = terms.delivery === 'eligible-post-revisions';
+  const heading = post ? m.benefit_post_heading() : m.benefit_heading();
   return (
-    <section className="min-w-0 space-y-3 border-t pt-5 wrap-anywhere" aria-label={m.benefit_heading()}>
-      <h2 className="text-lg font-semibold tracking-tight">{m.benefit_heading()}</h2>
-      <p className="max-w-prose text-sm leading-relaxed">{m.benefit_fixed_version()}</p>
+    <section className="min-w-0 space-y-3 border-t pt-5 wrap-anywhere" aria-label={heading}>
+      <h2 className="text-lg font-semibold tracking-tight">{heading}</h2>
+      <p className="max-w-prose text-sm leading-relaxed">{post ? m.benefit_post_scope() : m.benefit_fixed_version()}</p>
       <dl className="grid min-w-0 grid-cols-[fit-content(35%)_minmax(0,1fr)] gap-x-5 gap-y-2 text-sm leading-relaxed [&>dt]:text-muted-foreground">
         <dt>{m.benefit_acquisition_label()}</dt>
         <dd>{m.benefit_acquisition()}</dd>
         <dt>{m.benefit_creator()}</dt>
-        <dd>{creatorName ?? m.benefit_creator_unavailable()}</dd>
-        <dt>{m.benefit_licence()}</dt>
-        <dd>{benefit.terms.source.licence}</dd>
+        <dd>
+          {creatorName ? (
+            <PublicCredit name={creatorName} handle={creatorHandle} locale={getLocale()} />
+          ) : (
+            m.benefit_creator_unavailable()
+          )}
+        </dd>
+        {!post && (
+          <>
+            <dt>{m.benefit_licence()}</dt>
+            <dd>{terms.source.licence}</dd>
+          </>
+        )}
+        <dt>{post ? m.benefit_post_id() : m.creator_edition_details_edition_id()}</dt>
+        <dd>
+          <ResourceIdentifier value={terms.benefit.resource.id} />
+        </dd>
       </dl>
     </section>
   );

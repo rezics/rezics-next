@@ -47,10 +47,16 @@ export function ScopeChip({ scope, locale, onRemove }: { scope: SearchScope; loc
 
   return (
     <SearchChip label={scope.name} removeLabel={removeLabel} onRemove={onRemove}>
-      <Avatar aria-hidden="true" size="sm" className="size-5 data-[size=sm]:size-5">
-        {scope.image && <AvatarImage src={scope.image} alt="" />}
-        <AvatarFallback>{Array.from(scope.name)[0] ?? '?'}</AvatarFallback>
-      </Avatar>
+      <ScopeAvatar scope={scope} />
     </SearchChip>
+  );
+}
+
+export function ScopeAvatar({ scope }: { scope: SearchScope }) {
+  return (
+    <Avatar aria-hidden="true" size="sm" className="size-5 data-[size=sm]:size-5">
+      {scope.image && <AvatarImage src={scope.image} alt="" />}
+      <AvatarFallback>{Array.from(scope.name)[0] ?? '?'}</AvatarFallback>
+    </Avatar>
   );
 }

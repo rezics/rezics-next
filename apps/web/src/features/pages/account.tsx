@@ -1,6 +1,8 @@
 import { collectionItemCount } from '../../shell/collection-item-count';
 import { useOperation } from '../../kernel/exposure';
 import { Button } from '@rezics/ui/shadcn/button';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
 import { Cover } from '@rezics/ui/cover';
 import { ContentItem } from '@rezics/ui/content-item';
 import { useId, useSyncExternalStore, type SyntheticEvent } from 'react';
@@ -21,7 +23,7 @@ import { linkClass, linkColor, webUrl } from './shared';
 import { ContributionReturnRecovery, ContributionRow } from '../../accounts/public-profile/contributions/row';
 import { subjectHref } from '../../subject/load-subject';
 import { accountHref } from '../../subject/subject-href';
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, UserRound } from 'lucide-react';
 import { accountProfileHref } from '../../accounts/profile-editor/address';
 import { AccountFollow } from '../../accounts/public-profile/follow';
 import { privateFollowCountsHref } from '../../library/private-follow-counts-link';
@@ -146,7 +148,7 @@ export function accountSchemaType(profile: { kind: string; automated?: boolean }
 }
 
 /**
- * The agent's own presentation, which stands in for the subject's header: avatar in a square frame, display name,
+ * The agent's own presentation, which stands in for the subject's header: published avatar or initials, display name,
  * handle, bio and links. Facts about the agent stay statements further down the page.
  */
 export function AccountIdentity(props: Record<string, unknown>) {
@@ -160,6 +162,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
   const options = accountMessages(value.locale);
   const handle = profile.handle ? `@${profile.handle}` : undefined;
   const name = profile.displayName ?? handle ?? value.unlabelled;
+  const avatarName = profile.displayName || profile.handle;
   const subject = {
     id: profile.id,
     title: name,
@@ -186,10 +189,16 @@ export function AccountIdentity(props: Record<string, unknown>) {
         className={
           compact
             ? 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1'
-            : 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-6'
+            : 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 sm:gap-x-6'
         }
       >
-        {compact ? (
+        {!profile.avatar ? (
+          <div className={compact ? 'row-span-2' : 'sm:row-span-2 sm:pt-1'}>
+            <AccountAvatar accountId={profile.id} organization={profile.kind === 'organization'} size="xl">
+              {avatarName ? initials(avatarName) : <UserRound aria-hidden className="size-6" />}
+            </AccountAvatar>
+          </div>
+        ) : compact ? (
           <div className="row-span-2">{avatar('sm')}</div>
         ) : (
           <div className="sm:row-span-2">

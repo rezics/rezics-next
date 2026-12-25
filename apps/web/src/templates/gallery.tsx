@@ -65,7 +65,7 @@ function Filters({ address, change, picker }: Controls & { picker: boolean }) {
   const [opened, open] = useState(!!(address.language || address.tag || address.subjectId));
   const invalid = draft.language?.trim() && !languageCode.test(draft.language.trim());
   const orders = {
-    recent: m.favorites_order_newest(),
+    recent: m.library_sort_newest(),
     popular: m.tpl_gallery_popular(),
     recommended: m.tpl_gallery_recommended(),
   };

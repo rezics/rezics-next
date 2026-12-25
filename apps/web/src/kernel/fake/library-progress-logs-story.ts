@@ -23,7 +23,11 @@ export function setLibraryProgressLogsStory(value?: LibraryProgressLogsStory) {
 }
 
 function snapshot() {
-  return { ...recording.publishedLogs[0]!, accountId: storyViewerId };
+  return {
+    ...recording.publishedLogs[0]!,
+    accountId: storyViewerId,
+    account: { ...recording.publishedLogs[0]!.account, id: storyViewerId },
+  };
 }
 
 function page(publishedLogs: unknown[], next: string | null) {

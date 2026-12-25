@@ -8,7 +8,10 @@ export const profileOwner = recording.accounts[0]!.id;
 export const profileReviewer = '0192f3a0-6c1e-7b2a-9d4e-000000000812';
 
 /** The same public page with independent native advice, lifecycle review and erasure decisions. */
-export function installProfileAccessFixture(role: 'owner' | 'reviewer' | 'visitor' | 'linked') {
+export function installProfileAccessFixture(
+  role: 'owner' | 'reviewer' | 'visitor' | 'linked',
+  failFollowReadback = false,
+) {
   // Give the linked Subject a valid UUID distinct from both accounts for the owner visibility read.
   const subject = { id: '0192f3a0-6c1e-7b2a-8002-000000000013', label: 'Mira Okabe', type: 'schema:Person' };
   const identity = { ...recording.accounts[0]!, ...(role === 'linked' ? { subject } : {}) };
@@ -29,6 +32,7 @@ export function installProfileAccessFixture(role: 'owner' | 'reviewer' | 'visito
         )
       : undefined;
   const visit = { following: false };
+  let interrupt = false;
   const original = globalThis.fetch;
   const intercept = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -42,6 +46,11 @@ export function installProfileAccessFixture(role: 'owner' | 'reviewer' | 'visito
       return Response.json({ accounts: [identity], next: null });
     if (request.headers.get('authorization') === 'Bearer recorded-story-token') {
       if (role === 'linked' && page.subject && pathname === '/v1/follows/' + page.subject) {
+        if (interrupt && request.method === 'GET') {
+          interrupt = false;
+          return Response.json({ code: 'unavailable' }, { status: 503 });
+        }
+        if (request.method === 'PATCH') interrupt = failFollowReadback;
         if (request.method === 'PUT' || request.method === 'DELETE') visit.following = request.method === 'PUT';
         const result = await storyFollowPoint(visit, request, {
           targetId: page.subject,

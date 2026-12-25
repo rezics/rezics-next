@@ -518,6 +518,16 @@ export const ListBoundary: Story = {
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, ...flags }));
       await expect(field).toHaveAttribute('type', 'search');
     }
+    await userEvent.keyboard('{Backspace}');
+    await expect(global).toHaveValue('');
+    await userEvent.keyboard('catalogue{Escape}');
+    await expect(header.getByRole('searchbox', { name: m.library_labels_prefix() })).toHaveValue('Winter');
+    await expect(field).toHaveFocus();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'private correction');
+    await expect(header.queryByRole('combobox')).toBeNull();
+    await expect(mounted!.router.state.location.search).toMatchObject({ q: 'Winter' });
+    await userEvent.clear(field);
     await userEvent.keyboard('{Delete}');
     await expect(field).toHaveValue('');
     await expect(field).toHaveFocus();

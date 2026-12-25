@@ -15,6 +15,7 @@ export const Route = createFileRoute('/library/loans')({
   loader: ({ deps }) => readLoansCurrent({ data: deps }),
   shouldReload: ({ cause }) => cause === 'enter',
   staleTime: 0,
+  gcTime: 0,
   head: ({ match }) =>
     pageHead({ title: m.library_loans_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: LoansRoute,

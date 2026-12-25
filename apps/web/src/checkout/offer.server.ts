@@ -4,7 +4,7 @@ import { kernelClient } from '../kernel/client';
 import { dependencyUnavailable, MediaProblem, problem } from '../media/kernel';
 import type { OfferPageData } from './offer';
 import { formatOfferPrice } from './price';
-import { benefitCreatorName, capturedBenefit } from './benefit';
+import { benefitCreator, capturedBenefit } from './benefit';
 import { subjectCover } from './subject-cover';
 import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
 import { env } from 'cloudflare:workers';
@@ -64,7 +64,7 @@ async function readOnce(id: string, locale: string): Promise<OfferPageData> {
     throw dependencyUnavailable(503);
   if (!Number.isSafeInteger(offer.unitAmountMinor) || offer.unitAmountMinor <= 0) throw dependencyUnavailable(503);
   const moneyUnit = recordedMoneyUnit(offer);
-  const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId);
+  const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId, offer.contentPost);
   return {
     id: offer.id,
     revision: offer.revision,
@@ -76,7 +76,7 @@ async function readOnce(id: string, locale: string): Promise<OfferPageData> {
     moneyUnit,
     taxBehavior: recordedTaxBehavior(offer),
     benefit,
-    creatorName: await benefitCreatorName(kernelClient(locale), benefit),
+    ...(await benefitCreator(kernelClient(locale), benefit)),
     idempotencyKey: crypto.randomUUID(),
     subject: subjectCover(locale, offer.targetSubjectId, offer.title, offer.subject),
   };

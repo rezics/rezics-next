@@ -39,7 +39,8 @@ FULL adds authorized `subject` and `facts` on the entry. The embedded session ne
   Use the maintained count for completed units. Exclude account and transaction IDs, private pins and sparse units.
   Label assignment tiles retain the closed BASIC session alone.
 - Historical `presentation` uses the primary unit from the session's accepted release. A validated matching unit
-  supplies its English label, language and any count forms or dimension. A missing pin or unknown unit yields
+  supplies its label selected by `Accept-Language`, the selected language, its count forms and any dimension.
+  Selection applies to every ordered view, independent of title ordering. Fall back only within this release. A missing pin or unknown unit yields
   `meaning=unknown`. Missing, malformed or mismatched retained definitions yield `meaning=unavailable`. Neither
   fallback supplies label fields. Structure stays unverified and recording unavailable. Never infer meaning from a
   current subject, unit code or another session. Web preserves the numeric value when meaning is absent.

@@ -3,6 +3,7 @@ import type { GatedOperation } from '../kernel/exposure';
 import type { LoanWriteResult } from './loans-read';
 
 export type LoansOrigin = {
+  viewer?: string;
   isCurrent: (operation?: GatedOperation) => boolean;
   headers: (operation?: GatedOperation) => HeadersInit | null;
 };

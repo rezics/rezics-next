@@ -1,5 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
+import { browserSessionOwner } from '../session/browser-state';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
 type ReturnScope =
@@ -43,18 +44,25 @@ type Origin = {
   scope: ReturnScope;
   owner: string | undefined;
   viewportTop?: number;
+  sessionRevision?: number;
 };
 type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 
 const origins = new WeakMap<AnyRouter, Origin>();
+// Forward may revisit a public directory without another click. Remember at most its last
+// opener for this router and browser session. Private lists consume their opener on Back.
+const publicDirectories = new Set<ReturnScope>([
+  'home-explore',
+  'browse-by-type',
+  'catalogue-directory',
+  'global-discussions',
+  'public-collections',
+]);
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['daily-activity', new WeakMap()],
   ['subject-conversation', new WeakMap()],
-  ['home-explore', new WeakMap()],
-  ['browse-by-type', new WeakMap()],
   ['encyclopedia', new WeakMap()],
-  ['catalogue-directory', new WeakMap()],
   ['benchmark-versions', new WeakMap()],
   ['atlas-gallery', new WeakMap()],
   ['author-writing', new WeakMap()],
@@ -65,6 +73,8 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['platform-overview', new WeakMap()],
   ['platform-copies', new WeakMap()],
 ]);
+for (const scope of publicDirectories) shortcuts.set(scope, new WeakMap());
+
 const arrivals = new WeakMap<
   AnyRouter,
   { origin: Origin; restore: (page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) => void }
@@ -118,6 +128,7 @@ export function rememberHistoryReturnTarget(
     href: current.publicHref,
     linkKey,
     scope,
+    ...(publicDirectories.has(scope) && { sessionRevision: browserSessionOwner.getSnapshot().revision }),
     owner,
     ...(link &&
       (scope === 'home-feed' ||
@@ -152,7 +163,11 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   });
   if (!pending) return;
   const origin = pending.get(router)!;
-  pending.delete(router);
+  if (origin.sessionRevision === undefined) pending.delete(router);
+  else if (origin.sessionRevision !== browserSessionOwner.getSnapshot().revision) {
+    pending.delete(router);
+    return;
+  }
 
   const resting = (node: EventTarget | null) =>
     !node ||
@@ -186,6 +201,8 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   function restore(page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) {
     dispose();
     if (originalOwner !== owner) return;
+    if (origin.sessionRevision !== undefined && origin.sessionRevision !== browserSessionOwner.getSnapshot().revision)
+      return;
     if (resolve) {
       const target = resolve(linkKey);
       if (!moved && target && resting(document.activeElement)) {

@@ -1,3 +1,4 @@
+import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -12,6 +13,7 @@ import {
 } from '../../page';
 import { acquisitionProblems } from '../../../kernel/fake/checkout';
 import { localizeHref } from '../../../paraglide/runtime.js';
+import { postSubjectOffer } from '../../../kernel/fake/subject-offers';
 import longOffer from '../../../kernel/recorded/offer-cjk.json';
 
 const meta = {
@@ -45,6 +47,15 @@ async function reviewOffer(context: { canvasElement: HTMLElement }, verify = off
   return view;
 }
 
+export const PostRevisions: Story = {
+  render: () => <PageStory visitor="Signed In" path={`/offers/${postSubjectOffer.id}`} />,
+  async play({ canvasElement }) {
+    const view = within(canvasElement);
+    await expect(await view.findByRole('heading', { name: m.benefit_post_heading() })).toBeVisible();
+    await readyToBuy(view);
+    await expect(view.queryByText(m.benefit_fixed_version())).toBeNull();
+  },
+};
 export const SignedIn: Story = {
   name: 'Buyer',
   async play(context) {
@@ -55,9 +66,16 @@ export const SignedIn: Story = {
 export const SignedOut: Story = {
   name: 'Signed out',
   async play(context) {
-    await reviewOffer(context);
+    const view = await reviewOffer(context);
+    await expect(view.getByRole('link', { name: /Mira Okabe.*@mira/ })).toHaveAttribute('href', localizeHref('/@mira'));
   },
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['offer']} />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareFixture={() => installProfileAccessFixture('visitor')}
+      path={pagePaths['offer']}
+    />
+  ),
 };
 export const LongCjkTitle: Story = {
   name: 'Long CJK Title',

@@ -690,7 +690,9 @@
   .list-row-frame[data-overlay='visible'],
   .list-row-frame[data-slot='list-row'] > :is(a[href], button:enabled):only-child,
   .list-row-overlay[href] {
-    @apply before:pointer-events-none before:absolute before:-inset-1 before:z-[-1] before:rounded-xl;
+    /* Paint the extra 4px without growing the scrollable bounds of edge-to-edge lists. */
+    @apply before:pointer-events-none before:absolute before:inset-0 before:z-[-1] before:rounded-lg;
+    @apply before:ring-4 before:ring-foreground/[0.03];
     @apply before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:content-[""];
     @apply [@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100 focus-visible:before:opacity-100;
     @apply active:before:opacity-100 data-[overlay=visible]:before:opacity-100 motion-reduce:before:transition-none;

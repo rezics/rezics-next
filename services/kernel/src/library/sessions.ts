@@ -757,7 +757,10 @@ export function createSessionCommands(config: Dependencies) {
       measurePresentations: readonly ProgressMeasurePresentation[],
       hostedSource: HostedProgressSource | undefined,
     ) => Promise<T>,
-    { includeHostedSource = false }: { includeHostedSource?: boolean } = {},
+    {
+      includeHostedSource = false,
+      languages = [],
+    }: { includeHostedSource?: boolean; languages?: readonly string[] } = {},
   ): Promise<T> {
     const owner = account(actor, 'progress_session:read');
     const route = sameAccountRoute(owner.accountId, sessionId);
@@ -794,6 +797,7 @@ export function createSessionCommands(config: Dependencies) {
             const prepared = await prepareProgressPresentation(
               { pool, access, actor: owner, at, deadline },
               before.fact,
+              languages,
             );
             const savedSource = before.fact.hostedSource;
             let hostedSource: HostedProgressSource | undefined;

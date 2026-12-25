@@ -1,11 +1,11 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { FullOfferTitle } from '../full-offer-title';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { capturedBenefit } from '../benefit';
+import { distinctOfferTitle } from '../offer-identity';
 import type { SubjectOffer } from '../subject-offers';
-import { subjectOfferKey, type CaptureLabel } from './model';
+import { readableSubjectOffer, subjectOfferKey, type CaptureLabel } from './model';
 import type { SubjectOfferReading } from './reading';
 import { OfferCaptureLabel, OfferObservedRevision, OfferPriceSummary } from './terms';
 
@@ -27,7 +27,8 @@ export function SubjectOfferRows({
   return (
     <ul className="min-w-0 divide-y border-y" aria-label={m.subject_choice_rows({}, { locale })}>
       {offers.map((offer) => {
-        const benefit = capturedBenefit(offer.contentEdition, offer.targetSubjectId);
+        const readable = readableSubjectOffer(offer);
+        const accessibleTitle = distinctOfferTitle(readable, offers, locale);
         const chosen = reading.chosen(offer);
         const full = reading.operands.length === 2 && !chosen;
         return (
@@ -36,7 +37,7 @@ export function SubjectOfferRows({
             title={offer.title}
             headingLevel={3}
             href={destination(offer)}
-            primaryLinkLabel={m.subject_purchase_review_offer({ title: offer.title }, { locale })}
+            primaryLinkLabel={m.subject_purchase_review_offer({ title: accessibleTitle }, { locale })}
             onClick={(event) => {
               if (!reading.current()) event.preventDefault();
             }}
@@ -45,15 +46,17 @@ export function SubjectOfferRows({
               <div className="min-w-0 space-y-2">
                 <OfferPriceSummary offer={offer} locale={locale} />
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  <OfferObservedRevision offer={offer} locale={locale} />
+                  <OfferObservedRevision peers={offers} offer={offer} locale={locale} />
                   <OfferCaptureLabel label={labels.get(subjectOfferKey(offer))} locale={locale} />
                 </div>
-                {benefit.kind === 'mapped' ? (
+                {readable.contentEdition ? (
                   <p className="break-words text-sm [overflow-wrap:anywhere]">
-                    {m.benefit_licence({}, { locale })}: {benefit.terms.source.licence}
+                    {m.benefit_licence({}, { locale })}: {readable.contentEdition.source.licence}
                   </p>
                 ) : (
-                  <p className="text-sm text-muted-foreground">{m.rw_buyer_missing_terms({}, { locale })}</p>
+                  !readable.contentPost && (
+                    <p className="text-sm text-muted-foreground">{m.rw_buyer_missing_terms({}, { locale })}</p>
+                  )
                 )}
               </div>
             }
@@ -65,7 +68,7 @@ export function SubjectOfferRows({
                   size="sm"
                   className="ui-control-sm text-start"
                   aria-label={m.subject_choice_inspect_label(
-                    { title: offer.title, id: offer.id, revision: offer.revision },
+                    { title: accessibleTitle, id: offer.id, revision: offer.revision },
                     { locale },
                   )}
                   aria-expanded={reading.inspected(offer)}
@@ -81,7 +84,7 @@ export function SubjectOfferRows({
                     size="sm"
                     className="ui-control-sm text-start"
                     aria-label={m.subject_choice_toggle_label(
-                      { title: offer.title, id: offer.id, revision: offer.revision },
+                      { title: accessibleTitle, id: offer.id, revision: offer.revision },
                       { locale },
                     )}
                     aria-pressed={chosen}
@@ -91,14 +94,7 @@ export function SubjectOfferRows({
                     {chosen ? m.subject_choice_remove({}, { locale }) : m.subject_choice_add({}, { locale })}
                   </Button>
                 )}
-                {offer.title.length > 40 && (
-                  <details className="min-w-0 w-full">
-                    <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      {m.commerce_full_title({}, { locale })}
-                    </NativeDisclosureSummary>
-                    <p className="break-words py-2 text-sm [overflow-wrap:anywhere]">{offer.title}</p>
-                  </details>
-                )}
+                {offer.title.length > 40 && <FullOfferTitle title={offer.title} locale={locale} />}
               </div>
             }
           />

@@ -34,7 +34,7 @@ export function SubjectBuyButton({
       hasPurchaseTerms(
         offer.moneyUnit,
         offer.taxBehavior,
-        capturedBenefit(offer.contentEdition, offer.targetSubjectId),
+        capturedBenefit(offer.contentEdition, offer.targetSubjectId, offer.contentPost),
       ),
   );
   const external = channels.flatMap(({ platform, url, market, language, itemId, listing }, index) => {
@@ -90,7 +90,7 @@ export function SubjectBuyButton({
               <bdi>{offer.title}</bdi>
             </p>
             <OfferCaptureLabel label={labels.get(subjectOfferKey(offer))} locale={locale} />
-            {native.length > 1 && <OfferObservedRevision offer={offer} locale={locale} />}
+            <OfferObservedRevision peers={native} offer={offer} locale={locale} />
             <OfferPriceSummary offer={offer} locale={locale} />
           </div>
         </a>
