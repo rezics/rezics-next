@@ -739,7 +739,7 @@ test('healthy exact native payload, key and locked draft survive token rotation 
     await settle(() => first.work.reject(new Error('unknown commit outcome')));
     expect(h.field(m.library_progress_amount()).closest('fieldset')!.disabled).toBe(true);
     await h.show({ session: viewer('A', token('R')), page: detail('A', address, 12) });
-    await h.click(m.library_progress_confirm_correction());
+    await h.click(m.library_progress_measures_retry());
     expect(writes[1]!.body).toEqual(first.body);
     expect(writes[1]!.request.headers.get('idempotency-key')).toBe(first.request.headers.get('idempotency-key'));
     expect(h.field(m.library_progress_amount()).value).toBe('0');

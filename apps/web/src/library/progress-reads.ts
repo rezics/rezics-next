@@ -878,7 +878,7 @@ type RecordBody =
   | { revision: number; measureId?: string; clear: true }
   | { revision: number; measureId?: string; amount: string }
   | { revision: number; locator: string; position: string }
-  | { revision: number; add: string[] }
+  | { revision: number; add: string[]; remove?: string[] }
   | { revision: number; remove: string[] };
 
 function addressed(input: ProgressRecordInput): { measureId: string } | Record<string, never> | null {
@@ -895,11 +895,7 @@ function recordBody(input: ProgressRecordInput): RecordBody | null {
   const amount = input.amount !== undefined;
   const cursor = input.locator !== undefined || input.position !== undefined;
   const batch = input.add !== undefined || input.remove !== undefined;
-  if (
-    [clear, amount, cursor, batch].filter(Boolean).length !== 1 ||
-    (input.add !== undefined && input.remove !== undefined)
-  )
-    return null;
+  if ([clear, amount, cursor, batch].filter(Boolean).length !== 1) return null;
   if (input.measureId !== undefined && (cursor || batch)) return null;
   if (clear) return input.clear === true ? { revision: input.revision, ...target, clear: true } : null;
   if (input.amount !== undefined) {
@@ -917,14 +913,15 @@ function recordBody(input: ProgressRecordInput): RecordBody | null {
       return null;
     return { revision: input.revision, locator: input.locator, position: input.position };
   }
-  const ids = input.add ?? input.remove;
-  if (!ids || ids.length === 0 || ids.length > PROGRESS_BATCH_LIMIT) return null;
+  // A single historical intent can contain both directions. The native limit and uniqueness span both.
+  const count = (input.add?.length ?? 0) + (input.remove?.length ?? 0);
+  if (!count || count > PROGRESS_BATCH_LIMIT || input.add?.length === 0 || input.remove?.length === 0) return null;
   const seen = new Set<string>();
-  for (const id of ids) {
+  for (const id of [...(input.add ?? []), ...(input.remove ?? [])]) {
     if (!unitIdPattern.test(id) || seen.has(id)) return null;
     seen.add(id);
   }
-  if (input.add) return { revision: input.revision, add: input.add };
+  if (input.add) return { revision: input.revision, add: input.add, ...(input.remove ? { remove: input.remove } : {}) };
   if (input.remove) return { revision: input.revision, remove: input.remove };
   return null;
 }

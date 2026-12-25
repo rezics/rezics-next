@@ -10,7 +10,7 @@ import { chapterPrintHref } from './chapter-print-offer';
 import { sameBookBody, type BookAddress, type BookContentsAddress, type BookSelection } from './source';
 
 export type HostedBookVisit =
-  | HostedFailure
+  | (HostedFailure & { returnViewer?: string })
   | Readonly<{ state: 'opening'; catalogueId: string; openingRevision?: string }>
   | Readonly<{ state: 'catalogues'; page: HostedDiscoveryPage; sessionReader?: string }>
   | Readonly<{

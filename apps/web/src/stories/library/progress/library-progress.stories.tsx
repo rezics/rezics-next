@@ -339,6 +339,23 @@ export const ExplicitVersionChoice: Story = {
   render: () => ProgressStory('recorded'),
 };
 
+export const ActiveSessionReturn: Story = {
+  name: 'Review · a completed session leaves the active filter',
+  beforeEach() {
+    setProgressInterfaceScenario('units');
+    return () => setProgressInterfaceScenario();
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On the current viewer route, complete the active session from its menu. Open its receipt and return to the active filter. Find the same work across states, including its earlier occurrence. Responses are constructed for this visit.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed In" path="/library/progress?state=active" />,
+};
+
 /** The mounted index opens the exact session and returns to its original list. */
 export const NativeSessionList: Story = {
   name: 'Review · work, version and separate reading sessions',
