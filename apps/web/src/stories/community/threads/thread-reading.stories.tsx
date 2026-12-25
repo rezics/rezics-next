@@ -76,7 +76,7 @@ export const EditDiscardProtection: Story = {
   args: { state: 'own' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('textbox', { name: m.thread_reply_label() });
+    await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
     await userEvent.click(
       await canvas.findByRole('button', { name: `${m.thread_content_more_actions()}: ${owned.thread.title}` }),
     );

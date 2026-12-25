@@ -199,6 +199,7 @@ type Story = StoryObj<typeof meta>;
 
 async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole('button', { name: m.thread_reply_placeholder() }));
   const editor = await waitFor(() => {
     const element = canvas.getByRole('textbox', { name: m.thread_reply_label() });
     expect(element).toHaveClass('ProseMirror');

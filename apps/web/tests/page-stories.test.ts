@@ -578,10 +578,12 @@ test(
         const send = { name: m.thread_write_send({}, options), exact: true };
         const signedIn = await open('pages-community-thread-conversation--populated-discussion', locale);
         const member = signedIn.getByRole('main');
+        expect(await member.getByRole('textbox', reply).count()).toBe(0);
+        await member.getByRole('button', write).click();
         const composer = member.getByRole('region', reply);
         await composer.getByRole('textbox', reply).and(composer.locator('[contenteditable="true"]')).waitFor();
         expect(await composer.getByRole('button', send).isDisabled()).toBe(true);
-        expect(await member.getByRole('button', write).isEnabled()).toBe(true);
+        expect(await member.getByRole('button', write).count()).toBe(0);
 
         const signedOut = await open('pages-community-thread-conversation--signed-out-discussion', locale);
         const guest = signedOut.getByRole('main');

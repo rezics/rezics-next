@@ -62,8 +62,9 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
   expect(html).toContain(m.thread_reading_share());
   expect(html).not.toContain(m.thread_history_show());
   expect(html).toContain(m.report_more());
-  const guest = renderedDocument(html).querySelector('[data-slot="conversation-comments"]');
+  const guest = renderedDocument(html).querySelector('[data-slot="conversation-opening"] + li');
   expect(guest?.textContent).toContain(m.thread_reply_placeholder());
+  expect(guest?.nextElementSibling?.getAttribute('data-slot')).toBe('conversation-comments');
   expect(html).not.toContain('name="idempotency_key"');
   expect(html).not.toContain('thread-community-heading');
   for (const post of page.posts.posts) expect(html).toContain(`id="post-${post.id}"`);
@@ -96,12 +97,13 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
     ...page,
     posts: { ...page.posts, posts: [page.posts.posts[0]!], next: 'later-replies' },
   });
-  expect(openingOnly).toContain(m.rw_discussion_no_replies());
-  expect(openingOnly).not.toContain(m.thread_reading_empty_page());
-  expect(openingOnly).toContain('cursor=later-replies');
+  expect(openingOnly).toContain(m.thread_replies_more());
+  expect(openingOnly).not.toContain(m.rw_discussion_no_replies());
+  expect(openingOnly).not.toContain('cursor=later-replies');
   const empty = await render({ ...page, posts: { ...page.posts, posts: [], next: 'signed-continuation' } });
-  expect(empty).toContain(m.thread_reading_empty_page());
-  expect(empty).toContain('cursor=signed-continuation');
+  expect(empty).toContain(m.thread_replies_more());
+  expect(empty).not.toContain(m.thread_reading_empty_page());
+  expect(empty).not.toContain('cursor=signed-continuation');
   expect(empty).not.toContain(m.thread_posts_empty());
 });
 
@@ -124,7 +126,7 @@ test('an unavailable locator can restart the thread or return to its exact Globa
 
 test('a selected reply keeps its native intent on retry and the returned relationship reaches the real reading region after current refusals', async () => {
   const page = await readingPage();
-  const parent = page.posts.posts[0]!;
+  const parent = page.posts.posts[1]!;
   if (parent.availability !== 'available') throw new Error('The recorded parent must be readable');
   const created: CreatedPost = {
     ...parent,
@@ -174,9 +176,11 @@ test('a selected reply keeps its native intent on retry and the returned relatio
     },
   );
   expect(html).toContain(`id="post-${created.id}"`);
-  expect(html).toContain(`href="#post-${parent.id}"`);
+  const row = renderedDocument(html).querySelector(`#post-${created.id}`)?.closest('[data-conversation-row]');
+  expect(row?.getAttribute('data-reply-parent')).toBe('1');
   expect(html).toContain('A reply returned by the command.');
-  expect(html.match(/name="idempotency_key"/g)).toHaveLength(1);
+  // The anonymous page can show the returned post but cannot admit a fresh member command.
+  expect(html).not.toContain('name="idempotency_key"');
   expect(html).toContain(m.thread_reply_to_post());
 });
 

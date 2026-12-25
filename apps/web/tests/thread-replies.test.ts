@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { cleanupAll, ownNodeProcess, withCleanup, type ProcessCustody } from './support/server-custody.ts';
 import { documentText, documentVersion, normalizeDocument, type DocumentNode } from '@rezics/document';
-import thread from '../src/kernel/recorded/thread.json';
+import recordedPosts from '../src/kernel/recorded/thread-posts.json';
 
 let activeBrowser: Browser | undefined;
 let activeStorybook: ProcessCustody | undefined;
@@ -216,7 +216,7 @@ test('real composed reading Page and Pattern keep selected parent and keyboard d
             await editor.waitFor();
             if (tier === 'pages' && phone && state === 'selected-parent') {
               const reply = page
-                .locator(`#post-${thread.thread.firstPost.id}`)
+                .locator(`#post-${recordedPosts.posts[1]!.id}`)
                 .getByRole('button', { name: m.thread_reply_to_post() });
               expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
               expect((await reply.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -239,7 +239,7 @@ test('real composed reading Page and Pattern keep selected parent and keyboard d
             const parent = composer.getByRole('link', { name: m.thread_reply_parent() });
             if (state === 'selected-parent') {
               expect(await cancel.isVisible(), storyId).toBe(true);
-              expect(await parent.getAttribute('href')).toBe(`#post-${thread.thread.firstPost.id}`);
+              expect(await parent.getAttribute('href')).toBe(`#post-${recordedPosts.posts[1]!.id}`);
             } else {
               expect(await cancel.count(), storyId).toBe(0);
               expect(await parent.count()).toBe(0);
@@ -252,7 +252,7 @@ test('real composed reading Page and Pattern keep selected parent and keyboard d
             expect(await snapshot()).toEqual(before);
             expect(await editor.evaluate((element, original) => element === original, editorNode)).toBe(true);
             if (state === 'selected-parent') {
-              expect(await parent.getAttribute('href')).toBe(`#post-${thread.thread.firstPost.id}`);
+              expect(await parent.getAttribute('href')).toBe(`#post-${recordedPosts.posts[1]!.id}`);
               await cancel.click();
               await page.waitForFunction((element) => document.activeElement === element, editorNode);
             }

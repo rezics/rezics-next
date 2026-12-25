@@ -373,6 +373,7 @@ nativeTest(
     });
     expect(createdThread.thread.firstPost.authorId).toBe(fixture.aliceId);
     expect(documentText(createdThread.thread.firstPost.body)).toBe('Alice opening body');
+    await alicePage.getByRole('button', { name: 'Write a reply', exact: true }).click();
     await fillEditor(alicePage, 'Alice native reply');
     await submitWithKeyboard(alicePage);
     await alicePage.getByText('Alice native reply', { exact: true }).waitFor();
@@ -400,7 +401,7 @@ nativeTest(
     await hydrate(alicePage);
     await alicePage.getByText('Alice revised native reply', { exact: true }).waitFor();
     // The anonymous rendering can show the revision before Alice's personal reading has arrived.
-    await alicePage.locator('#reply').waitFor({ state: 'visible' });
+    await alicePage.locator('[data-slot="thread-reply-entry"][aria-controls="reply"]').waitFor({ state: 'visible' });
     const reloadedPostSlot = alicePage.locator(`#post-${aliceReply!.id}`);
     await browserExpect(reloadedPostSlot.getByRole('button', { name: 'More actions' })).toBeVisible();
     const aliceAccount = bylineIdentities.get(fixture.aliceId)!;
@@ -419,7 +420,7 @@ nativeTest(
 
     await bobPage.goto(`${stack.web}/en/threads/${createdThreadId}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
-    await bobPage.locator('#reply').waitFor({ state: 'visible' });
+    await bobPage.locator('[data-slot="thread-reply-entry"][aria-controls="reply"]').waitFor({ state: 'visible' });
     const bobReplySlot = bobPage.locator(`#post-${aliceReply!.id}`);
     await bobReplySlot.getByRole('button', { name: 'More actions' }).click();
     await browserExpect(bobPage.getByRole('menuitem', { name: 'Copy link', exact: true })).toBeVisible();
@@ -539,6 +540,7 @@ nativeTest(
     await bobPage.goto(`${stack.web}/en/threads/${fixture.banThread.id}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
     await bobPage.getByText('Protected opening post', { exact: true }).waitFor();
+    await bobPage.getByRole('button', { name: 'Write a reply', exact: true }).click();
     await fillEditor(bobPage, 'Bob reply before ban');
     await submitWithKeyboard(bobPage);
     await bobPage.getByText('Bob reply before ban', { exact: true }).waitFor();
@@ -590,6 +592,7 @@ nativeTest(
     await bobPage.goto(`${stack.web}/en/threads/${fixture.removalThread.id}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
     await bobPage.getByText('Membership opening post', { exact: true }).waitFor();
+    await bobPage.getByRole('button', { name: 'Write a reply', exact: true }).click();
     await fillEditor(bobPage, 'Bob reply before leaving');
     await submitWithKeyboard(bobPage);
     await bobPage.getByText('Bob reply before leaving', { exact: true }).waitFor();

@@ -424,6 +424,21 @@ function personalFor(threadId: string, postId: string, currentViewer = viewerId)
   } as Awaited<ReturnType<(typeof readModule)['readThreadPersonal']>>;
 }
 
+function pageWithReply(threadId: string) {
+  const page = pageFor(threadId, { privateRead: true });
+  const opening = page.posts.posts[0]!;
+  if (opening.availability !== 'available') throw new Error('Expected a readable opening');
+  page.posts.posts.push({
+    ...opening,
+    id: id(45),
+    revisionId: id(46),
+    parentId: opening.id,
+    body: fromPlainText('Private reply body disclosure', 'blocks'),
+    mediaIds: [],
+  });
+  return page;
+}
+
 function erasedPageFor(threadId: string, body = 'Erased page body') {
   const page = pageFor(threadId, { privateRead: true, body });
   page.posts.posts = [
@@ -441,6 +456,7 @@ function erasedPageFor(threadId: string, body = 'Erased page body') {
 function expectPrivatePageHidden(host: HTMLElement) {
   for (const text of [
     'Private page body disclosure',
+    'Private reply body disclosure',
     'Private page title',
     'Private page author',
     'Private media disclosure',
@@ -850,9 +866,7 @@ test('a public thread rereads reply advice for the signed-in browser viewer', as
     expect(personalReads).toHaveLength(1);
     await page.settlePersonal(0, personalFor(threadId, id(41)));
     expect(page.host.querySelector('input[name="idempotency_key"]')).not.toBeNull();
-    expect(
-      page.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`)?.disabled,
-    ).toBe(false);
+    expect(page.host.querySelector<HTMLButtonElement>('[data-slot="thread-reply-entry"]')?.disabled).toBe(false);
     expect(page.host.textContent).toContain('Public page before session preparation');
     expect(pageReads).toHaveLength(2);
 
@@ -958,16 +972,16 @@ test('the reply composer shows the selected post excerpt and author without a pr
   const threadId = id(129);
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
   try {
-    await page.settlePage(0, pageFor(threadId, { privateRead: true }));
-    await page.settlePersonal(0, personalFor(threadId, id(41)));
+    await page.settlePage(0, pageWithReply(threadId));
+    await page.settlePersonal(0, personalFor(threadId, id(45)));
     const reply = page.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
     expect(reply?.disabled).toBe(false);
     await act(async () => reply!.click());
     const composer = page.host.querySelector(`section[aria-label="${m.thread_reply_label()}"]`);
     const context = composer?.querySelector('[data-slot="reply-context"]');
-    expect(context?.textContent).toContain('Private page body disclosure');
+    expect(context?.textContent).toContain('Private reply body disclosure');
     expect(context?.textContent).toContain(privateAuthor.displayName);
-    expect(context?.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(41)}`);
+    expect(context?.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(45)}`);
     expect(context?.querySelector('a[href*="/@"]')).toBeNull();
   } finally {
     await page.dispose();
@@ -985,9 +999,9 @@ test('cache retirement hides obsolete page disclosure but keeps the dirty reply 
   const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   try {
-    await page.settlePage(0, pageFor(threadId, { privateRead: true }));
+    await page.settlePage(0, pageWithReply(threadId));
     expect(personalReads).toHaveLength(1);
-    await page.settlePersonal(0, personalFor(threadId, id(41)));
+    await page.settlePersonal(0, personalFor(threadId, id(45)));
     const editor = page.host.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
     expect(editor).toBeDefined();
     const replyToPost = page.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
@@ -999,7 +1013,7 @@ test('cache retirement hides obsolete page disclosure but keeps the dirty reply 
     const send = await enabledSendButton(page.host);
     await userSession.click(send);
     expect(commands).toHaveLength(1);
-    expect(commands[0]!.parentId).toBe(id(41));
+    expect(commands[0]!.parentId).toBe(id(45));
     const retry = [...page.host.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent?.trim() === m.thread_recovery_retry_original(),
     );
@@ -1024,7 +1038,7 @@ test('cache retirement hides obsolete page disclosure but keeps the dirty reply 
     expect(replyRegion!.hidden).toBe(true);
     expect(replyRegion!.querySelector('.ProseMirror')?.textContent).toContain('A retained reply draft');
     expect(replyRegion!.querySelector<HTMLInputElement>('input[name="idempotency_key"]')?.value).toBe(exactKey);
-    expect(page.client.getQueryData(['thread-personal', threadId, null, false, true, id(41)])).toBeUndefined();
+    expect(page.client.getQueryData(['thread-personal', threadId, null, false, true, id(41), id(45)])).toBeUndefined();
 
     const editorAfterRetirement = replyRegion!.querySelector('.ProseMirror');
     const refresh = threadRefreshButton(page.host);
@@ -2141,6 +2155,7 @@ test('a reply completing under a retired caller cannot invalidate or navigate th
   try {
     await page.settlePage(0, pageFor(threadId, { privateRead: true }));
     await page.settlePersonal(0, personalFor(threadId, id(41)));
+    await userSession.click(page.host.querySelector<HTMLButtonElement>('[data-slot="thread-reply-entry"]')!);
     const editor = page.host.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
     expect(editor).toBeDefined();
     await userSession.click(editor!);
@@ -2185,13 +2200,14 @@ test.each([
   ['a replaced session', true],
 ] as const)('a second accepted reply settles against %s after a page refresh', async (_label, replaceSession) => {
   const threadId = id(999);
-  const seed = pageFor(threadId, { privateRead: true });
+  const seed = pageWithReply(threadId);
   const opening = seed.posts.posts[0]!;
+  const parent = seed.posts.posts[1]!;
   const first = {
     ...opening,
     id: id(1001),
     revisionId: id(1002),
-    parentId: opening.id,
+    parentId: parent.id,
     body: fromPlainText('First mounted reply', 'blocks'),
     mediaIds: [],
   };
@@ -2199,7 +2215,7 @@ test.each([
     ...opening,
     id: id(1003),
     revisionId: id(1004),
-    parentId: opening.id,
+    parentId: null,
     body: fromPlainText('Second mounted reply', 'blocks'),
     mediaIds: [],
   };
@@ -2216,15 +2232,15 @@ test.each([
   const row = (postId: string) => page.host.querySelector(`#post-${postId}`);
   const readingBody = (postId: string) => row(postId)?.querySelector('.post-reading-body')?.textContent;
   const composer = () => page.host.querySelector<HTMLElement>(`section[aria-label="${m.thread_reply_label()}"]`);
-  const replyToOpening = () =>
-    row(opening.id)?.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
+  const replyToParent = () =>
+    row(parent.id)?.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
 
   async function submitReply(text: string, selectParent = true) {
     if (selectParent) {
-      await until(() => replyToOpening()?.disabled === false && composer()?.hidden === false, 'reply controls');
-      await act(() => userSession.click(replyToOpening()!));
+      await until(() => replyToParent()?.disabled === false && composer()?.hidden === false, 'reply controls');
+      await act(() => userSession.click(replyToParent()!));
     } else {
-      expect(replyToOpening()?.disabled).toBe(true);
+      expect(replyToParent()?.disabled).toBe(true);
       expect(composer()?.getAttribute('aria-busy')).toBe('true');
     }
     await until(() => !!composer()?.querySelector('.ProseMirror[contenteditable="true"]'), 'the reply editor');
@@ -2240,7 +2256,7 @@ test.each([
 
   try {
     await page.settlePage(0, seed);
-    await page.settlePersonal(0, personalFor(threadId, opening.id));
+    await page.settlePersonal(0, personalFor(threadId, parent.id));
     await submitReply('First mounted reply');
     await until(() => pageReads.length === 2 && personalReads.length === 2, 'the first reply refresh');
     expect(readingBody(first.id)).toContain('First mounted reply');
@@ -2253,10 +2269,10 @@ test.each([
     await page.settlePersonal(1, personalFor(threadId, first.id));
     // Parent selection is locked while the prior refresh owns the reply target. The editor still accepts a top-level reply.
     await submitReply('Second mounted reply', false);
-    expect(commands.map((command) => command.parentId)).toEqual([opening.id, undefined]);
+    expect(commands.map((command) => command.parentId)).toEqual([parent.id, undefined]);
     expect(commands[0]!.idempotencyKey).not.toBe(commands[1]!.idempotencyKey);
 
-    await page.settlePage(1, { ...seed, posts: { ...seed.posts, posts: [opening, first] } });
+    await page.settlePage(1, { ...seed, posts: { ...seed.posts, posts: [opening, parent, first] } });
     await until(() => personalReads.length === 3, 'the personalized replacement read');
     await page.settlePersonal(2, personalFor(threadId, first.id));
     expect(composer()?.hidden).toBe(false);
@@ -2281,7 +2297,7 @@ test.each([
     expect(pageReads[2]!.data).toMatchObject({ id: threadId, credentialMode: 'session' });
     expect(row(second.id)).toBeNull();
     expect(page.host.textContent).not.toContain('Body from the retired write receipt');
-    await page.settlePage(2, { ...seed, posts: { ...seed.posts, posts: [opening, first, second] } });
+    await page.settlePage(2, { ...seed, posts: { ...seed.posts, posts: [opening, parent, first, second] } });
     expect(readingBody(first.id)).toContain('First mounted reply');
     expect(readingBody(second.id)).toContain('Second mounted reply');
   } finally {
@@ -2454,13 +2470,15 @@ test('mounted composed advice keeps denied actions inert, seeds watch and slow m
       await route.settlePersonal(0, personalFor(threadId, id(41)));
       expect(route.host.textContent).toContain('Composed private author');
       expect(route.host.textContent).not.toContain(m.thread_watch_watching());
-      await until(
-        () => route.host.textContent?.includes(m.slow_mode_preparing()) ?? false,
-        'composed slow-mode preparing',
-      );
-      expect(route.host.textContent).toContain(m.slow_mode_preparing());
-      const reply = route.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
-      expect(reply?.disabled).toBe(!allowed);
+      const reply = route.host.querySelector<HTMLButtonElement>('[data-slot="thread-reply-entry"]');
+      if (allowed) {
+        expect(reply?.disabled).toBe(false);
+        await act(async () => reply!.click());
+        await until(
+          () => route.host.textContent?.includes(m.slow_mode_preparing()) ?? false,
+          'composed slow-mode preparing',
+        );
+      } else expect(reply).toBeNull();
       const reactionGroup = [...route.host.querySelectorAll<HTMLElement>('[role="group"]')].find(
         (group) => group.getAttribute('aria-label') === m.reaction_reactions(),
       );
@@ -2501,9 +2519,7 @@ test('a personal read cannot replace the composed page account or its denied adv
     page.composed = composed;
     await route.settlePage(0, page);
     expect(personalReads).toHaveLength(0);
-    expect(
-      route.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`)?.disabled,
-    ).toBe(true);
+    expect(route.host.querySelector('[data-slot="thread-reply-entry"]')).toBeNull();
   } finally {
     await route.dispose();
   }

@@ -169,7 +169,7 @@ export async function answerQuestionAndReturn({
       ? (value.posts as Json[]).filter(
           (post) =>
             post.threadId === threadId &&
-            post.parentId === openingPostId &&
+            post.parentId === null &&
             post.authorId === bobId &&
             post.visibility === 'published' &&
             post.availability === 'available' &&
@@ -183,14 +183,11 @@ export async function answerQuestionAndReturn({
   };
   const publishReply = async (reply: 'first' | 'second', text: string) => {
     const mark = (operation: string) => stage(`reply-${reply}-${operation}`);
-    mark('open-exact-parent');
-    await activate(replyRow(responder, openingPostId).getByRole('button', { name: 'Reply to this post', exact: true }));
+    mark('open-question-reply');
     const composer = responder.getByRole('region', { name: 'Reply', exact: true });
-    mark('confirm-exact-parent');
-    const parent = composer.locator(`[data-slot="reply-context"] a[href="#post-${openingPostId}"]`);
-    await expect(parent).toBeVisible();
-    await expect(parent).toHaveAccessibleName('In reply to a post');
-    await expect(composer.locator('[data-slot="conversation-composer"] > header')).toContainText(openingPostId);
+    if (reply === 'first') await activate(responder.getByRole('button', { name: 'Write a reply', exact: true }));
+    await expect(composer).toBeVisible();
+    await expect(composer.locator('[data-slot="reply-context"]')).toHaveCount(0);
     mark('type-in-mounted-editor');
     const editor = composer.locator(
       '.thread-post-editor:not(.thread-editor-pending) .ProseMirror[contenteditable="true"]',
