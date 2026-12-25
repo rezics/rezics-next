@@ -37,14 +37,6 @@ function identity(entry: ShelfContextSource): string {
   ]);
 }
 
-/**
- * Optional producer seam: FULL personal rows supply facts in Kernel source; its installed client and FULL label
- * assignments do not yet publish them. Absence stays unavailable, without a substitute request or guessed role.
- */
-export function suppliedShelfFacts(entry: { subjectId: string; facts?: ShelfFacts }): ShelfFacts | undefined {
-  return entry.facts;
-}
-
 /** Bind supplied, released facts synchronously to this exact Entry/assignment, before rendering any context. */
 export function prepareShelfWorkContext(
   entry: ShelfContextSource,

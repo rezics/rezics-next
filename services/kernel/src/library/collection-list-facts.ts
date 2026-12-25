@@ -70,3 +70,20 @@ export async function attachCollectionListFacts<T extends { subjectId: string }>
     }),
   );
 }
+
+/** Labels keep withheld assignments. The label reader owns its independent Source observation and raw cursor. */
+export async function readLabelListFacts(
+  deps: CollectionListFactsDependencies,
+  rows: readonly { subjectId: string }[],
+  languages: readonly string[],
+) {
+  return withRequestDeadline(deps.deadline, () =>
+    within(deps.deadline, () =>
+      readListPresentationFacts(
+        deps,
+        rows.map((row) => row.subjectId),
+        { languages },
+      ),
+    ),
+  );
+}

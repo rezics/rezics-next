@@ -955,7 +955,13 @@ same client without duplicate reservation. A direct leaf still uses its exact SQ
 to the existing eight-axis Source port checks `engineRequests === 0`; these SQL leaves make no Search request and do
 not mint permission, a native grant, replay authority or execution evidence.
 
-FULL by-label storage reads charge the bounded assignment page, current parent, the same Shelf generation reader as
+A nonempty FULL by-label page releases its owner checkout, reads one Semantic list-facts batch for at most
+100 raw subjects and observes current summaries. Only a matching disclosed terminal supplies facts (four
+properties, three values each). Repeat the bounded owner read once to compare home, label, ordered assignments,
+Entry tiles and lookahead before final admission. Keep the original opaque cursor. Empty and BASIC pages and
+label names by subject skip this enrichment.
+
+Each FULL by-label storage read charges the bounded assignment page, current parent, the same Shelf generation reader as
 summary/page, entry tiles and active-session query for at most 100 subject IDs. Their projection bounds follow the
 stored vocabulary ID ceiling, profile unit ID limit, numeric input grammar, locator limit, UUID/revision widths and
 PostgreSQL timestamp text. The active-session seek is the existing partial index on

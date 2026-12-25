@@ -1,12 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
 import { ShelfEntries, LabelShelfEntries } from '../../../library/shelf-view';
 import { shelfContextExamples, shelfExampleId } from '../../../library/shelf-work-context/examples';
 import { prepareShelfWorkContext } from '../../../library/shelf-work-context/context';
 import { contextExampleRelease } from '../../../library/shelf-work-context/examples';
 import type { ShelfLayout } from '../../../library/shelf-params';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { Button } from '@rezics/ui/shadcn/button';
 import { PatternStory } from '../../page';
 
 const meta = {
@@ -27,16 +25,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// These examples are illustrative and have not been visually inspected. Locale/theme globals remain available.
 function Examples({ layout, labelShelf = false }: { layout: ShelfLayout; labelShelf?: boolean }) {
   const locale = getLocale();
-  const [replacement, setReplacement] = useState(false);
-  const entries = replacement ? [] : shelfContextExamples(locale);
+  const entries = shelfContextExamples(locale);
   const label = { id: shelfExampleId(800), name: 'Home adaptations' };
   return (
     <PatternStory visitor="Signed In" path={`/library?layout=${layout}${labelShelf ? `&label=${label.id}` : ''}`}>
       <section className="mx-auto max-w-6xl space-y-4 p-4">
-        <Button onClick={() => setReplacement(true)}>Replace reader</Button>
         {labelShelf ? (
           <LabelShelfEntries
             label={label}
@@ -44,14 +39,13 @@ function Examples({ layout, labelShelf = false }: { layout: ShelfLayout; labelSh
             layout={layout}
             size="m"
             csrfToken={null}
-            isCurrent={() => !replacement}
             entries={entries.map((entry, index) => {
               const assignment = { ...entry, id: shelfExampleId(900 + index), labelId: label.id };
               return { ...assignment, workContext: prepareShelfWorkContext(assignment, contextExampleRelease, locale) };
             })}
           />
         ) : (
-          <ShelfEntries entries={entries} locale={locale} layout={layout} size="m" isCurrent={() => !replacement} />
+          <ShelfEntries entries={entries} locale={locale} layout={layout} size="m" />
         )}
       </section>
     </PatternStory>

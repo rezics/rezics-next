@@ -87,6 +87,7 @@ export type {
   PersonalEntryTimestampValue,
 } from './entry-personal-model.ts';
 import {
+  listFacts,
   shelfScoreQuestionSchema,
   shelfScorePreparationSchema,
   shelfTitlePreparationSchema,
@@ -128,11 +129,6 @@ type Dependencies = {
 const closed = { additionalProperties: false } as const;
 const id = t.String();
 const nullable = t.Union([id, t.Null()]);
-function listFacts() {
-  return memoizedValue(listFacts, () =>
-    t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
-  );
-}
 // Request fields remain optional for exact historical receipts; fresh non-null
 // incarnations enforce the guard inside the authorized command after receipt lookup.
 const incarnationId = t.String({ format: 'uuid' });
