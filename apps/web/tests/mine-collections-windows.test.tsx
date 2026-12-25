@@ -214,15 +214,17 @@ test('the private Collections route retains admitted cursor coordinates across l
     expect(host.textContent).toContain(m.library_saved_queries_empty_page());
     expect(host.textContent).not.toContain(m.library_saved_queries_unavailable());
 
-    const next = movementLink(m.library_collection_more());
-    expect(host.querySelectorAll('a[href*="cursor=cursor-a"]')).toHaveLength(1);
+    const next = movementLink(m.library_next_page());
+    expect(host.querySelectorAll('a[href*="cursor=cursor-a"]')).toHaveLength(2);
     expect(host.querySelector('[data-collections-list-region] [data-saved-query-directory]')).not.toBeNull();
     expect(next.getAttribute('href')).toContain('layout=rows');
     next.focus();
     await click(next);
     expect((router.state.location.search as Record<string, unknown>).cursor).toBe('cursor-a');
     expect(host.querySelector('[data-collection-browse="rows"]')?.textContent).toContain('Collection sparse');
-    expect(document.activeElement?.hasAttribute('data-collections-list-region')).toBe(true);
+    expect(host.querySelectorAll('[data-collection-pager] [aria-current=page]')).toHaveLength(1);
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('page');
+    expect(document.activeElement?.textContent).toBe(m.subject_connections_page_status({ page: 2 }));
 
     const layout = host.querySelector<HTMLButtonElement>('[data-slot="layout-select"]');
     if (!layout) throw new Error('Missing layout control on the sparse continuation');
@@ -232,7 +234,7 @@ test('the private Collections route retains admitted cursor coordinates across l
     await click(previews);
     expect(router.state.location.search).toEqual({ cursor: 'cursor-a', layout: 'previews' });
 
-    await click(movementLink(m.library_collection_more()));
+    await click(movementLink(m.library_next_page()));
     expect((router.state.location.search as Record<string, unknown>).cursor).toBe('cursor-b');
     expect(host.textContent).toContain(m.library_collections_unavailable());
     const failedReads = inputs.filter((input) => input.cursor === 'cursor-b');
@@ -264,7 +266,7 @@ test('the private Collections route retains admitted cursor coordinates across l
         [...nav.querySelectorAll('a')].some((a) => a.textContent?.trim() === m.library_collections_previous()),
       ),
     ).toBe(false);
-    await click(movementLink(m.library_collection_more()));
+    await click(movementLink(m.library_next_page()));
     expect(router.state.location.search).toEqual({ cursor: 'cursor-a', layout: 'rows' });
     expect(movementLink(m.library_collections_previous()).getAttribute('href')).not.toContain('cursor=stale');
 

@@ -133,6 +133,15 @@ only the reader's view. Keep both through List/Grid and an in-tab return to the 
 with the same viewer, locale, page address, revision and ordered identities. A new cursor starts in the
 curator's order with all types. Never encode a local narrowing in public links or native membership reads.
 
+Use the same compact page links above the owned directory and the curated list. Retain up to ten
+cursor coordinates per surface in this tab, including the supplied continuation. Number pages along
+a known path from the first page. A direct later visit uses relative steps and a first-page link.
+Never infer page counts from membership totals or visible rows. A changed continuation retires the
+old forward path. Keep only the current rows, including on sparse pages. Back to the same history entry
+can restore its local order and type after checking the viewer and page identity. A changed revision,
+filter or directory page size starts a separate path. A stale position announces its restart.
+Guests retry the public loader at the same address without opening an editor read.
+
 Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 

@@ -1,5 +1,5 @@
 export type MineCollectionsCoordinate = string | null;
-export type MineCollectionsWindowAction = 'next' | 'previous' | 'first';
+export type MineCollectionsWindowAction = 'next' | 'previous' | 'first' | 'jump';
 export type MineCollectionsLayout = 'rows' | 'previews';
 
 export type MineCollectionsMovement = {
@@ -227,6 +227,7 @@ export class MineCollectionsWindowsVisit {
     if (movement && movement.target === requested) {
       if (movement.action === 'next') coordinates = [...coordinates, requested].slice(-9);
       else if (movement.action === 'previous') coordinates = coordinates.slice(0, -1);
+      else if (movement.action === 'jump') coordinates = [requested];
       else coordinates = [null];
       moved = true;
     } else if (!coordinates.length || this.snapshot.current !== requested) {

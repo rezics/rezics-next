@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import type { ReviewItem } from '../fixtures/collection-showcase';
 import type { FakeRoute } from '../fake-modules';
 import recorded from '../recorded/library-collection.json';
 import { collectionStoryMembers } from './collection-stories';
@@ -58,7 +59,9 @@ function metadata(dataset: CollectionWindowDataset): CollectionDTO {
     id: collectionWindowKey(dataset),
     membershipKind: 'curated',
     title: fixture.title,
-    description: sample ? recorded.collection.description : 'A collection of fictional publications for preview.',
+    description: sample
+      ? recorded.collection.description
+      : 'Survey maps, field journals and observations from the estuary. Repeated titles mark separate visits.',
     curatorAccountId: curator.id,
     curator,
     visibility: 'public',
@@ -81,7 +84,7 @@ function generatedMember(dataset: CollectionWindowDataset, index: number): Membe
     dataset === 'mixed'
       ? (['schema:Book', 'schema:Movie', 'schema:VideoGame'] as const)[subjectIndex % 3]!
       : 'schema:Book';
-  const subjectId = fixtureId('subject', subjectIndex);
+  const subjectId = fixtureId('subject', dataset === 'mixed' ? 5000 + subjectIndex : subjectIndex);
   return {
     id: fixtureId('occurrence', collections[dataset].index * 5000 + index),
     subjectId,
@@ -102,6 +105,27 @@ function generatedMember(dataset: CollectionWindowDataset, index: number): Membe
     ...(subjectIndex % 3 === 0
       ? { facts: { 'schema:datePublished': [{ kind: 'time', year: 1900 + (subjectIndex % 125) }] } }
       : {}),
+  };
+}
+
+/** Two occurrences of a survey publication share one destination, with distinct return anchors. */
+export function surveyPublication(id: string): ReviewItem | undefined {
+  const index = Number.parseInt(id.slice(-7), 16);
+  if (
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= collections.thousands.size ||
+    fixtureId('subject', index) !== id ||
+    index % 11 === 1
+  )
+    return;
+  return {
+    id,
+    type: 'schema:Book',
+    labels: { en: fixtureWindowTitle(index) },
+    color: '#345467',
+    description: 'Regional field notes, maps and observations from the Estuary Survey Archive.',
+    ...(index % 3 === 0 ? { year: 1900 + (index % 125) } : {}),
   };
 }
 
