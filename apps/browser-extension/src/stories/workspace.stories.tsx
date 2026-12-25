@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { useEffect } from 'react';
 import { Workspace } from '../../../browser/src/workspace/Workspace';
 import { useLibrary } from '../../../browser/src/workspace/library';
@@ -112,6 +112,16 @@ function windowFixture(failOnce: boolean, receipt: (message: string) => void) {
     name,
     descriptor: Object.getOwnPropertyDescriptor(window, name),
   }));
+  reviseReadingList = async () => {
+    const next = structuredClone(library);
+    next.spaces[0].items[1] = {
+      id: 'books',
+      kind: 'site',
+      name: 'Winter catalogue',
+      url: 'https://books.example.invalid/winter',
+    };
+    await chrome.storage.local.set({ [key]: next });
+  };
   const title = document.title;
   Object.assign(window, { chrome, showOpenFilePicker: unavailable, showDirectoryPicker: unavailable });
   return () => {
@@ -119,12 +129,14 @@ function windowFixture(failOnce: boolean, receipt: (message: string) => void) {
       if (descriptor) Object.defineProperty(window, name, descriptor);
       else Reflect.deleteProperty(window, name);
     }
+    reviseReadingList = undefined;
     document.title = title;
   };
 }
 
 // Storybook can dispose before React detaches the tab and storage listeners.
 // Keep their window alive until those cleanups finish, even on an immediate remount.
+let reviseReadingList: (() => Promise<void>) | undefined;
 let restore: (() => void) | undefined;
 function WindowPreview({ retryVault = false }: { retryVault?: boolean }) {
   const record = useRecord();
@@ -182,5 +194,20 @@ export const RetryVault: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Vault passwords' }));
     await canvas.findByText('Vault could not open. Try again.');
+  },
+};
+
+export const ChangedInAnotherTab: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Edit Reading list/ }));
+    const body = within(canvasElement.ownerDocument.body);
+    const form = within(await body.findByRole('dialog'));
+    const name = form.getByLabelText('Name');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Summer picks');
+    await reviseReadingList?.();
+    await form.findByText('Winter catalogue');
+    await expect(name).toHaveValue('Summer picks');
+    await expect(form.getByRole('button', { name: 'Save a copy' })).toBeEnabled();
   },
 };

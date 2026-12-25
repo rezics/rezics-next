@@ -88,8 +88,8 @@ export function removeWorkflow(spaceId: string, id: string) {
   });
 }
 
-export function saveSpace(name: string, id?: string) {
-  return writeSpace(name, id);
+export function saveSpace(name: string, original?: Workspace) {
+  return writeSpace(name, original);
 }
 
 export function importSpace(name: string, snapshot: Snapshot) {
@@ -117,10 +117,18 @@ export function addDestinations(space: Workspace, snapshot: Snapshot) {
   });
 }
 
-export async function removeSpace(id: string) {
+// Editors keep the snapshot the user saw. Recheck it under the same lock as the write.
+export function changed(original: Workspace | Item, current?: Workspace | Item) {
+  return JSON.stringify(original) !== JSON.stringify(current);
+}
+
+export async function removeSpace(original: Workspace) {
+  const { id } = original;
   const handles: string[] = [];
   await edit((data) => {
     if (data.spaces.length === 1) throw new Error('Create another workspace first.');
+    if (changed(original, workspace(data, id)))
+      throw new Error('This workspace changed. Review it again before removing it.');
     handles.push(
       ...workspace(data, id)
         .items.filter(isLocal)
@@ -132,21 +140,25 @@ export async function removeSpace(id: string) {
   if (handles.length) await withHandles((store) => handles.forEach((id) => store.delete(id)));
 }
 
-export async function saveItem(spaceId: string, item: Item, existing = false) {
+function checkItem(items: Item[], original: Item) {
+  const index = items.findIndex((item) => item.id === original.id);
+  if (changed(original, items[index])) throw new Error('This link changed in another tab. Review it again.');
+  return index;
+}
+
+export async function saveItem(spaceId: string, item: Item, original?: Item) {
   if (!item.name) throw new Error('Enter a name.');
   await edit((data) => {
     const { items } = workspace(data, spaceId);
-    const index = items.findIndex((old) => old.id === item.id);
-    if (index >= 0) items[index] = item;
-    else if (existing) throw new Error('This item was removed in another tab.');
+    if (original) items[checkItem(items, original)] = item;
     else items.push(item);
   });
 }
 
 export async function removeItem(spaceId: string, item: Item) {
   await edit((data) => {
-    const space = workspace(data, spaceId);
-    space.items = space.items.filter((other) => other.id !== item.id);
+    const { items } = workspace(data, spaceId);
+    items.splice(checkItem(items, item), 1);
   });
   if (isLocal(item)) await withHandles((store) => store.delete(item.id));
 }
@@ -241,8 +253,7 @@ export async function openVault(destination: keyof typeof vaultTabTitles) {
   const manager = tabs.find(
     (tab) =>
       !tab.pendingUrl &&
-      (tab.url === url ||
-        (tab.url && vaultAliases.has(tab.url) && tab.title === vaultTabTitles[destination])),
+      (tab.url === url || (tab.url && vaultAliases.has(tab.url) && tab.title === vaultTabTitles[destination])),
   );
   if (manager?.id != null) return chrome.tabs.update(manager.id, { active: true });
   return chrome.tabs.create({ url });

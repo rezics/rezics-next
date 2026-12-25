@@ -39,11 +39,14 @@ function checkName(data: Library, name: string, id?: string) {
     throw new Error('That workspace name is already in use.');
 }
 
-export function writeSpace(name: string, id?: string, items: Item[] = []) {
+export function writeSpace(name: string, original?: Workspace, items: Item[] = []) {
   return edit((data) => {
-    checkName(data, name, id);
-    if (id) workspace(data, id).name = name;
-    else {
+    checkName(data, name, original?.id);
+    if (original) {
+      const current = workspace(data, original.id);
+      if (current.name !== original.name) throw new Error('This workspace was renamed. Reopen Rename to try again.');
+      current.name = name;
+    } else {
       data.current = crypto.randomUUID();
       data.spaces.push({ id: data.current, name, items });
     }
