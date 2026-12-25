@@ -68,7 +68,7 @@ function closed(response: Awaited<ReturnType<typeof request>>) {
 test('real platform admission keeps basic and advanced closed before engine or Source and preserves Auth precedence', async () => {
   const initial = { ...calls };
   closed(await request({ text: 'Example Volume' }));
-  const suggest = (fields: Record<string, string> = {}) =>
+  const suggest = (fields: { filter?: string; picker?: string } = {}) =>
     driver.request('anonymous', 'GET', '/v1/subjects:suggest?' + new URLSearchParams({ q: 'Example', ...fields }));
   const book = { type: { in: ['schema:Book'] } };
   closed(await suggest());
@@ -103,6 +103,7 @@ test('real platform admission keeps basic and advanced closed before engine or S
     expect(answer.body.code).toBe('index_not_ready');
     expect(answer.headers.get('cache-control')).toBe('private, no-store');
   }
+  const beforeOpen = { ...calls };
   await driver.fixtures.openFeatures(['search']);
   // The real engine has no projection in this namespace: readiness proves admission,
   // while the separate released-data journey proves successful search results.
@@ -116,7 +117,7 @@ test('real platform admission keeps basic and advanced closed before engine or S
     expect(answer.body.code).toBe('index_not_ready');
   }
   const admitted = { ...calls };
-  expect(admitted.engine + admitted.source).toBeGreaterThan(initial.engine + initial.source);
+  expect(admitted.engine + admitted.source).toBeGreaterThan(beforeOpen.engine + beforeOpen.source);
   for (const persona of ['anonymous', 'editor'] as const) {
     for (const body of [
       { text: parseText('Example -Volume') },

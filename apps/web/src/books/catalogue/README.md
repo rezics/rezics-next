@@ -71,26 +71,20 @@ The [mounted catalogue fixture](../../../tests/book-library-catalogue.test.tsx) 
 after a label and order change, a copy return with and without the selected Edition, and a contribution
 return when a match becomes available. It also covers editing during a delayed return read.
 
-### Deferred ISBN return acceptance
+### Native ISBN returns
 
-Extend the [installed Book catalogue journey](../../../tests/native/book-catalogue-journey.host.test.ts) with
-two distinct publicly readable Editions that share one valid ISBN. Use the normal localized `/books` route and
-the installed anonymous resolver. Keep the Book catalogue's browser and native receipts on the same source.
+The [installed Book catalogue journey](../../../tests/native/book-isbn-return.ts) compares the Subject and
+creative work pickers with general Search open and closed. It then uses the localized Books entry with
+general Search closed. A signed-in reader enters an ISBN-10 and follows the Edition and Add a copy links
+for two distinct Editions. The copy draft must carry exactly the chosen Edition ID.
 
-1. Submit the ISBN, observe both exact rows, and open one canonical Edition. Force a new Books document on Back
-   with back-forward cache disabled. Verify the document changed, one new read carries the normalized ISBN,
-   both currently permitted rows render, the chosen row regains focus, and the Books URL stays current.
-2. Repeat through the other row's **Add Copy** link with a signed-in reader. Verify the existing copy draft
-   receives exactly that Edition ID. Leave without saving and force the same Books reconstruction on Back.
-3. Leave through a candidate again, then withdraw that Edition from the native public ISBN result before Back.
-   Verify the fresh resolver and reconstructed page return only the surviving row, Browser Back stays on Books,
-   and the withdrawn row provides neither an Edition link nor a copy action. Repeat the return with
-   back-forward cache enabled and record whether `pageshow.persisted` was true for that run. When both rows are
-   withdrawn, verify the empty result takes focus if the reader has not moved it.
-
-4. Submit a complete single match, then use Back. The fresh result stays on Books until the reader acts.
-   Repeat with a contribution from a complete empty result. Editing the input while the return read is
-   pending must prevent that response from restoring an old match or navigating away.
+Back reconstructs the Books document and makes one anonymous ISBN-13 read. The corresponding link
+regains focus. Withdrawing an Edition while the reader is away must remove both of its actions and leave
+the remaining Edition available without automatically opening it. A second browser with back-forward
+cache enabled records whether the browser actually restored the page. Only a new submission can open
+the single match automatically. With both Editions withdrawn, the empty result receives focus and offers
+contribution. The reader can return to that link and choose the Book for a draft with the same ISBN.
+The mounted fixture covers editing during an outstanding return read.
 
 ## Personal Library handoff
 
