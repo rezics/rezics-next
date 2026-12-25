@@ -10,16 +10,11 @@ import type { Locale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { move } from '../shell/sidebar-model';
-import { feedPath, feedsFor } from './model';
+import { feedPath, feedsFor, homeFeedTabLink } from './model';
 
 const defaults = ['home', 'following'];
 type Tab = { id: string; title: string; stream?: FeedStream };
 export type SelectHomeFeed = (stream: FeedStream, tabId?: string) => void;
-
-// Only the tab ID crosses routes. Home resolves it against the current account and consumes the fragment.
-export function homeFeedTabHref(locale: string, id: string) {
-  return `/${locale}#feed=${encodeURIComponent(id)}`;
-}
 
 const tabClass =
   'relative ui-control max-w-48 px-2 text-base text-muted-foreground focus-visible:ring-inset data-active:font-semibold data-active:text-foreground data-active:after:absolute data-active:after:inset-x-2 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:bg-primary sm:px-3';
@@ -68,7 +63,7 @@ export function FeedNavigation({
 
   function open(tab: Tab) {
     if (tab.stream && onSelect) return onSelect(tab.stream, tab.id);
-    const href = tab.stream ? homeFeedTabHref(locale, tab.id) : `/${locale}${feedPath(tab.id)}`;
+    const href = tab.stream ? homeFeedTabLink(locale, tab.id).href : `/${locale}${feedPath(tab.id)}`;
     if (router) void router.navigate({ href });
     else window.location.assign(href);
   }
@@ -108,8 +103,9 @@ export function FeedNavigation({
               data-active={selected || undefined}
               aria-current={selected ? 'page' : undefined}
               title={tab.title}
-              path={tab.stream ? undefined : feedPath(id)}
-              href={tab.stream ? homeFeedTabHref(locale, id) : `/${locale}${feedPath(id)}`}
+              {...(tab.stream
+                ? homeFeedTabLink(locale, id)
+                : { path: feedPath(id), href: `/${locale}${feedPath(id)}` })}
             >
               {title}
             </ShellPathLink>

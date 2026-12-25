@@ -51,3 +51,22 @@ choice to its original occurrence. Avoid invented links or claims about omitted 
 For direct clients the installed operation is `feed_item.list` at `GET /v1/feedItems`.
 The [API guide](/agents/skills/rezics-api/SKILL.md) explains contract discovery. The native
 response can contain additional private facts. Keep that full response in the trusted host.
+
+## Suggest reusable rules
+
+When asked to bring a reading preference back to the site, offer an editable recipe. For example,
+the reader enjoys animation interviews but wants to see more architecture and fewer anime announcements.
+Return a single JSON object that the reader can copy.
+
+```json
+{"format":"rezics-feed-v1","more":["architecture"],"less":["anime"],"keep":["interview"],"variety":true}
+```
+
+Use literal phrases in the languages the reader actually sees. Each list accepts up to eight distinct
+phrases of 1–48 characters without commas, semicolons or line breaks. `keep` cancels a matching
+demotion. `variety` asks the browser to spread out similar items. Leave item numbers, private source
+names, credentials, personal history and reasoning out of the recipe.
+
+On the chosen feed, open **Tune feed → Learning and sharing → Paste shared rules**. Choose **Apply**
+to preview the replacement phrases and variety setting. A trial lasts for this session. Saving syncs
+the phrases to the private account. Only the reader decides where to save them.

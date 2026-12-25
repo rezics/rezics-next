@@ -119,6 +119,7 @@ function prepareFeeds(saved = false, busy = false) {
       ? readingFixture('default', {
           sidebar: {
             ...defaultSidebar,
+            feedMixes: [{ id: '0193ca00-0000-7000-8000-000000000106', title: 'Beyond animation', stream: 'home' }],
             feeds: [
               {
                 id: feedId,

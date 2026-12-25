@@ -1,7 +1,7 @@
 import { parseTemplateJson } from '../templates/portable';
 import { validSignals, type Signals } from './tuning';
 
-export type ModelItem = { id: string; title: string; detail: string };
+export type ModelItem = { id: string; title: string; detail: string; label: string };
 export type ModelSuggestion = Signals & { order: string[] };
 
 export const modelItemLimit = 20;
@@ -35,6 +35,7 @@ export function modelInput(intent: string, items: readonly ModelItem[]) {
     request: excerpt(intent, 1000),
     items: rows.map((row, index) => ({
       number: index + 1,
+      kind: excerpt(row.label, 48),
       title: excerpt(row.title, 96),
       excerpt: excerpt(row.detail, 160),
     })),

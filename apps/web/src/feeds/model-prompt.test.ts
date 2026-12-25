@@ -2,8 +2,14 @@ import { expect, test } from 'bun:test';
 import { modelInput, modelPrompt, readSuggestion } from './model-prompt';
 
 const rows = [
-  { id: 'private-one', title: 'Live set', detail: 'A piano arrangement', group: 'private-source' },
-  { id: 'private-two', title: 'Concert', detail: 'Performing a game soundtrack', group: 'private-account' },
+  { id: 'private-one', label: 'Discussion', title: 'Live set', detail: 'A piano arrangement', group: 'private-source' },
+  {
+    id: 'private-two',
+    label: 'Review',
+    title: 'Concert',
+    detail: 'Performing a game soundtrack',
+    group: 'private-account',
+  },
 ];
 const intent = 'Find music inspired by games';
 const ticket = 'ace9642f';
@@ -13,6 +19,7 @@ test('the portable prompt discloses only the chosen summaries and restores the o
   const input = modelInput(intent, rows);
   const prompt = modelPrompt(input, ticket);
   expect(prompt).not.toContain('private-');
+  expect(input.items[0]?.kind).toBe('Discussion');
   expect(prompt).toContain(rows[1]!.detail);
   expect(readSuggestion('```json\n' + JSON.stringify(proposal) + '\n```', ticket, input)?.order).toEqual([
     'private-two',

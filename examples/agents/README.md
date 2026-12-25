@@ -108,6 +108,16 @@ nothing. For a further page, pass a non-null `next` as `cursor` with the identic
 Even an empty page can advance. See the [Feeds guide](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md)
 for selectors, incomplete sources and cursor recovery.
 
+To use the results in the Web app, ask the model for
+[reusable rules](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md#suggest-reusable-rules).
+
+> I still like anime interviews. I'd like my other interests to get more time, especially architecture
+> and travel. Suggest a rezics-feed-v1 recipe using the languages in this page. Keep interview posts
+> at normal priority. Leave out names, quotations from posts and identifiers.
+
+Paste the object under **Tune feed → Learning and sharing**. Review the phrases before saving them.
+For exact ranking of individual posts, use the [prompt for the current batch](../../apps/web/src/feeds/model-assist.md).
+
 ## From a public answer to a private note
 
 1. Read the [Conversation walkthrough](../conversations/README.md) to obtain a reviewed public exchange.

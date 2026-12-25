@@ -35,17 +35,19 @@ import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { FeedEditor, type Edit } from './editor';
-import { FeedNavigation, homeFeedTabHref } from './navigation';
+import { FeedNavigation } from './navigation';
 import {
   eventLabel,
   feedPath,
   feedsFor,
+  homeFeedTabLink,
   isPreset,
   preset,
   saveDefinition,
   sourceLabel,
   type Activity,
   type FeedDefinition,
+  type FeedMix,
   type FeedSource,
 } from './model';
 import { activityGroups, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
@@ -64,13 +66,26 @@ const icons = {
 };
 const operations = ['follow.list'] as const;
 
-function PinFeed({ feed }: { feed: FeedDefinition }) {
+function PinFeed({ feed }: { feed: FeedDefinition | FeedMix }) {
   const { busy, settings, save } = useContext(SidebarContext);
   if (!save) return null;
   const label = feed.pinned ? m.feeds_unpin() : m.feeds_pin();
   const full =
+    !('stream' in feed) &&
     (settings.feeds?.length ?? 0) + (settings.feedMixes?.length ?? 0) >= 32 &&
     !settings.feeds?.some((item) => item.id === feed.id);
+  function toggle() {
+    const next =
+      'stream' in feed
+        ? {
+            ...settings,
+            feedMixes: (settings.feedMixes ?? []).map((mix) =>
+              mix.id === feed.id ? { ...mix, pinned: !mix.pinned } : mix,
+            ),
+          }
+        : saveDefinition(settings, feed.id, { ...feed, pinned: !feed.pinned });
+    void save?.(next);
+  }
   return (
     <Button
       type="button"
@@ -78,9 +93,9 @@ function PinFeed({ feed }: { feed: FeedDefinition }) {
       size="icon"
       title={full ? m.feeds_limit() : label}
       aria-label={label + ' · ' + feed.title}
-      aria-pressed={feed.pinned}
+      aria-pressed={!!feed.pinned}
       disabled={busy || full}
-      onClick={() => void save(saveDefinition(settings, feed.id, { ...feed, pinned: !feed.pinned }))}
+      onClick={toggle}
     >
       <Pin aria-hidden className={feed.pinned ? 'fill-current' : 'text-muted-foreground'} />
     </Button>
@@ -152,17 +167,18 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
           <h2 className="text-base font-semibold">{m.feeds_tune_mixes()}</h2>
           <ul className="divide-y">
             {settings.feedMixes.map((mix) => (
-              <li key={mix.id}>
-                <a
-                  href={homeFeedTabHref(locale, mix.id)}
-                  className="flex min-h-11 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
+              <li key={mix.id} className="flex min-w-0 items-center gap-1">
+                <ShellPathLink
+                  {...homeFeedTabLink(locale, mix.id)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
                 >
                   <Rss aria-hidden className="size-4 shrink-0" />
                   <bdi>{mix.title}</bdi>
                   <span className="ms-auto shrink-0 text-sm font-normal text-muted-foreground">
                     {mix.stream === 'home' ? m.feeds_tabs_for_you() : m.home_feed_following()}
                   </span>
-                </a>
+                </ShellPathLink>
+                <PinFeed feed={mix} />
               </li>
             ))}
           </ul>
@@ -322,7 +338,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const order = selection?.scope === scope ? selection.order : (prior?.order ?? 'default');
   const locale = getLocale();
   const baseGroups = useMemo(
-    () => (data && !sources ? activityGroups(data, order === 'default' ? 'new' : order, locale) : []),
+    () => (data && !sources ? activityGroups(data, 'new', locale) : []),
+    [data, sources, locale],
+  );
+  const manual = useMemo(
+    () => (data && !sources && order !== 'default' ? activityGroups(data, order, locale) : undefined),
     [data, sources, order, locale],
   );
   const tuning = useFeedTuning({
@@ -330,7 +350,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     groups: baseGroups,
     enabled: enabled && !sources && !unavailable,
     busy: query.isFetching || stale,
-    manual: order !== 'default',
+    manual: !!manual,
     onApply: () => setSelection({ scope, order: 'default' }),
     describe: (item: Activity) => ({
       id: item.id,
@@ -340,7 +360,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       detail: [item.source.title, item.detail].filter(Boolean).join(' · ').slice(0, 500),
     }),
   });
-  const groups = tuning.groups;
+  const groups = manual ?? tuning.groups;
   const entries = groups.flatMap((group) => group.items);
   const last = data?.pages.at(-1);
   const directory = last?.sources ?? [];

@@ -2,6 +2,7 @@ import { feedEventsBySource, type SidebarSettings } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 
 export type FeedDefinition = NonNullable<SidebarSettings['feeds']>[number];
+export type FeedMix = NonNullable<SidebarSettings['feedMixes']>[number];
 export type SourceKind = FeedDefinition['sources'][number];
 export type CollectionSource = NonNullable<FeedDefinition['collectionSources']>[number];
 export type EventKind = FeedDefinition['events'][number];
@@ -123,6 +124,12 @@ export function removeFeedPreferences(settings: SidebarSettings, id: string, rem
     if (!next.feedTabs.length) delete next.feedTabs;
   }
   return next;
+}
+
+// Only the tab ID crosses routes. Home resolves it against the current account and consumes the fragment.
+export function homeFeedTabLink(locale: string, id: string) {
+  const hash = 'feed=' + encodeURIComponent(id);
+  return { path: '/' as const, hash, href: `/${locale}#${hash}` };
 }
 
 export function feedPath(id: string): `/${string}` {

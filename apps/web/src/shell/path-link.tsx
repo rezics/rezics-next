@@ -5,14 +5,19 @@ import type { ComponentProps } from 'react';
 type ShellPathLinkProps = Omit<ComponentProps<'a'>, 'href' | 'ref'> & {
   href: string;
   path?: `/${string}` | undefined;
+  hash?: string | undefined;
   search?: Record<string, string> | undefined;
   linkPreview?: ResourcePreviewData | undefined;
 };
 
 /** Retain the localized anchor and caller-owned current state, with optional application routing. */
-export function ShellPathLink({ path, search, ...anchor }: ShellPathLinkProps) {
+export function ShellPathLink({ path, search, hash, ...anchor }: ShellPathLinkProps) {
   const router = useRouter({ warn: false });
-  return path && router ? <RoutedShellPathLink path={path} search={search} {...anchor} /> : <ShellAnchor {...anchor} />;
+  return path && router ? (
+    <RoutedShellPathLink path={path} search={search} hash={hash} {...anchor} />
+  ) : (
+    <ShellAnchor {...anchor} />
+  );
 }
 
 function ShellAnchor({ linkPreview, ...anchor }: ComponentProps<'a'> & Pick<ShellPathLinkProps, 'linkPreview'>) {
@@ -23,6 +28,7 @@ function ShellAnchor({ linkPreview, ...anchor }: ComponentProps<'a'> & Pick<Shel
 function RoutedShellPathLink({
   path,
   search,
+  hash,
   href,
   target,
   linkPreview,
@@ -34,6 +40,7 @@ function RoutedShellPathLink({
     ...(target !== undefined ? { target } : {}),
     to: path,
     ...(search ? { search } : {}),
+    ...(hash ? { hash } : {}),
     preload: false,
   });
   return <ShellAnchor {...link} href={href} aria-current={current} linkPreview={linkPreview} />;

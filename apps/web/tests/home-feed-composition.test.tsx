@@ -1400,6 +1400,37 @@ test.each([
   }
 });
 
+test('tuning by the displayed Book label demotes a work only in the selected Home tab', async () => {
+  setLocale('en', { reload: false });
+  const { SidebarContext } = await import('../src/shell/sidebar-controls');
+  const { defaultSidebar } = await import('../src/shell/sidebar-model');
+  const page = homeFeedStoryPage('en', true, 'reading');
+  const book = page.feedItems.find((item) => item.source === 'continue')!;
+  const discussion = page.feedItems.find((item) => item.destination.kind === 'thread')!;
+  const result = { state: 'ready' as const, page: { ...page, feedItems: [book, discussion] } };
+  const mix = { id: '0193ca00-0000-7000-8000-000000000106', title: 'Other topics', stream: 'home' as const };
+  const rule = { id: mix.id, less: ['Book'], keep: [], more: [], learning: 'off' as const, variety: false };
+  const context = {
+    settings: { ...defaultSidebar, feedMixes: [mix], feedTuning: [rule] },
+    feedSession: {},
+    enabled: true,
+    pending: false,
+    busy: false,
+    failed: false,
+    retry: () => {},
+  };
+  function order(tabId: string) {
+    const html = renderToStaticMarkup(
+      <SidebarContext value={context}>
+        <HomeFeed result={result} locale="en" signedIn tabId={tabId} />
+      </SidebarContext>,
+    );
+    return [...html.matchAll(/data-feed-id="([^"]+)"/g)].map((match) => match[1]);
+  }
+  expect(order(mix.id)).toEqual([discussion.id, book.id]);
+  expect(order('home')).toEqual([book.id, discussion.id]);
+});
+
 test('Home waits for the saved default and a same-stream tab change can return without a second read', async () => {
   setLocale('en', { reload: false });
   const { SidebarContext } = await import('../src/shell/sidebar-controls');

@@ -89,6 +89,12 @@ export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
   }
 }
 
+export function feedCardLabel(item: FeedItem, locale: string, kind = feedCardKind(item)) {
+  return kind === 'work' && 'type' in item.summary && item.summary.type === 'schema:Book'
+    ? m.library_bangumi_medium_book({}, { locale: locale as Locale })
+    : feedCardKindLabel(kind, locale);
+}
+
 /** The supplied source branch is the entire explanation; no ranking rationale is implied. */
 export function FeedCardContext({
   item,
@@ -113,9 +119,7 @@ export function FeedCardContext({
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-feed-card-kind={kind}>
       <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
         <Icon aria-hidden="true" className="size-4 shrink-0" />
-        {kind === 'work' && 'type' in item.summary && item.summary.type === 'schema:Book'
-          ? m.library_bangumi_medium_book({}, options)
-          : feedCardKindLabel(kind, locale)}
+        {feedCardLabel(item, locale, kind)}
       </span>
       {mixed && (
         <span className="text-xs text-muted-foreground" data-feed-card-source={item.source}>

@@ -36,7 +36,7 @@ import type { HomeWorkLibraryProjection } from '../feed/home-work-library/contra
 import { HomeBatch, type BatchBindings } from './home-feed-batch';
 import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
 import { useFeedTuning } from '../../feeds/use-tuning';
-import { feedCardKind, feedCardKindLabel, feedCardText } from '../feed/card-presentation';
+import { feedCardLabel, feedCardText } from '../feed/card-presentation';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
@@ -425,29 +425,38 @@ export function HomeFeed({
   const omitted = paged ? undefined : bindings?.snapshot.omitted;
   const baseGroups = useMemo(() => {
     const seen = new Set(omitted);
-    const collator = order === 'title' ? new Intl.Collator(locale, { numeric: true }) : null;
     return batches.map((batch) => {
       const items = batch.result.page.feedItems.filter((item) => {
         if (seen.has(item.id)) return false;
         seen.add(item.id);
         return true;
       });
-      if (collator) items.sort((a, b) => collator.compare(homeFeedTitle(a, locale), homeFeedTitle(b, locale)));
-      else if (order === 'new' || order === 'oldest')
-        items.sort((a, b) => compareDates(a.occurredAt, b.occurredAt, order));
       return { batch, items };
     });
-  }, [batches, order, locale, omitted]);
+  }, [batches, omitted]);
+  // Explicit sort changes the display only. Preview and apply must see the same native batch.
+  const manual = useMemo(() => {
+    if (order === 'default') return;
+    const collator = new Intl.Collator(locale, { numeric: true });
+    return baseGroups.map(({ batch, items }) => ({
+      batch,
+      items: [...items].sort((a, b) =>
+        order === 'title'
+          ? collator.compare(homeFeedTitle(a, locale), homeFeedTitle(b, locale))
+          : compareDates(a.occurredAt, b.occurredAt, order),
+      ),
+    }));
+  }, [baseGroups, locale, order]);
   const tuning = useFeedTuning({
     id: tabId,
     groups: baseGroups,
     enabled: signedIn,
     busy: stale || appending || !!bindings?.snapshot.refreshing,
     home: onSelect ? { stream, select: (id) => onSelect(stream, id) } : undefined,
-    manual: order !== 'default',
+    manual: !!manual,
     onApply: () => setOrder('default'),
     describe: (item: FeedItem) => {
-      const label = feedCardKindLabel(feedCardKind(item), locale);
+      const label = feedCardLabel(item, locale);
       return {
         id: item.id,
         title: homeFeedTitle(item, locale),
@@ -457,7 +466,7 @@ export function HomeFeed({
       };
     },
   });
-  const groups = tuning.groups;
+  const groups = manual ?? tuning.groups;
   const items = groups.flatMap((group) => group.items);
   const next = page?.next;
   const refreshing = bindings?.snapshot.refreshing;

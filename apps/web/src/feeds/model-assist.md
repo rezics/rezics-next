@@ -6,7 +6,7 @@ the current items even when their wording differs from yours. It also suggests p
 
 **Review the full prompt** shows exactly what you can copy or run. Clear the ranking checkbox to send
 only your request with the task instructions. When checked, the prompt includes up to 20 items from the
-current batch, each with a title of up to 96 characters and an excerpt of up to 160. Even short excerpts
+current batch, each with its displayed kind, a title of up to 96 characters and an excerpt of up to 160. Even short excerpts
 can reveal private interests or members-only material. Check the text before sharing it.
 
 - **Run on this device** uses the browser’s [Prompt API](https://developer.chrome.com/docs/ai/prompt-api).
@@ -26,7 +26,7 @@ an API key, a REZICS inference service or an automatic request to another site.
 
 [ModelAssist](model-assist.tsx) receives plain text already disclosed for the current reading session.
 The caller retires it when the session ends. The [prompt builder](model-prompt.ts) projects the request,
-numbered titles and excerpts explicitly. IDs stay in the tab. The prompt contains a fresh ticket so a
+numbered kinds, titles and excerpts explicitly. IDs stay in the tab. The prompt contains a fresh ticket so a
 reply for an earlier batch cannot reorder a new set of items with the same numbers. A changed prompt
 or candidate mapping retires the current request. Close the panel to discard the transfer.
 

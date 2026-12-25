@@ -3591,8 +3591,9 @@ records. Each record has its own revision and uses dedicated application permiss
     A Collection filter requires both a `collectionId` UUID and a nonempty `collectionSources` subset
     of the selected Subject sources. Realms and Collections keep their usual scope.
   - Named Home or Following variants in `feedMixes` share the 32-definition limit with `feeds`.
-    Each has a distinct UUID and a title. `feedTabs` lists visible IDs in order with the default first.
+    Each has a distinct UUID, a title and an optional sidebar pin. `feedTabs` lists visible IDs in order with the default first.
     `feedTuning` stores one rule per chosen ID with `more`, `less`, `keep`, `variety` and a learning mode.
+    An optional `pause` records phrases to demote until an absolute time in Unix milliseconds.
     Each list holds up to eight phrases of at most 48 characters. The two native streams, eight presets,
     saved definitions and mixes are the only valid references. The browser owns
     [tuning and session history](../../../../docs/feeds.md#how-ranking-works-today).

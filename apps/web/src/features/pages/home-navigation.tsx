@@ -17,7 +17,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { publicCollectionDirectoryHref } from '../../search/contracts/collection-directory';
 import { feedPostByline } from '../feed/card-attribution';
-import { feedCardKind, feedCardKindLabel } from '../feed/card-presentation';
+import { feedCardLabel } from '../feed/card-presentation';
 import { homeFeedDestination, homeFeedTitle } from './home-feed-destination';
 import type { FeedItem } from './home-feed-read';
 
@@ -138,7 +138,7 @@ export function HomePageOutline({
                   <span className="text-xs font-normal text-muted-foreground">
                     {item.source === 'continue'
                       ? m.home_continue_heading({}, options)
-                      : (feedPostByline(item, locale) ?? feedCardKindLabel(feedCardKind(item), locale))}
+                      : (feedPostByline(item, locale) ?? feedCardLabel(item, locale))}
                   </span>
                   <bdi className="leading-snug" lang={language}>
                     {title}

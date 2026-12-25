@@ -17,7 +17,7 @@ import {
   FeedCardSubjectContext,
   FeedCardVisual,
   feedCardKind,
-  feedCardKindLabel,
+  feedCardLabel,
 } from './card-presentation';
 import type { FeedActionBarProps } from './action-bar';
 import { admittedFeedWorkId } from './home-work-library/contract';
@@ -58,7 +58,7 @@ export function homeFeedItemPresentation(
       ? {
           title,
           lang: 'label' in summary ? summary.label?.language : undefined,
-          subtitle: 'handle' in summary && summary.handle ? `@${summary.handle}` : feedCardKindLabel(kind, locale),
+          subtitle: 'handle' in summary && summary.handle ? `@${summary.handle}` : feedCardLabel(item, locale, kind),
           description: 'address' in summary ? summary.summary : undefined,
           visual:
             'label' in summary

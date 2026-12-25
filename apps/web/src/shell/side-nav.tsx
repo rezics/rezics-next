@@ -2,8 +2,8 @@ import { createContext, lazy, Suspense, useContext, useId, useState, useEffect, 
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown, List, ListChecks } from 'lucide-react';
-import { feedPath, feedsFor, type FeedDefinition } from '../feeds/model';
+import { ChevronDown, List, ListChecks, Rss } from 'lucide-react';
+import { feedPath, feedsFor, homeFeedTabLink, type FeedDefinition } from '../feeds/model';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { shellFollowingQueryKey } from '../library/mine-following-refresh';
@@ -279,11 +279,24 @@ export function SideNav({
 }) {
   const context = { locale: getLocale(), pathname, searchStr };
   const { settings, save, pending, failed } = useContext(SidebarContext);
-  const feeds = showFollowing && !pending && !failed ? feedsFor(settings).filter((feed) => feed.pinned) : [];
+  const ready = showFollowing && !pending && !failed;
+  const feeds = ready ? feedsFor(settings).filter((feed) => feed.pinned) : [];
+  const mixes = ready ? settings.feedMixes?.filter((mix) => mix.pinned) : undefined;
   return (
     <div aria-busy={loading || undefined} className="mt-2 grid min-w-0 gap-1">
       {feeds.map((feed) => (
         <FeedSection key={feed.id} feed={feed} context={context} />
+      ))}
+      {mixes?.map((mix) => (
+        <ShellPathLink
+          key={mix.id}
+          {...homeFeedTabLink(context.locale, mix.id)}
+          path={navigationPathname(context) === '/' ? undefined : '/'}
+          className={shellNavigationLinkClass}
+        >
+          <Rss aria-hidden className="size-4 shrink-0" />
+          <bdi className="min-w-0 wrap-anywhere">{mix.title}</bdi>
+        </ShellPathLink>
       ))}
       {settings.sections
         .filter((s) => s.visible)

@@ -1,11 +1,15 @@
 import type { SidebarSettings } from '@rezics/client';
+import { parseTemplateJson } from '../templates/portable';
 
 export type Tuning = NonNullable<SidebarSettings['feedTuning']>[number];
 export type Signals = Pick<Tuning, 'more' | 'less' | 'keep' | 'variety'>;
 export type Candidate = { id: string; title: string; detail: string; group: string; label: string };
 export const defaults = (id: string): Tuning => ({ id, more: [], less: [], keep: [], variety: false, learning: 'off' });
+export function lessToday(rule: Tuning, now = Date.now()) {
+  return rule.pause && rule.pause.until > now ? rule.pause.phrases : [];
+}
 export const isTuned = (rule: Tuning) =>
-  Boolean(rule.more.length || rule.less.length || rule.variety || rule.learning !== 'off');
+  Boolean(rule.more.length || rule.less.length || lessToday(rule).length || rule.variety || rule.learning !== 'off');
 
 const normalize = (s: string) => s.normalize('NFKC').trim().toLowerCase();
 export const terms = (s: string) => [
@@ -30,7 +34,8 @@ export function validSignals(value: unknown): value is Signals {
           (word) =>
             typeof word === 'string' &&
             word.isWellFormed() &&
-            word.trim() &&
+            word.length > 0 &&
+            word.trim() === word &&
             Array.from(word).length <= 48 &&
             !/[，、,;；\x00-\x1f\x7f]/u.test(word),
         ),
@@ -44,14 +49,10 @@ export function recipe({ more, less, keep, variety }: Signals) {
 }
 export function readRecipe(text: string): Signals | undefined {
   if (text.length > 8192) return;
-  try {
-    const parsed = JSON.parse(text);
-    if (parsed?.format !== 'rezics-feed-v1' || !validSignals(parsed)) return;
-    const { more, less, keep, variety } = parsed;
-    return { more, less, keep, variety };
-  } catch {
-    return;
-  }
+  const parsed = parseTemplateJson(text);
+  if (!validSignals(parsed) || !('format' in parsed) || parsed.format !== 'rezics-feed-v1') return;
+  const { more, less, keep, variety } = parsed;
+  return { more, less, keep, variety };
 }
 
 export function withTuning(settings: SidebarSettings, rule: Tuning): SidebarSettings {
@@ -143,11 +144,12 @@ export function rank<T extends { id: string }>(
   const groups = new Map<string, number>();
   const counts = new Map<string, number>();
   const previous = new Set<string>();
+  const less = [...rule.less, ...lessToday(rule)];
   const scored = items.map((item, index) => {
     const row = describe(item);
     const text = normalize([row.title, row.label, row.detail].join(' '));
     const hits = (list: string[]) => list.some((word) => text.includes(normalize(word)));
-    const down = hits(rule.less) && !hits(rule.keep);
+    const down = hits(less) && !hits(rule.keep);
     const topics = words(row.title);
     const signals = rule.learning === 'off' ? undefined : interests;
     const affinity = Math.min(

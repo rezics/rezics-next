@@ -5,13 +5,14 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@rezics/u
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { removeFeedPreferences } from './model';
 import { ModelAssist } from './model-assist';
 import {
   defaults,
+  lessToday,
   parseDirection,
   rank,
   readRecipe,
@@ -36,6 +37,7 @@ export function TuneFeed({
   rule,
   temporary,
   items,
+  initialOrder,
   selected,
   interests,
   clearLearning,
@@ -47,6 +49,7 @@ export function TuneFeed({
   rule: Tuning;
   temporary: boolean;
   items: Candidate[];
+  initialOrder: string[] | undefined;
   selected: Candidate | undefined;
   interests: (draft: Tuning) => Interests | undefined;
   clearLearning: (draft: Tuning) => void;
@@ -59,37 +62,56 @@ export function TuneFeed({
   const { id } = rule;
   const existing = settings.feedMixes?.find((mix) => mix.id === id);
   const [original] = useState(() => JSON.stringify(settings));
-  const [edit, setEdit] = useState(() =>
-    fields(selected ? { ...rule, less: [...new Set([...rule.less, selected.label])] } : rule),
-  );
+  const [edit, setEdit] = useState(() => ({
+    ...fields(selected ? { ...rule, less: [...new Set([...rule.less, selected.label])] } : rule),
+    today: lessToday(rule).join(', '),
+  }));
+  const [until, setUntil] = useState(rule.pause?.until ?? 0);
   const [intent, setIntent] = useState('');
+  const [pendingIntent, setPendingIntent] = useState(false);
   const [learning, setLearning] = useState(rule.learning);
   const [title, setTitle] = useState(existing?.title ?? '');
   const [mode, setMode] = useState<'edit' | 'new' | 'remove'>('edit');
   const [error, setError] = useState('');
   const [transfer, setTransfer] = useState('');
-  const [model, setModel] = useState<{ key: string; order: string[] }>();
+  const signature = JSON.stringify(items);
+  const [model, setModel] = useState(() => (initialOrder ? { key: signature, order: initialOrder } : undefined));
   const [mixId] = useState(() => crypto.randomUUID());
+  const nameInput = useRef<HTMLInputElement>(null);
+  const today = terms(edit.today);
+  const duplicate = mode === 'new';
   const draft: Tuning = {
-    id,
+    id: duplicate ? mixId : id,
     more: terms(edit.more),
     less: terms(edit.less),
     keep: terms(edit.keep),
+    ...(today.length && until > Date.now() ? { pause: { phrases: today, until } } : {}),
     variety: edit.variety,
     learning,
   };
-  const valid = validSignals(draft);
+  const valid = validSignals(draft) && validSignals({ ...draft, less: today });
   const stale = JSON.stringify(settings) !== original;
-  const signature = JSON.stringify(items);
   const order = model?.key === signature ? model.order : [];
   const preview = valid ? rank(items, (x) => x, draft, interests(draft), order) : [];
-  const duplicate = mode === 'new';
+  const unchanged =
+    !order.length &&
+    (draft.more.length || draft.less.length || draft.pause) &&
+    preview.every((item, index) => item.id === items[index]?.id);
+  useEffect(() => {
+    if (duplicate) nameInput.current?.focus();
+  }, [duplicate]);
   const name = title.trim();
-  const labels = { more: m.feeds_tune_more(), less: m.feeds_tune_less(), keep: m.feeds_tune_keep() };
+  const labels = {
+    more: m.feeds_tune_more(),
+    less: m.feeds_tune_less(),
+    today: m.feeds_tune_today(),
+    keep: m.feeds_tune_keep(),
+  };
   const locked = busy || writing || stale;
   const full = (settings.feeds?.length ?? 0) + (settings.feedMixes?.length ?? 0) >= 32;
-  const disabled = locked || !valid || ((duplicate || !!existing) && !name) || (duplicate && full);
+  const disabled = locked || pendingIntent || !valid || ((duplicate || !!existing) && !name) || (duplicate && full);
   function change(patch: Partial<typeof edit>) {
+    if (patch.today !== undefined) setUntil(new Date().setHours(24, 0, 0, 0));
     setEdit((previous) => ({ ...previous, ...patch }));
     setError('');
     setModel(undefined);
@@ -100,6 +122,7 @@ export function TuneFeed({
       return;
     }
     change(fields(signals));
+    setPendingIntent(false);
   }
   async function commit() {
     if (!save || locked) return;
@@ -111,7 +134,7 @@ export function TuneFeed({
           feedMixes: [...(settings.feedMixes ?? []), { id: mixId, title: name, stream: home.stream }],
           feedTabs: [...(settings.feedTabs ?? ['home', 'following']), mixId],
         },
-        { ...draft, id: mixId },
+        draft,
       );
     } else if (mode === 'remove' && existing) {
       next = removeFeedPreferences(
@@ -141,7 +164,7 @@ export function TuneFeed({
         if (!open && !writing) close();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto scroll-pb-32 sm:max-w-xl">
         <DialogTitle>
           {duplicate ? m.feeds_tune_new() : m.feeds_tune_open()}
           {existing && !duplicate ? ' · ' + existing.title : ''}
@@ -165,7 +188,12 @@ export function TuneFeed({
               {(duplicate || existing) && (
                 <label className="grid gap-1">
                   {m.library_label_name()}
-                  <Input value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} />
+                  <Input
+                    ref={nameInput}
+                    value={title}
+                    maxLength={80}
+                    onChange={(event) => setTitle(event.target.value)}
+                  />
                 </label>
               )}
               {selected && (
@@ -184,6 +212,7 @@ export function TuneFeed({
                     placeholder={m.feeds_tune_example()}
                     onChange={(event) => {
                       setIntent(event.target.value);
+                      setPendingIntent(!!event.target.value.trim());
                       setError('');
                       setModel(undefined);
                     }}
@@ -212,6 +241,7 @@ export function TuneFeed({
                     {m.feeds_tune_demo()}
                   </Button>
                 </div>
+                {pendingIntent && <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>}
                 <ModelAssist
                   draftKey={JSON.stringify([edit, locked])}
                   intent={intent}
@@ -223,8 +253,11 @@ export function TuneFeed({
                 />
               </div>
               <div className="grid gap-2">
-                {(['more', 'less', 'keep'] as const).map((key) => (
-                  <label key={key} className="grid items-center gap-1 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                {(['more', 'less', 'today', 'keep'] as const).map((key) => (
+                  <label
+                    key={key}
+                    className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere"
+                  >
                     <span>{labels[key]}</span>
                     <Input
                       value={edit[key]}
@@ -287,7 +320,11 @@ export function TuneFeed({
                     size="sm"
                     className="justify-self-start"
                     disabled={!transfer.trim()}
-                    onClick={() => propose(readRecipe(transfer))}
+                    onClick={() => {
+                      const imported = readRecipe(transfer);
+                      if (imported) setIntent('');
+                      propose(imported);
+                    }}
                   >
                     {m.editor_apply()}
                   </Button>
@@ -304,6 +341,7 @@ export function TuneFeed({
                     ))}
                   </ol>
                   {order.length > 0 && <p className="text-xs text-muted-foreground">{m.feeds_tune_order()}</p>}
+                  {unchanged && <p className="text-xs text-muted-foreground">{m.feeds_tune_unchanged()}</p>}
                 </div>
               )}
             </fieldset>
@@ -314,9 +352,10 @@ export function TuneFeed({
                   variant="ghost"
                   disabled={locked}
                   onClick={() => {
-                    change(fields(defaults(id)));
+                    change({ ...fields(defaults(id)), today: '' });
                     setLearning('off');
                     setIntent('');
+                    setPendingIntent(false);
                   }}
                 >
                   {m.editor_preferences_reset()}
@@ -332,42 +371,46 @@ export function TuneFeed({
                   {m.feeds_tune_undo()}
                 </Button>
               )}
-              <div className="ms-auto flex flex-wrap justify-end gap-1">
-                {duplicate ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setMode('edit');
-                      setTitle(existing?.title ?? '');
-                    }}
-                  >
-                    {m.action_cancel()}
-                  </Button>
-                ) : (
-                  <>
-                    {home && save && (
-                      <Button
-                        variant="ghost"
-                        disabled={locked}
-                        onClick={() => {
-                          setMode('new');
-                          setTitle('');
-                        }}
-                      >
-                        {m.feeds_tune_new()}
-                      </Button>
-                    )}
-                    <Button variant="outline" disabled={locked || !valid} onClick={() => apply(draft, order)}>
-                      {m.feeds_tune_once()}
-                    </Button>
-                  </>
-                )}
-                {save && (
-                  <Button disabled={disabled} onClick={() => void commit()}>
-                    {duplicate ? m.feeds_new() : m.library_copy_save()}
-                  </Button>
-                )}
-              </div>
+              {home && save && !duplicate && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ms-auto"
+                  disabled={locked}
+                  onClick={() => {
+                    setMode('new');
+                    setTitle('');
+                  }}
+                >
+                  {m.feeds_tune_new()}
+                </Button>
+              )}
+            </div>
+            <div className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4">
+              {duplicate ? (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setMode('edit');
+                    setTitle(existing?.title ?? '');
+                  }}
+                >
+                  {m.action_cancel()}
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  disabled={locked || pendingIntent || !valid}
+                  onClick={() => apply(draft, order)}
+                >
+                  {m.feeds_tune_once()}
+                </Button>
+              )}
+              {save && (
+                <Button disabled={disabled} onClick={() => void commit()}>
+                  {duplicate ? m.feeds_new() : m.library_copy_save()}
+                </Button>
+              )}
             </div>
           </>
         )}

@@ -27,6 +27,9 @@ with its artists.
   Inspect, adjust or clear the result. Phrases match normalized, case-insensitive substrings of the title,
   excerpt, or displayed kind. Personal activity also includes the current source title. Keep removes a
   matching demotion. More promotes a match. If both directions apply, Less wins unless Keep applies.
+  Put a phrase in **Less until midnight** for a break that ends at the next local midnight. Saving
+  syncs that instant across devices. The phrase stops affecting rank then, even if the expired rule
+  remains stored until the next edit. It never changes your permanent choices.
 - For a more nuanced request, use [your own AI](../apps/web/src/feeds/model-assist.md). A browser
   model or a model in another app can judge the meaning of individual items and propose rules.
   The review includes up to 20 items from one batch. The exact order is temporary and applies only
@@ -37,10 +40,12 @@ with its artists.
   changes only this feed in this browser session. Undo the trial to recover the stored rules. **Save**
   syncs the editable rules and learning choice through private account preferences. On For You,
   Following or a named variant, **Save as new feed** stores a separate tab. The original stays intact.
+  Use the pin beside its name in **Feeds** to put it in the sidebar too.
   A new tab copies the base stream and tuning. Current list filters and cursors remain reading controls.
-- Under **Learning and sharing**, copy a rule set into another feed or share it with someone else.
+- Under **Learning and sharing**, copy a rule set into another feed, share it with someone else,
+  or import a [recipe from your own agent](../apps/web/public/agents/skills/rezics-feeds/SKILL.md#suggest-reusable-rules).
   Check the phrases for private information first. Importing produces an editable preview. No follows,
-  private collections, grants, model prompts, item IDs or learned interests travel with the recipe.
+  private collections, grants, model prompts, temporary breaks, item IDs or learned interests travel with the recipe.
 
 ### How ranking works today
 

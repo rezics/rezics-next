@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { MenuEntry } from '@rezics/ui/menu';
@@ -10,14 +10,16 @@ import { TuneFeed } from './tune-feed';
 type Row = { id: string };
 type Group<T> = { items: T[] };
 type Session = {
+  key: symbol;
   temporary: Map<string, Tuning>;
   learned: Map<string, Interests>;
+  orders: Map<string, WeakMap<Row, string[]>>;
 };
 const sessions = new WeakMap<object, Session>();
 function sessionFor(owner: object) {
   let session = sessions.get(owner);
   if (!session) {
-    session = { temporary: new Map(), learned: new Map() };
+    session = { key: Symbol(), temporary: new Map(), learned: new Map(), orders: new Map() };
     sessions.set(owner, session);
   }
   return session;
@@ -48,14 +50,27 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
   const { settings, feedSession, pending, failed } = useContext(SidebarContext);
   const session = useMemo(() => (feedSession ? sessionFor(feedSession) : undefined), [feedSession]);
   const available = !!session && enabled && !pending && !failed;
-  const [edit, setEdit] = useState<{ session: Session; id: string; item?: string }>();
-  const [review, setReview] = useState<{ session: Session; id: string; row: Row; order: string[] }>();
+  const [edit, setEdit] = useState<{ key: symbol; id: string; item?: string }>();
   const [, invalidate] = useState(0);
   const temporary = available && session.temporary.get(id);
   const saved = settings.feedTuning?.find((rule) => rule.id === id);
   const rule = temporary || saved || defaults(id);
-  const ordered = available && review?.session === session && review.id === id ? review : undefined;
-  const active = available && (!!temporary || isTuned(rule) || !!ordered);
+  const until = rule.pause?.until;
+  useEffect(() => {
+    if (!available || !until || until <= Date.now()) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const expire = () => {
+      const remaining = until - Date.now();
+      if (remaining <= 0) invalidate((n) => n + 1);
+      else timer = setTimeout(expire, Math.min(remaining, 2_147_483_647));
+    };
+    expire();
+    return () => clearTimeout(timer);
+  }, [available, until]);
+  const orders = available ? session.orders.get(id) : undefined;
+  const active =
+    available &&
+    (!!temporary || isTuned(rule) || (!!orders && groups.some((g) => g.items[0] && orders.has(g.items[0]))));
   const ranked =
     !active || manual
       ? groups
@@ -66,10 +81,10 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
             describe,
             rule,
             session.learned.get(bucket(rule)),
-            group.items[0] === ordered?.row ? ordered?.order : undefined,
+            group.items[0] && orders?.get(group.items[0]),
           ),
         }));
-  const opened = available && edit?.session === session && edit.id === id;
+  const opened = available && edit?.key === session.key && edit.id === id;
   const target =
     opened && edit.item
       ? groups.find((g) => g.items.some((item) => item.id === edit.item))
@@ -84,7 +99,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
             icon: <SlidersHorizontal />,
             label: m.feeds_tune_less_like(),
             disabled: busy,
-            onSelect: () => setEdit({ session, id, item }),
+            onSelect: () => setEdit({ key: session.key, id, item }),
           },
         ]
       : [];
@@ -107,7 +122,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
           variant={active ? 'secondary' : 'ghost'}
           className="ui-control"
           disabled={busy}
-          onClick={() => setEdit({ session, id })}
+          onClick={() => setEdit({ key: session.key, id })}
         >
           <SlidersHorizontal aria-hidden />
           {temporary ? m.feeds_tune_temporary() : active ? m.feeds_tune_active() : m.feeds_tune_open()}
@@ -118,6 +133,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
             rule={rule}
             temporary={!!temporary}
             items={candidates}
+            initialOrder={!selected && target?.items[0] ? orders?.get(target.items[0]) : undefined}
             selected={selected && describe(selected)}
             home={home}
             busy={busy}
@@ -131,10 +147,13 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
               if (once) session.temporary.set(id, once);
               else if (!nextId) session.temporary.delete(id);
               const row = target?.items[0];
-              setReview(order.length && row ? { session, id: nextId ?? id, row, order } : undefined);
+              // The exact order belongs to this response. Never keep a page alive for its model result.
+              const destination = nextId ?? id;
+              if (order.length && row) session.orders.set(destination, new WeakMap<Row, string[]>([[row, order]]));
+              else session.orders.delete(destination);
               setEdit(undefined);
-              onApply();
               if (nextId) home?.select(nextId);
+              else onApply();
             }}
           />
         )}
