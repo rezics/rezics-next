@@ -256,10 +256,13 @@ current outline branch by one applied Subject. The authorized outline reads at m
 lookahead, then checks the selected current heads in one batch. The cursor binds the filter, notebook, parent and
 outline revision. A sparse result retains its native continuation.
 
-Knowledge owns each association through its document revision. Public discovery only receives the associations of an
-explicitly selected publication and checks current Subject disclosure. The writer and the notebook identify distinct
-parts of the association. A catalogue classification remains a separately adopted Semantic statement, with the range
-of the specific released property. [Subject applications](library-and-collections.md#subject-applications) describes
+Knowledge owns each association through its document revision. Public discovery receives one association per
+distinct Subject in the notebook anchor and the explicitly published revision’s selections. A mention in the
+body or a later private edit adds no association. Each result names the Subject being visited, so the exact
+publication can return there. Replacement and withdrawal retire the previous associations at disclosure even
+before the next delivery. All selected Subjects must remain publicly readable. A catalogue classification remains
+a separately adopted Semantic statement, with the range of the specific released property.
+[Subject applications](library-and-collections.md#subject-applications) describes
 the corresponding Collection behavior.
 
 ## Reference and mathematical meaning

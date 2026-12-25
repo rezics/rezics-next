@@ -135,8 +135,9 @@ test('native leaf trash fences every representation and lagged discovery; restor
   const publication = await f.command(publishPath, reviewed, 200);
   const source = createKnowledgeDiscoverySource({ pool: f.pool, access: f.system.access });
   const context = () => ({ deadline: Date.now() + 30_000 });
-  const candidate = await source.selected(note.documentId, publication.publicationId, context());
-  expect(candidate).not.toBeNull();
+  const selection = await source.selected(note.documentId, publication.publicationId, context());
+  const { subjectIds, ...identity } = selection!;
+  const candidate = { ...identity, subjectId: subjectIds[0]! };
   await setLifecycle(note.documentId, 'legal_hold=true');
 
   const trashPath = `/v1/knowledge/documents/${note.documentId}:trash`;
@@ -174,7 +175,7 @@ test('native leaf trash fences every representation and lagged discovery; restor
     ).toBe(404);
   }
   expect(await source.selected(note.documentId, publication.publicationId, context())).toBeNull();
-  expect(await source.current(candidate!, context())).toEqual({ status: 'ready', value: null });
+  expect(await source.current(candidate, context())).toEqual({ status: 'ready', value: null });
   for (const sourceSelection of [
     { representation: 'public', documentId: note.documentId, revisionId: note.revisionId },
     {
@@ -259,7 +260,7 @@ test('native leaf trash fences every representation and lagged discovery; restor
     `/v1/knowledge/documents/${note.documentId}?revisionId=${note.revisionId}`,
   ])
     expect((await f.call('GET', path, undefined, { anonymous: true })).status).toBe(404);
-  expect(await source.current(candidate!, context())).toEqual({ status: 'ready', value: null });
+  expect(await source.current(candidate, context())).toEqual({ status: 'ready', value: null });
   // Even a lagged pointer cannot revive a retired public generation.
   await f.pool.query(
     `UPDATE content.knowledge_document SET current_publication_id=$3 WHERE route=$1 AND document_id=$2`,

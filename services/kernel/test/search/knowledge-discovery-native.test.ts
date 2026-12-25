@@ -62,19 +62,33 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
     type: 'skos:Concept',
     labels: { en: 'Public Knowledge discovery' },
   });
+  const { subject: shared } = await f.command('/v1/subjects', {
+    type: 'skos:Concept',
+    labels: { en: 'Also discussed in the published chapter' },
+  });
+  const { subject: later } = await f.command('/v1/subjects', {
+    type: 'skos:Concept',
+    labels: { en: 'Only selected in the later revision' },
+  });
+  const forViewer = async (id: string) => {
+    const page = await f.call('GET', `/v1/subjects/${id}/knowledgeDocuments`, undefined, { other: true });
+    expect(page.status, JSON.stringify(page.value)).toBe(200);
+    return page.value.documents;
+  };
   const notebook = await f.command('/v1/knowledge/notebooks', {
     subjectId: subject.id,
     title: 'Private outline title',
   });
-  const selected = await f.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
-    ...document('Published title'),
+  const parent = await f.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
+    ...document('Private parent'),
     expectedStructureRevisionId: notebook.structureRevisionId,
     parentPlacementId: null,
   });
-  const sibling = await f.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
-    ...document('Never published private sibling'),
-    expectedStructureRevisionId: selected.structureRevisionId,
-    parentPlacementId: null,
+  const selected = await f.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
+    ...document('Published title'),
+    expectedStructureRevisionId: parent.structureRevisionId,
+    parentPlacementId: parent.placementId,
+    subjectIds: [subject.id, shared.id],
   });
   const selectPath = `/v1/knowledge/documents/${selected.documentId}/publication:select`;
   const publication = await f.selectKnowledgePublication(notebook.notebookId, selected.documentId, {
@@ -89,12 +103,14 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
   await effect.run(oldEvent); // exact native redelivery is idempotent
   const store = createKnowledgeDiscoveryStore(f.pool, Date.now);
   expect(await store.cut(subject.id)).toBe('1');
+  expect(await store.cut(shared.id)).toBe('1');
 
   // A private working-head change cannot change the public list title, revision or ordering time.
   const privateHead = await f.command(
     `/v1/knowledge/documents/${selected.documentId}/revisions:revise`,
     {
       ...document('Private later head'),
+      subjectIds: [later.id],
       expectedHeadRevisionId: selected.revisionId,
     },
     200,
@@ -116,7 +132,9 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
     title: 'Published title',
   });
   expect(listed.value).toMatchObject({ state: 'ready', next: null });
-  for (const privateValue of [notebook.notebookId, 'Private outline title', sibling.documentId, 'Private later head'])
+  expect(await forViewer(shared.id)).toEqual([{ ...listed.value.documents[0], subjectId: shared.id }]);
+  expect(await forViewer(later.id)).toEqual([]);
+  for (const privateValue of [notebook.notebookId, 'Private outline title', parent.documentId, 'Private later head'])
     expect(JSON.stringify(listed.value)).not.toContain(privateValue);
   for (const key of ['canonicalBytes', 'authorId', 'notebookId', 'subjectIds', 'total'])
     expect(JSON.stringify(listed.value)).not.toContain(`"${key}"`);
@@ -138,8 +156,11 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
   });
   // No effect applied: only the old association is indexed. It must not disclose the replaced selection.
   expect((await f.call('GET', path, undefined, { anonymous: true })).value.documents).toEqual([]);
+  expect(await forViewer(shared.id)).toEqual([]);
+  expect(await forViewer(later.id)).toEqual([]);
   await effect.run(oldEvent); // a delayed old add cannot resurrect that row
-  await effect.run(await selectionEvent(selected.documentId));
+  const replacementEvent = await selectionEvent(selected.documentId);
+  await effect.run(replacementEvent);
   expect(await store.cut(subject.id)).toBe('2');
   const firstKey = (await store.page(subject.id, null, 1))[0]!;
   const secondKey = (await store.page(subject.id, firstKey, 1))[0]!;
@@ -155,6 +176,8 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
     revisionId: privateHead.revisionId,
     title: 'Private later head',
   });
+  expect(await forViewer(later.id)).toEqual([{ ...replaced.value.documents[0], subjectId: later.id }]);
+  expect(await forViewer(shared.id)).toEqual([]);
   await f.command(
     selectPath,
     {
@@ -164,6 +187,8 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
     },
     200,
   );
+  await effect.run(replacementEvent);
+  expect(await forViewer(later.id)).toEqual([]);
   const withdrawn = await f.call('GET', path, undefined, { anonymous: true });
   expect(withdrawn.status).toBe(200);
   expect(withdrawn.value).toEqual({ state: 'ready', documents: [], next: null });
@@ -194,15 +219,19 @@ test('a selected revision referencing a now-hidden Subject is omitted even for i
     revisionId: selected.revisionId,
   });
   const source = createKnowledgeDiscoverySource({ pool: f.pool, access: f.system.access });
-  const candidate = await source.selected(selected.documentId, publication.publicationId, {
+  const selection = await source.selected(selected.documentId, publication.publicationId, {
     deadline: Date.now() + 30_000,
   });
-  expect(candidate).not.toBeNull();
+  const { subjectIds, ...identity } = selection!;
+  expect(subjectIds).toEqual([subject.id, reference.id]);
+  const current = (subjectId: string) => source.current({ ...identity, subjectId }, { deadline: Date.now() + 30_000 });
+  expect(await current(crypto.randomUUID())).toEqual({ status: 'ready', value: null });
   await knowledgeDiscoveryEffect({ pool: f.pool, source: () => source, deadlineNow: Date.now }).run(
     await selectionEvent(selected.documentId),
   );
   await operator(`/v1/subjects/${reference.id}:hide`, { reason: 'Knowledge reference admission' });
-  expect(await source.current(candidate!, { deadline: Date.now() + 30_000 })).toEqual({ status: 'ready', value: null });
+  expect(await current(subject.id)).toEqual({ status: 'ready', value: null });
+  expect(await current(reference.id)).toEqual({ status: 'ready', value: null });
   const path = `/v1/subjects/${subject.id}/knowledgeDocuments`;
   for (const anonymous of [true, false]) {
     const listed = await f.call('GET', path, undefined, { anonymous });
