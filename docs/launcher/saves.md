@@ -97,6 +97,23 @@ A preset includes its local ID, name and optional language and patch labels. Lau
 paths, working folders and arguments from this field. The field stays out of portable and cloud backup
 manifests. The save files themselves still contain whatever the game wrote.
 
+### Restore after moving a visual novel
+
+Reconnect a missing drive or update the existing installation in **Settings** before restoring. If a
+manually selected save folder and its parent are both missing, Launcher stops the restore. It can still
+recreate a deleted save folder when its parent remains in place.
+
+Choose **Preview restore** for the checkpoint you want. If a folder of the same kind now points elsewhere,
+check the current path and choose a destination or **Leave in backup**. Unchanged folders keep their
+default selections. Check all targets and any shared installations before restoring. A later change to
+a target or its contents invalidates the preview. **Before restore** uses the paths of the files replaced
+at restore time.
+
+Each new local visual novel backup retains a digest of the resolved path for each saved folder. A move
+creates a distinct automatic checkpoint even when the save contents are identical. The digest never enters
+a portable or cloud manifest. Imported backups and records without location history use the standard
+folder matching rules. The path check cannot distinguish a replacement drive mounted at the same path.
+
 ## Interrupted restores
 
 The restore journal records the configured destinations, directory identities and SHA-256 digests

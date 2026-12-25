@@ -346,7 +346,7 @@ export type RestorePreview = {
   review?: SaveRestoreReview;
   minecraftVersionRisk?: MinecraftRestoreVersionRisk;
   visualNovel?: {
-    sources: { id: VisualNovelSaveRoot; files: number; bytes: number }[];
+    sources: { id: VisualNovelSaveRoot; files: number; bytes: number; changedLocation?: true }[];
     destinations: { id: VisualNovelSaveRoot; path: string }[];
     choices: VisualNovelRestoreChoice[];
   };

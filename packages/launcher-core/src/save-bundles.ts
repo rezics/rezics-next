@@ -80,7 +80,14 @@ const localSnapshotSchema = v.object({
   localSave: v.exactOptional(v.strictObject({ source: digest, imported: v.boolean() })),
   newestWorldVersion: v.exactOptional(v.nullable(v.string())),
   roots: v.pipe(
-    v.array(v.object({ id: rootId, ...localCounts, sha256: v.exactOptional(digest) })),
+    v.array(
+      v.object({
+        id: rootId,
+        ...localCounts,
+        sha256: v.exactOptional(digest),
+        locationDigest: v.exactOptional(digest),
+      }),
+    ),
     v.minLength(1),
     v.maxLength(8),
   ),
