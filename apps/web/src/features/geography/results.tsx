@@ -179,7 +179,7 @@ export function GeoResultList({
                     aria-hidden="true"
                     fill={row.id === selected?.id ? 'currentColor' : 'none'}
                   />
-                  <span id={rowPrefix + row.id} className="font-semibold leading-snug wrap-anywhere">
+                  <span id={rowPrefix + row.id} className="text-base font-semibold leading-snug wrap-anywhere">
                     {row.label}
                   </span>
                   <span className="text-sm text-muted-foreground">
@@ -197,9 +197,6 @@ export function GeoResultList({
                       </Fragment>
                     )}
                   </span>
-                  {row.description && (
-                    <span className="block break-words text-sm text-muted-foreground">{row.description}</span>
-                  )}
                 </button>
                 {row.id === selected?.id && (
                   <GeographyDetails
@@ -305,6 +302,11 @@ function GeographyDetails({
   if (directions && point) directions.searchParams.set('to', `${point[1]},${point[0]}`);
   return (
     <div role="group" aria-label={row.label} className="space-y-3 px-2 py-3 text-sm wrap-anywhere">
+      {details?.address?.length ? (
+        <address className="break-words not-italic" aria-label={m.geography_review_address({}, localized)}>
+          {details.address.join(', ')}
+        </address>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {zone ? (
           <a
@@ -386,12 +388,6 @@ function GeographyDetails({
           </Button>
         </div>
       )}
-      {details?.address?.length ? (
-        <div>
-          <p className="font-medium">{m.geography_review_address({}, localized)}</p>
-          <address className="break-words not-italic">{details.address.join(', ')}</address>
-        </div>
-      ) : null}
       {details?.areas.length ? (
         <div className="space-y-1">
           <p className="font-medium">{m.geography_areas({}, localized)}</p>

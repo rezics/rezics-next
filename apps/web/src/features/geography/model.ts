@@ -42,7 +42,6 @@ export type GeoRow = {
   id: string;
   subjectId: string;
   label: string;
-  description?: string;
   kind: Exclude<GeoLayer, 'all'>;
   geometry: EarthGeometry;
   distanceMeters?: number;

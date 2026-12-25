@@ -26,7 +26,6 @@ const rows: readonly GeoRow[] = [
     subjectId: venueSubject,
     label: venueLabel,
     kind: 'places',
-    description: 'Concert hall, exhibition space and outdoor plaza in Nangang District.',
     geometry: { type: 'Point', coordinates: [121.59, 25.05] },
   },
 ];
@@ -74,6 +73,7 @@ export const mapFixture: GeoReaderPort = {
       return {
         state: 'ready',
         data: {
+          address: ['Nangang District', 'Taipei'],
           areas: [{ subjectId: citySubject, label: cityLabel }],
           sources: [{ label: 'Venue directory', href: 'https://example.org/venue' }],
         },
