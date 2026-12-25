@@ -155,3 +155,9 @@ Acceptance source adds unsent cancellation, pending and unknown preservation, ex
 newer journal fields and departure, lifecycle conflict without opening the journal editor, and reader/authority
 retirement with late results. Source review does not establish execution: occurrence/departure suites, compiler,
 native lifecycle/journal acceptance and phone/desktop/theme/locale/keyboard/promotion remain with the verifier.
+
+The mounted Progress reader reconciles an accepted reopen into its current session and refreshes the
+selected history through its existing read guard. A conflict or separate current-occurrence read uses
+the same refresh without applying a receipt. Route replacement would retire the private editor and
+discard its unsent draft. A definitive refusal of the initial change releases its review. Refusal of
+a retry leaves the original outcome unknown.

@@ -142,6 +142,7 @@ export function PrivateOccurrenceControls(props: {
   session: ProgressSessionView;
   isCurrent: () => boolean;
   lifetime?: object | undefined;
+  refreshOccurrence?: (reopenedRevision?: number) => Promise<void>;
 }) {
   const owner = useSession();
   const location = useLocation();
@@ -197,10 +198,12 @@ function OccurrenceControls({
   session,
   isCurrent,
   lifetime,
+  refreshOccurrence,
 }: {
   session: ProgressSessionView;
   isCurrent: () => boolean;
   lifetime?: object | undefined;
+  refreshOccurrence?: (reopenedRevision?: number) => Promise<void>;
 }) {
   const router = useRouter();
   const location = useLocation();
@@ -375,7 +378,7 @@ function OccurrenceControls({
   } | null>(null);
   const lifecycleReading = useRef(false);
   const [readingLifecycle, setReadingLifecycle] = useState(false);
-  const [lifecycleNotice, setLifecycleNotice] = useState<'conflict' | 'uncertain' | 'saved' | null>(
+  const [lifecycleNotice, setLifecycleNotice] = useState<'conflict' | 'uncertain' | 'denied' | 'saved' | null>(
     retainedLifecycle ? 'uncertain' : null,
   );
   const [lifecycleConflictRevision, setLifecycleConflictRevision] = useState<number | null>(
@@ -635,6 +638,7 @@ function OccurrenceControls({
     )
       return;
     // Only dispatch seals the review. Every replay uses this exact data and the sender captured at review.
+    const replay = custody.lifecycle === intent;
     custody.lifecycle = intent;
     const attempt = {};
     custody.lifecycleFlight = attempt;
@@ -649,13 +653,18 @@ function OccurrenceControls({
     if (!stillCurrent(command)) return;
     setBusy(false);
     if (custody.lifecycle !== intent) return;
-    if (result.kind === 'uncertain') {
+    if (result.kind === 'uncertain' || (replay && result.kind === 'denied')) {
       setLifecycleNotice('uncertain');
       return;
     }
     delete custody.lifecycle;
     lifecycleChoice.current = null;
     setLifecycleCommand(null);
+    if (result.kind === 'denied') {
+      restoreLifecycleFocus('launcher');
+      setLifecycleNotice('denied');
+      return;
+    }
     if (result.kind === 'saved') {
       restoreLifecycleFocus('result');
       delete custody.lifecycleConflict;
@@ -665,7 +674,7 @@ function OccurrenceControls({
         return;
       }
       setLifecycleNotice('saved');
-      void router.invalidate();
+      void (refreshOccurrence?.(result.session.revision) ?? router.invalidate());
       return;
     }
     if (result.kind === 'conflict') {
@@ -673,7 +682,7 @@ function OccurrenceControls({
       custody.lifecycleConflict = intent;
       setLifecycleConflictRevision(command.revision);
       setLifecycleNotice('conflict');
-      void router.invalidate();
+      void (refreshOccurrence?.() ?? router.invalidate());
       return;
     }
     leaveRetiredDetail();
@@ -732,7 +741,7 @@ function OccurrenceControls({
     setReadingLifecycle(true);
     try {
       // The selected occurrence's existing read is an observation, never a receipt for the original write.
-      await router.invalidate();
+      await (refreshOccurrence?.() ?? router.invalidate());
     } finally {
       lifecycleReading.current = false;
       if (live.current && !departed.current && !leaving.current) setReadingLifecycle(false);
@@ -1084,6 +1093,7 @@ function OccurrenceControls({
               role="group"
               aria-label={m.library_occurrence_confirm_heading()}
             >
+              <JournalTarget session={session} />
               <p>
                 {lifecycleCommand.data.action === 'reopen'
                   ? m.library_occurrence_confirm_reopen()
@@ -1167,6 +1177,7 @@ function OccurrenceControls({
               </Button>
             </div>
           ) : null}
+          {lifecycleNotice === 'denied' ? <p role="alert">{m.ctxw_denied()}</p> : null}
           {lifecycleNotice === 'saved' ? (
             <p ref={lifecycleResult} role="status" tabIndex={-1}>
               {m.library_occurrence_reopened()}

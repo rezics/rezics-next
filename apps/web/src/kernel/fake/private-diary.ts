@@ -17,6 +17,8 @@ export type PrivateDiaryScenario =
   | 'failed-save'
   | 'failed-readback'
   | 'write-denied'
+  | 'reopen'
+  | 'already-reopened'
   | 'conflict'
   | 'conflict-retry'
   | 'unavailable';
@@ -127,6 +129,7 @@ type State = {
   replays: Map<string, { body: string; response: KernelRecording }>;
   failed: boolean;
   conflicted: boolean;
+  reopened?: string;
 };
 let state: State | undefined;
 export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
@@ -190,7 +193,11 @@ function journal(current: State, id: string): ProgressSessionJournal {
 }
 function occurrences(current: State): DiaryOccurrence[] {
   if (current.scenario === 'first-use') return [];
-  return scenarioRows(current.scenario).map((row) => {
+  return scenarioRows(current.scenario).map((original) => {
+    const row =
+      current.reopened && original.id === diarySessionId
+        ? { ...original, state: 'active' as const, recordedCompletedAt: null, revision: original.revision + 1 }
+        : original;
     const saved = current.journals.get(row.id);
     if (!saved) return row;
     const { revision, startDate, finishDate, assessment } = saved;
@@ -198,7 +205,7 @@ function occurrences(current: State): DiaryOccurrence[] {
   });
 }
 function rowFor(id: string) {
-  return scenarioRows(state?.scenario).find((row) => row.id === id);
+  return (state?.reopened ? occurrences(state) : scenarioRows(state?.scenario)).find((row) => row.id === id);
 }
 function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request): NativeProgressSession {
   const row = rowFor(id)!;
@@ -240,7 +247,10 @@ const summary: ConsumptionSummary = {
 // Every changed journal advances the shared native observation, even a reflection-only correction.
 function currentness(current: State) {
   const revisions = Array.from(current.journals.values(), (value) => value.revision);
-  return { state: 'snapshot' as const, revision: [summary.currentness.revision, ...revisions].join('-') };
+  return {
+    state: 'snapshot' as const,
+    revision: [summary.currentness.revision, current.reopened ? 1 : 0, ...revisions].join('-'),
+  };
 }
 function yearSummary(current: State, year: number): ReportedYearSummary {
   const rows = occurrences(current);
@@ -348,6 +358,7 @@ export const routes: FakeRoute[] = [
         ? {
             status: 200,
             ...summary,
+            ...(state.reopened ? { completedOccurrences: '1', repeatOccurrences: '0' } : {}),
             currentness: currentness(state),
             ...(state.scenario === 'first-use'
               ? { completedOccurrences: '0', distinctCompletedSubjects: '0', repeatOccurrences: '0' }
@@ -367,6 +378,30 @@ export const routes: FakeRoute[] = [
             headers,
           }
         : undefined,
+  },
+  {
+    method: 'POST',
+    path: /^\/v1\/progressSessions\/([^/]+):retire$/,
+    story: () => (state?.scenario === 'write-denied' ? { status: 403, code: 'forbidden', headers } : undefined),
+  },
+  {
+    method: 'POST',
+    path: /^\/v1\/progressSessions\/([^/]+):reopen$/,
+    story: async ({ request, match }) => {
+      const current = state;
+      if (match![1] !== diarySessionId || !current) return;
+      if (current.scenario === 'already-reopened') {
+        current.reopened = 'other-device';
+        return { status: 409, code: 'conflict', headers };
+      }
+      if (current.scenario !== 'reopen') return;
+      const key = request.headers.get('idempotency-key');
+      const body = (await request.json()) as { revision: number };
+      if (!key || body.revision !== baseSession.revision || (current.reopened && current.reopened !== key))
+        return { status: 409, code: 'conflict', headers };
+      current.reopened = key;
+      return { status: 200, progressSession: sessionFor(diarySessionId, current.scenario, request), headers };
+    },
   },
   {
     method: 'GET',

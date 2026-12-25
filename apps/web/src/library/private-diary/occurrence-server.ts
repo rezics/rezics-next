@@ -162,7 +162,7 @@ export type LifecycleResult =
       kind: 'saved';
       session: { id: string; state: 'active' | 'completed' | 'abandoned' | 'retired'; revision: number };
     }
-  | { kind: 'conflict' | 'missing' | 'retired' | 'uncertain' };
+  | { kind: 'conflict' | 'missing' | 'retired' | 'denied' | 'uncertain' };
 
 export const changeOccurrenceLifecycle = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
@@ -192,6 +192,7 @@ export const changeOccurrenceLifecycle = createServerFn({ method: 'POST' })
         const session = result.data.progressSession;
         return { kind: 'saved', session: { id: session.id, state: session.state, revision: session.revision } };
       }
+      if (result.status === 403) return { kind: 'denied' };
       if (result.status === 409) return { kind: 'conflict' };
       if (result.status === 404) return { kind: 'missing' };
       if (result.status === 401) return { kind: 'retired' };

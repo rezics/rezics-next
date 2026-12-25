@@ -299,6 +299,21 @@ export const HistoryUnavailable: Story = {
   name: 'History · unavailable and retry',
 };
 
+export const ReopenWithDraft: Story = {
+  ...diaryRoute(
+    'reopen',
+    occurrencePath,
+    'Start a private note, reopen the completed occurrence, and continue editing. The recorded completion clears, while the reported finish and original private selections remain independent.',
+  ),
+  name: 'Occurrence · reopen while writing a private reflection',
+};
+
+export const AlreadyReopened = diaryRoute(
+  'already-reopened',
+  occurrencePath,
+  'Another device reopens this reading first. Check the active session and keep the independent private draft.',
+);
+
 export const OccurrenceRetirementReview: Story = {
   ...diaryRoute(
     'reading',
