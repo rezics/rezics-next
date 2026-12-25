@@ -4,6 +4,7 @@ import type { Entry, State, View } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Prompt } from './ui';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
 import { folderPath } from './folders';
@@ -79,12 +80,58 @@ function library(vaults: View[], profile: string) {
 }
 
 type Selection = { vault: string; item: string };
+
+function WebsiteHelp({ platform }: { platform: 'android' | 'desktop' }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="link" size="sm" className="min-h-9 px-0 text-sm" onClick={() => setOpen(true)}>
+        How to fill
+      </Button>
+      {open && (
+        <Prompt
+          title="Fill a website login"
+          description="The website can read your login as soon as you fill it."
+          close={() => setOpen(false)}
+        >
+          <ol className="grid list-decimal gap-3 pl-5 text-sm leading-relaxed">
+            <li>Open the HTTPS sign-in page. Keep the empty login fields in view.</li>
+            <li>
+              {platform === 'android' ? (
+                <>
+                  In the browser toolbar, open <strong>Extensions</strong> and choose <strong>REZICS Vault</strong>. The
+                  three-dot menu opens the manager without requesting a fill.
+                </>
+              ) : (
+                <>
+                  Choose <strong>REZICS Vault</strong> in the toolbar or Extensions menu. The default shortcut is{' '}
+                  <kbd>Alt+Shift+V</kbd>.
+                </>
+              )}
+            </li>
+            <li>
+              Review the site and choose your account. Select <strong>Fill login</strong>, then submit the form
+              yourself.
+            </li>
+          </ol>
+          <p className="mt-4 border-t pt-4 text-sm text-muted-foreground">
+            Creating an account? Choose <strong>Add login for this site</strong>, save it and use{' '}
+            <strong>Review sign-up</strong> before leaving the page.
+          </p>
+        </Prompt>
+      )}
+    </>
+  );
+}
+
 export function LoginLibrary({
   state,
   current,
   createVault,
   selectVault,
+  fillPlatform,
 }: {
+  fillPlatform?: 'android' | 'desktop';
   state: State;
   current: View;
   createVault: () => void;
@@ -146,7 +193,10 @@ export function LoginLibrary({
         <div className="sticky top-0 z-10 grid gap-4 bg-background pt-5 pb-3 sm:pt-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Logins</h1>
+              <div className="flex flex-wrap items-center gap-x-3">
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Logins</h1>
+                {fillPlatform && !state.delegation && <WebsiteHelp platform={fillPlatform} />}
+              </div>
               <p className="mt-1 text-sm text-muted-foreground" role="status">
                 All vaults · {items.count(results.length)}
               </p>

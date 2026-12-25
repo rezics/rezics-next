@@ -83,10 +83,16 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
   );
 }
 
-type SessionOptions = { initialPage?: Page; backups?: StartBackups; routing?: boolean };
+type SessionOptions = {
+  fillPlatform?: 'android' | 'desktop';
+  initialPage?: Page;
+  backups?: StartBackups;
+  routing?: boolean;
+};
 function Manager({
   state,
   initialPage = 'all',
+  fillPlatform = browserClient ? (/Android/i.test(navigator.userAgent) ? 'android' : 'desktop') : undefined,
   backups,
   routing,
   login,
@@ -414,7 +420,13 @@ function Manager({
                 }
               />
             ) : active === 'logins' ? (
-              <LoginLibrary state={state} current={view} selectVault={setVault} createVault={() => setCreate('new')} />
+              <LoginLibrary
+                fillPlatform={login.site ? undefined : fillPlatform}
+                state={state}
+                current={view}
+                selectVault={setVault}
+                createVault={() => setCreate('new')}
+              />
             ) : active === 'totp' ? (
               <AuthenticatorPage
                 initialFolder={codeFolder}
