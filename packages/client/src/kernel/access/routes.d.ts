@@ -8752,6 +8752,25 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         collectionSources?: ("authors" | "books" | "channels" | "games" | "studios" | "subjects")[];
                                         pinned: boolean;
                                     }[];
+                                    feedMixes?: {
+                                        id: string;
+                                        title: string;
+                                        pinned?: boolean;
+                                        stream: "following" | "home";
+                                    }[];
+                                    feedTabs?: string[];
+                                    feedTuning?: {
+                                        id: string;
+                                        more: string[];
+                                        less: string[];
+                                        keep: string[];
+                                        pause?: {
+                                            phrases: string[];
+                                            until: number;
+                                        };
+                                        variety: boolean;
+                                        learning: "off" | "private" | "shared";
+                                    }[];
                                 } | null;
                                 notifications: Notifications;
                                 version: number;
@@ -8966,6 +8985,25 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     collectionSources?: ("authors" | "books" | "channels" | "games" | "studios" | "subjects")[];
                                     pinned: boolean;
                                 }[];
+                                feedMixes?: {
+                                    id: string;
+                                    title: string;
+                                    pinned?: boolean;
+                                    stream: "following" | "home";
+                                }[];
+                                feedTabs?: string[];
+                                feedTuning?: {
+                                    id: string;
+                                    more: string[];
+                                    less: string[];
+                                    keep: string[];
+                                    pause?: {
+                                        phrases: string[];
+                                        until: number;
+                                    };
+                                    variety: boolean;
+                                    learning: "off" | "private" | "shared";
+                                }[];
                             } | null;
                             notifications?: Partial<Record<"geo_subscription" | "mention" | "publication_activity" | "reply" | "thread_watch", boolean | null>> | null;
                         };
@@ -9026,6 +9064,25 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         collectionId?: string;
                                         collectionSources?: ("authors" | "books" | "channels" | "games" | "studios" | "subjects")[];
                                         pinned: boolean;
+                                    }[];
+                                    feedMixes?: {
+                                        id: string;
+                                        title: string;
+                                        pinned?: boolean;
+                                        stream: "following" | "home";
+                                    }[];
+                                    feedTabs?: string[];
+                                    feedTuning?: {
+                                        id: string;
+                                        more: string[];
+                                        less: string[];
+                                        keep: string[];
+                                        pause?: {
+                                            phrases: string[];
+                                            until: number;
+                                        };
+                                        variety: boolean;
+                                        learning: "off" | "private" | "shared";
                                     }[];
                                 } | null;
                                 notifications: Notifications;

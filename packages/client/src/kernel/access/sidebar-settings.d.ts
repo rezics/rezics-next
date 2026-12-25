@@ -33,6 +33,25 @@ export declare const sidebarSettingsSchema: Type.TObject<{
         collectionSources: Type.TOptional<Type.TArray<Type.TUnsafe<"authors" | "books" | "channels" | "games" | "studios" | "subjects">>>;
         pinned: Type.TBoolean;
     }>>>;
+    feedMixes: Type.TOptional<Type.TArray<Type.TObject<{
+        id: Type.TString;
+        title: Type.TString;
+        pinned: Type.TOptional<Type.TBoolean>;
+        stream: Type.TUnsafe<"following" | "home">;
+    }>>>;
+    feedTabs: Type.TOptional<Type.TArray<Type.TUnion<[Type.TString, Type.TUnsafe<"authors" | "books" | "channels" | "collections" | "following" | "games" | "home" | "realms" | "studios" | "subjects">]>>>;
+    feedTuning: Type.TOptional<Type.TArray<Type.TObject<{
+        id: Type.TUnion<[Type.TString, Type.TUnsafe<"authors" | "books" | "channels" | "collections" | "following" | "games" | "home" | "realms" | "studios" | "subjects">]>;
+        more: Type.TArray<Type.TString>;
+        less: Type.TArray<Type.TString>;
+        keep: Type.TArray<Type.TString>;
+        pause: Type.TOptional<Type.TObject<{
+            phrases: Type.TArray<Type.TString>;
+            until: Type.TInteger;
+        }>>;
+        variety: Type.TBoolean;
+        learning: Type.TUnsafe<"off" | "private" | "shared">;
+    }>>>;
 }>;
 export type SidebarSettings = Static<typeof sidebarSettingsSchema>;
 export declare function isSidebarSettings(value: unknown): value is SidebarSettings;
