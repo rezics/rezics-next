@@ -7,13 +7,25 @@ do not authorize or parameterize a native read. An admitted membership can rende
 native summary. The reader's suitability setting applies to the cover and adds no native read.
 Episodes and seasons lead into the cast. Cast links open the corresponding actor or voice
 credits for visible roles. Principal production rows also open their own Credits stream.
-A window containing only seasons uses a poster grid. An episode window uses compact rows. The overview
-previews the first six entries. More expands the rest of that page in place before showing continuation.
-Later windows and direct returns start expanded so the requested entry can receive keyboard focus.
-Sources reveals the membership controls. An admitted Contents view supplies the full-list link with
-the same Realm and return address.
+A window containing only seasons uses a poster grid. A long season offers five-episode ranges only
+when every row is a disclosed episode with a consecutive positive whole-number position. Every range
+uses the returned positions and switches locally. Specials, missing numbers, mixed membership, restricted
+entries and gaps retain native order and literal positions. Those lists initially show six entries and
+expand in place. Native continuation stays available independently. An empty continuation describes this
+page only. An admitted Contents view supplies the full-list link with the same Realm and return address.
 
-Decision: keep the first actual spoiler preference outside native query and visit identity. An absent setting,
+The ordinary Subject caller supplies the committed public address, including locale and fragment.
+Screen cursor and selection changes keep one reading while a new Subject loader result arrives.
+Only a page change for the same reading and publication revision preserves the bounded address trail.
+Previous can revisit the same successor. A jump into a cycle still stops. Each address uses its opaque
+cursor. The next page cannot be inferred from the last episode number.
+
+Opening a season or episode supplies one validated return destination. The originating series link
+survives the episode round trip within the current visit. Browser Back uses separate series and season
+openers bound to the history entry and reading. Both returns reveal the exact position when admitted.
+Only Sources opens the source controls. Concealing a spoiler again removes its title, link and evidence.
+
+Keep the first actual spoiler preference outside native query and visit identity. An absent setting,
 including the Subject caller's shared `defaultReader` sentinel, renders at level zero. The first actual setting
 binds once, including an actual zero; repeated equal settings preserve pending reads, current facts, selected
 evidence, the native cursor and Previous addresses. Apply the setting to facts and episode evidence immediately.

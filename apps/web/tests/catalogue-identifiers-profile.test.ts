@@ -46,11 +46,13 @@ test('Ordinary identifier evidence editor uses current admitted native fields an
   const { read, draft, sealed } = await isbnDraft(fixture);
   expect(identifierProperties(read.release, 'schema:Book')).not.toContain('schema:isbn');
   expect(identifierFields(read)).toEqual([
+    'rezics:furtherReadingUrl',
     'schema:inLanguage',
     'schema:isbn',
     'schema:sameAs',
     'schema:url',
     'wdt:P648',
+    'wdt:P973',
   ]);
   expect(identifierFields(read)).not.toContain('schema:numberOfPages');
   expect(factChanged(stageFact(read, 'schema:isbn', identifiersStatement)!)).toBe(false);
@@ -85,7 +87,7 @@ test('Ordinary identifier evidence editor uses current admitted native fields an
   });
   expect(fixture.publicRead.subject.statements['schema:isbn']![0]!.id).toBe(identifiersStatement);
   expect(fixture.candidates[0]?.source).toBeNull();
-  const post = fixture.calls.find((call) => call.method === 'POST')!;
+  const post = fixture.calls.find((call) => call.method === 'POST' && call.path.endsWith('/candidates'))!;
   expect(post.path).toBe(`/v1/subjects/${identifiersSubject}/candidates`);
   expect(post.body).toEqual({ statement: draft.statement });
   expect(post.key).toBe(JSON.stringify(sealed[0]!.command!.key));
@@ -183,7 +185,7 @@ test('invalid patterns, independent denial and uncertain delivery preserve raw d
   });
   expect(retry[0]?.result).toMatchObject({ ok: true, candidate: identifiersCandidate });
   expect(lost.candidates).toHaveLength(1);
-  const writes = lost.calls.filter((call) => call.method === 'POST');
+  const writes = lost.calls.filter((call) => call.method === 'POST' && call.path.endsWith('/candidates'));
   expect(writes[0]?.body).toEqual(writes[1]?.body);
   expect(writes[0]?.key).toBe(writes[1]?.key);
 });

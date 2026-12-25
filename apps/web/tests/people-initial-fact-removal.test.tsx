@@ -68,7 +68,7 @@ test('People keyboard addition and removal retain sibling identities and obey cu
       await client.invalidateQueries({ queryKey: ['people-profile'] });
     });
   const submit = async () => {
-    await click(canvas().getByRole('button', { name: m.catalogue_create_submit() }));
+    await click(canvas().getByRole('button', { name: m.rw_catalogue_review() }));
     if (host.querySelector('[data-people-create-review]'))
       await click(canvas().getByRole('button', { name: m.catalogue_create_submit() }));
   };

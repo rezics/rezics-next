@@ -25,6 +25,25 @@ import type { ScreenEpisodeVisit } from './visit/owner';
 
 const actionClass = 'ui-control justify-start text-start';
 
+const rangeSize = 5;
+const wholeNumber = /^[1-9][0-9]{0,5}$/;
+
+/** Only label ranges that the current page explicitly numbers, in the supplied order. */
+function consecutiveEpisodes(entries: ScreenEpisodeEntry[], readerSpoilerLevel: number) {
+  return (
+    entries.length > 6 &&
+    entries.every(
+      (entry, index) =>
+        entry.type === 'schema:Episode' &&
+        !!entry.statement &&
+        spoilerLevel(entry.statement as unknown as Stmt) <= readerSpoilerLevel &&
+        !!entry.position &&
+        wholeNumber.test(entry.position) &&
+        (!index || Number(entry.position) === Number(entries[index - 1]!.position) + 1),
+    )
+  );
+}
+
 function options(locale: string) {
   return { locale: locale as never };
 }
@@ -160,26 +179,32 @@ export function ScreenEpisodeList({
   const entries = read?.ok ? read.entries.filter((entry) => entry.statement) : [];
   const seasonShelf = entries.length > 0 && entries.every((entry) => entry.type === 'schema:TVSeason');
   const failed = read && !read.ok ? read : undefined;
-  const returnedSelection = screenEpisodeSelection(origin.searchStr);
-  // The return address seeds the disclosure once. It is not a permanent override of the reader's choice.
+  const returnedSelection = visit?.restoredMembership ?? screenEpisodeSelection(origin.searchStr);
+  const returnedIndex = entries.findIndex((entry) => entry.membershipId === returnedSelection);
+  const selectionMissing = !!returnedSelection && read?.ok && returnedIndex < 0;
+  const grouped =
+    parentType === 'schema:TVSeason' &&
+    read?.ok &&
+    read.state === 'ready' &&
+    consecutiveEpisodes(entries, readerSpoilerLevel);
+  const ranges = grouped ? entries.filter((_, index) => index % rangeSize === 0) : [];
+  // Reopen the requested part of the list. Evidence stays an independent choice.
   const initial = {
     visitKey,
     returnedSelection,
-    selected: returnedSelection,
-    evidence: !compact || !!returnedSelection,
+    first: Math.floor(Math.max(returnedIndex, 0) / rangeSize) * rangeSize,
+    selected: undefined as string | undefined,
+    evidence: false,
   };
   const [selection, setSelection] = useState(initial);
-  const sameVisit = selection.visitKey === visitKey && selection.returnedSelection === returnedSelection;
-  if (!sameVisit) setSelection(initial);
-  const selected = sameVisit ? selection.selected : returnedSelection;
-  const selectionMissing =
-    !!returnedSelection && read?.ok && !entries.some((entry) => entry.membershipId === returnedSelection);
-  const startHref =
+  if (selection.visitKey !== visitKey || selection.returnedSelection !== returnedSelection) setSelection(initial);
+  const shown = grouped ? entries.slice(selection.first, selection.first + rangeSize) : entries;
+  const restart =
     visit?.startHref ??
-    (new URLSearchParams(origin.searchStr).has('screenCursor') ||
-    new URLSearchParams(origin.searchStr).has('screenSelection')
+    (new URLSearchParams(origin.searchStr).has('screenCursor') || selectionMissing
       ? screenEpisodeRestartHref(origin)
       : undefined);
+  const startHref = restart !== visit?.previousHref ? restart : undefined;
   const hrefs = { subjectHref, visitReturn };
   const nextHref =
     read?.ok && read.next && visit?.canContinue !== false
@@ -205,15 +230,14 @@ export function ScreenEpisodeList({
       href={contentsHref}
       link={Link}
       action={
-        compact &&
         entries.length > 0 && (
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="text-muted-foreground"
+            className="ui-control-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
             aria-pressed={selection.evidence}
-            onClick={() => setSelection({ ...initial, selected: undefined, evidence: !selection.evidence })}
+            onClick={() => setSelection({ ...selection, selected: undefined, evidence: !selection.evidence })}
           >
             {m.subject_sources({}, o)}
           </Button>
@@ -222,7 +246,7 @@ export function ScreenEpisodeList({
       tabIndex={-1}
       data-screen-episode-list
       data-screen-parent-type={parentType}
-      className="scroll-mt-24"
+      className="scroll-mt-44 [&>[data-slot=subject-section-heading]]:flex-row [&>[data-slot=subject-section-heading]]:flex-wrap [&>[data-slot=subject-section-heading]]:items-center [&>[data-slot=subject-section-heading]]:justify-between"
     >
       {loading ? <p role="status">{m.candidate_loading({}, o)}</p> : null}
       {selectionMissing ? <p role="status">{m.screen_episode_reader_selection_missing({}, o)}</p> : null}
@@ -254,12 +278,44 @@ export function ScreenEpisodeList({
       {!loading && !read ? <p role="alert">{m.screen_reader_unavailable({}, o)}</p> : null}
       {read?.ok && read.state === 'empty' ? <p role="status">{m.screen_reader_empty({}, o)}</p> : null}
       {read?.ok && read.state === 'withheld' ? <p role="status">{m.screen_episode_reader_withheld({}, o)}</p> : null}
+      {read?.ok && read.state === 'ready' && entries.length === 0 && !loading ? (
+        <p role="status">{nextHref ? m.public_read_sparse({}, o) : m.subject_relation_empty_page({}, o)}</p>
+      ) : null}
+      {grouped || visit?.previousHref || nextHref || startHref ? (
+        <nav aria-label={title} className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+          {visit?.previousHref
+            ? windowLink(visit.previousHref, 'previous', m.screen_episode_reader_previous({}, o))
+            : null}
+          {ranges.map((entry, index) => {
+            const first = index * rangeSize;
+            const end = entries[Math.min(first + rangeSize, entries.length) - 1]!.position;
+            return (
+              <Button
+                key={entry.membershipId}
+                variant={selection.first === first ? 'default' : 'outline'}
+                type="button"
+                aria-pressed={selection.first === first}
+                className="ui-control px-2 tabular-nums"
+                onClick={() => setSelection({ ...selection, first, selected: undefined })}
+              >
+                <bdi>{entry.position === end ? end : `${entry.position}–${end}`}</bdi>
+              </Button>
+            );
+          })}
+          {nextHref ? windowLink(nextHref, 'continue', m.screen_episode_reader_continue({}, o)) : null}
+          {startHref ? (
+            <span data-screen-episode-recovery tabIndex={-1}>
+              {windowLink(startHref, 'start', m.screen_episode_reader_start({}, o))}
+            </span>
+          ) : null}
+        </nav>
+      ) : null}
       <SubjectListPreview
-        key={visitKey}
+        key={JSON.stringify([visitKey, returnedSelection])}
         locale={locale}
         label={title}
-        count={entries.length}
-        limit={compact ? 6 : entries.length}
+        count={shown.length}
+        limit={compact ? 6 : shown.length}
         fullHref={undefined}
         initiallyExpanded={!!returnedSelection || !!startHref}
       >
@@ -275,7 +331,7 @@ export function ScreenEpisodeList({
                     : 'divide-y divide-border/70',
                 )}
               >
-                {entries.slice(0, visible).map((entry) => {
+                {shown.slice(0, visible).map((entry) => {
                   const statement = entry.statement;
                   if (!statement) return null;
                   const fallback =
@@ -285,7 +341,9 @@ export function ScreenEpisodeList({
                   const label = entry.label || entry.typeLabel.text || fallback;
                   const href = screenEpisodeSubjectHref(entry, label, locale, origin, hrefs);
                   const elementId = screenEpisodeEntryElementId(entry.membershipId);
-                  const expanded = selected === entry.membershipId;
+                  const expanded = selection.selected === entry.membershipId;
+                  const hidden = spoilerLevel(statement as unknown as Stmt) > readerSpoilerLevel;
+                  const current = !hidden && returnedSelection === entry.membershipId;
                   const content = (
                     <>
                       <ContentItemFrame
@@ -317,27 +375,39 @@ export function ScreenEpisodeList({
                           <div className="min-w-0 flex-1 basis-36 space-y-1">
                             {(!seasonShelf || entry.position !== undefined) && (
                               <p className="flex flex-wrap items-baseline gap-x-1 text-sm text-muted-foreground">
-                                <span lang={entry.typeLabel.lang ?? undefined}>
-                                  {fieldLabel(
-                                    { text: entry.typeLabel.text, lang: entry.typeLabel.lang ?? undefined },
-                                    locale,
-                                  ).text || fallback}
-                                </span>
-                                {entry.position !== undefined && (
-                                  <bdi className="tabular-nums wrap-anywhere">{entry.position}</bdi>
+                                {entry.position && wholeNumber.test(entry.position) ? (
+                                  <bdi className="tabular-nums">
+                                    {m.screen_episode_reader_numbered({ kind: fallback, position: entry.position }, o)}
+                                  </bdi>
+                                ) : (
+                                  <>
+                                    <span lang={entry.typeLabel.lang ?? undefined}>
+                                      {fieldLabel(
+                                        { text: entry.typeLabel.text, lang: entry.typeLabel.lang ?? undefined },
+                                        locale,
+                                      ).text || fallback}
+                                    </span>
+                                    {entry.position !== undefined && (
+                                      <bdi className="tabular-nums wrap-anywhere">{entry.position}</bdi>
+                                    )}
+                                  </>
                                 )}
                               </p>
                             )}
                             <div
                               onClickCapture={(event) =>
-                                visit?.onEntryNavigate(href, event as unknown as MouseEvent<HTMLAnchorElement>)
+                                visit?.onEntryNavigate(
+                                  href,
+                                  entry.membershipId,
+                                  event as unknown as MouseEvent<HTMLAnchorElement>,
+                                )
                               }
                             >
                               <ContentItemTitleLink
                                 as={Link}
                                 href={href}
                                 lang={entry.language}
-                                className="block text-base font-medium leading-snug wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                                className="block text-base font-medium leading-snug wrap-anywhere underline-offset-4 before:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                               >
                                 {label}
                               </ContentItemTitleLink>
@@ -355,8 +425,7 @@ export function ScreenEpisodeList({
                                 : {})}
                               onClick={() =>
                                 setSelection({
-                                  ...initial,
-                                  evidence: true,
+                                  ...selection,
                                   selected: expanded ? undefined : entry.membershipId,
                                 })
                               }
@@ -378,15 +447,21 @@ export function ScreenEpisodeList({
                       key={`${visitKey}:${entry.membershipId}:${JSON.stringify(statement)}`}
                       {...(elementId ? { id: elementId } : {})}
                       tabIndex={-1}
-                      aria-current={expanded ? 'true' : undefined}
+                      aria-current={current ? 'true' : undefined}
                       data-screen-member-type={entry.type}
-                      className="min-w-0 scroll-mt-20 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-current:border-s-2 aria-current:border-primary aria-current:ps-3"
+                      className={cn(
+                        'min-w-0 scroll-mt-32 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        seasonShelf
+                          ? 'aria-current:[&_a]:underline aria-current:[&_a]:decoration-2'
+                          : 'aria-current:border-s-2 aria-current:border-primary aria-current:ps-3',
+                      )}
                     >
-                      {spoilerLevel(statement as unknown as Stmt) > readerSpoilerLevel ? (
+                      {hidden ? (
                         <SpoilerBlur
                           label={m.subject_spoiler_show({}, o)}
                           hideLabel={m.subject_spoiler_hide({}, o)}
                           defer
+                          allowRehide
                           resetKey={readerSpoilerLevel}
                           onOpenChange={(open) => {
                             if (!open && expanded) setSelection({ ...selection, selected: undefined });
@@ -401,21 +476,6 @@ export function ScreenEpisodeList({
                   );
                 })}
               </ul>
-            ) : null}
-            {visit?.previousHref || (nextHref && visible >= entries.length) || startHref ? (
-              <nav aria-label={title} className="flex min-w-0 flex-wrap items-center gap-3">
-                {visit?.previousHref
-                  ? windowLink(visit.previousHref, 'previous', m.screen_episode_reader_previous({}, o))
-                  : null}
-                {nextHref && visible >= entries.length
-                  ? windowLink(nextHref, 'continue', m.screen_episode_reader_continue({}, o))
-                  : null}
-                {startHref ? (
-                  <span data-screen-episode-recovery tabIndex={-1}>
-                    {windowLink(startHref, 'start', m.screen_episode_reader_start({}, o))}
-                  </span>
-                ) : null}
-              </nav>
             ) : null}
             {read?.ok && read.next && visit?.stopped === 'limit' ? (
               <p role="status">{m.screen_episode_reader_limit({}, o)}</p>

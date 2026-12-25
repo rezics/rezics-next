@@ -106,7 +106,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
   const click = (name: string, scope: HTMLElement = host) =>
     act(async () => user.click(within(scope).getByRole('button', { name })));
   async function confirm(scope: HTMLElement = host) {
-    await click(m.catalogue_create_submit(), scope);
+    await click(m.rw_catalogue_review(), scope);
     if (scope.querySelector('[data-addon-create-review]')) await click(m.catalogue_create_submit(), scope);
   }
   async function input(element: HTMLElement, value: string) {
@@ -439,7 +439,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     await input(within(fact).getByRole('textbox', { name: m.correction_value() }), 'ja');
     await confirm();
     await until(() => host.textContent!.includes(m.catalogue_create_unavailable()));
-    const submit = await within(host).findByRole('button', { name: m.catalogue_create_submit() });
+    const submit = await within(host).findByRole('button', { name: m.rw_catalogue_review() });
     expect(submit).toHaveProperty('disabled', true);
     expect(addresses).toEqual([{ work: addonWorkId }]);
     refuseRefresh = false;

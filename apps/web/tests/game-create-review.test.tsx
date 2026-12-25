@@ -57,7 +57,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     await chooseSelect(trigger, fixture.release.types[type]!.labels.en!);
   }
   async function confirm() {
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(host.querySelector('[data-game-create-review]')).not.toBeNull();
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
   }
@@ -106,7 +106,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
     const typeChoice = canvas().getByRole('combobox', { name: m.catalogue_create_type() }) as HTMLButtonElement;
     expect(typeChoice.disabled).toBe(false);
-    expect((canvas().getByRole('button', { name: m.catalogue_create_submit() }) as HTMLButtonElement).disabled).toBe(
+    expect((canvas().getByRole('button', { name: m.rw_catalogue_review() }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
@@ -149,7 +149,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     await act(async () => user.click(within(panel).getByRole('checkbox')));
     await act(async () => user.click(within(panel).getByRole('button', { name: m.facts_reuse_apply() })));
     expect(within(languageRow).getAllByRole('group', { name: /Citations/ })).toHaveLength(2);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     const review = host.querySelector('[data-game-create-review]')!;
     expect(review.textContent).toContain(m.game_profile_review_grain_work());
     expect(review.textContent).toContain('schema:VideoGame');
@@ -198,7 +198,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     await act(async () => user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), ' Release'));
     const releaseFact = await add('schema:inLanguage');
     await act(async () => user.type(within(releaseFact).getByRole('textbox', { name: m.correction_value() }), 'ja'));
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(host.querySelector('[data-game-create-review]')?.textContent).toContain(
       m.game_profile_review_grain_release(),
     );

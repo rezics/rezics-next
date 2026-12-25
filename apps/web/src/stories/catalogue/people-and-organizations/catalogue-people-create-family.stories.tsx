@@ -180,7 +180,7 @@ function citation(root: HTMLElement, property: string) {
   );
 }
 async function confirm(root: HTMLElement) {
-  await userEvent.click(within(root).getByRole('button', { name: m.catalogue_create_submit() }));
+  await userEvent.click(within(root).getByRole('button', { name: m.rw_catalogue_review() }));
   if (root.querySelector('[data-people-create-review]'))
     await userEvent.click(within(root).getByRole('button', { name: m.catalogue_create_submit() }));
 }
@@ -372,7 +372,7 @@ export const InvalidNativeAnchorFocus: Story = {
     await setTerms(root);
     await add(root, 'wdt:P648');
     await setValue(root, 'wdt:P648', 'invalid-identifier');
-    await userEvent.click(within(root).getByRole('button', { name: m.catalogue_create_submit() }));
+    await userEvent.click(within(root).getByRole('button', { name: m.rw_catalogue_review() }));
     const link = await within(root).findByRole('link', { name: releasedName('wdt:P648') });
     await expect(link).toHaveAttribute('href', `#${encodeURIComponent('people-fact-wdt:P648')}`);
     await userEvent.click(link);
@@ -450,7 +450,7 @@ export const CreationReaderRetirement: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: m.account_sign_out() }));
     await expect(within(first(canvasElement)).findByText(m.catalogue_create_signed_out())).resolves.toBeVisible();
     await waitFor(() =>
-      expect(within(first(canvasElement)).getByRole('button', { name: m.catalogue_create_submit() })).toBeDisabled(),
+      expect(within(first(canvasElement)).getByRole('button', { name: m.rw_catalogue_review() })).toBeDisabled(),
     );
     await expect(first(canvasElement).innerHTML).not.toContain(longUrl);
   },

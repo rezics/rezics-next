@@ -35,7 +35,7 @@ export function createSubjectControls(rows: readonly TermDraft[]) {
 export function createSubjectGuidance(
   error: Violation,
   field: keyof TermDraft | 'type',
-  draft: { type: string; rows: readonly TermDraft[]; index: number },
+  draft: { type: string; rows: readonly TermDraft[]; index: number; title?: boolean },
   locale: string,
 ): string {
   const options = { locale: locale as never };
@@ -46,6 +46,10 @@ export function createSubjectGuidance(
       : unknown();
   }
   if (!error.pointer.startsWith('/')) return unknown();
+  const missingName = () =>
+    draft.title
+      ? m.library_collection_text_input_required({}, options)
+      : m.catalogue_create_validation_name_required({}, options);
   const parts = error.pointer
     .slice(1)
     .split('/')
@@ -54,7 +58,7 @@ export function createSubjectGuidance(
   const row = draft.rows[draft.index];
   if (!row) return unknown();
   if (field === 'label' && error.pointer === '/labels' && error.code === 'required' && !row.label.trim())
-    return m.catalogue_create_validation_name_required({}, options);
+    return missingName();
   if (
     !['labels', 'descriptions', 'aliases'].includes(kind) ||
     language === undefined ||
@@ -68,8 +72,7 @@ export function createSubjectGuidance(
       return m.catalogue_create_validation_language_unique({}, options);
   }
   if (parts.length === 2 && field === 'label' && kind === 'labels') {
-    if (error.code === 'invalid_format' && !row.label.trim())
-      return m.catalogue_create_validation_name_required({}, options);
+    if (error.code === 'invalid_format' && !row.label.trim()) return missingName();
     if (error.code === 'out_of_range' && row.label.trim().length > 250)
       return m.catalogue_create_validation_name_length({}, options);
   }

@@ -295,7 +295,7 @@ test('independent detailed roots own their selected/property headings, localized
       expect(ownHeadings(left, page, m.sources_selected({}, o), m.subject_value_unlabelled({}, o))).toEqual(leftIds);
       expect(rows[3]?.textContent).toContain(m.sources_no_citations({}, o));
       expect(left.querySelector('a[href*="candidateField="],a[href*="returnTo=sources"]')).toBeNull();
-      expect(left.querySelector('nav a')?.getAttribute('href')).toBe(page.href);
+      expect(left.querySelector('#subject-heading a')?.getAttribute('href')).toBe(contextHref(page.href, page.realm));
       expect(left.textContent).toContain(m.sources_rights_scope({}, o));
       expect(left.textContent).toContain('Bibliography contributors');
       expect(left.textContent).toContain('REZICS fixtures');
@@ -326,6 +326,11 @@ test('independent detailed roots own their selected/property headings, localized
     });
     const global = explainSubjectSources(fixture.read, 'en', sourceDefinitions);
     await render(0, h(SubjectSourcesPage, { result: { kind: 'ready', page: global }, locale: 'en' }));
+    // Advice alone must never expose member actions in a public visit.
+    expect(left.querySelector('a[href*="candidateField="],a[href*="returnTo=sources"]')).toBeNull();
+    expect(left.textContent).not.toContain(m.sources_actions_unavailable());
+    const admitted = { ...global, viewer: { ...global.viewer!, state: 'signed-in' as const } };
+    await render(0, h(SubjectSourcesPage, { result: { kind: 'ready', page: admitted }, locale: 'en' }));
     const compare = [...left.querySelectorAll('a')].find((node) => node.textContent === m.sources_compare());
     const why = new URL(left.querySelector('a[href*="/value?"]')!.getAttribute('href')!, 'https://rezics.invalid');
     expect(why.searchParams.get('property')).toBe(global.fields[0]!.property);
@@ -346,7 +351,7 @@ test('independent detailed roots own their selected/property headings, localized
     );
     expect(left.querySelector('a[href*="candidateField="],a[href*="returnTo=sources"]')).toBeNull();
     expect(left.textContent).toContain(m.sources_actions_unavailable());
-    await render(0, h(SubjectSourcesPage, { result: { kind: 'ready', page: rich(global) }, locale: 'en' }));
+    await render(0, h(SubjectSourcesPage, { result: { kind: 'ready', page: rich(admitted) }, locale: 'en' }));
     expect(left.querySelector('a[href*="candidateField="],a[href*="returnTo=sources"]')).toBeNull();
     expect(fixture.calls).toHaveLength(0);
   });

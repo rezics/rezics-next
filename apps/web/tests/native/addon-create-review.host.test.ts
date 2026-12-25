@@ -17,7 +17,7 @@ const suite = catalogueCreationSuite('addon-create-review');
 
 async function confirmCreate(page: Page) {
   const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
-  await submit.click();
+  await page.getByRole('button', { name: m.rw_catalogue_review(), exact: true }).click();
   const review = page.getByRole('region', { name: m.addon_create_review_title(), exact: true });
   await playExpect(review.getByText(m.addon_create_review_base_omitted(), { exact: true })).toBeVisible();
   await submit.click();

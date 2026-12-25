@@ -37,12 +37,14 @@ export function CreateReviewEdit({
 /** The multilingual identity in a prepared catalogue contribution. */
 export function CreateTermsReview({
   terms,
+  titleLabel,
   heading,
   locale,
   editTerm,
 }: {
   terms: Pick<InitialSubject, 'labels' | 'descriptions' | 'aliases'>;
   heading: string;
+  titleLabel?: string;
   locale: string;
   editTerm?: EditCreateTerm;
 }) {
@@ -57,7 +59,7 @@ export function CreateTermsReview({
   const languageLabel = m.catalogue_create_language({}, options);
   const labels = {
     language: languageLabel,
-    label: m.catalogue_create_label({}, options),
+    label: titleLabel ?? m.catalogue_create_label({}, options),
     description: m.catalogue_create_description({}, options),
     aliases: m.catalogue_create_aliases({}, options),
   };

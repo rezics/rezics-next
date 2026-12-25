@@ -47,7 +47,7 @@ const callerActionClass =
 const callerTextActionClass =
   'inline-flex max-w-full items-center whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const callerPickerClass =
-  '[&_[data-slot=input-group]]:h-auto [&_[data-slot=input-group]]:min-h-7 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:min-h-7';
+  '[&_[data-slot=input-group]]:h-auto [&_[data-slot=input-group]]:min-h-7 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:min-h-7 max-md:[&_[data-slot=input-group-control]]:min-h-11 pointer-coarse:[&_[data-slot=input-group-control]]:min-h-11';
 
 export type StoryArcProfileProps = StoryArcAddress & {
   locale: string;

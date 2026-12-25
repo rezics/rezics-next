@@ -186,12 +186,17 @@ test('current native denial and unavailable actions preserve evidence without co
   for (const actions of [{ state: 'available' as const, actions: [] }, { state: 'unavailable' as const }]) {
     Object.assign(fixture.read, { viewerActions: actions });
     const page = explainSubjectSources(fixture.read, 'en', sourceDefinitions);
-    const html = render({ kind: 'ready', page });
+    const guest = render({ kind: 'ready', page });
+    expect(guest).not.toContain(m.sources_correction_denied());
+    expect(guest).not.toContain(m.sources_actions_unavailable());
+    const html = render({ kind: 'ready', page: { ...page, viewer: { ...page.viewer!, state: 'signed-in' } } });
     expect(html).toContain(citationUrl);
     expect(page.fields.every((field) => !field.compareHref && field.facts.every((fact) => !fact.correctionHref))).toBe(
       true,
     );
-    expect(html).toContain(actions.state === 'available' ? 'current authority' : 'temporarily unavailable');
+    expect(html.replaceAll('&#x27;', "'")).toContain(
+      actions.state === 'available' ? m.sources_correction_denied() : m.sources_actions_unavailable(),
+    );
   }
 });
 

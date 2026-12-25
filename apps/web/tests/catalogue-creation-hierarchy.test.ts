@@ -158,7 +158,7 @@ test('A contributor can choose every standalone creator before starting a draft 
       await user.type(form.getAllByRole('textbox', { name: m.catalogue_create_language() })[1]!, 'ja');
       await user.type(form.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, '旅の編');
       await user.type(form.getAllByRole('textbox', { name: m.catalogue_create_aliases() })[1]!, '旅路編');
-      await user.click(form.getByRole('button', { name: m.catalogue_create_submit() }));
+      await user.click(form.getByRole('button', { name: m.rw_catalogue_review() }));
     });
     expect(arc.creation.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
     await act(async () => user.click(form.getByRole('button', { name: m.catalogue_create_submit() })));

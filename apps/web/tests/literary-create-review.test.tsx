@@ -66,8 +66,8 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     });
   }
   async function choose(type: string) {
-    const trigger = await canvas().findByRole('combobox', { name: m.catalogue_create_type() });
-    await chooseSelect(trigger, release.types[type]!.labels.en!);
+    const choice = await canvas().findByRole('radio', { name: type === 'schema:BookSeries' ? m.work_franchise_kind_book_series() : m.work_franchise_kind_book() });
+    await act(async () => user.click(choice));
   }
   async function add(property: string) {
     const trigger = within(panel()).getByRole('combobox', { name: m.refinement_property() });
@@ -98,7 +98,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     });
   }
   async function confirm() {
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(host.querySelector('[data-literary-create-review]')).not.toBeNull();
     expect(host.textContent).toContain(m.literary_review_grain());
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
@@ -117,7 +117,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await render(profile(fixture));
     await choose('schema:Book');
     await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Reviewed book'),
+      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Reviewed book'),
     );
     await act(async () => user.type(canvas().getByRole('textbox', { name: m.catalogue_create_aliases() }), 'Volume'));
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_add_language() })));
@@ -139,7 +139,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await act(async () => user.click(within(reusePanel).getByRole('checkbox', { name: name('schema:inLanguage') })));
     await act(async () => user.click(within(reusePanel).getByRole('button', { name: m.facts_reuse_apply() })));
     expect(within(languageRow).getAllByRole('group', { name: /Citations/ })).toHaveLength(2);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
     const reviewed = host.querySelector('[data-literary-create-review]')!;
     expect(reviewed.textContent).toContain('schema:Book');
@@ -157,7 +157,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
       await user.type(originalControl, 'https://example.org/revised-book');
     });
     expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     const revised = host.querySelector('[data-literary-create-review]')!;
     expect(revised.textContent).toContain('https://example.org/revised-book');
     expect(revised.textContent).toContain('https://example.org/book-source');
@@ -185,11 +185,11 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await render(null);
     await render(profile(switched));
     await choose('schema:Book');
-    await act(async () => user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Kept book'));
+    await act(async () => user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Kept book'));
     await fillUrl(await add('schema:url'), 'https://example.org/book-draft', 'https://example.org/book-cite');
     await choose('schema:BookSeries');
     await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Kept series'),
+      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Kept series'),
     );
     await fillUrl(await add('schema:url'), 'https://example.org/series-draft', 'https://example.org/series-cite');
     await confirm();
@@ -227,7 +227,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     );
     await choose('schema:Book');
     await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Repair nested'),
+      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Repair nested'),
     );
     const repairUrl = await add('schema:url');
     const repairLanguage = await add('schema:inLanguage');
@@ -251,7 +251,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await render(null);
     await render(profile(staleReuse));
     await choose('schema:Book');
-    await act(async () => user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Stale copy'));
+    await act(async () => user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Stale copy'));
     const source = await add('schema:url');
     const destination = await add('schema:inLanguage');
     await fillUrl(source, 'https://example.org/source', 'https://example.org/cite-one');
@@ -284,7 +284,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await render(profile(lost));
     await choose('schema:Book');
     await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Uncertain book'),
+      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Uncertain book'),
     );
     await confirm();
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_uncertain()));
@@ -317,7 +317,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     );
     await choose('schema:Book');
     await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Unread book'),
+      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Unread book'),
     );
     await confirm();
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
