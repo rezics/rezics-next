@@ -24,7 +24,7 @@ index 44e33fe..bc44d36 100644
  import org.chromium.build.annotations.Contract;
  import org.chromium.build.annotations.Initializer;
  import org.chromium.build.annotations.MonotonicNonNull;
-@@ -4553,7 +4554,30 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -4553,7 +4554,48 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                  Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
                  tracker.notifyEvent(EventConstants.APP_MENU_NEW_INCOGNITO_TAB_CLICKED);
              }
@@ -43,6 +43,24 @@ index 44e33fe..bc44d36 100644
 +            } else {
 +                url = "chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html";
 +                if (id == R.id.rezics_account_menu_id) url += "#account";
++            }
++            // Only activate an existing document in this window. The virtual new-tab
++            // URL can hide a Workspace override, and Vault tasks differ by fragment.
++            TabModel model = getCurrentTabModel();
++            int count = model.getCount();
++            int start = Math.max(0, model.index());
++            for (int offset = 0; offset < count; offset++) {
++                int index = (start + offset) % count;
++                Tab candidate = model.getTabAt(index);
++                if (candidate == null || candidate.isClosing() || candidate.isDestroyed()) continue;
++                WebContents contents = candidate.getWebContents();
++                if (contents == null || contents.isDestroyed()
++                        || contents.getNavigationController().getPendingEntry() != null
++                        || !url.equals(contents.getLastCommittedUrl().getSpec())) {
++                    continue;
++                }
++                if (candidate != currentTab) model.setIndex(index, TabSelectionType.FROM_USER);
++                return true;
 +            }
 +            getTabCreator(/* incognito= */ false)
 +                    .createNewTab(

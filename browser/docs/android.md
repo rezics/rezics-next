@@ -77,7 +77,11 @@ and submenu versions of Chromium's tabbed menu on phones and tablets.
 | REZICS Vault | `chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html` |
 | REZICS Account | Vault's `index.html#account` |
 
-Each command opens an independent regular tab using Chromium's own UI navigation.
+Each command returns to a live tab in the current regular window without reloading it.
+The committed address must match the entire destination, including the fragment. A
+Workspace new tab can match, while a different new-tab provider cannot. Account and
+Authenticator stay separate from the password manager. Closing tabs and pending
+navigations are skipped. If nothing matches, Chromium opens a new regular tab.
 The destination comes from the selected native menu ID. The handler accepts no link,
 referrer, page data or credentials. The commands are absent from custom tabs and
 Incognito, and the handler checks the current model and forced Incognito policy again.
