@@ -343,7 +343,7 @@ export const CompletedResult: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const outcome = within(await canvas.findByRole('region', { name: m.library_archive_progress_result() }));
-    await expect(outcome.getByRole('status')).toHaveTextContent(m.library_archive_recovery_complete_title());
+    await expect(outcome.getByRole('status')).toHaveTextContent(m.library_archive_progress_restored());
     await expect(outcome.getByText('0')).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.library_archive_progress_open_session() })).toHaveAttribute(
       'href',

@@ -2,6 +2,7 @@ import { formatJournalDate, type ProgressSessionJournalDate } from '@rezics/prog
 import { m } from '../../paraglide/messages.js';
 import { EvidenceDetails, progressStateLabel } from '../archive-progress-recovery/review';
 import type { ArchiveReviewItem, ArchiveRow } from './native';
+import type { SelectedResult } from './results';
 import { EXPORT_SECTIONS } from '../private-export/contract';
 import { exportSectionLabel } from '../private-export/meaning';
 
@@ -27,6 +28,10 @@ export function statusLabel(status: string): string {
       return m.library_archive_recovery_effect_unsupported();
     case 'create':
       return m.library_archive_present_create();
+    case 'accepted':
+      return m.library_archive_compare_restored();
+    case 'unchanged':
+      return m.library_archive_compare_equal();
     case 'already_equal':
       return m.library_archive_present_equal();
     case 'current_conflict':
@@ -149,7 +154,7 @@ function suppliedFields(value: Record<string, unknown>) {
     personalFields.filter((field) => Object.hasOwn(value, field)).map((field) => [field, value[field]]),
   );
 }
-export function ArchiveRecordSummary({ row }: { row: ArchiveRow }) {
+function sourceFields(row: ArchiveRow) {
   const source = (
     row.section === 'journals'
       ? row.evidence.journal
@@ -157,7 +162,10 @@ export function ArchiveRecordSummary({ row }: { row: ArchiveRow }) {
         ? row.evidence.observation
         : row.evidence
   ) as Record<string, unknown>;
-  const facts = suppliedFields(source ?? {});
+  return suppliedFields(source ?? {});
+}
+export function ArchiveRecordSummary({ row }: { row: ArchiveRow }) {
+  const facts = sourceFields(row);
   return (
     <div className="space-y-3">
       {Object.keys(facts).length ? <FieldFacts fields={facts} /> : null}
@@ -165,7 +173,104 @@ export function ArchiveRecordSummary({ row }: { row: ArchiveRow }) {
     </div>
   );
 }
-export function ArchiveChoiceSummary({ choice, row }: { choice: ArchiveReviewItem; row?: ArchiveRow }) {
+export function ArchiveFieldComparison({
+  choice,
+  row,
+  reviewed,
+  title,
+}: {
+  choice: Extract<ArchiveReviewItem, { fields: unknown }>;
+  row?: ArchiveRow | undefined;
+  reviewed?: { reviewRevision: number; status: string } | undefined;
+  title?: string | undefined;
+}) {
+  // A failed preview refresh can leave an older page in place. Never pair it with a new confirmation.
+  const revision = row && reviewed?.reviewRevision === row.reviewRevision ? row.review : null;
+  const current = revision?.current as Record<string, unknown> | undefined;
+  const source = row ? sourceFields(row) : {};
+  const section = choice.kind === 'annotation' ? 'annotations' : choice.kind === 'journal' ? 'journals' : 'provenance';
+  return (
+    <article className="space-y-3 border-t py-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">
+          {sectionLabel(section)} · {title || m.library_archive_present_item({ number: choice.ordinal })}
+        </h3>
+        <EvidenceDetails
+          value={{ choice, evidence: row?.evidence, reviewed, review: revision }}
+          title={m.library_archive_progress_exact()}
+        />
+      </div>
+      {reviewed && <p className="text-sm">{statusLabel(reviewed.status)}</p>}
+      {choice.kind === 'journal' && <p className="text-sm">{m.library_archive_compare_diary()}</p>}
+      {choice.kind === 'observation' && (
+        <p>
+          {choice.action === 'admit' ? m.library_archive_observation_admit() : m.library_archive_observation_correct()}
+        </p>
+      )}
+      {reviewed && !revision && <p role="status">{m.library_archive_present_unavailable()}</p>}
+      <dl className="divide-y">
+        {Object.entries(choice.fields).map(([field, operation]) => (
+          <div
+            key={field}
+            className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)] sm:gap-6"
+          >
+            <dt className="space-y-1">
+              <span className="block font-semibold">{fieldLabel(field)}</span>
+              <span className={operation === 'clear' ? 'text-sm text-destructive' : 'text-sm font-medium'}>
+                {fieldOperation(operation ?? 'preserve')}
+              </span>
+            </dt>
+            {current && Object.hasOwn(current, field) ? (
+              <dd className="min-w-0 whitespace-pre-wrap">
+                <span className="block text-sm text-muted-foreground">{m.library_archive_entry_current()}</span>
+                {valueText(current[field], field)}
+              </dd>
+            ) : (
+              <dd className="hidden sm:block" />
+            )}
+            {Object.hasOwn(source, field) && (
+              <dd className="min-w-0 whitespace-pre-wrap">
+                <span className="block text-sm text-muted-foreground">{m.library_archive_compare_archive()}</span>
+                {valueText(source[field], field)}
+              </dd>
+            )}
+            {operation === 'clear' && (
+              <dd className="text-sm sm:col-span-3">{m.library_archive_present_clear_warning()}</dd>
+            )}
+          </div>
+        ))}
+      </dl>
+    </article>
+  );
+}
+
+export function ReceiptFields({ row }: { row: SelectedResult }) {
+  if (!row.fields) return null;
+  const labels = {
+    preserved: m.library_archive_compare_preserved(),
+    cleared: m.library_archive_compare_cleared(),
+    accepted: m.library_archive_compare_restored(),
+    unchanged: m.library_archive_compare_equal(),
+  };
+  return (
+    <dl className="max-w-xl space-y-1 text-sm">
+      {Object.entries(row.fields).map(([field, status]) => (
+        <div key={field} className="flex flex-wrap justify-between gap-x-4">
+          <dt>{fieldLabel(field)}</dt>
+          <dd className="font-medium">{labels[status]}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function ArchiveChoiceSummary({
+  choice,
+  row,
+}: {
+  choice: Exclude<ArchiveReviewItem, { fields: unknown }>;
+  row?: ArchiveRow;
+}) {
   return (
     <div className="space-y-3">
       <p className="font-medium">
@@ -189,29 +294,8 @@ export function ArchiveChoiceSummary({ choice, row }: { choice: ArchiveReviewIte
             ? m.library_archive_entry_create_label()
             : m.library_archive_entry_existing_label()}
         </p>
-      ) : choice.kind === 'assignment' ? (
-        <p>{choice.action === 'assign' ? m.library_archive_entry_assign() : m.library_archive_entry_preserve()}</p>
       ) : (
-        <>
-          {choice.kind === 'observation' ? (
-            <p>
-              {choice.action === 'admit'
-                ? m.library_archive_observation_admit()
-                : m.library_archive_observation_correct()}
-            </p>
-          ) : null}
-          <dl className="grid gap-2 sm:grid-cols-2">
-            {Object.entries(choice.fields).map(([field, operation]) => (
-              <div key={field} className="min-w-0 border-t border-border pt-3">
-                <dt className="font-medium">{fieldLabel(field)}</dt>
-                <dd>{fieldOperation(operation ?? 'preserve')}</dd>
-                {operation === 'clear' ? (
-                  <dd className="text-sm">{m.library_archive_present_clear_warning()}</dd>
-                ) : null}
-              </div>
-            ))}
-          </dl>
-        </>
+        <p>{choice.action === 'assign' ? m.library_archive_entry_assign() : m.library_archive_entry_preserve()}</p>
       )}
       <EvidenceDetails value={choice} title={m.library_archive_progress_exact()} />
     </div>
@@ -247,12 +331,12 @@ export function ArchiveNativeReviewSummary({ row }: { row: ArchiveRow }) {
     </section>
   );
 }
-export function ArchiveCurrentFacts({ value }: { value: unknown }) {
+export function ArchiveCurrentFacts({ value, pending }: { value: unknown; pending: boolean }) {
   const envelope = value as Record<string, unknown> | null;
   const facts = (envelope?.libraryEntry ?? envelope?.label ?? envelope) as Record<string, unknown> | null;
   return (
-    <section className="space-y-3">
-      <h3 className="font-semibold">{m.library_archive_entry_current()}</h3>
+    <section className="space-y-2 border-l-2 pl-3">
+      <h4 className="font-semibold">{m.library_archive_entry_current()}</h4>
       {facts ? (
         <>
           {typeof facts.name === 'string' ? <p className="font-medium">{facts.name}</p> : null}
@@ -260,7 +344,7 @@ export function ArchiveCurrentFacts({ value }: { value: unknown }) {
           <FieldFacts fields={suppliedFields(facts)} />
         </>
       ) : null}
-      <p>{m.library_archive_present_current_help()}</p>
+      {pending && <p>{m.library_archive_present_current_help()}</p>}
       <EvidenceDetails value={value} />
     </section>
   );

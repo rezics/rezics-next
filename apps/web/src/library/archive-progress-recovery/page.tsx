@@ -7,7 +7,7 @@ import { ImportFileField } from '../../features/import-review/file-field';
 import { useArchiveRouteLifetime } from '../recovery-lifetime';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref } from '../../paraglide/runtime.js';
+import { localizeHref, getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
 import type { ProgressChoices } from '../progress-profile';
 import { ArchiveRecoveryDeparture } from '../archive-collection-recovery/departure';
@@ -155,7 +155,12 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     <section className="min-w-0 space-y-3" aria-label={m.library_archive_recovery_coverage_title()}>
       {!snap.cancelled && snap.notice !== 'expired' ? (
         <p className="text-sm text-muted-foreground">
-          {m.library_archive_progress_expiry({ at: snap.upload.expiresAt })}
+          {m.library_archive_progress_expiry({
+            at: new Date(snap.upload.expiresAt).toLocaleString(getLocale(), {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            }),
+          })}
         </p>
       ) : null}
       <NativeDisclosure label={m.library_archive_recovery_coverage_title()}>
@@ -312,16 +317,20 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         ) : null}
       </div>
     ) : null;
-  const restoredSession = !snap.pending && snap.result?.progressSession?.id ? (
-    <section className="min-w-0" aria-label={m.library_archive_progress_open_session()}>
-      <a
-        className={buttonVariants({ variant: 'outline' })}
-        href={localizeHref(`/library/progress/${snap.result.progressSession.id}`)}
-      >
-        {m.library_archive_progress_open_session()}
-      </a>
-    </section>
-  ) : null;
+  const restoredSession =
+    !snap.pending && snap.result?.progressSession?.id ? (
+      <section className="min-w-0" aria-label={m.library_archive_progress_open_session()}>
+        <a
+          className={buttonVariants({ variant: 'outline' })}
+          target="_blank"
+          rel="noopener noreferrer"
+          href={localizeHref(`/library/progress/${snap.result.progressSession.id}`)}
+        >
+          {m.library_archive_progress_open_session()}
+        </a>
+        <p className="text-sm text-muted-foreground">{m.books_catalogue_new_tab()}</p>
+      </section>
+    ) : null;
   const archiveActions = snap.upload ? (
     <section
       className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border pt-4"

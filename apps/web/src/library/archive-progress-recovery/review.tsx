@@ -232,7 +232,7 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
 function applicationLabel(state: Application['state'] | undefined) {
   switch (state) {
     case 'applied':
-      return m.library_archive_recovery_complete_title();
+      return m.library_archive_progress_restored();
     case 'partial':
       return m.library_archive_recovery_partial_title();
     case 'stale':
@@ -266,7 +266,9 @@ export function RecoveryResult({
       <p role="status" className="font-medium">
         {unreconciled ? m.library_archive_progress_recoverable() : applicationLabel(outcome?.state)}
       </p>
-      {outcome ? <p>{m.library_archive_present_steps({ count: outcome.acceptedSteps })}</p> : null}
+      {outcome && outcome.state !== 'applied' ? (
+        <p>{m.library_archive_present_steps({ count: outcome.acceptedSteps })}</p>
+      ) : null}
       {unreconciled ? null : (
         <>
           {session ? (

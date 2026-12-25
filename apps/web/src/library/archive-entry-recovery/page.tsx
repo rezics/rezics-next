@@ -10,7 +10,7 @@ import { useArchiveRouteLifetime } from '../recovery-lifetime';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref } from '../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
 import { ArchiveEntryRecoveryJourney, supportedRecoverySection } from './controller';
 
@@ -23,6 +23,8 @@ import { PassageNotebookRestore } from '../passage-notebook/controls';
 import { EvidenceDetails } from '../archive-progress-recovery/review';
 import {
   ArchiveRecordSummary,
+  ArchiveFieldComparison,
+  ReceiptFields,
   ArchiveChoiceSummary,
   ArchiveNativeReviewSummary,
   ArchiveCurrentFacts,
@@ -40,6 +42,7 @@ import type { RecoveryBinding } from './visit';
 
 const control = 'ui-control';
 const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+const uuid = new RegExp('^' + uuidPattern + '$');
 type RecoveryArea = 'records' | 'review' | 'results';
 type FocusIntent = {
   token: number;
@@ -139,6 +142,12 @@ export function ArchiveEntryRecoveryView({
   const state = snapshot?.state;
   const review = state?.review;
   const displayedRows = new Map<number, ArchiveRow>(state?.page?.rows.map((row) => [row.ordinal, row]) ?? []);
+  const locatedTitle = (item: ArchiveReviewItem | undefined) =>
+    item?.kind === 'annotation' &&
+    item.subjectId === snapshot?.located?.subjectId &&
+    item.incarnationId === snapshot.located.incarnationId
+      ? snapshot.located.title
+      : undefined;
   const reviewCurrent = snapshot?.reviewCurrent === true;
   const confirmed = !!review && reviewCurrent && confirmation === review;
   const phase = state?.phase ?? 'idle';
@@ -195,7 +204,10 @@ export function ArchiveEntryRecoveryView({
   useEffect(() => {
     if (!focusIntent?.ready) return;
     const clearIntent = () => setFocusIntent((current) => (current?.token === focusIntent.token ? null : current));
-    if (area !== focusIntent.area) {
+    const retry = focusIntent.trigger.hasAttribute('data-archive-apply')
+      ? workspace.current?.querySelector<HTMLElement>('[data-archive-retry]')
+      : null;
+    if (!retry && area !== focusIntent.area) {
       clearIntent();
       return;
     }
@@ -211,7 +223,7 @@ export function ArchiveEntryRecoveryView({
         : focusIntent.area === 'review'
           ? 'archive-selected-heading'
           : 'archive-results-heading';
-    const target = workspace.current?.querySelector<HTMLElement>(`#${targetId}`);
+    const target = retry ?? workspace.current?.querySelector<HTMLElement>(`#${targetId}`);
     const recover = () => {
       const candidates = [
         focusIntent.trigger,
@@ -256,7 +268,9 @@ export function ArchiveEntryRecoveryView({
     <section aria-label={m.library_archive_entry_cancel()} className="space-y-3 border-t border-border pt-4">
       {locked ? (
         <>
-          <p role="status">{snapshot?.retryOriginal ? m.rwimportsteps_apply_unknown() : statusLabel(phase)}</p>
+          <p role="status" id="archive-attempt-state">
+            {snapshot?.retryOriginal ? m.rwimportsteps_apply_unknown() : statusLabel(phase)}
+          </p>
           {phase === 'cancelling' && snapshot?.retryOriginal ? <p>{statusLabel(phase)}</p> : null}
           {review ? <EvidenceDetails value={review.body} title={m.library_archive_progress_exact()} /> : null}
           {snapshot?.retryOriginal ? (
@@ -266,6 +280,9 @@ export function ArchiveEntryRecoveryView({
               className={control}
               disabled={busy}
               data-archive-focus-trigger="true"
+              data-archive-retry=""
+              data-archive-apply=""
+              aria-describedby="archive-attempt-state"
               onClick={(event) => actWithFocus('results', event.currentTarget, journey!.apply())}
             >
               {m.library_archive_recovery_retry_original()}
@@ -316,9 +333,7 @@ export function ArchiveEntryRecoveryView({
     ) : (
       <nav aria-label={m.library_archive_steps()}>
         <ol className="grid grid-cols-2 items-stretch gap-2 text-sm sm:flex sm:flex-wrap">
-          <li className="flex min-w-0 items-center px-3 text-muted-foreground">
-            1. {m.library_archive_upload_step()}
-          </li>
+          <li className="flex min-w-0 items-center px-3 text-muted-foreground">1. {m.library_archive_upload_step()}</li>
           {(
             [
               ['records', m.library_archive_entry_map_step(), 'archive-rows', !hasUpload || terminal],
@@ -435,9 +450,6 @@ export function ArchiveEntryRecoveryView({
   );
   const inventory = hasUpload ? (
     <section aria-labelledby="archive-inventory" className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        {m.library_archive_entry_expiry({ date: state!.upload!.metadata.expiresAt })}
-      </p>
       <details className="border-t border-border pt-3">
         <LibraryDisclosureSummary id="archive-inventory" className={control + ' cursor-pointer font-semibold'}>
           {m.library_archive_entry_inventory()}
@@ -479,36 +491,40 @@ export function ArchiveEntryRecoveryView({
   const windowNavigation =
     area === 'records' && hasUpload ? (
       <div className="flex flex-wrap gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          data-archive-focus-trigger="true"
-          disabled={previewBusy || state!.pageNavigation.previous.length === 0}
-          onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('previous'))}
-        >
-          {m.library_window_previous()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          data-archive-focus-trigger="true"
-          disabled={previewBusy}
-          onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('first'))}
-        >
-          {m.library_archive_entry_first()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          data-archive-focus-trigger="true"
-          disabled={previewBusy || state!.page?.context.next == null}
-          onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('next'))}
-        >
-          {m.library_archive_entry_next()}
-        </Button>
+        {(state!.pageNavigation.previous.length > 0 || state!.page?.context.next != null) && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className={control}
+              data-archive-focus-trigger="true"
+              disabled={previewBusy || state!.pageNavigation.previous.length === 0}
+              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('previous'))}
+            >
+              {m.library_window_previous()}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={control}
+              data-archive-focus-trigger="true"
+              disabled={previewBusy}
+              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('first'))}
+            >
+              {m.library_archive_entry_first()}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={control}
+              data-archive-focus-trigger="true"
+              disabled={previewBusy || state!.page?.context.next == null}
+              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('next'))}
+            >
+              {m.library_archive_entry_next()}
+            </Button>
+          </>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -534,36 +550,40 @@ export function ArchiveEntryRecoveryView({
       </div>
     ) : area === 'results' && (hasUpload || state?.results) && phase !== 'expired' ? (
       <div className="flex flex-wrap gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          data-archive-focus-trigger="true"
-          disabled={busy || state!.resultsNavigation.previous.length === 0}
-          onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('previous'))}
-        >
-          {m.library_window_previous()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          data-archive-focus-trigger="true"
-          disabled={busy}
-          onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('first'))}
-        >
-          {m.library_archive_entry_first()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          data-archive-focus-trigger="true"
-          disabled={busy || state!.results?.context.next == null}
-          onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('next'))}
-        >
-          {m.library_archive_entry_next()}
-        </Button>
+        {(state!.resultsNavigation.previous.length > 0 || state!.results?.context.next != null) && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className={control}
+              data-archive-focus-trigger="true"
+              disabled={busy || state!.resultsNavigation.previous.length === 0}
+              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('previous'))}
+            >
+              {m.library_window_previous()}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={control}
+              data-archive-focus-trigger="true"
+              disabled={busy}
+              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('first'))}
+            >
+              {m.library_archive_entry_first()}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={control}
+              data-archive-focus-trigger="true"
+              disabled={busy || state!.results?.context.next == null}
+              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('next'))}
+            >
+              {m.library_archive_entry_next()}
+            </Button>
+          </>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -588,8 +608,15 @@ export function ArchiveEntryRecoveryView({
         )}
       </div>
     ) : null;
+  const accepted = new Set(
+    state?.results?.rows
+      .filter((row) => row.status === 'acknowledged' || row.status === 'accepted')
+      .map((row) => row.ordinal),
+  );
   const canMap = (row: ArchiveRow) =>
-    supportedRecoverySection(row.section) && !['unsupported', 'applying', 'acknowledged'].includes(row.status);
+    supportedRecoverySection(row.section) &&
+    !accepted.has(row.ordinal) &&
+    !['unsupported', 'applying', 'acknowledged'].includes(row.status);
   const records =
     (hasUpload || state?.results) && !terminal ? (
       <section
@@ -605,7 +632,9 @@ export function ArchiveEntryRecoveryView({
         >
           {m.library_archive_entry_records()}
         </h2>
-        {state!.page?.rows.some(canMap) ? <p>{m.library_archive_entry_mapping_help()}</p> : null}
+        {state!.page?.rows.some((row) => canMap(row) && ['entries', 'labels', 'assignments'].includes(row.section)) ? (
+          <p>{m.library_archive_entry_mapping_help()}</p>
+        ) : null}
         {state!.results ? <p>{m.library_archive_entry_edit_help()}</p> : null}
         {state!.page?.rows.length === 0 && <p>{m.library_archive_entry_empty()}</p>}
         {state!.page?.rows.map((row) => (
@@ -619,7 +648,11 @@ export function ArchiveEntryRecoveryView({
                   {row.review ? null : <> · {statusLabel(row.status)}</>}
                 </p>
                 <ArchiveRecordSummary row={row} />
-                <ArchiveNativeReviewSummary row={row} />
+                {accepted.has(row.ordinal) ? (
+                  <p>{m.library_archive_present_acknowledged()}</p>
+                ) : (
+                  <ArchiveNativeReviewSummary row={row} />
+                )}
               </>
             }
             operation={
@@ -627,6 +660,7 @@ export function ArchiveEntryRecoveryView({
                 {canMap(row) ? (
                   row.section === 'annotations' ? (
                     <AnnotationMappingForm
+                      journey={journey!}
                       key={row.ordinal + ':' + state!.upload!.id}
                       row={row}
                       disabled={selectionBlocked(row.ordinal)}
@@ -705,11 +739,34 @@ export function ArchiveEntryRecoveryView({
         >
           {m.library_archive_entry_selected({ count: selectedCount })}
         </h2>
-        {state!.choices.some(({ choice }) => choice.kind === 'assignment' || choice.kind === 'label') ? (
+        {state!.choices.some(({ choice }) => choice.kind === 'assignment') ? (
           <p>{m.library_archive_entry_assignment_help()}</p>
         ) : null}
         {state!.choices.map((choice) => {
           const row = displayedRows.get(choice.ordinal);
+          const remove = (
+            <Button
+              type="button"
+              variant="outline"
+              className={control}
+              disabled={busy || locked}
+              onClick={() => journey!.unselect(choice.ordinal)}
+            >
+              {m.library_archive_entry_unselect({ ordinal: choice.ordinal })}
+            </Button>
+          );
+          if ('fields' in choice.choice)
+            return (
+              <div key={choice.ordinal}>
+                <ArchiveFieldComparison
+                  choice={choice.choice}
+                  row={row}
+                  title={locatedTitle(choice.choice)}
+                  reviewed={snapshot?.reviewed.find((item) => item.ordinal === choice.ordinal)}
+                />
+                {remove}
+              </div>
+            );
           return (
             <ArchiveEntryRecordLayout
               key={choice.ordinal}
@@ -717,15 +774,7 @@ export function ArchiveEntryRecoveryView({
               operation={
                 <>
                   <ArchiveChoiceSummary choice={choice.choice} {...(row === undefined ? {} : { row })} />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={control}
-                    disabled={busy || locked}
-                    onClick={() => journey!.unselect(choice.ordinal)}
-                  >
-                    {m.library_archive_entry_unselect({ ordinal: choice.ordinal })}
-                  </Button>
+                  {remove}
                 </>
               }
             />
@@ -784,19 +833,21 @@ export function ArchiveEntryRecoveryView({
         </Button>
         {review && (
           <div className="space-y-3 border-t border-border pt-4">
-            <ImportBatchList>
-              {snapshot!.reviewed.map((item) => {
-                const row = displayedRows.get(item.ordinal);
-                return (
-                  <ImportBatchItem
-                    key={item.ordinal}
-                    title={row ? recordTitle(row) : m.library_archive_present_item({ number: item.ordinal })}
-                  >
-                    <p>{statusLabel(item.status)}</p>
-                  </ImportBatchItem>
-                );
-              })}
-            </ImportBatchList>
+            {(snapshot!.reviewed.length > 1 || !state!.choices.some(({ choice }) => 'fields' in choice)) && (
+              <ImportBatchList>
+                {snapshot!.reviewed.map((item) => {
+                  const row = displayedRows.get(item.ordinal);
+                  return (
+                    <ImportBatchItem
+                      key={item.ordinal}
+                      title={row ? recordTitle(row) : m.library_archive_present_item({ number: item.ordinal })}
+                    >
+                      <p>{statusLabel(item.status)}</p>
+                    </ImportBatchItem>
+                  );
+                })}
+              </ImportBatchList>
+            )}
             {reviewCurrent && !locked ? <p>{m.library_archive_entry_confirmation_help()}</p> : null}
             <EvidenceDetails value={review.body} title={m.library_archive_progress_exact()} />
             <label className={locked ? 'hidden' : 'flex min-h-11 items-center gap-3'}>
@@ -818,11 +869,12 @@ export function ArchiveEntryRecoveryView({
               type="button"
               className={locked ? 'hidden' : control}
               disabled={busy || locked || !confirmed}
-              onClick={() => {
+              data-archive-apply=""
+              onClick={(event) => {
                 const current = journey!.snapshot();
                 if (!confirmed || !current.reviewCurrent || current.state?.review !== review) return;
                 setConfirmation(null);
-                act(journey!.apply());
+                actWithFocus('results', event.currentTarget, journey!.apply());
               }}
             >
               {m.library_archive_entry_apply()}
@@ -856,62 +908,90 @@ export function ArchiveEntryRecoveryView({
         >
           {m.library_archive_results_step()}
         </h2>
-        <p>{m.library_archive_entry_result_help()}</p>
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {state!.results?.rows.some((row) => row.subjectId)
+            ? m.library_archive_compare_result()
+            : m.library_archive_entry_result_help()}
+        </p>
         {!state!.results ? <p>{m.library_archive_entry_results_unread()}</p> : null}
         {state!.results?.rows.length === 0 && <p>{m.library_archive_entry_results_empty()}</p>}
         {state!.results?.rows.length ? (
           <ImportBatchList>
             {state!.results.rows.map((row) => {
               const original = displayedRows.get(row.ordinal);
+              const choice = state!.resultSelection.find((choice) => choice.ordinal === row.ordinal)?.choice;
+              const title =
+                locatedTitle(choice) ||
+                (original ? recordTitle(original) : m.library_archive_present_item({ number: row.ordinal }));
+              const current = snapshot?.readback?.row === row ? snapshot.readback : null;
               return (
-                <ImportBatchItem
-                  key={row.ordinal}
-                  title={original ? recordTitle(original) : m.library_archive_present_item({ number: row.ordinal })}
-                >
-                  <p>
-                    {sectionLabel(row.section)} · {statusLabel(row.status)}
-                  </p>
-                  <EvidenceDetails value={row} />
-                  <div className="flex flex-wrap items-start gap-3">
-                    {row.subjectId && (
-                      <>
+                <li key={row.ordinal}>
+                  <article className="min-w-0 space-y-2 py-4 [overflow-wrap:anywhere]">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-semibold">
+                          {row.section === 'labels' ? title : sectionLabel(row.section) + ' · ' + title}
+                        </h3>
+                        <p className="text-sm font-medium">
+                          {row.status === 'unchanged' &&
+                          row.fields &&
+                          Object.values(row.fields).every((status) => status === 'preserved')
+                            ? m.library_archive_present_preserved()
+                            : statusLabel(row.status)}
+                        </p>
+                      </div>
+                      <EvidenceDetails value={row} />
+                    </div>
+                    <ReceiptFields row={row} />
+                    {row.status === 'stale' || row.status === 'current_conflict' ? (
+                      <p>{m.library_archive_recovery_conflict_help()}</p>
+                    ) : null}
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      {(row.subjectId || row.labelId) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className={control}
+                          disabled={busy || phase === 'expired'}
+                          onClick={() => act(journey!.readCurrent(row.ordinal))}
+                        >
+                          {m.library_archive_entry_read_current()}
+                        </Button>
+                      )}
+                      {row.sessionId ? (
+                        <a
+                          className={control + ' inline-flex items-center underline'}
+                          href={localizeHref('/library/progress/' + row.sessionId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {m.library_archive_progress_open_session()}
+                        </a>
+                      ) : null}
+                      {row.subjectId && (
                         <a
                           className={control + ' inline-flex items-center underline'}
                           href={localizeHref('/subjects/' + row.subjectId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
                         >
                           {m.library_archive_entry_subject()}
                         </a>
-                        <a className={control + ' inline-flex items-center underline'} href={localizeHref('/library')}>
-                          {m.library_archive_entry_open_library()}
-                        </a>
-                      </>
-                    )}
-                    {row.sessionId ? (
-                      <a
-                        className={control + ' inline-flex items-center underline'}
-                        href={localizeHref('/library/progress/' + row.sessionId)}
-                      >
-                        {m.library_archive_progress_open_session()}
-                      </a>
+                      )}
+                    </div>
+                    {current?.failed ? (
+                      <p role="alert">{m.library_archive_compare_failed()}</p>
+                    ) : current ? (
+                      <div role="status">
+                        <ArchiveCurrentFacts value={current.value} pending={locked} />
+                      </div>
                     ) : null}
-                    {(row.subjectId || row.labelId) && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={control}
-                        disabled={busy || phase === 'expired'}
-                        onClick={() => act(journey!.readCurrent(row.ordinal))}
-                      >
-                        {m.library_archive_entry_read_current()}
-                      </Button>
-                    )}
-                  </div>
-                </ImportBatchItem>
+                  </article>
+                </li>
               );
             })}
           </ImportBatchList>
         ) : null}
-        {snapshot?.readback && <ArchiveCurrentFacts value={snapshot.readback.value} />}
         {!terminal && (
           <>
             <Button
@@ -930,10 +1010,14 @@ export function ArchiveEntryRecoveryView({
     ) : null;
   const afterBodyActions = (
     <>
-      {(hasUpload || state?.results) && !terminal && !locked ? operation : null}
+      {(hasUpload || state?.results) && !terminal && !locked && !(phase === 'complete' && area === 'results')
+        ? operation
+        : null}
       {phase === 'expired' && (
         <div className="min-w-0 space-y-2">
-          <p id={pruneHelpId} className="text-sm">{m.library_archive_entry_prune_help()}</p>
+          <p id={pruneHelpId} className="text-sm">
+            {m.library_archive_entry_prune_help()}
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -962,7 +1046,7 @@ export function ArchiveEntryRecoveryView({
   const footer = (
     <nav aria-label={m.library_archive_destinations()} className="flex flex-wrap gap-3">
       <a href={localizeHref('/library')} className={control + ' inline-flex items-center underline'}>
-        {m.library_archive_return()}
+        {phase === 'complete' ? m.library_archive_entry_open_library() : m.library_archive_return()}
       </a>
     </nav>
   );
@@ -973,9 +1057,20 @@ export function ArchiveEntryRecoveryView({
       header={header}
       areaNavigation={areaNavigation}
       status={statusContent}
-      upload={uploadPanel}
-      scope={scopePanel}
-      inventory={inventory ? <div className="space-y-3 border-t border-border pt-4">{inventory}</div> : null}
+      upload={hasUpload ? null : uploadPanel}
+      scope={hasUpload ? null : scopePanel}
+      inventory={
+        state?.upload ? (
+          <p className="text-sm text-muted-foreground">
+            {m.library_archive_entry_expiry({
+              date: new Date(state.upload.metadata.expiresAt).toLocaleString(getLocale(), {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+            })}
+          </p>
+        ) : null
+      }
       beforeBodyActions={!terminal && locked ? operation : null}
       windowNavigation={windowNavigation}
       windowNavigationLabel={area === 'results' ? m.library_archive_results_step() : m.library_archive_entry_records()}
@@ -985,6 +1080,13 @@ export function ArchiveEntryRecoveryView({
       afterBodyActions={afterBodyActions}
       footer={
         <div className="min-w-0 space-y-4 border-t pt-4">
+          {hasUpload && (
+            <>
+              {inventory}
+              {scopePanel}
+              {uploadPanel}
+            </>
+          )}
           {passageNotebook}
           <ArchiveRecoveryDestinations current="entries" />
           {footer}
@@ -1193,7 +1295,7 @@ function FieldChoiceSelect({
         {label}
       </FieldLabel>
       <Select<string, false> items={fieldOperationOptions} name={name} disabled={disabled} defaultValue="preserve">
-        <SelectTrigger id={id} aria-labelledby={`${id}-label`} className="block w-full">
+        <SelectTrigger id={id} aria-labelledby={`${id}-label`} className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
@@ -1218,14 +1320,24 @@ function fieldChoice(values: FormData, name: string): 'preserve' | 'set' | 'clea
 
 function AnnotationMappingForm({
   row,
+  journey,
   disabled,
   onChoose,
 }: {
   row: ArchiveRow;
+  journey: ArchiveEntryRecoveryJourney;
   disabled: boolean;
   onChoose: (choice: ArchiveReviewItem) => void;
 }) {
   const prefix = `archive-annotation-${row.ordinal}`;
+  const [target, setTarget] = useState<Awaited<ReturnType<typeof journey.findAnnotationEntry>>>();
+  const [checking, setChecking] = useState(false);
+  const ids = useRef<HTMLDetailsElement>(null);
+  const archivedId =
+    typeof row.evidence.subjectId === 'string' && uuid.test(row.evidence.subjectId) ? row.evidence.subjectId : null;
+  const [subjectId, setSubjectId] = useState('');
+  const [incarnationId, setIncarnationId] = useState('');
+  const candidate = subjectId.trim() || archivedId;
   return (
     <form
       className="space-y-3"
@@ -1244,25 +1356,76 @@ function AnnotationMappingForm({
         });
       }}
     >
-      <fieldset disabled={disabled} className="space-y-3">
-        <label htmlFor={`${prefix}-subject`}>{m.library_archive_entry_subject_id()}</label>
-        <Input
-          id={`${prefix}-subject`}
-          className="block w-full"
-          name="subjectId"
-          required
-          pattern={uuidPattern}
-          autoComplete="off"
-        />
-        <label htmlFor={`${prefix}-incarnation`}>{m.library_archive_personal_incarnation()}</label>
-        <Input
-          id={`${prefix}-incarnation`}
-          className="block w-full"
-          name="incarnationId"
-          required
-          pattern={uuidPattern}
-          autoComplete="off"
-        />
+      <fieldset disabled={disabled || checking} className="space-y-3">
+        <Button
+          type="button"
+          className={control}
+          variant="outline"
+          disabled={!candidate || !uuid.test(candidate)}
+          onClick={async () => {
+            if (!candidate) return;
+            setChecking(true);
+            const found = await journey.findAnnotationEntry(row, candidate);
+            setTarget(found);
+            setChecking(false);
+            setIncarnationId(found?.incarnationId ?? '');
+            if (found) setSubjectId(found.subjectId);
+            if (ids.current) ids.current.open = !found;
+          }}
+        >
+          {m.library_archive_compare_lookup()}
+        </Button>
+        {checking ? (
+          <p role="status">{m.library_archive_entry_working()}</p>
+        ) : target === null ? (
+          <p role="alert">{m.library_archive_compare_unavailable()}</p>
+        ) : target ? (
+          <div role="status" className="space-y-1">
+            <p className="font-medium">
+              {m.library_archive_compare_found()} · {target.title || m.library_archive_present_title_unavailable()}
+            </p>
+            <a
+              className={control + ' inline-flex items-center underline'}
+              href={localizeHref('/subjects/' + target.subjectId)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {m.library_archive_entry_subject()} · {m.books_catalogue_new_tab()}
+            </a>
+          </div>
+        ) : null}
+        <details ref={ids} className="space-y-2">
+          <LibraryDisclosureSummary>{m.library_archive_compare_ids()}</LibraryDisclosureSummary>
+          <label htmlFor={`${prefix}-subject`}>{m.library_archive_entry_subject_id()}</label>
+          <Input
+            id={`${prefix}-subject`}
+            className="block w-full"
+            name="subjectId"
+            value={subjectId}
+            onChange={(event) => {
+              setSubjectId(event.currentTarget.value);
+              if (target) setIncarnationId('');
+              setTarget(undefined);
+            }}
+            required
+            pattern={uuidPattern}
+            autoComplete="off"
+          />
+          <label htmlFor={`${prefix}-incarnation`}>{m.library_archive_personal_incarnation()}</label>
+          <Input
+            id={`${prefix}-incarnation`}
+            className="block w-full"
+            name="incarnationId"
+            value={incarnationId}
+            onChange={(event) => {
+              setTarget(undefined);
+              setIncarnationId(event.currentTarget.value);
+            }}
+            required
+            pattern={uuidPattern}
+            autoComplete="off"
+          />
+        </details>
         <FieldChoiceSelect
           id={`${prefix}-note`}
           name="note"
@@ -1275,7 +1438,12 @@ function AnnotationMappingForm({
           label={m.library_archive_personal_priority()}
           disabled={disabled}
         />
-        <Button type="submit" variant="outline" className={control}>
+        <Button
+          disabled={!uuid.test(subjectId) || !uuid.test(incarnationId)}
+          type="submit"
+          variant="outline"
+          className={control}
+        >
           {m.library_archive_entry_select({ ordinal: row.ordinal })}
         </Button>
       </fieldset>

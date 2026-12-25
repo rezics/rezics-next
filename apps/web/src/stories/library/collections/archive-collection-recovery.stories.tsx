@@ -507,7 +507,9 @@ export const CompletedResult: Story = {
       'href',
       expect.stringContaining(status.collectionId!),
     );
-    await expect(canvas.getByText(m.library_archive_entry_current()).closest('details')).not.toHaveAttribute('open');
+    const exact = await openResourceDetails(canvasElement, m.library_archive_entry_current());
+    await expect(exact.getByText(/Second occurrence note/)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 
