@@ -123,7 +123,7 @@ export function MapExplorer({
       return;
     }
     pending.current = key ? 'detail' : 'list';
-    group(null);
+    if (key && nearby && !nearby.has(key)) group(null);
     onChange({ ...view, selection: key });
   }
   const reset = () => {
@@ -300,7 +300,7 @@ export function MapExplorer({
       }
     >
       {details}
-      {nearby ? (
+      {nearby && !selected ? (
         <div className="flex items-center justify-between gap-2">
           <strong>{m.subject_map_nearby({ count: matches.length })}</strong>
           <Button
@@ -382,7 +382,7 @@ export function MapExplorer({
               type="button"
               size="sm"
               variant={selected === marker ? 'secondary' : 'ghost'}
-              className="ui-control-sm w-full justify-start gap-2 rounded-lg px-2 text-start"
+              className="ui-control-sm w-full scroll-my-24 justify-start gap-2 rounded-lg px-2 text-start"
               aria-pressed={selected === marker}
               onClick={() => select(marker.key)}
             >
