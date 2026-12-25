@@ -7,6 +7,7 @@ import {
   revokedEntitlement,
   fixedEditionTerms,
   setEntitlementStoryMode,
+  setPurchaseHistory,
   type EntitlementStoryMode,
   type MappedEntitlementStoryMode,
 } from '../../../kernel/fake/entitlements';
@@ -14,6 +15,7 @@ import {
   resetEntitlementReaderUnavailable,
   setEntitlementReaderUnavailableEditionId,
 } from '../../../kernel/fake/entitlement-reader-unavailable';
+import { postSubjectOffer } from '../../../kernel/fake/subject-offers';
 import { EntitlementPage } from '../../../checkout/entitlement-page';
 import { benefitReaderHref, capturedBenefit } from '../../../checkout/benefit';
 import { m } from '../../../paraglide/messages.js';
@@ -55,9 +57,7 @@ async function accessDetails(canvasElement: HTMLElement) {
   await userEvent.tab();
   await expect(canvasElement.querySelector('[data-slot="resource-details"] button')).toHaveFocus();
   const details = await openResourceDetails(canvasElement, m.entitlements_technical_details());
-  await userEvent.click(
-    details.getByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }),
-  );
+  await userEvent.click(details.getByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }));
   await expect(details.getByText(activeEntitlement.orderId)).toBeVisible();
   return details;
 }
@@ -240,3 +240,35 @@ export const RevokedFixedEdition: Story = {
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
   },
 };
+
+function postAccess(revoked: boolean): Story {
+  return {
+    beforeEach() {
+      setPurchaseHistory([
+        {
+          ...(revoked ? revokedEntitlement : activeEntitlement),
+          contentPost: postSubjectOffer.contentPost,
+          offerId: postSubjectOffer.id,
+        },
+      ]);
+      return () => setPurchaseHistory();
+    },
+    render: () => (
+      <PageStory visitor="Signed In" credentialMode="session" path={`/entitlements/${activeEntitlement.id}`} />
+    ),
+    async play({ canvasElement }) {
+      const canvas = within(canvasElement);
+      await canvas.findByRole('heading', { name: m.benefit_post_heading() });
+      if (revoked) {
+        await expect(canvas.queryByRole('button', { name: m.thread_history_show() })).toBeNull();
+        await expect(canvas.getByText(m.entitlements_refund_consequence())).toBeVisible();
+      } else {
+        await userEvent.click(await canvas.findByRole('button', { name: m.thread_history_show() }));
+        await canvas.findByText(m.thread_history_unavailable());
+      }
+      await expect(canvas.getByRole('link', { name: m.order_receipt() })).toBeVisible();
+    },
+  };
+}
+export const UnavailablePostHistory: Story = postAccess(false);
+export const RefundedPost: Story = postAccess(true);

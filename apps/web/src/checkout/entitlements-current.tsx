@@ -27,6 +27,7 @@ type PageProps<T> = {
   continuation?: boolean;
   navigation?: BuyerHistoryNavigation | undefined;
   history?: PurchaseHistoryPosition | undefined;
+  viewerId?: string;
   onOpenReader?: (editionId: string, href: string) => boolean;
 };
 type CurrentProps<T extends Page> = {
@@ -239,7 +240,7 @@ function EntitlementsRead<T extends Page>({
       retry={retry}
       history={history}
       navigation={address.kind === 'list' ? navigation.controls : undefined}
-      {...(address.kind === 'detail' ? { onOpenReader } : {})}
+      {...(address.kind === 'detail' ? { onOpenReader, viewerId: subject } : {})}
     />
   );
 }

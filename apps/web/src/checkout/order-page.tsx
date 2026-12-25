@@ -409,10 +409,14 @@ function OrderLifetime({
         {paid && order.benefit?.kind === 'mapped' ? (
           <div
             onClickCapture={(event) => {
-              if (!benefitOrigin?.isCurrent()) event.preventDefault();
+              if (!origin.isCurrent() || !benefitOrigin?.isCurrent()) {
+                event.preventDefault();
+                event.stopPropagation();
+              }
             }}
           >
             <BenefitReader
+              viewerId={benefitOrigin?.observed.subject}
               benefit={order.benefit}
               locale={locale}
               active={

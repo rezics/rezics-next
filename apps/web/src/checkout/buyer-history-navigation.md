@@ -33,6 +33,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   entitlement. Otherwise refresh the record. A conflicting revocation marker rules out the reader. Only actual
   grant and revocation timestamps belong in access history. Neither polling nor requesting reconciliation
   creates an event or changes the recorded money.
+- Active Post purchases let the buyer open Content’s revision history from the receipt or access record.
+  Only the buyer’s explicit request reads history. Content checks the current reader and chooses the
+  eligible versions. A purchase never supplies a revision ID or a presumed current version.
 
 Check a repeated title with different outcomes, a changed offer, a refund and a later access page through
 its receipt and back at desktop and phone widths. Use the routed Commerce stories and repeat with keyboard

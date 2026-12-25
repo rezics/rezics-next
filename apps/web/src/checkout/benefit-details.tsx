@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { ResourceIdentifier } from '../resource-identifier';
 import { BookOpen } from 'lucide-react';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
@@ -7,7 +8,10 @@ import { PublicCredit } from '../identity/public-credit';
 import { getLocale } from '../paraglide/runtime.js';
 import { benefitReaderHref, type CapturedBenefit } from './benefit';
 
+const PostHistory = lazy(async () => ({ default: (await import('../threads/post-history')).PostHistory }));
+
 export function BenefitReader({
+  viewerId,
   benefit,
   active,
   locale,
@@ -15,10 +19,20 @@ export function BenefitReader({
 }: {
   benefit: CapturedBenefit;
   active: boolean;
+  viewerId?: string | null | undefined;
   locale: string;
   onOpenReader?: ((editionId: string, href: string) => boolean) | undefined;
 }) {
-  if (benefit.kind !== 'mapped') return null;
+  if (!active || benefit.kind !== 'mapped') return null;
+  if (benefit.terms.delivery === 'eligible-post-revisions') {
+    // The sale names a Post. Only Content can disclose versions to the current reader.
+    if (!viewerId) return null;
+    return (
+      <Suspense fallback={<p role="status">{m.thread_history_loading()}</p>}>
+        <PostHistory postId={benefit.terms.benefit.resource.id} viewerId={viewerId} readAuthority={benefit.terms} />
+      </Suspense>
+    );
+  }
   const href = benefitReaderHref(benefit, active, locale);
   if (!href) return null;
   return (
