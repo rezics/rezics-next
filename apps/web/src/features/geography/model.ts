@@ -42,7 +42,6 @@ export type GeoRow = {
   id: string;
   subjectId: string;
   label: string;
-  description?: string;
   kind: Exclude<GeoLayer, 'all'>;
   geometry: EarthGeometry;
   distanceMeters?: number;
@@ -154,7 +153,14 @@ export function changeGeoFilters(
   if (change === 'clear') return geoSearch({ lon, lat, z, zone, subject: pinned ? subject : undefined });
   if ('q' in change || 'layer' in change) {
     const { selected: _selected, cursor: _cursor, ...criteria } = search;
-    return geoSearch({ ...criteria, ...change });
+    const next = geoSearch({ ...criteria, ...change });
+    // A pan is not a geographic filter. Only an explicit window or fixed scope limits a new place search.
+    if (next.q && next.q !== q && !pinned && !subject && !next.bounds) {
+      delete next.lon;
+      delete next.lat;
+      delete next.z;
+    }
+    return next;
   }
   if (pinned) return;
   if ('area' in change) return geoSearch({ area: change.area });

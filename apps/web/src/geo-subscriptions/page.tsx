@@ -8,6 +8,9 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CircleDotIcon, MapIcon, MapPinIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { useGeoAdmission } from '../features/geography/admission';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { AreaPicker, CenterPicker, type AreaQuery } from './area-picker';
+import { createGeoReaderPort, readGeoPlacements } from '../features/geography/transport';
 import { GeoChoice, GeographyLink } from '../geo/controls';
 import { PageHeading } from '../shell/page-heading';
 import {
@@ -109,12 +112,16 @@ function AreaReturn({
 
 function ConditionEditor({
   draft,
+  query,
+  names,
   disabled,
   stale,
   onSave,
   onCancel,
 }: {
   draft: Draft;
+  query: AreaQuery | undefined;
+  names: Map<string, string> | undefined;
   disabled: boolean;
   stale: boolean;
   onSave: (condition: GeoSubscriptionCondition) => void;
@@ -125,16 +132,41 @@ function ConditionEditor({
   const [invalid, setInvalid] = useState(false);
   const id = useId();
   const areaId = draft.kind === 'create' ? draft.area : original?.kind === 'area' ? original.areaSubjectId : undefined;
+  const [area, setArea] = useState(areaId ?? '');
+  const [choice, setChoice] = useState<{ id: string; title: string }>();
+  const [mode, setMode] = useState<'search' | 'id' | 'selected'>(areaId ? 'selected' : 'search');
+  const searching = mode === 'search' && !!query;
+  const selected = mode === 'selected';
+  const areaFields = useRef<HTMLFieldSetElement>(null);
+  const moveFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    areaFields.current?.querySelector<HTMLElement>('h3, input')?.focus();
+  }, [searching, selected]);
+  const label = names?.get(area) ?? (query && choice?.id === area ? choice.title : undefined);
   const radius = original?.kind === 'radius' ? original : undefined;
+  const [latitude, setLatitude] = useState(String(radius?.center[1] ?? ''));
+  const [longitude, setLongitude] = useState(String(radius?.center[0] ?? ''));
+  const [centerName, setCenterName] = useState('');
+  const [findingCenter, setFindingCenter] = useState(false);
+  const choosing = kind === 'area' ? searching : findingCenter && !!query;
+  const distance = useRef<HTMLInputElement>(null);
   const field = (name: string) => `${id}-${name}`;
+
+  function changeMode(next: 'search' | 'id') {
+    moveFocus.current = true;
+    setMode(next);
+    setInvalid(false);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled || stale) return;
+    if (disabled || stale || choosing) return;
     const values = new FormData(event.currentTarget);
     const condition =
       kind === 'area'
-        ? { kind, areaSubjectId: String(values.get('area') ?? '').trim() }
+        ? { kind, areaSubjectId: area.trim() }
         : {
             kind,
             center: [Number(values.get('longitude')), Number(values.get('latitude'))],
@@ -163,19 +195,104 @@ function ConditionEditor({
             }}
           />
         </div>
-        <fieldset hidden={kind !== 'area'} disabled={kind !== 'area'} className="min-w-0 max-w-lg space-y-2">
-          <Label htmlFor={field('area')}>{m.geo_subscription_area_id()}</Label>
-          <Input
-            id={field('area')}
-            name="area"
-            defaultValue={areaId}
-            required
-            maxLength={36}
-            spellCheck={false}
-            autoComplete="off"
-          />
+        <fieldset
+          ref={areaFields}
+          hidden={kind !== 'area'}
+          disabled={kind !== 'area'}
+          className="min-w-0 max-w-lg space-y-2"
+        >
+          {searching ? (
+            <AreaPicker
+              query={query}
+              disabled={disabled || stale || kind !== 'area'}
+              onSelect={(selected) => {
+                moveFocus.current = true;
+                setChoice(selected);
+                setArea(selected.id);
+                setMode('selected');
+                setInvalid(false);
+              }}
+            />
+          ) : selected ? (
+            <div className="flex min-w-0 items-start gap-2">
+              <MapPinIcon aria-hidden="true" className="mt-1 size-5 shrink-0" />
+              <div className="min-w-0">
+                <h3 tabIndex={-1} className="scroll-mt-24 text-lg font-semibold wrap-anywhere">
+                  <bdi>{label || m.geo_subscription_fixed_area()}</bdi>
+                </h3>
+                <code className="break-all text-xs text-muted-foreground">{area}</code>
+              </div>
+            </div>
+          ) : (
+            <>
+              <Label htmlFor={field('area')}>{m.geo_subscription_area_id()}</Label>
+              <Input
+                id={field('area')}
+                name="area"
+                value={area}
+                onChange={(event) => {
+                  setMode('id');
+                  setArea(event.currentTarget.value);
+                  setInvalid(false);
+                }}
+                required
+                maxLength={36}
+                spellCheck={false}
+                autoComplete="off"
+              />
+              {label && <bdi className="block font-medium">{label}</bdi>}
+            </>
+          )}
+          <div className="flex flex-wrap gap-x-4">
+            {!searching && query && (
+              <Button
+                type="button"
+                variant="link"
+                className="ui-control px-0"
+                disabled={stale}
+                onClick={() => changeMode('search')}
+              >
+                {m.geography_search_label()}
+              </Button>
+            )}
+            {(searching || selected) && (
+              <Button
+                type="button"
+                variant="link"
+                className="ui-control px-0"
+                disabled={stale}
+                onClick={() => changeMode('id')}
+              >
+                {m.geo_subscription_area_id()}
+              </Button>
+            )}
+          </div>
         </fieldset>
         <fieldset hidden={kind !== 'radius'} disabled={kind !== 'radius'} className="min-w-0">
+          {query && (
+            <NativeDisclosure
+              label={m.geography_search_label()}
+              open={findingCenter}
+              onToggle={(event) => setFindingCenter(event.currentTarget.open)}
+              className="mb-2 max-w-lg"
+            >
+              {findingCenter && (
+                <CenterPicker
+                  query={query}
+                  disabled={disabled || stale || kind !== 'radius'}
+                  onSelect={({ title, center }) => {
+                    setLongitude(String(center[0]));
+                    setLatitude(String(center[1]));
+                    setCenterName(title);
+                    setFindingCenter(false);
+                    setInvalid(false);
+                    distance.current?.focus();
+                  }}
+                />
+              )}
+            </NativeDisclosure>
+          )}
+          {query && centerName && <bdi className="mb-3 block text-lg font-semibold wrap-anywhere">{centerName}</bdi>}
           <div className="grid min-w-0 gap-4 sm:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor={field('latitude')}>{m.geo_subscription_latitude()}</Label>
@@ -187,7 +304,11 @@ function ConditionEditor({
                 step="any"
                 min={-90}
                 max={90}
-                defaultValue={radius?.center[1]}
+                value={latitude}
+                onChange={(event) => {
+                  setLatitude(event.currentTarget.value);
+                  setCenterName('');
+                }}
               />
             </div>
             <div className="space-y-2">
@@ -200,12 +321,17 @@ function ConditionEditor({
                 step="any"
                 min={-180}
                 max={180}
-                defaultValue={radius?.center[0]}
+                value={longitude}
+                onChange={(event) => {
+                  setLongitude(event.currentTarget.value);
+                  setCenterName('');
+                }}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor={field('distance')}>{m.geo_subscription_radius_meters()}</Label>
               <Input
+                ref={distance}
                 id={field('distance')}
                 name="distance"
                 type="number"
@@ -220,7 +346,7 @@ function ConditionEditor({
         </fieldset>
         {invalid ? <p role="alert">{m.geo_subscription_invalid()}</p> : null}
         <div className="flex flex-wrap gap-2">
-          <Button className="ui-control" type="submit" disabled={stale}>
+          <Button className="ui-control" type="submit" disabled={stale || choosing}>
             {m.settings_notification_save()}
           </Button>
           <Button className="ui-control" type="button" variant="outline" onClick={onCancel}>
@@ -244,7 +370,6 @@ export type SubscriptionPort = {
 
 const nativePort: SubscriptionPort = {
   async names(expectedReader, locale, subjectIds, signal) {
-    const { readGeoPlacements } = await import('../features/geography/transport');
     const result = await readGeoPlacements({ expectedReader, locale, subjectIds }, signal);
     const names = new Map<string, string>();
     if (result.state === 'ready') {
@@ -292,6 +417,11 @@ export function GeoSubscriptionsPage(props: PageProps) {
       {...props}
       key={session.subject}
       port={nativePort}
+      areaQuery={
+        reader.state === 'ready' && reader.subject === session.subject
+          ? createGeoReaderPort(reader, getLocale()).query
+          : undefined
+      }
       canReadNames={reader.state === 'ready' && reader.subject === session.subject}
       viewer={session.subject}
       credential={session.csrfToken}
@@ -306,7 +436,14 @@ export function SubscriptionInventory({
   viewer,
   credential,
   canReadNames = true,
-}: PageProps & { canReadNames?: boolean; port: SubscriptionPort; viewer: string; credential: string }) {
+  areaQuery,
+}: PageProps & {
+  areaQuery?: AreaQuery | undefined;
+  canReadNames?: boolean;
+  port: SubscriptionPort;
+  viewer: string;
+  credential: string;
+}) {
   const [observation, setPage] = useState(initial);
   const page =
     observation.kind === 'ready' && (observation.accountId !== viewer || observation.csrfToken !== credential)
@@ -542,6 +679,8 @@ export function SubscriptionInventory({
               <ConditionEditor
                 key={edit?.id ?? 'create'}
                 draft={draft}
+                query={canReadNames ? areaQuery : undefined}
+                names={labels}
                 stale={stale}
                 disabled={disabled}
                 onSave={(condition) =>
