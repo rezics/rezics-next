@@ -24,6 +24,18 @@ A case opened from [Staff tasks](../staff/README.md) returns to that staff visit
 the workbench returns to the originating catalogue filter, order and page. Bind the return to the adjacent
 history entries and reader. Recheck the list on arrival. Opening an independent link grants no return state.
 
+## Catalogue decisions
+
+Keep the selected target and submitted evidence separate. Show the admitted current label and retain the exact
+target ID when the public record is unavailable. A retry belongs to the command's original report and target
+even when another row is selected. Session-bound commands send the current CSRF header.
+
+Subject visibility and report outcome are independent observations. A visibility receipt confirms the change to
+the Subject. Only a report read confirms its [resulting outcome](../../../../services/kernel/src/content/README.md).
+Restoration leaves resolved reports closed. An ordinary missing Subject with an admitted report list can offer
+a restoration request. A redirect, refused report read or failed load cannot establish that condition. The writer
+checks the applicable Global permission independently for each command.
+
 ## Team coordination
 
 A publication, Realm or exact catalogue case displays the current assignment and the ten most recent internal

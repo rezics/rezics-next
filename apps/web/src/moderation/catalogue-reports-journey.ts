@@ -13,6 +13,7 @@ import {
   type CatalogueReportsRead,
   type CatalogueReportsReader,
   type CatalogueSubjectRead,
+  type CatalogueSubjectResult,
   type CatalogueSubjectReader,
 } from './catalogue-reports-read';
 import { createPrivateReaderLifetime } from './private-reader-lifetime';
@@ -35,9 +36,18 @@ export type CatalogueReportsPageState =
       command?: CatalogueReportsCommandContext | null;
     };
 export type CatalogueSubjectState =
-  | { state: 'idle' | 'loading' | 'unavailable' | 'error' }
-  | { state: 'loaded'; subject: { id: string; label: string; description: string | null; type: string } }
+  | { state: 'idle' | 'loading' }
+  | CatalogueSubjectResult
   | { state: 'changed'; visibility: 'visible' | 'hidden' | 'taken_down' };
+export function canRequestRestore(report: CatalogueReport, subject: CatalogueSubjectState) {
+  return (
+    report.target.kind === 'subject' &&
+    (report.outcome === 'actioned' || (report.outcome === null && report.canDismiss !== false)) &&
+    ((subject.state === 'unavailable' && subject.canRequestRestore === true) ||
+      (subject.state === 'changed' && subject.visibility !== 'visible'))
+  );
+}
+
 type CatalogueManuscriptState =
   | { state: 'idle' | 'loading' | 'error' }
   | ({ state: 'loaded' } & CatalogueManuscriptInspection);
@@ -51,6 +61,7 @@ export type CatalogueReportsActionState =
   | { state: 'confirmed'; result: Extract<CatalogueReportActionResult, { ok: true }>['result'] };
 
 export type CatalogueReportsCommandContext = {
+  targetLabel?: string;
   report: CatalogueReport;
   input: CatalogueReportActionInput;
 };
@@ -244,7 +255,7 @@ export function createCatalogueReportsJourney({
         if (!owner.owns(ticket) || attempt !== selectionGeneration) return;
         if (current.subjectId !== report.target.id || !(await owner.accepts(current))) return owner.retire();
         if (!owner.owns(ticket) || attempt !== selectionGeneration) return;
-        if (current.result.state === 'loaded' && current.result.report) mergeOutcome(current.result.report);
+        if (current.result.state !== 'error' && current.result.report) mergeOutcome(current.result.report);
         subject = current.result;
       }
     } catch {
@@ -430,6 +441,8 @@ export function createCatalogueReportsJourney({
         )
           return;
       } else if (actionName === 'take-down') return;
+      if (actionName === 'dismiss' && report.canDismiss === false) return;
+      if (actionName === 'restore' && !canRequestRestore(report, subject)) return;
       if (actionName === 'hide' && subject.state !== 'loaded') return;
       if (actionName !== 'dismiss' && (!reason.trim() || Array.from(reason.trim()).length > 1024)) {
         actionState = { state: 'invalid' };
@@ -454,7 +467,16 @@ export function createCatalogueReportsJourney({
             : { action: actionName, reportId: report.id, subjectId: report.target.id, reason: reason.trim() };
       const idempotencyKey = identity.keyFor(intent);
       command = Object.freeze({ ...intent, idempotencyKey }) as CatalogueReportActionInput;
+      // The selected row can change before a receipt arrives. Retain only the
+      // admitted label for this command, never a live link to another row.
+      const targetLabel =
+        report.target.kind === 'subject' && subject.state === 'loaded' && subject.subject.id === report.target.id
+          ? subject.subject.label
+          : report.target.kind === 'account' && account.state === 'loaded' && account.profile
+            ? '@' + account.profile.handle
+            : null;
       commandContext = Object.freeze({
+        ...(targetLabel ? { targetLabel } : {}),
         report: Object.freeze({ ...report, target: Object.freeze({ ...report.target }) }),
         input: command,
       });
