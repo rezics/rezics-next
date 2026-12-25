@@ -1,3 +1,4 @@
+import { ReaderDrafts } from './ReaderDrafts';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { errorText, isLocal, isServer, readLibrary, useLibrary } from './library';
@@ -21,7 +22,11 @@ function NewTab({ updates }: { updates: boolean }) {
     );
   if (!library) return null;
   const space = library.spaces.find((s) => s.id === library.current) ?? library.spaces[0];
-  return <Workspace key={space.id} space={space} spaces={library.spaces} openUpdates={openUpdates} />;
+  return (
+    <ReaderDrafts spaces={library.spaces}>
+      <Workspace space={space} spaces={library.spaces} openUpdates={openUpdates} />
+    </ReaderDrafts>
+  );
 }
 
 async function start() {

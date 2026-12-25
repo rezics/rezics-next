@@ -1,5 +1,8 @@
 import { key, type Library } from '../../../browser/src/workspace/store';
 
+import { vaultPage, workspacePage } from '../../../../packages/browser-contract/src/workspace';
+import { research, researchTabs } from './research-window';
+
 export let reviseReadingList: (() => Promise<void>) | undefined;
 
 export function changes<T>() {
@@ -18,6 +21,7 @@ export function windowFixture(
   receipt: (message: string) => void,
   selection: boolean,
   access?: 'review' | 'retry',
+  desk = false,
 ) {
   let library: Library = {
     current: 'personal',
@@ -33,10 +37,22 @@ export function windowFixture(
       { id: 'studio', name: 'Studio', items: [] },
     ],
   };
-  const tabs = [
-    { id: 1, title: 'Sign in to Studio', url: 'https://mail.example.invalid/sign-in', groupId: -1 },
-    { id: 2, title: 'Summer catalogue', url: 'https://books.example.invalid/summer', groupId: -1 },
-  ];
+  if (desk) {
+    library.current = research.id;
+    library.spaces.unshift(structuredClone(research));
+  }
+  type PreviewTab = (typeof researchTabs)[number] & {
+    splitViewId?: number;
+    pinned?: boolean;
+    discarded?: boolean;
+    lastAccessed?: number;
+  };
+  const tabs: PreviewTab[] = desk
+    ? structuredClone(researchTabs)
+    : [
+        { id: 1, title: 'Sign in to Studio', url: 'https://mail.example.invalid/sign-in', groupId: -1 },
+        { id: 2, title: 'Summer catalogue', url: 'https://books.example.invalid/summer', groupId: -1 },
+      ];
   if (selection) {
     tabs.push(
       {
@@ -53,14 +69,34 @@ export function windowFixture(
       },
       { id: 5, title: 'Settings', url: 'chrome://settings/', groupId: -1 },
     );
-    library.spaces[0].items.push({
+    library.spaces[0]!.items.push({
       kind: 'site',
       id: 'maps',
       name: 'Route map',
       url: 'https://harbor.example.invalid/map',
     });
   }
+  const session: Record<string, unknown> = desk ? { workspaceTabs: { 4: 'personal' } } : {};
+  const onSessionChange = changes<Record<string, { newValue: unknown }>>();
   let next = tabs.length + 1;
+  let split = 0;
+  let accessed = tabs.length;
+  function pair(first: PreviewTab, second: PreviewTab) {
+    first.splitViewId = second.splitViewId = ++split;
+    onUpdated.emit(second.id);
+    return split;
+  }
+  const live = (tab: (typeof tabs)[number], index = tabs.indexOf(tab)) => ({
+    status: 'complete',
+    lastAccessed: tabs.length - index,
+    active: false,
+    windowId: 11,
+    incognito: false,
+    pinned: false,
+    splitViewId: -1,
+    index,
+    ...structuredClone(tab),
+  });
   const onUpdated = changes<number>();
   const onChanged = changes<Record<string, { newValue: Library }>>();
   const unavailable = async () => {
@@ -73,6 +109,18 @@ export function windowFixture(
   let refuse = access === 'retry';
   const chrome = {
     storage: {
+      session: {
+        onChanged: onSessionChange,
+        async get(name: string) {
+          return { [name]: structuredClone(session[name]) };
+        },
+        async set(values: Record<string, unknown>) {
+          Object.assign(session, structuredClone(values));
+          onSessionChange.emit(
+            Object.fromEntries(Object.entries(values).map(([key, newValue]) => [key, { newValue }])),
+          );
+        },
+      },
       local: {
         onChanged,
         async get(name: string) {
@@ -102,58 +150,99 @@ export function windowFixture(
       contains: async ({ origins }: { origins: string[] }) => origins.every((origin) => grants.has(origin)),
       request: async () => false,
     },
-    runtime: { getURL: () => 'about:blank' },
+    runtime: { getURL: (path: string) => new URL(path, workspacePage).href },
     search: { query: unavailable },
     tabs: {
-      getCurrent: async () => ({ id: 0 }),
-      query: async () => structuredClone(tabs),
+      getCurrent: async () => ({ id: 0, windowId: 11, incognito: false }),
+      query: async () => tabs.map(live),
+      async get(id: number) {
+        const tab = tabs.find((entry) => entry.id === id);
+        if (!tab) return unavailable();
+        return live(tab);
+      },
       onUpdated,
       onRemoved: changes(),
       onDetached: changes(),
-      async create({ url, active }: { url: string; active?: boolean }) {
-        if (url === 'about:blank') return unavailable();
-        if (!url.startsWith('chrome-extension://')) {
-          if (active === false) {
-            if (failOnce) {
-              failOnce = false;
-              return unavailable();
-            }
-            const tab = { id: next++, title: new URL(url).host, url, groupId: -1 };
-            tabs.push(tab);
-            onUpdated.emit(tab.id);
-            return tab;
-          }
-          return receipt('Open ' + url);
-        }
+      async move(id: number, { index }: { index: number }) {
+        const at = tabs.findIndex((tab) => tab.id === id);
+        if (at < 0) return unavailable();
+        const [tab] = tabs.splice(at, 1);
+        tabs.splice(index, 0, tab!);
+        onUpdated.emit(id);
+        return live(tab!);
+      },
+      async discard(id: number) {
+        const tab = tabs.find((t) => t.id === id);
+        if (!tab) return unavailable();
+        tab.discarded = true;
+        onUpdated.emit(id);
+        return live(tab);
+      },
+      async createSplit(ids: number[]) {
+        const a = tabs.find((t) => t.id === ids[0]);
+        const b = tabs.find((t) => t.id === ids[1]);
+        if (!a || !b || Math.abs(tabs.indexOf(a) - tabs.indexOf(b)) !== 1) return unavailable();
+        return pair(a, b);
+      },
+      async unsplit(id: number) {
+        for (const tab of tabs) if (tab.splitViewId === id) delete tab.splitViewId;
+        onUpdated.emit(0);
+      },
+      async create({
+        url,
+        active,
+        splitWithTabId,
+        index,
+      }: {
+        url: string;
+        active?: boolean;
+        splitWithTabId?: number;
+        index?: number;
+      }) {
         if (failOnce) {
           failOnce = false;
-          throw Error('Vault could not open. Try again.');
+          if (url.startsWith(vaultPage)) throw Error('Vault could not open. Try again.');
+          return unavailable();
         }
-        const hash = new URL(url).hash;
-        const title =
-          hash === '#authenticator'
-            ? 'Authenticator · REZICS Vault'
-            : hash === '#account'
-              ? 'REZICS Account'
-              : 'REZICS Vault';
-        const tab = { id: next++, title, url, groupId: -1 };
-        tabs.push(tab);
+        const parsed = new URL(url);
+        let title = parsed.host;
+        if (url.startsWith(workspacePage)) {
+          const id = parsed.hash.split('=')[1];
+          const items = library.spaces.flatMap((space) => [...space.items, ...(space.notes ?? [])]);
+          title = items.find((item) => item.id === id)?.name ?? 'Workspace';
+        } else if (url.startsWith(vaultPage)) {
+          title =
+            parsed.hash === '#authenticator'
+              ? 'Authenticator · REZICS Vault'
+              : parsed.hash === '#account'
+                ? 'REZICS Account'
+                : 'REZICS Vault';
+        }
+        const tab: PreviewTab = { id: next++, title, url, groupId: -1 };
+        const other = tabs.find((t) => t.id === splitWithTabId);
+        if (other) {
+          tabs.splice(index ?? tabs.indexOf(other) + 1, 0, tab);
+          pair(other, tab);
+        } else tabs.push(tab);
         onUpdated.emit(tab.id);
-        receipt('Opened ' + title);
-        return tab;
+        if (active !== false) receipt('Opened ' + tab.title);
+        return live(tab);
       },
       async update(id: number, change: { active?: boolean; pinned?: boolean }) {
         const tab = tabs.find((t) => t.id === id);
         if (!tab) return unavailable();
-        if (change.active) receipt('Returned to ' + tab.title);
-        else {
-          Object.assign(tab, change);
-          onUpdated.emit(id);
-        }
+        if (change.active) {
+          tab.discarded = false;
+          tab.lastAccessed = ++accessed;
+          receipt('Returned to ' + tab.title);
+        } else Object.assign(tab, change);
+        onUpdated.emit(id);
+        return live(tab);
       },
       async remove(id: number) {
         const index = tabs.findIndex((t) => t.id === id);
-        if (index !== -1) tabs.splice(index, 1);
+        const [removed] = index === -1 ? [] : tabs.splice(index, 1);
+        if (removed?.splitViewId != null) await chrome.tabs.unsplit(removed.splitViewId);
         onUpdated.emit(id);
       },
     },
@@ -164,7 +253,7 @@ export function windowFixture(
   }));
   reviseReadingList = async () => {
     const next = structuredClone(library);
-    next.spaces[0].items[1] = {
+    next.spaces[0]!.items[1] = {
       id: 'books',
       kind: 'site',
       name: 'Winter catalogue',

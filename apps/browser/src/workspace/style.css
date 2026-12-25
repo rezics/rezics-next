@@ -45,6 +45,50 @@ body {
   .work {
     @apply mx-auto min-w-0 max-w-5xl p-6;
   }
+  .workspace-home {
+    @apply max-w-[76rem];
+  }
+  .desk {
+    @apply mt-5 grid min-w-0 grid-cols-1 gap-6 lg:mt-7 lg:grid-cols-2 lg:gap-12;
+  }
+  .desk-column {
+    @apply min-w-0;
+  }
+  .desk-column section + section {
+    @apply mt-6 border-t border-border/65 pt-5;
+  }
+  .folder-heading {
+    @apply flex items-center gap-1;
+  }
+  .folder-heading svg:first-child {
+    @apply size-3.5 text-muted-foreground;
+  }
+  .folder-heading [data-drop],
+  .desk h2[data-drop] {
+    @apply bg-accent ring-2 ring-ring;
+  }
+  .folder-contents {
+    @apply ms-3 border-s border-border/70 ps-2;
+  }
+  .folder-contents > .empty {
+    @apply my-1 pb-2 ps-2 text-xs;
+  }
+  .link-folder + .link-folder {
+    @apply mt-2;
+  }
+  .tile[data-kind='ssh'],
+  .tile[data-kind='sftp'],
+  .tile[data-kind='rdp'],
+  .tile[data-kind='vnc'] {
+    @apply bg-teal-500/10 text-teal-700 dark:text-teal-300;
+  }
+  .tile[data-kind='file'],
+  .tile[data-kind='directory'] {
+    @apply bg-amber-500/10 text-amber-700 dark:text-amber-300;
+  }
+  .tile[data-kind='site'] {
+    @apply bg-blue-500/10 text-blue-700 dark:text-blue-300;
+  }
   .work > section,
   .assistant > section {
     @apply mt-6;
@@ -272,7 +316,16 @@ body {
   }
   @media (width < 34rem) {
     .shortcuts {
-      @apply grid w-full grid-cols-2;
+      @apply flex w-full flex-nowrap justify-evenly gap-1;
+    }
+    .folder-contents {
+      @apply ms-1.5 ps-1;
+    }
+    .desk .section-head {
+      @apply mb-1;
+    }
+    .desk .row-main {
+      @apply gap-2 px-1;
     }
   }
 }
@@ -292,4 +345,34 @@ body {
 }
 .assistant button {
   @apply max-w-full;
+}
+
+.folder-heading > button:first-child {
+  @apply h-auto min-h-10 min-w-0 flex-1 justify-start gap-2 rounded-lg px-1.5 text-start font-semibold whitespace-normal;
+}
+.folder-heading > button[aria-expanded]:not(:hover, [data-drop]) {
+  background: transparent;
+}
+.folder-heading > button:first-child svg + svg {
+  @apply text-muted-foreground;
+}
+.folder-contents > .rows .row-main {
+  @apply py-1.5;
+}
+@media (width < 34rem) {
+  .shortcuts > button {
+    @apply h-auto min-h-12 min-w-0 flex-1 flex-col gap-1 rounded-xl border-0 bg-muted/60 px-0.5 py-2 text-[0.6875rem] shadow-none hover:bg-muted;
+  }
+  .shortcuts > button > span {
+    @apply whitespace-normal;
+  }
+  .shortcuts {
+    @apply items-stretch;
+  }
+  .desk .row-main {
+    @apply py-1;
+  }
+  .desk .tile {
+    @apply size-7;
+  }
 }

@@ -1,3 +1,4 @@
+import { ReaderDrafts } from '../../../browser/src/workspace/ReaderDrafts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { useEffect } from 'react';
@@ -13,16 +14,18 @@ let restore: (() => void) | undefined;
 function WindowPreview({
   retryFirstOpen = false,
   selection = false,
+  desk = false,
   access,
 }: {
   retryFirstOpen?: boolean;
   selection?: boolean;
+  desk?: boolean;
   access?: 'review' | 'retry';
 }) {
   const record = useRecord();
   useEffect(() => {
     restore?.();
-    const close = windowFixture(retryFirstOpen, record, selection, access);
+    const close = windowFixture(retryFirstOpen, record, selection, access, desk);
     restore = close;
     return () =>
       queueMicrotask(() => {
@@ -30,14 +33,16 @@ function WindowPreview({
         close();
         restore = undefined;
       });
-  }, [record, retryFirstOpen, selection, access]);
+  }, [record, retryFirstOpen, selection, access, desk]);
   const { library, error } = useLibrary();
   if (!library) return error;
   const space = library.spaces.find((s) => s.id === library.current)!;
   return (
     <div className="bg-background text-sm text-foreground">
       <style>{css}</style>
-      <Workspace key={space.id} space={space} spaces={library.spaces} />
+      <ReaderDrafts spaces={library.spaces}>
+        <Workspace space={space} spaces={library.spaces} />
+      </ReaderDrafts>
     </div>
   );
 }
@@ -45,7 +50,7 @@ function WindowPreview({
 const meta = {
   title: 'Workspace/New tab',
   component: WindowPreview,
-  argTypes: { retryFirstOpen: { control: false }, selection: { control: false } },
+  argTypes: { desk: { control: false }, retryFirstOpen: { control: false }, selection: { control: false } },
   parameters: {
     docs: {
       description: {
@@ -57,6 +62,17 @@ const meta = {
 } satisfies Meta<typeof WindowPreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const ResearchDesk: Story = {
+  args: { desk: true },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Organize fieldwork, compare open pages and return to a saved layout. The browser window, files, and servers are simulated.',
+      },
+    },
+  },
+};
 export const PersonalWindow: Story = {};
 export const ReturnToPasswords: Story = {
   play: async ({ canvas, userEvent }) => {

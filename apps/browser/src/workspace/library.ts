@@ -150,8 +150,11 @@ export async function saveItem(spaceId: string, item: Item, original?: Item) {
   if (!item.name) throw new Error('Enter a name.');
   await edit((data) => {
     const { items } = workspace(data, spaceId);
-    if (original) items[checkItem(items, original)] = item;
-    else items.push(item);
+    if (original) {
+      const index = checkItem(items, original);
+      // Editing a destination or replacing a moved file keeps its spot in the collection.
+      items[index] = original.folderId ? { ...item, folderId: original.folderId } : item;
+    } else items.push(item);
   });
 }
 
@@ -204,7 +207,12 @@ export async function pickLocal(folder: boolean) {
 // A replacement has its own opaque ID. Existing viewer URLs cannot gain access to a new selection.
 export async function linkLocal(spaceId: string, handle: FileSystemHandleUnion, original?: Local, name = handle.name) {
   if (original && original.kind !== handle.kind) throw new Error('Choose the same kind of link.');
-  const item: Local = { id: crypto.randomUUID(), name, kind: handle.kind };
+  const item: Local = {
+    id: crypto.randomUUID(),
+    name,
+    kind: handle.kind,
+    ...(original?.folderId && { folderId: original.folderId }),
+  };
   await withHandles((store) => store.add(handle, item.id));
   try {
     await saveItem(spaceId, item, original);
