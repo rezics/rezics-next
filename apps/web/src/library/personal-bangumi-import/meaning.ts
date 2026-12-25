@@ -51,13 +51,13 @@ export function bangumiOutcomeLabel(status: BangumiOutcomeStatus): string {
 }
 
 export function bangumiFailureLabel(kind: BangumiFailureKind, detail?: string): string {
-  if (kind === 'denied') return m.library_bangumi_denied();
+  if (kind === 'denied') return m.library_import_denied();
   if (kind === 'malformed')
     return detail ? m.library_bangumi_malformed_detail({ detail }) : m.library_bangumi_malformed();
   if (kind === 'too-large') return m.library_bangumi_too_large();
-  if (kind === 'conflict') return detail ?? m.library_bangumi_conflict_upload();
-  if (kind === 'not-found') return m.library_bangumi_missing_upload();
-  if (kind === 'idempotency') return m.library_bangumi_idempotency();
+  if (kind === 'conflict') return detail ?? m.library_import_conflict_upload();
+  if (kind === 'not-found') return m.library_import_missing_upload();
+  if (kind === 'idempotency') return m.library_import_idempotency();
   return m.library_bangumi_unavailable();
 }
 

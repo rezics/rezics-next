@@ -111,6 +111,9 @@ that exact cleanup retry; no current read infers deletion. Acknowledgement conti
 replacement once. Editing its file or format withdraws that pending preview, including while cleanup is in flight;
 discard withdraws it without changing the original cleanup intent. Acknowledged apply receipts survive cleanup,
 which never rolls back Library or score effects. Recovery actions wrap and own focus when review retires.
+Name the provider on the removal step. A missing upload is not an acknowledgement or an invitation to start
+a new preview. Library browsing failures describe the independent page read and preserve its last visible page.
+
 Design sources: this owner; each provider's controller preview/discard/retry paths, contract, port, native lifecycle
 adapter, upload/page components, cost ledger and focused tests. Source-only delivery leaves runtime acceptance to
 the verifier.

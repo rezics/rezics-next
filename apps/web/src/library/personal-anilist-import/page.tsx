@@ -223,7 +223,9 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
     >
       {noticeText(snap.notice) ? (
         <p role="status" aria-live="polite">
-          {noticeText(snap.notice)}
+          {snap.cleanupPending && snap.notice?.kind === 'not-found'
+            ? m.library_import_cleanup_missing()
+            : noticeText(snap.notice)}
         </p>
       ) : null}
       {snap.notice?.kind === 'unknown' && !snap.cleanupPending ? (
@@ -237,6 +239,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
       <ImportCleanupReceipts count={snap.cleanupReceipts.length} />
       {snap.cleanupPending ? (
         <ImportCleanupRecovery
+          provider="AniList"
           busy={snap.busy}
           replacementPending={snap.replacementPending}
           onRetry={() => void act((current) => current.retryUnknown())}
