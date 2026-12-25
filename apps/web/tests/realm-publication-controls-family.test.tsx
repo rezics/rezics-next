@@ -219,7 +219,7 @@ test('Realm publication selection and outcomes use installed shared family with 
     expect(preview.textContent).toContain('cc:Attribution');
     expect(preview.querySelector('a')?.getAttribute('href')).toBe('https://example.com/source');
     expect(group.querySelector('button button, button a')).toBeNull();
-    const clear = button(m.realm_publication_clear());
+    const clear = button(m.realm_publication_change());
     const publish = button(m.realm_publication_publish());
     expect(group.contains(clear)).toBe(true);
     expect(group.contains(publish)).toBe(false);
@@ -242,7 +242,7 @@ test('Realm publication selection and outcomes use installed shared family with 
     expect(selected()).toBeNull();
     await click(button(m.realm_publication_curate()));
     expect(selected()!.querySelector('h4')?.textContent).toBe(long.title);
-    await click(button(m.realm_publication_clear()));
+    await click(button(m.realm_publication_change()));
     expect(picker()!.value).toBe('');
     expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
     expect(writes).toHaveLength(0);
@@ -260,7 +260,7 @@ test('Realm publication selection and outcomes use installed shared family with 
       if (action === 'publish') await click(button(m.realm_publication_publish()));
       else await startChange(action);
       expect(status()).toContain(m.realm_publication_saving());
-      expect(host.querySelector('fieldset')?.disabled).toBe(true);
+      expect(buttons().some((node) => node.textContent === m.realm_publication_change())).toBe(false);
       expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
       await settle({ kind: 'saved', head: publicationsRecording.items[1]!.publicationId });
       expect(status()).toBe(
@@ -275,7 +275,7 @@ test('Realm publication selection and outcomes use installed shared family with 
     await choose();
     await startChange('publish');
     await settle({ kind: 'invalid' });
-    expect(status()).toBe(m.realm_publication_invalid());
+    expect(status()).toContain(m.realm_publication_invalid());
     noFalseResult();
     await choose();
     await startChange('publish');
@@ -298,7 +298,7 @@ test('Realm publication selection and outcomes use installed shared family with 
       expect(Object.isFrozen(writes.at(-1)!.input)).toBe(true);
       await settle({ kind: 'unavailable' });
       expect(status()).toContain(m.realm_publication_uncertain());
-      expect(host.querySelector('fieldset')?.disabled).toBe(true);
+      expect(buttons().some((node) => node.textContent === m.realm_publication_change())).toBe(false);
       noFalseResult();
       currentSubjects = [{ ...supplied, publicationId: publicationsRecording.items[2]!.publicationId }];
       await paint();
@@ -328,7 +328,9 @@ test('Realm publication selection and outcomes use installed shared family with 
     await startChange('publish');
     await settle({ kind: 'conflict', currentHead: null });
     expect(status()).toContain(m.realm_publication_conflict());
-    expect(selected()).not.toBeNull();
+    expect(control.target?.id).toBe(supplied.id);
+    expect(host.textContent).toContain(supplied.id);
+    expect(host.textContent).not.toContain(long.title);
     expect(picker()).toBeNull();
     noFalseResult();
     await click(button(m.realm_shelf_restart()));

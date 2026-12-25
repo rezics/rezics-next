@@ -8,14 +8,17 @@ import {
   useState,
   useSyncExternalStore,
   type MouseEvent,
+  type ReactNode,
 } from 'react';
-import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker, type EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { Cover } from '@rezics/ui/cover';
 import { CoverCredit } from '../shell/cover-credit';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { ListRowControl, listRowFrameClassName } from '@rezics/ui/list-row';
+import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
+import { BookPlus, ChevronDown, RefreshCw } from 'lucide-react';
+import { ResourceIdentifier } from '../resource-identifier';
+import { RealmClaimDate } from './realm-claim-date';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -269,12 +272,15 @@ export function usePublicationControls(
   };
 }
 
+type ReviewFromShelf = (id: string) => void;
 type PublicationControlsProps = {
   search?: EntityPickerSearch | undefined;
   control: ReturnType<typeof usePublicationControls>;
   refresh: () => Promise<void>;
   onCommand?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
   fixedWork?: boolean | undefined;
+  reviewOrigin?: React.RefObject<Element | null>;
+  shelf?: (review: ReviewFromShelf | null) => ReactNode;
 };
 
 export function PublicationControls(props: PublicationControlsProps) {
@@ -285,383 +291,486 @@ function PublicationSubject({
   id,
   presentation,
   terminal = false,
-  redirected,
+  headingLevel,
+  peer,
+  children,
 }: {
   id: string;
   presentation: PublicationPresentation | null | undefined;
   terminal?: boolean;
-  redirected: boolean;
+  headingLevel: 3 | 4;
+  peer?: string | undefined;
+  children?: ReactNode;
 }) {
   const label = presentation?.label;
   const cover = presentation?.cover;
   const title = label?.state === 'available' ? label.value : m.realm_publication_selected();
   return (
-    <div className="min-w-0 space-y-1" data-publication-presentation={terminal ? 'terminal' : 'original'}>
-      {redirected ? (
-        <p className="text-xs text-muted-foreground">
-          {terminal ? m.realm_publication_terminal_subject() : m.realm_publication_original_subject()}
-        </p>
-      ) : null}
-      <ContentItemHeading
-        level={4}
-        tabIndex={-1}
-        className="break-words text-[17px] leading-snug font-semibold sm:text-lg"
-      >
-        <bdi lang={label?.state === 'available' ? label.language : undefined}>{title}</bdi>
-      </ContentItemHeading>
-      <p className="break-words text-sm text-muted-foreground">{id}</p>
-      {label && label.state !== 'available' ? (
-        <p data-publication-label={label.state} className="text-sm text-muted-foreground">
-          {label.state === 'empty'
-            ? m.realm_publication_label_empty()
-            : label.state === 'concealed'
-              ? m.realm_publication_label_concealed()
-              : m.realm_publication_label_unavailable()}
-        </p>
-      ) : null}
-      {cover?.state === 'available' ? (
-        <div className="flex min-w-0 flex-wrap items-start gap-3 pt-1">
-          <Cover subject={{ id, title, types: [] }} cover={cover.value} src={coverSrc} size="xs" decorative />
+    <div
+      className="flex min-w-0 items-start gap-3 sm:gap-4"
+      data-publication-presentation={terminal ? 'terminal' : 'original'}
+    >
+      {cover?.state === 'available' && (
+        <Cover
+          subject={{ id, title, types: [] }}
+          cover={cover.value}
+          src={coverSrc}
+          size="sm"
+          decorative
+          labels={{ withheld: m.subject_cover_withheld(), reveal: m.subject_cover_reveal() }}
+        />
+      )}
+      <div className="min-w-0 flex-1 space-y-1">
+        {peer && (
+          <p className="text-sm text-muted-foreground">
+            {terminal ? m.realm_publication_terminal_subject() : m.realm_publication_original_subject()}
+          </p>
+        )}
+        <ContentItemHeading
+          level={headingLevel}
+          tabIndex={-1}
+          className="scroll-my-28 text-lg leading-snug font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-xl"
+        >
+          <bdi lang={label?.state === 'available' ? label.language : undefined}>{title}</bdi>
+        </ContentItemHeading>
+        {label && label.state !== 'available' ? (
+          <p data-publication-label={label.state} className="text-sm text-muted-foreground">
+            {label.state === 'empty'
+              ? m.realm_publication_label_empty()
+              : label.state === 'concealed'
+                ? m.realm_publication_label_concealed()
+                : m.realm_publication_label_unavailable()}
+          </p>
+        ) : null}
+        {cover?.state === 'available' ? (
           <CoverCredit full cover={cover.value} locale={getLocale()} />
+        ) : cover ? (
+          <p data-publication-cover={cover.state} className="text-sm text-muted-foreground">
+            {cover.state === 'empty'
+              ? m.realm_publication_cover_empty()
+              : cover.state === 'concealed'
+                ? m.realm_publication_cover_concealed()
+                : m.realm_publication_cover_unavailable()}
+          </p>
+        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+          <ResourceIdentifier value={id} peers={peer ? [peer] : []} />
+          {children}
         </div>
-      ) : cover ? (
-        <p data-publication-cover={cover.state} className="text-sm text-muted-foreground">
-          {cover.state === 'empty'
-            ? m.realm_publication_cover_empty()
-            : cover.state === 'concealed'
-              ? m.realm_publication_cover_concealed()
-              : m.realm_publication_cover_unavailable()}
-        </p>
-      ) : null}
+      </div>
     </div>
   );
 }
 
-function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWork }: PublicationControlsProps) {
+type Action = PublicationChange['action'];
+function actionLabel(action: Action) {
+  return action === 'publish'
+    ? m.realm_publication_publish()
+    : action === 'withdraw'
+      ? m.realm_publication_withdraw()
+      : m.realm_publication_reject();
+}
+
+function PublicationDecision({
+  control,
+  fixedWork,
+  onCommand,
+  inspect,
+  back,
+}: Pick<PublicationControlsProps, 'control' | 'fixedWork' | 'onCommand'> & {
+  inspect: () => void;
+  back: () => void;
+}) {
+  const preparation = control.preparation;
+  if (!preparation) return null;
+  const { realm, current } = preparation;
+  const adopted = current?.verdict === 'adopt';
+  const primary: Action = adopted ? 'withdraw' : 'publish';
+  const admitted = (['publish', 'withdraw', 'reject'] as const).filter(
+    (action) => (!fixedWork || action === primary) && admittedPublicationCommand(preparation, action),
+  );
+  const primaryChoice = (action: Action) => (adopted ? action !== 'publish' : action === 'publish');
+  const choices = admitted.filter(primaryChoice);
+  const other = admitted.filter((action) => !primaryChoice(action));
+  const button = (action: Action) => (
+    <Button
+      key={action}
+      className="ui-control"
+      disabled={control.locked}
+      variant={action === 'publish' ? 'default' : action === 'withdraw' ? 'outline' : 'destructive'}
+      onClick={(event) => {
+        onCommand?.(event);
+        void control.change(action);
+      }}
+    >
+      {actionLabel(action)}
+    </Button>
+  );
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 space-y-1">
+            <p className="text-sm font-medium text-muted-foreground">{m.realm_publication_target()}</p>
+            {realm.title.state === 'available' ? (
+              <p className="text-lg font-semibold leading-snug">
+                <bdi>{realm.title.value}</bdi>
+              </p>
+            ) : (
+              <>
+                <p>{m.realm_publication_title_unavailable()}</p>
+                <ResourceIdentifier value={realm.realmId} />
+              </>
+            )}
+          </div>
+          {!fixedWork && !control.locked && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="ui-touch-target"
+              onClick={inspect}
+              title={m.realm_publication_read()}
+              aria-label={m.realm_publication_read()}
+            >
+              <RefreshCw aria-hidden />
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2">
+          <p className="text-sm">
+            {current === null
+              ? m.realm_publication_no_decision()
+              : adopted
+                ? m.realm_publication_current_adopted()
+                : current.verdict === 'withdraw'
+                  ? m.realm_publication_current_withdrawn()
+                  : m.realm_publication_current_rejected()}
+          </p>
+          {current && <RealmClaimDate value={current.decidedAt} compact className="text-sm text-muted-foreground" />}
+        </div>
+      </div>
+      {control.locked ? null : !admitted.length ? (
+        <>
+          <p className="text-sm">{m.realm_publication_check_denied()}</p>
+          {!fixedWork && (
+            <Button className="ui-control" variant="ghost" onClick={back}>
+              {m.realm_publication_back()}
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {adopted
+              ? fixedWork
+                ? m.realm_publication_remove_help()
+                : m.realm_publication_reject_help()
+              : m.realm_publication_publish_help()}
+          </p>
+          <ListRowControl data-content-item-slot="actions" className="flex flex-wrap gap-2">
+            {choices.map(button)}
+            {!fixedWork && (
+              <Button className="ui-control" variant="ghost" onClick={back}>
+                {m.realm_publication_back()}
+              </Button>
+            )}
+          </ListRowControl>
+          {other.length > 0 && (
+            <details>
+              <summary className="ui-touch-target w-fit cursor-pointer text-sm text-muted-foreground underline-offset-4 hover:underline">
+                {m.realm_publication_other()}
+              </summary>
+              <div className="flex flex-wrap gap-2">{other.map(button)}</div>
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function PublicationControlsVisit({
+  control,
+  refresh,
+  search,
+  onCommand,
+  fixedWork,
+  shelf,
+  reviewOrigin,
+}: PublicationControlsProps) {
   const [expanded, setOpen] = useState(false);
   const open = fixedWork || expanded;
   const locale = getLocale();
   const searchSubjects = useMemo(() => search ?? publicationSubjectSearch(locale), [search, locale]);
   const selected = control.target;
-  const preparation = control.preparation;
+  const { preparation, preparationState, outcome, busy, action } = control;
   const redirected = preparation && preparation.subject.currentId !== preparation.subject.originalId;
-  const actionLabel = (action: PublicationChange['action'] | undefined) =>
-    action === 'publish'
-      ? m.realm_publication_publish()
-      : action === 'withdraw'
-        ? m.realm_publication_review_withdraw()
-        : action === 'reject'
-          ? m.realm_publication_review_reject()
-          : null;
-  useEffect(() => {
-    if (control.reviewAction) setOpen(true);
-  }, [control.reviewAction, control.target?.id]);
+  const unknown = outcome?.kind === 'unavailable';
+  const loading = preparationState === 'loading';
+  const failedRead = preparationState === 'denied' || preparationState === 'unavailable';
+  const chooser = !fixedWork && !selected && !unknown && !failedRead;
   const opener = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLDivElement>(null);
   const summary = useRef<HTMLDivElement>(null);
-  const mounted = useRef(false);
+  const result = useRef<HTMLParagraphElement>(null);
   const focusRequest = useRef<{
-    scope: string;
-    targetId: string | null;
-    destination: 'summary' | 'picker';
-    origin: HTMLElement;
+    destination: 'summary' | 'picker' | 'result' | 'shelf';
+    origin: Element | null;
+    id?: string | undefined;
   } | null>(null);
-  const rendered = useRef({ scope: control.scope, targetId: selected?.id ?? null, open });
-  rendered.current = { scope: control.scope, targetId: selected?.id ?? null, open };
 
   usePublicationLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      focusRequest.current = null;
-    };
-  }, []);
-  usePublicationLayoutEffect(() => {
+    if (reviewOrigin?.current && loading) {
+      focusRequest.current = { destination: 'summary', origin: reviewOrigin.current };
+      reviewOrigin.current = null;
+    }
     const request = focusRequest.current;
     if (!request) return;
-    focusRequest.current = null;
-    if (
-      !mounted.current ||
-      !rendered.current.open ||
-      rendered.current.scope !== request.scope ||
-      rendered.current.targetId !== request.targetId ||
-      (document.activeElement !== request.origin && document.activeElement !== document.body)
-    )
+    const { destination, origin, id } = request;
+    if (document.activeElement !== origin && document.activeElement !== document.body) {
+      focusRequest.current = null;
       return;
-    const destination =
-      request.destination === 'summary'
-        ? summary.current?.querySelector<HTMLElement>('[data-content-item-slot="title"]')
+    }
+    if ((destination === 'summary' && loading) || (destination === 'result' && busy)) return;
+    focusRequest.current = null;
+    if (destination === 'shelf') {
+      const target = id && document.getElementById(`realm-publication-${id}`)?.querySelector('a');
+      (target || opener.current)?.focus();
+      return;
+    }
+    if (destination === 'result') {
+      // The Realm caller owns its keyboard handoff after the supplying shelf refresh.
+      if (outcome?.kind !== 'saved' || !onCommand) result.current?.focus();
+      return;
+    }
+    if (!open) return;
+    const target =
+      destination === 'summary'
+        ? (summary.current?.querySelector<HTMLElement>('[data-content-item-slot="title"]') ?? result.current)
         : picker.current?.querySelector<HTMLInputElement>('input');
-    if (destination?.isConnected) destination.focus();
+    target?.focus();
+    // Put the decision beside the chosen title in view even when the picker was
+    // near the bottom of the screen. Keep the start of very long reviews readable.
+    const block = target?.closest('fieldset');
+    if (block && block.getBoundingClientRect().height < window.innerHeight - 180)
+      block.scrollIntoView?.({ block: 'nearest' });
   });
 
-  usePublicationLayoutEffect(() => {
-    if (!control.reviewAction || !open || !selected) return;
-    const active = document.activeElement;
-    if (active === document.body || (active instanceof HTMLElement && active.getAttribute('role') === 'menuitem'))
-      summary.current?.querySelector<HTMLElement>('[data-content-item-slot="title"]')?.focus();
-  }, [control.scope, control.reviewAction, selected?.id, open]);
-
-  const choose = (subject: EntityPickerSubject | undefined) => {
-    const scope = control.scope;
-    const current = rendered.current;
-    if (!mounted.current || !current.open || current.scope !== scope || current.targetId !== (selected?.id ?? null))
-      return;
-    const active = document.activeElement;
-    if (subject && active instanceof HTMLElement && picker.current?.contains(active)) {
-      focusRequest.current = { scope, targetId: subject.id, destination: 'summary', origin: active };
-    }
-    control.choose(
-      subject
-        ? {
-            id: subject.id,
-            title: subject.title,
-            labels: { [locale]: subject.title },
-            label: subject.title,
-            types: [...subject.types],
-            typeName: subject.typeLabel,
-            cover: subject.cover,
-          }
-        : null,
-    );
+  const choose = (id: string) => {
+    if (!open || selected || control.locked) return;
+    focusRequest.current = { destination: 'summary', origin: document.activeElement };
+    void control.choose({ id });
   };
-
+  const inspect = () => {
+    focusRequest.current = { destination: 'summary', origin: document.activeElement };
+    setOpen(true);
+    if (outcome?.kind === 'conflict') void control.review();
+    else void control.inspect();
+  };
+  const captureCommand = (event: MouseEvent<HTMLButtonElement>) => {
+    onCommand?.(event);
+    if (event.detail === 0) focusRequest.current = { destination: 'result', origin: event.currentTarget };
+  };
+  const clear = () => {
+    focusRequest.current = { destination: 'picker', origin: document.activeElement };
+    control.choose(null);
+  };
+  const back = () => {
+    focusRequest.current = { destination: 'shelf', origin: document.activeElement, id: selected?.id };
+    control.choose(null);
+    setOpen(false);
+  };
+  const showResult = busy || !!outcome || (open && !!preparationState && preparationState !== 'ready');
+  const resultText = busy
+    ? m.realm_publication_saving()
+    : loading
+      ? m.realm_publication_reading()
+      : preparationState === 'denied'
+        ? m.realm_publication_check_denied()
+        : preparationState === 'unavailable'
+          ? m.realm_publication_preparation_unavailable()
+          : outcome?.kind === 'saved'
+            ? action === 'publish'
+              ? m.realm_publication_saved()
+              : action === 'reject'
+                ? m.realm_publication_rejected()
+                : m.realm_publication_removed()
+            : outcome?.kind === 'denied'
+              ? m.realm_publication_denied()
+              : outcome?.kind === 'invalid'
+                ? m.realm_publication_invalid()
+                : outcome?.kind === 'conflict'
+                  ? m.realm_publication_conflict()
+                  : null;
+  const canInspect =
+    (!preparation || unknown) &&
+    !busy &&
+    !loading &&
+    outcome?.kind !== 'conflict' &&
+    (selected || preparationState) &&
+    (!fixedWork || unknown);
   return (
-    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-      {!fixedWork && (
-        <h3>
-          <Button
-            ref={opener}
-            className="ui-control"
-            variant="outline"
-            aria-expanded={open}
-            onClick={() => {
-              if (open) {
+    <>
+      <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+        {!fixedWork && (
+          <h3>
+            <Button
+              ref={opener}
+              className="ui-control scroll-my-24"
+              variant="outline"
+              aria-expanded={!!open}
+              onClick={() => {
                 focusRequest.current = null;
-                opener.current?.focus();
-              }
-              setOpen(!open);
-            }}
-          >
-            {m.realm_publication_curate()}
-          </Button>
-        </h3>
-      )}
-      {open ? (
-        <div className="min-w-0 max-w-xl space-y-3">
-          <fieldset disabled={control.locked} className="min-w-0 space-y-3">
-            {selected ? (
-              <ContentItemFrame
-                as="div"
-                role="group"
-                className="grid min-w-0 items-start gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
-                aria-label={m.realm_publication_selected()}
-                data-publication-subject="original"
-              >
-                <div ref={summary} className="min-w-0">
-                  <PublicationSubject
-                    id={selected.id}
-                    presentation={preparation?.subject.presentation.original}
-                    redirected={Boolean(redirected)}
-                  />
-                </div>
-                {!fixedWork && (
-                  <ListRowControl data-content-item-slot="actions" className="min-w-0">
-                    <Button
-                      className="ui-control"
-                      variant="ghost"
-                      onClick={(event) => {
-                        const scope = control.scope;
-                        const current = rendered.current;
-                        if (
-                          mounted.current &&
-                          current.open &&
-                          current.scope === scope &&
-                          current.targetId === selected.id &&
-                          document.activeElement === event.currentTarget
-                        ) {
-                          focusRequest.current = {
-                            scope,
-                            targetId: null,
-                            destination: 'picker',
-                            origin: event.currentTarget,
-                          };
-                        }
-                        control.choose(null);
-                      }}
+                if (open) opener.current?.focus();
+                setOpen(!open);
+              }}
+            >
+              <BookPlus aria-hidden />
+              {m.realm_publication_curate()}
+              <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
+            </Button>
+          </h3>
+        )}
+        {(open || showResult) && (
+          <div className={`@container min-w-0 space-y-3 ${fixedWork ? '' : 'border-b border-border pb-4'}`}>
+            {open && selected && (preparation || !showResult) && (
+              <fieldset className="grid min-w-0 scroll-my-24 gap-4 @2xl:grid-cols-2 @2xl:gap-8">
+                <div className="min-w-0 space-y-3" ref={summary}>
+                  <ContentItemFrame
+                    as="div"
+                    role="group"
+                    className="min-w-0"
+                    aria-label={m.realm_publication_selected()}
+                    data-publication-subject="original"
+                  >
+                    <PublicationSubject
+                      id={selected.id}
+                      headingLevel={fixedWork ? 3 : 4}
+                      presentation={preparation?.subject.presentation.original}
+                      peer={redirected ? preparation.subject.currentId : undefined}
                     >
-                      {m.realm_publication_clear()}
-                    </Button>
-                  </ListRowControl>
+                      {!fixedWork && !control.locked && (
+                        <ListRowControl data-content-item-slot="actions">
+                          <Button className="ui-control-sm px-2" size="sm" variant="ghost" onClick={clear}>
+                            {m.realm_publication_change()}
+                          </Button>
+                        </ListRowControl>
+                      )}
+                    </PublicationSubject>
+                  </ContentItemFrame>
+                  {redirected && (
+                    <div data-publication-subject="terminal" className="min-w-0 border-s border-border ps-3">
+                      <PublicationSubject
+                        id={preparation.subject.currentId}
+                        headingLevel={fixedWork ? 3 : 4}
+                        presentation={preparation.subject.presentation.terminal}
+                        terminal
+                        peer={selected.id}
+                      />
+                    </div>
+                  )}
+                </div>
+                <PublicationDecision
+                  control={control}
+                  fixedWork={fixedWork}
+                  inspect={inspect}
+                  back={back}
+                  onCommand={captureCommand}
+                />
+              </fieldset>
+            )}
+            {showResult && (
+              <div className="min-w-0 max-w-prose space-y-2">
+                {selected && !preparation && !loading && !busy && (
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    {fixedWork && control.receiptRealm ? (
+                      <p className="text-lg font-semibold">
+                        <bdi>{control.receiptRealm}</bdi>
+                      </p>
+                    ) : selected.title ? (
+                      <p className="text-lg font-semibold">
+                        <bdi lang={Object.keys(selected.labels)[0]}>{selected.title}</bdi>
+                      </p>
+                    ) : (
+                      <ResourceIdentifier value={selected.id} />
+                    )}
+                    {(unknown || outcome?.kind === 'conflict') && action && <span>{actionLabel(action)}</span>}
+                  </div>
                 )}
-              </ContentItemFrame>
-            ) : fixedWork ? null : (
-              <div ref={picker}>
+                <p
+                  ref={result}
+                  role="status"
+                  tabIndex={-1}
+                  className="scroll-my-28 font-medium focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {resultText}
+                  {unknown && <span className="block">{m.realm_publication_uncertain()}</span>}
+                </p>
+              </div>
+            )}
+            <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden">
+              {unknown && (
+                <Button
+                  className="ui-control"
+                  onClick={(event) => {
+                    captureCommand(event);
+                    void control.retry();
+                  }}
+                >
+                  {m.realm_publication_retry()}
+                </Button>
+              )}
+              {outcome?.kind === 'conflict' && (
+                <>
+                  <Button className="ui-control" onClick={inspect}>
+                    {m.realm_publication_review()}
+                  </Button>
+                  {!fixedWork && (
+                    <Button className="ui-control" variant="outline" onClick={() => void refresh()}>
+                      {m.realm_shelf_restart()}
+                    </Button>
+                  )}
+                </>
+              )}
+              {open && canInspect && (
+                <Button className="ui-control-sm" size="sm" variant="outline" onClick={inspect}>
+                  <RefreshCw aria-hidden />
+                  {m.realm_publication_read()}
+                </Button>
+              )}
+              {open && !fixedWork && failedRead && !control.locked && (
+                <Button className="ui-control-sm" size="sm" variant="ghost" onClick={clear}>
+                  {m.realm_publication_change()}
+                </Button>
+              )}
+              {open && !fixedWork && !control.locked && showResult && (
+                <Button className="ui-control-sm" size="sm" variant="ghost" onClick={back}>
+                  {m.realm_publication_back()}
+                </Button>
+              )}
+            </div>
+            {open && chooser && (
+              <div className="min-w-0 max-w-xl space-y-1" ref={picker}>
+                <p className="text-sm font-medium">{m.realm_publication_choose()}</p>
                 <EntityPicker
                   key={control.scope}
                   disabled={control.locked}
                   label={m.realm_publication_choose()}
+                  placeholder={m.realm_publication_search()}
                   value={[]}
                   search={searchSubjects}
                   src={coverSrc}
-                  onValueChange={(items) => choose(items[0])}
+                  onValueChange={(items) => {
+                    if (items[0]) choose(items[0].id);
+                  }}
                 />
               </div>
             )}
-            {redirected ? (
-              <div className="min-w-0 border-s border-border ps-3" data-publication-subject="terminal">
-                <PublicationSubject
-                  id={preparation.subject.currentId}
-                  presentation={preparation.subject.presentation.terminal}
-                  terminal
-                  redirected
-                />
-              </div>
-            ) : null}
-            {preparation ? (
-              <div className={cn(listRowFrameClassName, 'min-w-0 space-y-2 py-3')}>
-                <p className="font-medium">
-                  {m.realm_publication_prepared_realm({
-                    realm:
-                      preparation.realm.title.state === 'available'
-                        ? preparation.realm.title.value
-                        : m.realm_publication_title_unavailable(),
-                  })}
-                </p>
-                <p>
-                  {preparation.current === null
-                    ? m.realm_publication_no_decision()
-                    : preparation.current.verdict === 'adopt'
-                      ? m.realm_publication_current_adopted()
-                      : preparation.current.verdict === 'withdraw'
-                        ? m.realm_publication_current_withdrawn()
-                        : m.realm_publication_current_rejected()}
-                </p>
-                {preparation.current ? (
-                  <p>
-                    <time dateTime={preparation.current.decidedAt}>
-                      {m.realm_publication_decided_at({ at: preparation.current.decidedAt })}
-                    </time>
-                  </p>
-                ) : null}
-                <ListRowControl data-content-item-slot="actions" className="flex flex-wrap gap-2">
-                  {(fixedWork
-                    ? [preparation.current?.verdict === 'adopt' ? ('withdraw' as const) : ('publish' as const)]
-                    : (['publish', 'withdraw', 'reject'] as const)
-                  ).map((action) => (
-                    <Button
-                      key={action}
-                      className="ui-control"
-                      disabled={!selected || control.locked || !admittedPublicationCommand(preparation, action)}
-                      onClick={(event) => {
-                        onCommand?.(event);
-                        void control.change(action);
-                      }}
-                    >
-                      {actionLabel(action)}
-                    </Button>
-                  ))}
-                </ListRowControl>
-              </div>
-            ) : null}
-          </fieldset>
-          {control.preparationState && control.preparationState !== 'ready' ? (
-            <div role="status" className="min-w-0 max-w-xl space-y-2 text-sm">
-              {control.preparationState === 'loading'
-                ? m.realm_publication_reading()
-                : control.preparationState === 'denied'
-                  ? m.realm_publication_denied()
-                  : control.preparationState === 'unavailable'
-                    ? m.realm_publication_preparation_unavailable()
-                    : null}
-            </div>
-          ) : null}
-          {(selected || control.preparationState) && !control.busy && control.outcome?.kind !== 'conflict' ? (
-            <Button
-              className="ui-control"
-              variant="outline"
-              disabled={control.preparationState === 'loading'}
-              onClick={() => void control.inspect()}
-            >
-              {m.realm_publication_read()}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      {control.busy || control.outcome ? (
-        <ContentItemFrame as="div" role="status" className="min-w-0 max-w-xl space-y-2 py-3 text-sm">
-          {!open && selected ? <p className="break-words">{selected.id}</p> : null}
-          {control.action &&
-          (control.busy || control.outcome?.kind === 'unavailable' || control.outcome?.kind === 'conflict') ? (
-            <p>{actionLabel(control.action)}</p>
-          ) : null}
-          {control.busy ? <p>{m.realm_publication_saving()}</p> : null}
-          {control.outcome ? (
-            <>
-              {control.outcome.kind === 'saved' ? (
-                <p>
-                  {control.action === 'publish'
-                    ? m.realm_publication_saved()
-                    : control.action === 'reject'
-                      ? m.realm_publication_rejected()
-                      : m.realm_publication_removed()}
-                </p>
-              ) : null}
-              {control.outcome.kind === 'denied' ? <p>{m.realm_publication_denied()}</p> : null}
-              {control.outcome.kind === 'invalid' ? <p>{m.realm_publication_invalid()}</p> : null}
-              {control.outcome.kind === 'unavailable' ? (
-                <>
-                  <p>{m.realm_publication_uncertain()}</p>
-                  <ListRowControl data-content-item-slot="actions">
-                    <Button
-                      className="ui-control"
-                      variant="outline"
-                      onClick={(event) => {
-                        onCommand?.(event);
-                        void control.retry();
-                      }}
-                    >
-                      {m.realm_publication_retry()}
-                    </Button>
-                  </ListRowControl>
-                </>
-              ) : null}
-              {control.outcome.kind === 'conflict' ? (
-                <>
-                  <p>{m.realm_publication_conflict()}</p>
-                  <div className="space-y-2">
-                    <ListRowControl data-content-item-slot="actions">
-                      <Button
-                        className="ui-control"
-                        variant="outline"
-                        disabled={control.preparationState === 'loading'}
-                        onClick={() => {
-                          setOpen(true);
-                          void control.review();
-                        }}
-                      >
-                        {m.realm_publication_review()}
-                      </Button>
-                    </ListRowControl>
-                    {!fixedWork && (
-                      <ListRowControl data-content-item-slot="actions">
-                        <Button
-                          className="ui-control"
-                          variant="outline"
-                          onClick={() => void refresh()}
-                        >
-                          {m.realm_shelf_restart()}
-                        </Button>
-                      </ListRowControl>
-                    )}
-                  </div>
-                </>
-              ) : null}
-            </>
-          ) : null}
-        </ContentItemFrame>
-      ) : null}
-    </div>
+          </div>
+        )}
+      </div>
+      {shelf?.(open && chooser && !control.locked ? choose : null)}
+    </>
   );
 }
 
