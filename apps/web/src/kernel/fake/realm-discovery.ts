@@ -156,8 +156,15 @@ export const routes: FakeRoute[] = [
         ...(params.has('questionStatus') ? { questions: [] } : {}),
         placeId: interfaceRealmId,
         pinnedThreads: [],
-        threads: cursor === 'sparse' ? [] : cursor === 'older' ? rows.slice(-1) : rows,
-        next: cursor === 'sparse' ? 'older' : null,
+        threads:
+          cursor === 'sparse'
+            ? []
+            : cursor === 'older'
+              ? rows.slice(-1)
+              : hot && rows.length > 3
+                ? rows.slice(0, -1)
+                : rows,
+        next: cursor === 'sparse' || (!cursor && hot && rows.length > 3) ? 'older' : null,
         rankRefreshedAt: hot || sort === 'active' ? '2026-11-02T12:00:00.000Z' : null,
       } satisfies PublicationThreadsResponse;
       return { status: 200, ...page };

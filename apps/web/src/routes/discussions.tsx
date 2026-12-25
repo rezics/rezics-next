@@ -7,7 +7,7 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon } from 'lucide-react';
+import { GlobeIcon } from 'lucide-react';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -24,6 +24,7 @@ import { discussionFilters, type DiscussionFiltersValue } from '../threads/discu
 import { DiscussionFilters } from '../threads/discussion-filters';
 import { DiscussionActions } from '../threads/discussion-actions';
 import { DiscussionReplySearch } from '../threads/discussion-reply-search';
+import { DiscussionPages } from '../threads/discussion-pages';
 import { DiscussionRows } from '../threads/discussion-rows';
 import { SavedDiscussions } from '../threads/saved-discussions';
 import { useDiscussionRestoration, useDiscussionTrail } from '../threads/discussion-trail';
@@ -165,22 +166,38 @@ function GlobalWindow() {
     () => !updating && state === 'ready',
   );
 
+  const pages =
+    state === 'ready' && page.state === 'ready'
+      ? {
+          trail,
+          href: (cursor?: string) => discussionWindowHref(locale, cursor ? { ...firstPage, cursor } : firstPage),
+          count: page.pinnedThreads.length + page.threads.length,
+          nextLabel: filtered ? m.board_discussion_search_next() : m.board_directory_next(),
+        }
+      : null;
   useEffect(() => {
     if (updating || !region.current) return;
     const cursorChanged = trail.takeFocus();
     const returning = hash.startsWith('discussion-');
-    if (!returning && !cursorChanged) {
-      restoreHistoryReturnFocus(router, 'global-discussions', region.current, undefined, (id) => {
+    if (!cursorChanged) {
+      const restored = restoreHistoryReturnFocus(router, 'global-discussions', region.current, undefined, (id) => {
         const rows = region.current?.querySelectorAll<HTMLElement>('[data-content-item-link="discussion"]');
-        return rows && Array.from(rows).find((link) => link.closest('li')?.id === id);
+        return (rows && Array.from(rows).find((link) => link.closest('li')?.id === id)) ?? region.current ?? undefined;
       });
-      return;
+      if (restored || !returning) return;
     }
     const rows = region.current.querySelectorAll<HTMLElement>('[data-content-item-link="discussion"]');
     const target = returning ? [...rows].find((link) => link.closest('li')?.id === hash) : undefined;
     const destination = target ?? region.current;
-    (target?.closest('li') ?? destination).scrollIntoView?.({ block: 'start' });
     destination.focus({ preventScroll: true });
+    // The opening-search preset can move into the header during this commit, removing a full row.
+    // Align after layout settles, and only while the reader is still on this result.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === destination) {
+        (target?.closest('li') ?? destination).scrollIntoView?.({ block: 'start' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [hash, returnHref, updating, router]);
 
   return (
@@ -213,7 +230,7 @@ function GlobalWindow() {
         ) : null}
       </header>
       {state !== 'closed' ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 border-b pb-1 [&>details[open]]:order-last [&>details[open]]:basis-full">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 border-b pb-1 [&:has(>details[open])>nav]:hidden [&>details[open]]:order-last [&>details[open]]:basis-full">
           <DiscussionSort order={sort}>
             {(option, label) => (
               <DiscussionSortLink
@@ -225,15 +242,6 @@ function GlobalWindow() {
               />
             )}
           </DiscussionSort>
-          {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (
-            <time
-              dateTime={page.rankRefreshedAt}
-              title={fullDateTime(page.rankRefreshedAt, locale)}
-              className="py-2 text-xs text-muted-foreground"
-            >
-              {m.board_rank_refreshed({ time: timeText(page.rankRefreshedAt, page.now, locale) })}
-            </time>
-          ) : null}
           <DiscussionFilters
             origin={rowOrigin}
             value={filters}
@@ -252,6 +260,16 @@ function GlobalWindow() {
               isCurrent={rowOrigin.isCurrent}
             />
           ) : null}
+          {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (
+            <time
+              dateTime={page.rankRefreshedAt}
+              title={fullDateTime(page.rankRefreshedAt, locale)}
+              className="py-2 text-xs text-muted-foreground"
+            >
+              {m.board_rank_refreshed({ time: timeText(page.rankRefreshedAt, page.now, locale) })}
+            </time>
+          ) : null}
+          {pages && <DiscussionPages {...pages} top ranked={page.state === 'ready' && !!page.rankRefreshedAt} />}
         </div>
       ) : null}
       <section
@@ -274,7 +292,7 @@ function GlobalWindow() {
         tabIndex={-1}
         aria-busy={updating || retrying}
         aria-labelledby="global-discussions-title"
-        className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-ring"
+        className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] focus-visible:outline-2 focus-visible:outline-ring"
       >
         {state === 'closed' ? (
           <p className="py-6" role="status">
@@ -328,56 +346,7 @@ function GlobalWindow() {
                 actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}
               />
             )}
-            {trail.next || search.cursor ? (
-              <nav
-                aria-label={m.rw_discussion_pages()}
-                className="flex flex-wrap items-center justify-between gap-2 border-t py-4"
-              >
-                {search.cursor && trail.previous !== null ? (
-                  <Link
-                    to="/discussions"
-                    search={firstPage}
-                    preload={false}
-                    onClick={trail.onFirst}
-                    activeOptions={{ exact: true }}
-                    className={buttonVariants({
-                      variant: 'outline',
-                      className: 'ui-control',
-                    })}
-                  >
-                    <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
-                    {m.board_directory_restart()}
-                  </Link>
-                ) : null}
-                {trail.previous !== undefined ? (
-                  <Link
-                    to="/discussions"
-                    search={trail.previous ? { ...firstPage, cursor: trail.previous } : firstPage}
-                    preload={false}
-                    onClick={trail.onPrevious}
-                    className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                  >
-                    <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
-                    {m.board_directory_previous()}
-                  </Link>
-                ) : null}
-                {trail.next ? (
-                  <Link
-                    to="/discussions"
-                    search={{ ...firstPage, cursor: trail.next }}
-                    preload={false}
-                    onClick={trail.onNext}
-                    className={buttonVariants({
-                      variant: 'outline',
-                      className: 'ui-control ms-auto',
-                    })}
-                  >
-                    {filtered ? m.board_discussion_search_next() : m.board_directory_next()}
-                    <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
-                  </Link>
-                ) : null}
-              </nav>
-            ) : null}
+            {pages && <DiscussionPages {...pages} />}
           </>
         ) : null}
       </section>

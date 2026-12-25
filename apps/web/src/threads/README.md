@@ -263,13 +263,23 @@ observation supplies the answer badge and filter. Select **Questions only** to r
 to explicit questions at any place, with or without text or an answer status. The native reader applies
 this before paging. Selecting an answer status alone retains all qualifying discussions.
 
-Previous follows up to eight known cursor steps for the same locale, place, filters, order and reader.
-The router keeps only coordinates for nine history entries. Direct visits do not guess a predecessor. Previous
+Global and Realm share the same discussion rows and page controls. On narrow screens, only the title
+shares a line with row actions. Give the author, date and excerpt the full width. Show the number of
+visible discussions, including pins, beside the bottom controls. Keep navigation near the sort controls
+as well on longer lists. Opening a filter or reply picker gives that space to the task.
+
+A walk from the first page can number each native window, even a sparse one. Previous follows up to
+eight known cursor steps for the same locale, place, filters, order and reader. The page selector lets a
+reader jump directly to an earlier retained position. Keep First separately when it falls outside that
+range. The router keeps only coordinates for nine history entries. A direct cursor visit has no known
+ordinal or predecessor. Never infer a total or a page number from the cursor or row count. Previous
 and First share one control when they lead to the same window. No cursor trail is added to share links.
 After back-forward cache restoration, a new mounted visit replaces the retired page and its private controls.
 
 Opening a row carries its locale, publication place, order, filters and opaque cursor through the admitted
-return. The breadcrumb focuses the returning thread link or the results if that row disappeared. An expired
+return. For an immediate same-tab visit in the same session the breadcrumb returns through the original
+history entry, restoring its row and viewport. A standalone breadcrumb uses the admitted address and
+focuses the returning thread link or the results if that row disappeared. An expired
 cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
 exact post locator. A matching Subject or Realm home return still belongs to its own source.
 
@@ -914,8 +924,10 @@ Quotations have no reply stream. Opening the picker and selecting rows make no r
 
 Submit once to read one page in each selected discussion concurrently. Each page uses the same private
 read and excerpt rules as a single discussion. Each result group owns its next, previous, retry and
-restart controls. Results stay in list order. The summary counts matches only on successfully read
-pages currently displayed. A sparse page can continue. An unavailable page can be retried independently.
+restart controls. Number each discussion's reply windows independently and offer the same bounded
+selector for previously read pages. Results stay in list order. For one discussion show its match count
+once. For multiple discussions the summary counts matches only on successfully read pages currently
+displayed. A sparse page can continue. An unavailable page can be retried independently.
 The reader can open the current reply or its matched revision in a new tab. A discussion carries the
 originating list address, including the specific Subject question when available.
 

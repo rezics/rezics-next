@@ -284,26 +284,87 @@ function questionViewer(request: Request): string | undefined {
 }
 
 const boardTopics = [
-  'The translation we borrowed from the library',
-  'An illustrated edition with unusually generous margins',
-  'Which chapters change most when we compare the two translations side by side?',
-  'A question about the ending',
-];
+  [
+    'The translation we borrowed from the library',
+    'On page six of the blue edition the ferryman asks “Going home?” Our library copy just says “Home?” Which lines changed when you read the two side by side?',
+  ],
+  [
+    'An illustrated edition with unusually generous margins',
+    'I found a pencil sketch beside the first chapter. Does the original have it too?',
+  ],
+  [
+    'Which chapters change most when we compare the two translations side by side?',
+    'We paired each passage with notes from the reading group. The translators make different choices about where a sentence ends.',
+  ],
+  ['A question about the ending', 'Is the lantern still lit when they leave the house? My copy cuts off at the gate.'],
+  [
+    '雪国 in English',
+    'The train comes out of the tunnel a little differently in each version. I’m looking for a good recording of the first paragraph.',
+  ],
+  [
+    'Friday reading group · chapters 6–8',
+    'We’ll start with the letters. Bring a passage you would like to read aloud.',
+  ],
+  ['Where does the old ferry cross?', 'There is no river on the endpaper map. Did anyone manage to trace the walk?'],
+  ['Reading the poems aloud', 'The rhyme disappears in English. I tried to keep the pace by shortening the last line.'],
+  [
+    'How do you keep two editions in sync?',
+    'My paperback has no chapter numbers and the audiobook has very short tracks.',
+  ],
+  [
+    'The red scarf in the station scene',
+    'Once I saw it on the platform I started to notice it in all the earlier illustrations.',
+  ],
+  [
+    'What does “家” mean here?',
+    'At breakfast she talks about her family. By the end of the scene I hear her describing a building.',
+  ],
+  [
+    'Notes from our bilingual book club',
+    'We recorded the names we know from different parts of the coast. Here are the ones we disagree on.',
+  ],
+  [
+    'A second narrator in chapter nine?',
+    'My edition has an extra line break before the last paragraph. Who do you think is speaking?',
+  ],
+  ['Looking for the 1987 radio version', 'The archive has the first two episodes but the third is missing.'],
+  [
+    'Footnotes or endnotes for a first reading?',
+    'I kept losing my place until I put a second bookmark in the glossary.',
+  ],
+  ['Winter reading list', 'Shall we pair the short stories with the travel diaries this year?'],
+  ['Postcards', 'I found a postcard tucked into the library copy. The date on it matches the date in the dedication.'],
+  [
+    'The missing preface',
+    'Does anyone know when the author added a note to her sister? Our classroom copies open on the bridge.',
+  ],
+  [
+    'A different kind of silence',
+    'Three dots become a dash in my translation. How would you read this exchange on stage?',
+  ],
+  ['Restoring the chapter titles', 'A bookseller photographed the contents page of a first edition for us.'],
+  [
+    'From the sea to the station in one afternoon',
+    'I tried the walk from the second chapter and got as far as the orchard before sunset.',
+  ],
+  ['Listening to two narrators', 'One reader uses the same voice for the twins right up to the last chapter.'],
+  ['When the glossary spoils the ending', 'Skip the family tree until you finish the last few pages.'],
+  ['Small changes between printings', 'The colophon lists six corrections but the publisher only mentions five.'],
+  [
+    'My favourite sentence from the epilogue',
+    'I can finally hear why the opening paragraph repeats that verb three times.',
+  ],
+] as const;
 const threadIndexStart = 1000;
 const replyIndexStart = 50_000;
 
-function largeBoardThread(index: number): Thread {
-  const subject = boardTopics[index % boardTopics.length]!;
-  const date = new Date(Date.UTC(2026, 10, 30, 12) - index * 2 * 60 * 60_000).toISOString();
+export function largeBoardThread(index: number): Thread {
+  const [subject, body] = boardTopics[index % boardTopics.length]!;
+  const date = new Date(Date.UTC(2026, 10, index < 17 ? 30 : 4, 12) - index * 2 * 60 * 60_000).toISOString();
   const value = thread(
     threadIndexStart + index,
     index % 17 === 16 ? null : index < boardTopics.length ? subject : `${subject} · ${index + 1}`,
-    index === 0
-      ? 'On page six of the blue edition the ferryman asks “Going home?” Our library copy just says “Home?” Which lines changed when you read the two side by side?'
-      : index % 4 === 2
-        ? 'We paired each passage with notes from the reading group. The translators make different choices about where a sentence ends.\n\n' +
-          'Which version sounds more natural when you read it aloud?'
-        : 'Share a passage with the group so we can compare editions.',
+    body,
   );
   return {
     ...value,
