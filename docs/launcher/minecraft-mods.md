@@ -51,13 +51,29 @@ even when a filter hides a row. **Refresh** reloads the installed records and fo
 
 - **Modrinth and REZICS** manage exact provider releases. Expand **Files and dependencies** for the
   recorded file, IDs, requirements, conflicts, reverse dependencies and expected digest when available.
-  Enabling or disabling one mod may affect others. Review grouped changes before applying them. Repair
-  retrieves the installed release again and requires online access.
+  Enabling or disabling one mod may affect others. Review grouped changes before applying them.
+  **Repair mod** downloads the installed release again when the online catalog is open.
 - **Import JAR** opens a local review before installation. Keep the original file for offline repair.
 - **Manual files** already in the instance's mods folder can be inspected and toggled when eligible.
   The host checks the scanned revision. Rescan if a file has changed. Linked or ignored files cannot
   be toggled here.
 - **Modpack files** appear in the inventory under their pack owner. The manual toggle cannot change them.
+
+### Recover a blocked launch offline
+
+Choose **Open mods** from the failed launch and confirm the instance in the Mods heading. **Blocking Play**
+isolates enabled managed files that failed the host's checks. **Needs attention** also lists disabled files
+and other warnings. Check permissions or file links first for an unavailable file.
+
+For a damaged or missing provider file with a recorded digest, choose **Repair from JAR** and select an
+exact copy of that release. The host checks the file locally and preserves the provider, dependencies and
+enabled state. A different build bearing the same name and version can fail this check. Cancel or choose
+another file without changing the installation. If the digest is missing, reconnect to the provider.
+For a local import, choose **Choose original JAR**.
+
+Use **View installed mods** to see the restored file in the full list. When the blockers are gone, retry
+**Play**. Logs keep the earlier outcome for comparison. A successful file check cannot guarantee runtime
+compatibility.
 
 ### Trace a local Fabric requirement
 

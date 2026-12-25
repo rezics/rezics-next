@@ -369,11 +369,13 @@ and loader. Close the game before changing its mods.
 | `preview-minecraft-mod-state`   | JSON file with `instanceId`, `packageId` and boolean `enabled`. Returns the affected managed mods and a `revision`.  |
 | `apply-minecraft-mod-state`     | Same fields plus the reviewed `revision`. Applies the group and returns the requested state.                         |
 | `import-minecraft-mod`          | JSON file with `instanceId` and an absolute JAR `file` path. Adds a managed local mod.                               |
-| `repair-minecraft-mod`          | JSON file with `instanceId` and `packageId`. For a local mod, include the original JAR's absolute `file` path.       |
+| `repair-minecraft-mod`          | JSON file with `instanceId` and `packageId`. Supply an absolute JAR `file` for local or offline repair.              |
 | `remove-minecraft-mod`          | JSON file with `instanceId` and `packageId`. The host checks whether another enabled mod requires it.                |
 
 Review the new plan if the provider release or installed state changes. Use the distinct managed
 `packageId` from `minecraft-mods` for state changes, repair and removal.
+For a provider mod, omit `file` to download the installed release again. With `file` the host stays
+offline and requires an exact match against the saved size and digest. Local imports always require `file`.
 Press Ctrl+C during `install-minecraft-mod` or `install-rezics-package` to cancel staging. If the host
 has started publication, it finishes or recovers the transaction. Read the installed list after an
 interrupt to see the committed release. On desktop, **Cancel installation** keeps the review available for retry.

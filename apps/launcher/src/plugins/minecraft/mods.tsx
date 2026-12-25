@@ -18,6 +18,7 @@ type Props = {
   api: PackagesApi;
   instance: Instance;
   sessionActive: boolean;
+  resolveLaunchIssue?: (kind: 'mods') => Promise<void>;
   preparation?: MinecraftPreparation | undefined;
   selectPanel?: (panel: string, focusId: string) => void;
   instances?: readonly Instance[];
@@ -28,7 +29,16 @@ function build(selection: MinecraftSelection) {
   return [minecraftLoaderNames[selection.loader], minecraftLoaderVersion(selection)].filter(Boolean).join(' ');
 }
 
-export function MinecraftMods({ api, instance, sessionActive, preparation, selectPanel, instances, openPanel }: Props) {
+export function MinecraftMods({
+  api,
+  instance,
+  sessionActive,
+  preparation,
+  selectPanel,
+  instances,
+  openPanel,
+  resolveLaunchIssue,
+}: Props) {
   const id = useId();
   const game = instance.minecraft;
   if (!game) return null;
@@ -136,6 +146,7 @@ export function MinecraftMods({ api, instance, sessionActive, preparation, selec
             api={api}
             instanceId={instance.id}
             instanceName={instance.name}
+            resolveLaunchIssue={resolveLaunchIssue}
             target={target}
             minecraft={game}
             running={sessionActive || preparing}

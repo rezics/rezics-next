@@ -598,6 +598,20 @@ export class Packages {
         if (`local:${mod.id}` !== record.id || mod.version !== record.version) {
           throw new Error('The selected JAR is for a different mod or version.');
         }
+      } else if (localFile !== undefined) {
+        const expected = record.integrity;
+        if (!expected || (expected.algorithm !== 'sha256' && expected.algorithm !== 'sha512')) {
+          throw new Error('No verified digest for this installation. Repair from the provider instead.');
+        }
+        const size = await localModSize(localFile, target);
+        const mismatch = 'Choose the exact original JAR. This file does not match the installed release’s digest.';
+        if (size !== expected.size) throw new Error(mismatch);
+        await copyFile(localFile, path);
+        // Verify the staged bytes before reading any metadata from the replacement.
+        const digest = await hashArtifactFile(path, size, expected.algorithm);
+        if (!digest || digest !== expected.digest) throw new Error(mismatch);
+        integrity = expected;
+        mod = await readMinecraftMod(path, target.loader);
       } else {
         const artifact = await this.originalArtifact(record, target);
         integrity = fingerprint(artifact);

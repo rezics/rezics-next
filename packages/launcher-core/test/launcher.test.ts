@@ -739,7 +739,13 @@ test('installs and reviews changes to a transitive Modrinth dependency graph', a
   await expect(launcher.installMod(game.id, 'addon', addon.revision)).rejects.toThrow('Repair support');
   expect(downloads).toEqual(['dependency', 'middle', 'initial']);
 
-  await launcher.repairMod(game.id, support);
+  const backup = join(dataDir, 'backup.jar');
+  await writeFile(backup, corrupted);
+  await expect(launcher.repairMod(game.id, support, backup)).rejects.toThrow('digest');
+  expect(await readFile(path(support))).toEqual(corrupted);
+  await writeFile(backup, mods.dependency!.data);
+  await launcher.repairMod(game.id, support, backup);
+  expect(downloads).toEqual(['dependency', 'middle', 'initial']);
   const repaired = await launcher.previewModInstall(game.id, 'addon');
   onAddonDownload = () => writeFile(path(support), corrupted);
   await expect(launcher.installMod(game.id, 'addon', repaired.revision)).rejects.toThrow('Repair support');

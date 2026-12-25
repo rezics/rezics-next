@@ -21,6 +21,7 @@ const states = [
   { value: 'enabled', label: 'Enabled' },
   { value: 'disabled', label: 'Disabled' },
   { value: 'issues', label: 'Needs attention' },
+  { value: 'blocking', label: 'Blocking Play' },
 ] as const;
 export type ModFilter = {
   query: string;
@@ -65,13 +66,18 @@ export function modInventory<T extends InstalledPackage>(
   const duplicates = new Set(folder?.duplicates.flatMap(({ files }) => files));
   const query = fold(filter.query.trim());
   let issues = 0;
+  let blocking = 0;
   let enabled = 0;
-  function matches(source: string, state: string, issue: boolean, values: (string | undefined)[]) {
+  function matches(source: string, state: string, issue: boolean, values: (string | undefined)[], blocksPlay = false) {
+    if (blocksPlay) blocking++;
     if (issue) issues++;
     if (state === 'enabled') enabled++;
     return (
       (filter.source === 'all' || filter.source === source) &&
-      (filter.state === 'all' || filter.state === state || (filter.state === 'issues' && issue)) &&
+      (filter.state === 'all' ||
+        filter.state === state ||
+        (filter.state === 'issues' && issue) ||
+        (filter.state === 'blocking' && blocksPlay)) &&
       (!query || values.some((term) => term && fold(term).includes(query)))
     );
   }
@@ -89,6 +95,7 @@ export function modInventory<T extends InstalledPackage>(
         modDetails?.fileName,
         ...(modDetails?.jarIds ?? []),
       ],
+      enabled && !!fileIssue,
     ),
   );
   const other = folder?.files.filter(({ owner }) => owner !== 'launcher') ?? [];
@@ -110,6 +117,7 @@ export function modInventory<T extends InstalledPackage>(
     files,
     enabled,
     issues,
+    blocking,
     count: managed.length + files.length,
     total: mods.length + other.length,
   };
@@ -183,6 +191,11 @@ export function ModFilters({
         <p className="muted" role="status">
           {inventory.count} of {inventory.total} shown · {inventory.enabled} enabled in this instance
         </p>
+        {!!inventory.blocking && (
+          <Button size="xs" variant="outline" onClick={() => change({ ...allMods, state: 'blocking' })}>
+            Blocking Play · {inventory.blocking}
+          </Button>
+        )}
         {!!inventory.issues && (
           <Button size="xs" variant="outline" onClick={() => change({ ...allMods, state: 'issues' })}>
             Needs attention · {inventory.issues}
@@ -194,7 +207,13 @@ export function ModFilters({
           </Button>
         )}
       </div>
-      {!inventory.count && <p className="muted">No mods match these filters.</p>}
+      {filter.state === 'blocking' && !inventory.blocking ? (
+        <p className="muted" role="status">
+          No enabled managed mod files are blocking Play.
+        </p>
+      ) : (
+        !inventory.count && <p className="muted">No mods match these filters.</p>
+      )}
     </div>
   );
 }

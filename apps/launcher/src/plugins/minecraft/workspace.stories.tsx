@@ -1,5 +1,6 @@
 import {
   bundledSurfaces,
+  type InstalledPackage,
   type MinecraftPreparation,
   type LaunchReport,
   type WorkbenchSurface,
@@ -177,20 +178,116 @@ const shortcuts: WorkbenchSurface = {
   blocks: [{ kind: 'open', slot: 'packs' }],
 };
 
-const afterFailure = withDesktop('returning', () => {
-  const last = { finishedAt: Date.UTC(2026, 2, 7, 12, 24), state: 'failed', exitCode: 1, issue: 'mods' } as const;
+function failureFixture(damaged = false): Partial<DesktopApi> {
+  const last = {
+    finishedAt: Date.UTC(2026, 2, 7, 12, 24),
+    state: 'failed',
+    exitCode: damaged ? null : 1,
+    issue: 'mods',
+  } as const;
   let report: LaunchReport = {
     state: 'failed',
-    exitCode: 1,
+    exitCode: last.exitCode,
     signal: null,
-    output: 'Incompatible mods found!',
+    output: damaged ? '' : 'Incompatible mods found!',
     truncated: false,
-    issue: { kind: 'mods', action: 'mods', summary: 'Minecraft reported incompatible mods.' },
+    issue: {
+      kind: 'mods',
+      action: 'mods',
+      summary: damaged
+        ? 'Map bridge: its installed file is damaged. Open Mods to resolve it.'
+        : 'Minecraft reported incompatible mods.',
+    },
     terminalSummaries: [last, { finishedAt: last.finishedAt - 100000, state: 'exited', exitCode: 0 }],
   };
   const listeners = new Set<(id: string) => void>();
+  let repaired = false;
+  let attempts = 0;
+  const bridge: InstalledPackage = {
+    id: 'modrinth:bridge',
+    title: 'Map bridge',
+    version: '2.1',
+    releaseId: 'bridge-21',
+    enabled: true,
+    source: 'modrinth',
+    modDetails: {
+      requires: [],
+      conflicts: [],
+      jarIds: ['bridge'],
+      fileName: 'rezics-bridge.jar',
+      integrity: { algorithm: 'sha512', digest: 'c4'.repeat(64), size: 8100 },
+    },
+  };
   return {
-    ...localFiles(),
+    ...(damaged
+      ? ({
+          listInstalled: async (id) =>
+            id === 'game-river'
+              ? [
+                  {
+                    id: 'modrinth:atlas',
+                    title: 'Trail atlas',
+                    source: 'modrinth',
+                    version: '1.3',
+                    enabled: true,
+                    releaseId: 'atlas-13',
+                    modDetails: {
+                      requires: [{ id: bridge.id, releaseId: 'bridge-21' }],
+                      conflicts: [],
+                      jarIds: ['atlas'],
+                      fileName: 'rezics-atlas.jar',
+                    },
+                  },
+                  repaired ? bridge : { ...bridge, fileIssue: 'damaged' },
+                  {
+                    id: 'local:legacy',
+                    title: 'Legacy maps',
+                    source: 'local',
+                    version: '1.7',
+                    enabled: false,
+                    fileIssue: 'missing',
+                  },
+                ]
+              : [],
+          readMinecraftModFolder: async (id) => ({
+            exists: true,
+            duplicates: [],
+            files:
+              id === 'game-river'
+                ? [
+                    {
+                      name: 'rezics-atlas.jar',
+                      owner: 'launcher',
+                      state: 'active',
+                      status: 'identified',
+                      title: 'Trail atlas',
+                      version: '1.3',
+                      ids: ['atlas'],
+                    },
+                    repaired
+                      ? {
+                          name: 'rezics-bridge.jar',
+                          owner: 'launcher',
+                          state: 'active',
+                          status: 'identified',
+                          title: bridge.title,
+                          version: bridge.version,
+                          ids: ['bridge'],
+                        }
+                      : { name: 'rezics-bridge.jar', owner: 'launcher', state: 'active', status: 'unknown' },
+                  ]
+                : [],
+          }),
+          async repairMod(id, pkg, fromFile) {
+            if (id !== 'game-river' || pkg !== bridge.id || !fromFile)
+              throw Error('Choose the original JAR for Map bridge in River valley.');
+            if (!attempts++)
+              throw Error('Choose the exact original JAR. This file does not match the installed release’s digest.');
+            repaired = true;
+            return true;
+          },
+        } satisfies Partial<DesktopApi>)
+      : localFiles()),
     workbenchContext: async (id) => ({
       libraries: [],
       commands: [],
@@ -211,6 +308,7 @@ const afterFailure = withDesktop('returning', () => {
     async launch(id) {
       const startedAt = Date.now();
       if (id === 'game-river') {
+        if (damaged && !repaired) throw Error(report.issue?.summary);
         report = {
           state: 'exited',
           exitCode: 0,
@@ -234,7 +332,9 @@ const afterFailure = withDesktop('returning', () => {
       };
     },
   };
-});
+}
+
+const afterFailure = withDesktop('returning', () => failureFixture());
 
 export const FailedLaunch: Story = {
   beforeEach: afterFailure,
@@ -253,6 +353,16 @@ export const RepairWithCustomView: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Open mods' }));
     await expect(await canvas.findByRole('heading', { name: /Mods for River valley/ })).toHaveFocus();
     await expect(await canvas.findByText('Trail atlas')).toBeVisible();
+  },
+};
+
+export const OfflineModRepair: Story = {
+  beforeEach: withDesktop('returning', () => failureFixture(true)),
+  play: async (context) => {
+    await FailedLaunch.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: 'Open mods' }));
+    await expect(await canvas.findByText('Map bridge')).toBeVisible();
   },
 };
 

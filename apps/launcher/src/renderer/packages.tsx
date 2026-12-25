@@ -71,6 +71,7 @@ type PackagesProps = { api: PackagesApi } & (
       running?: boolean;
       target?: string;
       instanceName: string;
+      resolveLaunchIssue?: ((kind: 'mods') => Promise<void>) | undefined;
       minecraft: Exclude<MinecraftSelection, { loader: 'vanilla' }> & { prepared: boolean };
     }
 );
@@ -117,11 +118,25 @@ function PackageList(props: PackagesProps) {
   const [importing, setImporting] = useState(false);
   const [filter, setFilter] = useState(allMods);
   const [notice, setNotice] = useState('');
+  const [repaired, setRepaired] = useState<InstalledPackage>();
   const browsing = browse && online.visible;
   const inventory = modInventory(loaded, folder.error || folder.pending ? undefined : folder.data, filter);
   const target = minecraft ? (props.target ?? `Minecraft ${minecraft.version} · ${minecraft.loader}`) : undefined;
   const locked = !!instanceId && (props.running === true || installed.pending || !!installed.error);
   const checks = inventory.managed.filter((item) => item.source !== 'rezics' || minecraft?.loader === 'fabric');
+
+  const resolveLaunchIssue = props.instanceId ? props.resolveLaunchIssue : undefined;
+  useEffect(() => {
+    if (!repaired || installed.pending || !installed.data || installed.error) return;
+    setRepaired(undefined);
+    const current = installed.data.find(
+      (item) => item.id === repaired.id && item.releaseId === repaired.releaseId && item.version === repaired.version,
+    );
+    if (!current || current.fileIssue) return;
+    setNotice('Repaired ' + current.title + ' ' + current.version + ' in ' + target + '.');
+    document.getElementById('installed-packages')?.focus();
+    if (repaired.enabled && !inventory.blocking) void resolveLaunchIssue?.('mods');
+  }, [resolveLaunchIssue, installed.data, installed.pending, installed.error, repaired, target, inventory.blocking]);
 
   function installedMod() {
     setFilter(allMods);
@@ -196,9 +211,7 @@ function PackageList(props: PackagesProps) {
             >
               <Download aria-hidden="true" /> Import JAR
             </Button>
-            {!online.visible && !online.open && (
-              <span className="muted">Reconnect for provider releases and repairs.</span>
-            )}
+            {!online.visible && !online.open && <span className="muted">Reconnect for provider downloads.</span>}
           </div>
           {notice && (
             <div className="actions">
@@ -210,6 +223,7 @@ function PackageList(props: PackagesProps) {
                 size="sm"
                 onClick={() => {
                   setNotice('');
+                  setFilter(allMods);
                   setBrowse(false);
                   document.getElementById('installed-packages')?.focus();
                 }}
@@ -359,6 +373,7 @@ function PackageList(props: PackagesProps) {
               editable={!instanceId || online.visible}
               locked={locked}
               onChange={refreshInstalled}
+              onRepaired={setRepaired}
             />
           ))}
         </ul>
@@ -393,6 +408,7 @@ function InstalledRow({
   editable,
   locked,
   onChange,
+  onRepaired,
 }: {
   api: PackagesApi;
   requirements: ReactNode;
@@ -406,6 +422,7 @@ function InstalledRow({
   editable: boolean;
   locked: boolean;
   onChange: () => void;
+  onRepaired: (item: InstalledPackage) => void;
 }) {
   const action = useAction();
   const repair = useAction();
@@ -430,6 +447,15 @@ function InstalledRow({
     requestAnimationFrame(() => toggle.current?.focus());
   }
 
+  function repairFile(fromFile: boolean) {
+    if (!instanceId) return;
+    void repair.run(async () => {
+      if (await api.repairMod(instanceId, item.id, fromFile)) {
+        onRepaired(item);
+        onChange();
+      }
+    });
+  }
   function togglePackage() {
     void action.run(async () => {
       const enabled = !item.enabled;
@@ -484,24 +510,19 @@ function InstalledRow({
               Versions
             </Button>
           )}
-          {instanceId && item.fileIssue && (
-            <Button
-              variant="outline"
-              disabled={
-                locked ||
-                pending ||
-                !!review ||
-                item.fileIssue === 'unavailable' ||
-                (!editable && item.source !== 'local')
-              }
-              onClick={() =>
-                void repair.run(async () => {
-                  if (await api.repairMod(instanceId, item.id, item.source === 'local')) onChange();
-                })
-              }
-            >
-              {item.source === 'local' ? 'Choose original JAR' : 'Repair mod'}
-            </Button>
+          {instanceId && item.fileIssue && item.fileIssue !== 'unavailable' && (
+            <>
+              {(item.source === 'local' || item.modDetails?.integrity) && (
+                <Button variant="outline" disabled={locked || pending || !!review} onClick={() => repairFile(true)}>
+                  {item.source === 'local' ? 'Choose original JAR' : 'Repair from JAR'}
+                </Button>
+              )}
+              {item.source !== 'local' && editable && (
+                <Button variant="outline" disabled={locked || pending || !!review} onClick={() => repairFile(false)}>
+                  Repair mod
+                </Button>
+              )}
+            </>
           )}
           {overlayRevision && item.fileIssue && (
             <Button
@@ -557,9 +578,20 @@ function InstalledRow({
       </div>
       {requirements}
       {instanceId && <ModDetails item={item} installed={installed} />}
-      {instanceId && item.fileIssue && item.source !== 'local' && !editable && (
-        <p className="muted">Connect and open the mod browser to repair the installed release.</p>
-      )}
+      {instanceId &&
+        item.fileIssue &&
+        item.fileIssue !== 'unavailable' &&
+        item.source !== 'local' &&
+        (item.modDetails?.integrity ? (
+          <p className="muted">
+            Use the exact original JAR to keep this release and its dependencies. Launcher checks the file before
+            replacing it.
+          </p>
+        ) : (
+          !editable && (
+            <p className="muted">No digest saved. Connect and open the mod browser to repair this release.</p>
+          )
+        ))}
       {item.fileIssue === 'unavailable' && (
         <p className="muted">Check the mod file’s permissions and remove any file link before repairing.</p>
       )}
