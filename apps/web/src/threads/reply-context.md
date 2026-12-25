@@ -82,9 +82,12 @@ The index uses O(N) time and space. Bounded paths and related-row lists use O(8N
 at most O(N log N). Counts always mean related replies on this page within that bound, never global reply totals or complete descendants. Native page caps
 remain authoritative. No index operation invokes `ReplyParentReader` or walks another page.
 
-The opening post keeps the public comments link separate from the signed-in reply button.
-Other posts use the reply action in the action bar. Both reply actions select the parent in the existing
-composer and stay disabled while a reply is pending or personal controls are still preparing.
+The reply bar below the opening starts a top-level reply. Choosing Reply on another post moves the
+same editor below it, ahead of any children. While a target is selected, the opening bar resumes
+that reply. Folding the target's ancestors moves the editor back to the opening without redirecting
+the draft. Cancel collapses writing and preserves the target. Clearing the target keeps the editor
+open and moves the same draft back to the opening. A guest can choose the same destinations through
+sign-in. An exact return must still have a readable target.
 
 `ConversationBranches` wraps the passed Post component, preserving its existing actions, body and reply callback.
 The opening stays first. Replies to the opening and standalone comments share the top level. Within the current

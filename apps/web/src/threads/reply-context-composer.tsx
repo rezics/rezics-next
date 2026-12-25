@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import { XIcon } from 'lucide-react';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { PageAuthors } from '../identity/read';
@@ -25,6 +26,7 @@ export function ThreadReplyComposer({
   authors?: PageAuthors;
   pending: boolean;
   onCancel: () => void;
+  onCollapse?: (hasDraft: boolean) => void;
   initialKey: string;
   initialBody?: import('@rezics/document').DocumentSnapshot;
   canSubmit?: boolean;
@@ -59,27 +61,24 @@ export function ThreadReplyComposer({
       replyContext={
         parentId === null || !canSubmit ? null : (
           <div
-            className="mb-4 flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-muted/40 p-3 sm:p-4 [overflow-wrap:anywhere]"
+            className="mb-1 flex min-w-0 items-start gap-2 [overflow-wrap:anywhere] [&_[data-slot=reply-context]]:mb-0 [&_[data-slot=reply-context]]:space-y-0"
             role="status"
             aria-atomic="true"
           >
-            <div className="min-w-0 flex-1 basis-48">
-              <ReplyContext
-                parentId={parentId}
-                parents={parents}
-                {...(authors ? { authors } : {})}
-                composerTarget
-              />
+            <div className="min-w-0 flex-1">
+              <ReplyContext parentId={parentId} parents={parents} {...(authors ? { authors } : {})} composerTarget />
             </div>
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="ui-control-sm shrink text-left leading-snug"
+              size="icon"
+              className="ui-touch-target"
+              title={m.thread_reply_cancel_target()}
               disabled={pending}
               onClick={onCancel}
             >
-              {m.thread_reply_cancel_target()}
+              <XIcon aria-hidden="true" />
+              <span className="sr-only">{m.thread_reply_cancel_target()}</span>
             </Button>
           </div>
         )

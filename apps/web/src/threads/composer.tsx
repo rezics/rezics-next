@@ -19,6 +19,7 @@ import type {
   UploadAttachment,
 } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Spinner } from '@rezics/ui/shadcn/spinner';
@@ -759,6 +760,7 @@ type PostComposerProps<T, Context> = {
   replyTargetId?: string | null;
   quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   replyContext?: ReactNode;
+  onCollapse?: (hasDraft: boolean) => void;
   slowModeAdvice?: import('./thread-page').ThreadPageObservation['slowMode'] | undefined;
   focusRequest?: number;
   onPendingChange?: (pending: boolean) => void;
@@ -801,6 +803,7 @@ function PostComposerContent<T, Context = undefined>({
   replyTargetId,
   quoteReplyRef,
   replyContext,
+  onCollapse,
   slowModeAdvice,
   focusRequest = 0,
   onPendingChange,
@@ -1145,7 +1148,7 @@ function PostComposerContent<T, Context = undefined>({
     cancelPendingFocus();
     editor.focus({ preventScroll: true });
     // Immediate typing can interrupt a smooth scroll before the caret clears the bottom navigation.
-    editor.scrollIntoView({ block: 'center', behavior: 'instant' });
+    editor.scrollIntoView({ block: onCollapse ? 'nearest' : 'center', behavior: 'instant' });
   }
 
   function requestComposerFocus(request: number) {
@@ -1578,7 +1581,13 @@ function PostComposerContent<T, Context = undefined>({
   return (
     <div
       data-slot="conversation-composer"
-      className={`min-w-0 border-t border-border pt-3 sm:pt-4 [container-type:inline-size] [overflow-wrap:anywhere] ${opening ? '[&_[contenteditable]]:scroll-mb-28' : ''}`}
+      className={cn(
+        'min-w-0 [container-type:inline-size] [overflow-wrap:anywhere]',
+        onCollapse
+          ? '[&_[contenteditable]]:scroll-mt-24 [&_[contenteditable]]:scroll-mb-[calc(var(--bottom-nav-height,0px)+5rem)]'
+          : 'border-t border-border pt-3 sm:pt-4',
+        opening && '[&_[contenteditable]]:scroll-mb-28',
+      )}
     >
       {isReply ? <h2 className="sr-only">{m.thread_reply_placeholder()}</h2> : null}
       {replyContext}
@@ -1654,6 +1663,17 @@ function PostComposerContent<T, Context = undefined>({
                 <>
                   {inspection && showInspection ? (
                     <WritingInspectionToolbar inspection={inspection} compact={isReply} />
+                  ) : null}
+                  {onCollapse ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className={authoringActionClassName}
+                      disabled={submitting}
+                      onClick={() => onCollapse(bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved)}
+                    >
+                      {m.action_cancel()}
+                    </Button>
                   ) : null}
                   {send}
                 </>
