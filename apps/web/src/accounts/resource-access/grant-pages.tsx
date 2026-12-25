@@ -7,13 +7,14 @@ import type { EditorState } from './recovery';
 type Props = {
   position: EditorState['position'];
   hasNext: boolean;
+  footer: boolean;
   busy: boolean;
   disabled: boolean;
   onMove: (target: number, control: HTMLButtonElement) => void;
 };
 
 /** Positions along the admitted path. Only the current response can offer a forward step. */
-export function GrantPages({ position, hasNext, busy, disabled, onMove }: Props) {
+export function GrantPages({ position, footer, hasNext, busy, disabled, onMove }: Props) {
   const { number, previous } = position;
   if (number === 1 && !hasNext) return null;
   const format = new Intl.NumberFormat(getLocale());
@@ -22,7 +23,7 @@ export function GrantPages({ position, hasNext, busy, disabled, onMove }: Props)
   if (firstRetained > 1) pages.unshift(1);
   return (
     <Pagination
-      aria-label={m.access_page_navigation()}
+      aria-label={footer ? `${m.access_page_navigation()} · ${m.rwshelfspot_page_links()}` : m.access_page_navigation()}
       className="mx-0 w-auto flex-wrap items-center justify-start gap-x-3 border-b py-1"
     >
       <span className="text-sm text-muted-foreground">{m.access_page_navigation()}</span>
@@ -58,7 +59,7 @@ export function GrantPages({ position, hasNext, busy, disabled, onMove }: Props)
                   type="button"
                   variant="ghost"
                   className="min-h-11 min-w-11 px-2 text-primary underline-offset-4 hover:underline"
-                  aria-label={direction}
+                  aria-label={direction === label ? label : `${label} · ${direction}`}
                   title={label}
                   disabled={disabled}
                   aria-disabled={busy || disabled}

@@ -1,3 +1,4 @@
+import { DropdownMenuGroup, DropdownMenuLabel } from '@rezics/ui/shadcn/dropdown-menu';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
@@ -9,12 +10,14 @@ export function PageSort<T extends PageOrder | 'title' | 'default'>({
   orders,
   onChange,
   scope,
+  compact = false,
   locale = getLocale(),
 }: {
   order: T;
   orders: readonly T[];
   onChange: (order: T) => void;
   scope?: string;
+  compact?: boolean;
   locale?: Locale;
 }) {
   const options = { locale };
@@ -28,13 +31,18 @@ export function PageSort<T extends PageOrder | 'title' | 'default'>({
   const label = scope ?? m.sort_page({}, options);
   return (
     <div data-slot="page-sort" className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-      <span aria-hidden>{label}</span>
+      <span aria-hidden className={compact ? 'hidden sm:inline' : undefined}>
+        {label}
+      </span>
       <SortSelector label={label} current={labels[order]}>
-        {orders.map((value) => (
-          <SortOption key={value} selected={value === order} onSelect={() => onChange(value)}>
-            {labels[value]}
-          </SortOption>
-        ))}
+        <DropdownMenuGroup>
+          {compact && <DropdownMenuLabel className="sm:hidden">{label}</DropdownMenuLabel>}
+          {orders.map((value) => (
+            <SortOption key={value} selected={value === order} onSelect={() => onChange(value)}>
+              {labels[value]}
+            </SortOption>
+          ))}
+        </DropdownMenuGroup>
       </SortSelector>
     </div>
   );

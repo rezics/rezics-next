@@ -1,3 +1,4 @@
+import { FeedBrowsingMenu } from './feed-browsing-menu';
 import { WithinMain } from './page-content';
 import { StaffWorkspace } from '../staff/workspace';
 import { staffRoute } from '../staff/address';
@@ -168,7 +169,9 @@ function GlobalNavigationLinks({
         className="group/utilities has-[a[aria-current=page]]:[&>summary]:font-semibold has-[a[aria-current=page]]:[&:not([open])>summary]:bg-sidebar-accent"
         data-shell-utilities
       >
-        <summary className={cn(shellNavigationLinkClass, 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
+        <summary
+          className={cn(shellNavigationLinkClass, 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}
+        >
           <Ellipsis aria-hidden className="size-4" />
           {m.disclosure_more()}
           <ChevronDown aria-hidden className="ms-auto size-4 -rotate-90 group-open/utilities:rotate-0" />
@@ -298,13 +301,7 @@ export function NavigationToggle({
     />
   );
 }
-function AccountTools({
-  visit,
-  placement,
-}: {
-  visit: NavigationVisit;
-  placement: 'library-tools' | 'account-tools';
-}) {
+function AccountTools({ visit, placement }: { visit: NavigationVisit; placement: 'library-tools' | 'account-tools' }) {
   const library = placement === 'library-tools';
   const Icon = library ? Library : Wrench;
   return (
@@ -389,6 +386,7 @@ export function AccountMenu({
       {session !== 'signed-in' && settingsLink}
       {session === 'signed-in' && <ReadingToolsSlot />}
       <AppearanceControls menu />
+      <FeedBrowsingMenu />
     </div>
   );
   const trigger = phone ? (

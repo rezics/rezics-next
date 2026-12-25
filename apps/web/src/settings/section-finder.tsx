@@ -16,6 +16,9 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
         m.shell_theme_dark(),
         m.shell_language(),
         m.shell_contrast(),
+        m.feed_browsing(),
+        m.feed_browsing_continuous(),
+        m.feed_browsing_pages(),
         m.editor_preferences_heading(),
         ...(scope.shelf ? [m.settings_shelf_heading()] : []),
       ];

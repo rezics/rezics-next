@@ -182,10 +182,21 @@ interrupts browsing and gives someone returning to a known place no way to reach
   or access to an arbitrary page. Use a bounded seek for a direct jump. Never fetch every intervening page.
   Keep private positions within their owner and retire them when identity or access changes.
 
+Choose the shared implementation by the destinations the data source actually provides.
+
+- [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) supports indexed
+  destinations. Expose a jump only within the range the owner can serve directly.
+- [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) offers the first page,
+  known earlier positions and the supplied continuation. Use links for shareable addresses and commands
+  for private state. Advance the [page trail](../../apps/web/src/search/visited-pages.ts) on success.
+- [useContinuousList](../../packages/ui/src/hooks/use-continuous-list.tsx) handles document scrolling and
+  row anchoring. The list owner bounds retention and rechecks the guard before retiring visible rows.
+
 Opening a result and going Back should restore the same occurrence and reading position, even with duplicate
-titles. A changed filter or order starts at the beginning. If a list offers both modes, switching keeps the
-current item in view. Remember the choice for that list. A reader may page through their Library and scroll
-through activity in the same session.
+titles. A changed filter or server order starts at the beginning. If both modes are useful, name the choice
+**Continuous scrolling** or **Pagination**. Place it in display preferences or a compact view menu. Keep
+the current item in view when switching. Scope the remembered choice to the activity. A reader may page
+through their Library and scroll through [feeds](../../apps/web/src/features/feed/home.md#feed-browsing).
 
 ## Keep loaded content visible during updates
 

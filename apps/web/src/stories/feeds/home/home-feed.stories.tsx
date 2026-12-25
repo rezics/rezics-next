@@ -1,3 +1,4 @@
+import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -75,6 +76,13 @@ export const Continuous: Story = {
 };
 
 export const ContinuousInteraction: Story = {
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="continuous">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
   tags: ['!dev', 'interaction'],
   name: 'Interaction · retry an interruption and keep reading as earlier items roll off',
   render: Continuous.render!,
@@ -84,42 +92,71 @@ export const ContinuousInteraction: Story = {
     const canvas = within(canvasElement);
     const rows = () => [...canvasElement.querySelectorAll<HTMLElement>('[data-feed-id]')];
     const first = await canvas.findByRole('link', { name: new RegExp(m.feed_action_in_library()) });
-    const auto = canvas.getByRole('switch', { name: m.home_feed_auto_load() });
-    const paused = auto.getAttribute('aria-checked') === 'false';
-    if (paused) await userEvent.click(auto);
-    try {
-      first.focus({ preventScroll: true });
-      const length = window.history.length;
-      const tail = rows().at(-1)!;
-      tail.scrollIntoView({ block: 'center', behavior: 'instant' });
-      await waitFor(() => expect(rows()).toHaveLength(39));
-      await expect(first).toHaveFocus();
-      await expect(rows()[19]).toBe(tail);
-      await expect(new Set(rows().map((el) => el.dataset.feedId)).size).toBe(39);
-      rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
-      const retry = await canvas.findByRole('button', { name: m.library_follow_retry() });
-      await expect(rows()).toHaveLength(39);
-      retry.focus();
+    first.focus({ preventScroll: true });
+    const length = window.history.length;
+    const tail = rows().at(-1)!;
+    tail.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await waitFor(() => expect(rows()).toHaveLength(39));
+    await expect(first).toHaveFocus();
+    await expect(rows()[19]).toBe(tail);
+    await expect(new Set(rows().map((el) => el.dataset.feedId)).size).toBe(39);
+    rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const retry = await canvas.findByRole('button', { name: m.library_follow_retry() });
+    await expect(rows()).toHaveLength(39);
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(rows()).toHaveLength(59));
+    await expect(rows()[39]).toHaveFocus();
+    await userEvent.tab();
+    await expect(rows()[39]!.querySelector('a[data-content-item-link="home-activity"]')).toHaveFocus();
+    rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await waitFor(() => expect(rows()).toHaveLength(79));
+    const reading = rows().at(-2)!;
+    reading.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const y = reading.getBoundingClientRect().top;
+    await waitFor(() => expect(first.isConnected).toBe(false));
+    await expect(Math.abs(reading.getBoundingClientRect().top - y)).toBeLessThan(1);
+    await expect(new Set(rows().map((el) => el.dataset.feedId)).size).toBe(79);
+    rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await waitFor(() => expect(rows()).toHaveLength(63));
+    await expect(canvas.getByText(m.home_empty_end_title())).toBeVisible();
+    await expect(window.history.length).toBe(length);
+  },
+};
+
+export const PaginatedInteraction: Story = {
+  tags: ['interaction'],
+  name: 'Turn pages and return to an earlier recommendation',
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="pages">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
+  render: Continuous.render!,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await canvas.findByRole('link', { name: new RegExp(m.feed_action_in_library()) });
+    const firstId = () => context.canvasElement.querySelector<HTMLElement>('[data-feed-id]')?.dataset.feedId;
+    const first = firstId();
+    const label = m.home_feed_discovery();
+    const turn = async (page: number) => {
+      const link = await within(canvas.getByRole('navigation', { name: label })).findByRole('button', {
+        name: `${m.library_window_number({ page })} · ${label}`,
+      });
+      link.focus();
       await userEvent.keyboard('{Enter}');
-      await waitFor(() => expect(rows()).toHaveLength(59));
-      await expect(rows()[39]).toHaveFocus();
-      await userEvent.tab();
-      await expect(rows()[39]!.querySelector('a[data-content-item-link="home-activity"]')).toHaveFocus();
-      rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
-      await waitFor(() => expect(rows()).toHaveLength(79));
-      const reading = rows().at(-2)!;
-      reading.scrollIntoView({ block: 'center', behavior: 'instant' });
-      const y = reading.getBoundingClientRect().top;
-      await waitFor(() => expect(first.isConnected).toBe(false));
-      await expect(Math.abs(reading.getBoundingClientRect().top - y)).toBeLessThan(1);
-      await expect(new Set(rows().map((el) => el.dataset.feedId)).size).toBe(79);
-      rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
-      await waitFor(() => expect(rows()).toHaveLength(63));
-      await expect(canvas.getByText(m.home_empty_end_title())).toBeVisible();
-      await expect(window.history.length).toBe(length);
-    } finally {
-      if (paused) await userEvent.click(auto);
-    }
+    };
+    await expect(canvas.queryByRole('button', { name: m.home_feed_more() })).toBeNull();
+    await turn(2);
+    await waitFor(() => expect(firstId()).not.toBe(first));
+    await waitFor(() => expect(context.canvasElement.querySelector('[data-feed-id]')).toHaveFocus());
+    await expect(context.canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(20);
+    await turn(1);
+    await waitFor(() => expect(firstId()).toBe(first));
+    await expect(context.canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(20);
   },
 };
 
@@ -272,6 +309,13 @@ export const OutlineInteraction: Story = {
 };
 
 export const ContinuationInteraction: Story = {
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="continuous">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
   name: 'Interaction · member continuation',
   tags: ['!dev', 'interaction'],
   render: memberHome,
@@ -280,21 +324,7 @@ export const ContinuationInteraction: Story = {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: new RegExp(m.feed_action_in_library()) })).toBeVisible();
     await expect(context.canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeVisible();
-    const auto = canvas.getByRole('switch', { name: m.home_feed_auto_load() });
-    const enabled = auto.getAttribute('aria-checked') === 'true';
-    if (enabled) {
-      auto.focus();
-      await userEvent.keyboard(' ');
-    }
-    try {
-      await expect(auto).toHaveAttribute('aria-checked', 'false');
-      const more = canvas.getByRole('button', { name: m.home_feed_more() });
-      more.scrollIntoView({ block: 'end', behavior: 'instant' });
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      await advanceHome(context.canvasElement);
-    } finally {
-      if (enabled) await userEvent.click(auto);
-    }
+    await advanceHome(context.canvasElement);
   },
 };
 export const SignedOut: Story = {
@@ -756,6 +786,13 @@ export const QuestionSelectionLost: Story = {
 };
 
 export const ExpiredPageRecovery: Story = {
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="continuous">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="expired-page" />,
   play: async (context) => {
     await pageReady(context);
@@ -779,6 +816,13 @@ export const ExpiredPageRecovery: Story = {
 };
 
 export const SparseContinuation: Story = {
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="continuous">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="sparse" />,
   play: async (context) => {
     await pageReady(context);
