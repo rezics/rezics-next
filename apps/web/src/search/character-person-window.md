@@ -1,7 +1,8 @@
 # Character and People result windows
 
 Character and People navigation preserves the complete executed request through `characterPersonHref` and the
-receiving parser: mode, name, ordered work IDs, exact optional role, ordered languages, threshold and native sort.
+receiving parser: mode, name, ordered work IDs, exact optional role, credited work result kinds, ordered languages, threshold and native sort.
+The shell edits the name in the selected mode and submits the same criteria form. Escape restores the applied name.
 Draft selection edits hide results until Apply. The labelled-selection module continues to own work and role choices.
 
 Decision: this route supplies exact first address, cursor, address construction, native status/checkpoint and public

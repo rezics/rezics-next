@@ -294,6 +294,22 @@ export const routes: FakeRoute[] = [
       if (body.text === 'Mira restart') return { status: 200, ...structuredClone(discoveryExample) };
       if (body.text === 'Mira closed') return { status: 403, code: 'platform_closed' };
       const term = isRecord(body.text) && body.text.kind === 'term' ? body.text.value : body.text;
+      if ((term === 'Mira' || term === 'Aizawa') && isRecord(body.filter) && Array.isArray(body.filter.and)) {
+        const [clause] = body.filter.and;
+        if (
+          body.filter.and.length === 1 &&
+          isRecord(clause) &&
+          isRecord(clause.type) &&
+          Array.isArray(clause.type.in) &&
+          clause.type.in.length === 1 &&
+          clause.type.in[0] === 'schema:Person'
+        ) {
+          const page = structuredClone(discoveryExample);
+          page.hits = page.hits.filter((hit) => term === 'Mira' && hit.key.kind === 'schema:Person');
+          page.kinds.values = page.kinds.values.filter((kind) => kind.id === 'schema:Person');
+          return { status: 200, ...page };
+        }
+      }
       if (term === 'Mira' || term === 'lighthouse') {
         const page = term === 'Mira' ? structuredClone(discoveryExample) : await harbourResults();
         const clauses = isRecord(body.filter) ? body.filter.and : undefined;
