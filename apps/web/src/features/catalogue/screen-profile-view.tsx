@@ -62,6 +62,7 @@ import {
 } from './screen-current-visit';
 import {
   ScreenInitialFields,
+  useScreenTargets,
   screenCreationControl,
   screenGroupLabel,
   screenRowId,
@@ -244,6 +245,7 @@ function ScreenProfileLive({
   const [retired, setRetired] = useState(false);
   const [readingRevision, setReadingRevision] = useState(0);
   const readingEpoch = useRef(0);
+  const targets = useScreenTargets();
   const [drafts, setDrafts] = useState<Record<string, ScreenRow[]>>({});
   const [failure, setFailure] = useState<CreateFailure>();
   const [reuse, setReuse] = useState<ScreenReuseState | null>(null);
@@ -611,6 +613,7 @@ function ScreenProfileLive({
                     disabled={disabled}
                     search={search}
                     rows={rows}
+                    targets={targets}
                     canEdit={canEdit}
                     errors={failure?.errors ?? []}
                     change={(next) => {
@@ -685,6 +688,7 @@ function ScreenProfileLive({
               : {
                   review: ({ item, stale, editTerm }) => (
                     <ScreenCreateReview
+                      picked={targets.picked}
                       item={item as ScreenItem}
                       release={read.release}
                       locale={locale}

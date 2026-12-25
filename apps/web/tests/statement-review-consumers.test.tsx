@@ -101,12 +101,12 @@ test('specialist and publication reviews retain reference meaning, group order a
     const summaries = [...host.querySelectorAll('dl')];
     expect(summaries.length).toBeGreaterThanOrEqual(2);
     for (const dl of summaries) {
-      const album = dl.closest('[id^="album-review-"]');
-      if (!album && dl.querySelector('code')?.textContent !== 'schema:url') continue;
-      const label = album ? album.previousElementSibling : dl.querySelector('dt');
+      const labelled = dl.closest('[id^="album-review-"], [id^="screen-review-"]');
+      if (!labelled && dl.querySelector('code')?.textContent !== 'schema:url') continue;
+      const label = labelled ? labelled.previousElementSibling : dl.querySelector('dt');
       expect(label?.textContent).toBe('Evidence URL');
       expect(label?.getAttribute('lang')).toBe('en');
-      expect(dl.querySelectorAll('dt')).toHaveLength(album ? 2 : 3);
+      expect(dl.querySelectorAll('dt')).toHaveLength(labelled ? 2 : 3);
       const summary = dl.parentElement!;
       const groups = [...summary.querySelectorAll(':scope > ol > li')];
       expect(groups).toHaveLength(sanitized ? 2 : 3);
