@@ -12,7 +12,7 @@ import { CurrentLabelShelf } from './label-shelf-current';
 import type { PersonalLibraryCurrentRead } from './personal-library-server';
 import type { CurrentLabelShelfData } from './label-shelf-read';
 import { ShelfAddressRecovery, ShelfStaleCursorRecovery, shelfPageResetCursor } from './shelf-address-recovery';
-import { validateShelfSearch } from './shelf-params';
+import { numberedShelf, validateShelfSearch } from './shelf-params';
 import type { ShelfAddressField } from './shelf-params';
 
 type CurrentViewer = ReturnType<typeof useSession>;
@@ -184,6 +184,10 @@ export function LibraryPresentationBoundary({
 
         const search = validateShelfSearch(rawSearch);
         const presentation: ShelfPresentationResolution = resolveShelfPresentation(search, shelf);
+        if (search.page && !numberedShelf(presentation.sort.orderBy, search.state)) {
+          windows.leave();
+          return <ShelfAddressRecovery locale={locale} search={rawSearch} issues={['page']} />;
+        }
         if (!('page' in data))
           return (
             <>

@@ -1,6 +1,7 @@
 import {
   libraryEntryStateWrite,
   libraryShelfType,
+  numberedShelf,
   shelfAddressIssues,
   shelfSort,
   type LibraryEntryStateWrite,
@@ -75,6 +76,7 @@ export type PersonalLibraryView =
       sort?: ShelfSort;
       sortExplicit?: boolean;
       cursorReset?: boolean;
+      navigation?: { page: number; pages: number; through: number; sparse: boolean };
       addressIssues?: ShelfAddressField[];
       readState?: 'closed' | 'denied' | 'preparing' | 'unavailable' | 'score-unavailable';
       scoreQuestion?: LibraryScoreQuestion;
@@ -289,12 +291,23 @@ export async function readEntryPage(
   sort?: ShelfSort,
   type?: string,
   titlePrefix?: string,
+  pageNumber?: number,
 ) {
-  const addressIssues = shelfAddressIssues({ type, state, cursor, titlePrefix, orderBy: sort?.orderBy });
+  const addressIssues = shelfAddressIssues({
+    type,
+    state,
+    cursor,
+    page: pageNumber,
+    titlePrefix,
+    orderBy: sort?.orderBy,
+  });
   if (addressIssues.length) throw new InvalidShelfAddressError(addressIssues);
   const result = await client.libraryEntries.get({
     query: {
       ...libraryListQuery(cursor, limit),
+      ...(sort && !cursor && numberedShelf(sort.orderBy, state) && limit === PERSONAL_SHELF_PAGE_LIMIT
+        ? { page: pageNumber ?? 1 }
+        : {}),
       ...(titlePrefix ? { titlePrefix } : {}),
       ...(state ? { state } : {}),
       ...sort,
@@ -319,6 +332,7 @@ export async function readEntryPage(
     }
   }
   const page = readLibraryResult(result);
+  if (pageNumber && page.navigation?.page !== pageNumber) throw new ShelfPageUnavailableError('unavailable');
   if (page.next !== null && shelfAddressIssues({ cursor: page.next }).length)
     throw new Error('Native Library cursor exceeds the shelf address bound');
   return page;
@@ -372,6 +386,7 @@ export async function loadPersonalLibrary(
     type?: string;
     state?: string;
     cursor?: string;
+    page?: string;
     titlePrefix?: string;
     orderBy?: ShelfSort['orderBy'];
     direction?: ShelfSort['direction'];
@@ -402,7 +417,17 @@ export async function loadPersonalLibrary(
     };
   }
   const read = (cursor?: string) =>
-    readEntryPage(client, authorization, cursor, state, PERSONAL_SHELF_PAGE_LIMIT, sort, type, input.titlePrefix);
+    readEntryPage(
+      client,
+      authorization,
+      cursor,
+      state,
+      PERSONAL_SHELF_PAGE_LIMIT,
+      sort,
+      type,
+      input.titlePrefix,
+      input.page ? Number(input.page) : undefined,
+    );
   let cursorReset = false;
   let page: Awaited<ReturnType<typeof readEntryPage>>;
   try {
@@ -439,6 +464,7 @@ export async function loadPersonalLibrary(
     sort,
     sortExplicit,
     ...(cursorReset ? { cursorReset: true } : {}),
+    ...(page.navigation ? { navigation: page.navigation } : {}),
     entries: presentShelfEntries(page.libraryEntries).map((entry) => ({
       ...entry,
       ...(credential ? { removeCredential: credential } : {}),

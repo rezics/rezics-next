@@ -33,18 +33,18 @@ const target = (id: string, cursor: string | null): ShelfLabelTarget => ({
 });
 
 test('label review reads each selected window once and preserves first selection order', async () => {
-  const targets = [target('c', 'next'), target('a', null), target('b', 'next')];
-  const reads: (string | null)[] = [];
+  const targets = [target('c', 'next'), target('a', null), { ...target('far', null), page: 20 }, target('b', 'next')];
+  const reads: (string | number | null)[] = [];
   const reviewed = await reviewShelfLabelTargets(
     targets,
     () => true,
     async (cursor) => {
       reads.push(cursor);
-      return cursor === null ? [entry('a')] : [entry('b'), entry('c')];
+      return cursor === null ? [entry('a')] : cursor === 20 ? [entry('far')] : [entry('b'), entry('c')];
     },
   );
-  expect(reads).toEqual(['next', null]);
-  expect(reviewed).toEqual(['c', 'a', 'b']);
+  expect(reads).toEqual(['next', null, 20]);
+  expect(reviewed).toEqual(['c', 'a', 'far', 'b']);
 });
 
 test('label review excludes withdrawn, stale and recreated entries and never adds an unrelated row', async () => {
@@ -74,7 +74,7 @@ test('label review excludes withdrawn, stale and recreated entries and never add
 
 test('label review discards an in-flight batch after currentness is lost and leaves later windows unread', async () => {
   const targets = Array.from({ length: 5 }, (_, index) => target(`page-${index}`, `page-${index}`));
-  const reads: (string | null)[] = [];
+  const reads: (string | number | null)[] = [];
   let current = true;
   const reviewed = await reviewShelfLabelTargets(
     targets,
@@ -83,7 +83,7 @@ test('label review discards an in-flight batch after currentness is lost and lea
       reads.push(cursor);
       await Promise.resolve();
       if (cursor === 'page-0') current = false;
-      return cursor === null ? [] : [entry(cursor)];
+      return typeof cursor === 'string' ? [entry(cursor)] : [];
     },
   );
   expect(reviewed).toBeUndefined();

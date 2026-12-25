@@ -21,6 +21,7 @@ export type PersonalLibraryAddress = ShelfSort & {
   type: string | null;
   state: string | null;
   cursor: string | null;
+  page?: number;
   locale: string;
 };
 export function personalLibraryAddress(input: ShelfSearch, locale: string): PersonalLibraryAddress {
@@ -30,6 +31,7 @@ export function personalLibraryAddress(input: ShelfSearch, locale: string): Pers
     type: search.type ?? null,
     state: search.state ?? null,
     cursor: search.cursor ?? null,
+    ...(search.page ? { page: Number(search.page) } : {}),
     ...shelfSort(search),
     locale,
   };
@@ -40,6 +42,7 @@ export function samePersonalLibraryAddress(a: PersonalLibraryAddress, b: Persona
     a.type === b.type &&
     a.state === b.state &&
     a.cursor === b.cursor &&
+    a.page === b.page &&
     a.orderBy === b.orderBy &&
     a.direction === b.direction &&
     a.locale === b.locale
@@ -163,7 +166,9 @@ export async function loadPersonalLibraryCurrent(
     return {
       sessionSubject: null,
       requested,
-      page: page.signedIn ? { ...page, entries: [], next: null, readState: page.readState ?? 'unavailable' } : page,
+      page: page.signedIn
+        ? { signedIn: true, entries: [], next: null, readState: page.readState ?? 'unavailable' }
+        : page,
       continueEntries: continueEntries.state === 'loaded' ? { state: 'unavailable' } : continueEntries,
       navigation: {
         pins: navigation.pins.state === 'loaded' ? { state: 'unavailable' } : navigation.pins,
@@ -204,7 +209,7 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
     )
       return null;
     const search = validateShelfSearch(input.search);
-    const addressFields = ['titlePrefix', 'type', 'state', 'cursor', 'orderBy', 'direction'] as const;
+    const addressFields = ['titlePrefix', 'type', 'state', 'cursor', 'page', 'orderBy', 'direction'] as const;
     const allowedFields: readonly string[] = [...addressFields, 'layout', 'size', 'columns'];
     if (
       Object.keys(input.search).some((field) => !allowedFields.includes(field)) ||
@@ -233,6 +238,7 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
         { orderBy, direction },
         type ?? undefined,
         requested.titlePrefix,
+        requested.page,
       );
       const current = prepared(request);
       if (!current || current.subject !== origin.subject || current.credential !== origin.credential) return null;

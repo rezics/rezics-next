@@ -103,8 +103,8 @@ test.each([false, true])(
     );
     expect(html.split(label.name)).toHaveLength(2);
     expect(html).not.toContain(m.library_layout());
-    expect(html).toContain(later ? m.library_entries_page_empty() : m.library_label_shelf_empty());
-    expect(html).not.toContain(later ? m.library_label_shelf_empty() : m.library_entries_page_empty());
+    expect(html).toContain(later ? m.library_label_window_empty() : m.library_label_shelf_empty());
+    expect(html).not.toContain(later ? m.library_label_shelf_empty() : m.library_label_window_empty());
     if (later) expect(html).toContain(`href="/en/library?label=${label.id}&amp;layout=list&amp;size=l"`);
     expect(html).toContain('href="/en/library?layout=list&amp;size=l"');
     expect(html).not.toContain('label-private-cursor');

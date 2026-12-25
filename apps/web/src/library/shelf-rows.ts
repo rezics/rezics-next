@@ -158,6 +158,7 @@ export function useShelfRows(
   busy: ShelfMutationLease,
   originatingCurrent?: () => boolean,
   cursor: string | null = null,
+  pageNumber?: number,
 ) {
   const shelfOrigin = useContext(PersonalShelfOrigin);
   const labelContext = useContext(PersonalShelfLabelSelection);
@@ -558,6 +559,7 @@ export function useShelfRows(
     entry: captureShelfLabelEntry(entry),
     title: entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable(),
     cursor,
+    ...(pageNumber ? { page: pageNumber } : {}),
   });
   const select = (subjectId: string, value: boolean) => {
     const entry = currentRows.current.find((row) => row.entry.subjectId === subjectId)?.entry;
@@ -866,7 +868,7 @@ export function useShelfRows(
   const currentLabelTargets = () =>
     labelSelection?.snapshot() ?? selectedBulkRows().map(({ entry }) => captureTarget(entry));
   const selectionIdentity = (targets: readonly ShelfLabelTarget[]) =>
-    JSON.stringify(targets.map(({ entry, cursor }) => [entry, cursor]));
+    JSON.stringify(targets.map(({ entry, cursor, page }) => [entry, page ?? cursor]));
   const visibleLabelTargets = labelSelection
     ? retainedSelection
     : selectedRows.map(({ entry }) => captureTarget(entry));
@@ -884,15 +886,17 @@ export function useShelfRows(
     const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
     if (!labelSelection || !viewer || !current()) return Promise.resolve(undefined);
     const { type, state, orderBy, direction, titlePrefix } = labelSelection.address;
-    return reviewShelfLabelTargets(targets, current, async (cursor) => {
-      const requested = { ...labelSelection.address, cursor };
+    return reviewShelfLabelTargets(targets, current, async (position) => {
+      const cursor = typeof position === 'string' ? position : null;
+      const numbered = typeof position === 'number' ? { page: position } : {};
+      const requested = { ...labelSelection.address, cursor, ...numbered };
       const search: ShelfSearch = {
         orderBy,
         direction,
         ...(titlePrefix ? { titlePrefix } : {}),
         ...(type ? { type } : {}),
         ...(state ? { state } : {}),
-        ...(cursor ? { cursor } : {}),
+        ...(cursor ? { cursor } : numbered.page ? { page: String(numbered.page) } : {}),
       };
       const page = await readShelfLabelReviewPage({ data: { search, viewer } });
       return page?.sessionSubject === viewer && samePersonalLibraryAddress(page.requested, requested)

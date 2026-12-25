@@ -75,15 +75,16 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function validateRead(
   input: unknown,
-): Pick<ShelfSearch, 'titlePrefix' | 'type' | 'state' | 'cursor' | 'orderBy' | 'direction'> {
+): Pick<ShelfSearch, 'titlePrefix' | 'type' | 'state' | 'cursor' | 'page' | 'orderBy' | 'direction'> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
-  const { titlePrefix, type, state, cursor, orderBy, direction } = validateShelfSearch(
+  const { titlePrefix, type, state, cursor, page, orderBy, direction } = validateShelfSearch(
     input as Record<string, unknown>,
   );
   return {
     ...(type ? { type } : {}),
     ...(state ? { state } : {}),
     ...(cursor ? { cursor } : {}),
+    ...(page ? { page } : {}),
     ...(titlePrefix ? { titlePrefix } : {}),
     ...(orderBy ? { orderBy } : {}),
     ...(direction ? { direction } : {}),

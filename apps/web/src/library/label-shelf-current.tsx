@@ -208,7 +208,7 @@ export function CurrentLabelShelf({
 
 type FocusHandoff = {
   target: string | null;
-  action: HTMLAnchorElement;
+  action: HTMLElement;
   cancel: () => void;
 };
 
@@ -231,12 +231,7 @@ function LabelShelfVisit(props: {
     focusHandoff.current = null;
   };
   useEffect(() => clearFocusHandoff, []);
-  const stage = (
-    move: LabelShelfWindowMove,
-    target: string | null,
-    event: MouseEvent<HTMLAnchorElement>,
-    current: string | null,
-  ) => {
+  const stage = (move: LabelShelfWindowMove, target: string | null, action: HTMLElement, current: string | null) => {
     clearFocusHandoff();
     setWindows((state) => {
       const ready =
@@ -245,8 +240,6 @@ function LabelShelfVisit(props: {
           : state;
       return stageLabelShelfWindow(ready, move, target);
     });
-    if (event.detail !== 0) return;
-    const action = event.currentTarget;
     const handoff: FocusHandoff = { target, action, cancel: () => {} };
     const onFocus = (next: FocusEvent) => {
       if (next.target === document.body || next.target === action) return;
@@ -263,8 +256,11 @@ function LabelShelfVisit(props: {
       if (
         handoff?.target === target &&
         (document.activeElement === handoff.action || document.activeElement === document.body)
-      )
-        document.querySelector<HTMLElement>('[data-label-shelf-heading]')?.focus({ preventScroll: true });
+      ) {
+        const heading = document.querySelector<HTMLElement>('[data-label-shelf-heading]');
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView?.({ block: 'start' });
+      }
       clearFocusHandoff();
     }
     setWindows((current) => admitLabelShelfWindow(current, target));
@@ -313,12 +309,7 @@ function LabelShelfRead({
   presentation?: ShelfPresentationResolution;
   read: ReadShelf;
   windows: LabelShelfWindowState;
-  onStage: (
-    move: LabelShelfWindowMove,
-    target: string | null,
-    event: MouseEvent<HTMLAnchorElement>,
-    current: string | null,
-  ) => void;
+  onStage: (move: LabelShelfWindowMove, target: string | null, action: HTMLElement, current: string | null) => void;
   onAdmitted: (target: string | null) => void;
   onFailed: (target: string | null) => void;
 }) {
@@ -372,12 +363,18 @@ function LabelShelfRead({
   const capturePayload = usePrivateReportPayload(client, key);
   const sameRead = capturePayload(query.data);
   const isCurrent = () => current() && sameRead();
+  const payloadKey = JSON.stringify(key);
   const binding = useMemo(
     () => ({
       id: crypto.randomUUID(),
-      envelope: consolidationEnvelope(origin, isCurrent, (notify) => client.getQueryCache().subscribe(notify)),
+      // Creating the next page's cache entry must not retire the prior page again during render.
+      envelope: consolidationEnvelope(origin, isCurrent, (notify) =>
+        client.getQueryCache().subscribe(({ query }) => {
+          if (JSON.stringify(query.queryKey) === payloadKey) notify();
+        }),
+      ),
     }),
-    [origin, client, query.data, query.dataUpdatedAt, query.isError, episode],
+    [origin, client, query.data, query.dataUpdatedAt, query.isError, payloadKey],
   );
   const [reopened, setReopened] = useState<{ binding: string; page: LabelShelfPageData } | null>(null);
   const [refreshState, setRefreshState] = useState<'idle' | 'loading' | 'unavailable'>('idle');
@@ -469,21 +466,31 @@ function LabelShelfRead({
     else target.cursor = cursor;
     return shelfHref(locale, target);
   };
+  const moveTo = (move: LabelShelfWindowMove, target: string | null, action: HTMLElement) => {
+    if (!isCurrent()) return;
+    onStage(move, target, action, source.cursor);
+    void router.navigate({
+      href: internalLibraryHref(hrefAt(target), locale),
+      ...(back?.valid && directory ? { state: { labelDirectory: directory } } : {}),
+    });
+  };
   const action = (move: LabelShelfWindowMove, target: string | null) => ({
     href: hrefAt(target),
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      if (!isCurrent()) return;
-      onStage(move, target, event, source.cursor);
-      void router.navigate({
-        href: internalLibraryHref(hrefAt(target), locale),
-        ...(back?.valid && directory ? { state: { labelDirectory: directory } } : {}),
-      });
+      moveTo(move, target, event.currentTarget);
     },
   });
   const prior = previousLabelShelfWindow(windows);
   const windowLinks: LabelShelfWindowLinks = {
+    ...(shown.state === 'loaded' && !windows.pending && windows.current === source.cursor
+      ? {
+          visited: windows.predecessors,
+          choose: (target, control) => moveTo('previous', target, control),
+        }
+      : {}),
+    number: source.cursor === null ? 1 : windows.current === source.cursor ? windows.number : undefined,
     ...(hasPreviousLabelShelfWindow(windows) && prior !== undefined ? { previous: action('previous', prior) } : {}),
     ...(source.cursor !== null ||
     windows.current !== null ||
@@ -501,7 +508,7 @@ function LabelShelfRead({
               if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();
               if (!isCurrent()) return;
-              onStage('retry', source.cursor, event, source.cursor);
+              onStage('retry', source.cursor, event.currentTarget, source.cursor);
               void query.refetch();
             },
           },

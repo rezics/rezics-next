@@ -66,7 +66,20 @@ function validPrefix(raw: unknown): raw is string {
   return typeof raw === 'string' && raw.length <= shelfPrefixLimit && !!raw.trim() && !/[\p{Cc}\p{Cs}]/u.test(raw);
 }
 
-export type ShelfAddressField = 'titlePrefix' | 'type' | 'state' | 'label' | 'cursor';
+const countedStates = ['planned', 'in_progress', 'completed', 'paused', 'dropped'];
+
+export function numberedShelf(order: ShelfSort['orderBy'], state?: string) {
+  return shelfOrders.some((value) => order === value) && (!state || countedStates.includes(state));
+}
+
+function shelfPage(value: unknown) {
+  const number = typeof value === 'string' && /^[1-9]\d{0,9}$/.test(value) ? Number(value) : value;
+  return typeof number === 'number' && Number.isInteger(number) && number > 0 && number <= 2147483647
+    ? number
+    : undefined;
+}
+
+export type ShelfAddressField = 'page' | 'titlePrefix' | 'type' | 'state' | 'label' | 'cursor';
 
 export function shelfCursor(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 && value.length <= SHELF_CURSOR_MAX_LENGTH ? value : undefined;
@@ -88,6 +101,18 @@ export function shelfAddressIssues(search: Record<string, unknown>): ShelfAddres
     issues.push('state');
   if (supplied('label') && !(typeof search.label === 'string' && routeId.test(search.label))) issues.push('label');
   if (supplied('cursor') && !shelfCursor(search.cursor)) issues.push('cursor');
+  if (
+    supplied('page') &&
+    (!shelfPage(search.page) ||
+      supplied('cursor') ||
+      supplied('label') ||
+      supplied('assets') ||
+      !numberedShelf(
+        shelfSort(validateShelfSearch(search)).orderBy,
+        typeof search.state === 'string' ? search.state : undefined,
+      ))
+  )
+    issues.push('page');
   return issues;
 }
 
@@ -102,6 +127,7 @@ const shelfAddressKeys = [
   'size',
   'columns',
   'cursor',
+  'page',
 ] as const;
 
 /** Remove only the chosen address field; keep the remaining raw selections and display choices intact. */
@@ -114,7 +140,7 @@ export function shelfAddressCorrectionHref(
   for (const key of shelfAddressKeys) {
     if (key === clear || (clear === 'titlePrefix' && key === 'cursor')) continue;
     const value = search[key];
-    if (typeof value === 'string') params.set(key, value);
+    if (typeof value === 'string' || typeof value === 'number') params.set(key, String(value));
   }
   const query = params.toString();
   return query ? `/${locale}/library?${query}` : `/${locale}/library`;
@@ -131,6 +157,7 @@ export type ShelfSearch = {
   size?: ShelfSize;
   columns?: string;
   cursor?: string;
+  page?: string;
   label?: string;
 };
 
@@ -153,6 +180,7 @@ export function validateShelfSearch(search: Record<string, unknown>): ShelfSearc
   const size = oneOf(shelfSizes, search.size);
   const columns = shelfColumns(search.columns);
   const cursor = shelfCursor(search.cursor);
+  const page = shelfPage(search.page);
   const label = typeof search.label === 'string' && routeId.test(search.label) ? search.label : undefined;
   const type = !label ? libraryShelfType(search.type) : undefined;
   return {
@@ -166,7 +194,7 @@ export function validateShelfSearch(search: Record<string, unknown>): ShelfSearc
     ...(layout ? { layout } : {}),
     ...(size ? { size } : {}),
     ...(columns ? { columns } : {}),
-    ...(cursor ? { cursor } : {}),
+    ...(cursor ? { cursor } : !label && page && page > 1 ? { page: String(page) } : {}),
     ...(label ? { label } : {}),
   };
 }
@@ -220,6 +248,7 @@ export function shelfHref(
   const columns = shelfColumns(view.columns);
   if (columns && (view.columnsExplicit || view.columns !== undefined)) params.set('columns', columns);
   if (view.cursor) params.set('cursor', view.cursor);
+  else if (!view.label && view.page && Number(view.page) > 1) params.set('page', String(view.page));
   const query = params.toString();
   return query ? `/${locale}/library?${query}` : `/${locale}/library`;
 }

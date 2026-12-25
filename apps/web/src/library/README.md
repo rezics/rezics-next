@@ -415,10 +415,20 @@ On the unfiltered first page show compact saved chapter and active session rows 
 Place the two independent sources beside each other on wide screens and stack them on phones. A failure
 keeps its own message and retry beside the affected source while the shelf remains usable. Keep summary counts
 with tracked entries, omit the redundant zero on first use and limit empty copy to its own source. Filtered
-and later pages lead with their requested shelf and keep active works below it. The Library route declares
-only layout, size and columns as display choices for reading continuity. Switching these keeps the installed
-page, cursor and selection mounted while navigation settles. Reader, admission and population checks remain
-with their current owners. Shared shelf primitives keep their existing interfaces.
+and later pages lead with their requested shelf and keep active works below it. The route retains the shelf
+while the page, cursor, layout, size, columns or explicit order settle. Paging pins the effective order in
+the address. A changed order, filter, query or viewer retires previous coordinates and label selection.
+Display changes keep the page and selection. Only label targets can span pages. Recheck each selected
+page and incarnation before applying labels.
+
+Use the [native private date page](../../../../services/kernel/src/library/shelf-contract.md#http) when eligible.
+The selector offers every addressable page above the works, with another control after long pages.
+A larger shelf shows its full tracked page count and the jump limit, then continues by opaque cursor.
+A page outside the current range offers the nearest selectable end and a first-page link. A sparse FULL
+page names the omission and keeps its page position. Label shelves, title, score, priority and uncounted
+states use opaque addresses. Show an ordinal only after traversal from a known position and keep at
+most eight visited predecessors. A direct opaque visit has no inferred rank or preceding cursor.
+Back restores the same visible work only on the same history entry, viewer and effective order.
 A shelf row omits absent progress, unknown type and missing personal scores. Keep a real zero on the same
 numeric scale as the Book page. A supplied progress session without a unit label keeps its exact amount,
 identifies unavailable unit meaning and omits the visual share.
@@ -446,11 +456,11 @@ assign labels. Explain why they cannot change status and omit its controls.
 
 Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
 the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
-and survive that presentation change. The Library Entries stories exercise three entries and 257 entries, with
+and survive that presentation change. The Library Entries stories exercise three entries, 637 entries and an 8,227-entry boundary, with
 separate interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
 Activity dates stay intact in table rows while nearby actions wrap. Status labels wrap at word boundaries.
 An exhausted first page with an active Type or state filter offers the corresponding clear action in its
-empty panel. Each action resets the cursor and keeps the other filter and explicit sort and display choices.
+empty panel. Each action resets the page position and keeps the other filter and explicit sort and display choices.
 
 Library presentation resolves explicit valid URL choices first, then the current account's native shelf defaults, then
 the existing application defaults. Layouts use an exact absolute-IRI type scope when the address type is an IRI and

@@ -4,14 +4,19 @@ import type { ShelfLabelKind } from './shelf-label-request';
 import { shelfSelectionLimit, type ShelfLabelIntent, type ShelfLabelOutcome } from './shelf-selection';
 import type { mutateSubjectLabelAction } from './subject-slot-actions';
 
-export type ShelfLabelPopulation = Omit<PersonalLibraryAddress, 'cursor'>;
+export type ShelfLabelPopulation = Omit<PersonalLibraryAddress, 'cursor' | 'page'>;
 export type ShelfLabelTarget = {
   entry: ShelfLabelIntent['entry'];
   title: string;
   cursor: string | null;
+  page?: number;
 };
 
-export function shelfLabelPopulation({ cursor: _, ...population }: PersonalLibraryAddress): ShelfLabelPopulation {
+export function shelfLabelPopulation({
+  cursor: _,
+  page: _page,
+  ...population
+}: PersonalLibraryAddress): ShelfLabelPopulation {
   return population;
 }
 
