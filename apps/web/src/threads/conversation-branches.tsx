@@ -601,7 +601,7 @@ export function ConversationBranches({
         role="presentation"
         className={cn('min-w-0', branch && 'reply-composer-target')}
         style={branch ? ({ '--reply-depth': branch.depth } as CSSProperties) : undefined}
-        onClick={(event) => follow(event, target)}
+        onClick={(event) => follow(event)}
       >
         {!branch ? receipt : null}
         <div className={cn('grid min-w-0', !branch && trigger && 'min-h-15')}>
