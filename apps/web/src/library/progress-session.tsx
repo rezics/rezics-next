@@ -78,7 +78,7 @@ import {
   recordCanonicalEpisodes,
 } from './episode-checklist/server';
 import { progressSessionAddress } from './progress-address';
-import { progressHistoryRecord } from './progress-history-restore';
+import { acceptsProgressCorrection, progressHistoryRecord } from './progress-history-restore';
 import { ProgressSessionWorkspace } from './progress-session-workspace';
 
 const buttonClass = cn(
@@ -563,7 +563,7 @@ type EditorLifetime = {
   custody: EditorCustody;
   history: symbol | null;
 };
-type EditorCustody = { retry?: CapturedIntent; credential?: HeadersInit; flight?: object };
+type EditorCustody = { conflict?: boolean; retry?: CapturedIntent; credential?: HeadersInit; flight?: object };
 type ProgressDraftBaseline = {
   amount: string;
   locator: string;
@@ -1080,16 +1080,16 @@ function SessionEditor({
   const [alert, setAlert] = useState<string | null>(null);
   const [nativeField, setNativeField] = useState<string | null>(null);
   const [acknowledged, setAcknowledged] = useState<number | null>(null);
-  const [confirming, setConfirming] = useState<'complete' | 'abandon' | null>(
-    retained?.kind === 'finish' ? retained.data.action : null,
+  const [confirming, setConfirming] = useState<ProgressFinishInput | null>(
+    retained?.kind === 'finish' ? retained.data : null,
   );
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(!!retainedRecord);
   const [editingMeasures, setEditingMeasures] = useState(false);
   const [measuresUnavailable, setMeasuresUnavailable] = useState(false);
   const [episodesOpened, setEpisodesOpened] = useState(false);
-  const [review, setReview] = useState<CapturedIntent | null>(null);
+  const [review, setReview] = useState<CapturedIntent | null>(retained && retained.kind !== 'finish' ? retained : null);
   const [busy, setBusy] = useState(false);
-  const [conflict, setConflict] = useState(false);
+  const conflict = !!lifetime.current.custody.conflict;
   const [draftOpened, setDraftOpened] = useState(false);
   const [unsupported, setUnsupported] = useState(false);
   const [readDenied, setReadDenied] = useState(false);
@@ -1157,7 +1157,7 @@ function SessionEditor({
   }
 
   function openUpdate(opener: HTMLButtonElement) {
-    if (!canHandle() || (commandGuards.record && !commandGuards.record.isCurrent())) return;
+    if (!canHandle() || confirming || (commandGuards.record && !commandGuards.record.isCurrent())) return;
     taskOpenerRef.current = opener;
     const retry = lifetime.current?.custody.retry;
     const recording = retry && retry.kind !== 'finish' ? retry.data : undefined;
@@ -1201,7 +1201,8 @@ function SessionEditor({
       setEpisodesOpened(false);
       setReadDenied(false);
       setSession(page.session);
-      setKey(lifetime.current.custody.retry?.data.idempotencyKey ?? page.idempotencyKey);
+      const retry = lifetime.current.custody.retry;
+      setKey(retry?.data.idempotencyKey ?? page.idempotencyKey);
       setValidateRecord(false);
       setAmount('');
       setLocator('');
@@ -1209,13 +1210,12 @@ function SessionEditor({
       setAddText('');
       setRemoveText('');
       draftBaseline.current = null;
-      setEditing(false);
-      setReview(null);
+      setEditing(!!retry && retry.kind !== 'finish');
+      setReview(retry && retry.kind !== 'finish' ? retry : null);
       setBusy(false);
-      setConflict(false);
       setDraftOpened(false);
       setAlert(null);
-      setConfirming(null);
+      setConfirming(retry?.kind === 'finish' ? retry.data : null);
     }
   }
 
@@ -1240,20 +1240,18 @@ function SessionEditor({
   const draftDirty =
     draftOpened &&
     baseline !== null &&
-    session.state === 'active' &&
-    offered &&
     hasUnsavedProgressDraft(session.mode, baseline, { amount, locator, position, addText, removeText });
   const stagedIntent = review !== null && !pendingCommand;
   const progressDraftDirty = () => draftDirty || stagedIntent || confirming !== null;
   const departure = usePublicationNoteDraftNavigation({
     identity: lifetime.current!,
     state: {
-      active: isCurrent(lifetime.current),
+      active: !readDenied && isCurrent(lifetime.current),
       dirty: progressDraftDirty(),
       locked: pendingCommand,
     },
     getState: () => ({
-      active: isCurrent(lifetime.current),
+      active: !readDenied && isCurrent(lifetime.current),
       dirty: progressDraftDirty(),
       locked: lifetime.current?.custody.flight !== undefined || lifetime.current?.custody.retry !== undefined,
     }),
@@ -1270,7 +1268,6 @@ function SessionEditor({
       setDraftOpened(false);
       setEditing(false);
       setReview(null);
-      setConflict(false);
       setConfirming(null);
       setAlert(null);
     },
@@ -1284,14 +1281,9 @@ function SessionEditor({
   }
 
   function explain(reason: ProgressFailure['reason'], recording = false) {
-    setAlert(progressFailureMessage(reason));
+    setAlert(reason === 'unavailable' ? m.library_progress_measures_uncertain() : progressFailureMessage(reason));
     const rejectedRecording = recording && reason === 'unsupported_library_profile';
     if (rejectedRecording || reason === 'forbidden' || reason === 'closed') {
-      const origin = lifetime.current;
-      if (origin) {
-        delete origin.custody.retry;
-        delete origin.custody.credential;
-      }
       draftBaseline.current = null;
       setDraftOpened(false);
       setAmount('');
@@ -1300,11 +1292,8 @@ function SessionEditor({
       setAddText('');
       setRemoveText('');
       setReview(null);
-      setConflict(false);
       setEditing(false);
       if (rejectedRecording) {
-        // The record was refused. Keep the saved session and use a fresh key for independent actions.
-        setKey(crypto.randomUUID());
         setUnsupported(true);
       } else {
         setSession((current) => ({ ...current, subject: null, versionSubject: null, recordingState: 'unavailable' }));
@@ -1352,7 +1341,7 @@ function SessionEditor({
         setAlert(m.library_progress_unavailable());
       }
       if (editingMeasures && !isNotFound(error) && !isPlatformClosedError(error)) setMeasuresUnavailable(true);
-      else setEditing(false);
+      else if (!conflict && !draftOpened && !origin.custody.retry) setEditing(false);
     }
   }
 
@@ -1362,6 +1351,7 @@ function SessionEditor({
       !isCurrent(origin) ||
       (guard && !guard.isCurrent()) ||
       (originating && !guard && !originating.isCurrent(true)) ||
+      origin.custody.conflict ||
       origin.custody.flight
     )
       return;
@@ -1389,29 +1379,36 @@ function SessionEditor({
       // Native work may commit after retirement; its completion has no replacement UI authority.
       if (!currentAttempt()) return;
       if (!result.ok) {
-        setConflict(result.reason === 'conflict');
-        if (result.reason === 'invalid') {
-          // A definitive field refusal permits a corrected intent; an unknown result never does.
+        if (result.reason === 'conflict') {
+          // Keep the rejected revision until an explicit current read. It must never be resubmitted.
+          origin.custody.conflict = true;
+        } else if (result.reason !== 'unavailable') {
           delete origin.custody.retry;
           delete origin.custody.credential;
-          setNativeField(result.field ?? 'record');
-          setReview(null);
           setKey(crypto.randomUUID());
+          setConfirming(null);
+          if (result.reason === 'invalid') {
+            setNativeField(result.field ?? 'record');
+            setReview(null);
+            if (!draftOpened) setEditing(false);
+          }
         }
         explain(result.reason, captured.kind !== 'finish');
         return;
       }
-      if (originating && result.session.id !== originating.address.id) {
+      if (result.session.id !== captured.data.sessionId) {
         setReadDenied(true);
         return;
       }
       delete origin.custody.retry;
       delete origin.custody.credential;
-      setConflict(false);
       setNativeField(null);
       setAcknowledged(result.session.revision);
       setReview(null);
-      setDraftOpened(false);
+      // Each manual batch button submits one direction. The other textarea is still a draft.
+      const pendingUnits =
+        (captured.kind === 'add' && !!removeText.trim()) || (captured.kind === 'remove' && !!addText.trim());
+      setDraftOpened(pendingUnits);
       setKey(crypto.randomUUID());
       if (captured.kind === 'record') {
         if (captured.data.clear) {
@@ -1425,18 +1422,16 @@ function SessionEditor({
       if (captured.kind === 'add') setAddText('');
       if (captured.kind === 'remove') setRemoveText('');
       if (captured.kind === 'finish') setConfirming(null);
-      draftBaseline.current = null;
+      if (!pendingUnits) draftBaseline.current = null;
       setSession((current) =>
-        !originating || result.session.revision >= current.revision
-          ? applyProgressSnapshot(current, result.session)
-          : current,
+        result.session.revision >= current.revision ? applyProgressSnapshot(current, result.session) : current,
       );
       await refreshHistory(origin);
       if (!currentAttempt()) return;
-      setEditing(false);
+      setEditing(pendingUnits);
     } catch {
       if (!currentAttempt()) return;
-      setAlert(m.library_progress_unavailable());
+      setAlert(m.library_progress_measures_uncertain());
     } finally {
       // This physical latch belongs to the dispatched command, not an admission render.
       if (origin.custody.flight === flight) delete origin.custody.flight;
@@ -1506,8 +1501,11 @@ function SessionEditor({
 
   function stage(intent: CapturedIntent, opener?: HTMLButtonElement) {
     const origin = lifetime.current;
-    if (!canHandle() || !isCurrent(origin) || origin.custody.flight) return;
-    if (opener) taskOpenerRef.current = opener;
+    if (!canHandle() || confirming || !isCurrent(origin) || origin.custody.flight) return;
+    if (opener) {
+      taskOpenerRef.current = opener;
+      setEditingMeasures(false);
+    }
     setReview(origin.custody.retry ?? freezeCapturedIntent(intent));
     setEditing(true);
   }
@@ -1519,25 +1517,51 @@ function SessionEditor({
     const fresh = await refreshHistory(origin);
     if (!isCurrent(origin)) return;
     setBusy(false);
-    if (!fresh || fresh.session.revision < session.revision) return;
-    // Only an explicit conflict recovery retires the rejected operands. Uncertain retries keep them exactly.
+    if (!fresh) return;
+    if (fresh.session.revision < session.revision) {
+      setAlert(m.library_progress_measures_stale());
+      return;
+    }
+    delete origin.custody.conflict;
     delete origin.custody.retry;
     delete origin.custody.credential;
     const newKey = crypto.randomUUID();
     setKey(newKey);
-    setConflict(false);
-    if (review?.kind === 'record' && review.data.clear) {
-      setReview({ kind: 'record', data: { ...review.data, revision: fresh.session.revision, idempotencyKey: newKey } });
+    if (confirming) {
+      // Reviewing the current occurrence never authorizes finishing its newer revision.
+      setConfirming(null);
+      return;
+    }
+    if (
+      review &&
+      review.kind !== 'finish' &&
+      (!draftOpened || !acceptsProgressCorrection(fresh.session, review.data.measureId, review.data.clear))
+    ) {
+      // History, clear and newly unsupported proposals have no editable form to fall back to.
+      setReview(
+        freezeCapturedIntent({
+          ...review,
+          data: { ...review.data, revision: fresh.session.revision, idempotencyKey: newKey },
+        }),
+      );
     } else setReview(null);
   }
 
-  async function onFinish(action: 'complete' | 'abandon') {
+  function beginFinish(action: ProgressFinishInput['action']) {
+    if (!canHandle() || pendingCommand || editing || !(commandGuards[action]?.isCurrent() ?? true)) return;
+    setAlert(null);
+    setConfirming({ sessionId: session.id, action, revision: session.revision, idempotencyKey: key });
+  }
+
+  function confirmFinish(data: ProgressFinishInput) {
     const origin = lifetime.current;
-    if (!canHandle() || !isCurrent(origin) || session.state !== 'active') return;
-    await dispatch(
-      { kind: 'finish', data: { sessionId: session.id, action, revision: session.revision, idempotencyKey: key } },
-      origin,
-    );
+    if (!canHandle() || !isCurrent(origin) || conflict || busy) return;
+    if (!origin.custody.retry && (data.revision !== session.revision || session.state !== 'active')) {
+      setAlert(m.library_progress_measures_stale());
+      setConfirming(null);
+      return;
+    }
+    void dispatch({ kind: 'finish', data }, origin);
   }
 
   if (readDenied) {
@@ -1615,27 +1639,35 @@ function SessionEditor({
       embedded
     />
   );
+  const target = (
+    <div className="space-y-1">
+      <p className="text-lg font-medium break-words">
+        {session.subject ? (
+          <LibraryTitle label={session.subject.label} locale={getLocale()} />
+        ) : (
+          m.library_subject_unavailable()
+        )}
+      </p>
+      {session.versionSubjectId && (session.subject || session.versionSubject) ? (
+        <p className="text-sm text-muted-foreground">
+          {session.versionSubject ? (
+            <LibraryTitle label={session.versionSubject.label} locale={getLocale()} />
+          ) : (
+            m.library_subject_unavailable()
+          )}
+        </p>
+      ) : null}
+    </div>
+  );
   const recordForm = (
     <Exposure operation="progress_session.record">
       <section aria-labelledby="record-progress-heading" className="space-y-4">
         <h2 id="record-progress-heading" className={multi ? 'sr-only' : 'text-xl font-semibold'}>
           {m.library_progress_record_heading()}
         </h2>
-        <p className="text-lg font-medium break-words">
-          {session.subject ? (
-            <LibraryTitle label={session.subject.label} locale={getLocale()} />
-          ) : (
-            m.library_subject_unavailable()
-          )}
-        </p>
-        {session.versionSubjectId && (session.subject || session.versionSubject) ? (
-          <p className="text-sm text-muted-foreground">
-            {session.versionSubject ? (
-              <LibraryTitle label={session.versionSubject.label} locale={getLocale()} />
-            ) : (
-              m.library_subject_unavailable()
-            )}
-          </p>
+        {!review ? target : null}
+        {acknowledged !== null && !review && session.mode === 'completed_units' ? (
+          <p role="status">{m.library_progress_saved_revision({ revision: acknowledged })}</p>
         ) : null}
         {!multi ? (
           <p className="text-sm">
@@ -1649,7 +1681,6 @@ function SessionEditor({
         {nativeField ? (
           <p role="alert">{m.library_journal_native_refusal({ field: progressFieldLabel(nativeField) })}</p>
         ) : null}
-        {pendingCommand ? <p role="status">{m.library_journal_retry_identity()}</p> : null}
         {session.state !== 'active' ? <p className="text-muted-foreground">{stateLabel(session.state)}</p> : null}
         {session.state === 'active' && multi ? (
           <IndependentMeasuresVisit
@@ -1787,23 +1818,7 @@ function SessionEditor({
             </div>
           </div>
         ) : null}
-        {session.state === 'active' && confirming ? (
-          <div className="flex flex-wrap gap-3">
-            {confirming === 'complete' ? (
-              <Button className="ui-control" variant="outline" onClick={() => void onFinish('complete')}>
-                {m.library_progress_confirm_complete()}
-              </Button>
-            ) : null}
-            {confirming === 'abandon' ? (
-              <Button className="ui-control" variant="outline" onClick={() => void onFinish('abandon')}>
-                {m.library_progress_confirm_abandon()}
-              </Button>
-            ) : null}
-            <Button className="ui-control" variant="outline" onClick={() => edit(() => setConfirming(null))}>
-              {m.library_progress_cancel()}
-            </Button>
-          </div>
-        ) : session.state !== 'active' ? (
+        {session.state !== 'active' ? (
           <p>
             <a
               href={`/${getLocale()}/library/progress?subjectId=${encodeURIComponent(session.subjectId)}`}
@@ -1817,6 +1832,22 @@ function SessionEditor({
     </Exposure>
   );
 
+  const proposal = review && review.kind !== 'finish' ? review.data : null;
+  const retrying = !!retained && !busy && !conflict;
+  const clearAllMeasures =
+    proposal?.clear && proposal.measureId === undefined && sessionHasIndependentMeasures(session);
+  const measure =
+    proposal?.measureId === undefined
+      ? session
+      : (session.measures?.find((item) => item.unit === proposal.measureId) ??
+        (proposal.measureId === session.unit ? session : undefined));
+  const reviewAllowed = proposal && acceptsProgressCorrection(session, proposal.measureId, proposal.clear);
+  const saved =
+    measure && session.mode === 'scalar_amount'
+      ? measure.amount === null
+        ? m.library_progress_unrecorded()
+        : measure.amount
+      : progress.text;
   const editorContent = (
     <>
       {review && review.kind !== 'finish' ? (
@@ -1825,6 +1856,9 @@ function SessionEditor({
             data={review.data}
             measureLabel={historyMeasureLabel(session, review.data.measureId)}
             busy={busy}
+            retry={retrying}
+            allowed={!!reviewAllowed}
+            savedAmount={measure && !conflict && !retrying ? saved : undefined}
             conflict={conflict}
             onConfirm={() => {
               const origin = lifetime.current;
@@ -1834,12 +1868,46 @@ function SessionEditor({
               edit(() => {
                 if (lifetime.current?.custody.retry || lifetime.current?.custody.flight) return;
                 setReview(null);
+                setAlert(null);
                 if (!draftOpened) setEditing(false);
               })
             }
             onReload={() => void reviewLatest()}
-          />
+          >
+            {target}
+            {clearAllMeasures && !conflict && !retrying ? (
+              <IndependentMeasuresReadout measures={projectIndependentMeasures(session)} revision={session.revision} />
+            ) : !clearAllMeasures && review.data.measureId === undefined && session.unitLabel ? (
+              <p>
+                {m.library_progress_unit()}: {session.unitLabel}
+              </p>
+            ) : null}
+            {measure && !clearAllMeasures && !conflict && !retrying && review.data.amount === undefined ? (
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                {m.library_progress_current_total({ value: saved })}
+                {session.mode === 'cursor_position' && session.locator ? (
+                  <span className="block">{session.locator}</span>
+                ) : null}
+              </p>
+            ) : null}
+            {!retrying && !reviewAllowed && !conflict ? (
+              <p role="status">
+                {session.state !== 'active' ? stateLabel(session.state) : m.library_progress_no_longer_offered()}
+              </p>
+            ) : null}
+          </ProgressCorrectionReview>
         </section>
+      ) : null}
+      {!review && draftOpened && session.recordingState === 'unavailable' && !multi ? (
+        <Button
+          className="ui-control"
+          variant="outline"
+          onClick={() => {
+            if (canHandle()) void refreshHistory();
+          }}
+        >
+          {m.library_progress_retry()}
+        </Button>
       ) : null}
       {draftOpened || (!review && offered) ? (
         <fieldset disabled={busy || pendingCommand || review !== null} className="min-w-0">
@@ -1996,7 +2064,7 @@ function SessionEditor({
       ) : null}
       {unsupported || session.recordingState === 'unsupported' ? (
         <p role="status">{m.library_progress_no_longer_offered()}</p>
-      ) : session.recordingState !== 'supported' ? (
+      ) : session.recordingState !== 'supported' && !retained ? (
         <div className="space-y-2">
           <p role="status">{m.library_progress_recording_unavailable()}</p>
           <Button
@@ -2010,42 +2078,68 @@ function SessionEditor({
           </Button>
         </div>
       ) : null}
-      {acknowledged !== null ? (
+      {acknowledged !== null && !retained ? (
         <p role="status">{m.library_progress_saved_revision({ revision: acknowledged })}</p>
       ) : null}
       {alert && !editing ? <p role="alert">{alert}</p> : null}
     </>
   );
 
-  const taskActions = (
+  const taskActions = confirming ? (
+    <Exposure operation={confirming.action === 'complete' ? 'progress_session.complete' : 'progress_session.abandon'}>
+      {retrying ? (
+        <span className="font-medium">
+          {confirming.action === 'complete' ? m.library_progress_complete() : m.library_progress_abandon()}
+        </span>
+      ) : null}
+      {conflict ? (
+        <Button className="ui-control" disabled={busy} onClick={() => void reviewLatest()}>
+          {m.library_progress_finish_recovery_review()}
+        </Button>
+      ) : (
+        <Button className="ui-control" disabled={busy} onClick={() => confirmFinish(confirming)}>
+          {retrying
+            ? m.library_progress_measures_retry()
+            : confirming.action === 'complete'
+              ? m.library_progress_confirm_complete()
+              : m.library_progress_confirm_abandon()}
+        </Button>
+      )}
+      {!retrying && !conflict ? (
+        <Button
+          className="ui-control"
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            edit(() => {
+              setConfirming(null);
+              setAlert(null);
+            })
+          }
+        >
+          {m.library_progress_cancel()}
+        </Button>
+      ) : null}
+    </Exposure>
+  ) : (
     <>
       <SessionChapter session={session} originating={originating} />
       {session.state === 'active' ? (
         <>
           {offered || sessionHasIndependentMeasures(session) ? (
             <Exposure operation="progress_session.record">
-              <Button className="ui-control" onClick={(event) => openUpdate(event.currentTarget)}>{m.library_progress_update()}</Button>
+              <Button className="ui-control" onClick={(event) => openUpdate(event.currentTarget)}>
+                {m.library_progress_update()}
+              </Button>
             </Exposure>
           ) : null}
           {completeAllowed ? (
-            <Button
-              className="ui-control"
-              variant="outline"
-              onClick={() => {
-                if (canHandle() && (commandGuards.complete?.isCurrent() ?? true)) setConfirming('complete');
-              }}
-            >
+            <Button className="ui-control" variant="outline" onClick={() => beginFinish('complete')}>
               {m.library_progress_complete()}
             </Button>
           ) : null}
           {abandonAllowed ? (
-            <Button
-              className="ui-control"
-              variant="outline"
-              onClick={() => {
-                if (canHandle() && (commandGuards.abandon?.isCurrent() ?? true)) setConfirming('abandon');
-              }}
-            >
+            <Button className="ui-control" variant="outline" onClick={() => beginFinish('abandon')}>
               {m.library_progress_abandon()}
             </Button>
           ) : null}
@@ -2088,16 +2182,6 @@ function SessionEditor({
           </Button>
         </Exposure>
       )}
-      {session.state === 'active' && confirming && !editing ? (
-        <div className="flex flex-wrap gap-3">
-          <Button className="ui-control" variant="outline" onClick={() => void onFinish(confirming)}>
-            {confirming === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon()}
-          </Button>
-          <Button className="ui-control" variant="outline" onClick={() => edit(() => setConfirming(null))}>
-            {m.library_progress_cancel()}
-          </Button>
-        </div>
-      ) : null}
     </>
   );
 
@@ -2169,7 +2253,7 @@ function SessionEditor({
                           className="ui-control-sm"
                           size="sm"
                           variant="outline"
-                          disabled={busy || pendingCommand}
+                          disabled={busy || pendingCommand || !!confirming}
                           onClick={(event) =>
                             stage(
                               {
