@@ -1,17 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useLocation } from '@tanstack/react-router';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
-import { creatorEditionSearch } from '../../../checkout/creator-offer-address';
-import { CreatorOfferEditor } from '../../../checkout/creator-offer-editor';
-import type { CreatorEditorPageData, CreatorOfferGuard } from '../../../checkout/creator-offers';
 import { editionRevisionDate } from '../../../content-editions/edition-identity';
-import { configuredPriceExample } from '../../../kernel/fake/creator-offers';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { ready, SuppliedEditor } from './selected-edition';
 
 const meta = {
   title: 'Commerce/Creator Offers/Edition Choice',
@@ -29,81 +23,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const id = (n: number) => `019a2100-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const ready = {
-  selling: true,
-  csrfToken: '',
-  createKey: id(6),
-  editor: {
-    kind: 'ready',
-    edition: {
-      editionId: id(1),
-      editionRevision: '2',
-      identity: {
-        subject: { id: id(3), kind: 'available', label: { value: 'Night Train', language: 'en' } },
-        revisionCreatedAt: '2026-10-23T17:05:00.000Z',
-      },
-      state: 'published',
-      targetSubjectId: id(3),
-      creatorAccountId: id(4),
-      revisionId: id(5),
-      sha256: 'abcdef0123456789'.repeat(4),
-      licence: 'CC-BY-4.0',
-    },
-    schema: configuredPriceExample,
-  },
-} satisfies CreatorEditorPageData;
-const localEditingGuard: CreatorOfferGuard = { isCurrent: () => true, csrfToken: () => null };
-const retiredGuard: CreatorOfferGuard = { isCurrent: () => false, csrfToken: () => null };
 const longLicence = 'https://creativecommons.org/licenses/by/4.0/legalcode.en';
-
-function creatorEditorPath(editionId?: string) {
-  return editionId ? `/creator/offers/new?editionId=${encodeURIComponent(editionId)}` : '/creator/offers/new';
-}
-
-function selectedEditionId(data: CreatorEditorPageData) {
-  return data.editor.kind === 'ready' ? data.editor.edition.editionId : undefined;
-}
-
-function RouteBoundEditor({ data, retired = false }: { data: CreatorEditorPageData; retired?: boolean }) {
-  const selected = creatorEditionSearch(
-    useLocation({ select: (location) => location.search as Record<string, unknown> }),
-  ).contentEditionId;
-  const readyEdition = data.editor.kind === 'ready' ? data.editor.edition : undefined;
-  const bound =
-    readyEdition && selected !== readyEdition.editionId
-      ? { ...data, editor: { kind: 'choose-edition' as const } }
-      : data;
-  return <CreatorOfferEditor data={bound} locale={getLocale()} guard={retired ? retiredGuard : localEditingGuard} />;
-}
-
-function SuppliedEditor({
-  data = ready,
-  retired = false,
-  editionId = selectedEditionId(data),
-  children,
-}: {
-  data?: CreatorEditorPageData;
-  retired?: boolean;
-  editionId?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <PatternStory visitor="Signed In" path={creatorEditorPath(editionId)}>
-      <AppShell>
-        {children}
-        <RouteBoundEditor data={data} retired={retired} />
-      </AppShell>
-    </PatternStory>
-  );
-}
 
 async function editorMain(canvasElement: HTMLElement) {
   return within(await within(canvasElement).findByRole('main'));
 }
 
 export const Normal: Story = {
-  name: 'Published Edition Selected',
+  name: 'Review a priced draft for Night Train',
   tags: ['interaction'],
   render: () => <SuppliedEditor />,
   play: async ({ canvasElement }) => {
@@ -164,6 +91,7 @@ export const Normal: Story = {
     await expect(digest).not.toBeVisible();
     await expect(summary).toHaveFocus();
     await expect(title).toHaveValue('Night Train — winter collection');
+    source.getByText(identity.subject.label.value).scrollIntoView?.({ block: 'center' });
   },
 };
 
@@ -217,7 +145,7 @@ export const Unavailable: Story = {
 
 export const ChooseEdition: Story = {
   name: 'Choose a Published Edition',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <SuppliedEditor data={{ ...ready, editor: { kind: 'choose-edition' } }} />,
   play: async ({ canvasElement }) => {
     const canvas = await editorMain(canvasElement);
@@ -251,7 +179,7 @@ function RetirementExample() {
 
 export const AuthorityRetired: Story = {
   name: 'Creator Permission Withdrawn',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <RetirementExample />,
   play: async ({ canvasElement }) => {
     const canvas = await editorMain(canvasElement);
