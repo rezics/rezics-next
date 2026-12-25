@@ -32,7 +32,7 @@ import { browserClient, updateVaultTitle } from './browser';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { VaultProfile, useProfileDestination } from './vault-profile';
-import { EditorActivity } from './editor';
+import { EditorActivity } from './editor-activity';
 import { LoginLibrary } from './login-library';
 import { AuthenticatorPage } from './authenticator-page';
 import { liveFolder } from './folders';

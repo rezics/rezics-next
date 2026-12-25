@@ -8,7 +8,7 @@ import { ProfileIdentity } from './vault-profile';
 import { CancelPrompt, Prompt, useClient } from './ui';
 import { access, items } from './messages';
 
-function Account({ login, review = false }: { login: Login; review?: boolean }) {
+export function Account({ login, review = false }: { login: Login; review?: boolean }) {
   return (
     <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere whitespace-normal text-left font-normal">
       <bdi className="font-semibold">{login.username}</bdi>
@@ -50,6 +50,7 @@ export function SiteLoginPicker({
   busy,
   failed,
   close,
+  password,
   edit,
   fill,
 }: {
@@ -58,6 +59,7 @@ export function SiteLoginPicker({
   busy: boolean;
   failed?: string;
   close: () => void;
+  password?: (login: Login) => void;
   edit?: (login: Login, signal: AbortSignal) => void;
   fill?: (login: Login) => void;
 }) {
@@ -110,6 +112,25 @@ export function SiteLoginPicker({
           {selected.duplicate && (
             <p>These details match another login. Check the Item ID in Vault if you are unsure.</p>
           )}
+          {!selected.readOnly && password && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" disabled={busy} onClick={() => password(selected)}>
+                Update password
+              </Button>
+              {edit && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    editing.current = new AbortController();
+                    edit(selected, editing.current.signal);
+                  }}
+                >
+                  Edit login
+                </Button>
+              )}
+            </div>
+          )}
           {fill ? (
             <p>The site can read both fields once filled. Review the form before you submit it.</p>
           ) : !edit ? (
@@ -131,7 +152,7 @@ export function SiteLoginPicker({
                 Back
               </Button>
             )}
-            {edit && !selected.readOnly && (
+            {!fill && edit && !selected.readOnly && (
               <Button
                 variant="outline"
                 disabled={busy}
@@ -140,7 +161,7 @@ export function SiteLoginPicker({
                   edit(selected, editing.current.signal);
                 }}
               >
-                {fill ? 'Edit login' : 'Discard draft and edit'}
+                Discard draft and edit
               </Button>
             )}
             {!busy && <CancelPrompt />}

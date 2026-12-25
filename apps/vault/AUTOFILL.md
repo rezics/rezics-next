@@ -68,9 +68,22 @@ Locking clears unsaved drafts. A change of vault access cancels the editor.
 ## Update a saved login
 
 After changing a password on the website, open Vault from that site and choose the matching
-account. Check the full origin, username and vault. Choose **Edit login** and enter the new
-password in Vault. **Save** updates the selected item in its original vault, preserving its saved
-website path. Use **Add login for this site** for a separate account.
+account. Check the full origin, username, vault, folder and readers. Choose **Update password**,
+enter the new password in the empty field and choose **Save password**. Only the selected
+password changes in Vault. The website path, username, notes, files and authenticator stay
+with that login. Use **Edit login** for other changes or **Add login for this site** for a
+separate account.
+
+If you chose the wrong personal login, select **Review undo** on the save result, check the
+account and choose **Restore password**. Later, open the item in **Logins**, choose **Update
+password** and select **Use previous version** while the field is empty. Vault copies only
+the password from the immediately preceding version. A later note edit may mean that both
+versions have the same password. For older versions, shared items, emergency access or
+conflicting edits, review **History** in the original vault.
+
+Recovery requires a readable prior login with the same username and HTTPS origin. If you
+renamed an account or changed its website, Vault leaves the current password untouched.
+Restoring in Vault does not change a password on a website.
 
 Editing requires write access to that item. Read-only and delegated sessions can still review
 matches. If the site request expires while editing, finish saving in Vault and reopen Vault from

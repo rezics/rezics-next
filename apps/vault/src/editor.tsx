@@ -1,5 +1,6 @@
 import { CertificateEditor, certificatePem } from './certificates';
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEditorActivity } from './editor-activity';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultOtp } from './authenticator';
 import { AuthenticatorFields } from './authenticator-setup';
 import type { Content, Entry, Kind, View } from '@rezics/vault';
@@ -23,8 +24,6 @@ import { useSiteDuplicates } from './site-login-conflict';
 import type { Login } from './site-logins';
 import { useProfileDestination } from './vault-profile';
 import { ItemAudience } from './item-audience';
-
-export const EditorActivity = createContext<((open: boolean) => void) | null>(null);
 
 export type Draft = {
   item: string;
@@ -190,11 +189,7 @@ function SaveOptions({
 
 export function Editor({ editExisting, view, groups, draft, done, close, destinations }: EditorProps) {
   const client = useClient();
-  const notify = useContext(EditorActivity);
-  useLayoutEffect(() => {
-    notify?.(true);
-    return () => notify?.(false);
-  }, [notify]);
+  useEditorActivity();
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useReveal();
   const [importing, setImporting] = useState(false);
