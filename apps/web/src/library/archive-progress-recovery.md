@@ -21,7 +21,10 @@ is inferred from a sparse page.
 
 One occurrence, review and confirmation creates one Session. Recovery reads the actual native result after apply;
 recoverable replies hide facts until original checkpoint reconciliation. Cancellation and evidence removal preserve
-accepted Sessions. The mounted visit keeps unresolved operands for explicit retry and blocks voluntary departure
+accepted Sessions. Confirm removal before dispatch. Removal retires the reusable in-memory copy immediately.
+If a cleanup page loses its reply, keep the same upload for another removal attempt and suppress inspection,
+mapping and restart. A cancelled visit without removal can still restart from the original bytes.
+The mounted visit keeps unresolved operands for explicit retry and blocks voluntary departure
 while they are pending. Replacing the signed-in visit or leaving the document releases its local archive buffers
 and pending operands. A full reload starts a fresh visit.
 

@@ -323,6 +323,29 @@ test('cancel then restart reuses the original archive bytes under a new upload k
   expect(journey.snapshot().upload?.uploadId).toBe(id);
 });
 
+test('interrupted evidence removal retires local reuse and continues only the original archive', async () => {
+  const ids: string[] = [];
+  const native = port(async () => {
+    throw new Error('Removal cannot apply a review');
+  });
+  native.remove = async (uploadId) => {
+    ids.push(uploadId);
+    if (ids.length === 2) return { kind: 'uncertain' };
+    return { kind: 'ok', value: { uploadId, removed: ids.length === 1 ? 1 : 0, complete: ids.length === 3 } };
+  };
+  const journey = new ProgressRecoveryJourney(native, crypto.randomUUID(), () => true);
+  await prepare(journey);
+  await journey.remove();
+  expect(journey.snapshot()).toMatchObject({ removing: true, removed: 1, hasOriginalArchive: false, review: null });
+  journey.restart();
+  await journey.review(input);
+  expect(journey.snapshot().review).toBeNull();
+  await journey.remove();
+  expect(ids).toEqual([id, id, id]);
+  await journey.adoptOriginal();
+  expect(journey.snapshot()).toMatchObject({ notice: 'removed', upload: null, hasOriginalArchive: false });
+});
+
 test('a refusal after response loss preserves apply custody, and lost cancellation remains pending after apply acknowledgement', async () => {
   const sent: unknown[][] = [];
   let acknowledgeCancel = false;

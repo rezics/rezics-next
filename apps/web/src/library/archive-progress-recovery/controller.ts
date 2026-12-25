@@ -103,7 +103,8 @@ export class ProgressRecoveryJourney<Choices = unknown> {
   }
   snapshot(): Snapshot<Choices> {
     if (!this.#live()) return empty<Choices>();
-    if (this.#state.upload && Date.now() >= Date.parse(this.#state.upload.expiresAt)) this.#expire();
+    if (!this.#state.removing && this.#state.upload && Date.now() >= Date.parse(this.#state.upload.expiresAt))
+      this.#expire();
     return { ...this.#state, hasOriginalArchive: this.#original !== null };
   }
   #expire() {
@@ -123,7 +124,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     });
   }
   expire() {
-    if (this.#live()) {
+    if (this.#live() && !this.#state.removing) {
       this.#expire();
       this.#emit();
     }
@@ -154,14 +155,11 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     this.#state.refusal = reply.kind === 'refused' ? reply.status : null;
     return null;
   }
+  #idle() {
+    return this.#live() && !this.#working && !unresolved.has(this.binding) && !cancellations.has(this.binding);
+  }
   #editable() {
-    return (
-      this.#live() &&
-      !this.#working &&
-      !unresolved.has(this.binding) &&
-      !cancellations.has(this.binding) &&
-      !this.#state.removing
-    );
+    return this.#idle() && !this.#state.removing;
   }
   async #work(run: () => Promise<void>) {
     this.#working = true;
@@ -381,7 +379,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     await this.#work(() => this.#result(this.port, this.#state.upload!.uploadId, this.#state.review!.reviewId));
   }
   async retry() {
-    if (!this.#live() || this.#working) return;
+    if (!this.#live() || this.#working || this.#state.removing) return;
     await this.#work(async () => {
       if (cancellations.has(this.binding)) await this.#cancel();
       if (unresolved.has(this.binding)) await this.#deliver();
@@ -411,7 +409,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     if (!this.#working && unresolved.has(this.binding)) await this.retry();
   }
   restart() {
-    if (!this.#live() || this.#working || unresolved.has(this.binding) || cancellations.has(this.binding)) return;
+    if (!this.#editable()) return;
     const original = this.#original;
     this.#state = empty<Choices>();
     this.#original = original;
@@ -424,9 +422,12 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     await this.upload(new File([copy.buffer as ArrayBuffer], this.#original.name, { type: 'application/json' }));
   }
   async remove() {
-    if (!this.#editable() || !this.#state.upload) return;
+    if (!this.#idle() || !this.#state.upload) return;
     const id = this.#state.upload.uploadId;
     await this.#work(async () => {
+      // The first acknowledged page can already have deleted private evidence.
+      // Retire the reusable bytes before sending and allow only same-upload removal on interruption.
+      this.#original = null;
       this.#state.removing = true;
       Object.assign(this.#state, {
         holdings: null,
@@ -457,7 +458,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
       }
       if (this.#live() && complete) {
         this.#state = { ...empty<Choices>(), notice: 'removed' };
-      } else this.#state.removing = false;
+      }
     });
   }
 }
