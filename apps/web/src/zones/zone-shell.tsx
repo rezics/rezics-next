@@ -26,7 +26,6 @@ import {
   type PageLink,
   type RoutePageData,
 } from '../features/pages/showcase-work';
-import { ResourceMoreActions } from '../report/content-actions';
 import { subjectHref } from '../subject/subject-href';
 import { SubjectHeaderActions, SubjectMoreActions } from '../features/pages/subject-reactions-view';
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
@@ -74,7 +73,7 @@ import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
-import { ZoneFollow } from './zone-follow';
+import { ZoneHeaderActions } from './zone-header-actions';
 import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
@@ -203,8 +202,7 @@ export function ZoneShell({
                 <MapIcon aria-hidden className="size-4" />
                 <span className="hidden lg:inline">{m.atlas_entry_public()}</span>
               </a>
-              <ZoneFollow targetId={zone.id} panelTarget={name} />
-              <ResourceMoreActions target={{ kind: 'zone', id: zone.id }} canonicalHref={home} shareTitle={name} />
+              <ZoneHeaderActions zoneId={zone.id} followTargetId={zone.id} name={name} home={home} />
             </>
           ) : null
         }
