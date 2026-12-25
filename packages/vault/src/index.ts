@@ -1404,12 +1404,15 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     attachment(file) {
       const history = timeline(file.vault);
       return (async function* () {
+        history.check();
         const entry = await history.entry(file.revision);
         if (!entry?.value.file || entry.value.file.key !== file.key) throw Error('Attachment unavailable.');
         for await (const chunk of readAttachment(history.reader.objects, entry.value.file)) {
           history.check();
           yield chunk;
         }
+        // A destination write may have yielded to a lock during the final chunk.
+        history.check();
       })();
     },
     backupIssue,

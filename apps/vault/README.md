@@ -300,6 +300,10 @@ when your host does not report screen lock.
    returns to the saved file. An attachment item needs a file, while other items let you remove
    the file and keep the item. Changes take effect on **Save**.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
+   **Save decrypted file** creates a copy that remains readable after Vault locks. In REZICS Browser,
+   choose a private destination and use a new name to keep an existing file. Vault checks the saved
+   bytes when the system save picker is available. If verification fails, check for a partial file
+   before retrying. With a browser download, check the download list for the result.
 3. Open **Settings** to export an encrypted backup containing history. Choose a destination in the
    file picker or find the JSON file in browser downloads if the picker is unavailable. Keep it outside
    the app for [offline recovery](#recover-access). **Remove local copy** deletes unsynced work on this installation.

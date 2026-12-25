@@ -1,10 +1,10 @@
 import { AttachmentName } from './attachment-field';
 import { ManagePassword, type PasswordAction } from './login-password';
-import { useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { CertificateDetails } from './certificates';
 import { AuthenticatorCode } from './authenticator-code';
 import { ArrowDown, ArrowUpRight, CircleCheck, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
-import type { Entry, View } from '@rezics/vault';
+import type { Attachment, Entry, View } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { date, Failure, kinds, useClient, useTask, Value } from './ui';
@@ -102,6 +102,43 @@ function LinkList({
   );
 }
 
+function AttachmentExport({ file }: { file: Attachment }) {
+  const client = useClient();
+  const { pending, error, run } = useTask();
+  const [notice, setNotice] = useState('');
+  const warning = useId();
+  return (
+    <div className="grid min-w-0 gap-2">
+      <AttachmentName file={file} />
+      <p id={warning} className="text-sm text-muted-foreground">
+        Anyone with access to the saved copy can read it, even when Vault is locked.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={pending}
+        aria-describedby={warning}
+        className="ui-control justify-self-start"
+        onClick={() =>
+          run(async () => {
+            setNotice('');
+            setNotice(await downloadAttachment(file, client.attachment(file)));
+          })
+        }
+      >
+        <Download />
+        {pending ? 'Saving…' : items.download}
+      </Button>
+      {notice && (
+        <p role="status" className="text-sm wrap-anywhere">
+          {notice}
+        </p>
+      )}
+      <Failure message={error} />
+    </div>
+  );
+}
+
 type FieldsProps = {
   view: View;
   row: Entry;
@@ -112,8 +149,6 @@ type FieldsProps = {
 };
 
 export function Fields({ view, row, groups, follow, canSpend = false, historical = false }: FieldsProps) {
-  const { pending, error, run } = useTask();
-  const client = useClient();
   if (row.redacted || row.destroyed) return <p>{items.redacted}</p>;
   const v = row.value;
   const file = v.file;
@@ -155,22 +190,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
         <Value key={index} secret label={field.name} value={field.value} />
       ))}
       {v.notes && <Value secret label={items.notes} value={v.notes} />}
-      {file && (
-        <div className="grid gap-2">
-          <AttachmentName file={file} />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            className="ui-control justify-self-start"
-            onClick={() => run(async () => downloadAttachment(file, client.attachment(file)))}
-          >
-            <Download />
-            {items.download}
-          </Button>
-          <Failure message={error} />
-        </div>
-      )}
+      {file && <AttachmentExport key={file.id} file={file} />}
       <LinkList groups={groups} follow={follow} label={items.folder} ids={v.folder ? [v.folder] : []} />
       <LinkList groups={groups} follow={follow} label={items.tags} ids={v.tags ?? []} />
       <LinkList groups={groups} follow={follow} label={items.links} ids={v.links ?? []} />

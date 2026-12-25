@@ -45,3 +45,16 @@ export const ReplaceFile: Story = {
     await expect(await edit.findByText(replacement)).toBeVisible();
   },
 };
+
+export const ExportFile: Story = {
+  name: 'Review an unencrypted copy',
+  play: async (context) => {
+    await ReplaceFile.play!(context);
+    const { canvas, canvasElement, userEvent } = context;
+    const editor = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.click(editor.getByRole('button', { name: 'Save' }));
+    await expect(await canvas.findByText(replacement)).toBeVisible();
+    const save = await canvas.findByRole('button', { name: 'Save decrypted file' });
+    await expect(save).toHaveAccessibleDescription(/even when Vault is locked/);
+  },
+};
