@@ -50,7 +50,7 @@
   }
 }
 
-[data-phone-navigation-clearance][data-standalone] [data-phone-navigation] {
+[data-phone-navigation-clearance]:is([data-standalone], [data-phone-bar]) [data-phone-navigation] {
   display: none !important;
 }
 

@@ -732,9 +732,10 @@ Offer erasure of the viewer's contributions in that overflow. Keep confirmation 
 with the discussion when the menu closes. Each reply has its own actions and target.
 Open Reply navigation from the opening’s More menu and Reply path from the reply’s More menu. Keep a reply's position inside its path disclosure. The opening and replies need no separate action footer.
 
-Place one quiet writing entry directly under the opening, before list controls and replies. Activate it
-to expand the editor in place and focus the text. Keep the guest entry in the same place and resolve
-sign-in on activation. The [reply context](reply-context.md#bounded-page-branches) owns targeting,
+On wide screens place the writing entry under the opening beside the sort selector. Expand writing
+in place. On phones keep sorting directly below the opening reactions. Use the shell’s bottom slot
+for the reply entry and its expanded editor. Keep the focused editor, target and draft through width
+changes. Guests use the same entry and resolve sign-in on activation. The [reply context](reply-context.md#bounded-page-branches) owns targeting,
 cancellation and draft retention. Honor reduced motion and preserve focus through the transition.
 
 `ConversationBranches` owns sorting, branch controls and loaded-post navigation. Sort siblings locally by Best, Newest or Oldest when all replies fit in one response.

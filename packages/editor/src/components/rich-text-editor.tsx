@@ -137,6 +137,7 @@ export interface RichTextEditorProps {
   preset?: EditorPreset;
   /** Switch the tools around the same editor without replacing the document or its selection. */
   replyControls?: {
+    docked?: boolean;
     mode: ReplyEditorMode;
     onModeChange: (mode: ReplyEditorMode) => void;
     fullEditor: string;
@@ -1383,7 +1384,8 @@ export function RichTextEditor({
   }, [editor, renderImage, renderMedia, renderExtension, resolvedLabels, mediaVisit]);
   const editorFocused = useEditorFocus(editor);
   const showPrimaryToolbar = editable && toolbarMode !== 'hidden' && (toolbarMode !== 'floating' || coarsePointer);
-  const touchBarDocked = showPrimaryToolbar && coarsePointer && (editorFocused || toolbarFocused || touchSheetOpen);
+  const touchBarDocked =
+    !reply?.docked && showPrimaryToolbar && coarsePointer && (editorFocused || toolbarFocused || touchSheetOpen);
   const extensionTools =
     editor && editable && renderExtensionTools && value.profile === 'blocks' ? (
       <ExtensionTools
@@ -1479,7 +1481,9 @@ export function RichTextEditor({
             onClick={() => changeReplyMode(simpleReply ? 'full' : 'quick')}
           >
             {simpleReply ? <Maximize2 aria-hidden /> : <Minimize2 aria-hidden />}
-            <span className="hidden @min-[32rem]/reply:inline">{simpleReply ? reply.fullEditor : reply.quickReply}</span>
+            <span className="hidden @min-[32rem]/reply:inline">
+              {simpleReply ? reply.fullEditor : reply.quickReply}
+            </span>
           </Button>
         </div>
       ) : (
@@ -1550,6 +1554,19 @@ export function RichTextEditor({
           isCurrent={isCurrent}
         />
       ) : null}
+      {reply?.docked && reply.mode === 'quick' ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="ui-touch-target absolute end-1 top-1 z-10 text-muted-foreground"
+          aria-label={reply.fullEditor}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => changeReplyMode('full')}
+        >
+          <Maximize2 aria-hidden />
+        </Button>
+      ) : null}
       <EditorSurface
         editor={editor}
         label={label}
@@ -1566,11 +1583,25 @@ export function RichTextEditor({
         <>
           {/* Keep shortcut handlers and their portalled pickers mounted in every reply mode. */}
           {extensionTools ? (
-            <div className={simpleReply ? 'hidden' : 'flex min-w-0 flex-wrap items-center gap-1 border-t p-2'}>
+            <div
+              className={
+                simpleReply
+                  ? 'hidden'
+                  : cn(
+                      'flex min-w-0 items-center gap-1 border-t p-2',
+                      reply.docked ? 'overflow-x-auto [&>*]:shrink-0' : 'flex-wrap',
+                    )
+              }
+            >
               {extensionTools}
             </div>
           ) : null}
-          <div className="flex min-w-0 flex-wrap items-center gap-1 px-2 pb-2">
+          <div
+            className={cn(
+              'flex min-w-0 flex-wrap items-center gap-1 px-2 pb-2',
+              reply.docked && 'sticky bottom-0 z-10 rounded-b-2xl bg-background',
+            )}
+          >
             {imageControl}
             {simpleReply ? (
               <TooltipProvider delay={400}>

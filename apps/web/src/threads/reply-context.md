@@ -82,11 +82,16 @@ The index uses O(N) time and space. Bounded paths and related-row lists use O(8N
 at most O(N log N). Branch counts cover related replies in the same window within that bound. Native page caps
 remain authoritative. No index operation invokes `ReplyParentReader` or walks another page.
 
-The reply bar below the opening starts a top-level reply. Choosing Reply on another post moves the
+On wide screens the reply bar below the opening starts a top-level reply. Choosing Reply on another post moves the
 same editor below it, ahead of any children. While a target is selected, the opening bar resumes
 that reply. Folding the target's ancestors moves the editor back to the opening without redirecting
-the draft. Cancel collapses writing and preserves the target. Clearing the target keeps the editor
-open and moves the same draft back to the opening. A guest can choose the same destinations through
+the draft.
+
+On phones the bar stays at the bottom of the visible viewport. Reply on a post brings its author and
+parent link into the dock. Enlarging opens the full editor with the toolbar inside the dock. Cancel
+preserves the target and draft, returning focus to the bar on phones or the originating action on
+wide screens. A confirmed send returns phone focus to the entry beside the receipt. Clearing the
+target keeps the editor open and addresses the same draft to the thread. A guest can choose the same destinations through
 sign-in. An exact return must still have a readable target.
 
 `ConversationBranches` wraps the passed Post component, preserving its existing actions, body and reply callback.

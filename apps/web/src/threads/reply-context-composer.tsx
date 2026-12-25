@@ -13,6 +13,7 @@ import type { SlowModeVisitOwner } from './slow-mode/contract';
 
 export function ThreadReplyComposer({
   parentId,
+  docked = false,
   parents,
   authors,
   pending,
@@ -22,6 +23,7 @@ export function ThreadReplyComposer({
   ...composer
 }: {
   parentId: string | null;
+  docked?: boolean;
   parents: ReplyParents;
   authors?: PageAuthors;
   pending: boolean;
@@ -47,6 +49,7 @@ export function ThreadReplyComposer({
   return (
     <PostComposer<CreatedPost>
       {...composer}
+      docked={docked}
       canSubmit={canSubmit}
       replyTargetId={parentId}
       slowModeScopeKey={JSON.stringify([
@@ -61,12 +64,18 @@ export function ThreadReplyComposer({
       replyContext={
         parentId === null || !canSubmit ? null : (
           <div
-            className="mb-1 flex min-w-0 items-start gap-2 [overflow-wrap:anywhere] [&_[data-slot=reply-context]]:mb-0 [&_[data-slot=reply-context]]:space-y-0"
+            className="mb-1 flex min-w-0 items-start max-md:items-center gap-2 [overflow-wrap:anywhere] [&_[data-slot=reply-context]]:mb-0 [&_[data-slot=reply-context]]:space-y-0"
             role="status"
             aria-atomic="true"
           >
             <div className="min-w-0 flex-1">
-              <ReplyContext parentId={parentId} parents={parents} {...(authors ? { authors } : {})} composerTarget />
+              <ReplyContext
+                parentId={parentId}
+                parents={parents}
+                {...(authors ? { authors } : {})}
+                composerTarget
+                docked={docked}
+              />
             </div>
             <Button
               type="button"

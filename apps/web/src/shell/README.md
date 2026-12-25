@@ -247,7 +247,10 @@ so fixed selection surfaces use the measured value directly. The shell passes th
 only when it changes. Unmount disconnects the observer, removes media listeners and clears the inline value. Desktop
 and standalone displays use zero clearance, and standalone hides phone navigation.
 
-Decision: Standalone display mode hides phone navigation and uses zero selection clearance; ordinary phone pages use measured navigation height with a 5rem SSR fallback.
+A page can register its fixed phone bar through `PhoneBarRef`. While registered, the shell hides navigation
+and measures the replacement even in standalone mode. The bar uses `--phone-viewport-height` and
+`--phone-bottom-inset` to stay inside the visual viewport as the keyboard opens or pans. Clearance includes
+the obscured area. Readers at the end stay there as the bar grows. Unmounting restores normal navigation.
 
 Create uses the primary color. A phone shows one unread indicator, attached to Inbox. Whenever Library
 is unavailable, Browse opens the public directory. Visitors and readers awaiting session recovery can open

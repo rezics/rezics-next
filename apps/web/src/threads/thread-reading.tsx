@@ -1,5 +1,6 @@
 import { usePublicationSlowMode } from '../community/realm-community/publication-controls';
 import { SlowModePortProvider } from './slow-mode';
+import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import type { MenuEntry } from '@rezics/ui/menu';
@@ -275,6 +276,7 @@ export function ThreadReading({
   onNavigate?: (href: string) => void;
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId' | 'viewerId' | 'openRef'>;
 }) {
+  const phone = useIsMobile();
   const location = useLocation();
   const visitRealm = useDiscussionRealmVisit();
   const router = useRouter();
@@ -401,6 +403,7 @@ export function ThreadReading({
   });
   const [replyState, setReplyState] = useState<'idle' | 'writing' | 'paused'>('idle');
   const replyExpanded = replyState === 'writing';
+  const replyPanel = useRef<HTMLElement>(null);
   const replyEntry = useRef<HTMLButtonElement>(null);
   const returnToReply = useRef(false);
   const replyTargetRef = useRef(replyTarget);
@@ -588,11 +591,17 @@ export function ThreadReading({
   }
   useLayoutEffect(() => {
     if (!returnToReply.current || replyExpanded) return;
+    if (phone) {
+      if (!replyEntry.current) return;
+      returnToReply.current = false;
+      replyEntry.current.focus({ preventScroll: true });
+      return;
+    }
     returnToReply.current = false;
     const row = replyTarget.parentId && conversationPostElement(postList.current, `post-${replyTarget.parentId}`);
     const action = row && !row.closest('[hidden]') && row.querySelector<HTMLElement>('[data-slot="feed-reply-action"]');
     (action || replyEntry.current)?.focus();
-  }, [replyExpanded, replyTarget.parentId]);
+  });
   function updatePost(post: ThreadPost) {
     if (!isPageCallbackCurrent()) return;
     if (stream.update(post)) return;
@@ -970,6 +979,7 @@ export function ThreadReading({
   const replyEditor = composer.current?.started ? (
     <section
       id="reply"
+      ref={replyPanel}
       aria-busy={replyRefresh !== undefined}
       aria-label={m.thread_reply_label()}
       className={cn(
@@ -1004,6 +1014,7 @@ export function ThreadReading({
               containerId={thread.id}
               boardId={thread.placeId}
               credentialMode={session === 'signed-in' ? 'session' : 'anonymous'}
+              docked={phone}
               parentId={replyTarget.parentId}
               parents={replyParents}
               authors={authors}
@@ -1045,6 +1056,10 @@ export function ThreadReading({
                   post.authorId === currentPersonal.viewerId
                 )
                   setReceipt({ visit: writeVisit, viewer: currentPersonal.viewerId, postId: post.id });
+                if (replyPanel.current?.closest('[data-reply-dock]')) {
+                  returnToReply.current = true;
+                  setReplyState('idle');
+                }
                 setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
                 if (!isPageCallbackCurrent() || !currentReplyAccess()) {
                   // A previous reply's refresh can replace the reader while this reply is in flight.
@@ -1114,6 +1129,7 @@ export function ThreadReading({
               menuTools
               commentHeader={commentHeader}
               replyComposer={{
+                docked: phone && !!(replyTrigger || (replyExpanded && currentPersonal && pageCurrent)),
                 parentId: replyTarget.parentId,
                 expanded: replyExpanded && Boolean(currentPersonal),
                 trigger: replyTrigger,
