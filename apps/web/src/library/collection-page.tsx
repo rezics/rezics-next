@@ -2204,11 +2204,14 @@ function CollectionPageLifetime({
                 <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2" data-collection-page-selection>
                   {members.length > 1 ? (
                     <CollectionMemberFinder
-                      items={members.map(({ subject, note }, index) => ({
+                      listPresentations={page.listPresentations}
+                      comparisonDefinitions={page.comparisonDefinitions}
+                      items={members.map((member, index) => ({
                         position: index + 1,
-                        note: subject ? note : null,
-                        title: subject
-                          ? pageText(libraryTitleValue(subject.label), getLocale()).text || m.subject_value_unlabelled()
+                        member,
+                        title: member.subject
+                          ? pageText(libraryTitleValue(member.subject.label), getLocale()).text ||
+                            m.subject_value_unlabelled()
                           : m.library_subject_unavailable(),
                       }))}
                       target={(index) => draftList.current?.querySelectorAll<HTMLElement>('[data-member]')[index]}
