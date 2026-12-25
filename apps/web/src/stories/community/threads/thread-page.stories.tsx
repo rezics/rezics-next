@@ -55,7 +55,33 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const participant = { accountId: discussionReaderId, prepareSessionOnEntry: true };
-export const PopulatedDiscussion: Story = { args: participant };
+const favoriteControls = {
+  admitted: [
+    'content_favorite.list',
+    'content_favorite.states',
+    'content_favorite.save',
+    'content_favorite.update',
+    'content_favorite.remove',
+    'collections',
+    'personal_library',
+  ],
+};
+
+const participantWithSaves = {
+  parameters: favoriteControls,
+  args: {
+    ...participant,
+    prepareFixture() {
+      const release = prepareStoryServerRequests();
+      const clear = prepareFavoriteChoices(conversationDiscussion.id);
+      return () => {
+        clear();
+        release();
+      };
+    },
+  },
+};
+export const PopulatedDiscussion: Story = participantWithSaves;
 export const CheckWatchOptions: Story = {
   tags: ['interaction'],
   args: participant,
@@ -143,33 +169,7 @@ export const SpoilerReferenceReturn: Story = {
     await waitFor(() => expect(references).toHaveFocus());
   },
 };
-const favoriteControls = {
-  admitted: [
-    'content_favorite.list',
-    'content_favorite.states',
-    'content_favorite.save',
-    'content_favorite.update',
-    'content_favorite.remove',
-    'collections',
-    'personal_library',
-  ],
-};
-
-// The opening and discussion share a title but have independent Like receipts.
-export const SavePost: Story = {
-  parameters: favoriteControls,
-  args: {
-    ...participant,
-    prepareFixture() {
-      const release = prepareStoryServerRequests();
-      const clear = prepareFavoriteChoices(conversationDiscussion.id);
-      return () => {
-        clear();
-        release();
-      };
-    },
-  },
-};
+export const SavePost: Story = participantWithSaves;
 export const VoteAndRead: Story = {
   tags: ['interaction'],
   args: participant,

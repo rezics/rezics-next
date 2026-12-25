@@ -14,7 +14,7 @@ import {
 
 type RetainedMetadata = Parameters<RetainContentRead<NativePostMetadata>>[0];
 
-function visible(post: NativePostMetadata | null): post is NativePostMetadata {
+function visible(post: NativePostMetadata | null | undefined): post is NativePostMetadata {
   return (
     (post?.kind === 'discussion' || post?.kind === 'review') &&
     (post.visibility === 'published' || post.visibility === 'protected')

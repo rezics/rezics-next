@@ -97,6 +97,7 @@ function collectionDestination(
   if (
     !member ||
     member.id !== order.successorOccurrence ||
+    member.subjectId === null ||
     member.part?.editionId !== editionId ||
     member.part.key !== part.key
   )

@@ -31,7 +31,7 @@ export type ZoneCollectionProjection = {
   readonly description?: string | null;
   readonly visibility?: 'private' | 'unlisted' | 'public';
   readonly curatorAccountId?: string | null;
-  readonly memberCount?: number;
+  readonly memberCount?: number | null;
   readonly orderEpoch?: number;
   readonly createdAt?: string;
   readonly updatedAt?: string;
