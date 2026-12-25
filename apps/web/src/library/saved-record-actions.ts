@@ -1,4 +1,6 @@
-import { contentFavorites, type FavoriteEntry } from '@rezics/client';
+import type { FavoriteTarget } from '../favorites/contract';
+import { presentSavedSubjects } from '../favorites/subject';
+import { contentFavorites } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -30,7 +32,7 @@ const edit = v.strictObject({
 });
 
 export type SavedTarget =
-  | NonNullable<FavoriteEntry['target']>
+  | FavoriteTarget
   | {
       resourceKind: 'realm_category';
       resourceId: string;
@@ -111,6 +113,8 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
         entries.push({ target, id: row.id, audience: row.audience, ...(transactionId ? { transactionId } : {}) });
       }
     }
+    if (data.kind === 'favorites')
+      await presentSavedSubjects(entries, request.signal, publicView ? undefined : (authorization ?? undefined));
     return { entries, next: result.data.next };
   });
 
