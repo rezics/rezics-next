@@ -24,6 +24,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 
 export type StudioWorkbenchScenario =
   | 'populated'
+  | 'long-book'
   | 'read-only'
   | 'dirty'
   | 'comparison'
@@ -101,7 +102,7 @@ export async function studioWorkbenchFixture(
 ) {
   let active = true;
   let sequence = 200;
-  let staleSave = scenario === 'dirty' || scenario === 'working-preview-dirty';
+  let staleSave = scenario === 'long-book' || scenario === 'dirty' || scenario === 'working-preview-dirty';
   const saved = new Map<string, StudioSelection>();
   const revisions = new Map<string, StudioRevision[]>();
   const failure = (kind: 'unavailable' | 'stale'): StudioResult<never> => ({
@@ -211,6 +212,21 @@ export async function studioWorkbenchFixture(
       },
     ],
   };
+  if (scenario === 'long-book') {
+    const stations = ['North pier', 'Signal tower', 'Old harbour', 'Channel crossing', 'South landing', 'Winter quay'];
+    const placements = [...structure.placements];
+    for (let index = 0; index < 30; index++) {
+      const day = Math.floor(index / stations.length) + 1;
+      const station = stations[index % stations.length]!;
+      const postId = id(500 + index);
+      const title = `Day ${day} · ${station}`;
+      const current = await revision(postId, title, `At ${station.toLowerCase()} on the ${day === 1 ? 'first' : 'return'} journey, we stopped to measure the tide.`);
+      saved.set(postId, { revision: current, visibility: 'draft', permissions: { edit: true, publish: false } });
+      revisions.set(postId, [current]);
+      placements.push({ occurrenceId: id(600 + index), parentOccurrenceId: id(123), title, target: { kind: 'chapter', document: current.exact } });
+    }
+    structure = { ...structure, placements };
+  }
   const summary = (selection: StudioSelection) => ({
     postId: selection.revision.exact.postId,
     title: selection.revision.title,
@@ -230,7 +246,7 @@ export async function studioWorkbenchFixture(
         .map(summary),
       nextCursor: null,
     },
-    initialSelection: saved.get(id(101))!,
+    initialSelection: saved.get(id(scenario === 'long-book' ? 521 : 101))!,
     publications: { items: [], nextCursor: null },
     canCreateDraft: scenario !== 'read-only',
     canPublish: false,

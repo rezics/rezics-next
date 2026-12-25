@@ -229,7 +229,7 @@ Execution and integrated phone/keyboard Book, Book/Column Studio and Knowledge a
 
 `PhoneNavigationClearance` scopes one `--bottom-nav-height` value around the shell and observes its own phone
 navigation and header. It uses a 5rem SSR fallback plus the safe-area inset; the measured navigation box includes that inset,
-so fixed selection surfaces use the measured value directly. Resize and phone/desktop transitions update the value
+so fixed selection surfaces use the measured value directly. The shell passes the same clearance to the portaled toast viewport, which keeps its normal gap above navigation. Resize and phone/desktop transitions update the value
 only when it changes. Unmount disconnects the observer, removes media listeners and clears the inline value. Desktop
 and standalone displays use zero clearance, and standalone hides phone navigation.
 

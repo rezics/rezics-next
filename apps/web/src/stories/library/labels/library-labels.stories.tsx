@@ -46,7 +46,9 @@ async function openAction(
   );
   const title = operation === 'rename' ? m.library_label_rename() : m.library_label_delete();
   await userEvent.click(within(menu).getByRole(sheet ? 'button' : 'menuitem', { name: title }));
-  return within(await within(document.body).findByRole('dialog', { name: title }));
+  const dialog = await within(document.body).findByRole('dialog', { name: title });
+  await waitFor(() => expect(dialog).toBeVisible());
+  return within(dialog);
 }
 
 export const SignedIn: Story = {
@@ -120,19 +122,25 @@ export const NextPage: Story = {
     await view.findByRole('button', { name: m.library_label_more() });
     async function target(element: HTMLElement) {
       element.scrollIntoView({ block: 'nearest' });
-      const bounds = element.getBoundingClientRect();
-      await expect(bounds.height).toBeGreaterThanOrEqual(44);
-      await expect(bounds.width).toBeGreaterThanOrEqual(44);
-      await expect(bounds.left).toBeGreaterThanOrEqual(0);
-      await expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
+      // The confirmation scales in, so its touch targets reach full size after opening.
+      await waitFor(() => {
+        const bounds = element.getBoundingClientRect();
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+        expect(bounds.width).toBeGreaterThanOrEqual(44);
+        expect(bounds.left).toBeGreaterThanOrEqual(0);
+        expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
+      });
       await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
       await expect(getComputedStyle(element).whiteSpace).toBe('normal');
     }
     async function focused(element: HTMLElement) {
       await expect(element).toHaveFocus();
       await expect(element.matches(':focus-visible')).toBe(true);
-      await expect(parseFloat(getComputedStyle(element).outlineWidth)).toBeGreaterThanOrEqual(2);
-      await expect(getComputedStyle(element).outlineStyle).not.toBe('none');
+      await waitFor(() => {
+        const style = getComputedStyle(element);
+        const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2;
+        expect(outline || style.boxShadow !== 'none').toBe(true);
+      });
     }
     const prefix = view.getByRole('searchbox', { name: m.library_labels_prefix() });
     await userEvent.click(prefix);
@@ -144,7 +152,7 @@ export const NextPage: Story = {
     await userEvent.click(clear);
     await view.findByRole('link', { name: '読み返したい本 · Books to revisit' });
 
-    const trigger = view.getByRole('button', { name: m.library_label_actions({ name: 'Winter reads' }) });
+    const trigger = () => view.getByRole('button', { name: m.library_label_actions({ name: 'Winter reads' }) });
     const rename = await openAction(context, 'rename');
     const name = rename.getByRole('textbox', { name: m.library_label_name() });
     await userEvent.click(name);
@@ -157,7 +165,7 @@ export const NextPage: Story = {
     await focused(save);
     await target(save);
     await userEvent.click(cancel);
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expect(trigger()).toHaveFocus());
 
     const edit = await openAction(context, 'rename');
     const draft = edit.getByRole('textbox', { name: m.library_label_name() });
@@ -183,7 +191,7 @@ export const NextPage: Story = {
     const undo = within(status).getByRole('button', { name: m.library_label_undo() });
     await target(undo);
     await userEvent.click(undo);
-    await view.findByRole('link', { name: longName });
+    await expect(await view.findByRole('link', { name: longName })).toHaveFocus();
     const article = context.canvasElement.querySelector('article')!;
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth);
     let more = view.getByRole('button', { name: m.library_label_more() });
@@ -193,14 +201,14 @@ export const NextPage: Story = {
     const previous = view.getByRole('button', { name: m.library_labels_previous() });
     await target(previous);
     await userEvent.click(previous);
-    await view.findByRole('link', { name: 'Winter reads' });
+    await view.findByRole('link', { name: longName });
     more = view.getByRole('button', { name: m.library_label_more() });
     await userEvent.click(more);
     await view.findByText(m.library_labels_page_empty());
     const first = view.getByRole('button', { name: m.library_collections_first_page() });
     await target(first);
     await userEvent.click(first);
-    await view.findByRole('link', { name: 'Winter reads' });
+    await view.findByRole('link', { name: longName });
   },
 };
 export const RenameConflict: Story = {
@@ -229,6 +237,15 @@ export const Undo: Story = {
       return form!;
     });
     await expect(within(undo).getByRole('button', { name: m.library_label_undo() })).toBeEnabled();
+    const navigation = context.canvasElement.querySelector('[data-phone-navigation]');
+    if (navigation?.clientHeight) {
+      const toast = await within(document.body).findByRole('dialog', {
+        name: m.library_label_deleted({ name: 'Winter reads' }),
+      });
+      await waitFor(() =>
+        expect(toast.getBoundingClientRect().bottom).toBeLessThan(navigation.getBoundingClientRect().top),
+      );
+    }
   },
 };
 

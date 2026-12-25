@@ -251,6 +251,10 @@ Decision: Book chapters and Column drafts live in the main Shell sidebar through
 drawer, dismissal and focus restoration; Studio contributes one mounted navigation subtree, never a second aside,
 responsive disclosure or navigation column inside the content width. The center chooses between retained document,
 creation and Book organization canvases.
+On phones **Table of contents** opens that same workspace menu from the Book header. The rail or menu
+brings the current chapter into view when the document has one placement. A switch review identifies
+the selected destination by its displayed title. The source ID still determines which document opens.
+A private save leaves the reader version unchanged.
 Book parts retain their native nested order. The draft inventory lists only documents not already placed in that
 outline, avoiding repeated chapter navigation. Column series context stays distinct from independent articles.
 Both inventories use `studio-draft-navigation.tsx` for document rows, current-document highlighting and compact
