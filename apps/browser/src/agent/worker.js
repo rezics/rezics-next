@@ -2,6 +2,7 @@ import { capturePage, confirmPage, pageUrl } from './page';
 import { nativeMessaging } from '../native';
 import { saveSources, sourceLinks } from '../workspace/store';
 import { receiveUpdates } from '../workspace/shared';
+import { openReaderTab } from './reader-tabs';
 import { registerKeyword } from './omnibox';
 import { check } from '@rezics/updater/client';
 import { browserUpdates } from '../updates';
@@ -30,7 +31,7 @@ chrome.alarms?.onAlarm.addListener(({ name }) => {
 // inference. Android packages omit the desktop side panel permission.
 chrome.action.onClicked.addListener((tab) => {
   if (tab.incognito !== false || chrome.extension?.inIncognitoContext) return;
-  const openTab = () => chrome.tabs.create({ windowId: tab.windowId, url: chrome.runtime.getURL('assistant.html') });
+  const openTab = () => openReaderTab('reader', tab.windowId);
   if (chrome.sidePanel?.open && chrome.runtime.getManifest().side_panel)
     void chrome.sidePanel.open({ windowId: tab.windowId }).catch(openTab);
   else void openTab();

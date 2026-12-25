@@ -6,7 +6,9 @@ Select **REZICS Workspace** in the desktop toolbar to open the reader in the
 [side panel](https://developer.chrome.com/docs/extensions/reference/api/sidePanel).
 The suggested [shortcut](https://developer.chrome.com/docs/extensions/reference/api/commands)
 is Ctrl+Shift+Y (Command+Shift+Y on macOS). Check `chrome://extensions/shortcuts` for
-the assigned key. Android and windows without a usable panel open a separate tab.
+the assigned key. On Android, choose **Ask REZICS** from the browser menu. Android and windows
+without a usable panel return to a dedicated reader tab in the same window.
+Use its **Workspace** button to return without opening another copy.
 You can also open **Agents** in a regular workspace. On Home or Tabs, open **More** beside an eligible
 HTTPS page and choose **Ask about this tab**. This selects the source for a draft. Check its address
 before choosing **Preview text**.

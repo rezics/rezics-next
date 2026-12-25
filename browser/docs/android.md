@@ -74,6 +74,7 @@ and submenu versions of Chromium's tabbed menu on phones and tablets.
 | Command | Bundled component destination |
 | --- | --- |
 | REZICS Workspace | `chrome-extension://ahdcelmknnjdmlmajacngngdgonjggde/index.html` |
+| Ask REZICS | Workspace's `assistant.html` |
 | REZICS Vault | `chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html` |
 | REZICS Account | Vault's `index.html#account` |
 
@@ -93,8 +94,11 @@ temporary tab access and opens Vault's options page. [Review or choose a login](
 Opening **REZICS Vault** directly from the three-dot menu opens the manager without
 granting tab access.
 
-For the [assistant](agents.md#ask-about-open-pages), choose **Extensions → REZICS Workspace**
-or its pinned action. It opens a dedicated reader tab. Choose the source pages there.
+For the [assistant](agents.md#ask-about-open-pages), choose **Ask REZICS** from the browser menu,
+**Extensions → REZICS Workspace** or its pinned action. Each returns to the reader in
+this window. Choose the source pages there. Opening the reader sends no page text.
+The signed-out Gemini promotion defaults to off because Google browser sign-in is
+unavailable. This leaves the user's search engine and web sign-in unchanged.
 The Android component omits the desktop panel, keyboard shortcut and native messaging.
 Inference needs a compatible local service on the same device.
 

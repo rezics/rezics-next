@@ -2,9 +2,10 @@ import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { Button } from '@rezics/ui/shadcn/button';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
+import { openReaderTab } from '../agent/reader-tabs';
 import { takeDraft } from '../agent/omnibox';
 import { PanelsTopLeft } from 'lucide-react';
-import { assistantPage, trustedPage, workspacePage } from '@rezics/browser-contract/workspace';
+import { assistantPage, trustedPage } from '@rezics/browser-contract/workspace';
 import { GrantedSites } from './GrantedSites';
 import { Reader } from './Reader';
 import { useTabs } from './Tabs';
@@ -34,7 +35,7 @@ function Assistant() {
         <Button
           variant="outline"
           className="ui-control"
-          onClick={() => chrome.tabs.create({ url: workspacePage })}
+          onClick={() => void openReaderTab('workspace')}
           title="Open Workspace"
         >
           <PanelsTopLeft />

@@ -2,11 +2,12 @@ diff --git a/chrome/android/java/res/values/ids.xml b/chrome/android/java/res/va
 index 7714c85..f2c2f29 100644
 --- a/chrome/android/java/res/values/ids.xml
 +++ b/chrome/android/java/res/values/ids.xml
-@@ -304,6 +304,9 @@ found in the LICENSE file.
+@@ -304,6 +304,10 @@ found in the LICENSE file.
      <item type="id" name="report_issue_menu_id" />
      <item type="id" name="request_desktop_site_check_id" />
      <item type="id" name="request_desktop_site_id" />
 +    <item type="id" name="rezics_account_menu_id" />
++    <item type="id" name="rezics_reader_menu_id" />
 +    <item type="id" name="rezics_vault_menu_id" />
 +    <item type="id" name="rezics_workspace_menu_id" />
      <item type="id" name="save_and_share_parent_menu_id" />
@@ -24,11 +25,12 @@ index 44e33fe..bc44d36 100644
  import org.chromium.build.annotations.Contract;
  import org.chromium.build.annotations.Initializer;
  import org.chromium.build.annotations.MonotonicNonNull;
-@@ -4553,7 +4554,47 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -4553,7 +4554,50 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                  Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
                  tracker.notifyEvent(EventConstants.APP_MENU_NEW_INCOGNITO_TAB_CLICKED);
              }
 +        } else if (id == R.id.rezics_workspace_menu_id
++                || id == R.id.rezics_reader_menu_id
 +                || id == R.id.rezics_vault_menu_id
 +                || id == R.id.rezics_account_menu_id) {
 +            if (!BuildConfig.IS_DESKTOP_ANDROID
@@ -40,6 +42,8 @@ index 44e33fe..bc44d36 100644
 +            String url;
 +            if (id == R.id.rezics_workspace_menu_id) {
 +                url = "chrome-extension://ahdcelmknnjdmlmajacngngdgonjggde/index.html";
++            } else if (id == R.id.rezics_reader_menu_id) {
++                url = "chrome-extension://ahdcelmknnjdmlmajacngngdgonjggde/assistant.html";
 +            } else {
 +                url = "chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html";
 +                if (id == R.id.rezics_account_menu_id) url += "#account";
@@ -93,7 +97,7 @@ index e989c89..b7e21ee 100644
  import org.chromium.build.annotations.Contract;
  import org.chromium.build.annotations.NullMarked;
  import org.chromium.build.annotations.Nullable;
-@@ -345,6 +348,29 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -345,6 +348,34 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
              UpdateMenuItemHelper.getInstance(profile).registerObserver(mUpdateStateChangeObserver);
          }
  
@@ -107,6 +111,11 @@ index e989c89..b7e21ee 100644
 +                            R.id.rezics_workspace_menu_id,
 +                            R.string.menu_rezics_workspace,
 +                            R.drawable.ic_select_window));
++            modelList.add(
++                    buildRezicsItem(
++                            R.id.rezics_reader_menu_id,
++                            R.string.menu_rezics_reader,
++                            R.drawable.ic_search_spark_24dp));
 +            modelList.add(
 +                    buildRezicsItem(
 +                            R.id.rezics_vault_menu_id,
@@ -123,7 +132,7 @@ index e989c89..b7e21ee 100644
          if (isSubmenusEnabled(mContext)) {
              populatePageModeMenuWithSubmenus(
                      modelList, currentTab, url, isNativePage, isFileScheme, isContentScheme);
-@@ -354,6 +380,19 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -354,6 +385,19 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
          }
      }
  
@@ -143,7 +152,7 @@ index e989c89..b7e21ee 100644
      private void populatePageModeMenuWithoutSubmenus(
              MVCListAdapter.ModelList modelList,
              @Nullable Tab currentTab,
-@@ -1042,7 +1081,9 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -1042,7 +1086,9 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
          assert shouldShowPasswordsAndAutofillParentItem();
  
          List<ListItem> submenuItems = new ArrayList<>();
@@ -154,7 +163,7 @@ index e989c89..b7e21ee 100644
          submenuItems.add(buildPaymentsItem());
          submenuItems.add(buildAddressesAndMoreItem());
  
-@@ -1052,7 +1093,9 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -1052,7 +1098,9 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
                          mContext,
                          getAppMenuItemTheme(),
                          R.id.passwords_and_autofill_parent_menu_id,
@@ -169,12 +178,15 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
 index 40d0079..7d56b46 100644
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -4551,6 +4551,18 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -4551,6 +4551,21 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_MENU_WINDOW_TITLE_WITH_TAB_COUNT" desc="Format string to display a window title followed by the number of tabs in that window, for example 'Window 1 - 5 tabs'. [CHAR_LIMIT=27]">
          <ph name="WINDOW_TITLE">%1$s<ex>Window name</ex></ph> - <ph name="TAB_COUNT">%2$s<ex>5 tabs</ex></ph>
        </message>
 +      <message name="IDS_MENU_REZICS_WORKSPACE" desc="Open the REZICS workspace." translateable="false">
 +        REZICS Workspace
++      </message>
++      <message name="IDS_MENU_REZICS_READER" desc="Open the tab reader without sharing a page." translateable="false">
++        Ask REZICS
 +      </message>
 +      <message name="IDS_MENU_REZICS_VAULT" desc="Open the REZICS credential vault." translateable="false">
 +        REZICS Vault
