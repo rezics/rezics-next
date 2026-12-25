@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   MapPinned,
   MessagesSquare,
+  MessageSquareReply,
   Plus,
 } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -90,7 +91,7 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
           </SidebarMenuItem>
           <SidebarMenuItem>
             <Link to="/insights/conversations" className={shellNavigationLinkClass}>
-              <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
+              <MessageSquareReply aria-hidden="true" className="size-4 shrink-0" />
               <span className="min-w-0 wrap-anywhere">{m.rwcreatorreply_title()}</span>
             </Link>
           </SidebarMenuItem>
@@ -117,6 +118,14 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
             <Link className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" to="/insights/studio">
               <ChartNoAxesColumn aria-hidden="true" className="size-4" />
               {m.rw_insights_title()}
+            </Link>
+            <Link
+              className="ui-touch-target studio-skip min-h-10 gap-2 text-sm"
+              to="/insights/conversations"
+              preload={false}
+            >
+              <MessageSquareReply aria-hidden="true" className="size-4" />
+              {m.rwcreatorreply_title()}
             </Link>
           </div>
         ) : null}

@@ -141,7 +141,7 @@ test('empty filters reset to All with focus, and a new selection starts unfilter
     expect(document.activeElement).toBe(view.button(m.rwreplies_all()));
     expect(view.ids()).toEqual([zero.id]);
     await view.select(m.rwreplies_unknown());
-    await view.render({ ...page, selection: { locale, kind: 'discussion', cursor: null } });
+    await view.render({ ...page, selection: { locale, kind: 'discussion', order: 'newest', cursor: null } });
     expect(view.button(m.rwreplies_all()).getAttribute('aria-pressed')).toBe('true');
     await view.render({ ...page, items: [] });
     expect(view.host.children.length).toBe(0);
