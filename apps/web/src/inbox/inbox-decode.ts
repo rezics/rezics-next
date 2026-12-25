@@ -444,14 +444,18 @@ export function isInboxSelection(value: unknown): value is InboxSelection {
   return value === 'all' || value === 'unread';
 }
 
+export function isInboxKindFilter(value: unknown): value is InboxKindFilter {
+  return value === 'mention' || value === 'moderation_decision';
+}
+
 /** The address selects a window. The native read still admits the cursor for the current viewer and filters. */
 export function inboxPageSearch({ selection, kind, cursor }: Record<string, unknown>) {
   const selected = isInboxSelection(selection) ? selection : DEFAULT_INBOX_SELECTION;
   const validFilters =
-    (selection === undefined || selected === selection) && (kind === undefined || kind === 'mention');
+    (selection === undefined || selected === selection) && (kind === undefined || isInboxKindFilter(kind));
   return {
     selection: selected,
-    ...(kind === 'mention' ? { kind: 'mention' as const } : {}),
+    ...(isInboxKindFilter(kind) ? { kind } : {}),
     ...(validFilters && typeof cursor === 'string' && cursor.length > 0 && cursor.length <= MAX_INBOX_CURSOR_LENGTH
       ? { cursor }
       : {}),
@@ -546,7 +550,7 @@ export function decodeInboxPage(value: unknown, accountId?: string): NoticePage 
   if (
     !isRecord(value) ||
     !exactKeys(value, ['items', 'next', 'viewer', 'selection', 'actions', ...('kind' in value ? ['kind'] : [])]) ||
-    ('kind' in value && value.kind !== 'mention') ||
+    ('kind' in value && !isInboxKindFilter(value.kind)) ||
     !Array.isArray(value.items) ||
     value.items.length > INBOX_PAGE_SIZE ||
     !(
@@ -558,7 +562,7 @@ export function decodeInboxPage(value: unknown, accountId?: string): NoticePage 
     throw new InboxReadError({ status: 200 });
   const viewer = value.viewer;
   if (!validPageViewer(viewer, accountId)) throw new InboxReadError({ status: 200 });
-  const kind = value.kind === 'mention' ? value.kind : undefined;
+  const kind = isInboxKindFilter(value.kind) ? value.kind : undefined;
   const items = value.items.map((item) => {
     if (!validNotice(item, accountId ?? viewer.accountId) || (kind !== undefined && item.kind !== kind))
       throw new InboxReadError({ status: 200 });

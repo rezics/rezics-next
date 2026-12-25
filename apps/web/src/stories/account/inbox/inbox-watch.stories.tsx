@@ -88,7 +88,7 @@ export const MixedWatch: Story = {
 function Example({ state }: { state: 'inaccessible' | 'failed' }) {
   const loadPage = async (query: InboxPageQuery): Promise<InboxPage> => {
     if (state === 'failed') return { signedIn: true, state: 'unavailable', failure: { status: 503, retryable: true } };
-    return readyInboxPage(withheldItems(), null, storyAccountId(), query.selection);
+    return readyInboxPage(query.kind ? [] : withheldItems(), null, storyAccountId(), query.selection, query.kind);
   };
   return (
     <PatternStory visitor="Signed In" path={state === 'failed' ? '/inbox' : '/inbox?fixture=withheld-watch'}>

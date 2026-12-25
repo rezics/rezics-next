@@ -8,6 +8,7 @@ import { inboxOpenHref, inboxTargetContext, type InboxPageQuery, type InboxSelec
 import { InboxActorLabel, InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary, noticeDiscussionTitle } from './notice-summary';
+import { inboxLinkVisit } from './inbox-return';
 import { inboxNoticeDateFormat } from './notice-time';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 
@@ -79,7 +80,9 @@ export function InboxNoticeDetailView({
   kind,
   content,
   acknowledgement,
+  conversationMute,
   continuationRef,
+  onOpen,
   onBack,
 }: {
   notice: NoticeInboxItem;
@@ -88,7 +91,9 @@ export function InboxNoticeDetailView({
   kind?: InboxPageQuery['kind'];
   content: InboxContentPort;
   acknowledgement?: ReactNode;
+  conversationMute?: ReactNode;
   continuationRef?: Ref<HTMLAnchorElement>;
+  onOpen?: (href: string) => void;
   onBack?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   const destination = inboxOpenHref(notice, content.threadHref);
@@ -159,6 +164,7 @@ export function InboxNoticeDetailView({
                   <span className="sr-only">{m.inbox_notice_event_time()} </span>
                   {timeLabel}
                 </time>
+                {!notice.unread ? <span className="text-sm text-muted-foreground">{m.inbox_notice_read()}</span> : null}
               </div>
             </header>
           </div>
@@ -173,6 +179,7 @@ export function InboxNoticeDetailView({
                   <a
                     ref={continuationRef}
                     href={destination}
+                    onClick={inboxLinkVisit(destination, onOpen)}
                     className={buttonVariants({ className: 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal' })}
                   >
                     <span className="min-w-0 wrap-anywhere">{destinationLabel(notice)}</span>
@@ -192,7 +199,9 @@ export function InboxNoticeDetailView({
                   {reason.preference ? m.inbox_notification_preferences() : m.inbox_notice_reason_heading()}
                 </h2>
                 <div className="mt-1 leading-relaxed text-muted-foreground">
-                  <InboxNoticeReason reason={reason} />
+                  <InboxNoticeReason reason={reason} onOpen={onOpen}>
+                    {conversationMute}
+                  </InboxNoticeReason>
                 </div>
               </section>
             ) : null}
