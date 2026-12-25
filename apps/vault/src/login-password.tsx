@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Entry, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
+import { PasswordGenerator } from './password-generator';
 import { Account } from './site-login-picker';
 import { origin } from './site-origin';
 import { logins, savedLogins, matchesLogin, type Login } from './site-logins';
@@ -33,10 +34,12 @@ const stale = 'This login or its access changed. Open the login again to review 
 export function PasswordChange({
   login: initial,
   fromSite = false,
+  retry,
   close,
 }: {
   login: Login;
   fromSite?: boolean;
+  retry?: (login: Login) => void;
   close: () => void;
 }) {
   useEditorActivity();
@@ -47,7 +50,9 @@ export function PasswordChange({
   const [shown, reveal] = useReveal();
   const [restore, setRestore] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [entered, setEntered] = useState(false);
+  const [draft, change] = useState('');
+  const [generated, markGenerated] = useState(false);
+  const [replacement, setReplacement] = useState<string>();
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -66,9 +71,8 @@ export function PasswordChange({
     );
   }
   const latest = candidate();
-  const undo =
+  const result =
     saved &&
-    personal &&
     latest &&
     latest.prior === login.revision &&
     latest.audience.key === audience.key &&
@@ -76,6 +80,7 @@ export function PasswordChange({
     latest.username === login.username
       ? latest
       : undefined;
+  const undo = personal && result;
 
   function save(password: string) {
     run(async () => {
@@ -107,7 +112,13 @@ export function PasswordChange({
           value: { ...entry.value, secret: password },
         },
       ]);
-      setEntered(false);
+      // Bind any offer to this exact saved child. A later update or undo cannot inherit it.
+      const savedLogin = candidate();
+      setReplacement(
+        generated && !restore && retry && savedLogin?.prior === login.revision ? savedLogin.id : undefined,
+      );
+      change('');
+      markGenerated(false);
       reveal(false);
       setSaved(true);
     });
@@ -121,14 +132,22 @@ export function PasswordChange({
     >
       {saved ? (
         <div className="grid gap-4 wrap-anywhere">
-          {undo ? (
-            <Account login={undo} review />
+          {result ? (
+            <Account login={result} review />
           ) : (
             <p role="status">
               Saved in <bdi>{login.vault}</bdi>.
             </p>
           )}
           <p>Nothing was sent to the website.{!undo && ' Review earlier versions in History.'}</p>
+          {retry && result && replacement === result.id && (
+            <div className="grid gap-2">
+              <p>Retrying sign-up? Clear the website fields first.</p>
+              <Button variant="outline" onClick={() => retry(result)}>
+                Review sign-up
+              </Button>
+            </div>
+          )}
           {undo && !restore && (
             <Button
               variant="outline"
@@ -155,7 +174,7 @@ export function PasswordChange({
           onSubmit={(event) => {
             event.preventDefault();
             if (pending || identity.blocked) return;
-            save(restore ? '' : String(new FormData(event.currentTarget).get('password') ?? ''));
+            save(restore ? '' : draft);
           }}
         >
           {identity.destination}
@@ -179,32 +198,48 @@ export function PasswordChange({
                   label="New password"
                   type={shown ? 'text' : 'password'}
                   name="password"
+                  value={draft}
                   required
                   disabled={pending}
                   onChange={(event) => {
-                    setEntered(!!event.target.value);
+                    change(event.target.value);
+                    markGenerated(false);
                     clearError();
                   }}
                 />
-                <div className="flex flex-wrap items-center gap-2">
+                <PasswordGenerator
+                  generated={generated}
+                  disabled={pending}
+                  generate={(secret) => {
+                    reveal(false);
+                    change(secret);
+                    markGenerated(true);
+                    clearError();
+                  }}
+                >
                   <Button variant="ghost" type="button" aria-pressed={shown} onClick={() => reveal(!shown)}>
                     {shown ? 'Hide password' : 'Show password'}
                   </Button>
-                  {prior && personal && !entered && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() => {
-                        clearError();
-                        reveal(false);
-                        setRestore(true);
-                      }}
-                    >
-                      Use previous version
-                    </Button>
-                  )}
-                </div>
+                </PasswordGenerator>
+                {generated && (
+                  <p role="status" className="text-sm">
+                    Generated {draft.length} characters.
+                  </p>
+                )}
+                {prior && personal && !draft && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => {
+                      clearError();
+                      reveal(false);
+                      setRestore(true);
+                    }}
+                  >
+                    Use previous version
+                  </Button>
+                )}
               </div>
               {!personal && prior && (
                 <p className="text-xs text-muted-foreground">For shared logins, review older versions in History.</p>
@@ -212,7 +247,7 @@ export function PasswordChange({
             </>
           )}
           <p className="text-sm text-muted-foreground">
-            Only the saved password changes. Vault won’t change or fill anything on the website.
+            Saving replaces this password in Vault only. The website stays unchanged.
           </p>
           {identity.review}
           <Failure message={error} />
@@ -231,7 +266,7 @@ export function PasswordChange({
               </Button>
             )}
             {!pending && <CancelPrompt />}
-            <Button type="submit" disabled={pending || identity.blocked || (!entered && !restore)}>
+            <Button type="submit" disabled={pending || identity.blocked || (!draft && !restore)}>
               {restore ? 'Restore password' : 'Save password'}
             </Button>
           </div>

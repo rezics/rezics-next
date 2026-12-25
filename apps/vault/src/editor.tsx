@@ -17,12 +17,13 @@ import { CancelPrompt, Field, Failure, Prompt, kinds, useClient, useReveal, useT
 import { ReadStatus, useEntries } from './entries';
 import { folderChoices } from './folders';
 import { Fields } from './details';
-import { group, itemAudience, password, writable, type Groups } from './model';
+import { group, itemAudience, writable, type Groups } from './model';
 import { access, codes, items, text } from './messages';
 import { blocked } from './site-exceptions';
 import { useSiteDuplicates } from './site-login-conflict';
 import type { Login } from './site-logins';
 import { useProfileDestination } from './vault-profile';
+import { PasswordGenerator } from './password-generator';
 import { ItemAudience } from './item-audience';
 
 export type Draft = {
@@ -472,7 +473,16 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                     change({ secret: event.target.value });
                   }}
                 />
-                <div className="flex flex-wrap gap-2">
+                <PasswordGenerator
+                  generated={generated}
+                  enabled={kind === 'login' || kind === 'password'}
+                  disabled={pending || importing}
+                  generate={(secret) => {
+                    setShow(false);
+                    change({ secret });
+                    setGenerated(true);
+                  }}
+                >
                   <Button
                     type="button"
                     variant="outline"
@@ -483,22 +493,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                   >
                     {show ? items.hide : items.reveal}
                   </Button>
-                  {(kind === 'login' || kind === 'password') && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="ui-control-sm"
-                      onClick={() => {
-                        setShow(false);
-                        change({ secret: password() });
-                        setGenerated(true);
-                      }}
-                    >
-                      {items.generate}
-                    </Button>
-                  )}
-                </div>
+                </PasswordGenerator>
                 {site && !draft.parents.length && generated && (
                   <p role="status" className="text-sm text-muted-foreground">
                     Password generated. Save the login first. If you’re creating an account, choose Review sign-up while

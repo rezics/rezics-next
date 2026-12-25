@@ -85,8 +85,14 @@ in History review. A member added without historical access could otherwise rece
 password through an ordinary update.
 
 Keep sign-up and returning-login consent separate. A new site login can offer sign-up for
-its initial saved revision during the same live document request. Recheck that revision,
-profile, readers, origin and authority before filling. Sign-up requires explicit username or
+its initial saved revision during the same live document request. A rejected sign-up may
+start a fresh request. Offer another sign-up review only after the user generates a new
+password in the site’s password-only editor and saves it unchanged. Bind the offer to
+the exact replacement revision with the selected login as its only parent. Never carry
+it across requests or offer it for typed edits, undo or an existing stored password.
+Keep generator options local to the draft. Only an explicit generation changes the draft.
+Recheck revision, profile, readers, origin and authority before filling.
+Sign-up requires explicit username or
 email and new-password hints, and can repeat the password in a second new-password field.
 Reject incompatible roles or nonempty inputs before writing any field. Check emptiness with
 native constraint validation on detached controls. Never read input values or submit a form.
