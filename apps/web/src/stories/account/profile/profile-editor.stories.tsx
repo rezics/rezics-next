@@ -5,6 +5,7 @@ import { human, organization } from '../../../accounts/management/story-api';
 import { officialProfileRead } from '../../../settings/ports/profile-editor';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { profileAvatarAdvice } from '../../../kernel/fake/settings-profile';
 import recordedProfile from '../../../kernel/recorded/agent-page.json';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -34,13 +35,22 @@ function prepareEditor(scene: Scene) {
   const attempts: Write[] = [];
   const visit: Traffic = { writes: attempts };
   traffic = visit;
+  const recordedAvatar = recordedProfile.reads.r1.body.accounts[0]!.avatar;
   const profile = {
     ...organization,
     displayName:
       scene === 'long' ? '北岸編集部 · ' + 'AtelierDesÉditionsIndépendantes'.repeat(12) : organization.displayName,
     handle: scene === 'limited' ? null : organization.handle,
     bio: biography,
-    avatar: null,
+    avatar:
+      scene === 'long'
+        ? {
+            ...recordedAvatar,
+            variants: recordedAvatar.variants.filter(
+              (variant): variant is { format: 'webp'; width: number } => variant.format === 'webp',
+            ),
+          }
+        : null,
     links: [{ label: 'Editorial calendar', url: 'https://atlas.example.org/calendar' }],
     publicViews: { posts: false, reviews: true, collections: false, realms: false },
     speakersListed: false,
@@ -76,6 +86,7 @@ function prepareEditor(scene: Scene) {
     attempts.push({ body, key });
     if (!key || !body || typeof body !== 'object') return Response.json({ code: 'invalid' }, { status: 422 });
     if ('displayName' in body && typeof body.displayName === 'string') profile.displayName = body.displayName;
+    if ('avatar' in body && body.avatar === null) profile.avatar = null;
     if ('speakersListed' in body && typeof body.speakersListed === 'boolean')
       profile.speakersListed = body.speakersListed;
     if (scene === 'lost' && attempts.length === 1)
@@ -131,7 +142,11 @@ async function previewAndReview(canvasElement: HTMLElement) {
   save.focus();
   await userEvent.keyboard('{Enter}');
   const dialog = await openConfirmation(canvasElement, m.account_profile_confirm_title(), m.account_profile_cancel());
+  const inspect = dialog.getByRole('button', { name: (label) => label.startsWith(m.resource_id_inspect()) });
+  await userEvent.click(inspect);
   await expect(dialog.getByText(organization.id)).toBeVisible();
+  await userEvent.click(inspect);
+  dialog.getByRole('button', { name: m.account_profile_cancel() }).focus();
   await expect(dialog.getByText(organization.displayName)).toBeVisible();
   await expect(dialog.getByText(changedName)).toBeVisible();
   await expect(dialog.queryByText(biography)).toBeNull();
@@ -250,7 +265,7 @@ export const OriginalSave: Story = {
     await userEvent.clear(name);
     await userEvent.type(name, 'Later revision');
     await userEvent.click(original);
-    await expect(within(original.closest('details')!).getByText(changedName)).toBeVisible();
+    await waitFor(() => expect(within(original.closest('details')!).getByText(changedName)).toBeVisible());
     await userEvent.click(canvas.getByRole('button', { name: m.settings_profile_retry_save() }));
     await canvas.findByText(m.settings_profile_review_needed());
     await expect(traffic.writes).toHaveLength(2);
@@ -302,9 +317,19 @@ export const Limited: Story = {
 export const LongIdentity: Story = {
   render: editor('long'),
   play: async ({ canvasElement }) => {
-    const heading = await within(canvasElement).findByText(/AtelierDesÉditionsIndépendantes/);
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole('heading', { name: /AtelierDesÉditionsIndépendantes/ });
     const article = heading.closest('article')!;
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
+    await expect(canvas.queryByRole('button', { name: m.settings_profile_choose_avatar() })).toBeNull();
+    const remove = canvas.getByRole('button', { name: m.settings_profile_remove_avatar() });
+    remove.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('button', { name: m.rm_edit_undo() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(remove).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: m.settings_profile_save() })).toBeDisabled();
+    await expect(traffic.writes).toHaveLength(0);
   },
 };
 
@@ -350,6 +375,9 @@ function prepareVisitorPreview() {
     if (url.origin !== storyKernelOrigin) return previousFetch(input, init);
     const request = new Request(input, init);
     const authenticated = request.headers.has('authorization');
+    if (request.method === 'GET' && url.pathname === '/v1/media/avatar-upload-advice' && !url.search && authenticated) {
+      return Response.json(profileAvatarAdvice(published.id, ['upload']));
+    }
     if (request.method === 'PATCH' && url.pathname === `/v1/accounts/${published.id}`) {
       if (!authenticated) return Response.json({ code: 'authentication_required' }, { status: 401 });
       const patch = await request.json();

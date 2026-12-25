@@ -164,7 +164,11 @@ export function ProfileAvatar({
         ) : (
           <div className="size-20 shrink-0 overflow-hidden rounded-full bg-muted">
             <MediaImage
-              {...avatar}
+              media={avatar.media}
+              width={avatar.width}
+              height={avatar.height}
+              placeholder={avatar.placeholder}
+              variants={avatar.variants}
               className="rounded-full"
               frame={1}
               sizes="80px"

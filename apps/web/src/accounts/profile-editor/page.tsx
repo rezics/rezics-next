@@ -1,7 +1,11 @@
 import { useRouter } from '@tanstack/react-router';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
 import { ArrowDown, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { avatarSrc } from '../../media/cover-src';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -287,6 +291,7 @@ export function AccountProfileView({
       </Alert>
     );
   const displayName = state.known?.displayName?.trim();
+  const savedAvatar = state.known?.avatar;
   // The route's page and the editor snapshot can commit in either order. Match the advice from
   // this exact GET before exposing an address, even when only the handle changed on readback.
   const currentAddress =
@@ -304,26 +309,44 @@ export function AccountProfileView({
   const delegated = page.viewerId !== accountId;
   const review =
     confirmation && state.known && state.draft ? scopedChanges(state.known, state.draft, confirmation) : null;
+  const portrait = (
+    <AccountAvatar
+      src={savedAvatar && 'variants' in savedAvatar ? avatarSrc(savedAvatar) : undefined}
+      accountId={accountId}
+      organization={page.profile.kind === 'organization'}
+      size="xl"
+    >
+      {initials(displayName || handle || name)}
+    </AccountAvatar>
+  );
   const sectionClass =
     'min-w-0 scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
   return (
     <>
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <div className="min-w-0 flex-1 basis-60">
-          {!displayName && handle && !savedLink ? (
-            <PublicProfileLink handle={handle} />
-          ) : (
-            <p className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight wrap-anywhere" dir="auto">
-              {name}
-            </p>
-          )}
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
-            {delegated ? <span>{m.rw_identity_managed()}</span> : null}
-            {handle && displayName && !savedLink ? <PublicProfileLink handle={handle} /> : null}
-            {currentAddress && !handle ? <span>{m.managed_handleless()}</span> : null}
-            <ResourceDetails label={m.lifecycle_account_id()}>
-              <bdi className="select-all font-mono text-xs">{accountId}</bdi>
-            </ResourceDetails>
+        <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
+          {portrait}
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-1">
+              {!displayName && handle && !savedLink ? (
+                <PublicProfileLink handle={handle} />
+              ) : (
+                <h2 className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight wrap-anywhere" dir="auto">
+                  {name}
+                </h2>
+              )}
+              <ResourceDetails label={m.lifecycle_account_id()}>
+                <p dir="auto" className="font-medium">
+                  {name}
+                </p>
+                <bdi className="select-all font-mono text-xs">{accountId}</bdi>
+              </ResourceDetails>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+              {delegated ? <span>{m.rw_identity_managed()}</span> : null}
+              {handle && displayName && !savedLink ? <PublicProfileLink handle={handle} /> : null}
+              {currentAddress && !handle ? <span>{m.managed_handleless()}</span> : null}
+            </div>
           </div>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
@@ -349,7 +372,7 @@ export function AccountProfileView({
         className={sectionClass}
       >
         {state.scope === 'profile' ? savedLink : null}
-        <ProfileCard editor={editor} previewActive />
+        <ProfileCard editor={editor} delegated={delegated} previewActive />
       </section>
       <section
         id="account-public-activity"
@@ -367,12 +390,7 @@ export function AccountProfileView({
       <AccountConfirmationDialog
         open={confirmation !== null}
         title={m.account_profile_confirm_title()}
-        description={
-          <>
-            {m.account_profile_confirm_text()} <bdi className="block font-semibold text-foreground">{name}</bdi>
-            <bdi className="block select-all font-mono text-xs">{accountId}</bdi>
-          </>
-        }
+        description={m.account_profile_confirm_text()}
         cancelLabel={m.account_profile_cancel()}
         confirmLabel={m.account_profile_confirm()}
         onCancel={() => editor.cancelConfirmation()}
@@ -382,6 +400,16 @@ export function AccountProfileView({
           void editor.confirm();
         }}
       >
+        <div className="flex min-w-0 items-center gap-3 text-start">
+          {portrait}
+          <div className="min-w-0">
+            <bdi className="line-clamp-2 font-semibold leading-snug wrap-anywhere" title={name}>
+              {name}
+            </bdi>
+            {displayName && handle ? <bdi className="block text-sm text-muted-foreground">@{handle}</bdi> : null}
+            <ResourceIdentifier value={accountId} />
+          </div>
+        </div>
         {review ? (
           <div className="min-w-0 space-y-2">
             <h3 className="font-medium">
