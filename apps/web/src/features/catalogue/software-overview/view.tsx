@@ -47,7 +47,11 @@ export function SoftwareProjectAction({ reading, locale }: { reading: SoftwareOv
   return (
     <a
       data-slot="software-website"
-      className={buttonVariants({ size: 'lg', className: 'ui-control-lg w-full whitespace-normal wrap-anywhere' })}
+      className={buttonVariants({
+        variant: 'outline',
+        size: 'lg',
+        className: 'ui-control-lg w-full whitespace-normal wrap-anywhere',
+      })}
       href={reading.website}
       target="_blank"
       rel="noopener noreferrer nofollow"

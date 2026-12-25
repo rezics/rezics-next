@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { revealSubjectView } from '../open-view';
 import { useCallback } from 'react';
 import {
   fieldnotes,
@@ -91,10 +90,10 @@ const softwareGallery = (context: { canvasElement: HTMLElement }) =>
     expect(stage).toBeInTheDocument();
     return stage;
   });
-const subjectTabs = async (context: { canvasElement: HTMLElement }) =>
+const subjectViews = async (context: { canvasElement: HTMLElement }) =>
   within(await scope(context).findByRole('navigation', { name: m.subject_views() }));
 
-const secondaryLink = (context: { canvasElement: HTMLElement }, view: 'gallery' | 'releases' | 'details') =>
+const directoryLink = (context: { canvasElement: HTMLElement }, view: 'releases' | 'details') =>
   slot(context, 'view-tabs').querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
 
 export const Rich: Story = {
@@ -218,8 +217,23 @@ export const Sparse: Story = {
     await expect(canvas.queryByRole('region', { name: m.subject_gallery() })).not.toBeInTheDocument();
     await expect(slot(context, 'software-fact-group')).not.toBeInTheDocument();
     await expect(slot(context, 'view-tabs').querySelector('[data-view="credits"]')).toBeNull();
-    await userEvent.click(await revealSubjectView(secondaryLink(context, 'gallery')));
+    const gallery = (await subjectViews(context)).getByRole('link', { name: m.subject_gallery() });
+    await expect(gallery).toHaveAttribute('href', subjectViewHref(paperClock, getLocale(), 'gallery'));
+  },
+};
+
+export const EmptyGalleryReturn: Story = {
+  name: 'Empty gallery and return',
+  tags: ['interaction'],
+  args: { rich: false, member: false },
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    const gallery = (await subjectViews(context)).getByRole('link', { name: m.subject_gallery() });
+    await userEvent.click(gallery);
     await expect(await canvas.findByText(m.subject_gallery_empty())).toBeVisible();
+    await userEvent.click(within(slot(context, 'subject-header')).getByRole('link', { name: paperClock.label }));
+    await canvas.findByRole('heading', { level: 1, name: paperClock.label });
   },
 };
 
@@ -262,16 +276,16 @@ export const ArtworkRetry: Story = {
 };
 
 export const ReleaseHistory: Story = {
+  name: 'Release history and return',
+  tags: ['interaction'],
   globals: english,
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);
-    const history = slot(context, 'subject-header').querySelector<HTMLAnchorElement>(
-      `a[href="${subjectViewHref(fieldnotes, getLocale(), 'releases')}"]`,
-    )!;
+    const history = (await subjectViews(context)).getByRole('link', { name: m.subject_releases() });
     await expect(history).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'releases'));
     await userEvent.click(history);
-    await waitFor(() => expect(secondaryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
+    await waitFor(() => expect(directoryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
     const current = await canvas.findByRole('link', { name: fieldnotesCurrent.label });
     const destination = new URL(current.getAttribute('href')!, document.baseURI);
     await expect(destination.pathname).toBe(subjectHref(fieldnotesCurrent, getLocale()).href);
@@ -287,12 +301,18 @@ export const ReleaseHistory: Story = {
       'datetime',
       fieldnotesCurrent.date,
     );
+    const credits = (await subjectViews(context)).getByRole('link', { name: m.subject_credits() });
+    const creditUrl = new URL(credits.getAttribute('href')!, document.baseURI);
+    await expect(creditUrl.pathname).toBe(subjectViewHref(fieldnotesCurrent, getLocale(), 'credits'));
+    await expect(creditUrl.searchParams.get('via')).toBe(destination.searchParams.get('via'));
     await userEvent.click(facts.getByRole('link', { name: fieldnotes.label }));
     await expect(await canvas.findByRole('heading', { name: fieldnotes.label, level: 1 })).toBeVisible();
   },
 };
 
 export const WithheldCurrentRelease: Story = {
+  name: 'Release history with a withheld release',
+  tags: ['interaction'],
   args: { current: 'withheld', member: false },
   globals: english,
   play: async (context) => {
@@ -301,7 +321,7 @@ export const WithheldCurrentRelease: Story = {
     await canvas.findByRole('heading', { name: fieldnotes.label, level: 1 });
     await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: m.software_project_website() })).toBeVisible();
-    await userEvent.click(await revealSubjectView(secondaryLink(context, 'releases')));
+    await userEvent.click((await subjectViews(context)).getByRole('link', { name: m.subject_releases() }));
     await expect(await canvas.findByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
   },
@@ -327,26 +347,30 @@ export const GalleryVideoSelection: Story = {
 };
 
 export const CanonicalDetailsTab: Story = {
+  name: 'Details and return',
+  tags: ['interaction'],
   args: { member: false },
   globals: english,
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);
-    const tabs = await subjectTabs(context);
-    const overview = tabs.getByRole('tab', { name: m.subject_overview() });
-    await expect(overview).toHaveAttribute('aria-selected', 'true');
+    const views = await subjectViews(context);
     const overviewHref = subjectHref(fieldnotes, getLocale()).href;
-    const details = await revealSubjectView(secondaryLink(context, 'details'));
+    const details = views.getByRole('link', { name: m.subject_details() });
+    await expect(views.queryByRole('tablist')).toBeNull();
+    await expect(views.getByRole('link', { name: m.subject_credits() })).toBeVisible();
+    await expect(views.getByRole('link', { name: m.subject_gallery() })).toBeVisible();
     await expect(details).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'details'));
     details.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(secondaryLink(context, 'details')).toHaveAttribute('aria-current', 'page'));
-    await expect(await canvas.findByRole('link', { name: fieldnotesExternalLinks[1]! })).toBeVisible();
-    const back = (await subjectTabs(context)).getByRole('link', { name: m.subject_overview() });
+    await waitFor(() => expect(directoryLink(context, 'details')).toHaveAttribute('aria-current', 'page'));
+    await expect(await canvas.findByRole('heading', { name: m.subject_details(), level: 1 })).toBeVisible();
+    await expect(canvas.getByText('MPL-2.0')).toBeVisible();
+    const back = within(slot(context, 'subject-header')).getByRole('link', { name: fieldnotes.label });
     await expect(back).toHaveAttribute('href', overviewHref);
     await userEvent.click(back);
-    const returned = await subjectTabs(context);
-    await expect(returned.getByRole('tab', { name: m.subject_overview() })).toHaveAttribute('aria-selected', 'true');
+    await canvas.findByRole('heading', { level: 1, name: fieldnotes.label });
+    await expect((await subjectViews(context)).getByRole('link', { name: m.subject_details() })).toBeVisible();
   },
 };
 

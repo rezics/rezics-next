@@ -211,6 +211,19 @@ test('admitted empty review and discussion lists keep their destinations without
   for (const view of ['reviews', 'discussion']) expect(tabs).toContainEqual({ view });
 });
 
+test('an overview with no other panel offers each fact link once and can omit navigation entirely', async () => {
+  const page = await loaded(potato);
+  const details = await renderPage({ ...page, views: ['overview', 'details'] });
+  const destination = subjectViewHref({ id: potato, label: 'Potato' }, 'en', 'details');
+  const links = details.querySelectorAll(`a[data-view="details"][href="${destination}"]`);
+  expect(links).toHaveLength(1);
+  expect(links[0]!.closest('details')).toBeNull();
+  expect(details.querySelector('[data-slot="view-tabs"] [role="tab"], [role="tabpanel"]')).toBeNull();
+
+  const overview = await renderPage({ ...page, views: ['overview'] });
+  expect(overview.querySelector('[data-slot="view-tabs"], [role="tabpanel"]')).toBeNull();
+});
+
 test('a generic subject discloses alternate names in their own language without repeating either title', async () => {
   const page = await loaded(potato);
   const subject = subjectBody(page)!.subject;

@@ -25,7 +25,7 @@ import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import preferences from '../recorded/settings-preferences.json';
 import { storyAccountId } from './identities';
-import { communityThreadPage } from './subject-community';
+import { communityFeedRecording, communityThreadPage } from './subject-community';
 
 const profile = profileJson as PresentationProfile;
 const showcasePlan = createShowcaseSubjectPlan(definitions, digest);
@@ -455,6 +455,16 @@ export function prepareSoftwareShowcase(
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/(community|community-realms)$/,
+    story: ({ request, match }) => {
+      const target = items.find(({ id }) => id === match?.[1]);
+      if (!target || (target === fieldnotesCurrent && currentMode !== 'available')) return;
+      if (match?.[2] === 'community-realms') return { status: 200, realms: [], next: null };
+      return communityFeedRecording(request, target, []);
+    },
+  },
   {
     method: 'POST',
     path: '/v1/pages:read',

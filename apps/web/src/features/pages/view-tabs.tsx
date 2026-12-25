@@ -99,16 +99,29 @@ function destination(
 }
 
 // The overview and directory share one admission decision, including unknown and lower-bound counts.
-export function OverviewFactLinks(navigation: ViewNavigation) {
-  const links = (['details', 'editions', 'releases'] as const).flatMap((view) => {
-    const tab = navigation.tabs.find((entry) => entry.view === view);
-    return tab ? [destination(navigation, 'overview', tab, 'facts')] : [];
-  });
-  return links.length ? (
+export function OverviewFactLinks({
+  includeOtherViews = false,
+  ...navigation
+}: ViewNavigation & { includeOtherViews?: boolean }) {
+  const facts = (['details', 'editions', 'releases'] as const).flatMap((view) =>
+    navigation.tabs.filter((tab) => tab.view === view),
+  );
+  const links = includeOtherViews
+    ? [...facts, ...navigation.tabs.filter((tab) => tab.view !== 'overview' && !facts.includes(tab))]
+    : facts;
+  if (!links.length) return null;
+  const list = (
     <ul data-slot="overview-fact-links" className="flex min-w-0 flex-wrap gap-x-5 border-t border-border/70">
-      {links}
+      {links.map((tab) => destination(navigation, 'overview', tab, 'facts'))}
     </ul>
-  ) : null;
+  );
+  return includeOtherViews ? (
+    <nav aria-label={navigation.labels.views} data-slot="view-tabs">
+      {list}
+    </nav>
+  ) : (
+    list
+  );
 }
 
 /** A named task has a heading of its own. Keep its complete directory inside the frame disclosure. */
@@ -123,21 +136,24 @@ export function SubjectViewDirectory({ active, ...navigation }: ViewNavigation &
   );
 }
 
-/** Select from the admitted destinations without changing the route inventory or its counts. */
-function readerLinks(tabs: readonly ViewTab[], book: boolean) {
-  const find = (view: View) => tabs.find((tab) => tab.view === view);
-  const structure = book ? find('contents') : (find('contents') ?? find('works') ?? find('appearances'));
-  return [find('overview'), structure, find('relations')].filter((tab): tab is ViewTab => !!tab);
-}
-
 /** Classification belongs to the current subject and has no separate composition route. */
-export function detailTabViews(tabs: readonly ViewTab[], classification: boolean) {
-  const structure = (['contents', 'works', 'appearances'] as const).find((view) =>
-    tabs.some((tab) => tab.view === view),
+export function detailTabViews(tabs: readonly ViewTab[], classification: boolean, book = false) {
+  const structure = (['contents', 'works', 'appearances'] as const).find(
+    (view) => (!book || view === 'contents') && tabs.some((tab) => tab.view === view),
   );
   return (['overview', ...(structure ? [structure] : []), 'classification', 'relations'] as const).filter((view) =>
     view === 'classification' ? classification : tabs.some((tab) => tab.view === view),
   );
+}
+
+export function hasOnlyOverviewPanel(tabs: readonly ViewTab[], classification: boolean) {
+  const views = detailTabViews(tabs, classification);
+  return views.length === 1 && views[0] === 'overview';
+}
+
+/** A routed reader uses the same primary choices, with their admitted counts. */
+function readerLinks(tabs: readonly ViewTab[], book: boolean) {
+  return detailTabViews(tabs, false, book).flatMap((view) => tabs.filter((tab) => tab.view === view));
 }
 
 export function ViewTabs({

@@ -29,8 +29,9 @@ Expand long text in place. A short tag or credit list uses More and Less at its 
 needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
 classification, corrections, sources, activity history and private purchase records reachable from the page.
 
-Overview comes first. Follow it with the available Contents, Works or Appearances view, Categories for works
-and the admitted Relations view. Reviews has its own address, linked from the score and review section.
+When there are several panels, Overview comes first. Follow it with the available Contents, Works or
+Appearances view, Categories for works and the admitted Relations view. Reviews has its own address,
+linked from the score and review section.
 Keep the title and actions mounted across local tab changes. Each visited panel retains its reading position
 and controls. A background refresh leaves the last successful panel visible within the same visit. Retire
 private state when its subject, reader or context changes.
@@ -2419,12 +2420,14 @@ URL redirects to the overview. Omit empty views except Reviews and Discussion, w
 contribution. When an unfiltered list fits in its overview preview, omit its navigation and See all links. Its
 direct URL still renders. Keep a defined but temporarily unavailable list reachable without an invented count.
 
-On the overview, promote Overview, one structural destination (Contents, Works or Appearances in that order)
-and Reviews when offered. Outside Books and manga, Discussion can fill the community position when Reviews
-is absent. Keep the remaining admitted links in their original order in More, with their counts when known.
-A single current link needs no bar unless the reader can also change language. A template can label Contents
-as Episodes or Volumes. On phones let labels and counts reflow in the available width beside More. Keep the
-sticky links below the shell header and preserve the Book cover handoff.
+When Overview is the only panel, place the admitted destinations next to the facts as ordinary links.
+Start with Details and the available Editions or Releases. Follow them with the remaining views in directory
+order, with their counts when known. Let the links wrap and omit the group when there is nowhere to go.
+Leave destinations already offered in the community section there, alongside their counts and Questions.
+
+For multiple panels, follow the [Overview order](#reading-first-overview). Keep the remaining admitted links
+in More in directory order, with their counts when known. A template can label Contents as Episodes or Volumes.
+Keep the sticky controls below the shell header and preserve the [Book cover handoff](#read-a-literary-work).
 
 A named view starts with a small cover and a title linking back to the overview. Keep the full accessible
 title and show up to two lines while the Subject tools are closed. Opening the native disclosure reveals the
