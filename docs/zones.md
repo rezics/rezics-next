@@ -336,12 +336,21 @@ read key and filter, separately from Zone-wide filters. A shared read can supply
 Returning selects the block by ID in the current page or restores the originating control. Draft content,
 editor selection and preview responses stay out of the reader link.
 
+Before saving a site rename, show the changed names by language, including removed translations.
+For a saved multilingual site, group interface languages by the name the reader resolves from the
+admitted Zone. Inspecting these names leaves the interface language and authored page text unchanged.
+
 The linked saved page title opens the reader in a new tab. An inline preview renders the saved content,
 including admitted source windows, and its appearance inside the editor. The editor keeps its own
 navigation and search scope. Show saved filters by localized name and identifier alongside mounted
 Collections. Keep other available filters in the expandable list until the new version is saved.
 When a preview reveals a different revision, withhold the outdated destination and offer a fresh read.
-A static subpage ends with a return to the named Zone only when its navigation discloses Home.
+
+Keep authored headings and paragraphs in a single reading column. On a brief Home introduction, the
+masthead can carry the visible heading when its name and language match the authored heading exactly.
+Keep the heading in the document. When Home has just one other disclosed destination, place that link
+after the introduction. A static subpage ends with a return to the named Zone only when its navigation
+discloses Home.
 
 Configured-route preview and eligible-subject navigation use the existing two page target kinds. Subject
 pages inherit the active common type/base/generic profile; there is no per-Zone subject-template editor.

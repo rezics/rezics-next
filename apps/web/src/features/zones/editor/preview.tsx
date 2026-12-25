@@ -1,9 +1,13 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import type { CompositionDocument } from '@rezics/composition';
+import { UI_LOCALES, type CompositionDocument } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { isLocale } from '../../../paraglide/runtime.js';
+import { SiteAvatar } from '../manage/site-avatar';
+import { ZoneHeaderTitle } from '../../../shell/zone-header';
+import { zoneLabel } from '../../../zones/zone-title';
+import { isZoneProse, ZoneProse, isZoneLead, ZoneLead } from '../../../zones/zone-prose';
 import { bookEditorialNames } from '../../../zones/book-editorial-names';
 import { bookOrderLabels } from '../../pages/editor-config';
 import { pageText } from '../../pages/shared';
@@ -45,10 +49,22 @@ export default function SavedPreview({
   const received = receiveZonePage(page);
   const saved = page.document as CompositionDocument;
   const sources = previewSources(saved, page.reads);
+  const label = zoneLabel(page.zone, locale);
+  const display = new Intl.DisplayNames([locale], { type: 'language' });
+  const readers = new Map<string, { title: string; languages: string[] }>();
+  const list = new Intl.ListFormat(locale);
+  for (const language of UI_LOCALES) {
+    const name = zoneLabel(page.zone, language);
+    if (!name?.lang) continue;
+    const group = readers.get(name.lang) ?? { title: name.text, languages: new Array<string>() };
+    group.languages.push(display.of(language) ?? language);
+    readers.set(name.lang, group);
+  }
   const surface = (
     <ZonePageSurface zone={page.zone} document={saved}>
       {(document) => (
         <RoutePage
+          root={!route && isZoneLead(saved, page.zone, locale) ? ZoneLead : isZoneProse(saved) ? ZoneProse : undefined}
           page={{ ...page, route, document } as unknown as RoutePageData}
           locale={locale}
           heading={zonePageTitle(page.zone, route, locale)}
@@ -130,6 +146,28 @@ export default function SavedPreview({
         aria-label={m.zone_editor_preview()}
         className="min-w-0 scroll-my-24 overflow-hidden rounded-lg bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
       >
+        <div className="@container space-y-2 border-b px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <SiteAvatar zone={page.zone} />
+            <ZoneHeaderTitle
+              home={{ label: label?.text ?? m.zone_home(), ...(label?.lang ? { lang: label.lang } : {}) }}
+            />
+          </div>
+          {readers.size > 1 && (
+            <NativeDisclosure label={m.zone_editor_reader_names()}>
+              <dl className="divide-y text-sm">
+                {[...readers].map(([lang, { title, languages }]) => (
+                  <div key={lang} className="space-y-1 py-2">
+                    <dt className="font-medium wrap-anywhere">
+                      <bdi lang={lang}>{title}</bdi>
+                    </dt>
+                    <dd className="text-muted-foreground">{list.format(languages)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </NativeDisclosure>
+          )}
+        </div>
         {received && (sources.length || Object.keys(page.reads).length) ? (
           <ZoneComposedPage
             embedded

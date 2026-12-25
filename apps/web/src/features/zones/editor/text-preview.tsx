@@ -2,6 +2,7 @@ import type { CompositionDocument } from '@rezics/composition';
 import { RoutePage, type RoutePageData } from '../../pages/route';
 import { subjectPageMessages } from '../../pages/route-support';
 import type { ZonePublic } from '../../../zones/appearance';
+import { isZoneProse, ZoneProse } from '../../../zones/zone-prose';
 import { ZonePageSurface, zonePageTitle } from '../../../zones/zone-shell';
 
 /** Render only local text blocks. Pages with source reads require an independent saved preview. */
@@ -20,6 +21,7 @@ export default function TextPreview({
     <ZonePageSurface zone={zone} document={document}>
       {(content) => (
         <RoutePage
+          root={isZoneProse(document) ? ZoneProse : undefined}
           page={{
             route,
             document: content as RoutePageData['document'],

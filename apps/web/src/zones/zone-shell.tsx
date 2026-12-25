@@ -1,7 +1,7 @@
 import { literaryReaderType, type CompositionDocument, type View } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, Map as MapIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Map as MapIcon } from 'lucide-react';
 import { atlasListHref } from '../atlas/address';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -75,6 +75,7 @@ import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
 import { ZoneHeaderActions } from './zone-header-actions';
 import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
+import { isBriefIntroduction, isZoneProse, isZoneLead, ZoneProse, ZoneLead } from './zone-prose';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
@@ -94,6 +95,7 @@ export function ZoneShell({
   trailLabel,
   branding,
   searchPreset,
+  navigationAfterContent,
   children,
 }: {
   zone: ZonePublic;
@@ -106,6 +108,7 @@ export function ZoneShell({
   trail?: readonly SecondaryCrumb[];
   trailLabel?: string;
   branding?: ZoneBranding;
+  navigationAfterContent?: boolean;
   searchPreset?: Pick<HeaderSearchPreset, 'params'> & { action?: string };
   children: ReactNode;
 }) {
@@ -144,6 +147,10 @@ export function ZoneShell({
       },
     [menu, root, routes, locale, currentRoute],
   );
+  // A short introduction can lead straight to its one disclosed destination.
+  // Keep the full menu in search and leave nested navigation with the masthead.
+  const [only] = currentMenu.destinations;
+  const onward = navigationAfterContent && !route && only && 'href' in only ? only : undefined;
   const avatar = identity.avatar;
   const searchAction = searchPreset?.action;
   const searchParams = searchPreset?.params;
@@ -184,7 +191,7 @@ export function ZoneShell({
         branding={identity}
         {...(trailLabel ? { trailLabel } : {})}
         {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
-        menu={currentMenu}
+        menu={navigationAfterContent ? { ...currentMenu, destinations: [] } : currentMenu}
         actions={
           !subjectTitle && home ? (
             <>
@@ -221,6 +228,17 @@ export function ZoneShell({
         <ZonePageLinks route={route} zone={zone} locale={locale}>
           {children}
         </ZonePageLinks>
+        {onward && (
+          <nav aria-label={currentMenu.label} className="mt-2 max-w-2xl">
+            <a
+              href={onward.href}
+              className={buttonVariants({ className: 'ui-control max-w-full whitespace-normal wrap-anywhere' })}
+            >
+              {onward.label}
+              <ArrowRight aria-hidden className="rtl:rotate-180" />
+            </a>
+          </nav>
+        )}
       </SecondaryNavigation>
     </div>
   );
@@ -694,6 +712,18 @@ export function ZoneComposedPage({
   const clusterScope = routed ? { zone: page.zone.id, revision: page.zone.revision, target: { route } } : undefined;
   const document = page.document as CompositionDocument;
   const reading = routed && !books ? document : undefined;
+  const prose = reading && isZoneProse(reading);
+  const lead = !!reading && !embedded && !route && isZoneLead(reading, page.zone, visit.locale);
+  const hasHome = page.zone.navigation.some((entry) => entry.route === '');
+  const returnHome = !!reading && !!route && !Object.keys(page.reads).length && hasHome;
+  const navigationAfterContent =
+    !!reading &&
+    !embedded &&
+    hasHome &&
+    page.zone.navigation.length === 2 &&
+    (route
+      ? returnHome && !!prose && page.zone.navigation.some((entry) => entry.route === route)
+      : isBriefIntroduction(reading, visit.locale));
   const sections = useMemo(() => (reading ? readingSections(reading, visit.locale) : []), [reading, visit.locale]);
   const components = books ? bookPageComponents : sections.length ? readingComponents : undefined;
   if (withdrawn)
@@ -705,7 +735,13 @@ export function ZoneComposedPage({
       />
     );
   return (
-    <Frame zone={page.zone} locale={visit.locale} route={route} statistic={slots.statistic}>
+    <Frame
+      zone={page.zone}
+      locale={visit.locale}
+      route={route}
+      statistic={slots.statistic}
+      navigationAfterContent={navigationAfterContent}
+    >
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => {
           const content = (
@@ -714,6 +750,7 @@ export function ZoneComposedPage({
                 page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
                 locale={visit.locale}
                 heading={zonePageHeading(page, visit)}
+                root={lead ? ZoneLead : prose ? ZoneProse : undefined}
                 messages={subjectPageMessages(visit.locale)}
                 link={link ?? memberLink}
                 currentHref={slots.currentHref}
@@ -726,18 +763,16 @@ export function ZoneComposedPage({
             </ZoneGeoClusterContext.Provider>
           );
           if (books) return <BookPage context={books}>{content}</BookPage>;
-          const home = reading &&
-            route &&
-            !Object.keys(page.reads).length &&
-            page.zone.navigation.some((entry) => entry.route === '') && (
-              <a
-                href={zoneRouteHref(visit.locale, page.zone.id, '')}
-                className="ui-touch-target mt-5 flex min-h-11 items-center gap-2 border-t py-3 text-sm font-medium wrap-anywhere underline-offset-4 hover:underline"
-              >
-                <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-                {m.zone_subject_return({ name: zoneLabel(page.zone, visit.locale)?.text ?? m.zone_home() })}
-              </a>
-            );
+          const back = returnHome && (
+            <a
+              href={zoneRouteHref(visit.locale, page.zone.id, '')}
+              className="ui-touch-target mt-5 flex min-h-11 items-center gap-2 border-t py-3 text-sm font-medium wrap-anywhere underline-offset-4 hover:underline"
+            >
+              <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+              {m.zone_subject_return({ name: zoneLabel(page.zone, visit.locale)?.text ?? m.zone_home() })}
+            </a>
+          );
+          const home = back && navigationAfterContent ? <nav aria-label={m.zone_navigation()}>{back}</nav> : back;
           if (reading && (sections.length || slots.readableLists.size))
             return (
               <ZoneReadingSections address={slots.currentHref} sections={sections} readableLists={slots.readableLists}>
