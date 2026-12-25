@@ -12909,6 +12909,7 @@
   "rw_discussion_last_reply": "このページの最後の返信",
   "rw_discussion_no_replies": "このページには返信がありません。",
   "rw_discussion_pages": "ディスカッションのページ",
+  "rw_discussion_pages_after_list": "一覧の下のディスカッションのページ",
   "rw_discussion_unavailable": "ディスカッションを読み込めませんでした。もう一度お試しください。",
   "rw_drafts_browser_scope": "タイトルと本文を復元するには、同じ投稿先で同じ種類の投稿を開き、同じ対象を選んでください。投票、評価、ファイルは保存されません。",
   "rw_drafts_queue_hint": "ここにはアカウントに保存した下書きだけが表示されます。ブラウザーのコピーは作成した端末にのみ保存されます。",

@@ -319,7 +319,7 @@ export const SortAndReturnInteraction: Story = {
         otherAuthorsQuestionThread.title!,
       ),
     );
-    const pages = () => within(canvas.getAllByRole('navigation', { name: m.rw_discussion_pages() }).at(-1)!);
+    const pages = () => within(canvas.getByRole('navigation', { name: m.rw_discussion_pages_after_list() }));
     const next = pages().getByRole('link', { name: m.board_directory_next() });
     next.focus();
     await userEvent.keyboard('{Enter}');

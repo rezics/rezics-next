@@ -12909,6 +12909,7 @@
   "rw_discussion_last_reply": "本頁最後一則回覆",
   "rw_discussion_no_replies": "此頁沒有回覆。",
   "rw_discussion_pages": "討論分頁",
+  "rw_discussion_pages_after_list": "清單下方的討論分頁",
   "rw_discussion_unavailable": "無法載入討論，請再試一次。",
   "rw_drafts_browser_scope": "若要還原標題和內文，請在同一位置開啟同類型的投稿，並選擇相同的條目。副本不包含投票、評分和檔案。",
   "rw_drafts_queue_hint": "這裡只顯示儲存在帳號中的草稿。瀏覽器副本只會留在撰寫時使用的裝置上。",

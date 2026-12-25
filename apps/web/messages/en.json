@@ -12909,6 +12909,7 @@
   "rw_discussion_last_reply": "Last reply on this page",
   "rw_discussion_no_replies": "No replies on this page.",
   "rw_discussion_pages": "Discussion pages",
+  "rw_discussion_pages_after_list": "Discussion pages after the list",
   "rw_discussion_unavailable": "Discussions couldn’t be loaded. Try again.",
   "rw_drafts_browser_scope": "To recover the title and body, reopen this type of post in the same place with the same Subjects. Polls, ratings and files are excluded.",
   "rw_drafts_queue_hint": "Only drafts saved to your account appear here. Browser copies stay on the device where you wrote them.",
