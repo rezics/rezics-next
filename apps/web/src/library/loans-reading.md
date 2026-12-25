@@ -44,21 +44,20 @@ Keep every disclosed work label and the bounded list facts with the paired copy 
 be available even when the relationship to the work is unsupported. They cannot establish which of two
 physical copies of that edition was lent.
 
-For the private Loans list with available work context, read at most one ordinary inventory window with
-the same owner credential. Match the copy ID and revision before carrying its subject, location and note.
-Keep the native loan order. A miss or inventory outage leaves the loan usable. Never advance the inventory
-cursor or infer absence from that window. The shorter ID in the disclosure is a cue only. Opening it reveals
-both full references. A missing work keeps the full references visible.
+List and exact reads use the native loan's owner-scoped holding. Show its current note, location and
+subject even when the work association is unsupported. Link to the disclosed subject itself. No inventory
+window or per-row request supplies identity. Reject a mismatched copy or non-owner response. The shorter ID
+is a cue only. Open the disclosure for both full references. Keep them visible when no title is available.
 
 Opening review in Open or History, or visiting an exact loan, can inspect one holding with the existing
 `copy.get` permission. The inventory itself never starts per-row lookups. Accept only a matching viewer,
 visit, copy ID and revision. A Copy panel reuses its already admitted holding. Withheld, missing, deleted
 and out-of-scope rows do not trigger inspection. Show the saved location and note, or source when both are
-absent. Keep them with the selected operation and only a matching acknowledged pair. These are current
-holding details, not a snapshot of the binding or location on the loan date. A failed read leaves the paired
-references and independent loan permissions intact. An admitted revision mismatch needs fresh review before a
-new command. Refreshing from the list returns focus to the same loan if present. Keep holding details out of
-URLs and calendar files.
+absent. Keep them with the selected operation and only a matching acknowledged pair. Show current holding details.
+When inspection contradicts the revision or fails for a supplied holding, retire that copy's details
+and offer a fresh read before another command. Keep the paired references visible. An optional lookup
+without a supplied holding cannot withdraw independent loan permissions. Refreshing from the list returns
+focus to the same loan if present. Keep holding details out of URLs and calendar files.
 
 Review opens a contextual region. Choosing extend or return opens only those fields. Void opens an explicit
 confirmation for the selected open revision. The receipt and History show the void date and retain the original
@@ -67,8 +66,8 @@ refresh preserves the mounted controls and focuses the current Inspect or Retry 
 with that refresh. After a valid refreshed read, only a settled saved/refused presentation resets in place to current
 operations; a read never resets an unknown command. A saved receipt gets focus only while its controls remain visible
 and focus has not moved elsewhere. Closing preserves the mounted selection, including an unresolved command, for
-reopening. While pending or uncertain, another row cannot replace that selection. Hidden, missing, deleted and
-unsupported context stays explicit; concealed people have no guessed identity or destination.
+reopening. While pending or uncertain, another row cannot replace that selection. Hidden, missing and deleted
+context stays explicit; concealed people have no guessed identity or destination.
 
 An Edition-filtered Copies inventory opens each holding by its own Copy ID. When the panel finds an open
 loan, Loan details opens the exact Loan route for a fresh authorized read. Each holding keeps its own revision and loan history.

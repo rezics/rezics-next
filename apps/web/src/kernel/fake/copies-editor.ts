@@ -125,6 +125,7 @@ export function preparePairedCopies(mode: Mode) {
   setLoansStoryMode(
     mode === 'changed' ? 'inventory' : mode === 'pair' ? 'open' : mode === 'later' ? 'later' : 'uncertain',
   );
+  if (mode === 'changed') updateStoryLoanCopy(travelling);
   respond = scenario(mode);
   return () => {
     respond = undefined;

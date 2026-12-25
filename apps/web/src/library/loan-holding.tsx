@@ -63,9 +63,11 @@ export function useLoanHolding(
       : 'loading';
   if (typeof holding === 'string') return holding;
   const { location, note, source, subject } = holding;
+  const listed = item.copy.holding?.subject;
+  if (listed && (!subject || listed.id !== subject.id)) return 'unavailable';
   return (
     <div className="min-w-0 space-y-1 wrap-anywhere empty:hidden">
-      {subject && item.copy.context.state === 'unsupported' ? (
+      {subject && !item.copy.holding && item.copy.context.state === 'unsupported' ? (
         <p className="font-semibold">
           <LibraryTitle label={subject.label} locale={locale} />
         </p>

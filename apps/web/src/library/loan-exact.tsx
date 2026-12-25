@@ -10,7 +10,7 @@ import { LibrarySignInLink } from './page-status';
 import { useSession } from './application';
 import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
 import { LoanControls } from './loan-controls';
-import { LoanFacts, LoanIdentity } from './loan-reading';
+import { LoanFacts, LoanIdentity, LoanReferences } from './loan-reading';
 import { readExactLoanCurrent } from './loans-actions';
 import { loanAddressId, type LoansQuery } from './loans-query';
 import { useManagementCurrentOrigin } from './management-current-origin';
@@ -95,6 +95,7 @@ function ExactLoanRead({
   origin: ReturnType<typeof useManagementCurrentOrigin>;
   focusResult: () => void;
 }) {
+  const [invalidVersion, setInvalidVersion] = useState<number | null>(null);
   const [queryKey] = useState(() => ['loan-exact', origin.id, crypto.randomUUID()] as const);
   const queryClient = useQueryClient();
   const refreshFocus = useRef<HTMLButtonElement | null>(null);
@@ -141,10 +142,14 @@ function ExactLoanRead({
   if (ready && guard?.isCurrent()) {
     return (
       <div className="group/loan space-y-4" aria-busy={query.isFetching}>
-        <div className="@container/loan border-y border-border py-5">
-          <div className="grid min-w-0 gap-4 @min-[34rem]/loan:grid-cols-2 group-has-[[data-slot=loan-receipt]]/loan:grid-cols-1">
-            <LoanIdentity item={ready.item} />
-            <div className="min-w-0 group-has-[[data-slot=loan-receipt]]/loan:hidden">
+        <div className="@container/loan border-y border-border py-5 group-has-[[data-slot=loan-receipt]]/loan:hidden group-has-[[data-slot=loan-command-form]]/loan:hidden">
+          <div className="grid min-w-0 gap-4 @min-[34rem]/loan:grid-cols-2">
+            {invalidVersion === readVersion ? (
+              <LoanReferences loan={ready.item.loan} />
+            ) : (
+              <LoanIdentity item={ready.item} reviewed={guard.isCurrent('copy.get')} />
+            )}
+            <div className="min-w-0">
               <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />
             </div>
           </div>
@@ -156,6 +161,7 @@ function ExactLoanRead({
           today={ready.boundary.today}
           originating={{ ...guard, viewer: subject }}
           disabled={query.isFetching}
+          onInvalidHolding={() => setInvalidVersion(readVersion ?? null)}
           onRefresh={refresh}
           exactRefresh={{ label: m.library_loan_exact_refresh(), receiptHelp: m.library_loan_exact_receipt_help() }}
         />
