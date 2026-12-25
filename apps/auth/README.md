@@ -1811,8 +1811,9 @@ From this directory, run:
 The rezics_locale cookie wins when it names a supported locale. Otherwise Auth negotiates the weighted
 Accept-Language header and falls back to English.
 
-The real shell offers all supported interface languages by their native names. Selecting a language stages a
-choice; Apply changes translated presentation and document `lang`, and Cancel returns focus to the chooser.
+The shell globe names the current language and opens a picker with all supported languages in their native names.
+The picker keeps the active language visible while a new choice is staged. Apply changes translated presentation
+and document `lang`. Cancel and Escape discard the choice and return focus to the globe.
 The current language remains active until Apply. A blocked cookie shows that the choice lasts only in this
 document. Hydration starts from the exact server language without depending on cookie access or writing it again.
 

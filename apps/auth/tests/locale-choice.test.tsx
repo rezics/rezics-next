@@ -28,7 +28,7 @@ const Page = observeLocaleComponent(function Page() {
 const action = (host: HTMLElement, name: string) =>
   [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === name);
 const apply = (host: HTMLElement) => action(host, m.auth_locale_apply())!.click();
-const selectedLabel = (control: Element) => control.textContent?.trim();
+const selectedLabel = (control: Element) => control.getAttribute('aria-label');
 
 const shellChoices =
   'real shell offers eight autonyms, stages/cancels with focus, and preserves rapid/restored choices';
@@ -47,32 +47,31 @@ test(shellChoices, async () => {
 
   initializeDocumentLocale('en');
   const p = await open(<Page />, {});
-  await flush(() => p.host.querySelector<HTMLButtonElement>('[role=combobox]')!.click());
-  const options = [...document.querySelectorAll<HTMLElement>('[role=option]')];
-  expect(options).toHaveLength(8);
-  expect(options.map((option) => [option.lang, option.textContent])).toEqual(
+  await flush(() => p.host.querySelector<HTMLButtonElement>('header button')!.click());
+  const options = [...document.querySelectorAll<HTMLElement>('[role=radio]')];
+  expect(options.find((option) => option.getAttribute('aria-checked') === 'true')?.lang).toBe('en');
+  expect(options.map((option) => [option.lang, option.closest('label')?.textContent])).toEqual(
     locales.map((locale) => [locale, localeNames[locale]]),
   );
-  await flush(() => document.querySelector<HTMLElement>('[role=option][lang=en]')!.click());
-  const control = p.host.querySelector<HTMLButtonElement>('[role=combobox]')!;
-  expect(p.host.querySelector(`label[for="${control.id}"]`)?.textContent).toContain(m.auth_locale_label());
+  const control = p.host.querySelector<HTMLButtonElement>('header button')!;
+  expect(control.getAttribute('aria-label')).toContain(m.auth_locale_label());
   await chooseLocale(p.host, 'ja');
   expect(getLocale()).toBe('en');
-  await flush(() => action(p.host, m.auth_locale_cancel())!.click());
-  expect(selectedLabel(control)).toBe(localeNames.en);
+  await flush(() => action(document.body, m.auth_locale_cancel())!.click());
+  expect(selectedLabel(control)).toContain(localeNames.en);
   expect(document.activeElement).toBe(control);
   for (const locale of locales) {
     const current = getLocale();
     await chooseLocale(p.host, locale);
     expect(getLocale()).toBe(current);
     if (current !== locale) {
-      await flush(() => apply(p.host));
+      await flush(() => apply(document.body));
       expect(document.activeElement).toBe(control);
     }
     expect(document.documentElement.lang).toBe(locale);
-    expect(selectedLabel(control)).toBe(localeNames[locale]);
+    expect(selectedLabel(control)).toContain(localeNames[locale]);
     expect(p.host.querySelector('h1')?.textContent).toBe(m.auth_login_heading({}, { locale }));
-    expect(control).toBe(p.host.querySelector('[role=combobox]'));
+    expect(control).toBe(p.host.querySelector('header button'));
   }
   expect(p.calls).toHaveLength(0);
   const last = locales.at(-1)!;
@@ -81,7 +80,7 @@ test(shellChoices, async () => {
   expect(getLocale()).toBe(last);
   await chooseLocale(p.host, 'ja');
   await chooseLocale(p.host, 'de');
-  await flush(() => apply(p.host));
+  await flush(() => apply(document.body));
   expect(getLocale()).toBe('de');
   await chooseLocale(p.host, 'es');
   await flush(() => window.dispatchEvent(new dom.Event('pagehide') as unknown as Event));
@@ -90,10 +89,9 @@ test(shellChoices, async () => {
     restoreDocumentLocale();
     window.dispatchEvent(new dom.Event('pageshow') as unknown as Event);
   });
-  expect(selectedLabel(control)).toBe(localeNames.fr);
+  expect(selectedLabel(control)).toContain(localeNames.fr);
   expect(document.cookie).toBe(`${cookieName}=fr`);
-  expect(action(p.host, m.auth_locale_apply())).toBeUndefined();
-  expect(action(p.host, m.auth_locale_cancel())).toBeUndefined();
+  expect(control.getAttribute('aria-expanded')).toBe('false');
   expect(p.calls).toHaveLength(0);
 });
 
@@ -111,16 +109,16 @@ test('blocked persistence preserves exact hydration language and reports the cur
     initializeDocumentLocale('fr');
     const host = document.body.appendChild(document.createElement('div'));
     host.innerHTML = renderToString(<Page />);
-    expect(selectedLabel(host.querySelector('[role=combobox]')!)).toBe(localeNames.fr);
+    expect(selectedLabel(host.querySelector('header button')!)).toContain(localeNames.fr);
     const errors: unknown[] = [];
     await flush(() => {
       root = hydrateRoot(host, <Page />, { onRecoverableError: (error) => errors.push(error) });
     });
     expect(errors).toEqual([]);
-    expect(selectedLabel(host.querySelector('[role=combobox]')!)).toBe(localeNames.fr);
+    expect(selectedLabel(host.querySelector('header button')!)).toContain(localeNames.fr);
     expect(host.querySelector('h1')?.textContent).toBe(m.auth_login_heading({}, { locale: 'fr' }));
     await chooseLocale(host, 'ko');
-    await flush(() => apply(host));
+    await flush(() => apply(document.body));
     expect(document.documentElement.lang).toBe('ko');
     expect(host.querySelector('[role=status]')?.textContent).toBe(m.auth_locale_temporary());
   } finally {

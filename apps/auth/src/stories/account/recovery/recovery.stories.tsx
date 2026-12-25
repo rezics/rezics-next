@@ -7,6 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
+import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import { RecoverySignInNavigation, Route } from '../../../routes/recovery';
 import { RECOVERY_COMPLETE_NOTICE_KEY } from '../../../api';
@@ -65,7 +66,7 @@ function Page({ mode }: { mode: Mode }) {
     const recovery = createRoute({
       getParentRoute: () => root,
       path: '/recovery',
-      component: Route.options.component!,
+      component: observeLocaleComponent(Route.options.component!),
     });
     return createRouter({
       history: createMemoryHistory({ initialEntries: ['/recovery'] }),

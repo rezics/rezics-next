@@ -219,6 +219,7 @@ export const automatedOperatorPage = (accountId: string, operator: object) =>
   });
 
 export async function chooseLocale(host: HTMLElement, value: string) {
-  await flush(() => host.querySelector<HTMLButtonElement>('.auth-locale-choice [role=combobox]')!.click());
-  await flush(() => document.querySelector<HTMLElement>(`[role=option][lang="${value}"]`)!.click());
+  const trigger = host.querySelector<HTMLButtonElement>('header button')!;
+  if (trigger.getAttribute('aria-expanded') !== 'true') await flush(() => trigger.click());
+  await flush(() => document.querySelector<HTMLElement>(`[role=radio][lang="${value}"]`)!.click());
 }

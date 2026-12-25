@@ -41,46 +41,6 @@ body {
   margin-inline: auto;
 }
 
-.auth-locale-choice {
-  width: auto;
-  margin-inline-start: auto;
-  flex-direction: row;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.auth-locale-choice > * {
-  width: auto;
-}
-
-.auth-locale-label,
-.auth-locale-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.auth-locale-choice [data-slot='select-trigger'] {
-  max-width: 13rem;
-}
-
-.auth-locale-status {
-  flex-basis: 100%;
-  max-width: 30rem;
-  margin: 0;
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-
-.auth-locale-status:empty {
-  display: none;
-}
-
 .auth-brand {
   display: inline-flex;
   align-items: center;
