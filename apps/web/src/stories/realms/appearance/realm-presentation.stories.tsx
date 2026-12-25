@@ -8,6 +8,7 @@ import {
   fixtureAdapter,
   imageLink,
   rulesLink,
+  revisionId,
   readFixtureAppearance,
 } from './presentation/fixtures';
 import { PatternStory } from '../../page';
@@ -207,5 +208,33 @@ export const ProcessedImage: Story = {
     await expect(view.getByRole('button', { name: m.realm_appearance_save() })).toBeEnabled();
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_save() }));
     await view.findByText(m.realm_appearance_saved());
+  },
+};
+
+/** The attached and selected posts have the same title. Only the exact revision changed. */
+export const SameTitleRevision: Story = {
+  args: {
+    ...Available.args,
+    adapter: { ...fixtureAdapter(available), prepareRules: async () => ({ kind: 'denied' }) },
+  },
+  render,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const revision = '01a1a000-0000-7000-8000-000000000080';
+    await userEvent.click(view.getByRole('button', { name: m.realm_appearance_select_rules() }));
+    await userEvent.type(
+      view.getByRole('textbox', { name: m.realm_appearance_rules_link() }),
+      rulesLink.replace(revisionId, revision),
+    );
+    await userEvent.click(view.getByRole('button', { name: m.realm_appearance_preview() }));
+    await userEvent.click(await view.findByRole('button', { name: m.realm_appearance_use_selection() }));
+    const previous = await view.findByRole('region', { name: m.realm_rules_authoring_attached() });
+    await expect(previous).toHaveTextContent(revisionId);
+    await expect(view.getByRole('link', { name: m.realm_appearance_open_revision() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(revision),
+    );
+    await expect(view.getByText(m.realm_rules_authoring_denied())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-supporting-reading] summary')).toBeNull();
   },
 };

@@ -181,7 +181,7 @@ test('the Rules panel attaches only the exact acknowledged revision after a sepa
         />,
       );
     });
-    await click(m.board_start_thread());
+    await click(m.realm_rules_authoring_create());
     const attribution = host.querySelector<HTMLElement>('[role="checkbox"]');
     expect(attribution).not.toBeNull();
     await act(async () => attribution?.click());

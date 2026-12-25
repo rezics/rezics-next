@@ -1,5 +1,6 @@
 import type {
   RealmAppearanceAdapter,
+  RealmAppearanceSnapshot,
   RealmAppearanceSelection,
   RealmAppearanceChoice,
 } from '../../../../community/realm-presentation';
@@ -23,7 +24,7 @@ export const rulesLink = `/posts/${imageId}/revisions/${revisionId}`;
 /** An exact revision fixture keeps the selection contract explicit and does not imply authored content. */
 export function rulesSelectionFixture(
   choice: Extract<RealmAppearanceChoice, { kind: 'rules' }>,
-): RealmAppearanceSelection {
+): Extract<RealmAppearanceSelection, { kind: 'rules' }> {
   return {
     kind: 'rules',
     rules: {
@@ -36,6 +37,19 @@ export function rulesSelectionFixture(
 }
 
 export function fixtureAdapter(snapshot = configured, pendingPreview = false): RealmAppearanceAdapter {
+  function savedRules(reference: RealmAppearanceSnapshot['presentation']['rules']): RealmAppearanceSnapshot['rules'] {
+    if (!reference) return { state: 'none', value: null };
+    const current = snapshot.rules;
+    if (
+      current.state === 'available' &&
+      current.value.postId === reference.postId &&
+      current.value.revisionId === reference.revisionId
+    )
+      return current;
+    const selected = rulesSelectionFixture({ kind: 'rules', realmId: snapshot.realmId, ...reference });
+    return { state: 'available', value: selected.rules };
+  }
+
   return {
     read: async () => ({ kind: 'ready', snapshot }),
     change: async (command) => ({
@@ -50,7 +64,7 @@ export function fixtureAdapter(snapshot = configured, pendingPreview = false): R
         banner: command.presentation.bannerMediaId
           ? { state: 'available', value: bannerImage }
           : { state: 'none', value: null },
-        rules: command.presentation.rules ? available.rules : { state: 'none', value: null },
+        rules: savedRules(command.presentation.rules),
       },
     }),
     select: async (choice) =>

@@ -36,8 +36,7 @@ import type { RealmAppearanceCallerLifetime } from './realm-appearance-caller-li
 import { RealmAppearanceDeparture } from './realm-appearance-departure';
 import { RealmRulesAuthoringPanel } from './realm-rules-authoring/panel';
 
-const appearanceButtonClass =
-  'ui-control shrink text-center leading-snug';
+const appearanceButtonClass = 'ui-control shrink text-center leading-snug';
 
 function ImagePreview({
   image,
@@ -240,7 +239,9 @@ export function RealmAppearanceSettings({
   initial,
   adapter,
   lifetime,
+  workspace = false,
 }: {
+  workspace?: boolean;
   realmId: string;
   initial: RealmAppearanceRead;
   adapter: RealmAppearanceAdapter;
@@ -527,7 +528,7 @@ export function RealmAppearanceSettings({
   useEffect(() => () => control.disconnect(), [control]);
   if (!visible || (lifetime && !lifetime.current())) return withDeparture(null);
   const heading = (
-    <h2 id={`${ids}-heading`} className="text-xl font-semibold">
+    <h2 id={`${ids}-heading`} className={workspace ? 'sr-only' : 'text-xl font-semibold'}>
       {m.realm_appearance_heading()}
     </h2>
   );
@@ -971,6 +972,7 @@ export function RealmAppearanceSettings({
         ) : null}
         <div className="min-w-0" data-rules-authoring-owner>
           <RealmRulesAuthoringPanel
+            selectionChanged={rulesChanged}
             realmId={realmId}
             snapshot={snapshot}
             state={state}
@@ -987,9 +989,7 @@ export function RealmAppearanceSettings({
   return withDeparture(
     <section aria-labelledby={ids + '-heading'} className="space-y-6" data-appearance-workspace>
       {heading}
-      {!snapshot.canManage ? (
-        <p className="text-sm text-muted-foreground">{m.realm_appearance_readonly()}</p>
-      ) : null}
+      {!snapshot.canManage ? <p className="text-sm text-muted-foreground">{m.realm_appearance_readonly()}</p> : null}
       <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2 lg:gap-6">
         {renderImageSlot('avatar')}
         {renderImageSlot('banner')}
