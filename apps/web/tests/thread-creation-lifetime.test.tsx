@@ -1,3 +1,4 @@
+import { deferReviewRatings } from './helpers/review-rating-reader';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
@@ -87,7 +88,6 @@ async function mountPage(initial: PageConfig) {
   const { NewThreadComposition } = await import('../src/threads/new-thread-composition');
   const { subjectCommunityVisitReturn } = await import('../src/features/pages/subject-visit-return');
   const actions = await import('../src/threads/actions');
-  const voteRead = await import('../src/threads/review-vote-read');
   const { m } = await import('../src/paraglide/messages.js');
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
@@ -100,15 +100,6 @@ async function mountPage(initial: PageConfig) {
   const write = spyOn(actions, 'startThread').mockImplementation((input) => {
     const work = deferred<Awaited<ReturnType<typeof actions.startThread>>>();
     writes.push({ data: structuredClone(input.data), csrf: new Headers(input.headers).get('X-CSRF-Token'), work });
-    return work.promise;
-  });
-  const voteReads: {
-    subjectId: string;
-    work: ReturnType<typeof deferred<Awaited<ReturnType<typeof voteRead.readCurrentReviewVote>>>>;
-  }[] = [];
-  const readVote = spyOn(voteRead, 'readCurrentReviewVote').mockImplementation(({ data }) => {
-    const work = deferred<Awaited<ReturnType<typeof voteRead.readCurrentReviewVote>>>();
-    voteReads.push({ subjectId: data.subjectId, work });
     return work.promise;
   });
   const navigation: string[] = [];
@@ -173,6 +164,10 @@ async function mountPage(initial: PageConfig) {
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, owner);
+  const { voteReads, restore: restoreRatings } = await deferReviewRatings(
+    client,
+    kind === 'review' ? initial.presetSubject : undefined,
+  );
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
@@ -243,7 +238,7 @@ async function mountPage(initial: PageConfig) {
     await act(async () => root.unmount());
     paraglide.overwriteGetLocale(originalLocale);
     write.mockRestore();
-    readVote.mockRestore();
+    restoreRatings();
     navigate.mockRestore();
     client.clear();
     host.remove();

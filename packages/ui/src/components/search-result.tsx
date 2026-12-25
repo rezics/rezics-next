@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ReactNode } from 'react';
+import { cn } from '../utils.ts';
 import type { ResourcePreviewData } from './resource-preview.tsx';
 import { ContentItemHeading, ContentItemTitleLink } from './content-item.tsx';
-import { ListRow, ListRowControl } from './list-row.tsx';
+import { independentControlsClassName } from './content-interaction.ts';
+import { ListRow } from './list-row.tsx';
 
 export type SearchResultRowProps = {
   as?: 'li' | 'div';
@@ -18,6 +20,43 @@ export type SearchResultRowProps = {
   trailing?: ReactNode;
   forceOverlay?: boolean;
 };
+
+// Let the browser select the actual text under the stretched link on a mouse drag.
+// Capture a stationary press for the anchor so clicks keep native navigation and return focus.
+const selectableLink = {
+  draggable: false,
+  onPointerDown(event) {
+    const link = event.currentTarget;
+    delete link.dataset.selectText;
+    const doc = link.ownerDocument;
+    if (!event.isTrusted || event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (typeof doc.caretPositionFromPoint !== 'function') return;
+
+    link.dataset.selectText = '';
+    const { clientX, clientY, pointerId } = event;
+    const start = doc.caretPositionFromPoint(clientX, clientY);
+    const row = link.closest('[data-slot="list-row"]');
+    if (start?.offsetNode.nodeType !== Node.TEXT_NODE || !row?.contains(start.offsetNode)) {
+      delete link.dataset.selectText;
+      return;
+    }
+    doc.getSelection()?.collapse(start.offsetNode, start.offset);
+    link.setPointerCapture(pointerId);
+    // Once the pointer travels past a small click tolerance, let selection follow the underlying text.
+    function release(move: PointerEvent) {
+      if (move.pointerId !== pointerId || Math.hypot(move.clientX - clientX, move.clientY - clientY) < 4) return;
+      link.releasePointerCapture(pointerId);
+    }
+    link.addEventListener('pointermove', release);
+    link.addEventListener('lostpointercapture', () => link.removeEventListener('pointermove', release), { once: true });
+  },
+  onClick(event) {
+    const link = event.currentTarget;
+    if (!event.detail || !link.hasAttribute('data-select-text')) return;
+    if (link.ownerDocument.getSelection()?.isCollapsed === false) event.preventDefault();
+  },
+} satisfies AnchorHTMLAttributes<HTMLAnchorElement>;
 
 /** A search result with one primary destination and independent metadata and trailing controls. */
 export function SearchResultRow({
@@ -51,7 +90,7 @@ export function SearchResultRow({
   return (
     <ListRow as={as} forceOverlay={forceOverlay} className="flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4">
       {visual == null ? null : (
-        <div data-content-item-slot="visual" className="shrink-0 [&_button]:relative [&_button]:z-10">
+        <div data-content-item-slot="visual" className={cn('shrink-0', independentControlsClassName)}>
           {visual}
         </div>
       )}
@@ -60,7 +99,7 @@ export function SearchResultRow({
         className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-4"
       >
         <div className="min-w-0 wrap-anywhere">
-          {titleContext}
+          {titleContext != null && <div className={independentControlsClassName}>{titleContext}</div>}
           <ContentItemHeading
             lang={titleLang}
             dir="auto"
@@ -68,38 +107,48 @@ export function SearchResultRow({
             className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
           >
             <ContentItemTitleLink
+              {...selectableLink}
               href={href}
               linkPreview={linkPreview}
               aria-label={titleLabel}
               lang={titleLang}
               data-slot="list-row-link"
-              className="block after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
+              className="block data-select-text:active:contents data-select-text:active:after:hidden after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
             >
               <span className="block text-balance wrap-anywhere">{readableTitle}</span>
             </ContentItemTitleLink>
           </ContentItemHeading>
-          {matchEvidence}
           {metadata == null ? null : (
-            <ListRowControl
+            <div
               data-content-item-slot="metadata"
-              className="mt-1 flex min-w-0 flex-col gap-1 text-sm text-muted-foreground"
+              className={cn(
+                'mt-1 flex min-w-0 flex-col gap-1 text-sm text-muted-foreground',
+                independentControlsClassName,
+              )}
             >
               {metadata}
-            </ListRowControl>
+            </div>
           )}
           {preview == null ? null : (
-            <div data-content-item-slot="preview" className="mt-1.5 min-w-0 text-sm leading-relaxed">
+            <div
+              data-content-item-slot="preview"
+              className={cn('mt-1.5 min-w-0 text-sm leading-relaxed', independentControlsClassName)}
+            >
               {preview}
             </div>
           )}
+          {matchEvidence != null && <div className={independentControlsClassName}>{matchEvidence}</div>}
         </div>
         {trailing == null ? null : (
-          <ListRowControl
+          <div
             data-content-item-slot="trailing"
-            className="mt-3 min-w-0 max-w-48 sm:col-start-2 sm:row-start-1 sm:mt-0 sm:text-right"
+            className={cn(
+              'mt-3 min-w-0 max-w-48 sm:col-start-2 sm:row-start-1 sm:mt-0 sm:text-right',
+              independentControlsClassName,
+            )}
           >
             {trailing}
-          </ListRowControl>
+          </div>
         )}
       </div>
     </ListRow>

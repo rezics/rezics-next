@@ -24,7 +24,7 @@ import { NewPostTemplate } from '../templates/insert-launch';
 import type { ReviewWriting } from './local-writing-draft';
 import { publicationWritingScope } from './publication-writing-scope';
 import { ReviewRatingSelection } from './review-rating-selection';
-import { ReviewRating } from './review-fields';
+import { ReviewRating } from './review-rating';
 import { STANDARD_QUESTION_ID } from './review-vote';
 import { citationScore } from './review-rating-display';
 import { ReviewDestination } from '../subject/write-review';
