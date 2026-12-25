@@ -193,21 +193,32 @@ export async function getHandle(id: string) {
       handle = get.result;
     };
   });
-  if (!handle) throw new Error('This link is unavailable. Open the file or folder again from Workspace files.');
+  if (!handle) throw new Error('This saved link is unavailable. Choose its location again.');
   return handle;
 }
 
-export async function addLocal(spaceId: string, folder: boolean) {
-  const handle = folder ? await showDirectoryPicker({ mode: 'read' }) : (await showOpenFilePicker())[0];
-  const item: Local = { id: crypto.randomUUID(), name: handle.name, kind: handle.kind };
+export async function pickLocal(folder: boolean) {
+  return folder ? showDirectoryPicker({ mode: 'read' }) : (await showOpenFilePicker())[0];
+}
+
+// A replacement has its own opaque ID. Existing viewer URLs cannot gain access to a new selection.
+export async function linkLocal(spaceId: string, handle: FileSystemHandleUnion, original?: Local, name = handle.name) {
+  if (original && original.kind !== handle.kind) throw new Error('Choose the same kind of link.');
+  const item: Local = { id: crypto.randomUUID(), name, kind: handle.kind };
   await withHandles((store) => store.add(handle, item.id));
   try {
-    await saveItem(spaceId, item);
+    await saveItem(spaceId, item, original);
   } catch (e) {
     await withHandles((store) => store.delete(item.id));
     throw e;
   }
-  await openItem(item);
+  if (original) await withHandles((store) => store.delete(original.id));
+  return item;
+}
+
+export async function addLocal(spaceId: string, folder: boolean) {
+  const handle = await pickLocal(folder);
+  await openItem(await linkLocal(spaceId, handle));
 }
 
 export function siteLabel(address: string) {

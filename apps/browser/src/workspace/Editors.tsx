@@ -3,6 +3,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { useConnectionForm } from '../remote/ConnectionForm';
 import { address, supportedSystems } from '../remote/catalog';
+import { LocalEditor } from './LocalEditor';
 import { Dialog, field } from './common';
 import {
   changed,
@@ -161,20 +162,7 @@ export function Editors({ editor, space, close }: { editor: Editor; space: Works
       </Dialog>
     );
   if (editor.kind === 'local')
-    return (
-      <Dialog
-        title="Rename file link"
-        disabled={!!review}
-        close={close}
-        save={(data) => saveItem(space.id, { ...editor.item, name: field(data, 'name') }, editor.item)}
-      >
-        {review}
-        <Label className="grid min-w-0 gap-2 leading-snug">
-          Display name
-          <Input name="name" required maxLength={120} defaultValue={editor.item.name} />
-        </Label>
-      </Dialog>
-    );
+    return <LocalEditor spaceId={space.id} item={editor.item} review={review} close={close} />;
   if (editor.kind === 'site')
     return (
       <Dialog

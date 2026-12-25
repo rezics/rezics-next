@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, FileText, Folder, FolderOpen, RefreshCw } from 'lucide-react';
+import { LocalEditor, canPick } from './LocalEditor';
 import { errorText, getHandle, type Local } from './library';
 
 type Entry = FileSystemHandleUnion;
@@ -11,6 +12,8 @@ type Entry = FileSystemHandleUnion;
 function readFailure(error: unknown) {
   if (error instanceof DOMException && error.name === 'NotAllowedError')
     return 'Read access was interrupted. Reload to check access again.';
+  if (error instanceof DOMException && error.name === 'NotFoundError')
+    return 'This file or folder may have moved. Check its location and try again.';
   return errorText(error);
 }
 
@@ -179,7 +182,9 @@ function Reader({ entry, ...navigation }: Navigation & { entry: Entry }) {
   return file ? <FilePreview file={file} /> : <p role="status">Opening file…</p>;
 }
 
-export function LocalTab({ item }: { item?: Local }) {
+export function LocalTab({ item: initial, spaceId }: { item?: Local; spaceId?: string }) {
+  const [item, setItem] = useState(initial);
+  const [editing, edit] = useState(false);
   const [path, setPath] = useState<Entry[]>([]);
   const [selected, setSelected] = useState<string>();
   const [temporary, setTemporary] = useState<File>();
@@ -262,10 +267,37 @@ export function LocalTab({ item }: { item?: Local }) {
       <h1 ref={heading} tabIndex={-1} className="text-lg outline-none">
         <bdi>{access === 'prompt' ? path[0].name : current?.name || item?.name || 'Local file'}</bdi>
       </h1>
-      {item && current && path.length === 1 && current.name !== item.name && (
-        <small>
-          Saved as <bdi>{item.name}</bdi>
-        </small>
+      {item && !parent && (
+        <div className="my-3 flex flex-wrap items-center gap-3">
+          {current && current.name !== item.name && (
+            <small>
+              Saved as <bdi>{item.name}</bdi>
+            </small>
+          )}
+          {spaceId && canPick(item) && (
+            <Button className="ui-control" variant="outline" onClick={() => edit(true)}>
+              Edit saved link
+            </Button>
+          )}
+        </div>
+      )}
+      {editing && item && spaceId && (
+        <LocalEditor
+          item={item}
+          spaceId={spaceId}
+          close={() => edit(false)}
+          saved={(next, handle) => {
+            document.title = next.name + ' · REZICS Browser';
+            setItem(next);
+            if (!handle) return;
+            history.replaceState(null, '', '#item=' + next.id);
+            setError('');
+            setPath([handle]);
+            setSelected(undefined);
+            setAccess('checking');
+            setRevision(revision + 1);
+          }}
+        />
       )}
       {error && <p role="alert">{error}</p>}
       {item && access === 'checking' && !error && <p role="status">Checking read access…</p>}

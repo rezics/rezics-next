@@ -38,14 +38,16 @@ async function start() {
     return;
   }
   // Routes carry only an opaque identifier. No authority or connection parameters come from URLs.
-  const item = (await readLibrary()).spaces
+  const { spaces } = await readLibrary();
+  const item = spaces
     .flatMap((s) => [...s.items, ...(s.following?.flatMap((source) => source.items) ?? [])])
     .find((i) => i.id === id);
   if (!item || item.kind === 'site') throw new Error('This workspace link no longer exists.');
   document.title = item.name + ' · REZICS Browser';
   if (isLocal(item)) {
     const { LocalTab } = await import('./LocalTab');
-    root.render(<LocalTab item={item} />);
+    const owner = spaces.find((space) => space.items.includes(item));
+    root.render(<LocalTab item={item} spaceId={owner?.id} />);
   } else if (isServer(item)) {
     const { RemoteTab } = await import('../remote/RemoteTab');
     container.className = 'remote-root';
