@@ -41,6 +41,7 @@ import {
   bookPageSubjectRead,
   bookSynopsisDocument,
   bookSummary,
+  editionSpecs,
   isBookShowcase,
 } from '../fixtures/book-showcase';
 import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
@@ -817,6 +818,16 @@ function summaryManager(request: Request) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/isbn',
+    story: ({ request }) => {
+      const isbn = new URL(request.url).searchParams.get('isbn');
+      const edition = bookEditions[editionSpecs.findIndex((spec) => spec[4] === isbn)];
+      if (!edition) return;
+      return { status: 200, complete: true, editions: [{ id: edition.id, label: edition.labels.en }] };
+    },
+  },
   {
     method: 'GET',
     path: summaryPath,
