@@ -84,6 +84,12 @@ choose **Block site**, check the exact origin and confirm **Block logins**. This
 accounts and stops adding, editing and filling from the site panel. You can still manage the
 saved items directly in Vault. Subdomains and different ports have their own settings.
 
+You can also block a site without opening it. Under **Settings → Blocked sites**, enter a host
+or HTTPS address and choose **Review site**. Check the exact HTTPS origin, including any
+non-default port, before choosing **Block logins**. Paths, queries and fragments are discarded.
+A bare host here means HTTPS. Stored logins still require an explicit HTTPS address for matching.
+Search longer lists by host or port.
+
 Choose **Allow logins** on the blocked panel or open **Settings → Blocked sites** in Vault to
 remove an exception without visiting the website. Allowing a site never fills it. Choose an
 account and confirm each fill separately.

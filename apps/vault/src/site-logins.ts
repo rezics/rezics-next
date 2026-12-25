@@ -1,19 +1,10 @@
+import { origin } from './site-origin';
 import type { State } from '@rezics/vault';
 import { group, itemAudience, writable } from './model';
 import { blocked } from './site-exceptions';
 import { folderPath } from './folders';
 
 export type Login = ReturnType<typeof logins>[number];
-
-export function origin(value?: string) {
-  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || value.includes('\\')) return;
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.origin;
-  } catch {
-    // A free-form host or path is not a verified HTTPS origin.
-  }
-}
 
 export function logins(state: State, site: string) {
   const profile = state.profileId;
