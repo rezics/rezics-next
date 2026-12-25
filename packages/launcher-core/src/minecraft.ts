@@ -36,7 +36,12 @@ import {
   managedJavaExecutable,
   prepareManagedJava,
 } from './minecraft-java-runtime.ts';
-import { pinLaunchMetadata, readLaunchVersion, type MinecraftInstallation } from './minecraft-launch-metadata.ts';
+import {
+  checkLaunchProfiles,
+  pinLaunchMetadata,
+  readLaunchVersion,
+  type MinecraftInstallation,
+} from './minecraft-launch-metadata.ts';
 import { installMinecraftLibraries } from './minecraft-libraries.ts';
 import { extractMinecraftNatives } from './minecraft-natives.ts';
 import type { MinecraftVersions } from './minecraft-versions.ts';
@@ -323,6 +328,15 @@ export class Minecraft {
     }
   }
 
+  launchProfiles(
+    instanceId: string,
+    selection: MinecraftSelection,
+    installation: MinecraftInstallation,
+    revision?: string,
+  ) {
+    return checkLaunchProfiles(new MinecraftFolder(this.resources), instanceId, selection, installation, revision);
+  }
+
   async requiredJavaMajor(target: string | MinecraftInstallation, signal?: AbortSignal) {
     const folder = new MinecraftFolder(this.resources);
     if (typeof target !== 'string') {
@@ -411,7 +425,8 @@ export class Minecraft {
     const version = await readLaunchVersion(folder, installation).catch(() => {
       throw new LaunchFailure({
         ...launchIssues.installation,
-        summary: 'The Minecraft version or loader profile is missing or damaged. Verify and repair the instance.',
+        summary:
+          'The Minecraft version or loader profile is missing or damaged. Open Installation to check for a local copy.',
       });
     });
     const requiredMajor = installation.javaMajor ?? version.javaVersion.majorVersion;

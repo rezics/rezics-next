@@ -9,6 +9,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { useCallback, useEffect, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
+import { useConnection } from '../../renderer/launcher-mode';
+import { MinecraftLaunchProfiles, type LaunchProfileApi } from './launch-profiles';
 import type { DesktopApi } from '../../shared/desktop';
 
 const phaseLabel: Record<MinecraftPreparationPhase, string> = {
@@ -222,7 +224,7 @@ export function MinecraftPreparationPanel({
   running,
   preparation,
 }: {
-  api: ReadPreparationApi & Pick<DesktopApi, 'startMinecraftPreparation'>;
+  api: ReadPreparationApi & LaunchProfileApi & Pick<DesktopApi, 'startMinecraftPreparation'>;
   instanceId: string;
   prepared: boolean;
   reviewVersion: () => void;
@@ -231,6 +233,7 @@ export function MinecraftPreparationPanel({
 }) {
   const { attempt, active, error, pending, reload } = useMinecraftPreparation(api, instanceId, preparation);
   const action = useAction();
+  const online = useConnection();
   const install = attempt?.mode !== 'upgrade' ? attempt : null;
   const previousMode = install?.mode;
   const retry =
@@ -263,11 +266,10 @@ export function MinecraftPreparationPanel({
           Preparation cancelled. A retry can reuse verified downloads.
         </p>
       )}
-      {install?.state === 'ready' && prepared && (
-        <p className="text-sm text-muted-foreground" role="status">
-          Last installation check passed.
-        </p>
+      {prepared && !active && !running && (
+        <MinecraftLaunchProfiles key={instanceId} api={api} instanceId={instanceId} />
       )}
+      {!online && !active && <p className="muted">Reconnect to download or verify the full installation.</p>}
       {active && attempt && <PreparationProgress attempt={attempt} />}
       <div className="flex flex-wrap items-center gap-2">
         {active ? (
@@ -287,7 +289,7 @@ export function MinecraftPreparationPanel({
           <Button
             variant={prepared ? 'outline' : 'default'}
             size="sm"
-            disabled={running || action.pending || (pending && !attempt)}
+            disabled={!online || running || action.pending || (pending && !attempt)}
             onClick={() => void action.run(() => api.startMinecraftPreparation(instanceId, mode))}
           >
             {retry ? (mode === 'repair' ? 'Retry repair' : 'Retry preparation') : startLabel}

@@ -1,7 +1,8 @@
+import type { MinecraftLaunchProfiles, MinecraftSelection } from '@rezics/launcher-contract';
 import { type MinecraftFolder, type ResolvedVersion, Version } from '@xmcl/core';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import * as v from 'valibot';
 import { checkLocalDirectory, fileInfo, writeJson } from './storage.ts';
 
@@ -42,14 +43,21 @@ function resolveProfiles(folder: MinecraftFolder, profiles: { id: string; json: 
   return Version.resolve(folder, hierarchy);
 }
 
+async function sourceProfile(folder: MinecraftFolder, id: string) {
+  const file = folder.getVersionJson(id);
+  await checkLocalDirectory(dirname(dirname(file)), 'Minecraft versions');
+  await checkLocalDirectory(dirname(file), 'Minecraft version');
+  const descriptor = JSON.parse((await metadataFile(file)).toString('utf8'));
+  const json = JSON.stringify(descriptor);
+  return { descriptor, json, sha256: hash(json) };
+}
+
 export async function pinLaunchMetadata(folder: MinecraftFolder, version: ResolvedVersion) {
   const cache = join(folder.root, 'launch-metadata');
   await checkLocalDirectory(cache, 'Minecraft launch metadata');
   const profiles = [];
   for (const id of v.parse(ProfileIds, version.inheritances)) {
-    const descriptor = JSON.parse((await metadataFile(folder.getVersionJson(id))).toString('utf8'));
-    const json = JSON.stringify(descriptor);
-    const sha256 = hash(json);
+    const { descriptor, json, sha256 } = await sourceProfile(folder, id);
     const destination = join(cache, `${sha256}.json`);
     const cached = await metadataFile(destination).catch(() => undefined);
     if (!cached || hash(cached) !== sha256) await writeJson(destination, descriptor);
@@ -59,10 +67,75 @@ export async function pinLaunchMetadata(folder: MinecraftFolder, version: Resolv
   return { version: resolveProfiles(folder, profiles), launchMetadata };
 }
 
-export async function readLaunchVersion(folder: MinecraftFolder, installation: MinecraftInstallation) {
-  if (installation.launchMetadata === undefined) return Version.parse(folder, installation.versionId);
+function launchPins(installation: MinecraftInstallation) {
   const pins = v.parse(MetadataPins, installation.launchMetadata);
   if (pins[0]?.id !== installation.versionId) throw new Error('Minecraft launch metadata does not match the instance.');
+  return pins;
+}
+
+type ProfilePlan = { status: MinecraftLaunchProfiles; replacements?: { file: string; descriptor: unknown }[] };
+
+async function localProfilePlan(
+  folder: MinecraftFolder,
+  instanceId: string,
+  selection: MinecraftSelection,
+  installation: MinecraftInstallation,
+): Promise<ProfilePlan> {
+  if (!installation.launchMetadata) return { status: { state: 'unverified' } };
+  const pins = launchPins(installation);
+  const cache = join(folder.root, 'launch-metadata');
+  await checkLocalDirectory(folder.root, 'Minecraft resources');
+  await checkLocalDirectory(cache, 'Minecraft launch metadata');
+  const replacements: NonNullable<ProfilePlan['replacements']> = [];
+  const profiles: ('game' | 'loader')[] = [];
+  const resolved = [];
+  for (const { id, sha256 } of pins) {
+    const file = join(cache, sha256 + '.json');
+    const info = await fileInfo(file);
+    if (info && !info.isFile()) return { status: { state: 'unavailable', reason: 'storage' } };
+    const bytes = info && info.size <= metadataSizeLimit ? await metadataFile(file) : undefined;
+    if (bytes && hash(bytes) === sha256) {
+      resolved.push({ id, json: bytes.toString('utf8') });
+      continue;
+    }
+    const source = await sourceProfile(folder, id).catch(() => undefined);
+    if (!source || source.sha256 !== sha256) return { status: { state: 'unavailable', reason: 'source' } };
+    replacements.push({ file, descriptor: source.descriptor });
+    profiles.push(id === selection.version ? 'game' : 'loader');
+    resolved.push({ id, json: source.json });
+  }
+  // Validate the complete inheritance chain before publishing any verified copies.
+  resolveProfiles(folder, resolved);
+  if (!replacements.length) return { status: { state: 'ready' } };
+  const revision = hash(JSON.stringify([instanceId, selection, pins, profiles]));
+  return { status: { state: 'repairable', selection, revision, profiles }, replacements };
+}
+
+export async function checkLaunchProfiles(
+  folder: MinecraftFolder,
+  instanceId: string,
+  selection: MinecraftSelection,
+  installation: MinecraftInstallation,
+  revision?: string,
+): Promise<MinecraftLaunchProfiles> {
+  const plan = await localProfilePlan(folder, instanceId, selection, installation).catch((): ProfilePlan => ({
+    status: { state: 'unavailable', reason: 'storage' },
+  }));
+  if (revision === undefined) return plan.status;
+  if (plan.status.state !== 'repairable' || plan.status.revision !== revision || !plan.replacements)
+    throw new Error('The installed version or its local files changed. Check the profiles again.');
+  try {
+    for (const { file, descriptor } of plan.replacements) await writeJson(file, descriptor);
+    await readLaunchVersion(folder, installation);
+  } catch {
+    throw new Error('Could not restore all launch profiles. Check storage access and check the profiles again.');
+  }
+  return { state: 'ready' };
+}
+
+export async function readLaunchVersion(folder: MinecraftFolder, installation: MinecraftInstallation) {
+  if (installation.launchMetadata === undefined) return Version.parse(folder, installation.versionId);
+  const pins = launchPins(installation);
   const cache = join(folder.root, 'launch-metadata');
   await checkLocalDirectory(cache, 'Minecraft launch metadata');
   const profiles = await Promise.all(

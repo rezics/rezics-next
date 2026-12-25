@@ -236,6 +236,8 @@ export function minecraftDesktop(
       const file = await pickJava('Choose a Java executable');
       return file ? core.setMinecraftJava(instanceId, file) : null;
     },
+    readMinecraftLaunchProfiles: (id) => core.readMinecraftLaunchProfiles(text(id)),
+    restoreMinecraftLaunchProfiles: (id, revision) => core.restoreMinecraftLaunchProfiles(text(id), text(revision, 64)),
     checkMinecraftJava: (id) => core.checkMinecraftJava(text(id)),
     async chooseMinecraftUpgradeJava(id, targetVersion) {
       const instanceId = text(id);

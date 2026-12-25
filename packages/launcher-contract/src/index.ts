@@ -244,6 +244,11 @@ export function sameMinecraftSelection(left: MinecraftSelection, right: Minecraf
 
 export type MinecraftCustomJava = { kind: 'custom'; executable: string };
 export type MinecraftJavaPolicy = { kind: 'managed' } | MinecraftCustomJava;
+export type MinecraftLaunchProfiles =
+  | { state: 'ready' | 'unverified' }
+  | { state: 'unavailable'; reason: 'storage' | 'source' }
+  | { state: 'repairable'; selection: MinecraftSelection; revision: string; profiles: ('game' | 'loader')[] };
+
 export type MinecraftJavaStatus = { version: string; requiredMajor: number } & (
   | { state: 'ready'; policy: MinecraftJavaPolicy['kind']; major: number; architecture: string }
   | { state: 'needs-preparation'; policy: 'managed' }
@@ -622,6 +627,8 @@ export interface LauncherApi
   deleteArchivedMinecraft(instanceId: string, revision: string): Promise<void>;
   setMinecraftSettings(instanceId: string, patch: MinecraftSettingsPatch): Promise<Instance>;
   setMinecraftJava(instanceId: string, executable: string): Promise<Instance>;
+  readMinecraftLaunchProfiles(instanceId: string): Promise<MinecraftLaunchProfiles>;
+  restoreMinecraftLaunchProfiles(instanceId: string, revision: string): Promise<void>;
   checkMinecraftJava(instanceId: string): Promise<MinecraftJavaStatus>;
   instanceFolder(instanceId: string): Promise<string>;
   inspectModrinthPack(
