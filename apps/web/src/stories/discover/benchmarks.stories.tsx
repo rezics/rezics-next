@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
-import { prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
+import { mixedScale, prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
 
 const submission = () => prepareBenchmarks('submission');
 const extended = () => prepareBenchmarks('extended');
@@ -142,4 +142,10 @@ export const SubmittedAnswer: Story = {
     await expect(within(answer).getByRole('link', { name: /example\.org\/december-trains/ })).toBeVisible();
     answer.scrollIntoView({ block: 'center' });
   },
+};
+
+const limits = () => prepareBenchmarks('limits');
+export const SeparateScales: Story = {
+  name: 'Replace an incompatible reported metric',
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + mixedScale} prepareFixture={limits} />,
 };
