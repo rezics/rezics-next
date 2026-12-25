@@ -270,7 +270,7 @@ type ViewProps = Pick<
   choices?: SearchChoice[];
   recentScopes?: SearchChoice[];
   directSearch?: boolean;
-  switchScope?: (Pick<SearchChoice, 'label' | 'select'> & { scope?: SearchScope }) | undefined;
+  switchScope?: (Pick<SearchChoice, 'label' | 'select'> & { scope?: SearchScope; resume?: boolean }) | undefined;
   editingRealmDraft?: boolean;
   hideFilters?: boolean;
   state: HeaderSearchState;
@@ -395,6 +395,7 @@ export function HeaderSearchView({
   const retryWaiting = useRetryWait(retryable ? state.retryAt : undefined);
   const action = list ? undefined : headerSearchAction(locale, scope);
   const listName = list?.scopeLabel ?? list?.label;
+  const listHint = plainList && list?.scopeLabel && !list.pattern && !list.disabled ? list.label : undefined;
   const clearLabel = list?.clearLabel ?? m.header_search_clear({}, { locale: locale as never });
   const retained = headerSearchFields(fields, scope, action);
   const operatorExpression =
@@ -524,7 +525,7 @@ export function HeaderSearchView({
       className="ui-touch-target relative flex min-h-10 w-full min-w-0 items-center justify-center"
       onKeyDown={onPanelKeyDown}
     >
-      {keyboardShortcut && !list && (
+      {keyboardShortcut && !list && !inlineField && (
         <span id={`${id}-keyboard-help`} className="sr-only">
           {m.header_search_keyboard_help({}, messageOptions)}
         </span>
@@ -537,8 +538,8 @@ export function HeaderSearchView({
         aria-expanded={expanded}
         aria-controls={`${id}-form`}
         aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
-        aria-describedby={keyboardShortcut && !list ? `${id}-keyboard-help` : undefined}
-        title={keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined}
+        aria-describedby={keyboardShortcut && !list && !inlineField ? `${id}-keyboard-help` : undefined}
+        title={keyboardShortcut && !inlineField ? m.header_search_keyboard_help({}, messageOptions) : undefined}
         className={cn(
           'header-search-trigger ui-touch-target',
           iconTrigger
@@ -673,7 +674,9 @@ export function HeaderSearchView({
                       modal && (conditions.length > 0 || scope || list) && 'w-[calc(100%-3rem)] lg:w-auto',
                     )}
                   >
-                    {!modal && !list && <Search aria-hidden="true" className="size-4 shrink-0" />}
+                    {!modal && (!list || (listHint && !expanded)) && (
+                      <Search aria-hidden="true" className="size-4 shrink-0" />
+                    )}
                     {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
                     {listName && (
                       <SearchChip
@@ -721,7 +724,7 @@ export function HeaderSearchView({
                   aria-invalid={showQueryLimitError || (expanded && Boolean(syntaxError)) || undefined}
                   aria-describedby={
                     [
-                      keyboardShortcut && !list && `${id}-keyboard-help`,
+                      keyboardShortcut && !list && !inlineField && `${id}-keyboard-help`,
                       suggestionsOpen && !operatorExpression && status && `${id}-status`,
                       showQueryLimitError && `${id}-query-limit-error`,
                       expanded && syntaxError && `${id}-syntax-error`,
@@ -730,13 +733,16 @@ export function HeaderSearchView({
                       .join(' ') || undefined
                   }
                   title={
-                    list?.label ?? (keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined)
+                    list?.label ??
+                    (keyboardShortcut && !inlineField ? m.header_search_keyboard_help({}, messageOptions) : undefined)
                   }
                   placeholder={
                     list
-                      ? list.subjects && !expanded
-                        ? m.search_submit({}, messageOptions)
-                        : (list.placeholder ?? m.search_submit({}, messageOptions))
+                      ? listHint
+                        ? m.search_placeholder({}, messageOptions)
+                        : list.subjects && !expanded
+                          ? m.search_submit({}, messageOptions)
+                          : (list.placeholder ?? m.search_submit({}, messageOptions))
                       : scope
                         ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
                         : m.header_search_global({}, messageOptions)
@@ -788,6 +794,11 @@ export function HeaderSearchView({
                       className={cn('flex min-h-0 flex-col', modal ? 'flex-1' : 'max-h-[min(70dvh,38rem)]')}
                     >
                       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-2">
+                        {listHint && listHint !== listName && (
+                          <span className="min-w-0 flex-1 basis-40 px-2 text-sm text-muted-foreground wrap-anywhere">
+                            {listHint}
+                          </span>
+                        )}
                         {!hideFilters && (
                           <Button
                             type="button"
@@ -836,6 +847,7 @@ export function HeaderSearchView({
                             className="ui-touch-target ms-auto h-auto min-h-9 min-w-0 max-w-full whitespace-normal wrap-anywhere"
                             title={switchScope.label}
                             aria-label={switchScope.label}
+                            aria-describedby={switchScope.resume ? id + '-resume' : undefined}
                             disabled={list?.disabled}
                             onClick={switchScope.select}
                           >
@@ -848,6 +860,11 @@ export function HeaderSearchView({
                                     messageOptions,
                                   )
                                 : switchScope.label}
+                              {switchScope.resume && (
+                                <span id={id + '-resume'} className="block text-xs text-muted-foreground">
+                                  {m.creator_editions_resume({}, messageOptions)}
+                                </span>
+                              )}
                             </span>
                           </Button>
                         )}
@@ -1135,6 +1152,8 @@ function HeaderSearchController({
   // Undefined follows the page, null explicitly selects global search.
   const [selection, setSelection] = useState<string | null>();
   const [quickType, setQuickType] = useState<string>();
+  // Only an explicit switch back inside this open composer can resume the other input.
+  const [alternate, setAlternate] = useState<{ global: boolean; query: string; type: string | undefined }>();
   // Mask the old draft during render, before effects can run after navigation.
   const selected = draftChanged ? undefined : selection;
   const lookup = lookups?.find((item) => item.id === selected);
@@ -1302,6 +1321,7 @@ function HeaderSearchController({
   useLayoutEffect(
     () =>
       subscribeSession?.(() => {
+        setAlternate(undefined);
         setEditorSeed(undefined);
         // A scope chosen from Recent belongs to that reader, including any continuation text.
         if (!scope && state.scope) {
@@ -1323,6 +1343,7 @@ function HeaderSearchController({
   );
   useLayoutEffect(() => {
     if (scopeChanged || draftChanged) {
+      setAlternate(undefined);
       appliedScopeKey.current = suppliedScopeKey;
       dispatch({ type: 'sync-scope', scope });
     }
@@ -1439,17 +1460,20 @@ function HeaderSearchController({
     showSuggestions,
     operatorExpression,
   ]);
-  const resetListSelection = (next: string | null | undefined) => {
+  const resetListSelection = (next: string | null | undefined, resume = false) => {
+    const previous = resume && alternate?.global === (next === null) ? alternate : undefined;
+    setAlternate(resume ? { global: selected === null, query: requestState.query, type: selectedType } : undefined);
     setEditorSeed(undefined);
-    setQuickType(undefined);
+    setQuickType(previous?.type);
     setQueryLimitError(false);
     setSyntaxRejection(undefined);
     setSelection(next);
     dispatch({ type: 'sync-scope', scope: undefined });
-    dispatch({ type: 'sync-query', query: next === undefined ? (list?.query ?? '') : '' });
+    dispatch({ type: 'sync-query', query: previous?.query ?? (next === undefined ? (list?.query ?? '') : '') });
   };
   const close = (reason: 'escape' | 'outside', restore = false) => {
     request.current?.();
+    setAlternate(undefined);
     // A global detour must not become the next input target over a still-filtered list.
     if (list && selected === null && presetIsCurrent()) {
       resetListSelection(undefined);
@@ -1741,7 +1765,8 @@ function HeaderSearchController({
     request.current?.();
     // Crossing a list boundary starts a separate search. Never use the list text as a global prefix.
     open();
-    resetListSelection(next);
+    const resume = Boolean(list && !list.subjects && !list.pattern && !lookup && next == null && sessionIsCurrent());
+    resetListSelection(next, resume);
   };
   const removeSearchScope = () => {
     if (composing) return;
@@ -1881,6 +1906,7 @@ function HeaderSearchController({
       label: local
         ? m.header_search_global({}, options)
         : m.header_search_in_scope({ scope: list!.scopeLabel ?? list!.label }, options),
+      resume: Boolean(alternate && (alternate.type || alternate.query !== (alternate.global ? '' : list?.query))),
       select: local?.subjects && requestState.query.trim() ? submitList : () => switchList(local ? null : undefined),
     };
   } else if (standalone && requestScope && resourceScope(requestScope) && requestScopeKey === suppliedScopeKey) {
