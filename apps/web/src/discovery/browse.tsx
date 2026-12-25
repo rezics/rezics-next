@@ -126,7 +126,7 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
                 ]),
               ),
             },
-            { title: m.discover_benchmarks(), icon: Gauge, href: search('rezics:Benchmark') },
+            { title: m.discover_benchmarks(), icon: Gauge, href: root + '/benchmarks' },
             { title: m.footprint_software(), icon: AppWindow, href: search('schema:SoftwareApplication') },
             { title: m.library_anilist_media_manga(), icon: PanelsTopLeft, href: search('schema:ComicSeries') },
             { title: m.discover_films(), icon: Film, href: search('schema:Movie') },

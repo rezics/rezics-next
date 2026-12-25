@@ -42,15 +42,19 @@ function StoryQueue({
   refreshFailure: boolean;
 }) {
   const [changed, setChanged] = useState<ProviderQueueRead>();
-  const transport = refreshFailure
-    ? {
-        ...fixture.transport,
-        refresh: async (batch: Parameters<typeof fixture.transport.refresh>[0]) => {
-          const result = await fixture.transport.refresh(batch);
-          return { ...result, queue: { ok: false as const, reason: 'unavailable' as const } };
-        },
-      }
-    : fixture.transport;
+  const transport = useMemo(() => {
+    if (!refreshFailure) return fixture.transport;
+    let interrupt = true;
+    return {
+      ...fixture.transport,
+      refresh: async (batch: Parameters<typeof fixture.transport.refresh>[0]) => {
+        const result = await fixture.transport.refresh(batch);
+        if (!interrupt) return result;
+        interrupt = false;
+        return { ...result, queue: { ok: false as const, reason: 'unavailable' as const } };
+      },
+    };
+  }, [fixture, refreshFailure]);
   return (
     <>
       {scenario === 'scope-change' && (
@@ -140,8 +144,8 @@ export const Evidence: Story = {
     expect(primary.contains(canvas.getAllByRole('checkbox')[0]!)).toBe(false);
     expect(canvas.getAllByRole('checkbox')[0]!.closest('a')).toBeNull();
     const item = within(row.closest('li')!);
-    expect(item.getByRole('heading', { level: 3, name: m.context_selected_values() })).toBeVisible();
-    expect(item.getByRole('heading', { level: 3, name: m.candidate_proposed() })).toBeVisible();
+    expect(item.getByRole('heading', { level: 4, name: m.context_selected_values() })).toBeVisible();
+    expect(item.getByRole('heading', { level: 4, name: m.candidate_proposed() })).toBeVisible();
     const disclosure = item.getByText(m.candidate_provenance());
     await userEvent.click(disclosure);
     expect(disclosure.closest('details')).toHaveAttribute('open');
@@ -294,7 +298,10 @@ export const RefreshFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
     expect(await canvas.findByText(m.provider_refresh_failed())).toBeVisible();
-    expect(await canvas.findByText(m.provider_unavailable())).toBeVisible();
     expect(await canvas.findAllByText(m.provider_accepted())).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('button', { name: m.provider_refresh() }));
+    await waitFor(() => expect(canvas.queryByText(m.provider_refresh_failed())).toBeNull());
+    expect(canvas.getAllByText(m.provider_accepted())).toHaveLength(2);
+    expect(canvas.queryByRole('button', { name: m.provider_retry_failed() })).toBeNull();
   },
 };

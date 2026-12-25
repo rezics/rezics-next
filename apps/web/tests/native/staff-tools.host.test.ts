@@ -9,7 +9,7 @@ const duties = [
   {
     persona: 'alice',
     actions: ['context:accept'],
-    title: 'Import review queue',
+    title: 'Catalogue review',
     path: '/en/imports/review',
   },
   {

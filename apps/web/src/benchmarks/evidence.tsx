@@ -59,23 +59,34 @@ export function Remove({ id, send, locked, entryId }: RemoveProps) {
   );
 }
 
-export function Identity({ model, labels }: { model: Model; labels: Labels }) {
-  const { releaseId, origin, provider, settings } = model;
+export function originName(origin: Model['origin']) {
+  return origin === 'platform'
+    ? m.benchmark_platform()
+    : origin === 'external'
+      ? m.benchmark_external()
+      : m.benchmark_declared();
+}
+export function conditions({ settings }: Model) {
   return (
-    <div className="grid min-w-0 gap-1 text-sm whitespace-normal">
+    m.benchmark_temperature() +
+    ' ' +
+    number(settings?.temperature, 20) +
+    ' · ' +
+    m.benchmark_max_tokens() +
+    ' ' +
+    number(settings?.maxTokens)
+  );
+}
+
+export function Identity({ model, labels }: { model: Model; labels: Labels }) {
+  const { releaseId, origin, provider } = model;
+  return (
+    <div className="grid min-w-0 gap-1 text-sm whitespace-normal [&>a]:font-semibold [&>a]:text-base">
       <SubjectLink id={releaseId} labels={labels} fallback={releaseId} />
       <p>
-        {provider} ·{' '}
-        {origin === 'platform'
-          ? m.benchmark_platform()
-          : origin === 'external'
-            ? m.benchmark_external()
-            : m.benchmark_declared()}
+        <bdi>{provider}</bdi> · {originName(origin)}
       </p>
-      <p className={help}>
-        {m.benchmark_temperature()} {number(settings?.temperature)} · {m.benchmark_max_tokens()}{' '}
-        {number(settings?.maxTokens)}
-      </p>
+      <p className={help}>{conditions(model)}</p>
     </div>
   );
 }
@@ -117,20 +128,22 @@ function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels:
   return (
     <div className="grid gap-2">
       <Identity model={evidence} labels={labels} />
-      <div className={row + ' ' + help}>
-        <span>
-          {m.benchmark_duration()} {number(evidence.durationMs)}
-        </span>
-        <span>
-          {m.benchmark_cost()} {number(evidence.costUsd, 8)}
-        </span>
-        <span>
-          {m.benchmark_input_tokens()} {number(evidence.inputTokens)}
-        </span>
-        <span>
-          {m.benchmark_output_tokens()} {number(evidence.outputTokens)}
-        </span>
-      </div>
+      <NativeDisclosure label={m.benchmark_settings()}>
+        <div className={row + ' ' + help}>
+          <span>
+            {m.benchmark_duration()} {number(evidence.durationMs)}
+          </span>
+          <span>
+            {m.benchmark_cost()} {number(evidence.costUsd, 8)}
+          </span>
+          <span>
+            {m.benchmark_input_tokens()} {number(evidence.inputTokens)}
+          </span>
+          <span>
+            {m.benchmark_output_tokens()} {number(evidence.outputTokens)}
+          </span>
+        </div>
+      </NativeDisclosure>
       {source?.protocol === 'https:' && (
         <a className={link} target="_blank" rel="noopener noreferrer" href={source.href}>
           {m.candidate_source()} · {source.host} ↗
@@ -141,20 +154,22 @@ function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels:
 }
 
 type EntryProps = { detail: BenchmarkDetail; labels: Labels; send: Send | null; locked: boolean };
-export function Answer({ detail, labels, run, send, locked }: EntryProps & { run: BenchmarkRun }) {
+export function Answer({ detail, labels, run, send, locked, side }: EntryProps & { run: BenchmarkRun; side: string }) {
   const ratings = detail.tasks[run.task]?.ratings;
   const samples = ratings?.reduce((sum, count) => sum + count, 0) ?? 0;
   const mean = (data: number[]) => data.reduce((total, n, i) => total + (i + 1) * n, 0);
   return (
-    <article className="grid min-w-0 content-start gap-3">
+    <article className="grid min-w-0 content-start gap-2 border-t pt-3">
       <div className={row + ' justify-between'}>
         <span className="font-semibold tabular-nums">
-          {detail.metric ?? m.benchmark_score()} {number(run.score)}
+          {side} · {detail.metric ?? m.benchmark_score()} {number(run.score, 6)}
         </span>
         <time className={help}>{date(run.createdAt)}</time>
       </div>
+      <div className="min-w-0 rounded-lg bg-muted/60 p-3">
+        <Output text={run.output} type={detail.outputType} />
+      </div>
       <Provenance evidence={run} labels={labels} />
-      <Output text={run.output} type={detail.outputType} />
       {run.prediction && (
         <>
           <Table>

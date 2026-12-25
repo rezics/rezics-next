@@ -1,9 +1,24 @@
 # Provider review queue
 
-The authenticated `/imports/review` page prepares and reads provider suggestions in an explicitly selected
-Context. This is derived discovery; acceptance and selection remain separate native editorial operations.
-Bangumi music and live-action subjects now enter that queue as MusicAlbum, Movie or TVSeries records with
-ordinary source provenance; screenshot review of those pages remains Web-owned.
+Open **Catalogue review** from Staff tools or visit `/imports/review` with an admitted account.
+This private workspace concerns suggestions for the catalogue. Personal Library imports stay in Library.
+Use **Provider suggestions** for one source, or **Compare people across sources** to check two identities.
+
+1. Choose a provider, Global or a named current editorial Context, and a review status. Use **Filters**
+   to change them after loading a page.
+2. Compare the selected values with the suggestion. Expand each side’s sources to check the evidence.
+   **Import details** identifies the original provider record and converter. **Review proposal** opens
+   that exact field and suggestion in the subject editor.
+3. Check the suggestions you intend to decide on this page. Review the values again before confirming.
+   Accepting a suggestion does not select it. The result shows whether the latest reading includes its
+   statement in this Context. If that reading fails, **Refresh results** checks again without sending a
+   decision. Retry an uncertain decision separately with its original command.
+4. With selection access, **Review public selection** opens an accepted suggestion in the editor. Check
+   the full replacement and confirm separately. **Back to catalogue review** rereads the original page.
+   A selected or otherwise moved suggestion may no longer match its filter.
+
+Bangumi music and live-action subjects enter the queue as MusicAlbum, Movie or TVSeries records with
+ordinary source provenance.
 
 ## Review an Open Library Edition page-count refresh
 
@@ -37,9 +52,9 @@ relations, capped at 256 works per franchise. Collaboration, catch-all related-t
 staff credits, episodes, releases and `chars.main` / `releases_supersedes.rid` endpoints stay referenced rather
 than expanding through unrelated filmography. A synopsis mentioning another franchise does not elect a work. The
 command consumes dump records; it does not replace them with live API records or fabricated catalogue examples.
-Decision: Status, episode-kind, tag, trait, staff-role and appearance-role values resolve only through exact source taxonomy/code and caller-supplied released Concept and Scheme identities; missing bindings produce field-specific gaps without fallback.
 
-Decision: Status, episode-kind, tag, trait, staff-role and appearance-role values resolve only through exact source taxonomy/code and caller-supplied released Concept and Scheme identities; missing bindings produce field-specific gaps without fallback.
+Status, episode-kind, tag, trait, staff-role and appearance-role values resolve only through exact source taxonomy
+and code with caller-supplied released Concept and Scheme identities. Missing bindings produce field-specific gaps.
 
 Decision: seed each provider under separate `cross_media` source aliases, match franchise titles only, and report
 unmapped source rows as explicit gaps without merging identities by name.
@@ -150,9 +165,9 @@ Authenticated queue data stays in the private session BFF and browser state, out
 Rows use emitted definition labels and native values/evidence, link to the ordinary Subject journey and retain
 the selected Context. The existing visible-row toolbar seals at most 20 explicitly checked suggestions; changing
 scope clears selection while preserving earlier uncertain attempts. Decisions use existing endpoints, current
-heads and original idempotency keys on uncertain retries. Queue refresh and current Subject readings start in
-parallel, with individual results retained on refresh failure. Selection requires its independent `context:adopt`
-authority and exact slot workflow.
+heads and original idempotency keys on uncertain retries. The mounted route reads the exact subjects under
+the original Context before rereading the queue. Individual outcomes survive refresh failure. Selection
+requires its independent `context:adopt` authority and exact slot workflow.
 
 The queue keeps up to five opaque page addresses in the current private visit. Previous, next, retry-current-page
 and start-over actions reread native twenty-row pages under the current session; older addresses are explicitly
@@ -179,9 +194,11 @@ Post-integration proof is `bun run --cwd services/kernel check test/semantic/pro
 acceptance of the served `/imports/review` BFF is `apps/web/tests/native/catalogue-provider-review.host.test.ts`.
 Story and visual review remain separate from source/type verification.
 
-Use **Imports → Official Review** to review the signed-in importer journey. **Review Queue** contains the
-[Source and Current Context](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--named-current-context)
-interaction, along with preparation, denial and queue recovery states. **Review Decisions** covers selection,
+Use **Staff → Imports → Review Queue** in Storybook to
+[compare a publication date](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--publication-date),
+[recover a failed selection check](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--interrupted-read)
+or [return from the exact proposal](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--exact-return).
+These use the signed-in route and subject editor with recorded data. **Review Decisions** covers selection,
 confirmation, partial results and explicit retries. **Person Comparison** follows Bangumi and VNDB claim choices,
 independent evidence, reviewer consent and a separate publication read. Use the locale toolbar to review translated
 labels in the same canvas. The older locale-specific review links remain available for repeatable checks.

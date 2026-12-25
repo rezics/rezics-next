@@ -1,8 +1,8 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ArrowUp, ChevronRight } from 'lucide-react';
+import { ArrowUp, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import {
   ProviderReviewActions,
   providerOutcomeText,
@@ -30,6 +30,7 @@ import {
   type QueueScope,
   type QueueState,
   type QueueTransport,
+  type ProviderQueuePage,
   type ProviderQueueRead,
   type ProviderQueueReturnVisit,
   type ProviderQueueRow,
@@ -70,7 +71,7 @@ export function ProviderQueue({
   initialChoice,
   initialReturn,
   onReviewCandidate,
-  personReviewHref,
+  hideHeading = false,
   canWrite = true,
   current = providerAlwaysCurrent,
 }: {
@@ -80,7 +81,7 @@ export function ProviderQueue({
   initialScope?: QueueScope;
   initialChoice?: ProviderContextChoice;
   initialReturn?: ProviderQueueReturnVisit | undefined;
-  personReviewHref?: string;
+  hideHeading?: boolean;
   onReviewCandidate?: ((visit: Omit<ProviderQueueReturnVisit, 'id'>) => boolean | void) | undefined;
   canWrite?: boolean;
   current?: () => boolean;
@@ -107,6 +108,8 @@ export function ProviderQueue({
   const [choiceDenied, setChoiceDenied] = useState(false);
   const [changingContext, setChangingContext] = useState(false);
   const [actionHeld, setActionHeld] = useState(false);
+  const [openFilters, setOpenFilters] = useState(false);
+  const filters = useRef<HTMLFormElement>(null);
   const formVersion = useRef(0);
   const choiceVersion = useRef(0);
   const lookup = useRef<ProviderContextLookup>({ query: '', pages: [] });
@@ -147,6 +150,7 @@ export function ProviderQueue({
   }
   const replace = (next: QueueLoad | null) => {
     active.current = next?.id;
+    setOpenFilters(false);
     setLoad(next);
   };
   const invalidate = () => {
@@ -162,19 +166,12 @@ export function ProviderQueue({
   const loadedCurrent = useMemo(() => () => visit.live() && active.current === load?.id, [visit, load?.id]);
   return (
     <section className="@container/queue mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5 wrap-anywhere">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <PageHeading>{m.prq_title()}</PageHeading>
-        {personReviewHref && (
-          <a
-            href={personReviewHref}
-            className="inline-flex ui-touch-target min-h-9 items-center text-sm font-medium underline underline-offset-4"
-          >
-            {m.person_review_title({}, { locale })}
-          </a>
-        )}
-      </header>
+      {!hideHeading && <PageHeading>{m.prq_title()}</PageHeading>}
       <form
-        className="border-y py-4"
+        id={id + '-filters'}
+        ref={filters}
+        hidden={!!load && (!openFilters || actionHeld)}
+        className="scroll-mt-24 border-b pb-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (
@@ -203,8 +200,9 @@ export function ProviderQueue({
         }}
       >
         <fieldset disabled={actionHeld} className="min-w-0">
+          {!load && <p className="mb-4 text-sm text-muted-foreground">{m.prq_intro()}</p>}
           <FieldGroup
-            className={`grid min-w-0 items-start gap-x-4 gap-y-3 @min-[35rem]/queue:grid-cols-2 @min-[56rem]/queue:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] ${load ? '@min-[22rem]/queue:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}`}
+            className={`grid min-w-0 items-start gap-x-4 gap-y-3 @min-[35rem]/queue:grid-cols-2 @min-[56rem]/queue:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.75fr)] ${load ? '@min-[22rem]/queue:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}`}
           >
             <Field data-invalid={invalidSource}>
               <FieldLabel htmlFor={`${id}-source`}>{m.prq_source()}</FieldLabel>
@@ -307,7 +305,11 @@ export function ProviderQueue({
               }}
             />
             <div className="col-span-full flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-              <Button className="ui-control w-full sm:w-auto" type="submit" disabled={!choice || changingContext}>
+              <Button
+                className="ui-control w-full sm:w-auto"
+                type="submit"
+                disabled={!choice || changingContext || !source.trim()}
+              >
                 {m.prq_load()}
               </Button>
             </div>
@@ -327,6 +329,29 @@ export function ProviderQueue({
           canWrite={canWrite}
           locale={locale}
           onReviewCandidate={onReviewCandidate}
+          filterControl={
+            <Button
+              type="button"
+              className="ui-control ms-auto"
+              variant="outline"
+              aria-expanded={openFilters}
+              aria-controls={id + '-filters'}
+              disabled={actionHeld || changingContext}
+              onClick={() => {
+                if (!loadedCurrent()) return;
+                setOpenFilters(!openFilters);
+                if (!openFilters)
+                  requestAnimationFrame(() => {
+                    if (!loadedCurrent() || !filters.current || filters.current.hidden) return;
+                    filters.current.querySelector('input')?.focus({ preventScroll: true });
+                    filters.current.scrollIntoView({ block: 'start' });
+                  });
+              }}
+            >
+              <SlidersHorizontal aria-hidden className="size-4" />
+              {m.search_filters()}
+            </Button>
+          }
           actionHeld={actionHeld}
           onActionHeldChange={setActionHeld}
           onChoiceResolved={(next) => {
@@ -369,6 +394,7 @@ function ProviderQueueResults({
   locale,
   onReviewCandidate,
   actionHeld,
+  filterControl,
   onActionHeldChange,
   onChoiceResolved,
   onChoiceRefused,
@@ -384,6 +410,7 @@ function ProviderQueueResults({
   locale: string;
   onReviewCandidate?: ((visit: Omit<ProviderQueueReturnVisit, 'id'>) => boolean | void) | undefined;
   actionHeld: boolean;
+  filterControl: ReactNode;
   onActionHeldChange: (held: boolean) => void;
   onChoiceResolved: (choice: ProviderContextChoice) => void;
   onChoiceRefused: () => void;
@@ -399,10 +426,15 @@ function ProviderQueueResults({
   const [returnCandidate, setReturnCandidate] = useState(initialReturn?.candidate);
   const [busy, setBusy] = useState(false);
   const focusOnRead = useRef(false);
+  const focusReturn = useRef(!!initialReturn);
   useEffect(() => {
     if (!busy && focusOnRead.current) {
       focusOnRead.current = false;
-      focusQueue();
+      const restore = focusReturn.current;
+      focusReturn.current = false;
+      if (returned && restore) {
+        jumpTo(returned, true);
+      } else focusQueue();
     }
   }, [busy, page]);
   function focusQueue() {
@@ -419,6 +451,7 @@ function ProviderQueueResults({
   const actionOwned = useRef(false);
   const custodyBusy = useRef(false);
   const [custodyLocked, setCustodyLocked] = useState(false);
+  const [showingResults, setShowingResults] = useState(false);
   const rowsLive = useRef(true);
   const actionCurrent = useMemo(() => () => visit.live() && rowsLive.current, [visit, actionEpoch]);
   const session = useRef(initialReturn?.session ?? (initial.state === 'ready' ? initial.session : undefined));
@@ -639,15 +672,19 @@ function ProviderQueueResults({
       requestAtRender === requests.current
     );
   }
-  function jumpTo(row: ProviderQueueRow) {
+  function jumpTo(row: ProviderQueueRow, restore = false) {
     if (!canBrowse()) return;
     const marker = results.current?.querySelector<HTMLElement>(`[data-queue-entry="${rows.indexOf(row)}"]`);
     const item = marker?.closest('li');
     if (!item || !marker) return;
     if (jumpList.current) jumpList.current.open = false;
-    const target = item.querySelector<HTMLElement>('[data-slot="list-row-link"]') ?? marker;
+    const target =
+      (restore && marker.querySelector<HTMLElement>('a')) ||
+      item.querySelector<HTMLElement>('[data-slot="list-row-link"]') ||
+      marker;
     target.focus({ preventScroll: true });
     item.scrollIntoView({ block: 'start' });
+    if (restore) target.scrollIntoView({ block: 'nearest' });
   }
   const operations =
     page.state === 'ready' && page.page.actions?.state === 'available' && page.page.actions.context === scope.context
@@ -658,6 +695,44 @@ function ProviderQueueResults({
     ...(selectable.some((row) => providerRowAllows(row, 'accept')) ? [m.candidate_accept()] : []),
     ...(selectable.some((row) => providerRowAllows(row, 'reject')) ? [m.candidate_reject()] : []),
   ];
+  function reviewLink(row: ProviderQueueRow, reviewSelection: boolean, fromResult = false) {
+    if (!row.href.startsWith('/') || row.href.startsWith('//') || row.href.includes('\\')) return null;
+    const address = {
+      subject: row.subject,
+      property: row.candidate.statement.property.id,
+      candidate: row.candidate.id,
+    };
+    const query = new URLSearchParams({
+      reviewProperty: address.property,
+      candidate: address.candidate,
+      context: scope.context,
+      returnTo: 'queue',
+    });
+    const href = `${row.href.replace(/\/$/, '')}/edit?${query.toString()}`;
+    return (
+      <Link
+        className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        to={href as never}
+        onClick={(event) => {
+          if (!(fromResult ? visit.live() && actionOwned.current && !custodyBusy.current : canBrowse())) {
+            event.preventDefault();
+            return;
+          }
+          const saved = onReviewCandidate?.({
+            scope,
+            contextLabel: choice.label,
+            history: historyRef.current,
+            candidate: address,
+            ...(session.current ? { session: session.current } : {}),
+          });
+          if (saved === false) event.preventDefault();
+        }}
+      >
+        {reviewSelection ? m.wikiqueue_review_selection() : m.prq_open_candidate()}
+        <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+      </Link>
+    );
+  }
   const startOver = () => {
     if (!visit.live()) return;
     setReturnCandidate(undefined);
@@ -681,64 +756,120 @@ function ProviderQueueResults({
   if (!visit.live()) return null;
   return (
     <div ref={results} className="flex min-w-0 flex-col gap-3 [&_li[data-slot=list-row]]:scroll-mt-24" aria-busy={busy}>
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 ref={scopeHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">
-          {providerSourceLabel(scope.source)} · {choice.label}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {scope.status === 'pending' ? m.prq_pending() : m.prq_accepted()}
-        </p>
-        {retainingRows && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.prq_loading()}
-          </p>
-        )}
-      </div>
-      {page.state !== 'ready' ? (
-        <EmptyState
-          title={messages[page.state]()}
-          description={page.state === 'invalid' && returnCandidate ? m.prq_return_unavailable() : undefined}
-          density="compact"
-          tone={page.state === 'invalid' || page.state === 'unavailable' ? 'attention' : 'default'}
-          role={page.state === 'invalid' || page.state === 'unavailable' ? 'alert' : 'status'}
-          busy={busy}
-          actions={
-            hasRecovery && (
-              <>
-                {page.state === 'unavailable' && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    disabled={busy || custodyLocked || actionHeld || !canWrite}
-                    onClick={() => void prepare()}
-                  >
-                    {m.prq_prepare()}
-                  </Button>
-                )}
-                {canRetry && (
+      {!showingResults && (
+        <>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="min-w-0">
+              <h2 ref={scopeHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">
+                {providerSourceLabel(scope.source)} · {choice.label}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {scope.status === 'pending' ? m.prq_pending() : m.prq_accepted()}
+              </p>
+            </div>
+            {filterControl}
+            {retainingRows && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.prq_loading()}
+              </p>
+            )}
+          </div>
+          {page.state !== 'ready' ? (
+            <EmptyState
+              title={messages[page.state]()}
+              description={page.state === 'invalid' && returnCandidate ? m.prq_return_unavailable() : undefined}
+              density="compact"
+              tone={page.state === 'invalid' || page.state === 'unavailable' ? 'attention' : 'default'}
+              role={page.state === 'invalid' || page.state === 'unavailable' ? 'alert' : 'status'}
+              busy={busy}
+              actions={
+                hasRecovery && (
+                  <>
+                    {page.state === 'unavailable' && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        disabled={busy || custodyLocked || actionHeld || !canWrite}
+                        onClick={() => void prepare()}
+                      >
+                        {m.prq_prepare()}
+                      </Button>
+                    )}
+                    {canRetry && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={busy || custodyLocked || actionHeld}
+                        onClick={() =>
+                          page.state === 'preparing' && page.next
+                            ? void read(nextProviderQueuePage(historyRef.current, page.next), page.next)
+                            : void read()
+                        }
+                      >
+                        {page.state === 'preparing' && page.next ? m.prq_continue() : m.prq_retry()}
+                      </Button>
+                    )}
+                    {page.state === 'invalid' && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={busy || custodyLocked || actionHeld}
+                        onClick={startOver}
+                      >
+                        {m.prq_start_over()}
+                      </Button>
+                    )}
+                    {history.index > 0 && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={busy || custodyLocked || actionHeld}
+                        onClick={previousPage}
+                      >
+                        {m.prq_previous()}
+                      </Button>
+                    )}
+                    {page.state === 'idle' && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={busy || custodyLocked || actionHeld}
+                        onClick={() => void read()}
+                      >
+                        {m.prq_refresh()}
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+            />
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {(page.page.candidates.length > 0 || providerQueueCursor(history) !== undefined) && (
                   <Button
                     className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={busy || custodyLocked || actionHeld}
-                    onClick={() =>
-                      page.state === 'preparing' && page.next
-                        ? void read(nextProviderQueuePage(historyRef.current, page.next), page.next)
-                        : void read()
-                    }
+                    onClick={() => void read()}
                   >
-                    {page.state === 'preparing' && page.next ? m.prq_continue() : m.prq_retry()}
+                    {m.prq_refresh_page()}
                   </Button>
                 )}
-                {page.state === 'invalid' && (
+                {(!page.page.candidates.length || providerQueueCursor(history) !== undefined) && (
                   <Button
                     className="ui-control"
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     disabled={busy || custodyLocked || actionHeld}
                     onClick={startOver}
                   >
-                    {m.prq_start_over()}
+                    {page.page.candidates.length ? m.prq_start_over() : m.prq_refresh()}
                   </Button>
                 )}
                 {history.index > 0 && (
@@ -752,140 +883,81 @@ function ProviderQueueResults({
                     {m.prq_previous()}
                   </Button>
                 )}
-                {page.state === 'idle' && (
+                {page.page.next && (
                   <Button
                     className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={busy || custodyLocked || actionHeld}
-                    onClick={() => void read()}
+                    onClick={nextPage}
                   >
-                    {m.prq_refresh()}
+                    {m.prq_next()}
                   </Button>
                 )}
-              </>
-            )
-          }
-        />
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {(page.page.candidates.length > 0 || providerQueueCursor(history) !== undefined) && (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={busy || custodyLocked || actionHeld}
-                onClick={() => void read()}
-              >
-                {m.prq_retry_page()}
-              </Button>
-            )}
-            {(!page.page.candidates.length || providerQueueCursor(history) !== undefined || returnCandidate) && (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="ghost"
-                disabled={busy || custodyLocked || actionHeld}
-                onClick={startOver}
-              >
-                {page.page.candidates.length ? m.prq_start_over() : m.prq_refresh()}
-              </Button>
-            )}
-            {history.index > 0 && (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={busy || custodyLocked || actionHeld}
-                onClick={previousPage}
-              >
-                {m.prq_previous()}
-              </Button>
-            )}
-            {page.page.next && (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={busy || custodyLocked || actionHeld}
-                onClick={nextPage}
-              >
-                {m.prq_next()}
-              </Button>
-            )}
-          </div>
-          {history.truncated && <p role="status">{m.prq_history_truncated()}</p>}
-          {returnCandidate && browsing && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <p role="status">{returned ? m.prq_return_found() : m.prq_return_moved()}</p>
-              {returned && (
-                <Button className="ui-control" type="button" variant="link" onClick={() => jumpTo(returned)}>
-                  {m.wikiqueue_returned()}
-                </Button>
+              </div>
+              {history.truncated && <p role="status">{m.prq_history_truncated()}</p>}
+              {returnCandidate && browsing && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <p role="status">{returned ? m.prq_return_found() : m.prq_return_moved()}</p>
+                  {returned && entries.length > 1 && (
+                    <Button className="ui-control" type="button" variant="link" onClick={() => jumpTo(returned)}>
+                      {m.wikiqueue_returned()}
+                    </Button>
+                  )}
+                </div>
               )}
-            </div>
+              {!page.page.freshness.caught_up && <p role="status">{m.prq_lagging()}</p>}
+              {!page.page.candidates.length && <EmptyState density="compact" role="status" title={m.prq_empty()} />}
+            </>
           )}
-          {!page.page.freshness.caught_up && <p role="status">{m.prq_lagging()}</p>}
-          {!page.page.candidates.length && <EmptyState density="compact" role="status" title={m.prq_empty()} />}
-        </>
-      )}
-      {page.state === 'ready' && entries.length > 0 && !operations && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.prq_actions_unavailable()}
-        </p>
-      )}
-      {browsing && entries.length > 0 && operations && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {decisions.length > 0 ? (
-            <span className="block font-medium text-foreground">
-              {m.prq_actions_current()} {new Intl.ListFormat(locale).format(decisions)}
-            </span>
-          ) : (
-            m.wikiqueue_compare_only()
-          )}{' '}
-          {operations.includes('subject.adopt') ? m.prq_selection_separate() : m.prq_selection_not_allowed()}
-        </p>
-      )}
-      {showJump && (
-        <NativeDisclosure ref={jumpList} label={m.wikiqueue_jump()} className="scroll-mt-24">
-          <div className="grid min-w-0 gap-1 @min-[40rem]/queue:grid-cols-2">
-            {entries.map((row) => (
-              <Button
-                key={providerRowKey(row)}
-                type="button"
-                variant="ghost"
-                className="min-w-0 justify-start gap-3 rounded-md px-2 py-2 text-start"
-                onClick={() => jumpTo(row)}
-              >
-                <span className="shrink-0 tabular-nums text-muted-foreground">{rows.indexOf(row) + 1}</span>
-                <span className="min-w-0 flex-1 wrap-anywhere">
-                  {row.label} · {row.propertyLabel}
+          {page.state === 'ready' && entries.length > 0 && !operations && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.prq_actions_unavailable()}
+            </p>
+          )}
+          {browsing && entries.length > 0 && operations && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {decisions.length > 0 ? (
+                <span className="block font-medium text-foreground">
+                  {m.prq_actions_current()} {new Intl.ListFormat(locale).format(decisions)}
                 </span>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-              </Button>
-            ))}
-          </div>
-        </NativeDisclosure>
+              ) : (
+                m.wikiqueue_compare_only()
+              )}{' '}
+              {operations.includes('subject.adopt') ? m.prq_selection_separate() : m.prq_selection_not_allowed()}
+            </p>
+          )}
+          {showJump && (
+            <NativeDisclosure ref={jumpList} label={m.wikiqueue_jump()} className="scroll-mt-24">
+              <div className="grid min-w-0 gap-1 @min-[40rem]/queue:grid-cols-2">
+                {entries.map((row) => (
+                  <Button
+                    key={providerRowKey(row)}
+                    type="button"
+                    variant="ghost"
+                    className="min-w-0 justify-start gap-3 rounded-md px-2 py-2 text-start"
+                    onClick={() => jumpTo(row)}
+                  >
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{rows.indexOf(row) + 1}</span>
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      {row.label} · {row.propertyLabel}
+                    </span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+                  </Button>
+                ))}
+              </div>
+            </NativeDisclosure>
+          )}
+        </>
       )}
       <ProviderReviewActions
         key={retainingRows ? 'retained' : actionEpoch}
         page={presentation.ok ? presentation.page : undefined}
         currentScope={scope}
+        renderAccepted={(row) =>
+          operations?.includes('subject.adopt') && onReviewCandidate ? reviewLink(row, true, true) : null
+        }
         renderDetails={(row, locked) => {
-          if (!row.href.startsWith('/') || row.href.startsWith('//') || row.href.includes('\\')) return null;
-          const address = {
-            subject: row.subject,
-            property: row.candidate.statement.property.id,
-            candidate: row.candidate.id,
-          };
-          const query = new URLSearchParams({
-            reviewProperty: address.property,
-            candidate: address.candidate,
-            context: scope.context,
-            returnTo: 'queue',
-          });
-          const href = `${row.href.replace(/\/$/, '')}/edit?${query.toString()}`;
           const reviewSelection =
             row.candidate.decision === 'accepted' &&
             row.candidate.rank !== 'normal' &&
@@ -896,34 +968,16 @@ function ProviderQueueResults({
             <div
               data-queue-entry={rows.indexOf(row)}
               tabIndex={-1}
-              className="mt-2 flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm"
+              className="ms-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm"
             >
-              <strong className="me-auto min-w-0 font-medium wrap-anywhere text-foreground">
+              <strong
+                className={
+                  entries.length === 1 ? 'sr-only' : 'me-auto min-w-0 font-medium wrap-anywhere text-muted-foreground'
+                }
+              >
                 {suggestionStatus(row)}
               </strong>
-              {!locked && browsing && (
-                <Link
-                  className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                  to={href as never}
-                  onClick={(event) => {
-                    if (!canBrowse()) {
-                      event.preventDefault();
-                      return;
-                    }
-                    const saved = onReviewCandidate?.({
-                      scope,
-                      contextLabel: choice.label,
-                      history: historyRef.current,
-                      candidate: address,
-                      ...(session.current ? { session: session.current } : {}),
-                    });
-                    if (saved === false) event.preventDefault();
-                  }}
-                >
-                  {reviewSelection ? m.wikiqueue_review_selection() : m.prq_open_candidate()}
-                  <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-                </Link>
-              )}
+              {!locked && browsing && reviewLink(row, !!reviewSelection)}
               {showJump && (
                 <Button
                   className="ui-control"
@@ -950,6 +1004,7 @@ function ProviderQueueResults({
         onCustodyChange={(held, phase) => {
           if (visit.live()) {
             actionOwned.current = held;
+            setShowingResults(held && phase !== 'confirmation');
             onActionHeldChange(held);
             custodyBusy.current = held && phase !== 'settled';
             setCustodyLocked(custodyBusy.current);
@@ -985,6 +1040,7 @@ export function ProviderQueueView({
   const o = { locale: locale as never };
   const heading = useRef<HTMLHeadingElement>(null);
   const current = result;
+  const [resultScope, setResultScope] = useState<ProviderQueuePage['scope']>();
   const visit = useProviderVisit(providerAlwaysCurrent, transport);
   const [busy, setBusy] = useState(false);
   async function retry() {
@@ -1004,29 +1060,37 @@ export function ProviderQueueView({
       <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold sm:text-3xl">
         {m.provider_title({}, o)}
       </h1>
-      {current.ok ? (
-        <>
-          <p>
-            {current.page.sourceLabel} · {current.page.contextLabel} · {current.page.statusLabel}
-          </p>
-          {!current.page.rows.length && <EmptyState density="compact" role="status" title={m.provider_empty({}, o)} />}
-        </>
-      ) : current.reason === 'loading' ? (
-        <EmptyState density="compact" role="status" busy title={m.candidate_loading({}, o)} />
-      ) : (
-        <EmptyState
-          density="compact"
-          tone="attention"
-          role="alert"
-          title={providerOutcomeText(current, locale)}
-          actions={
-            <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void retry()}>
-              {m.provider_refresh({}, o)}
-            </Button>
-          }
-        />
-      )}
+      {!resultScope &&
+        (current.ok ? (
+          <>
+            <p>
+              {current.page.sourceLabel} · {current.page.contextLabel} · {current.page.statusLabel}
+            </p>
+            {!current.page.rows.length && (
+              <EmptyState density="compact" role="status" title={m.provider_empty({}, o)} />
+            )}
+          </>
+        ) : current.reason === 'loading' ? (
+          <EmptyState density="compact" role="status" busy title={m.candidate_loading({}, o)} />
+        ) : (
+          <EmptyState
+            density="compact"
+            tone="attention"
+            role="alert"
+            title={providerOutcomeText(current, locale)}
+            actions={
+              <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void retry()}>
+                {m.provider_refresh({}, o)}
+              </Button>
+            }
+          />
+        ))}
       <ProviderReviewActions
+        onCustodyChange={(held, phase) => {
+          if (!held) setResultScope(undefined);
+          else if (phase === 'writing' && current.ok) setResultScope(current.page.scope);
+        }}
+        {...(!current.ok && current.reason === 'unavailable' && resultScope ? { currentScope: resultScope } : {})}
         page={current.ok ? current.page : undefined}
         locale={locale}
         transport={transport}

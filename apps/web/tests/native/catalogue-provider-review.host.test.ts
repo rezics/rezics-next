@@ -35,7 +35,7 @@ async function openReview(page: Page): Promise<void> {
   expect(response?.status()).toBe(200);
   expect(response?.headers()['cache-control']).toMatch(/private|no-store/i);
   await hydrate(page);
-  await page.getByRole('heading', { name: 'Import review queue' }).waitFor();
+  await page.getByRole('heading', { name: m.prq_title() }).waitFor();
 }
 
 async function chooseNamedContext(page: Page): Promise<void> {
@@ -45,7 +45,9 @@ async function chooseNamedContext(page: Page): Promise<void> {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     await page.getByRole('button', { name: 'Search', exact: true }).click();
-    const choose = page.getByRole('button', { name: 'Choose', exact: true }).first();
+    const choose = page
+      .getByRole('button', { name: m.rwqueuechoice_choose({ label: current.context.label }), exact: true })
+      .first();
     try {
       await choose.waitFor({ state: 'visible', timeout: 2_000 });
       await choose.click();
@@ -93,13 +95,7 @@ async function confirmDecision(page: Page, operation: 'accept' | 'reject'): Prom
   await dialog
     .getByRole('button', { name: operation === 'accept' ? 'Confirm acceptance' : 'Confirm rejection' })
     .click();
-  await page
-    .getByText(
-      operation === 'accept'
-        ? 'Accepted. Review public selection separately.'
-        : 'Rejected. The candidate was not deleted.',
-    )
-    .waitFor();
+  await page.getByText(operation === 'accept' ? m.provider_accepted() : m.provider_rejected()).waitFor();
 }
 
 async function bffQueueRequests() {
@@ -133,7 +129,6 @@ nativeTest(
     await waitForSuggestions(page);
     expect(await page.getByText('Open Library').count()).toBeGreaterThan(0);
     expect(await page.getByText(current.context.label).count()).toBeGreaterThan(0);
-    expect(await page.getByText(m.provider_visible_only({ limit: 20 })).count()).toBeGreaterThan(0);
     for (const book of current.books) await page.getByText(book.title).waitFor();
 
     const ready = await readProviderReviewPage(current.stack, 'alice', current.context.id);
@@ -169,10 +164,12 @@ nativeTest(
     expect(reads.some((request) => !request.failure)).toBe(true);
 
     await page.getByRole('checkbox', { name: new RegExp(current.books[0]!.title) }).click();
+    expect(await page.getByText(m.provider_visible_only({ limit: 20 })).count()).toBeGreaterThan(0);
     await confirmDecision(page, 'accept');
-    await page.getByRole('button', { name: 'Finish reviewing results' }).click();
+    await page.getByRole('button', { name: m.provider_finish() }).click();
     await page.getByRole('checkbox', { name: new RegExp(current.books[1]!.title) }).click();
     await confirmDecision(page, 'reject');
+    await page.getByRole('button', { name: m.provider_finish() }).click();
 
     const listing = (await (
       await current.stack.kernel(
@@ -216,7 +213,7 @@ nativeTest(
         retryable: true,
       }),
     });
-    await page.getByRole('button', { name: 'Refresh from start' }).click();
+    await page.getByRole('button', { name: m.prq_refresh_page(), exact: true }).click();
     await page.getByText(m.prq_unavailable()).waitFor();
     expect(await page.getByText(m.prq_empty()).count()).toBe(0);
   },
@@ -238,7 +235,8 @@ nativeTest(
 
     await page.getByRole('checkbox', { name: new RegExp(book.title) }).click();
     await confirmDecision(page, 'accept');
-    await page.getByRole('button', { name: 'Finish reviewing results' }).click();
+    await page.getByRole('button', { name: m.provider_finish() }).click();
+    await page.getByRole('button', { name: m.search_filters() }).click();
     await chooseBrowserSelect(page.getByLabel(m.prq_status()), m.prq_accepted());
     await page.getByRole('button', { name: m.prq_load(), exact: true }).click();
     await waitForSuggestions(page);
@@ -307,7 +305,8 @@ nativeTest(
     await waitForSuggestions(reviewerPage);
     await reviewerPage.getByRole('checkbox', { name: new RegExp(book.title) }).click();
     await confirmDecision(reviewerPage, 'accept');
-    await reviewerPage.getByRole('button', { name: 'Finish reviewing results' }).click();
+    await reviewerPage.getByRole('button', { name: m.provider_finish() }).click();
+    await reviewerPage.getByRole('button', { name: m.search_filters() }).click();
     await chooseBrowserSelect(reviewerPage.getByLabel(m.prq_status()), m.prq_accepted());
     await reviewerPage.getByRole('button', { name: m.prq_load(), exact: true }).click();
     await waitForSuggestions(reviewerPage);
@@ -330,7 +329,7 @@ nativeTest(
 
     const review = page.getByRole('region', { name: m.candidate_title(), exact: true });
     expect(await review.getByRole('button', { name: m.candidate_adopt(), exact: true }).isDisabled()).toBe(false);
-    await review.locator(`#include-${book.candidate}`).click();
+    await review.locator(`label[for="include-${book.candidate}"]`).click();
     await review.getByRole('button', { name: m.candidate_adopt(), exact: true }).click();
     await review.getByText(m.candidate_confirm_head({ head: '—' }), { exact: true }).waitFor();
 
@@ -350,7 +349,7 @@ nativeTest(
 );
 
 nativeTest(
-  'unknown decisions keep the original command; scope change retires unsubmitted confirmation',
+  'unknown decisions keep the original command; cancelled selections retire on scope change',
   360_000,
   async () => {
     const current = fixture!;
@@ -365,12 +364,13 @@ nativeTest(
     await page.getByRole('checkbox').nth(0).click();
     await page.getByRole('button', { name: 'Accept suggestion' }).click();
     await page.getByRole('alertdialog').waitFor({ state: 'visible' });
-    await page.getByLabel('Provider').fill('bangumi');
+    await page.getByRole('alertdialog').getByRole('button', { name: m.provider_cancel() }).click();
+    await page.getByRole('button', { name: m.search_filters() }).click();
+    await page.getByLabel(m.prq_source()).fill('bangumi');
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
     expect(await page.getByRole('button', { name: 'Confirm acceptance' }).count()).toBe(0);
 
-    await page.getByLabel('Provider').fill(providerReviewSource);
-    await chooseNamedContext(page);
+    expect(await page.getByRole('checkbox').count()).toBe(0);
     await loadScope(page);
     await waitForSuggestions(page);
 
@@ -393,9 +393,9 @@ nativeTest(
     await page.getByRole('button', { name: 'Accept suggestion' }).click();
     const dialog = page.getByRole('alertdialog');
     await dialog.getByRole('button', { name: 'Confirm acceptance' }).click();
-    await page.getByText('Accepted. Review public selection separately.').waitFor();
-    await page.getByText('Suggestions are unavailable. Try again.').waitFor();
-    expect(await page.getByRole('button', { name: 'Finish reviewing results' }).count()).toBe(0);
+    await page.getByText(m.provider_accepted()).waitFor();
+    await page.getByText(m.prq_uncertain()).waitFor();
+    expect(await page.getByRole('button', { name: m.provider_finish() }).count()).toBe(0);
 
     await current.stack.syncKernelRequests();
     const beforeRetry = current.stack
@@ -409,7 +409,7 @@ nativeTest(
     const originalKey = failed!.idempotencyKey;
 
     await page.getByRole('button', { name: 'Retry failed decisions' }).click();
-    await page.getByText('Accepted. Review public selection separately.').first().waitFor();
+    await page.getByText(m.provider_accepted()).first().waitFor();
     await current.stack.syncKernelRequests();
     const afterRetry = current.stack
       .kernelRequests()

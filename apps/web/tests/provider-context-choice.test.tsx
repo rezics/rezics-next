@@ -345,7 +345,6 @@ test('Actual named Context selection through native provider queue/preparation/e
       },
     ]);
     expect(fixture.calls.filter((call) => call.method === 'POST' && call.path.endsWith(':accept'))).toHaveLength(1);
-    expect(mounted.host.textContent).toContain(m.provider_unavailable());
     expect(mounted.host.textContent).toContain(m.prq_uncertain());
     expect([...mounted.host.querySelectorAll('button')].some((node) => node.textContent === m.provider_finish())).toBe(
       false,
@@ -414,11 +413,12 @@ test('query/cursor/source fields refuse invalid values and deleted/hidden exact 
   try {
     await chooseNamed(mounted.host);
     await load(mounted.host);
+    await click(mounted.host, m.search_filters());
     await click(mounted.host, m.rwqueuechoice_change());
     await until(() => !!mounted.host.querySelector('li[aria-current="true"]'));
     const previousSearch = retained(button(mounted.host, m.provider_scope_find()), 'onClick');
     fixture.setChoiceStatus(404);
-    await click(mounted.host, m.prq_retry_page());
+    await click(mounted.host, m.prq_refresh_page());
     await until(() => mounted.host.textContent!.includes(m.provider_scope_denied()));
     expect(mounted.host.querySelector('[role="checkbox"]')).toBeNull();
     expect(mounted.host.textContent).not.toContain('Book editors');
@@ -520,6 +520,8 @@ for (const replacement of ['scope', 'client', 'visit', 'unmount'] as const) {
       const confirm = retained(button(dialog, m.provider_confirm_accept()), 'onClick');
       const before = fixture.calls.length;
       if (replacement === 'scope') {
+        await click(dialog, m.provider_cancel());
+        await click(mounted.host, m.search_filters());
         await field(mounted.host, m.prq_source(), 'bangumi');
         await field(mounted.host, m.prq_source(), 'wikidata');
       } else if (replacement === 'client') await mounted.replaceClient();
@@ -687,7 +689,7 @@ test('independently refused exact Subjects conceal only their rows and selection
     expect(dialog.textContent).not.toContain('wikidata-2');
     await click(dialog, m.provider_cancel());
     fixture.setSubjectStatus(hidden, 503);
-    await click(mounted.host, m.prq_retry_page());
+    await click(mounted.host, m.prq_refresh_page());
     await until(() => mounted.host.querySelectorAll('[role="checkbox"]').length === 2);
     expect(mounted.host.textContent).toContain(m.prq_comparison_unavailable());
     expect(
@@ -703,7 +705,7 @@ test('independently refused exact Subjects conceal only their rows and selection
       candidate.statement.id = candidate.id;
       fixture.suggestions.push(candidate);
     }
-    await click(mounted.host, m.prq_retry_page());
+    await click(mounted.host, m.prq_refresh_page());
     await until(() => mounted.host.querySelectorAll('[role="checkbox"]').length === 20);
     await selectRows(mounted.host, 20);
     await click(mounted.host, m.candidate_accept());
@@ -717,7 +719,7 @@ test('independently refused exact Subjects conceal only their rows and selection
 
 for (const replacement of ['scope', 'client', 'visit', 'unmount'] as const)
   for (const mode of ['search', 'resolve', 'queue', 'prepare', 'decision', 'reread'] as const) {
-    test(`late ${mode} success/finally cannot publish after ${replacement} changes the mounted owner`, async () => {
+    test(`mounted ${mode} keeps its original owner during a ${replacement} change`, async () => {
       const mounted = await mount();
       let disposed = false;
       let waiting: ReturnType<typeof hold> | undefined;
@@ -748,6 +750,14 @@ for (const replacement of ['scope', 'client', 'visit', 'unmount'] as const)
         }
         await waiting.entered.promise;
         if (replacement === 'scope') {
+          if (mode === 'decision' || mode === 'reread') {
+            // The sealed receipt owns the scope until readback. No new query can replace it.
+            expect(mounted.host.querySelector('form[hidden] fieldset[disabled]')).not.toBeNull();
+            await act(async () => waiting!.delivered.resolve());
+            await until(() => mounted.host.textContent!.includes(m.provider_accepted()));
+            return;
+          }
+          if (mode === 'queue' || mode === 'prepare') await click(mounted.host, m.search_filters());
           // Search/choice is in the form's lifetime; a source change must also retire that work.
           await field(mounted.host, m.prq_source(), 'bangumi');
           await field(mounted.host, m.prq_source(), 'wikidata');
@@ -790,7 +800,8 @@ test('retained Context Next and choice callbacks cannot dispatch after query/pag
     fixture.setDirectory([fixture.editorial], 'original-opaque-next');
     await click(mounted.host, m.provider_scope_find());
     await until(
-      () => !![...mounted.host.querySelectorAll('button')].find((entry) => entry.textContent === m.setup_context_next()),
+      () =>
+        !![...mounted.host.querySelectorAll('button')].find((entry) => entry.textContent === m.setup_context_next()),
     );
     const next = retained(button(mounted.host, m.setup_context_next()), 'onClick');
     const choose = retained(button(mounted.host, m.provider_scope_choose()), 'onClick');
@@ -840,6 +851,7 @@ test('Context changes resume the exact directory page, cancel safely and retire 
     await selectRows(host);
     const oldAccept = retained(button(host, m.candidate_accept()), 'onClick');
     pending = hold('search');
+    await click(host, m.search_filters());
     await click(host, m.rwqueuechoice_change());
     await pending.entered.promise;
     expect((window.document.activeElement as unknown as HTMLInputElement).value).toBe('Book');
@@ -868,6 +880,7 @@ test('Context changes resume the exact directory page, cancel safely and retire 
     await load(host);
     await selectRows(host);
     const currentAccept = retained(button(host, m.candidate_accept()), 'onClick');
+    await click(host, m.search_filters());
     await click(host, m.rwqueuechoice_change());
     await click(host, m.prq_global());
     await until(() => host.textContent!.includes(m.provider_scope_selected({ label: m.prq_global() })));
@@ -943,7 +956,7 @@ test('a pending page refresh keeps the comparison readable and retires the previ
     await click(mounted.host, m.rw_editions_review_selection());
     expect(window.document.activeElement?.getAttribute('aria-label')).toBe(m.provider_selection());
     const waiting = hold('queue');
-    await click(mounted.host, m.prq_retry_page());
+    await click(mounted.host, m.prq_refresh_page());
     await waiting.entered.promise;
     expect(mounted.host.textContent).toContain('1946');
     expect(mounted.host.textContent).toContain(m.prq_loading());
