@@ -51,6 +51,8 @@ set a cost or latency ceiling to exclude unmeasured rows. Score sorting puts com
 Filters apply to rankings and their identified evidence. Changing filters in Rankings clears the prior selection.
 **Best value by budget** filters to the price frontier within each evidence source.
 The weighted index always uses the underlying version data.
+The second selection brings the comparison into view. Use **Edit versions and weights** to change
+weights. Each column shows the applied multiplier. Follow a version score to inspect its evidence.
 Each answer identifies its condition and score. Overall score, task coverage and sample count come
 from that condition’s ranking across the version. HTTPS claims show their destination before opening.
 
