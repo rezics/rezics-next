@@ -16,10 +16,10 @@ import {
   type PopulationInput,
   type PopulationItem,
 } from './subject-rating-populations';
-import { QUESTION, displayRating, PUBLIC_RATING_SCALE, type RatingQuestion } from './subject-ratings';
+import type { RatingQuestion } from './subject-ratings';
 import { admitRatingRetry } from './rating-retry-admission';
 import { useRetryWait } from '../../kernel/use-retry-wait';
-import { RatingSourceStatus } from './subject-ratings-view';
+import { RatingAggregate, RatingSourceStatus } from './subject-ratings-view';
 import { usePopulationPageFocus } from './population-page-focus';
 import {
   acceptPopulationPage,
@@ -730,47 +730,9 @@ function PopulationFigure({
   if (item.figure.kind !== 'ready')
     return <RatingSourceStatus outcome={item.figure} source="comparison" locale={locale} showLabel={false} />;
   const figure = item.figure.value;
-  const number = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
-  const threshold = ['episode', 'character'].includes(question.grain) ? 10 : 5;
-  const mean = figure.mean;
   return (
     <div className="space-y-2">
-      {figure.freshness?.updating ? (
-        <>
-          <p>{m.subject_ratings_realm_count({ count: number(figure.count), population: item.name }, options)}</p>
-          <p role="status" className="text-muted-foreground">
-            {m.rating_public_updating({}, options)}
-          </p>
-        </>
-      ) : figure.count === 0 ? (
-        <p className="text-muted-foreground">{m.subject_ratings_empty({}, options)}</p>
-      ) : (
-        <>
-          {figure.remaining !== undefined || figure.count < threshold ? (
-            <p className="text-muted-foreground">
-              {m.subject_ratings_remaining({ count: number(figure.remaining ?? threshold - figure.count) }, options)}
-            </p>
-          ) : mean !== undefined &&
-            Number.isFinite(mean) &&
-            mean >= question.scale.min &&
-            mean <= question.scale.max ? (
-            <p className="text-2xl font-semibold tabular-nums">
-              {m.rating_public_mean(
-                {
-                  mean: number(question.id === QUESTION ? displayRating(mean, question.scale) : mean),
-                  maximum: number(question.id === QUESTION ? PUBLIC_RATING_SCALE.max : question.scale.max),
-                },
-                options,
-              )}
-            </p>
-          ) : (
-            <p className="text-muted-foreground">{m.subject_ratings_figure_unavailable({}, options)}</p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {m.subject_ratings_realm_count({ count: number(figure.count), population: item.name }, options)}
-          </p>
-        </>
-      )}
+      <RatingAggregate figure={figure} question={question} locale={locale} />
       {figure.freshness?.asOf && (
         <p className="text-muted-foreground">
           {m.rating_population_as_of(
