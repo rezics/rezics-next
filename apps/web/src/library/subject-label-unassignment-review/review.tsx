@@ -87,20 +87,21 @@ export function SubjectLabelUnassignmentReview({
     <section
       aria-labelledby={headingId}
       data-subject-label-review-card
-      className="h-auto min-w-0 max-w-2xl basis-full space-y-3 rounded-xl border border-border bg-muted/20 p-4 [overflow-wrap:anywhere] sm:p-5"
+      className="grid min-w-0 max-w-2xl basis-full scroll-my-20 gap-2 rounded-xl border bg-muted/20 p-3 [overflow-wrap:anywhere]"
     >
-      <h3 id={headingId} className="m-0 text-sm font-semibold">
+      <h2 id={headingId} className="m-0 font-semibold">
         {m.library_subject_label_unassign_review_heading()}
-      </h3>
+      </h2>
       <LabelRelationship subjectName={review.subjectLabel} labelName={review.labelName} />
-      <p className="h-auto min-w-0 break-words text-sm [overflow-wrap:anywhere]">
-        {m.library_subject_label_review_relationship({ name: review.labelName, subject: review.subjectLabel })}
-      </p>
       <p className="text-sm text-muted-foreground">{m.library_subject_label_review_effect()}</p>
       <p className="text-sm text-muted-foreground">{m.library_labels_member_scope()}</p>
-      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
         <Button
           type="button"
+          aria-description={m.library_subject_label_review_relationship({
+            name: review.labelName,
+            subject: review.subjectLabel,
+          })}
           data-subject-label-review-confirm
           ref={actionRef}
           disabled={!canConfirm}

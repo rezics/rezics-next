@@ -41,7 +41,7 @@ function SubjectLabelsStory({ count = 3 }: { count?: number }) {
     'library_label.assign',
     'library_label.unassign',
   ]);
-  setLibraryLabelStorySizes({ subject: count });
+  setLibraryLabelStorySizes({ subject: count, scenario: 'subject' });
   return <PageStory visitor="Signed In" {...member} prepareFixture={prepareLibraryVisit} path={pagePaths.subject} />;
 }
 

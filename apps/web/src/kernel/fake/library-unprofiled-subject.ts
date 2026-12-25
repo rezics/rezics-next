@@ -32,7 +32,7 @@ const subject: SubjectRead['subject'] = {
   sourceRecords: [],
 };
 
-function subjectRead(request: Request): SubjectRead {
+export function unprofiledSubjectRead(request: Request): SubjectRead {
   const locale = request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
   return {
     subject,
@@ -84,7 +84,7 @@ export const routes: FakeRoute[] = [
         properties: demoFixtures.properties,
         redirects: {},
         types: demoFixtures.types,
-        summaries: { [unprofiledSubjectId]: subjectRead(request).summary! },
+        summaries: { [unprofiledSubjectId]: unprofiledSubjectRead(request).summary! },
         accounts: [],
       };
       const response = await pageRead(fixtures, request);
@@ -111,6 +111,6 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/subjects/${unprofiledSubjectId}`,
-    story: ({ request }) => ({ status: 200, ...subjectRead(request) }),
+    story: ({ request }) => ({ status: 200, ...unprofiledSubjectRead(request) }),
   },
 ];

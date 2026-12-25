@@ -9702,6 +9702,7 @@
   "library_subject_label_review_relationship": "“{subject}”에서 “{name}”을(를) 제거할까요?",
   "library_subject_label_review_remove": "이 주제에서 제거",
   "library_subject_label_review_stale": "이 라벨 선택지가 바뀌었습니다. 현재 목록에서 다시 선택하세요.",
+  "library_subject_label_steps_assignment_unknown": "‘{name}’ 라벨을 만들었습니다. 라벨이 지정되었는지는 확인하지 못했습니다.",
   "library_subject_label_steps_assign": "선택한 라벨을 이 주제에 지정할 준비가 되었습니다.",
   "library_subject_label_steps_conflict": "이 변경은 현재 라벨과 충돌합니다. 다른 변경을 시작하기 전에 목록을 확인하세요.",
   "library_subject_label_steps_continue": "계속",
