@@ -7,6 +7,7 @@ import type { AtlasReference, AtlasSource } from '@rezics/document/atlas';
 import { atlasNewHref, useAtlasSession } from '../../atlas/api';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { websiteSignInHref } from '../../session/return-target';
 import { exactRevisionHref } from '../exact-revision-href';
 import type { ReplyQuoteReceiver } from '../reply-quote-blocks';
 import { BoardCompare } from './compare';
@@ -113,9 +114,13 @@ function PublishedSubject({
 
 function PromoteMap({ source }: { source: AtlasSource }) {
   const session = useAtlasSession();
-  if (!session.ready || !session.writable) return null;
+  if (!session.ready || (session.reader && !session.writable)) return null;
+  const address = atlasNewHref(source);
   return (
-    <a className={buttonVariants({ variant: 'outline', size: 'sm', className: action })} href={atlasNewHref(source)}>
+    <a
+      className={buttonVariants({ variant: 'outline', size: 'sm', className: action })}
+      href={session.reader ? address : websiteSignInHref(address)}
+    >
       {m.atlas_embed_promote()}
     </a>
   );

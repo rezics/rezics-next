@@ -23,7 +23,7 @@ is shared with them. An inaccessible version offers a retry and a separate link 
 
 The header copies an exact version link. Use the reader to share a specific location. The reader
 checks access to the original Post separately for each map. An atlas copy keeps its references and
-opens in Studio for review. A reader can copy a public atlas into their own workspace. A Realm
+opens in Studio for review. A reader can copy a public atlas into their own workspace. Guests can choose the same create and copy actions, then sign in to continue. A Realm
 manager can copy a Realm atlas within that Realm. The original version link appears only while
 the server discloses it.
 

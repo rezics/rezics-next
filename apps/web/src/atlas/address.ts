@@ -28,6 +28,11 @@ export function atlasHref(ref: AtlasReference, mode: 'read' | 'edit' | 'copy' = 
   if (mode === 'read') return atlasPath(getLocale(), ref);
   return withQuery('/' + getLocale() + '/atlases/' + encodeURIComponent(ref.id) + '/' + mode, {
     revision: ref.revision,
+    sheet: ref.sheet,
+    marker: ref.marker,
+    at: ref.at,
+    branch: ref.branch,
+    layers: ref.layers && JSON.stringify(ref.layers),
   });
 }
 

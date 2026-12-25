@@ -10,7 +10,7 @@ import { PageHeading } from '../shell/page-heading';
 import { CopyDiscussionLink } from '../threads/copy-discussion-link';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { atlasHref, atlasListHref, useAtlasCommand, useAtlasDetail, useAtlasSession } from './api';
-import { atlasActions, atlasHome, releaseCommand, type ReleaseAction } from './gallery-model';
+import { atlasActions, publicCopy, atlasHome, releaseCommand, type ReleaseAction } from './gallery-model';
 import {
   AtlasFailure,
   AtlasPending,
@@ -24,28 +24,37 @@ import {
 import { useGalleryReturn } from './gallery-navigation';
 import { AtlasReader } from './reader';
 
-export function AtlasMetadata({ atlas, writable }: { atlas: AtlasDetail; writable: boolean }) {
+function AtlasMetadata({
+  atlas,
+  writable,
+  guest,
+  selected,
+}: {
+  atlas: AtlasDetail;
+  writable: boolean;
+  guest: boolean;
+  selected: AtlasReference;
+}) {
   const home = atlasHome(atlas);
   const origin = useGalleryReturn(atlas);
   const from = origin ? origin.scope : home.scope;
-  const selected = { id: atlas.id, revision: atlas.revision };
+
   const { edit, copy } = atlasActions(atlas, writable);
   return (
-    <header className="grid min-w-0 gap-3">
-      <a
-        className="inline-flex w-fit items-center gap-1 text-sm hover:underline"
-        href={origin?.href ?? atlasListHref(home)}
-        onClick={origin?.back}
-      >
-        <ChevronLeft aria-hidden className="size-4" />
-        {from === 'realm'
-          ? m.atlas_gallery_realm()
-          : from === 'mine'
-            ? m.atlas_gallery_mine()
-            : m.atlas_gallery_title()}
-      </a>
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-        <PageHeading className="flex-1 basis-52">{atlas.title}</PageHeading>
+    <header className="grid min-w-0 gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <a
+          className="inline-flex w-fit items-center gap-1 text-sm hover:underline"
+          href={origin?.href ?? atlasListHref(home)}
+          onClick={origin?.back}
+        >
+          <ChevronLeft aria-hidden className="size-4" />
+          {from === 'realm'
+            ? m.atlas_gallery_realm()
+            : from === 'mine'
+              ? m.atlas_gallery_mine()
+              : m.atlas_gallery_title()}
+        </a>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {edit ? (
             <a
@@ -56,18 +65,19 @@ export function AtlasMetadata({ atlas, writable }: { atlas: AtlasDetail; writabl
               {atlas.revision === atlas.latest ? m.library_collection_edit() : m.tpl_gallery_edit_revision()}
             </a>
           ) : null}
-          {copy ? (
+          {copy || (guest && publicCopy(atlas)) ? (
             <a
               className={buttonVariants({ variant: 'outline', className: control })}
-              href={atlasHref(selected, 'copy')}
+              href={guest ? websiteSignInHref(atlasHref(selected, 'copy')) : atlasHref(selected, 'copy')}
             >
               <Copy aria-hidden />
               {m.tpl_gallery_fork()}
             </a>
           ) : null}
-          <CopyDiscussionLink copyOnly href={atlasHref(selected)} />
+          <CopyDiscussionLink copyOnly href={atlasHref({ id: atlas.id, revision: atlas.revision })} />
         </div>
       </div>
+      <PageHeading>{atlas.title}</PageHeading>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <AtlasStatus atlas={atlas} />
         {atlas.latest !== atlas.revision && atlas.latest !== atlas.published ? (
@@ -82,14 +92,6 @@ export function AtlasMetadata({ atlas, writable }: { atlas: AtlasDetail; writabl
           </a>
         ) : null}
       </div>
-      {atlas.description ? <p className="leading-7 whitespace-pre-wrap wrap-anywhere">{atlas.description}</p> : null}
-      {atlas.subjectIds.length ? (
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {atlas.subjectIds.map((subjectId) => (
-            <AtlasSubject key={subjectId} id={subjectId} href={atlasListHref({ ...home, subjectId })} />
-          ))}
-        </div>
-      ) : null}
     </header>
   );
 }
@@ -265,7 +267,6 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
   if (!atlas || stale) return <AtlasPending />;
   return (
     <PreviewScope identity={atlas.version}>
-      <AtlasMetadata atlas={atlas} writable={session.writable} />
       {saved === atlas.version ? (
         <p role="status" className="text-sm">
           {m.atlas_gallery_updated()}
@@ -280,6 +281,7 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
         </p>
       ) : null}
       <AtlasBody
+        guest={!session.reader}
         view={view}
         atlas={atlas}
         writable={session.writable}
@@ -298,15 +300,26 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
   );
 }
 
-export function AtlasBody({ view, ...release }: PageProps & ReleaseProps) {
+export function AtlasBody({ view, guest, ...release }: PageProps & ReleaseProps & { guest: boolean }) {
   const { atlas } = release;
-  // Public versions equal the selected revision. AtlasReader already scopes its own visit.
-  const reader = <AtlasReader atlas={atlas} view={view} />;
   return (
     <>
-      {!atlas.editable ? reader : null}
+      <AtlasReader
+        atlas={atlas}
+        view={view}
+        header={(selected) => (
+          <AtlasMetadata atlas={atlas} writable={release.writable} guest={guest} selected={selected} />
+        )}
+      />
+      {atlas.description ? <p className="leading-7 whitespace-pre-wrap wrap-anywhere">{atlas.description}</p> : null}
+      {atlas.subjectIds.length ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {atlas.subjectIds.map((subjectId) => (
+            <AtlasSubject key={subjectId} id={subjectId} href={atlasListHref({ ...atlasHome(atlas), subjectId })} />
+          ))}
+        </div>
+      ) : null}
       <Versions key={atlas.version} {...release} />
-      {atlas.editable ? reader : null}
     </>
   );
 }
@@ -314,7 +327,7 @@ export function AtlasBody({ view, ...release }: PageProps & ReleaseProps) {
 export function AtlasPage({ view }: PageProps) {
   const session = useAtlasSession();
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-5 px-3 py-6 sm:px-6">
+    <div className="mx-auto grid w-full max-w-6xl gap-3 px-3 py-2 sm:px-6">
       {session.ready ? (
         <Selection key={JSON.stringify([session.identity, getLocale(), view])} view={view} session={session} />
       ) : (
