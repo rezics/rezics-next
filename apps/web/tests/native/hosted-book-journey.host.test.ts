@@ -1335,7 +1335,7 @@ nativeTest(
       await reader
         .locator('[data-slot="hosted-subject-contents"]')
         .getByRole('status')
-        .filter({ hasText: m.book_reader_catalogues_empty({}, options) })
+        .filter({ hasText: m.book_contents_no_chapters({}, options) })
         .waitFor({ state: 'visible' });
 
       expect(new URL(reader.url()).pathname).toBe(new URL(overview).pathname);

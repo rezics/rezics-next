@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/u
 import { Suspense, use, useState } from 'react';
 import { hostedBookAddressHref, hostedBookSubjectHref } from '../../../books/reader/address';
 import {
+  preparePublicationChoices,
   prepareStressCheckpoint,
   stressCheckpointChapter,
   stressCheckpointReader,
@@ -27,6 +28,7 @@ import {
   catalogueStressVolumeSubject,
   novelCatalogueStress,
 } from '../../../kernel/fixtures/book-catalogue-stress';
+import { bookSeries, bookLong } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
@@ -40,7 +42,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Choose a publication as a guest or resume a saved passage in The Meridian Register.',
+        component: 'Open a single book, compare volumes or return to a saved passage.',
       },
     },
   },
@@ -56,15 +58,58 @@ export const PublicationSelection: Story = {
   render: () => <PageStory visitor="Signed Out" path={entry} />,
 };
 
+const prepareVolumes = () => preparePublicationChoices(bookSeries.id);
+const prepareEmpty = () => preparePublicationChoices(bookLong.id);
+
+export const PublishedVolumes: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={hostedBookSubjectHref(bookSeries.id, 'en').slice('/en'.length)}
+      prepareFixture={prepareVolumes}
+    />
+  ),
+};
+
+export const NoPublishedBooks: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={hostedBookSubjectHref(bookLong.id, 'en').slice('/en'.length)}
+      prepareFixture={prepareEmpty}
+    />
+  ),
+};
+
+export const ReturnToVolume: Story = {
+  ...PublishedVolumes,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    const heading = await canvas.findByText(m.book_reader_catalogues_heading());
+    const choices = within(heading.closest('section')!);
+    const second = within(choices.getByRole('list')).getAllByRole('link')[1]!;
+    const name = second.textContent!;
+    second.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await canvas.findByRole('link', { name: /The windfall/ }));
+    await canvas.findByRole('article');
+    canvas.getByRole('link', { name: m.book_reader_catalogues_return() }).focus();
+    await userEvent.keyboard('{Enter}');
+    const selected = await canvas.findByRole('link', { name });
+    await waitFor(() => expect(selected).toHaveFocus());
+  },
+};
+
 export const GuestTraversal: Story = {
   ...PublicationSelection,
   tags: ['!dev', 'interaction'],
   play: async ({ canvas, canvasElement, userEvent }) => {
-    await expect(
-      await canvas.findByRole('heading', { level: 1, name: m.book_reader_catalogues_heading() }),
-    ).toBeVisible();
-    await userEvent.click(await canvas.findByRole('link', { name: novelCatalogueStress.label }));
     await expand(canvas, contentsButton(catalogueStressVolume(1)));
+    await expect(canvas.queryByRole('link', { name: m.book_reader_catalogues_return() })).toBeNull();
+    await expect(canvas.getByRole('link', { name: m.publication_back() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/subjects/${novelCatalogueStress.id}`,
+    );
     await expand(canvas, contentsButton(catalogueStressPartLabel(1)));
     await userEvent.click(
       await canvas.findByRole('link', { name: `${m.book_reader_open_chapter()} · ${chapterTitle(1)}` }),
@@ -130,7 +175,6 @@ export const ContinueReading: Story = {
     />
   ),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('link', { name: novelCatalogueStress.label }));
     const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
     const target = new URL(resume.getAttribute('href')!, window.location.origin);
     await expect(target.searchParams.get('view')).toBe('chapter');

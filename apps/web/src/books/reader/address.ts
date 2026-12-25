@@ -26,6 +26,12 @@ export const bookLanguagePreferenceSchema = v.pipe(
 
 /** A work return is the Subject owner's public destination, separate from an exact chapter or catalogue. */
 export function bookWorkReturn(value: unknown, locale?: Locale): string | undefined {
+  // Discovery can name the Subject without knowing its current public slug.
+  if (typeof value === 'string') {
+    const match = /^\/([^/]+)\/subjects\/([^/]+)$/.exec(value);
+    if (match && v.is(v.picklist(locales), match[1]) && (!locale || match[1] === locale) && v.is(hostedId, match[2]))
+      return value;
+  }
   const accepted = subjectVisitReturn(value, locale);
   return accepted && /^\/[^/]+\/subjects\//.test(accepted) ? accepted : undefined;
 }
