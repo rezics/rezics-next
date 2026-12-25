@@ -1,3 +1,4 @@
+import { chapterWindow, linkedChapterTitle } from './catalogue-chapters';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -11,7 +12,7 @@ import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { readHostedDiscovery } from './discovery';
-import { hostedId, type HostedFailure } from './native-api';
+import { createHostedCatalogueApi, hostedId, type HostedFailure } from './native-api';
 import { readHostedSubjectBranch, resolveSubjectBookAction } from './subject-contents-model';
 
 const shared = {
@@ -97,4 +98,38 @@ export const readSubjectBookAction = createServerFn({ method: 'GET' })
     const reader = await preparedContentReader(locale, viewer);
     if (reader.state !== 'prepared') return null;
     return resolveSubjectBookAction(reader.client, reader.authorization, subjectId, locale, reader.signal);
+  });
+
+export const readCatalogueChapterWindow = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({
+        locale: shared.locale,
+        viewer: shared.viewer,
+        id: v.pipe(v.string(), v.uuid()),
+        context: v.pipe(v.string(), v.uuid()),
+        inverse: v.boolean(),
+        spoiler: v.picklist([0, 1, 2]),
+        cursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(8192))),
+      }),
+      input,
+    ),
+  )
+  .handler(async ({ data }) => {
+    const reader = await preparedContentReader(data.locale, data.viewer);
+    if (reader.state !== 'prepared') return null;
+    return chapterWindow(reader.client, data, reader.signal);
+  });
+
+export const readLinkedChapter = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({ locale: shared.locale, viewer: shared.viewer, href: v.pipe(v.string(), v.maxLength(1024)) }),
+      input,
+    ),
+  )
+  .handler(async ({ data }) => {
+    const reader = await preparedContentReader(data.locale, data.viewer);
+    if (reader.state !== 'prepared') return null;
+    return linkedChapterTitle(createHostedCatalogueApi(reader.client, reader.authorization, reader.signal), data.href);
   });

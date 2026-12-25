@@ -507,9 +507,9 @@ test.each(locales)(
       expect(row.querySelector('bdi')?.textContent).not.toBe(type);
       const browse = [...row.querySelectorAll<HTMLAnchorElement>('a')];
       expect(browse.map((link) => link.getAttribute('href'))).toEqual([bookDiscoveryHref(locale, type)]);
-      expect(browse[0]!.target === '_blank' && browse[0]!.rel.includes('noopener')).toBe(true);
+      expect(browse[0]!.target).toBe('');
       const shelf = personal.find((link) => link.getAttribute('href') === shelfHref(locale, { type }))!;
-      expect(shelf.target === '_blank' && shelf.rel.includes('noopener')).toBe(true);
+      expect(shelf.target).toBe('');
       const destination = new URL(shelf.href);
       expect([...destination.searchParams]).toEqual([['type', type]]);
       const search = validateShelfSearch(Object.fromEntries(destination.searchParams));
@@ -517,7 +517,7 @@ test.each(locales)(
         resolveShelfPresentation(search, { layouts: { [type]: 'table' }, gridSize: 'small' }).display,
       ).toMatchObject({ layout: 'table', size: 's', layoutExplicit: false });
     }
-    expect(host.querySelector('form')?.target).toBe('_blank');
+    expect(host.querySelector('form')?.target).toBe('');
     expect(new URL(host.querySelector<HTMLAnchorElement>('a[href$="/library/continue"]')!.href).search).toBe('');
     expect(libraryContinueQuery(locale).queryKey).toEqual(['library-continue', locale, '']);
   },
@@ -570,7 +570,7 @@ test.each(bookCatalogueTypes)(
     await render(<LiteraryReaderEntry {...input} />);
     const shelf = host.querySelector<HTMLAnchorElement>('a[href*="/library?"]')!;
     expect(shelf.getAttribute('href')).toBe(shelfHref('en', { type }));
-    expect(shelf.target).toBe('_blank');
+    expect(shelf.target).toBe('');
     expect(host.querySelector('[data-type]')?.getAttribute('data-type')).toBe(type);
     expect(host.querySelectorAll('[data-slot="literary-window"] li[data-statement-id]').length).toBeLessThanOrEqual(
       input.windows.reduce((total, window) => total + (window.limit ?? 0), 0),

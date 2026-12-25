@@ -30,7 +30,7 @@ export const PublicEntry: Story = {
   render: () => <BookListVisit key={getLocale()} />,
   play: async ({ canvas, canvasElement }) => {
     const input = await canvas.findByRole('searchbox', {
-      name: (name) => name.startsWith(m.book_curate_search()) && name.includes(m.books_catalogue_new_tab()),
+      name: m.book_curate_search(),
     });
     await expect(input).toBeVisible();
     await expect(canvas.queryByRole('combobox', { name: m.books_catalogue_kind() })).toBeNull();
@@ -72,7 +72,7 @@ export const CompareEditions: Story = {
     />
   ),
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const input = await canvas.findByRole('searchbox', { name: (name) => name.includes(m.books_catalogue_new_tab()) });
+    const input = await canvas.findByRole('searchbox', { name: m.book_curate_search() });
     await userEvent.click(input);
     await userEvent.paste('ISBN-10: 4-9910000-2-5');
     await userEvent.keyboard('{Enter}');

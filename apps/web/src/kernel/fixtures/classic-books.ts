@@ -148,9 +148,9 @@ for (const [index, [chapterLabel, page]] of redChamberContents.chapters.entries(
   const position = index + 1;
   const source = new URL(encodeURIComponent(page!), redChamberContents.source).href;
   const id = classicFixtureId(redChamber.id, 600 + index);
-  const chapter = node(
+  node(
     id,
-    'schema:CreativeWork',
+    'schema:Chapter',
     {
       en: `Chapter ${position}`,
       'zh-Hans': chapterLabel!,
@@ -159,12 +159,12 @@ for (const [index, [chapterLabel, page]] of redChamberContents.chapters.entries(
     {},
     source,
   );
-  const membership = statement(classicFixtureId(redChamber.id, 800 + index), 'wdt:P361', redChamber.id, indexRevision);
+  const membership = statement(classicFixtureId(redChamber.id, 800 + index), 'rezics:chapter', id, indexRevision);
   membership.qualifiers.push({
     property: { id: 'schema:position', data_type: release.properties['schema:position']!.datatype },
     value: { type: 'value', content: String(position) },
   });
-  add(chapter, membership);
+  add(nodes.get(redChamber.id)!, membership);
 }
 
 export function classicBook(key: string): ClassicBook {
@@ -208,14 +208,20 @@ export function classicSummary(id: string, locale = 'en'): Summary & { label: No
 export function classicSubjectRead(id: string, locale: string, context = globalContext): SubjectRead {
   const item = nodes.get(id)!;
   const related: SubjectRead['related'] = {};
-  for (const row of Object.values(item.statements).flat()) {
+  const statements = Object.fromEntries(
+    Object.entries(item.statements).map(([property, rows]) => [
+      property,
+      property === 'rezics:chapter' ? rows.slice(0, 12) : rows,
+    ]),
+  );
+  for (const row of Object.values(statements).flat()) {
     const property = row.property.id;
     related[property] = { labels: release.properties[property]!.labels };
     if (row.value.type !== 'value' || typeof row.value.content !== 'string') continue;
     const target = nodes.get(row.value.content);
     if (target) related[target.id] = { ...classicSummary(target.id, locale), labels: target.labels };
   }
-  return { subject: { ...item, context }, summary: classicSummary(id, locale), related, account: null };
+  return { subject: { ...item, statements, context }, summary: classicSummary(id, locale), related, account: null };
 }
 
 export function classicRelationRows(id: string, property: string, inverse: boolean, locale: string) {

@@ -182,6 +182,13 @@ export function parseCanonicalChapterHref(href: string) {
     return { input: visit.output, release: chapter.search.release, selection: chapter.selection };
 }
 
+/** Only the Reader's public, exact link can be copied into Knowledge or a catalogue statement. */
+export function pastedChapter(address: string, origin: string) {
+  const href = address.trim();
+  const path = href.startsWith(origin + '/') ? href.slice(origin.length) : href;
+  return parseCanonicalChapterHref(path) ? path : undefined;
+}
+
 /** Keep the active Book's preference for future chapters, independently of the exact body being opened. */
 export function hostedBookLanguageSearch(address: BookAddress, catalogueId = address.publication.id) {
   const preference = address.languagePreference;

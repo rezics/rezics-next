@@ -421,7 +421,8 @@ test('uncertain existing-notebook creation retries the original key, credential 
 test('new-notebook creation remains the default after leaving an existing placement', async () => {
   const page = await harness();
   const chapter = `/en/books/${notebookId}/read?view=chapter&release=${structureRevisionId}&occurrence=${placementId}&bodyPost=${knowledgeDocumentId}&bodyRevision=${knowledgeRevisionId}&bodySha256=${'a'.repeat(64)}`;
-  const { chapterSource, pastedChapter } = await import('../src/knowledge/chapter-source');
+  const { chapterSource } = await import('../src/knowledge/chapter-source');
+  const { pastedChapter } = await import('../src/books/reader/address');
   const origin = dom.window.location.origin;
   expect(pastedChapter(origin + chapter, origin)).toBe(chapter);
   expect(pastedChapter('https://elsewhere.invalid' + chapter, origin)).toBeUndefined();

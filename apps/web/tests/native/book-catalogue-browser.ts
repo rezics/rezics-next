@@ -69,17 +69,13 @@ export function problemCode(body: unknown): string | undefined {
   return typeof body.code === 'string' && /^[a-z0-9_]{1,64}$/u.test(body.code) ? body.code : undefined;
 }
 
-export async function openNewTabFromLink(
-  page: Page,
-  link: Locator,
-  label: string,
-  onOpen?: (popup: Page) => void,
-): Promise<Page> {
-  const [opened] = await Promise.all([page.context().waitForEvent('page'), link.click()]);
-  onOpen?.(opened);
-  await opened.waitForLoadState('domcontentloaded');
-  await pageReady(opened, label);
-  return opened;
+export async function followBookLink(page: Page, link: Locator, label: string): Promise<void> {
+  const href = await link.getAttribute('href');
+  if (!href) throw new Error(`Missing destination for ${label}`);
+  const destination = new URL(href, page.url());
+  await link.click();
+  await page.waitForURL(destination.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(page, label);
 }
 
 /** Follow the installed Books, Search and bibliography controls to the Work that owns the Reader visit. */
@@ -92,16 +88,13 @@ export async function openBookThroughEdition(
 ): Promise<Page> {
   const booksUrl = new URL('/en/books', web).href;
   await browserExpect(books).toHaveURL(booksUrl);
-  const form = books.locator('form[data-header-search]');
+  const form = books.locator('[data-header-search] form');
   await form.getByRole('searchbox').fill(book.label);
   let started = performance.now();
-  const [search] = await Promise.all([
-    books.context().waitForEvent('page'),
-    form.locator('button[type="submit"]').click(),
-  ]);
-  await search.waitForLoadState('domcontentloaded');
+  await form.getByRole('searchbox').press('Enter');
+  const search = books;
+  await search.waitForURL((url) => url.pathname === '/en/search', { waitUntil: 'domcontentloaded' });
   await pageReady(search, 'Books title search');
-  await browserExpect(books).toHaveURL(booksUrl);
   const searchUrl = search.url();
   const searchAddress = assertSearchAddress(searchUrl, web, 'schema:Book', book.label);
   const result = exactSearchLink(search, book.id);
@@ -130,7 +123,6 @@ export async function openBookThroughEdition(
   await browserExpect(search).toHaveURL(workUrl);
   await browserExpect(workHeading).toBeVisible();
   observe?.('Forward to Work', performance.now() - started);
-  await books.close();
 
   started = performance.now();
   const moreViews = search.locator('[data-slot="subject-other-views"]');
@@ -150,21 +142,22 @@ export async function openBookThroughEdition(
   observe?.('Work to both Editions', performance.now() - started);
   const selected = editions[1];
   const selectedLink = choices[1]!;
-  await browserExpect(selectedLink).toHaveAttribute('target', '_blank');
   started = performance.now();
-  const edition = await openNewTabFromLink(search, selectedLink, 'selected exact Edition');
+  await followBookLink(search, selectedLink, 'selected exact Edition');
+  const edition = search;
   await browserExpect(edition.getByRole('heading', { level: 1, name: selected.label, exact: true })).toBeVisible();
   const editionUrl = new URL(edition.url());
   expect(editionUrl.pathname.startsWith(subjectPathPrefix(selected.id))).toBe(true);
   const via = editionUrl.searchParams.get('via');
   expect(via).toBeTruthy();
   expect(new URL(via!, web).pathname).toBe(new URL(editionsUrl).pathname);
-  await browserExpect(search).toHaveURL(editionsUrl);
   observe?.('selected Edition', performance.now() - started);
-  await search.close();
 
   await edition.locator('[data-slot="book-more-actions"] [data-slot="content-action-trigger"]').click();
-  await edition.locator('[data-slot="menu-entry-label"]').and(edition.getByText('Details', { exact: true })).click();
+  await edition
+    .locator('[data-slot="menu-entry-label"]')
+    .and(edition.getByText('Details', { exact: true }))
+    .click();
   const details = edition.getByRole('dialog', { name: 'Details', exact: true });
   const workLink = details
     .getByRole('link', { name: book.label, exact: true })

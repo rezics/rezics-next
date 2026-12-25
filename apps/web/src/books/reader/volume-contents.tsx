@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -7,6 +8,7 @@ import { useId, useState, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { contentsBranchKeyDown } from './chapter-contents-list';
+import { CatalogueContents } from './catalogue-contents';
 import { HostedSubjectContents } from './subject-contents';
 
 export function VolumeContents({
@@ -20,9 +22,11 @@ export function VolumeContents({
   href,
   focusId,
   buttonRef,
-  newTab,
   locale,
   workReturn,
+  context,
+  realm,
+  spoiler,
 }: {
   subjectId: string;
   title: string;
@@ -34,14 +38,18 @@ export function VolumeContents({
   href: string;
   focusId?: string;
   buttonRef?: Ref<HTMLButtonElement>;
-  newTab?: boolean;
   locale: string;
   workReturn: string;
+  context?: string | undefined;
+  realm?: string | undefined;
+  spoiler: 0 | 1 | 2;
 }) {
   const panel = useId();
   const [open, setOpen] = useState(false);
   const toggle = () => setOpen((current) => !current);
   const chapters = m.book_contents_chapters({}, { locale: locale as never });
+  const holderContext = context ?? (realm ? undefined : PAGE_GLOBAL_CONTEXT);
+  const online = <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />;
   return (
     <div data-slot="volume-contents" className="min-w-0">
       <ContentItemFrame as="div" className="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -61,8 +69,6 @@ export function VolumeContents({
               href={href}
               data-slot="volume-cover"
               lang={lang}
-              target={newTab ? '_blank' : undefined}
-              rel={newTab ? 'noopener noreferrer' : undefined}
               className="list-row-overlay scroll-my-28 after:absolute after:inset-0 after:z-[1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <bdi>{title}</bdi>
@@ -88,7 +94,17 @@ export function VolumeContents({
         </ListRowControl>
       </ContentItemFrame>
       <div id={panel} hidden={!open} className="mt-2 min-w-0 sm:ms-16">
-        {open && <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />}
+        {open &&
+          (holderContext &&
+          (type === 'schema:Book' || type === 'schema:PublicationVolume' || type === 'bf:Instance') ? (
+            <CatalogueContents
+              online={online}
+              scope={{ id: subjectId, context: holderContext, realm, locale, spoiler }}
+              label={title}
+            />
+          ) : (
+            online
+          ))}
       </div>
     </div>
   );

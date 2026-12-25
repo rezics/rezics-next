@@ -135,6 +135,7 @@ import { SubjectBenchmarkEntry, SubjectConceptTags, SubjectPurchaseSlot } from '
 import { Exposure } from '../../kernel/exposure';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { BookContentsFormats } from './book-contents-formats';
+import { ChapterOverview, chapterFocus } from '../../books/reader/catalogue-contents';
 import { BookReadActionProvider } from '../../books/reader/subject-action';
 import { SubjectDetailTabs, type DetailSelection } from './subject-detail-tabs';
 import { bookContentsChaptersFragment } from './subject-visit-return';
@@ -181,6 +182,7 @@ import { showcaseWorkKind } from './showcase-work/model';
 import {
   AlbumCurrentVisitReturn,
   CharacterAssociationBridge,
+  HostedChapterEditor,
   RecipeCurrentVisitReturn,
   albumCurrentVisitSourceAddress,
   consumeGameClassificationReceipt,
@@ -310,6 +312,8 @@ function hasOnlyTitle(page: SubjectPageData): boolean {
   const read = subjectBody(page);
   if (
     !read ||
+    // Chapter membership is read independently of the generic Subject preview.
+    read.subject.type === 'schema:Chapter' ||
     Object.values(read.subject.statements).some((statements) => statements?.length) ||
     Object.values(read.subject.relationCounts ?? {}).some((count) => count > 0) ||
     Object.values(read.subject.descriptions).some((description) => description.trim())
@@ -2280,6 +2284,36 @@ export function SubjectPage({
             spoiler={publicationReader.spoilerLevel}
           />
         )}
+        {overview &&
+          !framed &&
+          read &&
+          read.subject.type === 'schema:Chapter' &&
+          !page.account &&
+          !read.account &&
+          read.subject.context === factsContext && (
+            <ChapterOverview
+              subject={read.subject}
+              scope={{
+                id: read.subject.id,
+                context: read.subject.context,
+                realm,
+                locale,
+                spoiler: publicationReader.spoilerLevel,
+              }}
+              origin={visitReturn}
+              workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
+              editor={
+                <HostedChapterEditor
+                  id={read.subject.id}
+                  type={read.subject.type}
+                  label={subjectPageTitle(page, locale)}
+                  context={read.subject.context}
+                  realm={realm}
+                  locale={locale}
+                />
+              }
+            />
+          )}
         {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
           <BookContentsFormats
             page={page}
@@ -2292,10 +2326,14 @@ export function SubjectPage({
             ])}
             subjectId={bookRead.subject.id}
             locale={locale}
+            book={bookRead.subject}
+            label={subjectLabel ?? pageText(bookRead.subject.labels, locale).text}
+            chapterFocus={chapterFocus(currentAddress)}
+            spoiler={publicationReader.spoilerLevel}
             workReturn={bookContentsReturn}
             onlineFirst={returningToBookChapters}
             onlineOnly={
-              (bookRead.subject.type === 'schema:Book' || bookRead.subject.type === 'schema:PublicationVolume') &&
+              ['schema:Book', 'schema:PublicationVolume', 'bf:Instance'].includes(bookRead.subject.type) &&
               profileRelationWindows(page).every(
                 ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
               )
@@ -2405,7 +2443,13 @@ export function SubjectPage({
             {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
           />
         ) : null}
-        {visitReturn && !framed && !screenReturn && !collectionVisit && !seriesOrigin && !profileReturn ? (
+        {visitReturn &&
+        !framed &&
+        !screenReturn &&
+        !collectionVisit &&
+        !seriesOrigin &&
+        !profileReturn &&
+        !(read?.subject.type === 'schema:Chapter' && chapterFocus(visitReturn)) ? (
           <p>
             <a
               className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}

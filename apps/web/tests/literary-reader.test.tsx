@@ -12,7 +12,7 @@ import {
 import { LiteraryReader } from '../src/features/catalogue/literary-reader/view';
 import { listView } from '../src/features/pages/views';
 
-test('literary work identity keeps multilingual names, and only exact editions leave the bounded work window', () => {
+test('literary work identity keeps multilingual names, and exact editions retain their own destination', () => {
   const subject = literaryFixture().publicRead().subject;
   subject.labels = { en: 'The harbour', ja: '港' };
   subject.aliases = { en: ['Harbour stories'] };
@@ -53,8 +53,7 @@ test('literary work identity keeps multilingual names, and only exact editions l
   const href = `/en/subjects/${edition.id}/first-edition`;
   const link = renderToStaticMarkup(createElement(ExactEditionLink, { href, children: 'Open exact edition' }));
   expect(link).toContain(`href="${href}"`);
-  expect(link).toContain('target="_blank"');
-  expect(link).toContain('rel="noopener noreferrer"');
+  expect(link).not.toContain('target="_blank"');
 });
 
 test('authority and locale changes retire the same reader source; a replacement source starts fresh', () => {

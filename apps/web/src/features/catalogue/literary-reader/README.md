@@ -8,8 +8,8 @@ editions, integer positions or progress. The owning contract is [Subject pages](
 The native descriptor's existing literary admission supplies Type ancestry, property labels and direction results.
 
 A current released literary reader offers the [Book Library shelf handoff](../../../books/catalogue/README.md#personal-library-handoff)
-for its actual Subject type. The separate-tab destination preserves the reader's current bibliography window and
-uses the native Library's sign-in, preferences and private action lifetimes. Retired or unreleased readings offer
+for its actual Subject type. Follow works, editions and shelves in the current tab. A work or edition carries
+its originating bibliography window. The shelf uses the native Library's sign-in, preferences and private action lifetimes. Retired or unreleased readings offer
 no shelf handoff; no work mapping replaces the selected Edition or Series identity.
 
 Overview keeps the composition-owned cover, title, synopsis, available rating/review entry and essential facts.
@@ -19,6 +19,7 @@ The series overview uses the shared cover preview. Each cover, title and supplie
 work. The heading opens Contents. The compact frame owns the list choices it supplies. It omits confirmed
 empty alternatives and retains the selected list. Other choices remain reachable from the reader.
 In Contents, the title and cover open the book. A separate Chapters button expands a volume in place.
+A Book, edition or volume can also supply [catalogue chapters](../../../books/reader/README.md#chapters-and-online-reading).
 Preserve nonnumeric positions and never infer order from the title or list index. The first reader preference
 response keeps the open branch. A change of session or work resets the contents.
 

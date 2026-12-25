@@ -7,11 +7,6 @@ export function chapterSource(value: unknown) {
   return typeof value === 'string' && parseCanonicalChapterHref(value) ? value : undefined;
 }
 
-export function pastedChapter(address: string, origin: string) {
-  const href = address.trim();
-  return chapterSource(href.startsWith(origin + '/') ? href.slice(origin.length) : href);
-}
-
 export function containsChapter(body: DocumentSnapshot, href: string) {
   let found = false;
   visitReferenceNodes(body.doc, (node) => {

@@ -1,6 +1,6 @@
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
+import { ChevronRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -52,12 +52,11 @@ function BookSearch({
     : lookup.readIsbn
       ? m.books_catalogue_query({}, options)
       : m.book_curate_search({}, options);
-  const newTab = m.books_catalogue_new_tab({}, options);
   const inHeader = useRegisterHeaderSearchPreset(
     useMemo(
       () => ({
         list: {
-          label: isbnOnly ? label : `${m.book_curate_search({}, { locale })} · ${newTab}`,
+          label: isbnOnly ? label : m.book_curate_search({}, { locale }),
           scopeLabel,
           query,
           compactPlaceholder: label,
@@ -85,7 +84,7 @@ function BookSearch({
           },
         },
       }),
-      [locale, label, scopeLabel, newTab, choices, kind, isbnOnly, query, submit, edit, lookup.readIsbn],
+      [locale, label, scopeLabel, choices, kind, isbnOnly, query, submit, edit, lookup.readIsbn],
     ),
   );
   useLayoutEffect(() => {
@@ -96,8 +95,6 @@ function BookSearch({
       <form
         action={`/${locale}/search`}
         method="get"
-        target="_blank"
-        rel="noopener"
         data-slot="book-catalogue-search"
         onSubmit={(event) => {
           if (!event.currentTarget.hidden && submit(queryField.current?.value.trim() ?? '')) event.preventDefault();
@@ -163,7 +160,6 @@ function BookSearch({
 
             <Button className="ui-control min-w-0" type="submit">
               {m.nav_search({}, options)}
-              {!isbnOnly && <span className="sr-only"> — {newTab}</span>}
             </Button>
           </>
         )}
@@ -194,16 +190,11 @@ function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
           <a
             className="group flex items-center hover:underline justify-between gap-3 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
             href={bookDiscoveryHref(locale, choice.type)}
-            target="_blank"
-            rel="noopener"
           >
             {label}
             <span className="flex shrink-0 items-center text-muted-foreground">
-              <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only">
-                {' '}
-                — {m.library_browse({}, options)} · {m.books_catalogue_new_tab({}, options)}
-              </span>
+              <ChevronRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+              <span className="sr-only"> — {m.library_browse({}, options)}</span>
             </span>
           </a>
         ) : (
@@ -271,14 +262,11 @@ export function BookCataloguePage({
         {session.state !== 'signed-in' ? (
           <a
             href={`/${locale}/library`}
-            target="_blank"
-            rel="noopener"
             className="ui-touch-target inline-flex items-center gap-2 text-sm font-medium hover:underline"
           >
             <LibraryBig aria-hidden="true" className="size-4" />
             {session.state === 'signed-out' ? m.library_sign_in({}, options) : m.library_shelf_private({}, options)}
-            <ArrowUpRight aria-hidden="true" className="size-4" />
-            <span className="sr-only">{m.books_catalogue_new_tab({}, options)}</span>
+            <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
           </a>
         ) : (
           <>
@@ -295,9 +283,8 @@ export function BookCataloguePage({
                 </li>
               ))}
               <li className="min-w-0">
-                <a className={bookLinkClass} href={`/${locale}/library/continue`} target="_blank" rel="noopener">
+                <a className={bookLinkClass} href={`/${locale}/library/continue`}>
                   <span className="underline underline-offset-4">{m.library_continue({}, options)}</span>
-                  <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
                 </a>
               </li>
             </ul>
