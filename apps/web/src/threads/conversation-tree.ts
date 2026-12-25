@@ -17,7 +17,7 @@ export function conversationTree(
   model: ConversationPageModel,
   opening: ConversationRow | undefined,
   posts: ReadonlyMap<string, ThreadPost> | undefined,
-  order: PageOrder,
+  order: PageOrder | null,
   collapsed: ReadonlySet<number>,
 ) {
   const children = new Map<number | undefined, ConversationRow[]>();
@@ -45,7 +45,7 @@ export function conversationTree(
   function enqueue(parent: number | undefined, depth: number) {
     const group = children.get(parent);
     if (!group) return;
-    group.sort((a, b) =>
+    if (order) group.sort((a, b) =>
       order === 'best'
         ? scores.get(b.index)! - scores.get(a.index)!
         : compareDates(dates.get(a.index)!, dates.get(b.index)!, order),

@@ -434,7 +434,7 @@ export function ThreadPage() {
   // Both personal and favorite reads need this window's ordered targets on their very first render.
   const pageIds = useMemo(() => page.posts.posts.map((post) => post.id), [page.posts.posts, activeAdmission.id]);
   const [localPosts, setLocalPosts] = useState<{ source: string[]; ids: string[] }>();
-  const postIds = localPosts?.source === pageIds ? localPosts.ids : pageIds;
+  const favoriteIds = localPosts?.source === pageIds ? localPosts.ids : pageIds;
   // Only a local change such as an appended reply can supersede the loader's list for this page.
   const receivePostIds = useCallback(
     (ids: string[]) => {
@@ -447,6 +447,8 @@ export function ThreadPage() {
     },
     [caller, callbackTicket, pageIds],
   );
+  // Composed rows bring their own reactions. Extending the list must not suspend a live draft.
+  const postIds = page.composed ? pageIds : favoriteIds;
   const readReviewVotes = needsThreadReviewVotes(page);
   const personalOptions = useMemo(
     () => threadPersonalQuery(id, cursor, postIds, { readReviewVotes }),
@@ -748,7 +750,7 @@ export function ThreadPage() {
       <ThreadFavoriteProvider
         pageOwner={callbackRevision}
         threadId={id}
-        postIds={[page.thread.firstPost.id, ...postIds]}
+        postIds={[page.thread.firstPost.id, ...favoriteIds]}
         batchEnabled={page.thread.kind === 'discussion'}
         pageReady={
           binding.current &&
@@ -918,6 +920,7 @@ export function ThreadReadingPost({
   post,
   threadTitle,
   pageIndex,
+  documentIndex = pageIndex,
   composed,
   reactionFieldsAvailable = true,
   reactionViewerAvailable = true,
@@ -964,6 +967,7 @@ export function ThreadReadingPost({
   post: ThreadPost;
   threadTitle?: string | null | undefined;
   pageIndex: number;
+  documentIndex?: number;
   composed?: ThreadPageObservation | undefined;
   reactionFieldsAvailable?: boolean;
   reactionViewerAvailable?: boolean;
@@ -1478,7 +1482,6 @@ export function ThreadReadingPost({
           peers={authors}
           author={author}
           size={target.kind === 'thread' ? 'default' : 'sm'}
-          compact={target.kind === 'post'}
           createdAt={post.createdAt}
           revisedAt={post.revisedAt}
           now={now}
@@ -1856,7 +1859,7 @@ export function ThreadReadingPost({
                 ? onQuoteReply
                 : undefined
             }
-            pageIndex={pageIndex}
+            pageIndex={documentIndex}
             documentMedia={documentMedia}
             mentions={mentions}
             readerIdentity={lifetime}

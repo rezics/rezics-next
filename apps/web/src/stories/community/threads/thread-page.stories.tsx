@@ -96,9 +96,8 @@ export const CheckReplyAccess: Story = {
     const refresh = canvas.getByRole('button', { name: m.thread_answer_refresh() });
     refresh.focus();
     await userEvent.keyboard('{Enter}');
-    await mountedReplyEditor(canvas);
-    await expect(canvas.queryByText(m.thread_reading_participation_unavailable())).toBeNull();
     await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await expect(canvas.queryByText(m.thread_reading_participation_unavailable())).toBeNull();
   },
 };
 export const ReadingSpoilers: Story = {
@@ -189,9 +188,9 @@ export const VoteAndRead: Story = {
       expect(up).toHaveAttribute('aria-pressed', 'true');
       expect(up.closest('[data-slot="reactions"]')).toHaveAttribute('aria-busy', 'false');
     });
-    const activity = canvasElement.querySelector<HTMLElement>('[data-slot="thread-activity"]')!;
-    await expect(activity).toHaveTextContent(m.board_thread_replies({ count: '5+' }));
-    const jump = within(activity).getByRole('link');
+    const jump = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"] [data-slot="community-activity"]')!;
+    await expect(jump).toHaveTextContent(/^5\+$/);
+    await expect(jump).toHaveAccessibleName(m.board_thread_replies_lower_bound({ count: '5' }));
     jump.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
@@ -240,9 +239,10 @@ export const LongWriting: Story = {
   args: { ...participant, path: threadHref(conversationLong) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const entry = await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
+    await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
+    await userEvent.click(entry);
     await mountedReplyEditor(canvas);
-    await expect(canvas.getByRole('button', { name: m.thread_reply_to_post() })).toBeEnabled();
-    await expect(canvas.queryByRole('button', { name: m.thread_reply_placeholder() })).toBeNull();
     await expect(canvas.queryByText(m.rw_discussion_no_replies())).toBeNull();
   },
 };
@@ -255,7 +255,7 @@ export const SparseContinuation: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.rw_discussion_no_replies());
     await expect(canvas.queryByRole('link', { name: m.rw_discussion_first_reply() })).toBeNull();
-    await expect(canvas.getByRole('link', { name: m.board_directory_restart() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: m.thread_reading_position_restart() })).toHaveAttribute(
       'href',
       `/${getLocale()}${threadHref(conversationDiscussion)}`,
     );
@@ -381,7 +381,7 @@ export const RetryPosition: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // Wait for the admitted member window before opening its local path.
-    await mountedReplyEditor(canvas);
+    await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
     const origin = await canvas.findByLabelText(`#3 ${m.conversation_reply_path()}`);
     await userEvent.click(origin);
     const save = await canvas.findByRole('button', { name: m.thread_reading_position_save() });
@@ -431,7 +431,7 @@ export const LargeConversation: Story = {
   parameters: {
     docs: {
       description: {
-        story: `Synthetic thread with ${largeThreadReplyCount} replies, multiple branch depths and cursor pagination.`,
+        story: `Synthetic thread with ${largeThreadReplyCount} replies, multiple branch depths and continuous scrolling.`,
       },
     },
   },
@@ -520,11 +520,9 @@ export const AnswerReturnInteraction: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 1 }) }));
     await expect(jump).toHaveFocus();
 
-    await expect(canvasElement.querySelector('[data-slot="thread-activity"]')).toHaveTextContent(
+    const activity = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"] [data-slot="community-activity"]')!;
+    await expect(activity).toHaveAccessibleName(
       m.board_thread_replies({ count: new Intl.NumberFormat(getLocale()).format(questionReplies.length) }),
-    );
-    const activity = within(canvasElement.querySelector<HTMLElement>('[data-slot="thread-activity"]')!).getByRole(
-      'link',
     );
     activity.focus();
     await userEvent.keyboard('{Enter}');
@@ -547,10 +545,11 @@ export const ResumeDraftInteraction: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const editor = await mountedReplyEditor(canvas);
+    await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
     const parent = conversationDiscussionReplies[0]!;
     const post = canvasElement.querySelector<HTMLElement>(`#post-${parent.id}`)!;
     await userEvent.click(within(post).getByRole('button', { name: m.thread_reply_to_post() }));
+    const editor = await mountedReplyEditor(canvas);
     await waitFor(() => expect(editor).toHaveFocus());
     await userEvent.keyboard('I missed that pause until our second reading.');
     await userEvent.tab();

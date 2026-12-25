@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { Bookmark } from 'lucide-react';
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -43,24 +43,29 @@ export function ThreadFavoriteProvider({
 }) {
   const reader = useFavoritesReader();
   const canRead = useFavoriteAdmission('states') === 'available';
-  const ids = [...new Set(postIds)].slice(0, favoriteBatchLimit);
-  const query = useQuery({
-    queryKey: [...favoritesKey, reader?.id, 'states', pageOwner, threadId, ids],
-    enabled: !!reader && canRead && pageReady && batchEnabled,
-    queryFn: ({ signal }) =>
-      readCurrentFavorites(reader!, { subject: reader!.subject, kind: 'states', threadId, postIds: ids }, signal),
-    gcTime: 0,
-    retry: false,
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: 'always',
-    refetchOnReconnect: 'always',
+  // A continuous discussion can span several native favorite reads. Keep each request bounded.
+  const ids = [...new Set(postIds)];
+  const batches: string[][] = [];
+  for (let i = 0; i < Math.max(1, ids.length); i += favoriteBatchLimit)
+    batches.push(ids.slice(i, i + favoriteBatchLimit));
+  const queries = useQueries({
+    queries: batches.map((batch) => ({
+      queryKey: [...favoritesKey, reader?.id, 'states', pageOwner, threadId, batch],
+      enabled: !!reader && canRead && pageReady && batchEnabled,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        readCurrentFavorites(reader!, { subject: reader!.subject, kind: 'states', threadId, postIds: batch }, signal),
+      gcTime: 0,
+      retry: false,
+      staleTime: 0,
+      refetchOnMount: 'always' as const,
+      refetchOnWindowFocus: 'always' as const,
+      refetchOnReconnect: 'always' as const,
+    })),
   });
-  const result = query.data;
-  const states =
-    canRead && batchEnabled && !query.isError && result?.kind === 'states' && result.states.threadId === threadId
-      ? result.states
-      : null;
+  const admitted = queries.flatMap(({data, isError}) =>
+    canRead && batchEnabled && !isError && data?.kind === 'states' && data.states.threadId === threadId
+      ? [data.states] : []);
+  const states = admitted[0] ? { ...admitted[0], posts: admitted.flatMap((batch) => batch.posts) } : null;
   let context: FavoriteContext | null = null;
   if (reader?.current() && pageReady) {
     context = {

@@ -31,7 +31,7 @@ export type ConversationPageModel = {
  * coloring rejects whole cycles, including cycles longer than the visual limit, in linear time.
  * No content reader, sorting, recursion, thread total or off-page traversal belongs here.
  */
-export function conversationPageModel(threadId: string, posts: readonly ConversationPost[]): ConversationPageModel {
+export function conversationPageModel(threadId: string, posts: readonly ConversationPost[], boundaries?: ReadonlySet<number>): ConversationPageModel {
   const positions = new Map<string, number>();
   const duplicates = new Set<string>();
   const metrics = { indexVisits: 0, edgeVisits: 0, cycleVisits: 0, ancestorVisits: 0 };
@@ -43,8 +43,10 @@ export function conversationPageModel(threadId: string, posts: readonly Conversa
   }
   const edges = new Map<number, number>();
   const stops: RelationshipStop[] = [];
+  let batchStart = 0;
   for (let index = 0; index < posts.length; index++) {
     metrics.edgeVisits++;
+    if (boundaries?.has(index)) batchStart = index;
     const post = posts[index]!;
     if (post.threadId !== threadId) stops[index] = 'unrelated';
     else if (duplicates.has(post.id)) stops[index] = 'duplicate';
@@ -53,7 +55,8 @@ export function conversationPageModel(threadId: string, posts: readonly Conversa
     else if (duplicates.has(post.parentId)) stops[index] = 'duplicate';
     else {
       const parent = positions.get(post.parentId);
-      if (parent === undefined) stops[index] = 'missing';
+      // Keep a later batch below the earlier one. A cross-batch parent stays reachable via its excerpt.
+      if (parent === undefined || (parent !== 0 && parent < batchStart)) stops[index] = 'missing';
       else if (posts[parent]!.threadId !== threadId) stops[index] = 'unrelated';
       else edges.set(index, parent);
     }

@@ -24,7 +24,8 @@ import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { ChevronDownIcon, MessageSquarePlusIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
-import { ThreadPageNavigation } from './thread-page-navigation';
+import { useContinuousReplies } from './continuous-replies';
+import { ThreadTailEntry } from './thread-tail-entry';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { currentPollDirectoryViewer, usePollDirectoryAdmission } from '../community/realm-community/polls-admission';
 import { m } from '../paraglide/messages.js';
@@ -35,7 +36,7 @@ import { readReplyParent } from './reads';
 import { parseHistoryReturnIntent } from './revision-return/history-return';
 import { beginPostArrival } from './post-arrival';
 import { CopyDiscussionLink } from './copy-discussion-link';
-import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
+import { rememberThreadSlug, threadCommentsHref, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
 import type { readThreadPersonal } from './reads';
@@ -285,21 +286,19 @@ export function ThreadReading({
     if (reading.source !== sourcePage || reading.redacted)
       setReading({ source: sourcePage, page: sourcePage, redacted: false });
   }
-  const {
-    thread,
-    realm,
-    posts,
-    authors,
-    provenanceSubjects,
-    verification,
-    mentions: currentMentions,
-    now,
-    documentMedia,
-  } = page;
-  // A native post locator can replace a stale URL cursor, including with the first page.
+  const { thread, realm, verification, now } = page;
   const continuation = page.composed ? page.composed.query.cursor : cursor;
   const postList = useRef<HTMLOListElement>(null);
   const postsRegion = useRef<HTMLDivElement>(null);
+  const stream = useContinuousReplies({
+    list: postList, page, source: sourcePage, revision: pageCallbackRevision,
+    enabled: pageCurrent && (session === 'signed-out' || session === 'signed-in') &&
+      (!page.composed || threadPageViewerMatches(page.composed, session === 'signed-in' ? readerSubject ?? page.viewerId : null)),
+    isCurrent: isPageCallbackCurrent,
+    restart: threadLocation(getLocale(), thread, undefined, undefined, undefined, placeReturn, pollReturn, subjectReturn),
+    onChanged: () => refreshPage(),
+  });
+  const {posts, authors} = stream;
   const exactPost =
     linkedPost &&
     location.hash.replace(/^#/, '') === `post-${linkedPost}` &&
@@ -415,7 +414,7 @@ export function ThreadReading({
   const [sendingReply, setReplyPending] = useState(false);
   const [replyRefresh, setReplyRefresh] = useState<object>();
   const replyPending = sendingReply || replyRefresh !== undefined;
-  const branches = useMemo(() => conversationPageModel(thread.id, posts.posts), [thread.id, posts.posts]);
+  const branches = useMemo(() => conversationPageModel(thread.id, posts.posts, stream.boundaries), [thread.id, posts.posts, stream.boundaries]);
   const replyParents = useMemo(
     () => new Map([...branches.byId].map(([id, row]) => [id, posts.posts[row.index]!])),
     [branches, posts.posts],
@@ -515,7 +514,7 @@ export function ThreadReading({
   useLayoutEffect(() => {
     return parentReader?.connect();
   }, [parentReader]);
-  const branchScope = useMemo(() => ({}), [parentScope, sessionRevision, pageCurrent]);
+  const branchScope = useMemo(() => ({}), [readAuthority, stream.oldest, sessionRevision, pageCurrent, pageCallbackRevision]);
   const refreshScope = useMemo(
     () => ({}),
     [readAuthority, thread.id, thread.boardId, realm?.id, session, currentPersonal?.viewerId, pageCallbackRevision],
@@ -552,6 +551,7 @@ export function ThreadReading({
   }
   function updatePost(post: ThreadPost) {
     if (!isPageCallbackCurrent()) return;
+    if (stream.update(post)) return;
     setPosts((current) => ({ ...current, posts: current.posts.map((item) => (item.id === post.id ? post : item)) }));
   }
   async function refreshReading(reason?: ThreadPageRefreshReason) {
@@ -925,6 +925,19 @@ export function ThreadReading({
               <ConversationBranches
                 commentHeader={commentHeader}
                 model={branches}
+                complete={!continuation && !page.posts.next}
+                beforeReplies={pageCurrent ? stream.before : null}
+                tail={posts.next && onNextPage && client && page.composed && !cursorPending && observationMatches &&
+                  thread.availability === 'available' && thread.firstPost.availability === 'available' ? (
+                  <ThreadTailEntry key={pageCallbackRevision} threadId={thread.id} viewerId={signedInViewer ?? null}
+                    isCurrent={isPageCallbackCurrent}
+                    onLocated={(cursor) => {
+                      if (isPageCallbackCurrent()) onNextPage(threadCommentsHref(threadLocation(
+                        getLocale(), thread, cursor ?? undefined, undefined, undefined, placeReturn, pollReturn, subjectReturn,
+                      )));
+                    }}
+                  />
+                ) : null}
                 findPage={pageCurrent && observationMatches ? { posts: replyParents, authors } : undefined}
                 replySearchViewer={
                   pageCurrent && observationMatches && parentReader
@@ -973,6 +986,9 @@ export function ThreadReading({
                 listRef={postList}
                 renderPost={(row, parentInPath) => {
                   const post = posts.posts[row.index]!;
+                  const source = stream.sources.get(post.id);
+                  const part = source?.page ?? page;
+                  const localIndex = source?.index ?? row.index;
                   const firstPost = post.id === thread.firstPost.id;
                   const reply =
                     !firstPost && post.availability === 'available' && post.revisionId
@@ -984,20 +1000,20 @@ export function ThreadReading({
                   const reactionSource = firstPost ? thread : post;
                   const personalReaction = currentPersonal?.reactions[firstPost ? thread.id : post.id];
                   const composedReactionAvailable =
-                    page.composed !== undefined &&
+                    part.composed !== undefined &&
                     observationMatches &&
                     'viewerReaction' in reactionSource &&
                     reactionSource.viewerReaction !== undefined;
-                  const reactionViewerAvailable = page.composed
+                  const reactionViewerAvailable = part.composed
                     ? composedReactionAvailable
                     : personalReaction?.state === 'ready';
                   const reactionValue =
-                    page.composed &&
+                    part.composed &&
                     observationMatches &&
                     'viewerReaction' in reactionSource &&
                     reactionSource.viewerReaction !== undefined
                       ? reactionSource.viewerReaction
-                      : page.composed
+                      : part.composed
                         ? null
                         : personalReaction?.state === 'ready'
                           ? personalReaction.value
@@ -1007,6 +1023,7 @@ export function ThreadReading({
                       readerTools={firstPost && pageCurrent ? renderReaderTools?.(displayTitle, page) : undefined}
                       anchorId={row.anchorId}
                       pageIndex={row.index}
+                      documentIndex={localIndex}
                       post={post}
                       threadTitle={thread.title}
                       readAuthority={readAuthority}
@@ -1015,18 +1032,18 @@ export function ThreadReading({
                       {...(preserveHistoryOnConnect
                         ? { connectingHistoryPost: sourcePage.posts.posts[row.index]! }
                         : {})}
-                      authors={authors}
-                      composed={page.composed}
+                      authors={part.authors === null ? null : authors}
+                      composed={part.composed}
                       reactionFieldsAvailable={
-                        !page.composed || ('reactions' in reactionSource && reactionSource.reactions !== undefined)
+                        !part.composed || ('reactions' in reactionSource && reactionSource.reactions !== undefined)
                       }
                       reactionViewerAvailable={reactionViewerAvailable}
                       mentions={
-                        page.documentMentions
-                          ? mentionsForThreadPost(page.documentMentions, post, row.index)
-                          : currentMentions
+                        part.documentMentions
+                          ? mentionsForThreadPost(part.documentMentions, post, localIndex)
+                          : part.mentions
                       }
-                      documentMedia={documentMedia}
+                      documentMedia={part.documentMedia}
                       now={now}
                       viewerId={commandViewerId ?? undefined}
                       personalReady={commandPersonalReady}
@@ -1092,7 +1109,7 @@ export function ThreadReading({
                         ) : null
                       }
                       acceptedAnswerFeedback={post.id === answerCommand.feedbackPost ? answerCommand.feedback : null}
-                      subjects={provenanceSubjects}
+                      subjects={part.provenanceSubjects}
                       currentVote={currentPersonal?.reviewVotes[post.id]}
                       review={firstPost && thread.kind === 'review'}
                       reviewScope={
@@ -1135,34 +1152,7 @@ export function ThreadReading({
                 {m.rw_discussion_no_replies()}
               </p>
             ) : null}
-            {pageCurrent && (posts.next || continuation) ? (
-              <ThreadPageNavigation
-                thread={{ id: thread.id, title: displayTitle }}
-                reader={signedInViewer}
-                tailOwner={
-                  client &&
-                  page.composed &&
-                  thread.availability === 'available' &&
-                  thread.firstPost.availability === 'available' &&
-                  (session === 'signed-in' || session === 'signed-out')
-                    ? JSON.stringify([thread.id, signedInViewer, pageCallbackRevision, sessionRevision, location.href])
-                    : undefined
-                }
-                cursor={continuation}
-                post={
-                  linkedPost && !page.linkedPostUnavailable && branches.byId.get(linkedPost)?.readable
-                    ? linkedPost
-                    : undefined
-                }
-                next={posts.next}
-                pending={cursorPending || !observationMatches}
-                placeReturn={placeReturn}
-                pollReturn={pollReturn}
-                subjectReturn={subjectReturn}
-                current={isPageCallbackCurrent}
-                onNextPage={onNextPage}
-              />
-            ) : null}
+            {pageCurrent ? stream.edge : null}
           </section>
           {sentReply ? (
             <div role="status" data-slot="thread-reply-receipt" className="flex flex-wrap items-center gap-2 text-sm">

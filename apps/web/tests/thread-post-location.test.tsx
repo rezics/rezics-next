@@ -125,7 +125,8 @@ test.each(['moderation', 'Home'])(
     const html = await render(page);
     expect(html).toContain(`id="post-${target.id}"`);
     expect(html).toContain('Linked post beyond the first page.');
-    expect(html).toContain('?cursor=signed-next');
+    expect(html).not.toContain('signed-next');
+    expect(html).toContain(m.thread_replies_more());
     expect(html).not.toContain(`?post=${target.id}`);
     expect(paths.filter((path) => path.includes('/location'))).toHaveLength(1);
     expect(paths.filter((path) => path.includes('/reading-page?'))).toHaveLength(1);
@@ -142,7 +143,7 @@ for (const mode of ['missing', 'withdrawn'] as const) {
     expect(html).not.toContain('Linked post beyond the first page.');
     expect(html).not.toContain(`id="post-${target.id}"`);
     expect(html).toContain('role="status"');
-    expect(html.includes(m.board_directory_restart())).toBe(mode === 'withdrawn');
+    expect(html.includes(m.thread_reading_position_restart())).toBe(mode === 'withdrawn');
     expect(html).toContain(`href="${threadLocation('en', thread)}"`);
     expect(paths.filter((path) => /\/reading-page(?:\?|$)/.test(path))).toHaveLength(1);
     expect(paths).toHaveLength(2);

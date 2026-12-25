@@ -61,7 +61,7 @@ const page: ThreadReadingPage = {
     visibility: 'published',
     firstPost: rows[0]!,
   },
-  posts: { posts: rows, next: 'prepared-opaque-page-cursor' },
+  posts: { posts: rows, next: null },
   authors: Object.fromEntries(
     readers.map((reader) => [reader.id, { ...reader, kind: 'actor' as const, state: 'active' as const }]),
   ),
@@ -171,7 +171,7 @@ function PreparedReading({ boundaryStates = false }: { boundaryStates?: boolean 
 }
 function Journey(props: { boundaryStates?: boolean }) {
   return (
-    <PatternStory visitor="Signed In" path={`${threadHref(page.thread)}?cursor=prepared-page-cursor`}>
+    <PatternStory visitor="Signed In" path={threadHref(page.thread)}>
       <AuthoringDepartureProvider>
         <PreparedReading {...props} />
       </AuthoringDepartureProvider>
@@ -218,7 +218,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const expandedPath = lines.getAttribute('d');
   await userEvent.click(editor);
   await userEvent.type(editor, 'Unsent writing stays mounted while following this page.');
-  const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
+  const sort = canvas.getByRole('button', { name: `${m.search_sort_label()} ${m.sort_best()}` });
   await userEvent.click(sort);
   await userEvent.click(
     await within(canvasElement.ownerDocument.body).findByRole('menuitem', {

@@ -2,7 +2,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
   ArrowDownIcon,
-  ArrowUpIcon,
   ChevronsDownIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -110,6 +109,9 @@ export function ConversationBranches({
   placeReturn,
   openingPostId,
   afterOpening,
+  beforeReplies,
+  tail,
+  complete = true,
   commentHeader,
   acceptedPostId,
   pollReturn,
@@ -125,10 +127,13 @@ export function ConversationBranches({
   isCurrent: () => boolean;
   hash: string;
   listRef: RefObject<HTMLOListElement | null>;
-  renderPost: (row: ConversationRow, parentInPath: boolean) => ReactNode;
+  renderPost: (row: ConversationRow, parentInPath: boolean, firstAnchor?: string) => ReactNode;
   placeReturn?: string | undefined;
   openingPostId?: string | undefined;
   afterOpening?: ReactNode;
+  beforeReplies?: ReactNode;
+  tail?: ReactNode;
+  complete?: boolean;
   commentHeader?: (firstAnchor?: string) => ReactNode;
   acceptedPostId?: string | undefined;
   pollReturn?: string | undefined;
@@ -311,7 +316,7 @@ export function ConversationBranches({
 
   const returnPoint = visit.returns.at(-1);
   const openingRow = openingPostId ? model.byId.get(openingPostId) : undefined;
-  const tree = conversationTree(model, openingRow, findPage?.posts, visit.order, visit.collapsed);
+  const tree = conversationTree(model, openingRow, findPage?.posts, complete ? visit.order : null, visit.collapsed);
   // Keep the same gutter under the pointer when folding the deepest branch on a narrow screen.
   const columns = model.rows.reduce((max, row) => {
     const includesOpening = openingRow && row.ancestors.includes(openingRow.index);
@@ -398,9 +403,11 @@ export function ConversationBranches({
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-t pt-2 pb-1"
     >
       {commentHeader?.(first?.anchorId)}
+      {beforeReplies}
       <div className="comment-tools">
-        {readableReplies.length > 1 && findPage ? (
+        {complete && readableReplies.length > 1 && findPage ? (
           <PageSort<PageOrder>
+            scope={m.search_sort_label()}
             orders={['best', 'new', 'oldest']}
             order={visit.order}
             onChange={(order) => {
@@ -421,7 +428,6 @@ export function ConversationBranches({
           />
         ) : null}
       </div>
-      {openingRow ? branchToggle(openingRow) : null}
       {first ? (
         <ConversationTool
           key={findKey ?? visit.generation}
@@ -444,6 +450,8 @@ export function ConversationBranches({
                 {m.rw_discussion_last_reply()}
               </a>
             ) : null}
+            {tail}
+            {openingRow ? branchToggle(openingRow) : null}
           </nav>
           {roots && roots.size > 0 ? (
             <div className="flex min-w-0 flex-wrap gap-1">
@@ -494,7 +502,7 @@ export function ConversationBranches({
         href={`#${row.anchorId}`}
         aria-label={m.thread_branch_position({ position: row.index + 1 })}
         title={m.thread_branch_position({ position: row.index + 1 })}
-        className="ui-touch-target inline-flex min-h-8 items-center justify-center rounded-sm px-1 tabular-nums hover:underline"
+        className="sr-only focus:not-sr-only focus:underline"
       >
         #{row.index + 1}
       </a>
@@ -586,10 +594,10 @@ export function ConversationBranches({
                       {collapsed ? m.thread_branch_collapsed({ count: row.relatedCount }) : null}
                     </p>
                     <div className="reply-node">
-                      <ol role="presentation" className="min-w-0 list-none">
+                      <ol role="presentation" data-reply-id={opening ? undefined : row.id} className="min-w-0 list-none">
                         <ConversationPostVisible.Provider value={current && !hidden}>
                           <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
-                            {renderPost(row, parentInPath.has(row.index))}
+                            {renderPost(row, parentInPath.has(row.index), first?.anchorId)}
                           </ConversationRowControls.Provider>
                         </ConversationPostVisible.Provider>
                       </ol>
@@ -603,12 +611,6 @@ export function ConversationBranches({
             })}
           </ol>
         </div>
-        {first && openingRow?.readable ? (
-          <a href={`#${openingRow.anchorId}`} className={jumpClass} onClick={(event) => follow(event)}>
-            <ArrowUpIcon aria-hidden="true" className="size-4 shrink-0" />
-            {m.conversation_opening()}
-          </a>
-        ) : null}
       </div>
     </ParentNavigationContext.Provider>
   );

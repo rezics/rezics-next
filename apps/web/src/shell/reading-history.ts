@@ -71,3 +71,12 @@ export function replaceStudioStage(browser: Window, stageId: string | null) {
   else browser.history.replaceState(state, '', url);
   return url.pathname + url.search + url.hash;
 }
+
+/** Record a new reading position on the same route without starting a document navigation. */
+export function replaceReadingLocator(browser: Window, url: URL) {
+  if (url.origin !== browser.location.origin || url.pathname !== browser.location.pathname) return;
+  const state = browser.history.state;
+  const write = readingWrites.get(browser.history);
+  if (write) return write('replace', state, url);
+  browser.history.replaceState(state, '', url);
+}
