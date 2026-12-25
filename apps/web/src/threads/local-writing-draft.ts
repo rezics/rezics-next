@@ -38,6 +38,11 @@ export type WritingScope =
       // Only selected Subject ids, never fetched labels, citations, receipts or arbitrary caller DTOs.
       subjects: string[];
     };
+export type ReviewCopyResult = 'saved' | 'occupied' | 'blocked' | 'limit' | 'storage' | 'attachments';
+export type ReviewWriting = {
+  hasWriting: boolean;
+  copy: (placeId: string) => ReviewCopyResult;
+};
 export type WritingPayload = { title: string; body: DocumentSnapshot; text: string; attachmentRepair: boolean };
 export type WritingMetadata = {
   slot: number;
@@ -467,6 +472,33 @@ export class LocalWritingDraft {
   replace(read: () => WritingPayload) {
     if (!this.valid() || this.state.pending || !this.state.replacement) return;
     this.persist(read, this.state.replacement.revision);
+  }
+  /** Save a new local review only. A different place never inherits autosave, consent or a command. */
+  copyReview(placeId: string, read: () => WritingPayload): ReviewCopyResult {
+    const scope = this.scope;
+    if (
+      !this.valid() ||
+      this.state.pending ||
+      this.state.preview?.state === 'unknown' ||
+      scope.kind !== 'publication' ||
+      scope.postKind !== 'review' ||
+      scope.subjects.length ||
+      scope.placeId === placeId
+    )
+      return 'blocked';
+    try {
+      const payload = read();
+      if (payload.attachmentRepair) return 'attachments';
+      if (!this.valid()) return 'blocked';
+      const result = this.store().save(this.actor, { ...scope, placeId }, payload, null);
+      return 'saved' in result ? 'saved' : 'occupied';
+    } catch (error) {
+      if (error instanceof WritingError) {
+        if (error.issue === 'limit') return 'limit';
+        if (error.issue === 'document') return 'blocked';
+      }
+      return 'storage';
+    }
   }
   restore(): WritingPayload | null {
     if (!this.valid() || this.state.pending || !this.state.preview || this.state.preview.state === 'unknown')

@@ -3,7 +3,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { communityRegionAnchor, subjectPublicationHref } from '../../../features/pages/subject-community-navigation';
-import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
+import { reviewMembership } from '../../support/review-membership';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import memberships from '../../../kernel/recorded/my-realms.json';
+import { chamberRealm, prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
@@ -56,6 +59,12 @@ export const WriteAReview: Story = {
     const original = globalThis.fetch;
     globalThis.fetch = (async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+      if (url.origin === storyKernelOrigin && url.pathname === '/v1/me/realms') {
+        return Response.json({
+          items: [reviewMembership(chamberRealm.id, chamberRealm.title), ...memberships.items],
+          next: null,
+        });
+      }
       if (
         url.pathname !== '/api/search/suggestions' ||
         url.searchParams.get('filter') !== JSON.stringify({ type: { in: ['skos:Concept'] } })
@@ -99,49 +108,79 @@ export const WriteAReview: Story = {
   },
 };
 
+async function ratedDraft(context: { canvasElement: HTMLElement }) {
+  const back = await composerReady(context);
+  const writer = within(back.closest('article')!);
+  const title = writer.getByRole('textbox', { name: m.thread_title_label() });
+  await userEvent.type(title, 'The last chapter');
+  const body = await waitFor(() => {
+    const editor = writer.getByRole('textbox', { name: m.thread_review_body() });
+    expect(editor).toHaveClass('ProseMirror');
+    return editor;
+  });
+  body.focus();
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text/plain', 'A quiet ending.');
+  body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+  await waitFor(() => expect(body).toHaveTextContent('A quiet ending.'));
+  const trigger = await writer.findByRole('button', { name: m.work_rating_rate() });
+  const page = within(context.canvasElement.ownerDocument.body);
+  const save = async (score: number) => {
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = within(await page.findByRole('dialog', { name: m.subject_rating_control_label() }));
+    await expect(dialog.getByRole('combobox', { name: m.rating_visibility() })).toHaveTextContent(
+      m.library_visibility_private(),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: new Intl.NumberFormat(getLocale()).format(score) }));
+    await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(trigger).toHaveTextContent(bookRatingText(score, getLocale()));
+    const cite = await writer.findByRole('checkbox', {
+      name: m.review_rating_include(),
+    });
+    await expect(cite).not.toBeChecked();
+    const pageWidth = context.canvasElement.ownerDocument.documentElement;
+    await expect(pageWidth.scrollWidth).toBeLessThanOrEqual(pageWidth.clientWidth + 1);
+    return cite;
+  };
+  const first = await save(8.5);
+  await userEvent.click(first);
+  await expect(first).toBeChecked();
+  return { save, writer, title, body };
+}
+
+export const ChangeDestination: Story = {
+  ...WriteAReview,
+  name: 'Change where a review appears',
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await classicBookReady()(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('link', { name: m.subject_book_review_write() }));
+    const { writer, title, body } = await ratedDraft(context);
+    const change = writer.getByRole('button', { name: m.thread_review_change_place() });
+    await userEvent.click(change);
+    await userEvent.click(await writer.findByRole('button', { name: memberships.items[0]!.name }));
+    await expect(await writer.findByText(m.thread_review_blocked())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(change).toHaveFocus();
+    await expect(title).toHaveValue('The last chapter');
+    await expect(body).toHaveTextContent('A quiet ending.');
+    await userEvent.click(change);
+    await userEvent.click(await writer.findByRole('button', { name: chamberRealm.title }));
+    await expect(await writer.findByRole('button', { name: m.thread_review_copy_continue() })).toBeEnabled();
+    await expect(writer.getByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
+    await expect(writer.getByRole('checkbox', { name: m.review_rating_include() })).toBeChecked();
+  },
+};
+
 export const RateWhileWriting: Story = {
   ...WriteAReview,
   name: 'Interaction · change a private rating without disclosing it or losing the review',
   tags: ['!dev', 'interaction'],
   play: async (context) => {
-    const back = await composerReady(context);
-    const writer = within(back.closest('article')!);
-    const title = writer.getByRole('textbox', { name: m.thread_title_label() });
-    await userEvent.type(title, 'The last chapter');
-    const body = await waitFor(() => {
-      const editor = writer.getByRole('textbox', { name: m.thread_review_body() });
-      expect(editor).toHaveClass('ProseMirror');
-      return editor;
-    });
-    body.focus();
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', 'A quiet ending.');
-    body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
-    await waitFor(() => expect(body).toHaveTextContent('A quiet ending.'));
-    const trigger = await writer.findByRole('button', { name: m.work_rating_rate() });
-    const page = within(context.canvasElement.ownerDocument.body);
-    const save = async (score: number) => {
-      trigger.focus();
-      await userEvent.keyboard('{Enter}');
-      const dialog = within(await page.findByRole('dialog', { name: m.subject_rating_control_label() }));
-      await expect(dialog.getByRole('combobox', { name: m.rating_visibility() })).toHaveTextContent(
-        m.library_visibility_private(),
-      );
-      await userEvent.click(dialog.getByRole('button', { name: new Intl.NumberFormat(getLocale()).format(score) }));
-      await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
-      await waitFor(() => expect(trigger).toHaveFocus());
-      await expect(trigger).toHaveTextContent(bookRatingText(score, getLocale()));
-      const cite = await writer.findByRole('checkbox', {
-        name: m.review_rating_include(),
-      });
-      await expect(cite).not.toBeChecked();
-      const pageWidth = context.canvasElement.ownerDocument.documentElement;
-      await expect(pageWidth.scrollWidth).toBeLessThanOrEqual(pageWidth.clientWidth + 1);
-      return cite;
-    };
-    const first = await save(8.5);
-    await userEvent.click(first);
-    await expect(first).toBeChecked();
+    const { save, writer, title, body } = await ratedDraft(context);
     await save(0);
     await expect(await writer.findByText(m.review_rating_changed())).toBeVisible();
     await expect(title).toHaveValue('The last chapter');

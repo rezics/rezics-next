@@ -173,7 +173,7 @@ export function LocalWritingDraftControls({
   };
   const controls = (
     <>
-      <p>{m.thread_draft_privacy()}</p>
+      {!(publication && preview) && <p>{m.thread_draft_privacy()}</p>}
       {(publication ? state.pending : blocked) ? <p role="status">{m.thread_draft_unknown()}</p> : null}
       {preview ? (
         <section className="min-w-0 space-y-2" aria-label={m.thread_draft_preview()}>
@@ -348,7 +348,7 @@ export function LocalWritingDraftControls({
     <div
       ref={host}
       hidden={draft.signal.aborted || (quickReply && !showRecovery)}
-      className="mt-4 min-w-0 space-y-3 border-t border-border pt-3 text-sm [overflow-wrap:anywhere]"
+      className={`min-w-0 space-y-3 text-sm [overflow-wrap:anywhere] ${publication && preview ? 'border-b pb-3' : 'mt-4 border-t pt-3'}`}
       aria-label={m.thread_draft_heading()}
     >
       {publication ? (
@@ -358,8 +358,9 @@ export function LocalWritingDraftControls({
             {state.saved && !state.pending ? ` · ${m.thread_draft_dated({ date: date(state.saved.updated) })}` : null}
           </NativeDisclosureSummary>
           <div className="mt-2 space-y-3 leading-relaxed">
-            <p>{m.rw_drafts_browser_scope()}</p>
+            {!preview && <p>{m.rw_drafts_browser_scope()}</p>}
             {controls}
+            {preview && <p className="text-muted-foreground">{m.rw_drafts_browser_scope()}</p>}
           </div>
         </details>
       ) : (

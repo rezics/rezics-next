@@ -23,6 +23,7 @@ import type { ReadingPage } from '../../../threads/thread-page';
 import type { VoteCitation } from '../../../threads/post-writes';
 import { threadLocation } from '../../../threads/thread-href';
 import { PageStory } from '../../page';
+import { reviewMembership } from '../../support/review-membership';
 
 const workId = subjectRecording.subject.id;
 const subject = { id: workId, label: subjectRecording.subject.labels.en };
@@ -286,7 +287,9 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
           searchParams,
           'realms',
         );
-        return page ? Response.json({ items: page.rows, next: page.next }) : new Response(null, { status: 400 });
+        return page
+          ? Response.json({ items: page.rows.map((row) => reviewMembership(row.realmId, row.name)), next: page.next })
+          : new Response(null, { status: 400 });
       }
       const realm = questions.find((row) => pathname === `/v1/realms/${row.realmId}`);
       if (realm)
