@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Outlet,
@@ -19,6 +19,7 @@ import {
 } from '../../../content-editions/creator-editions';
 import { CreatorEditionsView } from '../../../content-editions/creator-editions-view';
 import { CreatorEditionsRoute } from '../../../content-editions/creator-editions-route';
+import { requireSignedIn } from '../../../session/guard';
 import { AppShell } from '../../../shell/shell';
 import { deLocalizeUrl, localizeUrl } from '../../../paraglide/runtime.js';
 import { setStoryRequestContext } from '../../../../.storybook/react-start';
@@ -106,7 +107,7 @@ export function CreatorEditionsExample({
   setStoryRequestContext({ visitor: state === 'sign-in' ? 'Signed Out' : 'Signed In', url: entry });
   const { router, queryClient } = useMemo(() => {
     const queryClient = new QueryClient();
-    const root = createRootRoute({
+    const root = createRootRouteWithContext<{ queryClient: QueryClient; credentialMode: 'session' }>()({
       component: () => (
         <AppShell>
           <Outlet />
@@ -118,6 +119,7 @@ export function CreatorEditionsExample({
     const create = createRoute({
       getParentRoute: () => root,
       path: '/editions/new',
+      beforeLoad: requireSignedIn,
       validateSearch: editionCreateSearch,
       loader: async ({ deps }) => {
         loaded = await (fixture ??= publicationFixture(state === 'editions' ? 'resumed-draft' : 'browse'));
