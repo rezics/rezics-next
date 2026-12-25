@@ -1,12 +1,5 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import {
-  ProfileTask,
-  SpecialistSignIn,
-  UnfilledFields,
-  specialistHeading,
-  specialistPage,
-  specialistRow,
-} from './specialist-profile';
+import { ProfileTask, UnfilledFields, specialistHeading, specialistPage, specialistRow } from './specialist-profile';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
   CatalogueCurrentReading,
@@ -814,6 +807,11 @@ function ScreenCorrection({
     </a>
   );
   const visible = !!current && session === 'signed-in';
+  const guestReturnTo =
+    session === 'signed-out' && subject
+      ? subjectHref({ id: subject.id, label: label.text }, locale).href + '/screen'
+      : undefined;
+  const showTasks = visible || !!guestReturnTo;
   const readingTitle = m.candidate_current({}, o);
   const groups = current ? readingGroups(current) : undefined;
   const unfilled =
@@ -914,59 +912,63 @@ function ScreenCorrection({
             </WorkIdentity>
           </>
         )}
-        {session !== 'signed-in' ? (
+        {session !== 'signed-in' && !guestReturnTo ? (
           current && (
-            <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
-              {session === 'signed-out' ? (
-                <SpecialistSignIn
-                  locale={locale}
-                  fallback={`${subjectHref({ id: current.public.subject.id, label: label.text }, locale).href}/screen`}
-                />
-              ) : session === 'unavailable' ? (
-                m.candidate_unavailable({}, o)
-              ) : (
-                m.candidate_loading({}, o)
-              )}
+            <div role="status" className="text-sm">
+              {session === 'unavailable' ? m.candidate_unavailable({}, o) : m.candidate_loading({}, o)}
             </div>
           )
         ) : (
-          <div className="min-w-0 border-b border-border" hidden={!visible}>
-            {privateCurrent && transport.facts && transport.review && (
-              <ProfileTask visible={visible} label={m.facts_title({}, o)}>
-                <ScreenFacts
-                  observe={observe}
-                  embedded
-                  initial={privateCurrent}
-                  locale={locale}
-                  transport={transport.facts}
-                  review={transport.review}
-                />
+          <div className="min-w-0 border-b border-border" hidden={!showTasks}>
+            {(guestReturnTo || (privateCurrent && transport.facts && transport.review)) && (
+              <ProfileTask task="facts" guestReturnTo={guestReturnTo} visible={showTasks} label={m.facts_title({}, o)}>
+                {!guestReturnTo && privateCurrent && transport.facts && transport.review && (
+                  <ScreenFacts
+                    observe={observe}
+                    embedded
+                    initial={privateCurrent}
+                    locale={locale}
+                    transport={transport.facts}
+                    review={transport.review}
+                  />
+                )}
               </ProfileTask>
             )}
-            {privateCurrent && transport.facts && transport.review && (
+            {(guestReturnTo || (privateCurrent && transport.facts && transport.review)) && (
               <ProfileTask
-                visible={visible}
+                task="classification"
+                guestReturnTo={guestReturnTo}
+                visible={showTasks}
                 label={m.screen_classification({}, o)}
                 expanded={!!classificationHandoffToken}
               >
-                <AuthoringDepartureBoundary>
-                  <ScreenClassificationReview
-                    read={privateCurrent}
-                    locale={locale}
-                    search={search}
-                    transport={transport.facts}
-                    review={transport.review}
-                    observe={observe}
-                    {...(classificationHandoffToken ? { handoffToken: classificationHandoffToken } : {})}
-                    {...(handoffReader ? { handoffReader } : {})}
-                    {...(handoffReaderLive ? { handoffReaderLive } : {})}
-                  />
-                </AuthoringDepartureBoundary>
+                {!guestReturnTo && privateCurrent && transport.facts && transport.review && (
+                  <AuthoringDepartureBoundary>
+                    <ScreenClassificationReview
+                      read={privateCurrent}
+                      locale={locale}
+                      search={search}
+                      transport={transport.facts}
+                      review={transport.review}
+                      observe={observe}
+                      {...(classificationHandoffToken ? { handoffToken: classificationHandoffToken } : {})}
+                      {...(handoffReader ? { handoffReader } : {})}
+                      {...(handoffReaderLive ? { handoffReaderLive } : {})}
+                    />
+                  </AuthoringDepartureBoundary>
+                )}
               </ProfileTask>
             )}
-            {privateCurrent && transport.relations && (
-              <ProfileTask visible={visible} label={m.screen_credits_parts({}, o)}>
-                <RelationEditor embedded id={id} locale={locale} search={search} transport={transport.relations} />
+            {(guestReturnTo || (privateCurrent && transport.relations)) && (
+              <ProfileTask
+                task="relations"
+                guestReturnTo={guestReturnTo}
+                visible={showTasks}
+                label={m.screen_credits_parts({}, o)}
+              >
+                {!guestReturnTo && privateCurrent && transport.relations && (
+                  <RelationEditor embedded id={id} locale={locale} search={search} transport={transport.relations} />
+                )}
               </ProfileTask>
             )}
           </div>

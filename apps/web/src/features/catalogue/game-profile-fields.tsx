@@ -1,3 +1,5 @@
+import { FactReviewIdentity } from './subject-facts-review';
+import { CorrectionIdentityDetails } from './correction-identity-details';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { catalogueEditor, useEditorLifetime, useCurrentReadingVisible } from './editor-lifetime';
 import { pickText } from '@rezics/composition';
@@ -105,42 +107,51 @@ function GameItemControl({
   const relatedName = related ? pickText(related.labels ?? {}, locale) : undefined;
   const target = value ? picked.find((item) => item.id === value) : undefined;
   return (
-    <div className="min-w-0 space-y-2">
-      <EntityPicker
-        label={label.text}
-        src={coverSrc}
-        value={
-          value
-            ? [
-                {
-                  id: value,
-                  title:
-                    relatedName?.text || target?.title || m.subject_value_unlabelled({}, { locale: locale as never }),
-                  types: target?.types ?? [],
-                  typeLabel: target?.typeLabel ?? '',
-                  cover: target?.cover ?? null,
-                },
-              ]
-            : []
-        }
-        search={async (text, signal) =>
-          (await search(text, signal)).filter((item) =>
-            item.types.some((type) =>
-              targetAdmitted ? targetAdmitted(property, type) : gameTarget(context.release, property, type),
-            ),
-          )
-        }
-        onValueChange={(items) => {
-          if (editAllowed && !editAllowed()) return;
-          setPicked(items);
-          change({ type: 'value', content: items[0]?.id ?? '' });
-        }}
-      />
-      {value && (
-        <p className="text-sm text-muted-foreground">
-          {m.game_classification_target({ id: value }, { locale: locale as never })}
-          {!related && <> {m.candidate_value_unavailable({}, { locale: locale as never })}</>}
-        </p>
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <EntityPicker
+          label={label.text}
+          src={coverSrc}
+          value={
+            value
+              ? [
+                  {
+                    id: value,
+                    title:
+                      relatedName?.text || target?.title || m.subject_value_unlabelled({}, { locale: locale as never }),
+                    types: target?.types ?? [],
+                    typeLabel: target?.typeLabel ?? '',
+                    cover: target?.cover ?? null,
+                  },
+                ]
+              : []
+          }
+          search={async (text, signal) =>
+            (await search(text, signal)).filter((item) =>
+              item.types.some((type) =>
+                targetAdmitted ? targetAdmitted(property, type) : gameTarget(context.release, property, type),
+              ),
+            )
+          }
+          onValueChange={(items) => {
+            if (editAllowed && !editAllowed()) return;
+            setPicked(items);
+            change({ type: 'value', content: items[0]?.id ?? '' });
+          }}
+        />
+      </div>
+      {value && related?.type && related.labels && relatedName?.text ? (
+        <CorrectionIdentityDetails
+          subject={{ id: value, type: related.type, labels: related.labels, aliases: {}, descriptions: {} }}
+          locale={locale}
+        />
+      ) : (
+        value && (
+          <p className="w-full text-sm text-muted-foreground">
+            {m.game_classification_target({ id: value }, { locale: locale as never })}
+            {!related && <> {m.candidate_value_unavailable({}, { locale: locale as never })}</>}
+          </p>
+        )
       )}
     </div>
   );
@@ -713,6 +724,7 @@ function GameClassificationsLive({
   const holder = useRef<HTMLElement>(null);
   const focusAfterDiscard = useRef<FactDraft | null>(null);
   const focusAfterOpen = useRef<{
+    keyboard: boolean;
     draft: FactDraft;
     active: () => boolean;
     cancel: () => void;
@@ -761,7 +773,10 @@ function GameClassificationsLive({
     intent.cancel();
     const section = propertySection(intent.draft.property);
     const target = section?.querySelector('fieldset');
-    if (admitted && target?.isConnected && !target.closest('[hidden]')) target.focus();
+    if (admitted && target?.isConnected && !target.closest('[hidden], [inert]')) {
+      if (intent.keyboard) target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: 'start' });
+    }
   });
   useLayoutEffect(() => {
     const row = focusAfterDiscard.current;
@@ -775,7 +790,12 @@ function GameClassificationsLive({
   const [comparison, setComparison] = useState<CandidateTransport>();
   const o = { locale: locale as never };
   const withdrawnDrafts = drafts.filter((row) => !fields.includes(row.property));
-  const properties = [...fields, ...withdrawnDrafts.map((row) => row.property)];
+  // Surface actual platforms first without reordering the selected releases or draft holders.
+  const priority = (property: string) =>
+    read.public.subject.statements[property]?.length ? (property === 'schema:gamePlatform' ? 0 : 1) : 2;
+  const properties = [...fields]
+    .sort((a, b) => priority(a) - priority(b))
+    .concat(withdrawnDrafts.map((row) => row.property));
   const admittedDrafts = drafts.filter((row) => fields.includes(row.property));
   const fingerprint = changedSetFingerprint(admittedDrafts);
   const nextReview = advanceChangedSetReview(changedReview, fingerprint);
@@ -852,8 +872,7 @@ function GameClassificationsLive({
   const content =
     visible && (fields.length > 0 || withdrawnDrafts.length > 0) ? (
       <section ref={holder} className="min-w-0 max-w-full space-y-5" aria-busy={busy}>
-        <h2 className="font-sans text-xl font-semibold">{m.game_profile_classification({}, o)}</h2>
-        <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
+        <h2 className="sr-only">{m.game_profile_classification({}, o)}</h2>
         {properties.map((property) => {
           const admitted = fields.includes(property);
           const draft = drafts.find((row) => row.property === property);
@@ -899,7 +918,7 @@ function GameClassificationsLive({
             focusAfterOpen.current?.cancel();
             focusAfterOpen.current = null;
             const document = opener.ownerDocument;
-            if (keyboard && document.activeElement === opener) {
+            if (!keyboard || document.activeElement === opener) {
               let moved = false;
               const cancel = () => {
                 moved = true;
@@ -907,13 +926,15 @@ function GameClassificationsLive({
               };
               document.addEventListener('focusin', cancel);
               focusAfterOpen.current = {
+                keyboard,
                 draft,
                 active: () =>
                   !moved &&
                   lifetime.active() &&
                   current.current.lifetime === lifetime &&
                   current.current.read === read &&
-                  (document.activeElement === opener ||
+                  (!keyboard ||
+                    document.activeElement === opener ||
                     (!opener.isConnected && document.activeElement === document.body)),
                 cancel,
               };
@@ -933,29 +954,29 @@ function GameClassificationsLive({
                 </ContentItemHeading>
                 {!selected.length && <p>{m.facts_no_value({}, o)}</p>}
                 {selected.map((statement) => (
-                  <div
-                    key={statement.id}
-                    className="min-w-0 max-w-full space-y-2 border-s-2 ps-3 [overflow-wrap:anywhere]"
-                  >
+                  <div key={statement.id} className="min-w-0 max-w-full border-b border-border pb-2 wrap-anywhere">
                     <GameClassificationAssertion
+                      compact
                       statement={statement}
                       rank={statement.rank}
                       read={editorContext}
                       locale={locale}
                       missing={m.facts_no_value({}, o)}
+                      action={
+                        !draft && (
+                          <Button
+                            className={gameActionClass + ' max-w-36 h-auto whitespace-normal wrap-anywhere'}
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            data-classification-source={statement.id}
+                            onClick={(event) => stage(statement, event.currentTarget, event.detail === 0)}
+                          >
+                            {m.facts_edit_field({}, o)}
+                          </Button>
+                        )
+                      }
                     />
-                    {!draft && (
-                      <Button
-                        className={gameActionClass}
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        data-classification-source={statement.id}
-                        onClick={(event) => stage(statement, event.currentTarget, event.detail === 0)}
-                      >
-                        {m.facts_edit_field({}, o)}
-                      </Button>
-                    )}
                   </div>
                 ))}
                 {!draft && (!selected.length || read.release.properties[property]!.multivalued) && (
@@ -976,9 +997,10 @@ function GameClassificationsLive({
                       tabIndex={-1}
                       data-fact-holder={factHolder(draft)}
                       aria-label={`${label.text}: ${m.facts_private({}, o)}`}
-                      className="space-y-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                      className="min-w-0 scroll-mt-24 space-y-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                       disabled={busy || !admitted || factLocked(draft) || !!draft.command}
                     >
+                      <FactReviewIdentity read={context} locale={locale} />
                       <div
                         id={feedback ? `${feedback.id}-fields` : undefined}
                         role={feedback ? 'group' : undefined}
@@ -1100,6 +1122,7 @@ function GameClassificationsLive({
             </section>
           );
         })}
+        {!!drafts.length && <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>}
         <GameClassificationReviewControls
           drafts={drafts}
           admitted={fields}

@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { CorrectionIdentityDetails } from './correction-identity-details';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
@@ -32,7 +35,11 @@ export function GameClassificationAssertion({
   read,
   locale,
   missing,
+  compact = false,
+  action,
 }: {
+  compact?: boolean;
+  action?: ReactNode;
   statement: StatementInput | SnakInput | null | undefined;
   rank?: string | undefined;
   read: StatementFieldsRead;
@@ -60,20 +67,51 @@ export function GameClassificationAssertion({
         };
   const target = itemId(current.value);
   const related = target ? read.public.related[target] : undefined;
+  const named = target && related?.type && related.labels && pickText(related.labels, locale).text;
+  const citations = (
+    <StatementReferenceGroups
+      references={current.references}
+      locale={locale}
+      label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
+      value={(part) => <PartValue part={part} read={read} locale={locale} />}
+    />
+  );
   return (
-    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-      <div className="min-w-0 text-base leading-relaxed">
-        <PartValue part={current} read={read} locale={locale} />
+    <div className={compact ? 'min-w-0 space-y-1 wrap-anywhere' : 'min-w-0 space-y-3 wrap-anywhere'}>
+      <div className="flex min-w-0 items-center justify-between gap-1 text-base leading-relaxed">
+        <div className="min-w-0 flex-1">
+          <PartValue part={current} read={read} locale={locale} />
+        </div>
+        {compact && target && related?.type && related.labels && named && (
+          <CorrectionIdentityDetails
+            subject={{ id: target, type: related.type, labels: related.labels, aliases: {}, descriptions: {} }}
+            locale={locale}
+          />
+        )}
+        {action}
       </div>
-      {target && (
+      {target && (!compact || !named) && (
         <p className="text-sm text-muted-foreground">
           {m.game_classification_target({ id: target }, o)}
           {!related && <> {m.candidate_value_unavailable({}, o)}</>}
         </p>
       )}
-      <p className="text-sm">
-        {m.candidate_rank({}, o)}: {rankLabel(shownRank, locale)}
-      </p>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+        <p className="text-sm">
+          {m.candidate_rank({}, o)}: {rankLabel(shownRank, locale)}
+        </p>
+        {compact && current.references.length > 0 && (
+          <NativeDisclosure
+            label={m.subject_sources({}, o) + ' (' + current.references.length + ')'}
+            className="scroll-mb-24 open:w-full"
+            onToggle={({ currentTarget }) => {
+              if (currentTarget.open) currentTarget.scrollIntoView?.({ block: 'nearest' });
+            }}
+          >
+            {citations}
+          </NativeDisclosure>
+        )}
+      </div>
       <dl className="min-w-0 space-y-2 text-sm">
         {(current.qualifiers ?? []).map((part, index) => {
           const label = pickText(read.release.properties[part.property.id]?.labels ?? {}, locale);
@@ -89,12 +127,7 @@ export function GameClassificationAssertion({
           );
         })}
       </dl>
-      <StatementReferenceGroups
-        references={current.references}
-        locale={locale}
-        label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
-        value={(part) => <PartValue part={part} read={read} locale={locale} />}
-      />
+      {!compact && citations}
     </div>
   );
 }

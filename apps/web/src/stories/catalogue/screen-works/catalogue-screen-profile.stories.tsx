@@ -275,7 +275,7 @@ export const PublicEpisode: Story = {
     const title = await canvas.findByRole('heading', { name: m.candidate_current() });
     const link = within(title.closest('article')!).getByRole('link', { name: m.facts_title() });
     await expect(new URL(link.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
-      '/the-observatory/screen',
+      '/the-observatory/screen#correction-task-facts',
     );
     await expect(canvasElement.querySelector('[data-slot="specialist-task"]')).toBeNull();
     await expect(title).toBeVisible();

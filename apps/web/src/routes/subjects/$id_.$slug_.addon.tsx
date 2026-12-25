@@ -1,3 +1,4 @@
+import { specialistVisitHash } from '../../features/catalogue/correction-field-address';
 import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -52,7 +53,11 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/addon')({
   }),
   loader: ({ params, location }) =>
     canonicalAddon({
-      data: { ...params, locale: getLocale(), search: keepSearch('', location.searchStr, location.hash) },
+      data: {
+        ...params,
+        locale: getLocale(),
+        search: keepSearch('', location.searchStr, specialistVisitHash(location.hash)),
+      },
     }),
   head: () => ({ meta: [{ title: m.addon_title() }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: AddonRoute,

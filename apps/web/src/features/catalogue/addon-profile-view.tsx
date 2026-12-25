@@ -2,7 +2,7 @@ import { WorkIdentity, workLink } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ProfileTask, SpecialistSignIn, specialistPage, specialistRow } from './specialist-profile';
+import { ProfileTask, specialistPage, specialistRow } from './specialist-profile';
 import { spoilerLevel } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -168,6 +168,12 @@ function AddonProfileLive({
       : read?.public
         ? subjectHref({ id: read.public.subject.id, label: label.text }, locale).href
         : undefined);
+  const guestReturnTo =
+    session === 'signed-out' && read?.public && visible
+      ? subjectHref({ id: read.public.subject.id, label: label.text }, locale).href +
+        '/addon' +
+        (read.workId ? '?work=' + read.workId : '')
+      : undefined;
   const profileLabel = pageText(read?.release.types[addonType]?.labels, locale);
   const resolveBaseTarget = async (targetId: string) => {
     const current = await transport.load({ work: targetId });
@@ -281,14 +287,7 @@ function AddonProfileLive({
                         {m.addon_origin_return({}, o)}
                       </a>
                     )}
-                    {session === 'signed-out' && visible && (
-                      <SpecialistSignIn
-                        locale={locale}
-                        label={m.addon_base_workspace_title({}, o)}
-                        fallback={`${subjectHref({ id: read.public.subject.id, label: label.text }, locale).href}/addon${read.workId ? `?work=${read.workId}` : ''}`}
-                      />
-                    )}
-                    {session === 'signed-in' && (
+                    {(session === 'signed-in' || guestReturnTo) && (
                       <WorkSections
                         compact
                         locale={locale}
@@ -388,76 +387,89 @@ function AddonProfileLive({
                 )}
               </>
             )}
-            {read.public && session === 'signed-in' && (
+            {read.public && (session === 'signed-in' || guestReturnTo) && (
               <div id="addon-edit" tabIndex={-1} className={workSectionTarget + ' border-b border-border'}>
-                <ProfileTask label={m.addon_base_workspace_title({}, o)}>
-                  <RelationEditor
-                    embedded
-                    key={`base-relations:${id}:${baseEditorRevision}`}
-                    id={read.public.subject.id}
-                    locale={locale}
-                    search={search}
-                    propertyIds={[addonBase]}
-                    initialProperty={addonBase}
-                    resolveTarget={resolveBaseTarget}
-                    navigation={(state) => (
-                      <>
-                        <RelationEditorNavigation {...state} />
-                        {state.dirty && (
-                          <Button
-                            className="ui-control"
-                            variant="outline"
-                            disabled={state.pending}
-                            onClick={() => setBaseEditorRevision((revision) => revision + 1)}
-                          >
-                            {m.addon_base_discard_draft({}, o)}
-                          </Button>
-                        )}
-                      </>
-                    )}
-                    onSelected={() => {
-                      void query.refetch();
-                    }}
-                    transport={relations(read.public.subject.id)}
-                  />
+                <ProfileTask task="base" guestReturnTo={guestReturnTo} label={m.addon_base_workspace_title({}, o)}>
+                  {!guestReturnTo && (
+                    <RelationEditor
+                      embedded
+                      key={`base-relations:${id}:${baseEditorRevision}`}
+                      id={read.public.subject.id}
+                      locale={locale}
+                      search={search}
+                      propertyIds={[addonBase]}
+                      initialProperty={addonBase}
+                      resolveTarget={resolveBaseTarget}
+                      navigation={(state) => (
+                        <>
+                          <RelationEditorNavigation {...state} />
+                          {state.dirty && (
+                            <Button
+                              className="ui-control"
+                              variant="outline"
+                              disabled={state.pending}
+                              onClick={() => setBaseEditorRevision((revision) => revision + 1)}
+                            >
+                              {m.addon_base_discard_draft({}, o)}
+                            </Button>
+                          )}
+                        </>
+                      )}
+                      onSelected={() => {
+                        void query.refetch();
+                      }}
+                      transport={relations(read.public.subject.id)}
+                    />
+                  )}
                 </ProfileTask>
-                <ProfileTask label={m.facts_title({}, o)}>
-                  <SubjectFacts
-                    embedded
-                    key={`facts:${id}`}
-                    initial={addonFacts(read)}
-                    locale={locale}
-                    transport={facts(read.public.subject.id)}
-                    review={(property, token) => review(read.public!.subject.id, property, token)}
-                  />
+                <ProfileTask task="facts" guestReturnTo={guestReturnTo} label={m.facts_title({}, o)}>
+                  {!guestReturnTo && (
+                    <SubjectFacts
+                      embedded
+                      key={`facts:${id}`}
+                      initial={addonFacts(read)}
+                      locale={locale}
+                      transport={facts(read.public.subject.id)}
+                      review={(property, token) => review(read.public!.subject.id, property, token)}
+                    />
+                  )}
                 </ProfileTask>
-                <ProfileTask label={m.addon_classification_title({}, o)} expanded={!!classificationHandoffToken}>
-                  <AddonClassifications
-                    read={{ ok: true, release: read.release, public: read.public, source: null }}
-                    locale={locale}
-                    search={search}
-                    transport={facts(read.public.subject.id)}
-                    review={(field, token) => review(read.public!.subject.id, field, token)}
-                    visible={visible && session === 'signed-in'}
-                    revision={`${id}:${session}`}
-                    {...(classificationHandoffToken ? { handoffToken: classificationHandoffToken } : {})}
-                    {...(handoffReader ? { handoffReader } : {})}
-                    {...(handoffReaderLive ? { handoffReaderLive } : {})}
-                  />
+                <ProfileTask
+                  task="classification"
+                  guestReturnTo={guestReturnTo}
+                  label={m.addon_classification_title({}, o)}
+                  expanded={!!classificationHandoffToken}
+                >
+                  {!guestReturnTo && (
+                    <AddonClassifications
+                      read={{ ok: true, release: read.release, public: read.public, source: null }}
+                      locale={locale}
+                      search={search}
+                      transport={facts(read.public.subject.id)}
+                      review={(field, token) => review(read.public!.subject.id, field, token)}
+                      visible={visible && session === 'signed-in'}
+                      revision={`${id}:${session}`}
+                      {...(classificationHandoffToken ? { handoffToken: classificationHandoffToken } : {})}
+                      {...(handoffReader ? { handoffReader } : {})}
+                      {...(handoffReaderLive ? { handoffReaderLive } : {})}
+                    />
+                  )}
                 </ProfileTask>
-                <ProfileTask label={m.relation_title({}, o)}>
-                  <RelationEditor
-                    embedded
-                    key={`relations:${id}`}
-                    id={read.public.subject.id}
-                    locale={locale}
-                    search={search}
-                    excludedProperties={[addonBase]}
-                    onSelected={() => {
-                      void query.refetch();
-                    }}
-                    transport={relations(read.public.subject.id)}
-                  />
+                <ProfileTask task="relations" guestReturnTo={guestReturnTo} label={m.relation_title({}, o)}>
+                  {!guestReturnTo && (
+                    <RelationEditor
+                      embedded
+                      key={`relations:${id}`}
+                      id={read.public.subject.id}
+                      locale={locale}
+                      search={search}
+                      excludedProperties={[addonBase]}
+                      onSelected={() => {
+                        void query.refetch();
+                      }}
+                      transport={relations(read.public.subject.id)}
+                    />
+                  )}
                 </ProfileTask>
               </div>
             )}

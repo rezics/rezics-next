@@ -108,6 +108,12 @@ and selected statement. Bare profile routes can instead restore a public field b
 load, unless the reader has moved on. A fragment is only for orientation. Recheck authority and the current
 value in the returned session before opening a proposal. Never submit from the return address.
 
+For game, add-on and screen workspaces, keep the same task rows and order across sessions.
+A guest follows the chosen row to sign-in. After the authenticated read, return focus to the matching
+disclosure without opening a draft. Keep the full visit query for validation. Only the known task fragment
+is local to the interface. In the game platform list, preserve separate actions and citations for each
+selected platform. Named targets carry their exact IDs under the resource menu.
+
 The field chooser searches localized names and property codes only within the admitted form. Choosing a
 result opens its enclosing disclosure and focuses its heading without replacing the route. A manga volume
 leads with existing publication facts. Inspect membership and creator evidence separately.
