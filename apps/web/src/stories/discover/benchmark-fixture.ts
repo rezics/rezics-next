@@ -1,5 +1,6 @@
+import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import type { BenchmarkPage, BenchmarkRanking, BenchmarkRun } from '@rezics/document/benchmarks';
+import type { BenchmarkCommand, BenchmarkPage, BenchmarkRanking, BenchmarkRun } from '@rezics/document/benchmarks';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 
 const id = (n: number) => '019db901-17dc-7b92-bde8-' + String(n).padStart(12, '0');
@@ -124,12 +125,36 @@ async function fixture(query: URLSearchParams, extended: boolean): Promise<Bench
   };
 }
 
-export function prepareBenchmarks(scenario?: 'retry' | 'extended') {
+export function prepareBenchmarks(scenario?: 'retry' | 'extended' | 'submission') {
   let retry = scenario === 'retry';
+  const release = scenario === 'submission' ? prepareStoryServerRequests() : undefined;
+  let added: BenchmarkRun | undefined;
   const previous = globalThis.fetch;
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    if (scenario === 'submission' && url.origin === storyKernelOrigin && request.method !== 'GET') {
+      if (request.method !== 'POST' || !url.pathname.endsWith('/benchmarks')) return Response.json({}, { status: 405 });
+      const command = (await request.json()) as BenchmarkCommand;
+      if (
+        command.kind !== 'submit' ||
+        command.id !== timetable ||
+        command.task !== 2 ||
+        command.answer.releaseId !== kestrel ||
+        added
+      )
+        return Response.json({}, { status: 400 });
+      added = {
+        ...command.answer,
+        id: id(101),
+        owned: true,
+        createdAt: '2026-06-12T18:05:00Z',
+        origin: command.answer.source ? 'external' : 'declared',
+        task: command.task,
+        score: command.answer.output === '08:45' ? 1 : 0,
+      };
+      return Response.json({ id: timetable });
+    }
     if (url.origin === storyKernelOrigin && request.method === 'GET') {
       if (url.pathname === '/v1/benchmarks') {
         if (retry && url.searchParams.get('cursor')) {
@@ -137,6 +162,28 @@ export function prepareBenchmarks(scenario?: 'retry' | 'extended') {
           return Response.json({}, { status: 503 });
         }
         const page = await fixture(url.searchParams, scenario === 'extended');
+        if (added && page?.detail?.id === timetable) {
+          const detail = page.detail;
+          detail.rankings.push({
+            releaseId: kestrel,
+            provider: added.provider,
+            origin: added.origin,
+            ...(added.settings ? { settings: added.settings } : {}),
+            tasks: 1,
+            samples: 1,
+            score: added.score!,
+            costUsd: null,
+            durationMs: null,
+            tokensPerSecond: null,
+          });
+          if (!url.searchParams.get('cursor')) {
+            detail.runs.unshift(added);
+            if (detail.runs.length > 16) {
+              detail.runs.pop();
+              page.nextCursor = detail.runs[15]!.id;
+            }
+          }
+        }
         return page ? Response.json(page) : Response.json({}, { status: 404 });
       }
       const subject = /^\/v1\/subjects\/([^/]+)$/.exec(url.pathname)?.[1];
@@ -151,6 +198,7 @@ export function prepareBenchmarks(scenario?: 'retry' | 'extended') {
   }) as typeof fetch;
   globalThis.fetch = fetcher;
   return () => {
+    release?.();
     if (globalThis.fetch === fetcher) globalThis.fetch = previous;
   };
 }

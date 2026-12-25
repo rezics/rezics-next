@@ -20,6 +20,8 @@ use the unfiltered version.
   Guests can choose public actions before signing in. A task link such as `#task-3-submit` identifies
   the immutable task and requested form. The account determines available providers. No answer, rating
   or ballot choice travels in the link or submits automatically.
+  A manual answer opens its evidence when the refreshed page contains one newly seen matching owned
+  sample. The version receipt alone cannot identify a sample.
 - In **Rankings**, open **Evidence** for one result or select **Compare** and choose a second result.
   Match the release, provider, origin, temperature and token limit of each selected result. The picker
   offers tasks with answers from both selections. When only one side appears, the workspace rereads
@@ -64,7 +66,8 @@ file preserves the common input as a parent turn, each reply's release and avail
 measurements. Review the import in Studio before sharing it. Ballots, reader responses, answer keys
 and private execution settings stay out of the file.
 
-Storybook **Pages / Discover / Benchmarks** uses fictional, read-only examples.
+Storybook **Pages / Discover / Benchmarks** uses fictional examples. **Submitted Answer** accepts
+a local fixture response only and returns to the matching owned answer.
 **Measured Answers** opens a version from Browse and compares the same release under two temperatures.
 **Split Evidence** brings measured runs and an external report together from different pages.
 **Retry Evidence** follows an external claim across a failed page read. **Weighted Versions** opens a
