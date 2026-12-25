@@ -1,3 +1,4 @@
+import { useEditorHeading } from './editor-heading';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { AccessDeparture, useAccessDraft } from './departure';
@@ -9,6 +10,7 @@ import { OwnerTransferForm, resourceName, identityLabel } from './owner-transfer
 import { realmOwnerRole, transferableOwner } from './owner-transfer.ts';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { GrantPages } from './grant-pages';
 import { AccessScope } from './scope';
 import { GrantList, subjectIdentity, subjectTitle, mayChangeGrant } from './grant-list';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -161,7 +163,6 @@ function GrantForm({
   onSubmit(change: Omit<Change, 'key'>): void;
   onCancel(): void;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null);
   const [retained] = useState(() => drafts.readGrant(page, grant));
   const [kind, setKind] = useState<'role' | 'direct'>(
     template
@@ -260,9 +261,7 @@ function GrantForm({
   const selectedActionIsAvailable = selectedActions.every((item) => page.actions.includes(item));
   const currentReview = review?.signature === signature && review.advice === advice ? review : null;
 
-  useLayoutEffect(() => {
-    if (!currentReview) heading.current?.focus();
-  }, [currentReview]);
+  const heading = useEditorHeading(!currentReview);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (finding || currentReview || (io.isCurrent && !io.isCurrent())) return;
@@ -739,7 +738,6 @@ function ResourceAccessEditor({
   const [drafts] = useState(() => new AccessDraftStore());
   useSyncExternalStore(drafts.subscribe, drafts.snapshot, drafts.snapshot);
   const [editorVisit, setEditorVisit] = useState(0);
-  const [grantWindow, setGrantWindow] = useState(0);
   const [duty, setDuty] = useState<DutyTemplate | null>(null);
   const [form, setForm] = useState<Grant | 'new' | null>(null);
   const [revoke, setRevoke] = useState<{ grant: Grant; advice: string } | null>(null);
@@ -761,14 +759,23 @@ function ResourceAccessEditor({
   const restoreFocus = () => {
     const target = opener.current;
     opener.current = null;
-    if (target?.isConnected && !target.disabled) target.focus();
-    else currentHeading.current?.focus();
+    if (target?.isConnected && !target.disabled) {
+      target.focus({ preventScroll: true });
+      (target.closest('li') ?? target).scrollIntoView?.({ block: 'nearest' });
+    } else currentHeading.current?.focus();
   };
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (returning.current && !form && !transfer) {
+      returning.current = false;
+      restoreFocus();
+    }
+  }, [form, transfer]);
   const closeEditor = () => {
+    returning.current = true;
     drafts.clear();
     setForm(null);
     setTransfer(null);
-    restoreFocus();
   };
   useLayoutEffect(() => {
     if (
@@ -820,7 +827,7 @@ function ResourceAccessEditor({
             setForm('new');
           });
         };
-        const requestPageMove = (keyboard: boolean, initiatingControl: HTMLElement, read: () => Promise<boolean>) => {
+        const requestPageMove = (initiatingControl: HTMLElement, read: () => Promise<boolean>) => {
           if (state.busy || state.pending) return;
           releaseFocusWatch.current?.();
           releaseFocusWatch.current = null;
@@ -832,7 +839,7 @@ function ResourceAccessEditor({
               setForm(null);
               setRevoke(null);
               setTransfer(null);
-              let eligible = keyboard;
+              let eligible = true;
               const onFocusIn = (event: FocusEvent) => {
                 if (event.target !== document.body && event.target !== initiatingControl) eligible = false;
               };
@@ -840,18 +847,13 @@ function ResourceAccessEditor({
                 document.removeEventListener('focusin', onFocusIn);
                 if (releaseFocusWatch.current === release) releaseFocusWatch.current = null;
               };
-              if (keyboard) {
-                document.addEventListener('focusin', onFocusIn);
-                releaseFocusWatch.current = release;
-              }
+              document.addEventListener('focusin', onFocusIn);
+              releaseFocusWatch.current = release;
               void read()
-                .then((admitted) => {
-                  if (!admitted || focusHandoff.current !== ticket || !controller.isCurrentLifetime()) return;
-                  setGrantWindow((value) => value + 1);
-                  if (!eligible) return;
-                  const active = document.activeElement;
-                  if (active === initiatingControl || active === document.body || !initiatingControl.isConnected)
-                    currentHeading.current?.focus();
+                .then(() => {
+                  if (!eligible || focusHandoff.current !== ticket || !controller.isCurrentLifetime()) return;
+                  currentHeading.current?.focus();
+                  currentHeading.current?.scrollIntoView?.({ block: 'start' });
                 })
                 .finally(release);
             },
@@ -897,7 +899,7 @@ function ResourceAccessEditor({
             <section
               aria-labelledby="access-current-grants-heading"
               aria-busy={state.busy}
-              className="min-w-0 space-y-5 border-t border-border pt-5"
+              className="min-w-0 space-y-3 border-t border-border pt-3"
             >
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <h2
@@ -913,7 +915,10 @@ function ResourceAccessEditor({
                     <Button
                       type="button"
                       variant="ghost"
-                      className={controlClass}
+                      className="min-h-11 min-w-11"
+                      size="icon"
+                      title={m.access_reload()}
+                      aria-label={m.access_reload()}
                       aria-disabled={state.busy}
                       onClick={() => {
                         if (state.busy) return;
@@ -922,7 +927,6 @@ function ResourceAccessEditor({
                       }}
                     >
                       <RefreshCw aria-hidden="true" />
-                      {m.access_reload()}
                     </Button>
                     {canAdd(page) && (
                       <Button
@@ -1016,106 +1020,74 @@ function ResourceAccessEditor({
                     </div>
                   )}
                   {state.page.status !== 'loading' ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={controlClass}
-                      disabled={state.busy}
-                      onClick={() => void controller.retryPage()}
-                    >
-                      {m.access_retry_page()}
-                    </Button>
-                  ) : null}
-                </section>
-              ) : (
-                <>
-                  <GrantList
-                    key={JSON.stringify([accessAuthority(page), grantWindow])}
-                    page={page}
-                    initialFilter={staff?.recipient}
-                    locked={state.busy || !!state.pending}
-                    transfers={!!io.transfer}
-                    onAction={(grant, action, target) => {
-                      const current = controller.snapshot();
-                      if (
-                        current.busy ||
-                        current.pending ||
-                        current.page !== state.page ||
-                        !controller.isCurrentLifetime()
-                      )
-                        return;
-                      move(() => {
-                        drafts.clear();
-                        opener.current = target;
-                        setEditorVisit((value) => value + 1);
-                        setForm(action === 'edit' ? grant : null);
-                        setTransfer(action === 'transfer' ? grant : null);
-                        setRevoke(action === 'revoke' ? { grant, advice } : null);
-                      });
-                    }}
-                  />
-                  {(state.canPrevious || state.canFirst || page.next !== null) && (
-                    <nav aria-label={m.access_page_navigation()} className="flex flex-wrap gap-2 border-t pt-4">
-                      {state.canPrevious ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={controlClass}
+                        disabled={state.busy}
+                        onClick={() => {
+                          currentHeading.current?.focus();
+                          void controller.retryPage();
+                        }}
+                      >
+                        {m.access_retry_page()}
+                      </Button>
+                      {state.position.canRestart && !state.pending && (
                         <Button
                           type="button"
-                          variant="outline"
-                          size="sm"
-                          className="min-h-11 min-w-0"
-                          disabled={!!state.pending}
-                          aria-disabled={state.busy || !!state.pending}
-                          onClick={(event) =>
-                            requestPageMove(
-                              event.detail === 0 && document.activeElement === event.currentTarget,
-                              event.currentTarget,
-                              () => controller.previous(),
-                            )
-                          }
-                        >
-                          {m.access_previous_page()}
-                        </Button>
-                      ) : null}
-                      {state.canFirst ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="min-h-11 min-w-0"
-                          disabled={!!state.pending}
-                          aria-disabled={state.busy || !!state.pending}
-                          onClick={(event) =>
-                            requestPageMove(
-                              event.detail === 0 && document.activeElement === event.currentTarget,
-                              event.currentTarget,
-                              () => controller.first(),
-                            )
-                          }
+                          variant="ghost"
+                          className={controlClass}
+                          disabled={state.busy}
+                          onClick={(event) => requestPageMove(event.currentTarget, () => controller.first())}
                         >
                           {m.access_first_page()}
                         </Button>
-                      ) : null}
-                      {page.next != null ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="min-h-11 min-w-0"
-                          disabled={!!state.pending}
-                          aria-disabled={state.busy || !!state.pending}
-                          onClick={(event) =>
-                            requestPageMove(
-                              event.detail === 0 && document.activeElement === event.currentTarget,
-                              event.currentTarget,
-                              () => controller.next(),
-                            )
-                          }
-                        >
-                          {m.access_next_page()}
-                        </Button>
-                      ) : null}
-                    </nav>
-                  )}
-                </>
+                      )}
+                    </div>
+                  ) : null}
+                </section>
+              ) : (
+                <GrantList
+                  key={accessAuthority(page)}
+                  pagination={
+                    <GrantPages
+                      position={state.position}
+                      hasNext={page.next !== null}
+                      busy={state.busy}
+                      disabled={!!state.pending}
+                      onMove={(target, control) =>
+                        requestPageMove(control, () => {
+                          if (target === 1) return controller.first();
+                          const steps = state.position.number - target;
+                          return steps > 0 ? controller.previous(steps) : controller.next();
+                        })
+                      }
+                    />
+                  }
+                  page={page}
+                  initialFilter={staff?.recipient}
+                  locked={state.busy || !!state.pending}
+                  transfers={!!io.transfer}
+                  onAction={(grant, action, target) => {
+                    const current = controller.snapshot();
+                    if (
+                      current.busy ||
+                      current.pending ||
+                      current.page !== state.page ||
+                      !controller.isCurrentLifetime()
+                    )
+                      return;
+                    move(() => {
+                      drafts.clear();
+                      opener.current = target;
+                      setEditorVisit((value) => value + 1);
+                      setForm(action === 'edit' ? grant : null);
+                      setTransfer(action === 'transfer' ? grant : null);
+                      setRevoke(action === 'revoke' ? { grant, advice } : null);
+                    });
+                  }}
+                />
               )}
             </section>
             <AccountConfirmationDialog

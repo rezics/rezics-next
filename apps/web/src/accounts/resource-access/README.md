@@ -16,7 +16,10 @@ separate from a recipient's grant or an installed role's expansion. A grant is o
 Show direct permissions by name, keeping unknown codes visible. The details menu retains exact identifiers.
 Lists and change reviews use the same local dates and say when access has no end date or no time limit.
 Filter just the returned window by recipient, status, role or permission. Use the shell's page search when
-mounted and keep an inline fallback for other hosts. Leave the filter out of site searches. The Global Context
+mounted and keep an inline fallback for other hosts. Keep the private filter through successful moves under
+the same authority, including empty and one-row responses. Leave it out of site searches, history and URLs.
+Keep one action trigger per grant even for identical recipients. The phone action sheet identifies the selected
+recipient and permission. A grant editor stays in view after sheet dismissal and Cancel restores its own trigger. The Global Context
 needs no identifier beside its name. Keep the full reference in details and confirmation. Show management controls only for
 a manageable row with a ready guard. A foreground read locks changes while retaining the last admitted rows.
 Loss of admission removes them. Changing the source or losing permission retires its editor and confirmation.
@@ -75,8 +78,11 @@ controller, session observer, CSRF check and native replay, without a new transp
 Decision: permission search filters only the current native response, keeps the selected choice visible, and shows
 returned nondelegable roles disabled with their returned action expansion.
 
-Decision: retain at most eight admitted predecessor cursors, the current cursor, and one staged target; commit a
-window move only after a ready read, and retry the identical staged target after any non-ready result. A fresh visit
+Number the admitted path from one. Offer First, the eight most recent predecessor positions, the current
+position and only the forward step supplied by the current response. Jump directly to a retained coordinate,
+discarding later positions after the fresh read succeeds. Show no inferred total. Retain at most eight admitted
+predecessor cursors, the current cursor and one staged target. Retry repeats that exact read. First can
+deliberately replace a failed cursor, even if the second page never loaded. A fresh visit or command readback
 starts at First with no predecessors. The coordinates hold at most 10 cursor strings, or 40,960 JavaScript code
 units at the native 4,096-unit cursor ceiling. Each explicit Next, Previous, First, page Retry, or current-page
 reload performs one bounded native `grants.read` with the existing ten-second native deadline and fifteen-second

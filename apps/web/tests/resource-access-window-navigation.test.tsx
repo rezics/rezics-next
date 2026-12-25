@@ -54,7 +54,7 @@ test('three windows branch from the admitted predecessor and First deliberately 
     'branch',
     undefined,
   ]);
-  expect(recovery.snapshot()).toMatchObject({ canPrevious: false, canFirst: false });
+  expect(recovery.snapshot()).toMatchObject({ position: { number: 1, previous: 0 } });
   expect(await recovery.previous()).toBe(false);
 });
 
@@ -88,7 +88,10 @@ test('Previous and First keep their exact staged target through preparing, denia
   expect(await recovery.previous()).toBe(false);
   preparing.resolve({ status: 'preparing' });
   expect(await movingBack).toBe(false);
-  expect(recovery.snapshot()).toMatchObject({ canPrevious: true, canFirst: true, page: { status: 'preparing' } });
+  expect(recovery.snapshot()).toMatchObject({
+    position: { number: 3, previous: 2, canRestart: true },
+    page: { status: 'preparing' },
+  });
 
   retryingPrevious = true;
   await recovery.retryPage();
@@ -96,12 +99,15 @@ test('Previous and First keep their exact staged target through preparing, denia
   await recovery.retryPage();
   expect(recovery.snapshot().page.status).toBe('unavailable');
   await recovery.retryPage();
-  expect(recovery.snapshot()).toMatchObject({ canPrevious: true, canFirst: true, page: { status: 'ready' } });
+  expect(recovery.snapshot()).toMatchObject({
+    position: { number: 2, previous: 1, canRestart: false },
+    page: { status: 'ready' },
+  });
 
   await recovery.first();
   expect(recovery.snapshot().page.status).toBe('unavailable');
   await recovery.retryPage();
-  expect(recovery.snapshot()).toMatchObject({ canPrevious: false, canFirst: false, page: { status: 'ready' } });
+  expect(recovery.snapshot()).toMatchObject({ position: { number: 1, previous: 0 }, page: { status: 'ready' } });
   expect(reads).toEqual(['cursor-a', 'cursor-b', 'cursor-a', 'cursor-a', 'cursor-a', 'cursor-a', undefined, undefined]);
 });
 
@@ -115,7 +121,37 @@ test('the retained predecessor stack is bounded to eight admitted coordinates', 
 
   for (let index = 0; index < 10; index++) await recovery.next();
   for (let index = 0; index < 8; index++) await recovery.previous();
-  expect(recovery.snapshot().canPrevious).toBe(false);
-  expect(recovery.snapshot().canFirst).toBe(true);
+  expect(recovery.snapshot().position).toMatchObject({ number: 3, previous: 0 });
   expect(reads.slice(-8)).toEqual(Array.from({ length: 8 }, (_, index) => `cursor-${9 - index}`));
+});
+
+test('a numbered jump reads just the chosen coordinate, then branches from its new continuation', async () => {
+  const reads: (string | undefined)[] = [];
+  const recovery = controller(page('a'), async (cursor) => {
+    reads.push(cursor);
+    const next = cursor === 'a' ? (reads.length === 1 ? 'b' : 'replacement') : cursor === 'b' ? 'c' : null;
+    return { status: 'ready', page: page(next) };
+  });
+  await recovery.next();
+  await recovery.next();
+  await recovery.next();
+  expect(await recovery.previous(4)).toBe(false);
+  await recovery.previous(2);
+  expect(recovery.snapshot().position).toMatchObject({ number: 2, previous: 1 });
+  await recovery.next();
+  expect(reads).toEqual(['a', 'b', 'c', 'a', 'replacement']);
+});
+
+test('First escapes a rejected continuation even when no other page was admitted', async () => {
+  const reads: (string | undefined)[] = [];
+  const recovery = controller(page('expired'), async (cursor) => {
+    reads.push(cursor);
+    return cursor ? { status: 'denied' } : { status: 'ready', page: page(null) };
+  });
+  await recovery.next();
+  expect(recovery.snapshot().position).toMatchObject({ number: 1, canRestart: true });
+  await recovery.retryPage();
+  await recovery.first();
+  expect(reads).toEqual(['expired', 'expired', undefined]);
+  expect(recovery.snapshot().position).toMatchObject({ number: 1, previous: 0, canRestart: false });
 });

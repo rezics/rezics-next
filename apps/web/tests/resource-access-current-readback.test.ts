@@ -106,10 +106,10 @@ test('an admitted command readback starts at First and cannot restore a pre-comm
   );
 
   await controller.next();
-  expect(controller.snapshot().canPrevious).toBe(true);
+  expect(controller.snapshot().position.previous).toBe(1);
   await controller.submit(change);
   expect(reads).toEqual(['before-write', undefined]);
-  expect(controller.snapshot()).toMatchObject({ phase: 'saved', pending: null, canPrevious: false, canFirst: false });
+  expect(controller.snapshot()).toMatchObject({ phase: 'saved', pending: null, position: { number: 1, previous: 0 } });
   expect(await controller.previous()).toBe(false);
   await controller.next();
   expect(reads).toEqual(['before-write', undefined, 'after-write']);

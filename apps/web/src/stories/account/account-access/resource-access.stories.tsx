@@ -5,6 +5,7 @@ import { findGrantAction } from './grant-action';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { createKernelClient } from '@rezics/client';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { collectionReviewIds, prepareCollectionVisit } from '../../../kernel/fake/a-collection-review';
 import { interfaceRealmId } from '../../../kernel/fake/realm-home-interface';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { PageStory } from '../../page';
@@ -23,10 +24,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { grantAcknowledged } from '../../../accounts/resource-access/response';
 import { collectionGrants, permissionSnapshot, snapshot } from './fixtures';
 
-function Example({
-  status = 'ready',
-  scenario = 'current',
-}: {
+type Scenario = {
   status?: AccessState['status'];
   scenario?:
     | 'current'
@@ -43,22 +41,82 @@ function Example({
     | 'generic'
     | 'reload'
     | 'retired';
-}) {
+};
+
+function windowPage(page: AccessSnapshot, cursor?: string | null) {
+  const start = cursor === 'story-next-window' ? 20 : 0;
+  const grants = page.grants.slice(start, start + 20);
+  const ids = new Set([page.authority.accountId, page.authority.principalId, page.resource.id]);
+  for (const { subject } of grants) if (subject.kind !== 'active_accounts') ids.add(subject.id);
+  return {
+    ...page,
+    grants,
+    identities: page.identities.filter((identity) => ids.has(identity.id)),
+    next: page.grants.length > start + 20 ? 'story-next-window' : null,
+  };
+}
+function grantTransport(page: AccessSnapshot, status: AccessState['status'], scenario: Scenario['scenario']) {
+  const receipts = new Map<string, unknown>();
+  return (async (input, init) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (request.method === 'GET') {
+      if (url.pathname === '/v1/accounts') {
+        const accounts = page.identities.filter(
+          (identity) =>
+            identity.id === url.searchParams.get('ids') ||
+            (identity.state === 'active' && identity.handle && identity.handle === url.searchParams.get('handle')),
+        );
+        return Response.json({ accounts, next: null });
+      }
+      return (status === 'ready' || scenario === 'reload') && scenario !== 'retired'
+        ? Response.json(windowPage(page, url.searchParams.get('cursor')))
+        : Response.json({ type: 'not_found' }, { status: status === 'denied' || scenario === 'retired' ? 404 : 503 });
+    }
+    if (scenario === 'refused') return Response.json({ type: 'forbidden' }, { status: 403 });
+    const key = request.headers.get('idempotency-key')!;
+    if (receipts.has(key)) return Response.json(receipts.get(key));
+    const body = (await request.json()) as Pick<Change, 'subject' | 'valid'> &
+      Partial<Pick<Change, 'actions' | 'role' | 'previous'>>;
+    const index = page.grants.findIndex(
+      (grant) =>
+        grant.subject.kind !== 'realm' &&
+        grantAcknowledged(
+          { grant: { ...body, ...body.previous } },
+          { ...grant, subject: grant.subject, operation: 'revoke', key, resourceId: page.resource.id },
+          page.resource.route,
+        ),
+    );
+    if ((url.pathname.endsWith(':change') || url.pathname.endsWith(':revoke')) && index < 0)
+      return new Response(null, { status: 409 });
+    if (url.pathname.endsWith(':revoke')) page.grants.splice(index, 1);
+    else {
+      const [start, end] = body.valid.slice(1, -1).replaceAll('"', '').split(',');
+      const row: AccessSnapshot['grants'][number] = {
+        state: start && Date.parse(start) > Date.now() ? 'scheduled' : 'active',
+        kind: body.role ? 'role' : 'direct',
+        subject: body.subject,
+        actions: body.actions ?? page.roles[0]!.actions,
+        role: body.role ?? null,
+        valid: body.valid,
+        startsAt: start || null,
+        endsAt: end || null,
+        manageable: true,
+      };
+      if (url.pathname.endsWith(':change')) page.grants[index] = row;
+      else page.grants.unshift(row);
+    }
+    const receipt = { grant: body };
+    receipts.set(key, receipt);
+    if (scenario === 'lost') throw new Error('Story: response lost after effect');
+    return Response.json(receipt, { status: url.pathname.includes(':') ? 200 : 201 });
+  }) as typeof fetch;
+}
+
+function Example({ status = 'ready', scenario = 'current' }: Scenario) {
   const [setup] = useState(() => {
     let page = structuredClone(scenario === 'permission-review' ? permissionSnapshot : snapshot);
     if (scenario === 'current') page = collectionGrants();
-    function windowPage(cursor?: string | null) {
-      const start = cursor === 'story-next-window' ? 20 : 0;
-      const grants = page.grants.slice(start, start + 20);
-      const ids = new Set([page.authority.accountId, page.authority.principalId, page.resource.id]);
-      for (const { subject } of grants) if (subject.kind !== 'active_accounts') ids.add(subject.id);
-      return {
-        ...page,
-        grants,
-        identities: page.identities.filter((identity) => ids.has(identity.id)),
-        next: page.grants.length > start + 20 ? 'story-next-window' : null,
-      };
-    }
     // Illustrative supplied summaries; no directory or per-row identity requests.
     if (scenario === 'delegated') page.authority.principalId = '0192f3a0-6c1e-7b2a-a001-000200000099';
     if (scenario === 'generic') page.resource.type = 'illustrative.unrecognized_resource_type_' + 'exact_'.repeat(20);
@@ -73,6 +131,7 @@ function Example({
         ...Array.from({ length: 20 }, (_, index) => ({
           ...identity,
           id: `0192f3a0-6c1e-7b2a-a001-${String(300000000 + index).padStart(12, '0')}`,
+          handle: `reader-${index + 1}`,
           displayName: `読書会 · Cercle de lecture · 독서 모임 · ${'研究と共同作業'.repeat(12)} ${index + 1}`,
         })),
       ];
@@ -123,60 +182,8 @@ function Example({
         },
       ];
     }
-    const initial: AccessState = status === 'ready' ? { status, page: structuredClone(windowPage()) } : { status };
-    const receipts = new Map<string, unknown>();
-    const client = createKernelClient('https://kernel.invalid', {
-      fetch: (async (input, init) => {
-        const request = new Request(input, init);
-        const url = new URL(request.url);
-        if (request.method === 'GET') {
-          if (url.pathname === '/v1/accounts') return Response.json({ accounts: [page.identities[1]], next: null });
-          return (status === 'ready' || scenario === 'reload') && scenario !== 'retired'
-            ? Response.json(windowPage(url.searchParams.get('cursor')))
-            : Response.json(
-                { type: 'not_found' },
-                { status: status === 'denied' || scenario === 'retired' ? 404 : 503 },
-              );
-        }
-        if (scenario === 'refused') return Response.json({ type: 'forbidden' }, { status: 403 });
-        const key = request.headers.get('idempotency-key')!;
-        if (receipts.has(key)) return Response.json(receipts.get(key));
-        const body = (await request.json()) as Pick<Change, 'subject' | 'valid'> &
-          Partial<Pick<Change, 'actions' | 'role' | 'previous'>>;
-        const index = page.grants.findIndex(
-          (grant) =>
-            grant.subject.kind !== 'realm' &&
-            grantAcknowledged(
-              { grant: { ...body, ...body.previous } },
-              { ...grant, subject: grant.subject, operation: 'revoke', key, resourceId: page.resource.id },
-              page.resource.route,
-            ),
-        );
-        if ((url.pathname.endsWith(':change') || url.pathname.endsWith(':revoke')) && index < 0)
-          return new Response(null, { status: 409 });
-        if (url.pathname.endsWith(':revoke')) page.grants.splice(index, 1);
-        else {
-          const [start, end] = body.valid.slice(1, -1).replaceAll('"', '').split(',');
-          const row: AccessSnapshot['grants'][number] = {
-            state: start && Date.parse(start) > Date.now() ? 'scheduled' : 'active',
-            kind: body.role ? 'role' : 'direct',
-            subject: body.subject,
-            actions: body.actions ?? page.roles[0]!.actions,
-            role: body.role ?? null,
-            valid: body.valid,
-            startsAt: start || null,
-            endsAt: end || null,
-            manageable: true,
-          };
-          if (url.pathname.endsWith(':change')) page.grants[index] = row;
-          else page.grants.unshift(row);
-        }
-        const receipt = { grant: body };
-        receipts.set(key, receipt);
-        if (scenario === 'lost') throw new Error('Story: response lost after effect');
-        return Response.json(receipt, { status: url.pathname.includes(':') ? 200 : 201 });
-      }) as typeof fetch,
-    });
+    const initial: AccessState = status === 'ready' ? { status, page: structuredClone(windowPage(page)) } : { status };
+    const client = createKernelClient('https://kernel.invalid', { fetch: grantTransport(page, status, scenario) });
     const io: AccessIO = {
       read: (cursor) => loadAccess(client, 'Bearer story', page.resource.id, cursor),
       save: (change) => writeAccess(client, 'Bearer story', change),
@@ -207,7 +214,84 @@ async function chooseValue(trigger: HTMLElement, name: string | RegExp) {
   await userEvent.click(await screen.findByRole('option', { name }));
 }
 
-export const Grants: Story = {};
+function prepareGrants(interrupted = false) {
+  const release = prepareCollectionVisit('books', getLocale());
+  const page = collectionGrants();
+  page.resource.id = collectionReviewIds.books;
+  // The same recipient has independent current and scheduled grants.
+  page.grants.splice(1, 0, {
+    ...page.grants[0]!,
+    actions: ['collection:update'],
+    state: 'scheduled',
+    startsAt: '2030-02-01T00:00:00.000Z',
+    valid: '["2030-02-01 00:00:00+00",)',
+  });
+  const respond = grantTransport(page, 'ready', 'current');
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (
+      url.origin !== storyKernelOrigin ||
+      !/^\/v1\/(?:accounts|(?:roleGrants|grants)(?::change|:revoke)?)$/.test(url.pathname)
+    )
+      return original(input, init);
+    const request = new Request(input, init);
+    if (!request.headers.has('authorization')) return new Response(null, { status: 403 });
+    if (
+      request.method === 'GET' &&
+      url.pathname === '/v1/grants' &&
+      url.searchParams.get('resourceId') !== page.resource.id
+    )
+      return new Response(null, { status: 404 });
+    if (interrupted && request.method === 'GET' && url.pathname === '/v1/grants') {
+      const cursor = url.searchParams.get('cursor');
+      if (cursor === 'expired') return new Response(null, { status: 400 });
+      // Empty responses can still carry a continuation. Keep the sparse tail independently addressable.
+      const sparse = (grants: AccessSnapshot['grants'], next: string) =>
+        Response.json({ ...windowPage({ ...page, grants }), next });
+      if (cursor === 'story-next-window') return sparse([], 'later');
+      if (cursor === 'later') return sparse(page.grants.slice(20, 21), 'last');
+      if (cursor === 'last') return sparse(page.grants.slice(21), 'expired');
+    }
+    return respond(request);
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+    release();
+  };
+}
+const prepareCollectionGrants = () => prepareGrants();
+const prepareInterruptedGrants = () => prepareGrants(true);
+function GrantVisit({ interrupted = false }: { interrupted?: boolean }) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={snapshot.authority.accountId}
+      credentialMode="session"
+      path={`/access/${collectionReviewIds.books}`}
+      prepareFixture={interrupted ? prepareInterruptedGrants : prepareCollectionGrants}
+    />
+  );
+}
+export const Grants: Story = { render: () => <GrantVisit /> };
+export const InterruptedGrantPages: Story = {
+  render: () => <GrantVisit interrupted />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const next = () => canvas.getAllByRole('button', { name: m.access_next_page() })[0]!;
+    await canvas.findAllByRole('heading', { name: 'Aki' });
+    await userEvent.click(next());
+    await expect(await canvas.findByText(m.access_empty())).toBeVisible();
+    await userEvent.click(next());
+    await expect(await canvas.findByRole('heading', { name: 'Emil' })).toBeVisible();
+    await userEvent.click(next());
+    await expect(await canvas.findByRole('heading', { name: 'Mira' })).toBeVisible();
+    await userEvent.click(next());
+    await expect(await canvas.findByText(m.access_denied())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.access_first_page() }));
+    await waitFor(() => expect(canvas.getAllByRole('heading', { name: 'Aki' })).toHaveLength(2));
+  },
+};
 
 export const CurrentAccess: Story = {
   tags: ['!dev'],
@@ -257,7 +341,7 @@ export const CurrentAccess: Story = {
     await expect(audience).toBeVisible();
     await expect(within(audience.closest('li')!).getByText(m.access_permission_read())).toBeVisible();
     await expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved());
-    const next = canvas.getByRole('button', { name: m.access_next_page() });
+    const next = canvas.getAllByRole('button', { name: m.access_next_page() })[0]!;
     await expect(next).toBeVisible();
     await expect(next.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     next.focus();
@@ -265,7 +349,6 @@ export const CurrentAccess: Story = {
     await waitFor(() => expect(canvas.getByRole('heading', { level: 3, name: 'Mira' })).toBeVisible());
     await expect(canvas.queryByRole('heading', { level: 3, name: 'Aki' })).toBeNull();
     await waitFor(() => expect(canvas.getByRole('heading', { name: m.access_current_grants() })).toHaveFocus());
-    await expect(canvas.getByRole('button', { name: m.access_previous_page() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.access_first_page() })).toBeVisible();
   },
 };
@@ -427,8 +510,8 @@ async function inspectIdentity(element: HTMLElement, id: string) {
   await waitFor(() => expect(reference).not.toBeInTheDocument());
   // On phones the details dialog returns to the grant action sheet.
   if (
-    screen.queryByRole('dialog', { name: m.access_grant_actions() }) ||
-    screen.queryByRole('dialog', { name: m.report_more() })
+    screen.queryByRole('dialog', { name: (label) => label.startsWith(m.access_grant_actions()) }) ||
+    screen.queryByRole('dialog', { name: (label) => label.startsWith(m.report_more()) })
   ) {
     await userEvent.keyboard('{Escape}');
   }

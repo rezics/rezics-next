@@ -1,3 +1,4 @@
+import { useEditorHeading } from './editor-heading';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -111,13 +112,12 @@ function OwnerTransferReview({
   const [finding, setFinding] = useState(false);
   const [error, setError] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const heading = useEditorHeading();
   useLoadingFeedback(finding);
   const active = useRef(true);
   const request = useRef(0);
   const requestAbort = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
-    heading.current?.focus();
     active.current = true;
     return () => {
       active.current = false;
@@ -211,7 +211,13 @@ function OwnerTransferReview({
               discard();
             }}
           />
-          <Button className="ui-control" type="button" variant="outline" disabled={finding || !handle.trim()} onClick={() => void lookup()}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={finding || !handle.trim()}
+            onClick={() => void lookup()}
+          >
             {m.access_find_account()}
           </Button>
         </div>

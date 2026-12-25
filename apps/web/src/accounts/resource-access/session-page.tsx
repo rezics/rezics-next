@@ -27,6 +27,10 @@ export function SessionAccessPage({
     const session = source.read();
     const headers = { 'X-CSRF-Token': session?.csrfToken ?? '' };
     const current = () => source.snapshot() === revision && source.read()?.state === 'signed-in';
+    const admit = (result: AccessState): AccessState =>
+      current() && (result.status !== 'ready' || result.page.authority.accountId === session?.subject)
+        ? result
+        : { status: 'denied' };
     return {
       isCurrent: current,
       read: async (cursor, signal): Promise<AccessState> => {
@@ -35,14 +39,13 @@ export function SessionAccessPage({
           data: { resourceId, ...(cursor ? { cursor } : {}) },
           ...(signal ? { signal } : {}),
         });
-        return current() && (result.status !== 'ready' || result.page.authority.accountId === session?.subject)
-          ? result
-          : { status: 'denied' };
+        return admit(result);
       },
-      transfer: (data, signal) =>
-        current()
-          ? transferResourceOwner({ data, headers, ...(signal ? { signal } : {}) })
-          : Promise.resolve({ status: 'denied', current: { status: 'denied' } }),
+      transfer: async (data, signal) => {
+        if (!current()) return { status: 'denied', current: { status: 'denied' } };
+        const result = await transferResourceOwner({ data, headers, ...(signal ? { signal } : {}) });
+        return { ...result, current: admit(result.current) };
+      },
       save: (data, signal) =>
         current()
           ? saveResourceAccess({ data, headers, ...(signal ? { signal } : {}) })
