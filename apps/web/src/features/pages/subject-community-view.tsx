@@ -97,6 +97,13 @@ import { PublicRatingFigure } from './public-rating-figure';
 import { BookRatingAverage } from './book-rating-stars';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 
+function exactReviewCount(value: number, locale: string) {
+  const options = { locale: locale as never };
+  return value === 1
+    ? m.subject_review_profile_one_review({}, options)
+    : m.subject_review_profile_reviews({ count: new Intl.NumberFormat(locale).format(value) }, options);
+}
+
 export function BookReviewCount({
   community,
   reviewNode,
@@ -128,18 +135,7 @@ export function BookReviewCount({
     return null;
   const count = communityWindowCount(region.threads.length, region.next, region.reviewTotal);
   if (count?.relation !== 'exact') return null;
-  return (
-    <span>
-      {' '}
-      ·{' '}
-      {count.value === 1
-        ? m.subject_review_profile_one_review({}, { locale: locale as never })
-        : m.subject_review_profile_reviews(
-            { count: new Intl.NumberFormat(locale).format(count.value) },
-            { locale: locale as never },
-          )}
-    </span>
-  );
+  return <span> · {exactReviewCount(count.value, locale)}</span>;
 }
 
 export const BookReviewsContext = createContext(false);
@@ -270,9 +266,18 @@ type ReviewRatingSourcesProps = ReviewRatingsProps & {
   sources: Pick<RatingSources, ReviewRatingSource> | null | undefined;
   retryPage?: (source: ReviewRatingSource) => void;
   onOverview?: boolean;
+  reviewCount?: string | undefined;
 };
 
-function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, onOverview }: ReviewRatingSourcesProps) {
+function ReviewRatings({
+  subjectId,
+  locale,
+  starFilter,
+  sources,
+  retryPage,
+  onOverview,
+  reviewCount,
+}: ReviewRatingSourcesProps) {
   const domain = useContext(ReadingDomainContext);
   const retryOverview = useContext(RatingsRecoveryContext);
   const comparison = useContext(WorkRatingSourcesContext);
@@ -339,6 +344,7 @@ function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, onOv
         <BookRatingAverage single mean={headline.mean} locale={locale} />
         <p className="text-xs wrap-anywhere text-muted-foreground tabular-nums sm:text-sm">
           {m.work_rating_count({ count: number.format(headline.count) }, options)}
+          {reviewCount && ` · ${reviewCount}`}
         </p>
       </div>
       {question && status('global', distribution)}
@@ -761,7 +767,7 @@ function ReviewSearch({
             href={queryHref(clearStars)}
             onClick={followFilter}
           >
-            <span className="sr-only">{m.subject_ratings_distribution({}, options)}</span>
+            <span>{m.thread_provenance_rating({}, options)}</span>
             {bookReviewBandLabel(active.stars, locale)}
             <X aria-hidden="true" className="size-4 shrink-0" />
           </a>
@@ -771,7 +777,8 @@ function ReviewSearch({
             {m.subject_book_review_first({}, options)}
           </a>
         )}
-        {[active?.q, active?.reviewTagId, active?.ratingQuestionId, active?.stars].filter(Boolean).length > 1 && (
+        {[active?.q, active?.reviewTagId, active?.ratingQuestionId, active?.stars].filter(Boolean).length >
+          (region.threads.length ? 1 : 0) && (
           <a className={actionClass} href={queryHref(reset)} onClick={followFilter}>
             {m.subject_book_review_reset({}, options)}
           </a>
@@ -1077,6 +1084,7 @@ export function SubjectCommunityRegion({
     occurrences.set(thread.id, occurrence + 1);
     return { thread, key: thread.rowKey ?? `${thread.id}:${occurrence}` };
   });
+  const completeWindow = count?.relation === 'exact' && count.value === rows.length;
   const article = summary && !summary.pending && region.state === 'ready' && (
     <ReviewSummary
       context={region.context}
@@ -1191,16 +1199,18 @@ export function SubjectCommunityRegion({
       ) : (
         themes
       )}
-      {subjectReviews && count && (
+      {subjectReviews && count && (!completeWindow || (paged && region.request?.reviewQuery)) && (
         <p data-slot="book-review-window" role="status" className="text-sm text-muted-foreground tabular-nums">
-          {(literary ? m.subject_book_review_window : m.work_review_window)(
-            {
-              first: new Intl.NumberFormat(locale).format(1),
-              last: new Intl.NumberFormat(locale).format(rows.length),
-              count: formatCount(count, locale),
-            },
-            options,
-          )}
+          {completeWindow
+            ? exactReviewCount(count.value, locale)
+            : (literary ? m.subject_book_review_window : m.work_review_window)(
+                {
+                  first: new Intl.NumberFormat(locale).format(1),
+                  last: new Intl.NumberFormat(locale).format(rows.length),
+                  count: formatCount(count, locale),
+                },
+                options,
+              )}
         </p>
       )}
       {currentContext && currentSubject && currentPlace && (
@@ -1412,7 +1422,7 @@ export function SubjectCommunityRegion({
           {m.work_reviews_more({}, options)}
         </Button>
       )}
-      {subjectReviews && !following.active && !paged && next && (
+      {subjectReviews && !following.active && !paged && (next || rows.length < threads.length) && (
         <a className={actionClass} href={href} onClick={(event) => followReviewLink(router, true, event)}>
           {literary ? m.subject_book_more_reviews({}, options) : m.work_reviews_more({}, options)}
         </a>
@@ -1430,9 +1440,15 @@ export function SubjectCommunityRegion({
     </section>
   );
   if (!subjectReviews || paged) return list;
+  // Only an exact unfiltered count for this audience belongs beside the public vote count.
+  const reviewCount =
+    total?.relation === 'exact' && region.request?.place === PAGE_GLOBAL_CONTEXT && !region.request.reviewQuery
+      ? exactReviewCount(total.value, locale)
+      : undefined;
   return (
     <SubjectRatingsAndReviews
       subjectId={subject.id}
+      reviewCount={reviewCount}
       linkedReviewPlace={region.state === 'ready' ? region.context.place.id : undefined}
       locale={locale}
       invitation={invitation}
@@ -1441,12 +1457,13 @@ export function SubjectCommunityRegion({
         publicRegion.request?.place === PAGE_GLOBAL_CONTEXT && (
           <ReviewRatings
             onOverview
+            reviewCount={reviewCount}
             locale={locale}
             subjectId={subject.id}
             sources={ratingSources}
             starFilter={{
               href: (stars) => {
-                const target = new URL(href, 'https://rezics.invalid');
+                const target = new URL(links.ordered(order), 'https://rezics.invalid');
                 target.searchParams.set('stars', String(stars));
                 return target.pathname + target.search;
               },

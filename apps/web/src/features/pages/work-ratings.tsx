@@ -73,12 +73,14 @@ export function WorkRatings({
   realm,
   reviewsHref,
   linkedReviewPlace,
+  reviewCount,
   underReviewHeading,
 }: WorkRatingVisit & {
   anchor?: string;
   underReviewHeading?: boolean;
   reviewsHref?: string | undefined;
   /** The adjacent feed heading already opens this place. */
+  reviewCount?: string | undefined;
   linkedReviewPlace?: string | undefined;
 }) {
   const router = useRouter({ warn: false });
@@ -274,6 +276,7 @@ export function WorkRatings({
                       {count === 0
                         ? m.subject_ratings_empty({}, options)
                         : m.work_rating_count({ count: number.format(count) }, options)}
+                      {!chosen && count > 0 && reviewCount && ` · ${reviewCount}`}
                     </p>
                   )}
                 </div>
