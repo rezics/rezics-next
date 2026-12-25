@@ -7,6 +7,9 @@ options. Membership and Auth actions supply no Profile grant. The editor has one
 uses that same return. Keep verification, credentials and the account directory out of the editor.
 
 On desktop and phone show the current name, managed status and inspectable immutable ID above the form.
+Use the saved account portrait and name for both the header and the confirmation. Show edits separately.
+A long name fits two lines with the full name in the identity panel. The confirmation keeps the handle
+when available and supports inspection and exact copy of the short reference.
 With no display name use the admitted handle as the name, including during confirmation.
 The native editable read alone supplies the public handle. A canonical handle opens the published page
 separately so editing can resume in place. Only the signed-in subject can open the existing signed-out
@@ -20,6 +23,11 @@ read. Withdraw both during save, unresolved delivery and readback. After Saved, 
 the start of the confirmed section so it follows the section's return focus. Use the current handle even
 if another operation changed it. A later draft keeps the published address in the header and drops the
 saved action. No public link is available for a handleless read.
+
+[Media uploads](../../../../../services/kernel/src/content/README.md) always target the signed-in account.
+When editing another account, omit the personal upload check and file chooser. Profile advice can still
+allow removal of its existing image. Undo preserves other edits and the saved portrait stays visible until
+the command is confirmed and read back.
 
 Keep the profile and public activity forms on one mounted editor. A keyboard jump reaches the activity
 choices without losing text or an image selection. Confirm the current target and only the selected changes,
