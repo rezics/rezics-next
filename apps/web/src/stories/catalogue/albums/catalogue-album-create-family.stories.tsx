@@ -20,8 +20,6 @@ import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
-// Authored UNRUN. These composed, actual-page examples supplement the unchanged canonical stories.
-// Browser geometry, native acceptance, publication and private SSR remain separate obligations.
 const longName = 'Harbour sessions — 港の演奏 — جلسات الميناء ' + 'CompleteAlbumName'.repeat(10);
 const longDescription = 'The complete supplied description 説明 محفوظة كاملة. '.repeat(4);
 const longAlias = 'Alternative album name 別名 اسم آخر ' + 'UnabridgedAlias'.repeat(12);
@@ -60,7 +58,7 @@ function AlbumCreateFamily({
           for (const id of ['schema:contributor', 'wdt:P1932', 'schema:datePublished', 'schema:genre']) {
             const property = fixture.release.properties[id]!;
             property.labels = {
-              [locale]: `${pickText(property.labels, locale).text} — ${'Full released name 名称 الاسم '.repeat(8)}`,
+              [locale]: `${pickText(property.labels, locale).text} — ${'Full released name 名称 الاسم '.repeat(8).trim()}`,
             };
             property.descriptions = { [locale]: longDescription };
           }
@@ -151,7 +149,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'UNRUN: whole Album creation using the existing generated-client fixture. Run these same journeys at phone390 and desktop1280, locale/theme globals and RTL. No new native or geometry proof is claimed.',
+          'Describe a multilingual album, review the facts and recover a confirmed or interrupted creation using simulated responses.',
       },
     },
   },
@@ -195,8 +193,8 @@ async function pasteField(field: HTMLElement, value: string) {
 
 async function fill(element: HTMLElement, complete = false) {
   const canvas = within(element);
-  const fixture = fixtureFor(element);
   const language = await canvas.findByRole('textbox', { name: m.catalogue_create_language() });
+  const fixture = fixtureFor(element);
   await userEvent.clear(language);
   await userEvent.type(language, 'en');
   await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), longName);
@@ -249,8 +247,11 @@ async function geometry(canvasElement: HTMLElement) {
     await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
     await expect(panel.className).not.toMatch(/truncate|line-clamp/);
   }
-  for (const control of element.querySelectorAll<HTMLElement>('input, textarea, select, button, form a, section a')) {
-    const box = control.getBoundingClientRect();
+  for (const control of element.querySelectorAll<HTMLElement>(
+    'input:not([aria-hidden=true], [type=hidden]), textarea, select, button, a',
+  )) {
+    const target = control.closest('[data-slot="input-group"]') ?? control;
+    const box = target.getBoundingClientRect();
     await expect(box.width).toBeGreaterThanOrEqual(touch ? 44 : 32);
     await expect(box.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
     await expect(box.left).toBeGreaterThanOrEqual(-1);
@@ -305,12 +306,15 @@ export const TermsCreditsAndFactsRTL: Story = {
 export const IndependentLanguageRows: Story = {
   args: { pair: true },
   play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByRole('textbox', { name: m.catalogue_create_language() });
     const [first, second] = [...canvasElement.querySelectorAll<HTMLElement>('[data-album-create-example]')];
     const a = within(first!);
     const b = within(second!);
     const initial = await a.findByRole('textbox', { name: m.catalogue_create_language() });
     const other = await b.findByRole('textbox', { name: m.catalogue_create_language() });
     await expect(initial.id).not.toBe(other.id);
+    const addFact = a.getByRole('combobox', { name: m.character_add_fact() });
+    await expect(addFact.id).not.toBe(b.getByRole('combobox', { name: m.character_add_fact() }).id);
     const addLanguage = a.getByRole('button', { name: m.catalogue_create_add_language() });
     await userEvent.click(addLanguage);
     await userEvent.click(addLanguage);
@@ -323,6 +327,11 @@ export const IndependentLanguageRows: Story = {
     await expect(retained).toHaveFocus();
     await expect(a.getAllByRole('textbox', { name: m.catalogue_create_language() })).toHaveLength(2);
     await userEvent.click(a.getByRole('button', { name: m.catalogue_create_remove_language() }));
+    const confirmation = a.getByRole('group', {
+      name: m.candidate_confirm_title({ action: m.catalogue_create_remove_language() }),
+    });
+    await expect(within(confirmation).getByRole('button', { name: m.candidate_cancel() })).toHaveFocus();
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.catalogue_create_remove_language() }));
     await expect(addLanguage).toHaveFocus();
     await expect(b.getAllByRole('textbox', { name: m.catalogue_create_language() })).toHaveLength(1);
     await expect(writes(mounted.get(first!)!)).toHaveLength(0);
@@ -468,11 +477,14 @@ export const InitialFieldRemovalAndMultiplicity: Story = {
     const fixture = fixtureFor(canvasElement);
     const date = canvas.getByRole('group', { name: name(fixture, 'schema:datePublished') });
     await userEvent.click(within(date).getByRole('button', { name: m.recipe_remove_field() }));
+    const confirmation = within(date).getByRole('group', {
+      name: m.candidate_confirm_title({ action: m.recipe_remove_field() }),
+    });
+    await expect(within(confirmation).getByRole('button', { name: m.candidate_cancel() })).toHaveFocus();
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.recipe_remove_field() }));
     await expect(date).not.toBeInTheDocument();
     const choices = canvas.getByRole('combobox', { name: m.character_add_fact() });
-    await expect(
-      within(choices).getByRole('option', { name: name(fixture, 'schema:datePublished') }),
-    ).toBeInTheDocument();
+    await expectSelectOptionAvailability(choices, 'schema:datePublished', true);
     await add(canvasElement, 'schema:contributor');
     await add(canvasElement, 'schema:contributor');
     const credits = canvas.getAllByRole('group', { name: name(fixture, 'schema:contributor') });
@@ -488,10 +500,20 @@ export const InvalidTermsAnchors: Story = {
     await canvas.findByRole('textbox', { name: m.catalogue_create_label() });
     await confirmAlbum(canvas);
     await expect(await canvas.findByText(m.catalogue_create_invalid())).toBeVisible();
-    const links = canvasElement.querySelectorAll<HTMLAnchorElement>('a[href="#album-terms"]');
-    await expect(links.length).toBeGreaterThan(0);
-    for (const link of links)
-      await expect(canvasElement.ownerDocument.getElementById(link.hash.slice(1))).not.toBeNull();
+    const title = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
+    const links = canvasElement.querySelectorAll<HTMLAnchorElement>(`a[href="#${title.id}"]`);
+    await expect(links).toHaveLength(1);
+    const link = links[0]!;
+    await expect(link).toBeVisible();
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(title).toHaveFocus();
+    await expect(title).toHaveAttribute('aria-invalid', 'true');
+    await expect(title).toHaveAccessibleDescription();
+    const box = title.getBoundingClientRect();
+    await expect(title.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(title);
+    await userEvent.type(title, 'Harbour Sessions');
+    await expect(title).not.toHaveAttribute('aria-invalid', 'true');
     await expect(writes(fixtureFor(canvasElement))).toHaveLength(0);
   },
 };

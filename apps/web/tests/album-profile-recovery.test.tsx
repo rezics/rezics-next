@@ -419,15 +419,17 @@ test('Album recovery retires every current surface and retains private drafts an
     await type(text(m.catalogue_create_description()), 'Private description');
     await type(text(m.catalogue_create_aliases()), 'Private alias');
     await click(m.catalogue_create_add_language());
-    const secondTerms = host.querySelectorAll<HTMLElement>('#album-terms fieldset')[1]!;
+    const languageRows = () =>
+      within(host).getByRole('group', { name: m.catalogue_create_terms() }).querySelectorAll('fieldset');
+    const secondTerms = languageRows()[1]!;
     await type(text(m.catalogue_create_language(), secondTerms), 'fr');
     await type(text(m.catalogue_create_label(), secondTerms), 'Album privé');
     const termEdit = retainedChange(text(m.catalogue_create_label(), secondTerms));
     await click(m.catalogue_create_add_language());
-    const removedTerms = host.querySelectorAll<HTMLElement>('#album-terms fieldset')[2]!;
+    const removedTerms = languageRows()[2]!;
     const removedTermEdit = retainedChange(text(m.catalogue_create_label(), removedTerms));
     await click(m.catalogue_create_remove_language(), removedTerms);
-    expect(host.querySelectorAll('#album-terms fieldset')).toHaveLength(2);
+    expect(languageRows()).toHaveLength(2);
     const beforeRemovedEdit = holderCommits;
     await act(async () => removedTermEdit({ target: { value: 'Removed row edit' } }));
     expect(holderCommits).toBe(beforeRemovedEdit);

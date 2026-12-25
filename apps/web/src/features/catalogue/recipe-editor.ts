@@ -7,6 +7,7 @@ import { candidateContext } from '../pages/visit-host-port';
 import type { SessionEnv } from '../../session/client';
 import {
   initialTerms,
+  mergeCreationErrors,
   type CreateResult,
   type CreatedReader,
   type InitialSubject,
@@ -144,7 +145,7 @@ export function recipeDraft(release: Release, locale: string, terms: TermDraft[]
     const next = recipeEvidence(statement);
     (item.statements[next.property.id] ??= []).push(next);
   }
-  return { item, errors: [...initial.errors, ...validateRecipe(release, item, locale)] };
+  return { item, errors: mergeCreationErrors(initial.errors, validateRecipe(release, item, locale)) };
 }
 
 export type RecipeEvidenceChange = 'retained' | 'added' | 'edited' | 'removed';

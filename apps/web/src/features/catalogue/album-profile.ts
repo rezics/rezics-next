@@ -5,7 +5,13 @@ import { checkSubjectInput, type Violation } from '@rezics/definitions/validate'
 import type { SessionEnv } from '../../session/client';
 import { candidateFailure } from '../../subject/candidates';
 import { relationFields } from '../../subject/relation-candidates';
-import { initialTerms, type CreateResult, type InitialSubject, type TermDraft } from './create-subject';
+import {
+  initialTerms,
+  mergeCreationErrors,
+  type CreateResult,
+  type InitialSubject,
+  type TermDraft,
+} from './create-subject';
 import type { CreateAuthority } from './identity-intake';
 import { createSubjectRecord } from './create-subject-request';
 import { correctionProperty, type StatementInput } from './statement-editor';
@@ -96,7 +102,7 @@ export function albumDraft(release: Release, terms: TermDraft[], statements: Sta
   const initial = initialTerms(albumType, terms);
   const item: AlbumItem = { ...initial.item, statements: {} };
   for (const statement of statements) (item.statements[statement.property.id] ??= []).push(structuredClone(statement));
-  return { item, errors: [...initial.errors, ...validateAlbum(release, item)] };
+  return { item, errors: mergeCreationErrors(initial.errors, validateAlbum(release, item)) };
 }
 
 export async function createAlbum(

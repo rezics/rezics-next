@@ -2,7 +2,13 @@ import type { ProfileAdvice } from './profile-correction';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
-import { initialTerms, type TermDraft, type CreateResult, type CreatedReader } from './create-subject';
+import {
+  initialTerms,
+  mergeCreationErrors,
+  type TermDraft,
+  type CreateResult,
+  type CreatedReader,
+} from './create-subject';
 import type { CreateAuthority } from './identity-intake';
 import { createSubjectRecord } from './create-subject-request';
 import type { SessionEnv } from '../../session/client';
@@ -209,7 +215,7 @@ export function characterDraft(release: Release, terms: TermDraft[], facts: Stat
   const item: CharacterItem = { ...initial.item, statements: {} };
   for (const fact of facts)
     (item.statements[fact.property.id] ??= []).push(structuredClone(creationStatement(fact, release)));
-  return { item, errors: [...initial.errors, ...validateCharacter(release, item)] };
+  return { item, errors: mergeCreationErrors(initial.errors, validateCharacter(release, item)) };
 }
 export function validateCharacter(release: Release, item: CharacterItem): Violation[] {
   const errors = checkSubjectInput(item, release, undefined, true).violations;
