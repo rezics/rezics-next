@@ -252,7 +252,7 @@ test('installed native cards render through the generated reader and original ac
     expect(host.querySelector('[data-slot="reaction-chip"]')).toBeNull();
     expect(
       Array.from(host.querySelectorAll('button')).some(
-        (button) => button.getAttribute('aria-label') === m.report_more(),
+        (button) => button.getAttribute('aria-label') === `${m.report_more()}: ${row.title ?? m.threads_untitled()}`,
       ),
     ).toBe(true);
     const reveal = Array.from(host.querySelectorAll('button')).find(

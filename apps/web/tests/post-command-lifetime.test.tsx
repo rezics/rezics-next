@@ -227,6 +227,8 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
         {current.visible ? (
           <ThreadReadingPost
             post={current.post}
+            pageIndex={current.target.kind === 'thread' ? 0 : 1}
+            threadTitle={current.title}
             readAuthority={current.readAuthority}
             authors={{}}
             mentions={{}}
@@ -306,7 +308,11 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     expect(found, label).toBeDefined();
     await act(async () => user.click(found!));
   };
-  const openMenu = async () => click(m.thread_content_more_actions());
+  const openMenu = async () => {
+    const trigger = host.querySelector<HTMLButtonElement>('[data-slot="content-action-trigger"]');
+    expect(trigger).not.toBeNull();
+    await act(async () => user.click(trigger!));
+  };
   const openDelete = async () => {
     await openMenu();
     await clickText(m.thread_content_delete());

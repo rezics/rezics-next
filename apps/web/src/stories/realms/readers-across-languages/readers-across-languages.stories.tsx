@@ -63,7 +63,7 @@ async function realmHome(context: Canvas) {
     identity.querySelector('[data-slot="community-banner-image"], [data-slot="board-banner-fallback"]'),
   ).toBeNull();
   await expect(main.querySelectorAll('[data-slot="community-members"]')).toHaveLength(1);
-  const more = await within(identity).findByRole('button', { name: m.report_more() });
+  const more = await within(identity).findByRole('button', { name: `${m.report_more()}: ${interfaceRealmTitle}` });
   const hero = identity.getBoundingClientRect();
   const trigger = more.getBoundingClientRect();
   const end = getComputedStyle(identity).direction === 'rtl' ? 'left' : 'right';
@@ -100,7 +100,9 @@ export const Home: Story = {
   play: async (context) => {
     const view = await realmHome(context);
     const header = within(view.getByRole('region', { name: interfaceRealmTitle }));
-    await waitFor(() => expect(header.getByRole('button', { name: m.report_more() })).toBeEnabled());
+    await waitFor(() =>
+      expect(header.getByRole('button', { name: `${m.report_more()}: ${interfaceRealmTitle}` })).toBeEnabled(),
+    );
   },
 };
 
@@ -141,7 +143,9 @@ export const ToggleSavedRealm: Story = {
     await page.findByRole('button', { name: m.realm_joined() });
     await page.findByRole('button', { name: m.realm_follow_notifications() });
     const more = () =>
-      within(page.getByRole('region', { name: interfaceRealmTitle })).getByRole('button', { name: m.report_more() });
+      within(page.getByRole('region', { name: interfaceRealmTitle })).getByRole('button', {
+        name: `${m.report_more()}: ${interfaceRealmTitle}`,
+      });
     const destination = collections[0]!;
     const open = async () => {
       await waitFor(() => {
@@ -240,7 +244,7 @@ export const Guest: Story = {
       const top = identity.getBoundingClientRect().top;
       await expect(first.getBoundingClientRect().top - top).toBeLessThan(window.innerWidth >= 1280 ? 260 : 340);
     }
-    const more = () => header.getByRole('button', { name: m.report_more() });
+    const more = () => header.getByRole('button', { name: `${m.report_more()}: ${interfaceRealmTitle}` });
     await waitFor(() => expect(more()).toBeEnabled());
     await userEvent.click(more());
     const portal = within(context.canvasElement.ownerDocument.body);
@@ -265,7 +269,9 @@ export const Guest: Story = {
     );
     await expect(feed.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
     const row = feed.getByRole('heading', { name: interfaceThreadTitle }).closest('li')!;
-    await expect(within(row).getByRole('button', { name: m.report_more() })).toBeVisible();
+    await expect(
+      within(row).getByRole('button', { name: `${m.report_more()}: ${interfaceThreadTitle}` }),
+    ).toBeVisible();
     await expect(
       within(row).queryByRole('button', { name: m.board_pin_controls({ title: interfaceThreadTitle }) }),
     ).toBeNull();
@@ -732,7 +738,7 @@ export const Participation: Story = {
     const view = await realmHome(context);
     const portal = within(context.canvasElement.ownerDocument.body);
     const header = within(view.getByRole('region', { name: interfaceRealmTitle }));
-    const more = () => header.findByRole('button', { name: m.report_more() });
+    const more = () => header.findByRole('button', { name: `${m.report_more()}: ${interfaceRealmTitle}` });
     const join = () => view.getByRole('button', { name: m.realm_join() });
     await view.findByRole('button', { name: m.realm_join() });
     const bellName = m.realm_follow_notifications();
@@ -741,19 +747,21 @@ export const Participation: Story = {
     await userEvent.click(await portal.findByText(m.library_follow(), { exact: true }));
     const bell = await view.findByRole('button', { name: bellName });
     await expect(join()).toBeVisible();
-    const otherActions = header.queryByRole('button', { name: m.report_more() });
+    const otherActions = header.queryByRole('button', { name: `${m.report_more()}: ${interfaceRealmTitle}` });
     if (otherActions) {
       await userEvent.click(otherActions);
       const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
         ? await portal.findByRole('dialog', { name: m.report_more() })
         : await portal.findByRole('menu');
       await expect(within(menu).queryByText(m.library_follow_unfollow(), { exact: true })).toBeNull();
-      await dismissMenu(menu, () => header.getByRole('button', { name: m.report_more() }));
+      await dismissMenu(menu, () => header.getByRole('button', { name: `${m.report_more()}: ${interfaceRealmTitle}` }));
     }
     await userEvent.click(bell);
     await userEvent.click(await portal.findByText(m.library_follow_unfollow(), { exact: true }));
     await waitFor(() => expect(view.queryByRole('button', { name: bellName })).toBeNull());
-    await waitFor(() => expect(header.getByRole('button', { name: m.report_more() })).toHaveFocus());
+    await waitFor(() =>
+      expect(header.getByRole('button', { name: `${m.report_more()}: ${interfaceRealmTitle}` })).toHaveFocus(),
+    );
     await expect(join()).toBeVisible();
   },
 };

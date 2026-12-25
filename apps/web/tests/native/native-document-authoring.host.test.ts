@@ -122,7 +122,7 @@ async function createGrowthThreads(fixture: NativeDocumentAuthoringFixture, from
 
 async function revealHistoryControl(post: ReturnType<Page['locator']>) {
   const page = post.page();
-  await post.getByRole('button', { name: 'More actions', exact: true }).click();
+  await post.getByRole('button', { name: /^More actions: / }).click();
   await page.getByText('Post details', { exact: true }).click();
   return page
     .getByRole('dialog', { name: 'Post details', exact: true })
@@ -520,7 +520,7 @@ describe('native document authoring', () => {
     });
 
     await page
-      .getByRole('button', { name: 'More actions', exact: true })
+      .getByRole('button', { name: /^More actions: / })
       .and(page.locator('[aria-haspopup="menu"]'))
       .click();
     // The shared Menu contract uses a menu item on desktop and a button in its touch sheet.
@@ -715,7 +715,7 @@ describe('native document authoring', () => {
     await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
     await bobPage
       .locator(`#post-${original.id}`)
-      .getByRole('button', { name: 'More actions', exact: true })
+      .getByRole('button', { name: /^More actions: / })
       .and(bobPage.locator('[aria-haspopup="menu"]'))
       .click();
     const bobMenu = bobPage.getByRole('menu');

@@ -255,7 +255,7 @@ const writes = () => calls.filter((call) => call.method === 'POST' && call.path 
 const submit = (page: Page) => page.getByRole('button', { name: 'Submit report', exact: true });
 const details = (page: Page) => page.getByRole('textbox', { name: 'Additional details' });
 const moreActions = (page: Page, postId: string) =>
-  page.locator(`#post-${postId}`).getByRole('button', { name: 'More actions', exact: true });
+  page.locator(`#post-${postId}`).getByRole('button', { name: /^More actions: / });
 async function report(page: Page, postId = reply.id) {
   await moreActions(page, postId).click();
   await page.getByRole('menuitem', { name: 'Report', exact: true }).click();

@@ -13,6 +13,7 @@ export type ContributionReportLease = {
 export type ContributionReportMount = {
   target: { kind: 'thread' | 'post'; id: string };
   revisionId?: string;
+  contentTitle?: string | undefined;
   canonicalHref: string;
   verification: VerificationConfig;
   commandLease: ContributionReportLease;

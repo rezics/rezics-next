@@ -418,7 +418,7 @@ lifetimeTest(
     await page.getByRole('heading', { name: privateThreadTitle }).waitFor();
     await page
       .locator(`#thread-${privateThreadId}`)
-      .getByRole('button', { name: 'More actions', exact: true })
+      .getByRole('button', { name: `More actions: ${privateThreadTitle}`, exact: true })
       .click();
     await page.getByRole('menuitem', { name: 'Edit' }).waitFor();
     await page.waitForLoadState('networkidle');

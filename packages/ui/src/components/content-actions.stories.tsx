@@ -24,18 +24,24 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const subject = 'Which translation stayed with you?';
+const menuName = `More actions: ${subject}`;
 const StrangerActions = () => (
-  <ContentActions
-    onCopyLink={fn()}
-    onReport={fn(async () => undefined)}
-    ownsContent={false}
-    verification={
-      <div aria-label="Human verification" role="group">
-        Complete the verification challenge
-      </div>
-    }
-    verified
-  />
+  <article className="flex max-w-md items-start gap-3">
+    <h2 className="min-w-0 text-lg font-semibold">{subject}</h2>
+    <ContentActions
+      contentTitle={subject}
+      onCopyLink={fn()}
+      onReport={fn(async () => undefined)}
+      ownsContent={false}
+      verification={
+        <div aria-label="Human verification" role="group">
+          Complete the verification challenge
+        </div>
+      }
+      verified
+    />
+  </article>
 );
 
 interface DeferredResult {
@@ -147,10 +153,10 @@ export const MenuKeyboard: Story = {
   render: () => <StrangerActions />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const trigger = canvas.getByRole('button', { name: 'More actions' });
+    const trigger = canvas.getByRole('button', { name: menuName });
     trigger.focus();
     await userEvent.keyboard('{Enter}');
-    const menu = await settled(await screen.findByRole('menu'));
+    const menu = await settled(await screen.findByRole('menu', { name: menuName }));
     await highlighted(() => within(menu).getAllByRole('menuitem')[0]!);
     // A key pressed before the menu takes focus goes to the trigger and is lost.
     await waitForFocus([menu, ...within(menu).getAllByRole('menuitem')]);
@@ -174,7 +180,7 @@ export const MenuOpen: Story = {
   args: { onCopyLink: fn(), onReport: fn(async () => undefined), ownsContent: false, verified: true },
   render: () => <StrangerActions />,
   async play({ canvasElement }) {
-    const trigger = () => within(canvasElement).getByRole('button', { name: 'More actions' });
+    const trigger = () => within(canvasElement).getByRole('button', { name: menuName });
     // The browser check runs at a desktop viewport. Exercise the coarse-pointer sheet with a touch sequence.
     const matchMedia = window.matchMedia;
     let sheet: HTMLElement;
@@ -186,6 +192,7 @@ export const MenuOpen: Story = {
       window.matchMedia = matchMedia;
     }
 
+    await expect(sheet).toHaveAccessibleDescription(subject);
     await waitForFocus(sheet);
     await userEvent.pointer({ target: within(sheet).getByRole('button', { name: 'Report' }), keys: '[TouchA]' });
     const dialog = await settled(await screen.findByRole('dialog', { name: 'Report this content' }));

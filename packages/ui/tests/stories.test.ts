@@ -16,7 +16,6 @@ const compositions = [
   'entity-picker',
   'gallery',
   'icon-picker',
-  'item-menu',
   'layout-select',
   'list-presentation',
   'list-row',

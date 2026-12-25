@@ -149,7 +149,7 @@ export const PublicHome: Story = {
       await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${entry.realmId}`);
       const row = link.closest('li')!;
       await expect(row).toHaveAttribute('data-discovery-card', 'row');
-      await expect(within(row).getByRole('button', { name: m.report_more() })).toBeVisible();
+      await expect(within(row).getByRole('button', { name: `${m.report_more()}: ${entry.name}` })).toBeVisible();
     }
   },
 };

@@ -164,6 +164,8 @@ function ContributionVisit({
       : undefined;
   const author = item.authorId === value.profile?.id ? value.profile : undefined;
   const created = feedCardTime(typeof readable?.createdAt === 'string' ? readable.createdAt : null, locale);
+  const contentTitle =
+    kind === 'reply' ? [feedCardKindLabel(kind, locale), created?.text, title].filter(Boolean).join(' · ') : title;
   const review = kind === 'review' && isRecord(item.reviewContext) ? item.reviewContext : undefined;
   const suppliedParent = kind === 'reply' && isRecord(item.parentContext) ? item.parentContext : undefined;
   const parent =
@@ -289,7 +291,7 @@ function ContributionVisit({
               {m.exact_revision_heading({}, options)}
             </a>
           ) : null}
-          <ContributionRowActions item={item} locale={locale} href={href} />
+          <ContributionRowActions contentTitle={contentTitle} item={item} locale={locale} href={href} />
         </div>
       }
     />

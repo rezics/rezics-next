@@ -328,7 +328,7 @@ nativeTest(
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
     await page
       .locator('[data-slot="community-home-actions"]')
-      .getByRole('button', { name: 'More actions', exact: true })
+      .getByRole('button', { name: `More actions: ${target.name}`, exact: true })
       .click();
     const checkInEntry = page
       .getByRole('menu')

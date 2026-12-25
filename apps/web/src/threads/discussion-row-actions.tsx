@@ -75,7 +75,7 @@ export function DiscussionRowActions({
   return (
     <div
       key={key}
-      className="inline-flex shrink-0 items-center gap-1"
+      className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1"
       data-slot="discussion-row-actions"
       onClickCapture={guardLink}
       onAuxClickCapture={guardLink}

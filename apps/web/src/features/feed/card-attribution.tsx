@@ -24,14 +24,19 @@ export function feedCardTime(value: string | null | undefined, locale: string): 
   };
 }
 
-export function FeedCardByline({ item, locale }: { item: FeedItem; locale: string }) {
+export function feedCardByline(item: FeedItem, locale: string) {
   const summary = item.summary;
   const author = 'author' in summary ? summary.author : undefined;
-  const href = accountLookupHref(locale, author?.handle);
   const time = 'createdAt' in summary ? feedCardTime(summary.createdAt, locale) : null;
-  const authorAvatar = (author && 'avatar' in author ? author.avatar : null) as CoverSummary | null;
   const options = { locale: locale as Locale };
   const name = author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown({}, options));
+  return { name, time, author };
+}
+
+export function FeedCardByline({ item, locale }: { item: FeedItem; locale: string }) {
+  const { name, time, author } = feedCardByline(item, locale);
+  const href = accountLookupHref(locale, author?.handle);
+  const authorAvatar = (author && 'avatar' in author ? author.avatar : null) as CoverSummary | null;
   const portrait =
     authorAvatar && !authorAvatar.withheld ? (
       <Cover

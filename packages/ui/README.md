@@ -274,6 +274,15 @@ pending, confirmation or close behavior.
 
 ## Menu
 
+Choose [Menu](src/components/menu.tsx) for a list of commands, such as the Library shelf’s status submenu.
+[ContentActions](src/components/content-actions.tsx) adds the standard content commands and their dialogs.
+In Web, use [ResourceMoreActions](../../apps/web/src/report/content-actions.tsx) for a resource with a
+canonical destination and reader permissions. See [Home](../../apps/web/src/features/feed/home-feed-actions.tsx).
+
+For repeated More buttons, pass the row’s visible title as `contentTitle`. The localized action and target name
+the button and its anchored menu. A phone sheet covers the row, so its short action heading has a separate
+target description. Leave the title out when the row discloses no identity. Never infer it from a URL or share payload.
+
 Use `Menu` from `@rezics/ui/menu` for package menus. It takes one ordered entry list for items, links, radio groups,
 submenu pages, separators and destructive actions. Below the `md` breakpoint, or with a coarse primary pointer, the
 menu defaults to a bottom sheet with a title and rows at least 44 px high. Sidebar navigation uses

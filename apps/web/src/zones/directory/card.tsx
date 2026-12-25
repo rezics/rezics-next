@@ -19,6 +19,7 @@ export function ZoneDirectoryCard({
   const router = useRouter();
   const messages = { locale };
   const name = pickZoneName(zone, locale);
+  const title = name.text || m.zone_home({}, messages);
   const introduction = zone.introductions && pickZoneName({ ...zone, labels: zone.introductions }, locale);
   const primaryLanguage =
     zone.primaryLanguage && new Intl.DisplayNames([locale], { type: 'language' }).of(zone.primaryLanguage);
@@ -47,7 +48,7 @@ export function ZoneDirectoryCard({
       <DiscoveryCard
         layout="tile"
         kindLabel={m.library_following_kind_zone({}, messages)}
-        title={{ ...name, text: name.text || m.zone_home({}, messages) }}
+        title={{ ...name, text: title }}
         {...(introduction ? { introduction } : {})}
         titleLink={
           <Link
@@ -70,12 +71,11 @@ export function ZoneDirectoryCard({
                 {primaryLanguage}
               </span>
             )}
-            <div data-zone-more>
-              <ResourceMoreActions
-                target={{ kind: 'zone', id: zone.id }}
-                canonicalHref={zoneRouteHref(locale, zone.id)}
-              />
-            </div>
+            <ResourceMoreActions
+              contentTitle={title}
+              target={{ kind: 'zone', id: zone.id }}
+              canonicalHref={zoneRouteHref(locale, zone.id)}
+            />
           </>
         }
         sections={{ label: m.zone_directory_sections({}, messages), links: sections }}

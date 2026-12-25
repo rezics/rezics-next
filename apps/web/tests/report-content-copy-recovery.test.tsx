@@ -119,6 +119,23 @@ afterAll(() => {
   restoreDomGlobals();
 });
 
+test('a repeated action names the visible item before and after admission without using share metadata', async () => {
+  await paint({
+    waitingForReader: true,
+    labels: { moreActions: 'Weitere Aktionen', report: 'Melden' },
+    contentTitle: '  Eine Geschichte  ',
+    shareTitle: 'Unshown share text',
+  });
+  const trigger = () => host.querySelector<HTMLButtonElement>('[data-slot="content-action-trigger"]')!;
+  expect(trigger().disabled).toBe(true);
+  expect(trigger().getAttribute('aria-label')).toBe('Weitere Aktionen: Eine Geschichte');
+  await paint({ waitingForReader: false });
+  expect(trigger().disabled).toBe(false);
+  expect(trigger().getAttribute('aria-label')).toBe('Weitere Aktionen: Eine Geschichte');
+  await paint({ contentTitle: '  ' });
+  expect(trigger().getAttribute('aria-label')).toBe('Weitere Aktionen');
+});
+
 test('the real keyboard menu keeps denied-copy recovery focused through close and consumes it once', async () => {
   const url = 'https://site.test/en/threads/one/reading#post-post-one';
   await keyboardCopy();

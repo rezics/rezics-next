@@ -5,6 +5,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { conversationDiscussion, discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { prepareFavoriteChoices } from '../../../kernel/fake/favorite-defaults';
 import { PageStory, pagePaths, pageReady } from '../../page';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 
 function Reading({ long = false }: { long?: boolean }) {
@@ -33,10 +34,12 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await pageReady({ canvasElement });
   await within(canvasElement).findByRole('heading', { name: 'Mira Okabe' });
   const work = canvasElement.querySelector<HTMLElement>('[data-feed-card-kind="work"]')!.closest('li')!;
+  const menuFor = (item: HTMLElement) =>
+    within(item).getByRole('button', { name: `${m.report_more()}: ${within(item).getByRole('heading').textContent}` });
   const primary = within(work).getByRole('link', { name: within(work).getByRole('heading').textContent! });
   primary.focus();
   await userEvent.tab();
-  await expect(work.querySelector('[data-slot="feed-card-menu"] button')).toHaveFocus();
+  await expect(menuFor(work)).toHaveFocus();
   const discussion = canvasElement.querySelector<HTMLElement>('[data-feed-card-kind="discussion"]')!.closest('li')!;
   const discussionLinks = within(discussion).getAllByRole('link');
   discussionLinks[0]!.focus();
@@ -44,7 +47,16 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(discussionLinks[1]).toHaveFocus();
   await expect(discussionLinks[1]).toHaveAttribute('href', `/${getLocale()}/@mira`);
   await userEvent.tab();
-  await expect(discussion.querySelector('[data-slot="feed-card-menu"] button')).toHaveFocus();
+  await expect(menuFor(discussion)).toHaveFocus();
+  const reply = canvasElement.querySelector<HTMLElement>('[data-feed-card-kind="reply"]')!.closest('li')!;
+  const byline = reply.querySelector('[data-feed-card-author] bdi')!.textContent;
+  const date = reply.querySelector('time')!.textContent;
+  const replyTitle = within(reply).getByRole('heading').textContent;
+  await expect(
+    within(reply).getByRole('button', {
+      name: `${m.report_more()}: ${m.home_card_kind_reply()} · ${byline} · ${date} · ${replyTitle}`,
+    }),
+  ).toBeVisible();
   await expect(canvasElement.querySelector('a a, a button, button a')).toBeNull();
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   const canvas = within(canvasElement);

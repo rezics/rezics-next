@@ -31,10 +31,12 @@ type Section<T> = { notice: ContributionAdviceState } | { value: T };
  * the host supplies private advice and original operation leases. The native controls own every write.
  */
 export function ContributionRowActions({
+  contentTitle,
   item,
   locale,
   href,
 }: {
+  contentTitle: string;
   item: Record<string, unknown>;
   locale: Locale;
   href: string | undefined;
@@ -50,6 +52,7 @@ export function ContributionRowActions({
   const presentation: ContributionPresentation = {
     input: host.input,
     row: item,
+    contentTitle,
     source: host.advice,
     reader: host.reader,
     locale,
