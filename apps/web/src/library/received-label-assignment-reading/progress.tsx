@@ -28,15 +28,15 @@ export function ReceivedProgress({ progress, locale }: { progress: ProgressLabel
         ? (progress.position ?? null)
         : progress.amount;
   return (
-    <div className="min-w-0 space-y-3" data-received-progress="">
-      <p className="h-auto font-medium break-words" aria-describedby={descriptionId}>
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1" data-received-progress="">
+      <p className="min-w-0 font-medium wrap-anywhere" aria-describedby={descriptionId}>
         {view?.text ?? m.library_received_reading_value_unavailable()}
       </p>
-      <p className="sr-only" id={descriptionId}>{m.library_received_reading_session_observation()}</p>
+      <p className="sr-only" id={descriptionId}>
+        {m.library_received_reading_session_observation()}
+      </p>
       <ResourceDetails label={m.library_labels_reading_details()} locale={locale} className="text-sm">
-        <p className="pb-3 text-sm text-muted-foreground">
-          {m.library_received_reading_session_observation()}
-        </p>
+        <p className="pb-3 text-sm text-muted-foreground">{m.library_received_reading_session_observation()}</p>
         <dl className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 text-sm">
           <dt className="h-auto break-words text-muted-foreground">{m.library_progress_mode()}</dt>
           <dd className="h-auto min-w-0 break-words">{mode}</dd>

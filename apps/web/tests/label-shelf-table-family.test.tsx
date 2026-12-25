@@ -318,6 +318,7 @@ test('received-assignment reading keeps exact supplied values, bounded compariso
   const html = renderToStaticMarkup(
     createElement(ReceivedAssignmentReader, {
       id: 'reading',
+      itemCount: 2,
       membershipId: 'membership',
       headingRef: { current: null },
       label,
@@ -480,7 +481,7 @@ test('received-assignment reading keeps exact supplied values, bounded compariso
       expect(reader()!.textContent).toContain('Recorded location');
       expect(reader()!.textContent).toContain(label.name);
       expect(reader()!.textContent).toContain(m.library_received_reading_state_unavailable());
-      expect(reader()!.textContent).toContain(m.library_received_reading_entry_unavailable());
+      expect(reader()!.querySelector('[data-received-replace], [data-received-remove]')).toBeNull();
       expect(reader()!.textContent).toContain(m.library_received_reading_total_unknown());
       expect(reader()!.querySelector('[data-received-work-destination]')?.getAttribute('href')).toBe(
         subjectHref({ id: entries[0]!.subject!.id, label: '日本語の長い題名' }, 'en').href,
@@ -494,7 +495,7 @@ test('received-assignment reading keeps exact supplied values, bounded compariso
       expect(articles()[0]!.textContent).toContain('Recorded state');
       expect(articles()[0]!.textContent).toContain('0%');
       expect(articles()[1]!.textContent).toContain('Recorded location');
-      expect(reader()!.textContent).toContain(m.library_received_reading_count({ count: 2 }));
+      expect(readButtons()[2]!.getAttribute('aria-disabled')).toBe('true');
       await read(2); // No implicit replacement or third retained snapshot.
       expect(articles()).toHaveLength(2);
       expect(articles()[1]!.textContent).toContain('Recorded location');
@@ -509,9 +510,17 @@ test('received-assignment reading keeps exact supplied values, bounded compariso
       expect(articles()[1]!.textContent).not.toContain(entries[2]!.subjectId);
       await click(articles()[1]!.querySelector<HTMLButtonElement>('[data-received-remove]')!);
       expect(articles()).toHaveLength(1);
-      expect(reader()!.textContent).toContain(m.library_received_reading_count({ count: 1 }));
+      expect(readButtons()[2]!.getAttribute('aria-disabled')).not.toBe('true');
       await click(reader()!.querySelector<HTMLButtonElement>('[data-received-close]')!);
       expect(reader()).toBeNull();
+      expect(window.document.activeElement).toBe(opening);
+      // The original opener can be outside the final pair and unavailable until the panel closes.
+      await read(1);
+      await read(0);
+      await click(articles()[1]!.querySelector<HTMLButtonElement>('[data-received-replace]')!);
+      await read(2);
+      expect(opening.getAttribute('aria-disabled')).toBe('true');
+      await click(reader()!.querySelector<HTMLButtonElement>('[data-received-close]')!);
       expect(window.document.activeElement).toBe(opening);
       expect(entries).toEqual(originalRows);
       expect(changedMutationSelection).not.toHaveBeenCalled();

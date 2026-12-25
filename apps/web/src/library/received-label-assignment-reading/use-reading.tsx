@@ -94,8 +94,7 @@ export function useReceivedAssignmentReading(source: ReceivedReadSource) {
   };
   const remove = (observation: ReceivedObservation) => {
     if (!current()) return;
-    if (reading.selected.length === 1) close();
-    else change(removeReceivedObservation(reading, observation));
+    change(removeReceivedObservation(reading, observation));
   };
   useLayoutEffect(() => {
     if (focusRequest > 0 && reading.selected.length > 0 && current()) heading.current?.focus();
@@ -103,6 +102,7 @@ export function useReceivedAssignmentReading(source: ReceivedReadSource) {
 
   const trigger = (row: LabelShelfEntry) => {
     if (!admitted || !current()) return null;
+    // Swapping out the original item must leave its Details button focusable when the comparison closes.
     const selected = reading.selected.some((item) => item.row === row);
     const position = source.entries.indexOf(row) + 1;
     const title = row.subject
@@ -118,7 +118,11 @@ export function useReceivedAssignmentReading(source: ReceivedReadSource) {
         aria-label={m.library_received_reading_open_named({ position, title })}
         aria-controls={reading.selected.length ? readerId : undefined}
         aria-expanded={selected}
-        aria-describedby={reading.selected.length ? membershipId : undefined}
+        focusableWhenDisabled
+        disabled={!selected && reading.selected.length === 2 && !reading.replacement}
+        aria-describedby={
+          reading.selected.length && source.entries.length > reading.selected.length ? membershipId : undefined
+        }
         onClick={(event) => {
           event.stopPropagation();
           if (!current()) return;
@@ -143,6 +147,7 @@ export function useReceivedAssignmentReading(source: ReceivedReadSource) {
           membershipId={membershipId}
           headingRef={heading}
           label={source.label}
+          itemCount={source.entries.length}
           locale={source.locale}
           reading={reading}
           isCurrent={current}
