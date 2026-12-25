@@ -22,6 +22,12 @@ const labels = {
   realms: m.following_kind_realm,
 };
 
+export function catalogueScopeLabel(slug: SampleZone['slug'], language: string) {
+  const locale = isLocale(language) ? language : 'en';
+  if (slug === 'software' && locale === 'en') return 'Apps';
+  return labels[slug]({}, { locale });
+}
+
 type CatalogueZone = Pick<SampleZone, 'slug' | 'pages'> & { home: { catalogue: string } };
 
 export function previewStatistic(zone: CatalogueZone, visit: SampleVisit): ZoneStatisticData | undefined {

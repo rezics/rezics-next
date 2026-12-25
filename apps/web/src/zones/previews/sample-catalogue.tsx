@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type ComponentType } from 'react';
 import { sampleHomeLink } from './address';
-import { distinctWorks } from './catalogue-population';
+import { catalogueScopeLabel, distinctWorks } from './catalogue-population';
 import { useCriteriaQuery } from '../../search/header-search/criteria-query';
 import { CatalogueFilterForm, type CatalogueSelectField } from '../../search/catalogue-filter-form';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
@@ -106,12 +106,20 @@ export function sampleCataloguePage(
   return {
     title: catalogue.title,
     catalogue,
-    render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} {...options} />,
+    render: (visit, zone) => (
+      <SampleCataloguePage
+        catalogue={catalogue}
+        scope={catalogueScopeLabel(zone.slug, visit.locale)}
+        visit={visit}
+        {...options}
+      />
+    ),
   };
 }
 
 type SampleCatalogueProps = {
   catalogue: SampleCatalogue;
+  scope?: string;
   visit: SampleVisit;
   back?: SampleLink;
   detailPath?: (work: SampleWork) => string;
@@ -233,6 +241,7 @@ function SampleFilters({
 
 function SampleCataloguePage({
   catalogue,
+  scope = catalogue.title,
   visit,
   back,
   detailPath,
@@ -271,7 +280,7 @@ function SampleCataloguePage({
     <div className="zone-sample-reading">
       <SampleHeading title={catalogue.title} subtitle={catalogue.description} back={back ?? sampleHomeLink(visit)} />
       <SampleFilters
-        scope={catalogue.title}
+        scope={scope}
         query={result.q}
         action={action}
         selection={selection.toString()}
