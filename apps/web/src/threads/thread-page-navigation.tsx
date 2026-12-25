@@ -54,10 +54,20 @@ function PageLinks({
     current,
   );
 
-  function href(coordinate: string | null) {
+  function href(coordinate: string | null, restart = false) {
     const targetPost = coordinate?.startsWith('post:') ? coordinate.slice('post:'.length) : undefined;
     const targetCursor = coordinate?.startsWith('cursor:') ? coordinate.slice('cursor:'.length) : undefined;
-    return threadLocation(locale, thread, targetCursor, targetPost, undefined, placeReturn, pollReturn, subjectReturn);
+    const destination = threadLocation(
+      locale,
+      thread,
+      targetCursor,
+      targetPost,
+      undefined,
+      placeReturn,
+      pollReturn,
+      subjectReturn,
+    );
+    return restart || targetPost ? destination : threadCommentsHref(destination);
   }
 
   function navigate(record: typeof trail.onNext) {
@@ -89,7 +99,7 @@ function PageLinks({
   return (
     <nav aria-label={m.rw_discussion_pages()} className="mt-2 flex flex-wrap items-center gap-2 border-t pt-3">
       {restart ? (
-        <a href={href(null)} onClick={navigate(trail.onFirst)} className={backClass}>
+        <a href={href(null, true)} onClick={navigate(trail.onFirst)} className={backClass}>
           {m.board_directory_restart()}
         </a>
       ) : null}
@@ -108,7 +118,7 @@ function PageLinks({
           onLocated={(tail) => {
             if (!current()) return;
             const coordinate = tail === null ? null : `cursor:${tail}`;
-            const destination = threadCommentsHref(href(coordinate));
+            const destination = href(coordinate);
             trail.recordJump(coordinate, destination);
             onNextPage(destination);
           }}

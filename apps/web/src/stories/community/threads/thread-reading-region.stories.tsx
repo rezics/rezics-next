@@ -107,7 +107,11 @@ export const ExistingReplyRelationship: Story = {
   args: { state: 'existing-reply', visitor: 'Signed Out' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const parent = await canvas.findByRole('link', { name: (name) => name.startsWith(m.thread_reply_parent()) });
+    const path = await canvas.findByLabelText(`#2 ${m.conversation_reply_path()}`);
+    await userEvent.click(path);
+    const parent = await canvas.findByRole('link', {
+      name: (name) => name.startsWith(m.thread_branch_position({ position: 1 })),
+    });
     await expect(parent).toBeVisible();
     await expect(parent).toHaveAttribute('href', `#post-${owned.thread.firstPost.id}`);
     await expect(canvasElement.querySelector(`#post-${owned.thread.firstPost.id}`)).toBeVisible();

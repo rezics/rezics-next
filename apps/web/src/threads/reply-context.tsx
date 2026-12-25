@@ -277,6 +277,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
         size="sm"
         className="ui-control-sm shrink text-left leading-snug"
         aria-expanded={open}
+        aria-description={m.thread_reply_parent()}
         aria-controls={regionId}
         onClick={() => reader.toggle(parentId)}
       >

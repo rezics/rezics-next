@@ -124,7 +124,7 @@ test('a mounted discussion resumes the saved post, retries the original key and 
             visitKey={visitKey}
             isCurrent={() => true}
           >
-            <DiscussionPositionEntry thread={thread} boardReturn={undefined} />
+            <DiscussionPositionEntry thread={thread} placeReturn={undefined} />
             <SaveDiscussionPosition postId={postId} />
           </DiscussionPositionProvider>
         </QueryClientProvider>,
@@ -139,7 +139,10 @@ test('a mounted discussion resumes the saved post, retries the original key and 
   try {
     await render(owner, 'first browser');
     await click(m.thread_reading_position_save());
-    expect(host.textContent).toContain(m.thread_reading_position_unavailable());
+    expect(host.textContent).toContain(m.thread_reading_position_unconfirmed());
+    expect(
+      [...host.querySelectorAll('button')].filter((node) => node.textContent === m.thread_watch_retry_exact()),
+    ).toHaveLength(1);
     await click(m.thread_watch_retry_exact());
     expect(writes).toHaveLength(2);
     expect(writes[0]).toEqual(writes[1]);

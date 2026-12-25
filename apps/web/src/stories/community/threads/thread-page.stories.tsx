@@ -7,6 +7,7 @@ import { mountedReplyEditor } from './reply-editor-interaction';
 import {
   concludeDiscussion,
   prepareReplyAccess,
+  prepareDiscussionPosition,
   conversationDiscussion,
   conversationDiscussionReplies,
   conversationFailure,
@@ -141,18 +142,20 @@ export const SpoilerReferenceReturn: Story = {
     await waitFor(() => expect(references).toHaveFocus());
   },
 };
+const favoriteControls = {
+  admitted: [
+    'content_favorite.states',
+    'content_favorite.save',
+    'content_favorite.update',
+    'content_favorite.remove',
+    'collections',
+    'personal_library',
+  ],
+};
+
 // The opening and discussion share a title but have independent Like receipts.
 export const SavePost: Story = {
-  parameters: {
-    admitted: [
-      'content_favorite.states',
-      'content_favorite.save',
-      'content_favorite.update',
-      'content_favorite.remove',
-      'collections',
-      'personal_library',
-    ],
-  },
+  parameters: favoriteControls,
   args: {
     ...participant,
     prepareFixture() {
@@ -312,6 +315,76 @@ export const SaveAsGuest: Story = {
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(save).toHaveFocus());
     }
+  },
+};
+
+function returningReader(scenario: Parameters<typeof prepareDiscussionPosition>[0]) {
+  return {
+    ...participant,
+    path: threadHref(largeConversationThread),
+    prepareFixture() {
+      const release = prepareStoryServerRequests();
+      const reset = prepareDiscussionPosition(scenario);
+      const clearFavorites = prepareFavoriteChoices(largeConversationThread.id);
+      return () => {
+        clearFavorites();
+        reset();
+        release();
+      };
+    },
+  };
+}
+
+export const LongDiscussionMember: Story = { parameters: favoriteControls, args: returningReader('empty') };
+export const ResumeDiscussion: Story = { parameters: favoriteControls, args: returningReader('saved') };
+export const LaterPage: Story = {
+  tags: ['interaction'],
+  parameters: favoriteControls,
+  args: returningReader('saved'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const resume = await canvas.findByRole('link', { name: m.thread_reading_position_resume() });
+    const locator = new URL(resume.getAttribute('href')!, window.location.href);
+    await expect(locator.hash).toBe('#post-' + locator.searchParams.get('post'));
+    resume.focus();
+    await userEvent.keyboard('{Enter}');
+    // The public row can mount before the new window's private position read completes.
+    await waitFor(() => {
+      const note = canvas.getByText('On the envelope. You can just make out the address under the postmark.');
+      const destination = note.closest<HTMLElement>('[data-slot="post-reading-frame"]')!;
+      expect(destination.id).toBe(locator.hash.slice(1));
+      expect(destination).toHaveFocus();
+      expect(within(destination).getByText(m.thread_reading_position_saved())).toBeVisible();
+    });
+    const repeat = await canvas.findByRole('link', { name: m.thread_reading_position_resume() });
+    repeat.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvasElement.ownerDocument.activeElement?.id).toBe(locator.hash.slice(1)));
+  },
+};
+export const LostPosition: Story = { parameters: favoriteControls, args: returningReader('missing') };
+export const RetryPosition: Story = {
+  tags: ['interaction'],
+  parameters: favoriteControls,
+  args: returningReader('uncertain'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Wait for the admitted member window before opening its local path.
+    await mountedReplyEditor(canvas);
+    const origin = await canvas.findByLabelText(`#3 ${m.conversation_reply_path()}`);
+    await userEvent.click(origin);
+    const save = await canvas.findByRole('button', { name: m.thread_reading_position_save() });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await canvas.findByText(m.thread_reading_position_unconfirmed());
+    const other = canvas.getByLabelText(`#4 ${m.conversation_reply_path()}`);
+    await userEvent.click(other);
+    await canvas.findByText(m.thread_reading_position_elsewhere());
+    const retry = canvas.getByRole('button', { name: m.thread_watch_retry_exact() });
+    await expect(origin.closest('details')).toContainElement(retry);
+    await userEvent.click(retry);
+    const resume = await canvas.findByRole('link', { name: m.thread_reading_position_resume() });
+    await expect(resume.getAttribute('href')).toContain('#' + origin.closest('[data-slot="post-reading-frame"]')!.id);
   },
 };
 

@@ -75,7 +75,7 @@ parents and cycles longer than the display bound. Withheld or erased rows termin
 or author details. A missing parent ends the supplied path, never establishes a root.
 
 The exact off-page destination is a native anchor. It carries the parent ID in both the reading-page request and
-the post fragment, independently of the optional preview. Opening the preview never replaces that anchor.
+the post fragment, independently of the optional preview. Opening the preview never replaces that anchor. A parent outside this page is a normal continuation. Reserve the path warning for malformed relationships and suppress self-references.
 
 Each projection follows at most eight admitted parent links. The next exact parent at the bound remains a link.
 The index uses O(N) time and space. Bounded paths and related-row lists use O(8N). Sorting sibling groups takes
@@ -90,8 +90,14 @@ composer and stay disabled while a reply is pending or personal controls are sti
 The opening stays first. Replies to the opening and standalone comments share the top level. Within the current
 page, group each admitted child under its parent. The Best order compares supplied upvotes minus downvotes
 within each sibling group. Missing counts contribute zero. New and Oldest compare creation dates with undated
-items last. Ties keep supplied order. Original post numbers and exact anchors stay stable. When a reply has multiple
-ancestors, include its own number in the path menu. Draw each rail as one continuous path from below the
+items last. Ties keep supplied order. Original page positions and exact anchors stay stable. The numbered path beside a reply
+opens its nearest supplied ancestors first, showing the public name and a short spoiler-safe excerpt on demand.
+When the parent is the opening or immediately precedes its child, the path replaces the repeated inline excerpt.
+Keep inline context for separated siblings, missing and unavailable parents, and for the reply composer.
+A path can skip to the next readable top-level reply in display order on this page. Neither a missing
+parent nor a visual restart at the depth bound identifies a new top-level reply.
+
+Draw each rail as one continuous path from below the
 parent avatar to the last child. Intermediate curves meet the rail tangentially. A folded branch ends at its
 page reply count. The full rail, every turn and the folded count share one button. Hover or keyboard focus
 highlights the entire branch line. Activating any segment toggles only that branch, with no plus or minus icon.
@@ -109,9 +115,9 @@ replaces individual folds with one fold per outermost readable reply branch, lea
 roots visible. It skips cyclic paths and never stacks folds to extend the eight-link limit. Expand all replies
 clears every local fold. Both actions keep focus on the control and preserve the return path.
 
-Following a supplied parent reveals its local collapsed ancestors, focuses the actual post destination and retains up
-to eight return points. Return reveals the origin and restores focus to its original link when still mounted, otherwise
-to its post. Local navigation replaces only the fragment, retaining the current opaque cursor and mounted composers.
+Following a supplied parent or another branch reveals the local collapsed ancestors, focuses the actual post
+destination and retains up to eight return points. A jump closes the path. Return reveals the origin and restores
+focus to its numbered path trigger or original inline link when still mounted, otherwise to its post. Local navigation replaces only the fragment, retaining the current opaque cursor and mounted composers.
 Modified clicks keep ordinary link behavior. External fragment navigation reveals a locally hidden destination.
 Absent or ambiguous parents keep a localized native exact-post locator link and the existing explicit preview control;
 ordinary cross-page navigation still uses the existing authoring-departure protection, with no promise of persisted drafts.
