@@ -25,7 +25,7 @@ function formatSize(size: number) {
   return (size / 1024 ** 2).toFixed(1) + ' MB';
 }
 
-function FilePreview({ file, temporary }: { file: File; temporary?: boolean }) {
+export function FilePreview({ file, temporary }: { file: File; temporary?: boolean }) {
   const [preview, setPreview] = useState<Preview>();
   useEffect(() => {
     let current = true;

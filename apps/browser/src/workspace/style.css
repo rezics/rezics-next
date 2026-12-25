@@ -271,11 +271,8 @@ body {
   .assistant > header {
     @apply flex items-center gap-2 border-b pb-3;
   }
-  .assistant > header bdi {
-    @apply truncate font-semibold;
-  }
-  .assistant > header button {
-    @apply ms-auto;
+  .assistant .rows li {
+    @apply py-0;
   }
   .assistant .reader .reader-row label {
     @apply basis-1/2;

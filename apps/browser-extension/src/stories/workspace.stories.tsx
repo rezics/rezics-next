@@ -1,7 +1,9 @@
+import { WindowSession } from './session';
+import { WorkspacePanel } from '../../../browser/src/workspace/WorkspacePanel';
 import { ReaderDrafts } from '../../../browser/src/workspace/ReaderDrafts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Workspace } from '../../../browser/src/workspace/Workspace';
 import { useLibrary } from '../../../browser/src/workspace/library';
 import { reviseReadingList, windowFixture } from './window-fixture';
@@ -15,17 +17,30 @@ function WindowPreview({
   retryFirstOpen = false,
   selection = false,
   desk = false,
+  panel = false,
+  busy = false,
+  restarted = false,
   access,
 }: {
   retryFirstOpen?: boolean;
   selection?: boolean;
   desk?: boolean;
+  panel?: boolean;
+  busy?: boolean;
+  restarted?: boolean;
   access?: 'review' | 'retry';
 }) {
   const record = useRecord();
+  const [active, activate] = useState<number>();
+  const session = desk && !busy && !panel;
   useEffect(() => {
     restore?.();
-    const close = windowFixture(retryFirstOpen, record, selection, access, desk);
+    const close = windowFixture(retryFirstOpen, record, selection, access, desk, {
+      panel,
+      busy,
+      restarted,
+      activate: session ? activate : undefined,
+    });
     restore = close;
     return () =>
       queueMicrotask(() => {
@@ -33,16 +48,29 @@ function WindowPreview({
         close();
         restore = undefined;
       });
-  }, [record, retryFirstOpen, selection, access, desk]);
+  }, [record, retryFirstOpen, selection, access, desk, panel, busy, restarted, session]);
   const { library, error } = useLibrary();
   if (!library) return error;
   const space = library.spaces.find((s) => s.id === library.current)!;
+  const workspace = (
+    <ReaderDrafts spaces={library.spaces}>
+      <Workspace space={space} spaces={library.spaces} />
+    </ReaderDrafts>
+  );
   return (
     <div className="bg-background text-sm text-foreground">
       <style>{css}</style>
-      <ReaderDrafts spaces={library.spaces}>
-        <Workspace space={space} spaces={library.spaces} />
-      </ReaderDrafts>
+      {panel ? (
+        <div className="demo-side-panel">
+          <WorkspacePanel space={space} spaces={library.spaces} />
+        </div>
+      ) : session ? (
+        <WindowSession space={space} spaces={library.spaces} active={active} home={() => activate(undefined)}>
+          {workspace}
+        </WindowSession>
+      ) : (
+        workspace
+      )}
     </div>
   );
 }
@@ -50,7 +78,14 @@ function WindowPreview({
 const meta = {
   title: 'Workspace/New tab',
   component: WindowPreview,
-  argTypes: { desk: { control: false }, retryFirstOpen: { control: false }, selection: { control: false } },
+  argTypes: {
+    restarted: { control: false },
+    panel: { control: false },
+    busy: { control: false },
+    desk: { control: false },
+    retryFirstOpen: { control: false },
+    selection: { control: false },
+  },
   parameters: {
     docs: {
       description: {
@@ -72,6 +107,23 @@ export const ResearchDesk: Story = {
       },
     },
   },
+};
+export const AfterRestart: Story = {
+  args: { desk: true, restarted: true },
+  play: async ({ canvas, userEvent, canvasElement }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Recording session/ }));
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Open layout' });
+  },
+};
+export const SidePanel: Story = {
+  args: { desk: true, panel: true },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Tabs & links' }));
+    await canvas.findByText('Field journal.md');
+  },
+};
+export const HundredTabs: Story = {
+  args: { desk: true, busy: true },
 };
 export const PersonalWindow: Story = {};
 export const ReturnToPasswords: Story = {

@@ -1,21 +1,14 @@
-import { RezicsMark } from '@rezics/ui/rezics-mark';
-import { Button } from '@rezics/ui/shadcn/button';
+import { WorkspacePanel } from './WorkspacePanel';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
-import { openReaderTab } from '../agent/reader-tabs';
 import { takeDraft } from '../agent/omnibox';
-import { PanelsTopLeft } from 'lucide-react';
 import { assistantPage, trustedPage } from '@rezics/browser-contract/workspace';
-import { Reader } from './Reader';
-import { ReaderDrafts } from './ReaderDrafts';
-import { useTabs } from './Tabs';
 import { useLibrary } from './library';
 import './style.css';
 
 function Assistant() {
   const { library, error } = useLibrary();
   const space = library?.spaces.find((s) => s.id === library.current) ?? library?.spaces[0];
-  const tabs = useTabs(space, library?.spaces);
   const [draft, setDraft] = useState<string | undefined | null>(null);
   useEffect(() => {
     void takeDraft().then(setDraft, () => setDraft(undefined));
@@ -24,28 +17,9 @@ function Assistant() {
   useEffect(() => {
     if (library && draft != null) setDraft(undefined);
   }, [library, draft]);
-  if (error || tabs.error) return <p role="alert">{error || tabs.error}</p>;
+  if (error) return <p role="alert">{error}</p>;
   if (!library || !space || draft === null) return null;
-  return (
-    <main className="assistant">
-      <header>
-        <RezicsMark product="browser" />
-        <bdi>{space.name}</bdi>
-        <Button
-          variant="outline"
-          className="ui-control"
-          onClick={() => void openReaderTab('workspace')}
-          title="Open Workspace"
-        >
-          <PanelsTopLeft />
-          Workspace
-        </Button>
-      </header>
-      <ReaderDrafts spaces={library.spaces}>
-        <Reader key={space.id} space={space} tabs={tabs.tabs} assistant draft={draft} />
-      </ReaderDrafts>
-    </main>
-  );
+  return <WorkspacePanel space={space} spaces={library.spaces} draft={draft} />;
 }
 
 const root = createRoot(document.getElementById('root')!);

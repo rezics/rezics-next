@@ -27,6 +27,7 @@ import {
   Server,
   ServerCog,
   Star,
+  Trash2,
   Unlink,
   Users,
   X,
@@ -124,7 +125,7 @@ function SharedList({ space, source }: { space: Space; source: Shared }) {
           }}
         >
           <p className="shared-destination">
-            <bdi>{opening.kind === 'site' ? opening.url : detail(opening)}</bdi>
+            <bdi>{opening.kind === 'site' ? opening.url : describeLink(opening)}</bdi>
           </p>
           <p>
             {opening.kind === 'site'
@@ -269,7 +270,7 @@ function SpaceView({
     ...(space.layouts ?? []).map((layout) => ({
       title: layout.name,
       effect: 'Review layout',
-      detail: layout.itemIds.length + ' saved links',
+      detail: layout.itemIds.length + ' saved items',
       icon: PanelsTopLeft,
       action: () => restoreLayout(layout),
     })),
@@ -294,6 +295,21 @@ function SpaceView({
     </Button>
   );
 
+  const resources = section === 'Home' && (
+    <>
+      <section>
+        <Resources
+          space={space}
+          edit={edit}
+          run={run}
+          actions={<SiteBatch space={space} tabs={tabs.allTabs} mode="open" />}
+        />
+      </section>
+      {space.following?.map((source) => (
+        <SharedList key={source.id} source={source} space={space} />
+      ))}
+    </>
+  );
   const commandBar = (
     <CommandBar
       spaceId={space.id}
@@ -428,6 +444,7 @@ function SpaceView({
                   </Button>
                 )}
               </section>
+              {mobile && resources}
               {section === 'Home' && <Layouts space={space} tabs={tabs.tabs} />}
               {section === 'Home' && notes.length > 0 && (
                 <section>
@@ -455,21 +472,7 @@ function SpaceView({
                 </section>
               )}
             </div>
-            {section === 'Home' && (
-              <div className="desk-column">
-                <section>
-                  <Resources
-                    space={space}
-                    edit={edit}
-                    run={run}
-                    actions={<SiteBatch space={space} tabs={tabs.allTabs} mode="open" />}
-                  />
-                </section>
-                {space.following?.map((source) => (
-                  <SharedList key={source.id} source={source} space={space} />
-                ))}
-              </div>
-            )}
+            {!mobile && resources && <div className="desk-column">{resources}</div>}
           </div>
         )}
 

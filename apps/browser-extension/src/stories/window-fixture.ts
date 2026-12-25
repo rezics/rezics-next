@@ -22,6 +22,12 @@ export function windowFixture(
   selection: boolean,
   access?: 'review' | 'retry',
   desk = false,
+  {
+    panel,
+    busy,
+    activate,
+    restarted,
+  }: { panel?: boolean; busy?: boolean; activate?: (id: number) => void; restarted?: boolean } = {},
 ) {
   let library: Library = {
     current: 'personal',
@@ -76,7 +82,19 @@ export function windowFixture(
       url: 'https://harbor.example.invalid/map',
     });
   }
-  const session: Record<string, unknown> = desk ? { workspaceTabs: { 4: 'personal' } } : {};
+  if (busy) {
+    const labels = ['Water quality', 'Sighting report', 'Flight paths', 'Shoreline change', 'Wetland survey'];
+    for (let id = 5; id <= 101; id++)
+      tabs.push({
+        id,
+        title: labels[id % labels.length] + ' · Station ' + (id - 4),
+        groupId: -1,
+        url: 'https://archive.example.invalid/stations/' + (id - 4),
+        lastAccessed: id,
+      });
+  }
+  if (restarted) tabs.length = 0;
+  const session: Record<string, unknown> = desk && !restarted ? { workspaceTabs: { 4: 'personal' } } : {};
   const onSessionChange = changes<Record<string, { newValue: unknown }>>();
   let next = tabs.length + 1;
   let split = 0;
@@ -89,7 +107,7 @@ export function windowFixture(
   const live = (tab: (typeof tabs)[number], index = tabs.indexOf(tab)) => ({
     status: 'complete',
     lastAccessed: tabs.length - index,
-    active: false,
+    active: panel && tab.id === 1,
     windowId: 11,
     incognito: false,
     pinned: false,
@@ -150,7 +168,7 @@ export function windowFixture(
       contains: async ({ origins }: { origins: string[] }) => origins.every((origin) => grants.has(origin)),
       request: async () => false,
     },
-    runtime: { getURL: (path: string) => new URL(path, workspacePage).href },
+    runtime: { getContexts: async () => [], getURL: (path: string) => new URL(path, workspacePage).href },
     search: { query: unavailable },
     tabs: {
       getCurrent: async () => ({ id: 0, windowId: 11, incognito: false }),
@@ -205,7 +223,9 @@ export function windowFixture(
           return unavailable();
         }
         const parsed = new URL(url);
-        let title = parsed.host;
+        let title =
+          library.spaces.flatMap((s) => s.items).find((item) => item.kind === 'site' && item.url === url)?.name ??
+          parsed.host;
         if (url.startsWith(workspacePage)) {
           const id = parsed.hash.split('=')[1];
           const items = library.spaces.flatMap((space) => [...space.items, ...(space.notes ?? [])]);
@@ -225,7 +245,10 @@ export function windowFixture(
           pair(other, tab);
         } else tabs.push(tab);
         onUpdated.emit(tab.id);
-        if (active !== false) receipt('Opened ' + tab.title);
+        if (active !== false) {
+          if (activate) activate(tab.id);
+          else receipt('Opened ' + tab.title);
+        }
         return live(tab);
       },
       async update(id: number, change: { active?: boolean; pinned?: boolean }) {
@@ -234,7 +257,8 @@ export function windowFixture(
         if (change.active) {
           tab.discarded = false;
           tab.lastAccessed = ++accessed;
-          receipt('Returned to ' + tab.title);
+          if (activate) activate(tab.id);
+          else receipt('Returned to ' + tab.title);
         } else Object.assign(tab, change);
         onUpdated.emit(id);
         return live(tab);

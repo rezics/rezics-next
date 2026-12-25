@@ -113,6 +113,7 @@ export function CommandBar({
         <Button
           variant="ghost"
           ref={trigger}
+          data-workspace-find=""
           onClick={() => setOpen(true)}
           title="Find in workspace (/)"
           aria-label="Find in workspace"
@@ -151,6 +152,7 @@ export function CommandBar({
         </InputGroupAddon>
         <InputGroupInput
           ref={input}
+          data-workspace-query=""
           autoFocus
           type="text"
           value={query}
