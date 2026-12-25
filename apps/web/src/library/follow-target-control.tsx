@@ -68,6 +68,7 @@ export function FollowTargetControl({
   targetId,
   labelContext,
   panelTarget,
+  dismissPanel,
   allowPublic = true,
   following,
   idempotencyKey,
@@ -83,6 +84,7 @@ export function FollowTargetControl({
   targetId: string;
   labelContext?: string;
   panelTarget?: string;
+  dismissPanel?: (() => void) | undefined;
   allowPublic?: boolean;
   following?: boolean | null;
   idempotencyKey?: string;
@@ -175,6 +177,7 @@ export function FollowTargetControl({
       <FollowControl
         key={identity}
         targetId={targetId}
+        dismissPanel={dismissPanel}
         allowPublic={allowPublic}
         {...(labelContext ? { labelContext } : {})}
         {...(panelTarget ? { panelTarget } : {})}

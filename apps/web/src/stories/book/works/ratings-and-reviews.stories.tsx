@@ -282,13 +282,18 @@ export const CommunityReviewDisclosure: Story = {
     await expect(summary).toHaveFocus();
     await expect(detail).not.toHaveAttribute('open');
     await expect(tail).not.toBeVisible();
-    const name = (action: string) => `${action}: @${atlasShowcaseReviewer.handle}`;
-    const trigger = await row.findByRole('button', { name: name(m.library_follow()) });
+    const name = `${m.library_follow()}: @${atlasShowcaseReviewer.handle}`;
+    const trigger = await row.findByRole('button', { name });
     await userEvent.click(trigger);
-    const remove = await row.findByRole('button', { name: name(m.library_follow_unfollow()) });
-    await expect(remove).toHaveFocus();
-    await userEvent.click(remove);
-    await expect(await row.findByRole('button', { name: name(m.library_follow()) })).toHaveFocus();
+    const body = within(context.canvasElement.ownerDocument.body);
+    const author = within(await body.findByRole('dialog', { name }));
+    const follow = `${m.library_follow()} · ${m.library_visibility_private()}`;
+    await userEvent.click(await author.findByRole('button', { name: follow }));
+    await author.findByText(m.library_following());
+    await userEvent.click(await author.findByRole('button', { name: m.library_follow_unfollow() }));
+    await expect(await author.findByRole('button', { name: follow })).toBeEnabled();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
   },
 };
 
