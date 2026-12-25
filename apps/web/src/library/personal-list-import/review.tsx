@@ -36,14 +36,13 @@ export function VndbReviewPage({
   const reviewListId = useId();
   const current = snap.page?.rows ?? [];
   const scoreNotices = new Map(snap.scoreNotices.map((item) => [item.ordinal, item]));
-  // The header counts independent decisions. Either recorded choice is enough for the page jump.
+  // A title can carry both a status and a vote. Only confirmation counts independent changes.
   const recorded = new Set<number>();
-  let reviewed = 0;
+
   for (const row of snap.rows) {
     const score = row.scoreDecision;
     const hasScore = score && 'action' in score && (score.action === 'vote' || score.action === 'clear');
     if (row.decision || hasScore) recorded.add(row.ordinal);
-    reviewed += Number(!!row.decision) + Number(!!hasScore);
   }
   return (
     <VndbStage
@@ -78,30 +77,11 @@ export function VndbReviewPage({
           shown: current.length,
           loaded: snap.rows.length,
           total: snap.total,
-          reviewed,
+          reviewed: recorded.size,
         })}
       />
       <VndbPendingReview snap={snap} />
       {snap.page?.state === 'cancelled' ? <p role="status">{m.library_vndb_stopped_cancelled()}</p> : null}
-      <div className="flex min-w-0 flex-wrap gap-3">
-        <ImportAction
-          type="button"
-          variant="outline"
-          disabled={busy}
-          aria-expanded={snap.sourceVisible}
-          {...(snap.sourceVisible && snap.sourceXML !== null ? { 'aria-controls': sourcePanelId } : {})}
-          onClick={snap.sourceVisible ? onHideSource : onSource}
-        >
-          {snap.sourceVisible ? m.library_vndb_source_hide() : m.library_vndb_source_button()}
-        </ImportAction>
-      </div>
-      {snap.sourceVisible && snap.sourceXML !== null ? (
-        <details id={sourcePanelId} open className="min-w-0 border-t border-border pt-3" data-vndb-source-xml>
-          <LibraryDisclosureSummary className="py-2">{m.library_vndb_source_summary()}</LibraryDisclosureSummary>
-          <p className="text-sm text-muted-foreground">{m.library_vndb_source_private()}</p>
-          <pre className="h-auto max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{snap.sourceXML}</pre>
-        </details>
-      ) : null}
       {current.length === 0 ? <ImportEmpty /> : null}
       <ImportReviewJump
         key={JSON.stringify([snap.uploadId, snap.offset, current.map((row) => row.ordinal)])}
@@ -132,6 +112,25 @@ export function VndbReviewPage({
           );
         })}
       </ul>
+      <div className="flex min-w-0 flex-wrap gap-3">
+        <ImportAction
+          type="button"
+          variant="outline"
+          disabled={busy}
+          aria-expanded={snap.sourceVisible}
+          {...(snap.sourceVisible && snap.sourceXML !== null ? { 'aria-controls': sourcePanelId } : {})}
+          onClick={snap.sourceVisible ? onHideSource : onSource}
+        >
+          {snap.sourceVisible ? m.library_vndb_source_hide() : m.library_vndb_source_button()}
+        </ImportAction>
+      </div>
+      {snap.sourceVisible && snap.sourceXML !== null ? (
+        <details id={sourcePanelId} open className="min-w-0 border-t border-border pt-3" data-vndb-source-xml>
+          <LibraryDisclosureSummary className="py-2">{m.library_vndb_source_summary()}</LibraryDisclosureSummary>
+          <p className="text-sm text-muted-foreground">{m.library_vndb_source_private()}</p>
+          <pre className="h-auto max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{snap.sourceXML}</pre>
+        </details>
+      ) : null}
     </VndbStage>
   );
 }

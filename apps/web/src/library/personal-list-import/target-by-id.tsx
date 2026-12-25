@@ -2,6 +2,8 @@ import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useId, useState } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { CopyEditionPicker } from '../copy-edition-picker';
 
 export function ImportTargetById({
@@ -23,9 +25,7 @@ export function ImportTargetById({
 }) {
   const id = useId();
   const [typed, setTyped] = useState(value ?? '');
-  const [picked, setPicked] = useState<EntityPickerSubject | null>(
-    value ? { id: value, title: value, types: [], typeLabel: '', cover: null } : null,
-  );
+  const [picked, setPicked] = useState<EntityPickerSubject | null>(null);
 
   function assign(value: string) {
     const id = value.trim();
@@ -39,6 +39,7 @@ export function ImportTargetById({
         {help}
       </p>
       <CopyEditionPicker
+        label={m.library_import_target()}
         value={picked}
         disabled={disabled}
         onChange={(subject) => {
@@ -46,22 +47,25 @@ export function ImportTargetById({
           assign(subject?.id ?? '');
         }}
       />
-      <Field>
-        <FieldLabel htmlFor={id} className="items-center">
-          {label}
-        </FieldLabel>
-        <Input
-          id={id}
-          {...{ [inputMarker]: true }}
-          aria-describedby={`${id}-help`}
-          value={typed}
-          disabled={disabled}
-          onChange={(event) => {
-            setPicked(null);
-            assign(event.target.value);
-          }}
-        />
-      </Field>
+      <details>
+        <LibraryDisclosureSummary className="py-2">{label}</LibraryDisclosureSummary>
+        <Field>
+          <FieldLabel htmlFor={id} className="sr-only">
+            {label}
+          </FieldLabel>
+          <Input
+            id={id}
+            {...{ [inputMarker]: true }}
+            aria-describedby={`${id}-help`}
+            value={typed}
+            disabled={disabled}
+            onChange={(event) => {
+              setPicked(null);
+              assign(event.target.value);
+            }}
+          />
+        </Field>
+      </details>
     </div>
   );
 }

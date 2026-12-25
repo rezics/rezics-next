@@ -21,7 +21,10 @@ import type { VndbVisit } from '../../../library/personal-list-import/visit';
 import { ImportLibraryReaderContext } from '../../../library/showcase-import-return/current';
 import type { ImportLibraryPage, ImportLibraryRead } from '../../../library/showcase-import-return/read';
 import { m } from '../../../paraglide/messages.js';
-import { PatternStory } from '../../page';
+import { cataloguePreviews } from './catalogue';
+import { reviewMedia } from '../../../kernel/fixtures/collection-showcase';
+import { vndbReviewHref } from '../../../library/personal-list-import/address';
+import { PageStory, PatternStory } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
 
 function illustrativeLibraryPage(): ImportLibraryPage {
@@ -79,6 +82,7 @@ function illustrativeLibraryPage(): ImportLibraryPage {
 }
 
 type Scenario =
+  | 'catalogue'
   | 'upload'
   | 'review'
   | 'jump'
@@ -104,10 +108,21 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
     const matched =
       scenario === 'changed'
         ? vndbLifecycleChangedRow()
-        : scenario === 'refused-review' || scenario === 'score' || scenario === 'results' || scenario === 'jump'
+        : scenario === 'catalogue' ||
+            scenario === 'refused-review' ||
+            scenario === 'score' ||
+            scenario === 'results' ||
+            scenario === 'jump'
           ? vndbLifecycleReviewedRow()
           : vndbLifecyclePreviewRow();
     const zero = vndbLifecycleZeroClearRow();
+    if (scenario === 'catalogue') {
+      matched.title = 'Tidebound';
+      const second = reviewMedia[1]!;
+      zero.title = second.labels.en!;
+      zero.target = { ...zero.target!, targetId: second.id };
+      zero.match = { status: 'matched', candidates: [second.id] };
+    }
     if (scenario === 'jump') {
       matched.decision = null;
       zero.decision = {
@@ -165,6 +180,17 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
       retire: () => controller.abort(),
     };
   }, []);
+  if (scenario === 'catalogue')
+    return (
+      <VndbImportPortContext.Provider value={port}>
+        <PageStory
+          visitor="Signed In"
+          prepareSessionOnEntry
+          prepareFixture={prepareCatalogue}
+          path={vndbReviewHref({ uploadId: VNDB_LIFECYCLE_UPLOAD, offset: 0 })}
+        />
+      </VndbImportPortContext.Provider>
+    );
   const retained = scenario !== 'upload' && scenario !== 'signed-out' && scenario !== 'library';
   return (
     <PatternStory path="/library/import-vndb" visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
@@ -222,6 +248,13 @@ const meta = {
 } satisfies Meta<typeof VndbImportStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+function prepareCatalogue() {
+  return cataloguePreviews({ [VNDB_LIFECYCLE_TARGET]: reviewMedia[0]!, [reviewMedia[1]!.id]: reviewMedia[1]! });
+}
+export const CatalogueReview: Story = {
+  parameters: { admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'] },
+  args: { scenario: 'catalogue' },
+};
 export const Upload: Story = { args: { scenario: 'upload' } };
 export const Review: Story = { args: { scenario: 'review' } };
 export const JumpToUnrecordedChoice: Story = {

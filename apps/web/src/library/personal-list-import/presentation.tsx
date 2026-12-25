@@ -83,14 +83,7 @@ export function ImportChoice({ title, children }: { title: string; children: Rea
   );
 }
 
-export function ImportTarget({ target }: { target: string | null | undefined }) {
-  return (
-    <p className="h-auto text-sm [overflow-wrap:anywhere]" data-import-chosen-target>
-      <span className="font-medium">{m.library_import_target()}: </span>
-      {target ?? m.library_import_unmatched()}
-    </p>
-  );
-}
+export { ImportTarget } from './catalogue-target';
 
 export function ImportEmpty({ results = false }: { results?: boolean }) {
   return (

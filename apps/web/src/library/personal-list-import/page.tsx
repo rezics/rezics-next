@@ -160,7 +160,12 @@ function VndbImportSession({
           : focusRequest.stage === 'cleanup'
             ? main.current?.querySelector<HTMLElement>('[data-import-cleanup]')
             : main.current?.querySelector<HTMLElement>(`[data-vndb-stage="${focusRequest.stage}"]`);
-    target?.focus({ preventScroll: focusRequest.kind !== 'notice' });
+    const destination =
+      focusRequest.kind === 'stage' && snap.retryCommand
+        ? (main.current?.querySelector<HTMLElement>('[data-import-notice]') ?? target)
+        : target;
+    destination?.focus({ preventScroll: true });
+    destination?.scrollIntoView?.({ block: 'start' });
     setFocusRequest(null);
   }, [focusRequest]);
 
@@ -217,6 +222,7 @@ function VndbImportSession({
     snap.cleanupPending;
   return (
     <VndbWorkspace
+      upload={snap.uploadId}
       mainRef={main}
       stage={snap.stage}
       heading={<PageHeading>{m.library_vndb_title()}</PageHeading>}
@@ -256,6 +262,21 @@ function VndbImportSession({
         : {})}
       footer={
         <>
+          {snap.page && snap.reviewCurrent ? (
+            <ImportDetails title={m.library_import_retained()}>
+              <p className="text-sm">
+                <a
+                  className="underline underline-offset-2"
+                  href={vndbReviewHref({ uploadId: snap.page.uploadId, offset: snap.offset })}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {m.library_vndb_reopen_review()}
+                </a>{' '}
+                {m.library_vndb_reopen_help()}
+              </p>
+            </ImportDetails>
+          ) : null}
           {snap.sourceVisible && snap.sourceXML !== null ? (
             <ImportAction
               type="button"
@@ -317,21 +338,6 @@ function VndbImportSession({
         </>
       }
     >
-      {snap.page && snap.reviewCurrent ? (
-        <ImportDetails title={m.library_import_retained()}>
-          <p className="text-sm">
-            <a
-              className="underline underline-offset-2"
-              href={vndbReviewHref({ uploadId: snap.page.uploadId, offset: snap.offset })}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {m.library_vndb_reopen_review()}
-            </a>{' '}
-            {m.library_vndb_reopen_help()}
-          </p>
-        </ImportDetails>
-      ) : null}
       {libraryReturn && snap.stage === 'upload' ? <CurrentImportLibrary visit={visit} returned /> : null}
       {snap.stage === 'upload' || snap.stage === 'cleanup' ? (
         <VndbUploadForm

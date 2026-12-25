@@ -1,5 +1,5 @@
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
-import { ImportDetails } from './presentation';
+import { ImportDetails, ImportTarget } from './presentation';
 import { m } from '../../paraglide/messages.js';
 import type { VndbJourneySnapshot } from './controller';
 import { ImportAction } from '../../features/import-review/controls';
@@ -57,13 +57,17 @@ export function VndbConfirmPage({
           const value = row.scoreDecision;
           const score =
             value && 'action' in value && (value.action === 'vote' || value.action === 'clear') ? value : null;
+          const effects = effectsByOrdinal.get(row.ordinal) ?? [];
+          const target = effects[0]?.targetId;
+          const commonTarget = target && effects.every((effect) => effect.targetId === target) ? target : null;
           return (
             <ImportBatchItem key={row.ordinal} title={row.title} data-vndb-confirm={row.ordinal}>
               {row.identifier ? (
                 <p className="break-words text-sm">{m.library_vndb_identifier({ value: row.identifier.value })}</p>
               ) : null}
+              {commonTarget ? <ImportTarget target={commonTarget} /> : null}
               <ul className="mt-2 space-y-2">
-                {(effectsByOrdinal.get(row.ordinal) ?? []).map((effect) => (
+                {effects.map((effect) => (
                   <li
                     key={`${effect.kind}:${effect.reviewId}`}
                     className="break-words rounded-sm bg-muted/40 p-2 text-sm"
@@ -95,8 +99,9 @@ export function VndbConfirmPage({
                     ) : null}
                     <ImportDetails>
                       <p>{m.library_vndb_score_receipt({ id: effect.reviewId })}</p>
+                      {effect.targetId ? <p>{m.library_vndb_target_id({ id: effect.targetId })}</p> : null}
                     </ImportDetails>
-                    {effect.targetId ? <p>{m.library_vndb_target_id({ id: effect.targetId })}</p> : null}
+                    {!commonTarget && effect.targetId ? <ImportTarget target={effect.targetId} /> : null}
                     {effect.kind === 'entry-state' && row.decision?.baseline ? (
                       <p>
                         {m.library_bangumi_current({
