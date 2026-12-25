@@ -237,11 +237,11 @@ test('recorded native quotation page keeps exact text, work, speaker and denied 
   }
   try {
     await show(denied);
-    expect(host.textContent).toContain(m.quotation_denied());
+    expect(host.textContent).toContain(m.quote_correction_unavailable());
     expect(host.textContent).not.toContain(m.quotation_correct());
     expect(host.querySelector('[data-action-state="denied"]')).not.toBeNull();
     await show(unavailable);
-    expect(host.textContent).toContain(m.quotation_unavailable());
+    expect(host.textContent).not.toContain(m.quotation_unavailable());
     expect(host.querySelector('[data-action-state="unavailable"]')).not.toBeNull();
   } finally {
     await act(async () => root.unmount());

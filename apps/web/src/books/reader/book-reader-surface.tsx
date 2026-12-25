@@ -106,6 +106,8 @@ export type HostedBookReaderProps = {
   renderBookmarks?: (page: BookChapterPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
   /** The installed host can offer discussion navigation for the currently admitted chapter. */
   renderDiscussion?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
+  /** Only the online route supplies a citation destination for a selected passage. */
+  renderQuote?: (page: BookChapterPage, isCurrent: () => boolean, article: RefObject<HTMLElement | null>) => ReactNode;
   /** Share and report actions require a current chapter read by the online host. */
   renderChapterActions?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
   /** An admitted region rendered by the existing Commerce progress/resume owner. */
@@ -285,6 +287,7 @@ type ViewProps = Pick<
   | 'renderCheckpoint'
   | 'renderBookmarks'
   | 'renderDiscussion'
+  | 'renderQuote'
   | 'renderChapterActions'
 > & {
   online?: OnlineFeatures;
@@ -318,6 +321,7 @@ function BookReaderView({
   renderBookmarks,
   renderDiscussion,
   renderChapterActions,
+  renderQuote,
   focusOwner,
   languageSource,
   offline,
@@ -991,6 +995,7 @@ function BookReaderView({
                 />
               </AtlasDisclosureProvider>
             </article>
+            {!offline && state.state === 'ready' && renderQuote?.(page, isPageCurrent, article)}
             {!offline && (
               <nav
                 data-slot="chapter-steps"

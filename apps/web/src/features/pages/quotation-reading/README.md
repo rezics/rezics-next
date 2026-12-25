@@ -33,3 +33,30 @@ hash distinguishes citations. No label, evidence address or focus marker is adde
 missing match or ambiguous link leaves focus on the selected quotation heading. The action below the evidence moves
 focus to that heading without rereading the page or changing the selected language. External HTTP(S) sources open
 separately without a referrer or an internal visit address.
+
+## Adding a quote
+
+The Global overview of a CreativeWork links to its quotation reader and lists up to three public titles from
+the native community read. Opening a title reads the quotation directly and carries the work as the return
+destination. The standalone quotations route is a sibling of the overview, so the work and quotation may have
+different identities. A Realm visit offers an explicit general visit. Other Contexts never use the Global
+preview or create action. A parent work, season or track list does not imply any quotation memberships.
+
+The contributor can enter words from an unhosted source. A hosted chapter also supports a selection within
+one visible paragraph, subject to the existing quotation length limit. Its exact publication and body address
+go into the citation URL. The contributor chooses the work explicitly because reader navigation hints do not
+prove a catalogue association.
+
+The original reader submits a native Quotation Subject. The direct `schema:about` value always names the selected
+work, including an individual chapter, composition, recording, episode or edition. The text statement cites the
+edition or release chosen in REZICS, defaulting to the work itself. A free-text edition note is independent of
+the link. Chapter or scene, page, time and URL are optional parts of that same reference. Labels use source
+details only so withdrawing the document cannot leave a second copy of its passage in the public title.
+`LicenseRef-Quoted-Material` identifies third-party material with retained rights. It grants no licence over it
+and does not change the terms of the contributor's own writing.
+
+An uncertain submission retains the original command, document block IDs and idempotency key for retry.
+An acknowledged creation links to the quote only after a public read confirms its identity. A Post citation
+copies the disclosed plain-text passage, the cited title when available and the exact text statement link.
+The copy action shares the passage's spoiler gate. Formatted or unavailable document bodies cannot be copied
+through that action.

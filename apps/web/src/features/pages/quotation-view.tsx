@@ -1,8 +1,10 @@
+import { AddQuote } from '../catalogue/quotation/add-quote';
+import { CopyQuoteCitation } from '../catalogue/quotation/copy-citation';
 import { ResourceDetails } from '../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { ArrowUp, ExternalLink } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { pageLanguageName } from './locale-presentation';
 import { correctionProposalAvailability } from '../catalogue/statement-edit-application';
 import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
@@ -128,13 +130,7 @@ function correctionControl(
         </a>
       ) : (
         <p role="status" data-action-state={state}>
-          {state === 'denied'
-            ? m.quotation_denied({}, o)
-            : state === 'withheld'
-              ? m.quotation_concealed_context({}, o)
-              : state === 'unsupported'
-                ? m.quotation_unsupported({}, o)
-                : m.quotation_unavailable({}, o)}
+          {m.quote_correction_unavailable({}, o)}
         </p>
       )}
       {state === 'unsupported' && (
@@ -268,6 +264,12 @@ function Inspection({
           <dd>{assertion.statement.property.id}</dd>
           <dt>{m.settings_verification_statement({}, o)}</dt>
           <dd>{assertion.statement.id}</dd>
+          {assertion.statement.references.map(({ hash }) => (
+            <Fragment key={hash}>
+              <dt>{m.quotation_source({}, o)}</dt>
+              <dd>{m.quotation_source_reference({ hash }, o)}</dd>
+            </Fragment>
+          ))}
           <dt>{m.own_drafts_revision({}, o)}</dt>
           <dd>{assertion.revision}</dd>
           <dt>{m.prq_context({}, o)}</dt>
@@ -323,9 +325,6 @@ function Evidence({
                 data-source-reference-hash={reference.hash}
                 data-statement-id={reference.statementId}
               >
-                <p className="text-xs text-muted-foreground wrap-anywhere">
-                  {m.quotation_source_reference({ hash: reference.hash }, o)}
-                </p>
                 {reference.parts.length ? (
                   <ul className="space-y-1">
                     {reference.parts.map((part, partIndex) => (
@@ -403,6 +402,7 @@ function QuotationStatement({
               {text.text}
             </blockquote>
           ) : null}
+          <CopyQuoteCitation text={text} locale={locale} />
           <Evidence
             qualifiers={text.qualifiers}
             references={text.references}
@@ -463,7 +463,7 @@ function ContextAssertion({
           )}
           {context.status !== 'concealed' && context.status !== 'restricted' && (
             <>
-              {context.assertion && (
+              {context.assertion && (!!context.qualifiers?.length || !!context.references?.length) && (
                 <Evidence
                   qualifiers={context.qualifiers ?? []}
                   references={context.references ?? []}
@@ -650,17 +650,28 @@ function QuotationVisitView({
             </a>
           )}
         </nav>
-        <ViewHeading
-          label={m.quotation_title({}, o)}
-          headingClassName="font-sans"
-          count={
-            read?.admitted && title.text ? (
-              <span lang={title.lang ?? undefined} className="min-w-0 text-lg text-muted-foreground wrap-anywhere">
-                {title.text}
-              </span>
-            ) : null
-          }
-        />
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <ViewHeading
+            label={m.quotation_title({}, o)}
+            headingClassName="font-sans"
+            count={
+              read?.admitted && title.text ? (
+                <span lang={title.lang ?? undefined} className="min-w-0 text-lg text-muted-foreground wrap-anywhere">
+                  {title.text}
+                </span>
+              ) : null
+            }
+          />
+          {read?.sourceIsWork && readingContext === candidateContext && (
+            <AddQuote
+              id={id}
+              subjectType={read.public.subject.type}
+              title={title.text}
+              locale={locale}
+              returnTo={factsHref}
+            />
+          )}
+        </div>
       </header>
       {loading && <p role="status">{m.quotation_loading({}, o)}</p>}
       {error && (
@@ -699,7 +710,7 @@ function QuotationVisitView({
                 {m.quotation_previous({}, o)}
               </Button>
             )}
-            {read.rows.length > 0 && (
+            {(read.rows.length > 1 || (read.rows.length > 0 && !!read.next)) && (
               <ol className="flex min-w-0 flex-wrap gap-1">
                 {read.rows.map((row, index) => (
                   <li key={`${row.id}:${index}`}>

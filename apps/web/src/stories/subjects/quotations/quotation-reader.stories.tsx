@@ -281,7 +281,6 @@ export const LaterPageSelection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.quotation_more() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.quotation_open({ number: 1 }) }));
     await expect(canvasElement.querySelector('[data-quotation-id]')?.getAttribute('data-quotation-id')).toBe(
       laterQuoteId,
     );

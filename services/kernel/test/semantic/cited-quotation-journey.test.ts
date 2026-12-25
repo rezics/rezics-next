@@ -102,12 +102,18 @@ test('a sourced quotation keeps exact text, work, speaker and Access-derived cor
   const text = {
     document: fromPlainText('I will return'),
     language: 'en',
-    licence: 'CC-BY-4.0',
+    licence: 'LicenseRef-Quoted-Material',
   };
-  const quotation = await create('schema:Quotation', 'I will return', {
-    'schema:text': [sourced('schema:text', text)],
+  const quotation = await create('schema:Quotation', 'Cited work · 18', {
+    'schema:text': [
+      {
+        ...snak('schema:text', text),
+        references: [{ parts: [snak('schema:citation', work.id), snak('schema:pagination', '18')] }],
+      },
+    ],
+    'schema:inLanguage': [{ ...snak('schema:inLanguage', 'en'), references: [] }],
     'schema:spokenByCharacter': [sourced('schema:spokenByCharacter', speaker.id)],
-    'schema:about': [sourced('schema:about', work.id)],
+    'schema:about': [{ ...snak('schema:about', work.id), references: [] }],
     'schema:actor': [sourced('schema:actor', voice.id)],
   });
   const wrong = await call('editor', 'POST', `/v1/subjects/${quotation.id}/candidates`, {
@@ -156,6 +162,17 @@ test('a sourced quotation keeps exact text, work, speaker and Access-derived cor
 
   const anonymous = await readPage(null, quotation.id);
   expect(anonymous.body.viewer).toEqual({ kind: 'anonymous' });
+  const publicStatements = pageSubject(anonymous.body).subject.statements;
+  expect(publicStatements['schema:about'][0].value.content).toBe(work.id);
+  expect(publicStatements['schema:inLanguage'][0].value.content).toBe('en');
+  expect(publicStatements['schema:text'][0].references[0].parts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        property: expect.objectContaining({ id: 'schema:citation' }),
+        value: expect.objectContaining({ content: work.id }),
+      }),
+    ]),
+  );
   expect(anonymous.body.actions).toEqual([
     { action: 'statement:propose', operationId: 'subject.propose', state: 'denied' },
   ]);
