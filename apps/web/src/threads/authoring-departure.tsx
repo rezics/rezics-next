@@ -56,8 +56,8 @@ type NavigationMessages = {
 // A citation or continuation can replace the mounted posts without changing the thread slug.
 const defaultNavigationContext: NavigationContext = ({ routeId, pathname, search }) => {
   if (routeId !== '/threads/$id_/$slug') return pathname;
-  const { cursor, post } = threadSearch(search);
-  return JSON.stringify([pathname, cursor, post]);
+  const { cursor, post, sort } = threadSearch(search);
+  return JSON.stringify([pathname, cursor, post, sort]);
 };
 
 /** A page-local registry keeps editors' state in their owners while presenting one shared decision. */

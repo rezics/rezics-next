@@ -2069,7 +2069,8 @@ when the predecessor is unreadable. Only the encrypted cursor carries the predec
 `POST_LOCATION_BOUNDS` states two native exact reads (each with the existing 33-node ancestry cap) plus two indexed
 keys; total cost is `2 * nativePostRead + 2`, with logarithmic seeks independent of thread length. The subsequent
 ordinary reader retains its own finite 200-candidate/100-result ceiling. A linked post takes precedence over a page
-cursor; unavailable links recover at the thread beginning, while Next continues without the locator.
+cursor. Unavailable links recover at the thread beginning. Automatic continuation uses the cursor alone.
+For newest-first reading, `sort=new` seeks the adjacent newer key to put the target first in descending order.
 
 ## Reply tail
 
@@ -5381,13 +5382,16 @@ the original command identity. The bounded account cleanup includes both tables 
 ## Current thread reading page
 
 `GET /v1/threads/{id}/reading-page` composes the existing `readThread` and encrypted-cursor `listThreadPosts` readers.
-It returns the opening plus at most 20 raw replies, excluding the opening from the reply list. The first native list
-request selects 21 rows to account for the opening's list slot; each continuation selects 20 after its original
-cursor. A refused reply position returns `400 invalid_cursor` on the reading page. Restart from the first
+It returns the opening plus at most 20 raw replies, excluding the opening from the reply list. Oldest first is the default.
+Its first native list request selects 21 rows to account for the opening's list slot. Each continuation
+selects 20 after its original cursor. With `sort=new`, the indexed seek excludes the opening and selects
+20 replies in descending creation time and Post ID order. Pass the same sort to
+`GET /v1/threads/{id}/posts/{postId}/location` to resolve an exact reply in that order.
+Each cursor is bound to its order. A refused reply position returns `400 invalid_cursor` on the reading page. Restart from the first
 page without changing the requested thread. The raw Post list keeps its separate `invalid_request` contract.
 The reading page never concatenates pages or accepts a client-selected post-ID batch. `target` carries the board's current
 security revision, and each available post action reference carries the exact disclosed source revision.
-The mounted `thread.reading_page` composer is `readContentReadingPage(dependencies, threadId, actor, deadline, cursor?)`;
+The mounted `thread.reading_page` composer is `readContentReadingPage(dependencies, threadId, actor, deadline, cursor?, sort?)`;
 Web consumes its generated response. Native/rendered acceptance stays with the controller.
 
 For an unmetered reading page, the driver names the fixed chain statement, the four

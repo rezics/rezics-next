@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
+import newest from './page-newest-replies.sql';
 import page from './page-posts.sql';
 
 type PostKey = { at: string; id: string };
@@ -20,7 +21,7 @@ function checkTime(at: string): void {
  */
 export async function pagePostCandidates(
   client: Pick<PoolClient, 'query'>,
-  input: { threadId: string; after: PostKey | null; limit: number },
+  input: { threadId: string; after: PostKey | null; limit: number; newestExcluding?: string },
 ): Promise<{ candidates: readonly PostKey[]; nextKey: PostKey | null }> {
   const { threadId, after, limit } = input;
   const route = routeOf(threadId);
@@ -34,11 +35,13 @@ export async function pagePostCandidates(
   const parameters = {
     route,
     thread_id: threadId,
-    at: after?.at ?? '-infinity',
+    at: after?.at ?? (input.newestExcluding ? 'infinity' : '-infinity'),
     post_id: after?.id ?? '00000000-0000-0000-0000-000000000000',
     limit: limit + 1,
   };
-  const rows = await nativeSourceQuery(client, page, parameters);
+  const rows = input.newestExcluding
+    ? await nativeSourceQuery(client, newest, { ...parameters, opening: input.newestExcluding })
+    : await nativeSourceQuery(client, page, parameters);
   // Preserve PostgreSQL microseconds: rounding these through Date loses seek keys.
   const candidates = rows.slice(0, limit).map((row) => ({ id: row.id, at: row.at! }));
   return { candidates, nextKey: rows.length > limit ? candidates.at(-1)! : null };

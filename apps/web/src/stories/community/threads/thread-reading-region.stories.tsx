@@ -1,3 +1,4 @@
+import { openConversationTool } from '../post-details-interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -109,8 +110,12 @@ export const ExistingReplyRelationship: Story = {
   args: { state: 'existing-reply', visitor: 'Signed Out' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const path = await canvas.findByLabelText(`#2 ${m.conversation_reply_path()}`);
-    await userEvent.click(path);
+    const first = await waitFor(() => {
+      const row = canvasElement.querySelector<HTMLElement>('[data-reply-id]');
+      expect(row).toBeTruthy();
+      return row!;
+    });
+    await openConversationTool(first);
     const parent = await canvas.findByRole('link', {
       name: (name) => name.startsWith(m.thread_branch_position({ position: 1 })),
     });

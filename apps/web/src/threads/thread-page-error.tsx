@@ -7,12 +7,14 @@ const postIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 
 export function ThreadPageError({
   threadId,
+  sort,
   post,
   placeReturn,
   pollReturn,
   subjectReturn,
 }: {
   threadId: string;
+  sort?: 'new' | undefined;
   post?: string | undefined;
   placeReturn?: string | undefined;
   pollReturn?: string | undefined;
@@ -23,7 +25,7 @@ export function ThreadPageError({
   // Resolve the post again under current access without replaying a cursor or history command.
   const retry =
     post && postIdPattern.test(post)
-      ? threadLocation(locale, thread, undefined, post, undefined, placeReturn, pollReturn, subjectReturn)
+      ? threadLocation(locale, thread, undefined, post, undefined, placeReturn, pollReturn, subjectReturn, sort)
       : undefined;
   const className = 'ui-control';
   return (
@@ -33,7 +35,17 @@ export function ThreadPageError({
       <div className="flex flex-wrap gap-2">
         <a
           className={buttonVariants({ variant: 'outline', className })}
-          href={threadLocation(locale, thread, undefined, undefined, undefined, placeReturn, pollReturn, subjectReturn)}
+          href={threadLocation(
+            locale,
+            thread,
+            undefined,
+            undefined,
+            undefined,
+            placeReturn,
+            pollReturn,
+            subjectReturn,
+            sort,
+          )}
         >
           {m.thread_page_restart()}
         </a>

@@ -3538,12 +3538,13 @@ export function encodeThreadPostsCursor(
   );
 }
 
-export function threadPostsCursorBinding(threadId: string, actor: Actor): ListCursorBinding {
+export function threadPostsCursorBinding(threadId: string, actor: Actor, sort?: 'new'): ListCursorBinding {
   return {
     route: 'content.posts',
     viewer: actor.kind === 'account' ? actor.accountId : null,
     query: {
       threadId,
+      ...(sort ? { sort } : {}),
       postId: null,
       client: actor.kind === 'account' ? actor.clientId : null,
       authnEpoch: actor.kind === 'account' ? actor.authnEpoch : null,
@@ -3988,11 +3989,12 @@ export async function prepareThreadPostPage(
   context: ReadContext,
   cursor: string | undefined,
   limit: number,
+  sort?: 'new',
 ) {
   // Only the two selections made by this composer receive this exact context.
   const plan = readingPagePlans.getStore();
   if (plan && context.actor.kind === 'account' && context.actor.requestedBy === null) plan.context ??= context;
-  return preparePostSelection(dependencies, threadId, context, cursor, limit, 'reading-page');
+  return preparePostSelection(dependencies, threadId, context, cursor, limit, 'reading-page', sort);
 }
 
 async function preparePostSelection(
@@ -4002,6 +4004,7 @@ async function preparePostSelection(
   cursor: string | undefined,
   limit: number,
   owner: 'reading-page' | 'list',
+  sort?: 'new',
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
   let finishRoot!: Parameters<RetainContentRead<ThreadView>>[0];
@@ -4013,7 +4016,7 @@ async function preparePostSelection(
     (finish) => {
       finishRoot = finish;
     },
-    cursor === undefined ? openingEntry : undefined,
+    !sort && cursor === undefined ? openingEntry : undefined,
   );
   if (!observed.value) throw new ContentNotFoundError();
   const root = { value: observed.value, anchor: observed.anchor };
@@ -4022,7 +4025,7 @@ async function preparePostSelection(
     posts: async (beforeFinal?: PostPageEnrichment) => {
       if (openingEntry.admit) await openingEntry.admit();
       return withPostListing(dependencies.pool, () =>
-        list(dependencies, threadId, context, cursor, limit, root, finishRoot, owner, beforeFinal, openingEntry),
+        list(dependencies, threadId, context, cursor, limit, root, finishRoot, owner, beforeFinal, openingEntry, sort),
       );
     },
   };
@@ -4039,10 +4042,11 @@ async function list(
   owner: 'reading-page' | 'list',
   beforeFinal?: PostPageEnrichment,
   openingEntry?: OpeningEntry,
+  sort?: 'new',
 ): Promise<Page<PostEntry>> {
   const readOpening = openingEntry?.read;
   const clock = dependencies.clock;
-  const binding = threadPostsCursorBinding(threadId, context.actor);
+  const binding = threadPostsCursorBinding(threadId, context.actor, sort);
   let after: Key | null = null;
   if (cursor !== undefined) {
     const decoded = await decodeListCursor(dependencies.tokens, binding, cursor, clock(), threadPostsProfile);
@@ -4093,7 +4097,12 @@ async function list(
           return { candidates, nextKey, chains };
         }
       }
-      const page = await pagePostCandidates(client, { threadId, after, limit: remaining });
+      const page = await pagePostCandidates(client, {
+        threadId,
+        after,
+        limit: remaining,
+        ...(sort ? { newestExcluding: root.value.firstPost.id } : {}),
+      });
       const keys = page.candidates;
       const chains =
         capture && keys.length >= 2 && keys.length <= publishedPageLimit

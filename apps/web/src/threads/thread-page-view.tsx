@@ -105,7 +105,7 @@ const Route = getRouteApi('/threads/$id_/$slug');
 
 export function ThreadRouteError(props: ErrorComponentProps) {
   const { id } = Route.useParams();
-  const { placeReturn, pollReturn, subjectReturn, post } = Route.useSearch();
+  const { placeReturn, pollReturn, subjectReturn, post, sort } = Route.useSearch();
   // A replacement credential can retire the first load before any page has been admitted.
   const loaded = Route.useLoaderData();
   if (
@@ -116,6 +116,7 @@ export function ThreadRouteError(props: ErrorComponentProps) {
     return <ThreadPage />;
   return isThreadPageCursorError(props.error) ? (
     <ThreadPageError
+      sort={sort}
       threadId={id}
       post={post}
       placeReturn={placeReturn}
@@ -345,7 +346,7 @@ export function ThreadPage() {
   const id = Route.useParams().id;
   const slug = Route.useParams().slug;
   const search = threadSearch(Route.useSearch());
-  const { cursor, post, placeReturn, pollReturn } = search;
+  const { cursor, sort, post, placeReturn, pollReturn } = search;
   const locale = getLocale();
   const resume = threadLocation(
     locale,
@@ -359,6 +360,7 @@ export function ThreadPage() {
     placeReturn,
     pollReturn,
     search.subjectReturn,
+    sort,
   );
   const returnTo = location.hash.replace(/^#/, '') === 'reply' ? `${resume.split('#')[0]}#reply` : resume;
   const routeSearch = JSON.stringify(location.search);
@@ -381,12 +383,13 @@ export function ThreadPage() {
     () => ({
       id,
       ...(cursor === undefined ? {} : { cursor }),
+      ...(sort ? { sort } : {}),
       ...(post === undefined ? {} : { post }),
       slug,
       locale,
       credentialMode: activeAdmission.identity.credentialMode,
     }),
-    [id, cursor, post, slug, locale, activeAdmission.identity.credentialMode],
+    [id, cursor, post, sort, slug, locale, activeAdmission.identity.credentialMode],
   );
   const binding = useThreadPageCaller(activeAdmission, activePage, identity);
   const caller = binding.caller;
@@ -587,10 +590,11 @@ export function ThreadPage() {
     if (read.operation?.accepted) read.operation.invalidate();
     else read.operation?.retire();
     const mode = session === 'signed-in' ? 'session' : 'anonymous';
-    const query = threadPageQuery(id, cursor, mode, undefined, post);
+    const query = threadPageQuery(id, cursor, mode, undefined, post, undefined, sort);
     const nextIdentity: ThreadPageRouteIdentity = {
       id,
       ...(cursor === undefined ? {} : { cursor }),
+      ...(sort ? { sort } : {}),
       ...(post === undefined ? {} : { post }),
       slug,
       locale,
@@ -687,6 +691,7 @@ export function ThreadPage() {
         placeReturn,
         pollReturn,
         search.subjectReturn,
+        sort,
       );
       if (!current()) throw new Error('Thread reader changed');
       accepted = true;
@@ -851,6 +856,7 @@ export function ThreadPage() {
                         placeReturn,
                         pollReturn,
                         search.subjectReturn,
+                        sort,
                       )}
                       isCurrent={isCallbackCurrent}
                       refreshAdvice={async () => {

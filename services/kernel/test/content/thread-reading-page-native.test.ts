@@ -43,6 +43,22 @@ test('mounted personas retain exact opening/reply revisions, cursor, guest contr
   expect(next.value.query.cursor).toBe(first.value.replies.next);
   expect(next.value.replies.items.map((post: any) => post.id)).toEqual(posts.slice(20).map((post) => post.id));
   expect(next.value.replies.next).toBeNull();
+  // Reversing just the first window loses the two newest replies. The locator must seek in that same order.
+  const newest = `/v1/threads/${thread.id}/reading-page?sort=new`;
+  const recent = await f.call('GET', newest);
+  expect(recent.response.status, recent.text).toBe(200);
+  const cursor = recent.value.replies.next;
+  const older = await f.call('GET', `${newest}&cursor=${encodeURIComponent(cursor)}`);
+  expect(older.response.status, older.text).toBe(200);
+  expect([...recent.value.replies.items, ...older.value.replies.items].map((post) => post.id)).toEqual(
+    posts.map((post) => post.id).reverse(),
+  );
+  expect(older.value.replies.next).toBeNull();
+  expect((await f.page(thread.id, undefined, cursor)).value.code).toBe('invalid_cursor');
+  const target = posts[1]!.id;
+  const location = await f.call('GET', `/v1/threads/${thread.id}/posts/${target}/location?sort=new`);
+  const exact = await f.call('GET', `${newest}&cursor=${encodeURIComponent(location.value.cursor)}`);
+  expect(exact.value.replies.items[0].id).toBe(target);
   const author = await f.page(thread.id, f.author.bearer);
   expect(author.response.status, author.text).toBe(200);
   expect(author.response.headers.get('cache-control')).toBe('private, no-store');

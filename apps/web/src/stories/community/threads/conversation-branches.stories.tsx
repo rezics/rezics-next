@@ -1,3 +1,4 @@
+import { openConversationTool } from '../post-details-interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -231,8 +232,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.sort_best() }));
   await userEvent.click(within(origin).getByRole('button', { name: m.thread_reply_to_post() }));
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
-  const path = within(origin).getByLabelText(`#5 ${m.conversation_reply_path()}`);
-  await userEvent.click(path);
+  const path = await openConversationTool(origin);
   const parentLink = await within(origin).findByRole('link', {
     name: (name) => name.startsWith(m.thread_branch_position({ position: 4 })),
   });
@@ -252,7 +252,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   back.focus();
   await userEvent.keyboard('{Enter}');
   await expect(path).toHaveFocus();
-  await userEvent.click(path);
+  await openConversationTool(origin);
   const next = await within(origin).findByRole('link', { name: (name) => name.startsWith(m.thread_branch_next()) });
   await expect(next).toHaveTextContent('An Lin');
   await userEvent.click(next);

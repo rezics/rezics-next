@@ -1,8 +1,8 @@
 # Thread page reader lifetime
 
 The thread route admits one loader read against the QueryClient that owns its session cache. The admission records the
-thread id, original cursor, requested slug, locale, credential mode, session tuple and monotonic cache observation.
-The existing slug and page query options keep their keys and transports. The caller checks the admission around the
+thread id, original cursor, reply order, requested slug, locale, credential mode, session tuple and monotonic cache observation.
+The page query key distinguishes the newest-first read. The caller checks the admission around the
 existing query function and before accepting the exact result that QueryClient published. It does not start another
 read.
 

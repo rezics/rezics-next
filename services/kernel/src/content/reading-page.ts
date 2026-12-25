@@ -153,7 +153,7 @@ const ReplyStateSchema = t.Union([
   t.Literal('unavailable'),
 ]);
 export const ReadingPageQuerySchema = t.Object(
-  { cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })) },
+  { cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })), sort: t.Optional(t.Literal('new')) },
   closed,
 );
 export function ReadingPageResponseSchema() {
@@ -1426,10 +1426,19 @@ export async function readContentReadingPage(
   actor: Actor,
   deadline: number,
   cursor?: string,
+  sort?: 'new',
 ) {
   let erasure: AuthorErasureAdmission | undefined;
   const context = { actor, deadline };
-  const prepare = () => prepareThreadPostPage(dependencies, threadId, context, cursor, readingPageRawLimit(cursor));
+  const prepare = () =>
+    prepareThreadPostPage(
+      dependencies,
+      threadId,
+      context,
+      cursor,
+      sort ? READING_PAGE_REPLY_LIMIT : readingPageRawLimit(cursor),
+      sort,
+    );
   const open = () =>
     actor.kind === 'account'
       ? withThreadReadAdmission(async () => {

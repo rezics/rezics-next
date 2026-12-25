@@ -27,6 +27,7 @@ export function threadPageQuery(
   expectedSlug?: string,
   post?: string,
   expectedReaderSubject?: string,
+  sort?: 'new',
 ) {
   return queryOptions({
     ...publicRead,
@@ -36,6 +37,7 @@ export function threadPageQuery(
         id,
         cursor ?? null,
         expectedSlug ?? null,
+        ...(sort ? ['sort', sort] : []),
         ...(post === undefined ? [] : [post]),
         ...(expectedReaderSubject === undefined ? [] : ['reader', expectedReaderSubject]),
       ],
@@ -47,6 +49,7 @@ export function threadPageQuery(
           id,
           ...(cursor === undefined ? {} : { cursor }),
           ...(expectedSlug === undefined ? {} : { expectedSlug }),
+          ...(sort ? { sort } : {}),
           ...(post === undefined ? {} : { post }),
           ...(expectedReaderSubject === undefined ? {} : { expectedReaderSubject }),
           credentialMode,

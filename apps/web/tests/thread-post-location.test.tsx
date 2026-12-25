@@ -126,7 +126,7 @@ test.each(['moderation', 'Home'])(
     expect(html).toContain(`id="post-${target.id}"`);
     expect(html).toContain('Linked post beyond the first page.');
     expect(html).not.toContain('signed-next');
-    expect(html).toContain(m.thread_replies_more());
+    expect(html).not.toContain(m.thread_replies_more());
     expect(html).not.toContain(`?post=${target.id}`);
     expect(paths.filter((path) => path.includes('/location'))).toHaveLength(1);
     expect(paths.filter((path) => path.includes('/reading-page?'))).toHaveLength(1);

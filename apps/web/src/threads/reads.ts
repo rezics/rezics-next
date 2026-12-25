@@ -49,7 +49,7 @@ type PageInput = {
   id: string;
   cursor?: string;
   post?: string;
-  sort?: 'hot' | 'new';
+  sort?: 'new';
   questionStatus?: BoardQuestionStatus;
   expectedSlug?: string;
   expectedReaderSubject?: string;
@@ -64,7 +64,7 @@ function validatePageInput(input: unknown): PageInput {
     input.id.length > 128 ||
     ('cursor' in input && input.cursor !== undefined && typeof input.cursor !== 'string') ||
     ('post' in input && input.post !== undefined && (typeof input.post !== 'string' || input.post.length > 128)) ||
-    ('sort' in input && input.sort !== undefined && input.sort !== 'hot' && input.sort !== 'new') ||
+    ('sort' in input && input.sort !== undefined && input.sort !== 'new') ||
     ('questionStatus' in input && input.questionStatus !== undefined && !boardQuestionStatus(input.questionStatus)) ||
     ('expectedSlug' in input && input.expectedSlug !== undefined && typeof input.expectedSlug !== 'string') ||
     ('expectedReaderSubject' in input &&
@@ -85,7 +85,7 @@ function validatePageInput(input: unknown): PageInput {
     id: input.id,
     ...('cursor' in input && typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...('post' in input && typeof input.post === 'string' ? { post: input.post } : {}),
-    ...('sort' in input && (input.sort === 'hot' || input.sort === 'new') ? { sort: input.sort } : {}),
+    ...('sort' in input && input.sort === 'new' ? { sort: input.sort } : {}),
     ...(questionStatus === undefined ? {} : { questionStatus }),
     ...('expectedSlug' in input && typeof input.expectedSlug === 'string' ? { expectedSlug: input.expectedSlug } : {}),
     ...('expectedReaderSubject' in input && typeof input.expectedReaderSubject === 'string'

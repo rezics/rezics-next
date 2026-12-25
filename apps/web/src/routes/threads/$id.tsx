@@ -17,6 +17,7 @@ export const Route = createFileRoute('/threads/$id')({
         {
           id: params.id,
           ...(deps.cursor === undefined ? {} : { cursor: deps.cursor }),
+          ...(deps.sort ? { sort: deps.sort } : {}),
           ...(deps.post === undefined ? {} : { post: deps.post }),
           locale: getLocale(),
           credentialMode: credentialMode,
@@ -42,6 +43,7 @@ export const Route = createFileRoute('/threads/$id')({
         deps.placeReturn,
         deps.pollReturn,
         deps.subjectReturn,
+        deps.sort,
       );
       caller.assertReadCurrent();
       caller.retireFromRouteChange();

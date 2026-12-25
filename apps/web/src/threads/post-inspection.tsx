@@ -1,7 +1,8 @@
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ResourceDetailsDialog } from '../resource-details';
 import { InfoIcon, Settings2Icon } from 'lucide-react';
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { ConversationMenu } from './conversation-tool';
+import { useContext, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { parseHistoryReturnIntent } from './revision-return/history-return';
 
@@ -49,6 +50,8 @@ export function PostInspection({
   const entries = panels.flatMap<MenuEntry>(({ id, label, icon, content }) =>
     content ? [{ type: 'item', label, icon, onSelect: () => setVisit({ ...visit, open: id, [id]: true }) }] : [],
   );
+  const conversation = useContext(ConversationMenu);
+  if (conversation) entries.push(conversation);
   for (const entry of extraEntries ?? []) if (entry) entries.push(entry);
   return (
     <>
