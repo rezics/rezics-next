@@ -148,6 +148,7 @@ export type ProgressDetailOrigin = {
 };
 const detailReads = detailOperations.slice(0, 4);
 type HistoryNavigation = {
+  blockedTraversal: () => void;
   paths: HistoryPaths;
   refresh: (changes: string | undefined, units: string | undefined) => void;
   stage: (target: HistoryTarget, address: ProgressDetailAddress, keyboard: boolean) => () => void;
@@ -277,10 +278,27 @@ export function CurrentProgressDetail({
     };
   }
   const boundary = ref.current;
+  const blockedEntry = useRef<typeof router.history.location | undefined>(undefined);
   useLayoutEffect(
     () =>
       router.subscribe('onBeforeNavigate', ({ toLocation }) => {
         const currentVisit = visitRef.current;
+        // A blocked browser traversal re-emits the original entry when the reader chooses Stay.
+        // Only this notification carries the visit. A replace, even at the same URL, has a new entry.
+        const retained = blockedEntry.current;
+        blockedEntry.current = undefined;
+        if (
+          retained &&
+          retained === router.history.location &&
+          currentVisit &&
+          ref.current?.active &&
+          toLocation.publicHref === currentVisit.location.publicHref &&
+          toLocation.state.__TSR_key === currentVisit.location.state.__TSR_key
+        ) {
+          currentVisit.location = toLocation;
+          ref.current.location = toLocation;
+          return;
+        }
         const staged = currentVisit?.staged;
         // Only one deliberate navigation carries coordinates. A second event,
         // including equal replacement and A/B/A, retires them before React publishes.
@@ -496,6 +514,10 @@ export function CurrentProgressDetail({
     <HistoryNavigationContext.Provider
       value={{
         paths: visit.paths,
+        blockedTraversal: () => {
+          if (ref.current === boundary && boundary.active && visitRef.current === visit)
+            blockedEntry.current = router.history.location;
+        },
         refresh: (changes, units) => {
           if (visitRef.current === visit && originating.isCurrent())
             admitHistory(visit.paths, undefined, changes, units);
@@ -832,9 +854,10 @@ export function ProgressSessionPage({
   originating?: ProgressDetailOrigin | undefined;
   returnContext?: ProgressReturnContext | undefined;
 }) {
+  const historyNavigation = useContext(HistoryNavigationContext);
   if (!page.signedIn) return null;
   return (
-    <PublicationNoteDraftNavigation messages="progress">
+    <PublicationNoteDraftNavigation messages="progress" onBlockedTraversal={historyNavigation?.blockedTraversal}>
       <SessionEditor page={page} logsCursor={logsCursor} originating={originating} returnContext={returnContext}>
         {children}
       </SessionEditor>
@@ -1037,6 +1060,9 @@ function SessionEditor({
     retained?.kind === 'finish' ? retained.data.action : null,
   );
   const [editing, setEditing] = useState(false);
+  const [editingMeasures, setEditingMeasures] = useState(false);
+  const [measuresUnavailable, setMeasuresUnavailable] = useState(false);
+  const [episodesOpened, setEpisodesOpened] = useState(false);
   const [review, setReview] = useState<CapturedIntent | null>(null);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -1069,12 +1095,14 @@ function SessionEditor({
   }, [originating ?? page]);
 
   useEffect(() => {
+    // Changing dialog hosts mid-edit would remount the local draft and its retry credential.
+    if (editing) return;
     const query = window.matchMedia('(max-width: 767px), (pointer: coarse)');
     const update = () => setPhone(query.matches);
     update();
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
-  }, []);
+  }, [editing]);
 
   const viewGuard = originating?.capture?.();
   const canEdit = () => !originating || (viewGuard ? viewGuard.isCurrent() : originating.isCurrent());
@@ -1126,6 +1154,7 @@ function SessionEditor({
       setRemoveText(baseline.removeText);
       setDraftOpened(true);
     }
+    setEditingMeasures(sessionHasIndependentMeasures(session));
     if (retry) setReview(retry);
     setEditing(true);
   }
@@ -1143,6 +1172,9 @@ function SessionEditor({
       // Compatible standalone pages retain their page replacement fence.
       lifetime.current = editorLifetime(page, originating);
       setUnsupported(false);
+      setEditingMeasures(false);
+      setMeasuresUnavailable(false);
+      setEpisodesOpened(false);
       setReadDenied(false);
       setSession(page.session);
       setKey(lifetime.current.custody.retry?.data.idempotencyKey ?? page.idempotencyKey);
@@ -1272,12 +1304,13 @@ function SessionEditor({
             },
           });
       if (!isLatest()) return;
-      if (fresh.signedIn) {
-        if (!originating || fresh.session.revision >= session.revision) {
+      if (fresh.signedIn && fresh.session.id === session.id) {
+        if (fresh.session.revision >= session.revision) {
           setPositions({ changes: fresh.changesCursor, units: fresh.unitsCursor });
           historyNavigation?.refresh(fresh.changesCursor, fresh.unitsCursor);
         }
-        setSession((current) => (!originating || fresh.session.revision >= current.revision ? fresh.session : current));
+        setSession((current) => (fresh.session.revision >= current.revision ? fresh.session : current));
+        setMeasuresUnavailable(false);
         setReadDenied(false);
         setAlert(null);
         return fresh;
@@ -1294,7 +1327,8 @@ function SessionEditor({
         setSession((current) => ({ ...current, subject: null, versionSubject: null, recordingState: 'unavailable' }));
         setAlert(m.library_progress_unavailable());
       }
-      setEditing(false);
+      if (editingMeasures && !isNotFound(error) && !isPlatformClosedError(error)) setMeasuresUnavailable(true);
+      else setEditing(false);
     }
   }
 
@@ -1510,10 +1544,63 @@ function SessionEditor({
     session.mode === 'cursor_position' && session.position !== null && progress
       ? `${m.library_progress_position()}: ${progress.text}`
       : (progress?.text ?? m.home_continue_in_progress());
+  const multi = editing && editingMeasures;
+  const checklist = (
+    <EpisodeChecklistVisit
+      binding={bindFromDetail({
+        viewer: originating?.viewer ?? null,
+        locale: getLocale(),
+        subjectId: session.subjectId,
+        sessionId: session.id,
+        revision: session.revision,
+      })}
+      credential={() => commandGuards.record?.headers() ?? csrfHeaders()}
+      isCurrent={() => readerIsCurrent() && (commandGuards.record?.isCurrent() ?? true)}
+      onRevision={(revision) => {
+        if (!canHandle()) return;
+        setSession((current) => (revision > current.revision ? { ...current, revision } : current));
+      }}
+      sender={async ({ sessionId, credential, key, revision, intent }) =>
+        recordCanonicalEpisodes({
+          data: { sessionId, revision, key, intent },
+          headers: credential,
+        })
+      }
+      load={async () => {
+        const loaded = await loadCanonicalEpisodeChecklist({
+          data: {
+            sessionId: session.id,
+            subjectId: session.subjectId,
+            revision: session.revision,
+            locale: getLocale(),
+            viewer: originating?.viewer ?? null,
+          },
+          headers: commandGuards.record?.headers() ?? csrfHeaders(),
+        });
+        return loaded.visit;
+      }}
+      inspect={async (ids) =>
+        inspectCanonicalEpisodes({
+          data: { sessionId: session.id, ids },
+          headers: commandGuards.record?.headers() ?? csrfHeaders(),
+        })
+      }
+      continueRetained={async (cursor) =>
+        continueCanonicalEpisodes({
+          data: { sessionId: session.id, ...(cursor ? { cursor } : {}) },
+          headers: commandGuards.record?.headers() ?? csrfHeaders(),
+        })
+      }
+      work={{
+        id: session.subjectId,
+        label: session.subject ? displayLibraryTitle(session.subject.label, getLocale()).text : null,
+      }}
+    />
+  );
   const recordForm = (
     <Exposure operation="progress_session.record">
       <section aria-labelledby="record-progress-heading" className="space-y-4">
-        <h2 id="record-progress-heading" className="text-xl font-semibold">
+        <h2 id="record-progress-heading" className={multi ? 'sr-only' : 'text-xl font-semibold'}>
           {m.library_progress_record_heading()}
         </h2>
         <p className="text-lg font-medium break-words">
@@ -1523,7 +1610,7 @@ function SessionEditor({
             m.library_subject_unavailable()
           )}
         </p>
-        {session.versionSubjectId ? (
+        {session.versionSubjectId && (session.subject || session.versionSubject) ? (
           <p className="text-sm text-muted-foreground">
             {session.versionSubject ? (
               <LibraryTitle label={session.versionSubject.label} locale={getLocale()} />
@@ -1532,83 +1619,39 @@ function SessionEditor({
             )}
           </p>
         ) : null}
-        <p className="text-sm">
-          {m.library_progress_unit()}: {session.unitLabel || m.library_progress_unit_unspecified()}
-        </p>
+        {!multi ? (
+          <p className="text-sm">
+            {m.library_progress_unit()}: {session.unitLabel || m.library_progress_unit_unspecified()}
+          </p>
+        ) : null}
         {session.mode === 'completed_units' || session.mode === 'cursor_position' ? (
           <p className="text-sm text-muted-foreground">{m.library_progress_structure_unverified()}</p>
         ) : null}
-        <ProgressRecordingMeaning session={session} />
+        {!multi ? <ProgressRecordingMeaning session={session} /> : null}
         {nativeField ? (
           <p role="alert">{m.library_journal_native_refusal({ field: progressFieldLabel(nativeField) })}</p>
         ) : null}
         {pendingCommand ? <p role="status">{m.library_journal_retry_identity()}</p> : null}
         {session.state !== 'active' ? <p className="text-muted-foreground">{stateLabel(session.state)}</p> : null}
-        {session.state === 'active' && sessionHasIndependentMeasures(session) ? (
+        {session.state === 'active' && multi ? (
           <IndependentMeasuresVisit
             session={session}
-            credential={() => commandGuards.record?.headers() ?? csrfHeaders()}
+            credential={() => (commandGuards.record ? commandGuards.record.headers() : csrfHeaders())}
             isCurrent={() => readerIsCurrent() && (commandGuards.record?.isCurrent() ?? true)}
             onAcknowledged={(snapshot) => {
               if (!canHandle()) return;
-              setSession((current) => mergeIndependentSnapshot(current, snapshot));
+              setSession((current) =>
+                snapshot.revision >= current.revision ? mergeIndependentSnapshot(current, snapshot) : current,
+              );
               void refreshHistory();
             }}
             onRefresh={() => refreshHistory()}
-            {...(logsCursor === undefined ? {} : { logsCursor })}
+            unavailable={measuresUnavailable}
           />
         ) : null}
-        <EpisodeChecklistVisit
-          binding={bindFromDetail({
-            viewer: originating?.viewer ?? null,
-            locale: getLocale(),
-            subjectId: session.subjectId,
-            sessionId: session.id,
-            revision: session.revision,
-          })}
-          credential={() => commandGuards.record?.headers() ?? csrfHeaders()}
-          isCurrent={() => readerIsCurrent() && (commandGuards.record?.isCurrent() ?? true)}
-          onRevision={(revision) => {
-            if (!canHandle()) return;
-            setSession((current) => (revision > current.revision ? { ...current, revision } : current));
-          }}
-          sender={async ({ sessionId, credential, key, revision, intent }) =>
-            recordCanonicalEpisodes({
-              data: { sessionId, revision, key, intent },
-              headers: credential,
-            })
-          }
-          load={async () => {
-            const loaded = await loadCanonicalEpisodeChecklist({
-              data: {
-                sessionId: session.id,
-                subjectId: session.subjectId,
-                revision: session.revision,
-                locale: getLocale(),
-                viewer: originating?.viewer ?? null,
-              },
-              headers: commandGuards.record?.headers() ?? csrfHeaders(),
-            });
-            return loaded.visit;
-          }}
-          inspect={async (ids) =>
-            inspectCanonicalEpisodes({
-              data: { sessionId: session.id, ids },
-              headers: commandGuards.record?.headers() ?? csrfHeaders(),
-            })
-          }
-          continueRetained={async (cursor) =>
-            continueCanonicalEpisodes({
-              data: { sessionId: session.id, ...(cursor ? { cursor } : {}) },
-              headers: commandGuards.record?.headers() ?? csrfHeaders(),
-            })
-          }
-          work={{
-            id: session.subjectId,
-            label: session.subject ? displayLibraryTitle(session.subject.label, getLocale()).text : null,
-          }}
-        />
-        {offered &&
+        {!multi ? checklist : null}
+        {!multi &&
+        offered &&
         session.state === 'active' &&
         session.mode !== 'completed_units' &&
         !sessionHasIndependentMeasures(session) ? (
@@ -1785,7 +1828,7 @@ function SessionEditor({
           {recordForm}
         </fieldset>
       ) : null}
-      {returnContext ? (
+      {returnContext && !multi ? (
         <Link
           to="/library/progress"
           search={returnContext.indexSearch}
@@ -1841,7 +1884,9 @@ function SessionEditor({
           />
           {session.versionSubjectId ? (
             <div className="flex min-w-0 flex-wrap gap-x-2 text-sm">
-              <p className="text-muted-foreground">{m.library_progress_version()}</p>
+              {!sessionHasIndependentMeasures(session) ? (
+                <p className="text-muted-foreground">{m.library_progress_version()}</p>
+              ) : null}
               {session.versionSubject ? (
                 <Link
                   to={
@@ -2040,6 +2085,20 @@ function SessionEditor({
 
   const secondary = (
     <>
+      {sessionHasIndependentMeasures(session) && session.state === 'active' ? (
+        <Exposure operation="progress_session.record">
+          <details
+            onToggle={(event) => {
+              if (event.currentTarget.open) setEpisodesOpened(true);
+            }}
+          >
+            <summary className="cursor-pointer py-3 text-sm font-medium">
+              {m.library_progress_episodes_heading()}
+            </summary>
+            {episodesOpened ? checklist : null}
+          </details>
+        </Exposure>
+      ) : null}
       <PrivateOccurrenceControls
         session={session}
         isCurrent={readerIsCurrent}

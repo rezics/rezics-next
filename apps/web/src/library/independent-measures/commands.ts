@@ -119,19 +119,23 @@ export async function submitIndependentEdits(
     if (!result.ok) {
       const remaining = edits.slice(index);
       const failed = outcomeFromResult(command, result, remaining);
-      if (failed.state === 'conflict' || failed.state === 'unavailable' || failed.state === 'uncertain') {
-        if (lastSnapshot && index > 0) {
-          return {
-            outcome: {
-              state: 'partial',
-              revision: lastSnapshot.revision,
-              snapshot: lastSnapshot,
-              remaining,
-              failed: command,
-            },
-            commands,
-          };
-        }
+      if (lastSnapshot && index > 0) {
+        return {
+          outcome: {
+            state: 'partial',
+            revision: lastSnapshot.revision,
+            snapshot: lastSnapshot,
+            remaining,
+            failed: command,
+            ...(failed.state === 'conflict' ||
+            failed.state === 'invalid' ||
+            failed.state === 'unsupported' ||
+            failed.state === 'refused'
+              ? { rejection: failed }
+              : {}),
+          },
+          commands,
+        };
       }
       return { outcome: failed, commands };
     }

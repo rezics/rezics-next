@@ -21,7 +21,7 @@ export function IndependentMeasuresResult({
   if (outcome.state === 'acknowledged') {
     return (
       <p role="status" className="text-sm">
-        {m.library_progress_measures_acknowledged({ revision: outcome.revision })}
+        {m.library_progress_measure_saved()}
       </p>
     );
   }
@@ -41,12 +41,7 @@ export function IndependentMeasuresResult({
   if (outcome.state === 'conflict') {
     return (
       <div className="space-y-3">
-        <p role="alert">{m.library_progress_conflict()}</p>
-        {onRetry ? (
-          <Button type="button" variant="outline" className={independentActionClass} onClick={onRetry}>
-            {m.library_progress_measures_retry()}
-          </Button>
-        ) : null}
+        <p role="alert">{outcome.partial ? m.library_progress_measures_partial() : m.library_progress_conflict()}</p>
         {onRefresh ? (
           <Button type="button" variant="outline" className={independentActionClass} onClick={onRefresh}>
             {m.library_progress_measures_refresh()}
@@ -74,7 +69,7 @@ export function IndependentMeasuresResult({
         ? m.library_progress_refused()
         : outcome.state === 'invalid'
           ? m.library_progress_invalid()
-          : m.library_progress_measures_unavailable();
+          : m.library_progress_measures_uncertain();
   return (
     <div className="space-y-3">
       <p role="alert">{message}</p>

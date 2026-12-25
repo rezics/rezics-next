@@ -659,7 +659,7 @@ export const NativeUnits: Story = {
 export const DeliberateClear: Story = {
   ...nativeProgressReview(
     'clear',
-    'Choose Update progress, then Clear this unit beside volumes. The saved two volumes stay visible and the local clear is explicit. Cancel restores that unit draft. Review changes, then confirm to clear only volumes; chapters, the supplied totals and historical observations remain.',
+    'Choose Update progress, then Clear beside volumes. The saved two volumes stay visible and the local clear is explicit. Cancel restores that unit draft. Review changes, then confirm to clear only volumes; chapters, the supplied totals and historical observations remain.',
   ),
   name: 'Review · deliberate clear of one unit',
 };
@@ -667,9 +667,25 @@ export const DeliberateClear: Story = {
 export const UntouchedUnitRefresh: Story = {
   ...nativeProgressReview(
     'refresh',
-    'Choose Update progress. Change volumes from two to five, then Refresh saved progress: untouched chapters adopt the saved eleven while the local five volumes remain. Alternatively choose Clear this unit for volumes before refreshing: the clear survives and the newer saved three volumes remain visible until confirmation. Refresh is a deliberate read; no timer runs.',
+    'Choose Update progress. Change volumes from two to five, then Refresh saved progress: untouched chapters adopt the saved eleven while the local five volumes remain. Compare against the newer saved three and choose which to keep. Alternatively choose Clear for volumes before refreshing: the clear survives and the newer saved three volumes remain visible until confirmation. Refresh is a deliberate read; no timer runs.',
   ),
   name: 'Review · refresh untouched units and retain local intent',
+};
+
+export const InterruptedRefresh: Story = {
+  ...nativeProgressReview(
+    'readInterrupted',
+    'Edit volumes and refresh. The first refresh fails. Keep the draft, refresh again and review the change against the freshly read session.',
+  ),
+  name: 'Review · refresh unavailable during editing',
+};
+
+export const NativeConflict: Story = {
+  ...nativeProgressReview(
+    'conflict',
+    'Advance chapters by one and enter six volumes. Confirm both. Another reader on the same account saves three volumes after the chapter update. Refresh to compare the two volume values and decide which to keep. Chapters have already been recorded.',
+  ),
+  name: 'Review · volume conflict after chapters saved',
 };
 
 export const UnknownNativeUnit: Story = {

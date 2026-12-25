@@ -1859,6 +1859,19 @@ function SubjectLibrarySlotView({
   const showEntryState = primaryCollection && data.entryAvailable && !!entry;
   const hasManagement = canChooseState || (data.entryAvailable && !!entry);
   const progress = useOperation('progress_session.create');
+  const historyAvailable = useOperation('progress_session.list');
+  const progressLink = data.session === 'signed-in' && historyAvailable && data.entryAvailable && !!entry && (
+    <Link
+      to="/library/progress"
+      search={{ subjectId: subject.id }}
+      state={subjectProgressEntryLocationState(returnTo) as never}
+      preload={false}
+      className={personalLinkClass}
+      aria-description={subject.label}
+    >
+      {m.library_progress_index_list_heading()}
+    </Link>
+  );
   const copies = useOperation('copy.list');
   const shelfLinks = (data.session === 'signed-in' || allowLike) && (progress || copies) && (
     <nav
@@ -1963,6 +1976,7 @@ function SubjectLibrarySlotView({
           {stateInCollections && !editing && (
             <div className="mb-1 grid min-w-0 gap-1 empty:hidden">
               {stateControl(false)}
+              {progressLink}
               {!canChooseState && entry && data.entryAvailable && (
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   {manageLink}

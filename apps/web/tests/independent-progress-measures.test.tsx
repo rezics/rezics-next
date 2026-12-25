@@ -37,7 +37,6 @@ import {
   type MeasureSender,
 } from '../src/library/independent-measures/commands';
 import { captureMeasureCommand } from '../src/library/independent-measures/commands';
-import { independentActionClass } from '../src/library/independent-measures/recovery';
 import { newCsrfToken } from '../src/session/csrf';
 
 mock.module('../src/session/request', () => ({
@@ -181,6 +180,8 @@ test('refresh reconciles amount and clear intent by measure identity against the
     ['volume', '7'],
     ['chapter', '11'],
   ]);
+  expect(stageIndependentReview(merged).kind).toBe('ready');
+  expect(merged.drafts[0]?.changedFrom).toBe('2');
   expect(merged.edits).toEqual([{ unit: 'volume', kind: 'amount', amount: '7' }]);
 
   const cleared = editMeasure(readyVisit(sessionId, 3, saved), 'chapter', { clear: true });
@@ -202,6 +203,7 @@ test('new, withdrawn and unsupported measures keep their own saved values withou
     ['page', '4'],
   ]);
   expect(replaced.edits).toEqual([]);
+  expect(replaced.withdrawn?.[0]?.draft.text).toBe('8');
 
   const unsupported = refreshIndependentVisit(replaced, 5, [
     { ...chapter, amount: '12', kind: 'recorded' as const },
@@ -349,6 +351,12 @@ test('a dual save sequences native records on the shared returned revision and s
   expect(result.outcome.state).toBe('partial');
   if (result.outcome.state !== 'partial') throw new Error('expected partial');
   expect(result.outcome.revision).toBe(4);
+  const stale = applyIndependentOutcome(
+    editMeasure(readyVisit(sessionId, 3, [chapter, volume]), 'volume', { text: '4' }),
+    result.outcome,
+  );
+  expect(stale.kind).toBe('stale');
+  expect(stale.outcome).toMatchObject({ state: 'conflict', partial: true });
   expect(result.outcome.remaining).toEqual([{ unit: 'volume', kind: 'amount', amount: '4' }]);
   expect(result.outcome.failed.key).toBe('22222222-2222-4222-8222-222222222222');
   expect(result.outcome.failed.operands.measureId).toBe('volume');
@@ -499,10 +507,7 @@ test('independent measure reads stay F-bounded across owner histories of 20, 200
   }
 });
 
-test('wrapping actions keep their compact minimum and historical descriptors stay unlabeled guesses', () => {
-  expect(independentActionClass).toContain('h-auto');
-  expect(independentActionClass).toContain('min-h-7');
-  expect(independentActionClass).toContain('[overflow-wrap:anywhere]');
+test('historical descriptors keep their supplied identities', () => {
   const historical = projectIndependentMeasures(
     sessionView({
       measures: [
@@ -615,7 +620,9 @@ test('mounted visit refreshes pristine props and preserves a later field edit th
     const inputs = () => [...host.querySelectorAll<HTMLInputElement>('input')];
     expect(inputs().map((input) => input.value)).toEqual(['11', '3']);
     const click = async (name: string) => {
-      const button = [...host.querySelectorAll('button')].find((item) => item.textContent === name);
+      const button = [...host.querySelectorAll('button')].find(
+        (item) => (item.getAttribute('aria-label') ?? item.textContent) === name,
+      );
       expect(button).toBeTruthy();
       await act(async () => button!.click());
     };
@@ -639,13 +646,14 @@ test('mounted visit refreshes pristine props and preserves a later field edit th
     });
     expect(inputs().map((input) => input.value)).toEqual(['12', '7']);
 
+    await click(m.library_progress_measure_keep());
     await click(m.library_progress_measure_save());
     const review = [...host.querySelectorAll('section')].find(
       (section) => section.getAttribute('aria-label') === m.library_progress_measures_review(),
     );
     expect(review?.textContent).toContain(m.library_progress_measures_review_unchanged({ unit: 'chapters' }));
     expect(review?.textContent).toContain(m.library_progress_measures_review_amount({ unit: 'volumes', amount: '7' }));
-    await click(m.library_progress_confirm_correction());
+    await click(m.library_progress_measure_confirm());
     expect(
       calls.map(({ sessionId: id, revision, measureId, amount }) => ({ id, revision, measureId, amount })),
     ).toEqual([{ id: sessionId, revision: 5, measureId: 'volume', amount: '7' }]);

@@ -1,35 +1,20 @@
 import { ResourceDetails } from '../../resource-details';
 import { useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
+
 import { Exposure } from '../../kernel/exposure';
 import { ProgressDecimalInput } from '../progress-decimal-input-field';
 import { progressDecimalIssue } from '../progress-decimal-input';
-import { scalarRecordingValue } from '../progress-view';
-import { collectEdits, type IndependentMeasure, type MeasureDraft } from './contract';
+
+import { collectEdits, type IndependentMeasure, type MeasureDraft, type IndependentVisit } from './contract';
+import { needsReconciliation } from './controller';
 
 function valueLabel(measure: IndependentMeasure): string {
   if (measure.kind === 'absent') return m.library_progress_measure_absent();
   if (measure.kind === 'zero') return m.library_progress_measure_zero();
-  return (
-    scalarRecordingValue(
-      {
-        mode: 'scalar_amount',
-        unit: measure.unit,
-        amount: measure.amount,
-        total: null,
-        completedUnitCount: 0,
-        locator: null,
-        ...(measure.label !== measure.unit ? { unitLabel: measure.label } : {}),
-      },
-      measure.amount,
-      getLocale(),
-    ) ??
-    measure.amount ??
-    m.library_progress_measure_absent()
-  );
+  return measure.amount ?? m.library_progress_measure_absent();
 }
 
 function recordingNotice(measure: IndependentMeasure): string | null {
@@ -41,7 +26,8 @@ function recordingNotice(measure: IndependentMeasure): string | null {
 
 function MeasureDetails({ measure }: { measure: IndependentMeasure }) {
   return (
-    <ResourceDetails label={m.library_progress_details()} className="text-sm">
+    <div className="space-y-1 py-2">
+      <p className="font-medium [overflow-wrap:anywhere]">{measure.label}</p>
       <dl className="grid gap-3 pb-2 sm:grid-cols-2">
         <div>
           <dt>{m.library_progress_unit()}</dt>
@@ -69,7 +55,7 @@ function MeasureDetails({ measure }: { measure: IndependentMeasure }) {
         ) : null}
       </dl>
       {measure.meaning !== 'known' ? <p>{m.library_progress_unit_unspecified()}</p> : null}
-    </ResourceDetails>
+    </div>
   );
 }
 
@@ -81,27 +67,31 @@ export function IndependentMeasuresReadout({
   revision: number;
 }) {
   return (
-    <section className="space-y-3" aria-label={m.library_progress_measures_heading()}>
-      <h3 className="text-sm font-medium text-muted-foreground">{m.library_progress_measures_heading()}</h3>
-      <dl className="divide-y divide-border">
+    <section aria-label={m.library_progress_measures_heading()}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium text-muted-foreground">{m.library_progress_measures_heading()}</h3>
+        <ResourceDetails label={m.library_progress_details()} className="text-sm">
+          <p>{m.library_progress_measures_shared_revision({ revision })}</p>
+          <p className="mt-2">{m.library_progress_measures_intro()}</p>
+          {measures.map((measure) => (
+            <MeasureDetails key={measure.unit} measure={measure} />
+          ))}
+        </ResourceDetails>
+      </div>
+      <dl className="divide-y">
         {measures.map((measure) => (
-          <div
-            key={measure.unit}
-            className="grid min-w-0 gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
-          >
-            <dt className="space-y-1 text-sm">
-              <span className="h-auto block font-medium [overflow-wrap:anywhere]">{measure.label}</span>
-              <span className="block text-xs text-muted-foreground">
-                {measure.primary ? m.library_progress_measure_primary() : m.library_progress_measure_additional()}
-              </span>
-            </dt>
-            <dd className="min-w-0 space-y-1">
-              <p className="h-auto font-medium tabular-nums [overflow-wrap:anywhere]">{valueLabel(measure)}</p>
-              {measure.total !== null ? (
-                <p className="text-sm text-muted-foreground">
-                  {m.library_progress_measure_total({ value: measure.total })}
-                </p>
+          <div key={measure.unit} className="grid grid-cols-2 items-baseline gap-2 py-2 [overflow-wrap:anywhere]">
+            <dt className="font-medium">
+              {measure.label}
+              {measure.primary ? (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {m.library_progress_measure_primary()}
+                </span>
               ) : null}
+            </dt>
+            <dd className="text-end tabular-nums">
+              {valueLabel(measure)}
+              {measure.total !== null ? <span className="text-muted-foreground"> / {measure.total}</span> : null}
               {recordingNotice(measure) ? (
                 <p className="text-sm text-muted-foreground">{recordingNotice(measure)}</p>
               ) : null}
@@ -109,17 +99,26 @@ export function IndependentMeasuresReadout({
           </div>
         ))}
       </dl>
-      <ResourceDetails label={m.library_progress_details()} className="text-sm">
-        <p>{m.library_progress_measures_shared_revision({ revision })}</p>
-        <p className="mt-2">{m.library_progress_measures_intro()}</p>
-      </ResourceDetails>
     </section>
   );
 }
 
+// A profile step indicates precision. Offer +1 only for an existing whole-unit value.
+function advancedText(measure: IndependentMeasure, draft: MeasureDraft) {
+  const rules = measure.inputRules;
+  const text = draft.text.trim();
+  if (rules?.step !== '1' || draft.clear || progressDecimalIssue(text, rules)) return;
+  const next = String(BigInt(text) + 1n);
+  if (
+    progressDecimalIssue(next, rules) ||
+    (measure.total !== null && progressDecimalIssue(next, { max: measure.total }))
+  )
+    return;
+  return next;
+}
+
 export function IndependentMeasuresEditor({
-  measures,
-  drafts,
+  visit,
   submitted,
   correctionUnits,
   busy,
@@ -127,10 +126,10 @@ export function IndependentMeasuresEditor({
   onRefresh,
   onDraft,
   onClear,
+  onResolve,
   onReview,
 }: {
-  measures: IndependentMeasure[];
-  drafts: MeasureDraft[];
+  visit: IndependentVisit;
   submitted: boolean;
   correctionUnits: string[];
   busy: boolean;
@@ -138,135 +137,180 @@ export function IndependentMeasuresEditor({
   onRefresh: () => void;
   onDraft: (unit: string, text: string) => void;
   onClear: (unit: string) => void;
+  onResolve: (unit: string, keep: boolean) => void;
   onReview: () => void;
 }) {
   const headingId = useId();
-  const introId = useId();
+  const { measures, drafts, withdrawn } = visit;
   const edits = collectEdits(measures, drafts);
   return (
-    <section className="space-y-5" aria-labelledby={headingId} aria-describedby={introId}>
-      <div className="space-y-2">
-        <h3 id={headingId} className="text-lg font-semibold">
-          {m.library_progress_measures_heading()}
-        </h3>
-        <p id={introId} className="text-sm text-muted-foreground">
-          {m.library_progress_measures_intro()}
-        </p>
-      </div>
+    <section className="space-y-3" aria-label={m.library_progress_measures_heading()}>
+      <p className="text-sm text-muted-foreground">{m.library_progress_measures_intro()}</p>
       {correctionUnits.length ? <p role="alert">{m.library_progress_measures_correction()}</p> : null}
-      <div className="space-y-4 divide-y divide-border">
-        {measures.map((measure) => {
-          const draft = drafts.find((item) => item.unit === measure.unit) ?? {
-            unit: measure.unit,
-            text: '',
-            clear: false,
-          };
+      {withdrawn?.map(({ measure, draft }) => (
+        <div key={measure.unit} className="space-y-1 text-sm [overflow-wrap:anywhere]">
+          <p role="alert">{m.library_progress_measure_withdrawn({ unit: measure.label })}</p>
+          <p className="font-medium">
+            {draft.clear
+              ? m.library_progress_measures_review_clear({ unit: measure.label })
+              : m.library_progress_measures_review_amount({ unit: measure.label, amount: draft.text })}
+          </p>
+          <Button
+            variant="outline"
+            type="button"
+            className="ui-control"
+            disabled={busy}
+            onClick={() => onResolve(measure.unit, false)}
+          >
+            {m.library_progress_draft_navigation_discard()}
+          </Button>
+        </div>
+      ))}
+      <div className="divide-y">
+        {measures.map((measure, index) => {
+          const draft = drafts.find((item) => item.unit === measure.unit)!;
           const writable = measure.recording === 'supported';
           const changed = edits.some((edit) => edit.unit === measure.unit);
           const issue =
-            (submitted || correctionUnits.includes(measure.unit)) && writable && !draft.clear
+            changed && (submitted || draft.text.trim()) && writable && !draft.clear
               ? progressDecimalIssue(draft.text, measure.inputRules ?? {}, true)
               : null;
-          const fieldId = `${headingId}-${measure.unit}`;
-          const savedId = `${fieldId}-saved`;
-          const intentId = `${fieldId}-intent`;
+          const fieldId = headingId + '-' + index;
+          const savedId = fieldId + '-saved';
+          const labelId = fieldId + '-label';
+          const clearId = fieldId + '-clear';
+          const next = advancedText(measure, draft);
+          const saved = measure.total === null ? valueLabel(measure) : valueLabel(measure) + ' / ' + measure.total;
           return (
-            <fieldset key={measure.unit} className="min-w-0 space-y-3 pb-4 last:pb-0">
-              <legend className="h-auto max-w-full text-sm font-medium [overflow-wrap:anywhere]">
-                {measure.primary ? m.library_progress_measure_primary() : m.library_progress_measure_additional()}:{' '}
-                <span>{measure.label}</span>
-              </legend>
-              <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                <div className="min-w-0 space-y-2">
-                  <p id={savedId} className="h-auto text-sm tabular-nums [overflow-wrap:anywhere]">
-                    {m.library_progress_current_total({ value: valueLabel(measure) })}
-                  </p>
-                  {measure.total !== null ? (
-                    <p className="text-sm text-muted-foreground">
-                      {m.library_progress_measure_total({ value: measure.total })}
-                    </p>
-                  ) : null}
-                  {recordingNotice(measure) ? (
-                    <p className="text-sm text-muted-foreground">{recordingNotice(measure)}</p>
-                  ) : null}
-                </div>
-                <div className="min-w-0 space-y-3">
-                  {writable ? (
-                    <Field className="gap-2">
-                      <FieldLabel htmlFor={fieldId}>{m.library_progress_amount()}</FieldLabel>
+            <div
+              key={measure.unit}
+              className="min-w-0 space-y-2 py-3 [overflow-wrap:anywhere]"
+              role="group"
+              aria-labelledby={labelId}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                {writable ? (
+                  <FieldLabel htmlFor={fieldId} id={labelId} className="text-base font-medium">
+                    {measure.label}
+                  </FieldLabel>
+                ) : (
+                  <span id={labelId}>{measure.label}</span>
+                )}
+                <span id={savedId} className="text-sm text-muted-foreground tabular-nums">
+                  {m.library_progress_current_total({ value: saved })}
+                </span>
+              </div>
+              {recordingNotice(measure) ? (
+                <p className="text-sm text-muted-foreground">{recordingNotice(measure)}</p>
+              ) : null}
+              <div className="flex flex-wrap items-start gap-2">
+                {writable && !draft.clear ? (
+                  <>
+                    <div className="min-w-0 flex-1 basis-20 space-y-1">
                       <ProgressDecimalInput
                         id={fieldId}
                         rules={measure.inputRules}
                         issue={issue}
-                        required={!draft.clear}
-                        value={draft.clear ? '' : draft.text}
-                        disabled={busy || draft.clear}
-                        aria-describedby={`${savedId} ${intentId}`}
+                        value={draft.text}
+                        disabled={busy}
+                        className="tabular-nums"
+                        aria-describedby={savedId}
                         onChange={(event) => onDraft(measure.unit, event.target.value)}
                       />
-                    </Field>
-                  ) : null}
-                  <Exposure operation="progress_session.record">
-                    {draft.clear ? (
+                    </div>
+                    {measure.inputRules?.step === '1' ? (
                       <Button
-                        size="sm"
                         type="button"
                         variant="outline"
-                        className="ui-control-sm"
-                        disabled={busy}
-                        onClick={() => onDraft(measure.unit, measure.amount ?? '')}
+                        className="ui-control tabular-nums"
+                        disabled={busy || !next}
+                        aria-label={m.library_progress_measure_advanced({ step: '1', unit: measure.label })}
+                        onClick={() => next && onDraft(measure.unit, next)}
                       >
-                        {m.library_progress_cancel()}
+                        +1
                       </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                        className="ui-control-sm"
-                        disabled={busy || measure.amount === null}
-                        onClick={() => onClear(measure.unit)}
-                      >
-                        {m.library_progress_measure_clear()}
-                      </Button>
-                    )}
-                  </Exposure>
-                </div>
+                    ) : null}
+                  </>
+                ) : null}
+                {draft.clear ? (
+                  <p role="status" className="self-center text-sm font-medium">
+                    {m.library_progress_measures_review_clear({ unit: measure.label })}
+                  </p>
+                ) : null}
+                {measure.amount !== null ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="ui-control"
+                    disabled={busy || !!withdrawn?.some((item) => item.measure.unit === measure.unit)}
+                    aria-labelledby={clearId + ' ' + labelId}
+                    onClick={() => (draft.clear ? onDraft(measure.unit, draft.text) : onClear(measure.unit))}
+                  >
+                    <span id={clearId}>{draft.clear ? m.library_progress_cancel() : m.library_subject_clear()}</span>
+                  </Button>
+                ) : null}
               </div>
-              <p
-                id={intentId}
-                role={changed ? 'status' : undefined}
-                className={`text-sm [overflow-wrap:anywhere] ${changed ? 'font-medium' : 'text-muted-foreground'}`}
-              >
-                {draft.clear
-                  ? m.library_progress_measures_review_clear({ unit: measure.label })
-                  : changed
-                    ? m.library_progress_measures_review_amount({ unit: measure.label, amount: draft.text })
-                    : m.library_progress_measures_review_unchanged({ unit: measure.label })}
-              </p>
-              <MeasureDetails measure={measure} />
-            </fieldset>
+              {draft.changedFrom !== undefined ? (
+                <>
+                  <p role="alert" className="text-sm font-medium">
+                    {m.library_progress_measure_changed({
+                      unit: measure.label,
+                      before: draft.changedFrom ?? m.library_progress_measure_absent(),
+                      now: valueLabel(measure),
+                    })}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      className="ui-control"
+                      variant="outline"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onResolve(measure.unit, false)}
+                    >
+                      {m.library_progress_measure_latest()}
+                    </Button>
+                    <Button
+                      className="ui-control"
+                      variant="outline"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onResolve(measure.unit, true)}
+                    >
+                      {m.library_progress_measure_keep()}
+                    </Button>
+                  </div>
+                </>
+              ) : null}
+            </div>
           );
         })}
       </div>
-      <div className="space-y-3 border-t border-border pt-4">
-        <p className="text-sm text-muted-foreground">{m.library_progress_scalar_meaning()}</p>
-        <div className="flex flex-wrap gap-2 max-md:gap-5 max-md:p-2.5 pointer-coarse:gap-5 pointer-coarse:p-2.5">
-          <Exposure operation="progress_session.record">
-            <Button type="button" className="ui-control" disabled={busy || !edits.length} onClick={onReview}>
-              {m.library_progress_measure_save()}
-            </Button>
-          </Exposure>
+      <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+        <Exposure operation="progress_session.record">
           <Button
             type="button"
-            variant="outline"
-            className="h-auto min-h-7 min-w-7 max-w-full whitespace-normal [overflow-wrap:anywhere] max-md:hitbox-[9px] pointer-coarse:hitbox-[9px]"
-            disabled={busy || refreshing}
-            onClick={onRefresh}
+            className="ui-control"
+            disabled={busy || refreshing || !edits.length || needsReconciliation(visit)}
+            onClick={onReview}
           >
-            {m.library_progress_measures_refresh()}
+            {m.library_progress_measure_save()}
           </Button>
-        </div>
+        </Exposure>
+        <Button
+          type="button"
+          variant="ghost"
+          className="ui-control"
+          aria-label={m.library_progress_measures_refresh()}
+          disabled={refreshing}
+          onClick={onRefresh}
+        >
+          {m.library_progress_index_refresh()}
+        </Button>
+        <ResourceDetails label={m.library_progress_details()} className="text-sm">
+          {measures.map((measure) => (
+            <MeasureDetails key={measure.unit} measure={measure} />
+          ))}
+        </ResourceDetails>
       </div>
     </section>
   );

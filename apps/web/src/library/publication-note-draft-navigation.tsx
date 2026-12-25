@@ -133,20 +133,30 @@ const DepartureContext = createContext<ProgressDeparture | null>(null);
 export function PublicationNoteDraftNavigation({
   children,
   messages = 'publication-note',
+  onBlockedTraversal,
 }: {
   children: ReactNode;
   messages?: 'publication-note' | 'progress';
+  onBlockedTraversal?: (() => void) | undefined;
 }) {
   const existing = useContext(DepartureContext);
-  return existing ? children : <ProgressDepartureBoundary messages={messages}>{children}</ProgressDepartureBoundary>;
+  return existing ? (
+    children
+  ) : (
+    <ProgressDepartureBoundary messages={messages} onBlockedTraversal={onBlockedTraversal}>
+      {children}
+    </ProgressDepartureBoundary>
+  );
 }
 
 function ProgressDepartureBoundary({
   children,
   messages,
+  onBlockedTraversal,
 }: {
   children: ReactNode;
   messages: 'publication-note' | 'progress';
+  onBlockedTraversal?: (() => void) | undefined;
 }) {
   const [navigation] = useState(() => new ProgressDeparture());
   useSyncExternalStore(navigation.subscribe, navigation.snapshot, navigation.snapshot);
@@ -156,12 +166,14 @@ function ProgressDepartureBoundary({
   useLayoutEffect(() => () => navigation.retire(), [navigation]);
 
   useBlocker({
-    shouldBlockFn: ({ current, next }) => {
+    shouldBlockFn: async ({ current, next, action }) => {
       if (current.pathname === next.pathname && JSON.stringify(current.search) === JSON.stringify(next.search))
         return false;
-      return navigation.requestNavigation(
+      const stay = await navigation.requestNavigation(
         document.activeElement instanceof HTMLElement ? document.activeElement : null,
       );
+      if (stay && (action === 'BACK' || action === 'FORWARD' || action === 'GO')) onBlockedTraversal?.();
+      return stay;
     },
     withResolver: false,
     enableBeforeUnload: () => navigation.needsDecision(),

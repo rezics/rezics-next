@@ -113,9 +113,26 @@ command retains its captured operands through refresh. Partial success keeps rem
 acknowledgement is lost. Missing `KernelClient.progressSessions({ sessionId }).$record.post` with `measureId` stays unavailable at that seam. Historical or unsupported
 descriptors are shown as supplied; Web does not invent labels or a new profile.
 
-Mounted UI: `apps/web/src/library/independent-measures/` with the session page caller in
-`apps/web/src/library/progress-session.tsx`. Navigation to session history uses the existing progress session
-route. Commerce remains the native producer.
+On the session page, **Update progress** keeps the work and edition with one field per supported unit.
+Show the previously saved value and total next to the field. Offer +1 only for a valid whole amount with
+step 1, within the supplied limits. It edits the draft only. Clearing addresses one unit, preserves the
+other drafts and can be cancelled before review. Keep zero distinct from no recorded value. The separate
+canonical episode checklist opens on demand alongside the diary for a multi-measure session. The history
+already belongs to that same session page.
+
+A refresh adopts untouched values by exact unit. If the same unit changed under a local edit or clear,
+show the previous and current saved amounts and keep review blocked until the reader chooses. A removed
+or newly unsupported input stays visible as a separate unsent draft. Never transfer it to a replacement
+row. Recheck changed limits, keep the current draft on a transient refresh failure and withhold saving
+until recovery. Confirmed access loss retires the session. Resizing keeps the current editing host, while
+closing or navigating with unsaved work uses the existing Progress departure decision. An uncertain
+request retains the original retry until resolved. An accepted first command followed by a definite
+conflict requires refresh for the remaining units, without resending the accepted unit.
+
+Mounted examples use the same session and edition across `pages-library-entries--mixed-shelf` and
+`pages-library-progress-session--native-units`. The latter story group also covers partial conflict,
+interrupted refresh and a lost acknowledgement. The consumer is in
+`apps/web/src/library/independent-measures/` and `apps/web/src/library/progress-session.tsx`.
 
 Decision: The installed native `retired` state stays unavailable at the Web read/receipt adapter until its owner delivers a retired-session presentation; existing lifecycle states retain their meaning.
 
