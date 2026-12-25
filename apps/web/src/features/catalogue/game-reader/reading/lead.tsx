@@ -35,12 +35,13 @@ export function GameLeadLayout({
   audience?: ReactNode;
 }) {
   const gallery = useContext(GameLeadMediaContext);
+  const coverRail = !gallery && !!portrait;
   return (
     <header
       id="subject-identity"
       data-slot="subject-header"
       data-game-lead=""
-      className="@container/game min-w-0 space-y-4 pt-3 wrap-anywhere sm:pt-5"
+      className="@container/game w-full min-w-0 space-y-4 pt-3 wrap-anywhere sm:pt-5"
     >
       <div className="flex min-w-0 items-start justify-between gap-4">
         <div className="min-w-0">
@@ -55,8 +56,17 @@ export function GameLeadLayout({
           gallery && '@2xl/game:grid-cols-[var(--game-rail)_minmax(0,1fr)] [reading-flow:grid-rows]',
         )}
       >
-        <div className="min-w-0 space-y-4">
-          <div data-slot="subject-identity" className="min-w-0 space-y-3">
+        <div
+          className={cn(
+            'min-w-0 space-y-4',
+            coverRail &&
+              '@2xl/game:grid @2xl/game:grid-cols-[var(--game-rail)_minmax(0,1fr)] @2xl/game:grid-rows-[auto_1fr] @2xl/game:items-start @2xl/game:gap-x-6 @2xl/game:gap-y-4 @2xl/game:space-y-0',
+          )}
+        >
+          <div
+            data-slot="subject-identity"
+            className={cn('min-w-0 space-y-3', coverRail && '@2xl/game:contents @2xl/game:space-y-0')}
+          >
             {portrait && (
               <div
                 data-slot="game-cover"
@@ -65,14 +75,16 @@ export function GameLeadLayout({
                 {portrait}
               </div>
             )}
-            <div className="min-w-0 space-y-2 empty:hidden">
-              {identity}
-              {rating}
-            </div>
-            <div className="clear-both space-y-3 text-[0.9375rem] leading-relaxed empty:hidden">
-              {summary}
-              {tags}
-              <GamePublication />
+            <div className={cn('min-w-0 space-y-3', coverRail && '@2xl/game:col-start-2 @2xl/game:row-span-2')}>
+              <div className="min-w-0 space-y-2 empty:hidden">
+                {identity}
+                {rating}
+              </div>
+              <div className="clear-both space-y-3 text-[0.9375rem] leading-relaxed empty:hidden">
+                {summary}
+                {tags}
+                <GamePublication />
+              </div>
             </div>
           </div>
           <div

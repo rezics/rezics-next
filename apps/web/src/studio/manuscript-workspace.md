@@ -1,13 +1,14 @@
 # Writing an original Book in Studio
 
-In **Works**, choose **New book**, enter a title and opening text, and save the private Book. The metadata panel lets you change the
+Choose **New book** in **Works**. When the inventory confirms you have no books, Studio also offers this
+action on the overview. Enter a title and opening text and save the private Book. The metadata panel lets you change the
 default licence and choose optional Subject references. Choose **New chapter** to begin writing immediately after creation.
 **Open book** leads to the confirmed owner entry and empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
 creation receipt refers to an opening that has since changed or become public, Studio directs you to reopen
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
-On the Studio overview, choose **Chapter drafts** under an original Book to resume writing.
+On the Studio overview, choose **Chapter drafts** beside an original Book to resume writing.
 In **Works**, open a Book by title or go straight to **Chapter drafts** or **New chapter**.
 **Organize** contains the outline tools and the separate option to reuse a discussion opening.
 Returning to **Works** from a Book opened in that list reloads the same page. Studio focuses

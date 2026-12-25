@@ -6,9 +6,11 @@ import type { SubjectPageData } from '../src/features/pages/page-model';
 import { enrichVisualNovelCharacters } from '../src/features/pages/visual-novel-characters/read';
 import {
   characterProperty,
+  characterVoices,
   visualNovelCharacterRows,
   visualNovelType,
 } from '../src/features/pages/visual-novel-characters/model';
+import { gameId, gameSnak, gameStatement, gameSubjectRead, visualNovel } from '../src/kernel/fixtures/game-showcase';
 import recording from '../src/stories/support/vndb/ever17-characters.json';
 
 const WORK = '01a2e170-0000-7000-8000-000000000017';
@@ -175,4 +177,38 @@ test('only selected character profiles are read and their exact identity is requ
   expect(
     (enriched.reads[key]!.body as { visualNovelCharacterProfiles: object }).visualNovelCharacterProfiles,
   ).not.toHaveProperty(TWO);
+});
+
+test('a visible name alone does not disclose a performer or a matching voice spoiler', () => {
+  const work = gameSubjectRead(visualNovel.id);
+  const voice = 'wdt:P725';
+  const performer = gameId(9);
+  const credit = (level: string) =>
+    gameStatement(voice, performer, [
+      gameSnak('wdt:P453', ONE),
+      gameSnak('schema:inLanguage', 'en'),
+      gameSnak('rezics:spoilerLevel', { amount: level, unit: '1' }),
+    ]);
+  const statements = { [voice]: [credit('+1'), credit('invalid'), gameStatement(voice, performer)] };
+  const voices = characterVoices({ ...work, subject: { ...work.subject, statements } }, new Set([ONE, TWO]), 'en');
+  const section: Extract<Section, { ok: true }> = {
+    ok: true,
+    read,
+    body: { relations: [relation(ONE, 'a', '+0'), relation(TWO, 'b', '+0')], visualNovelCharacterVoices: voices },
+  };
+  const items = [ONE, TWO].map((id, index) => ({
+    id,
+    label: { text: 'Same', lang: undefined },
+    statement: index ? 'b' : 'a',
+    notes: [],
+    gated: false,
+  }));
+  function names(level: 0 | 1 | 2) {
+    return visualNovelCharacterRows(items, section, { locale: 'en', unlabelled: 'Untitled' }, level).map((row) =>
+      row.voices?.map((entry) => [entry.text, entry.languages]),
+    );
+  }
+  expect(names(0)).toEqual([[], []]);
+  expect(names(1)).toEqual([[['Sam Rivera', ['English']]], []]);
+  expect(names(2)).toEqual(names(1));
 });

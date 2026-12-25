@@ -251,12 +251,13 @@ header while the server-rendered session is unknown.
 
 ## Session and navigation continuity
 
-The member header and phone Create menus use the same site navigation entries. The Library contribution
+The header and phone Create menus use the same site navigation entries. The Library contribution
 supplies Create collection once. Global discussion always opens the Global composer with a verified Global
 list return, even inside a Realm. The local Realm composer stays with that Realm. A write session also offers
-the private draft form in Studio. These links never preload the composer or submit a command.
-The phone menu shows progress during session preparation, sign-in and registration for guests
-and recovery when session preparation fails. A signed-in reader sees only actions admitted for that visit.
+the private discussion draft form alongside Studio for returning to books and drafts. These links never preload the composer or submit a command.
+Guests choose a creation destination before sign-in. The localized form address, including its query,
+is the return target. The menu skips member-only actions and private operation checks for guests.
+The phone menu shows progress during session preparation and recovery when session preparation fails. A signed-in reader sees only actions admitted for that visit.
 Shell sign-in links receive the router's existing
 localized public URL, including its admitted query and excluding its fragment; they do not rebuild it from pathname.
 Account and unread queries retain their existing owners, private exposure and viewer retirement.
@@ -310,7 +311,7 @@ The compact search button names the query or scope. Show the visual shortcut onl
 has room for a typical query alongside it. Keyboard activation and the associated description work at every width. Session failures keep a separate row with a recovery link.
 
 Desktop and standalone windows retain account actions in the header. Members have Create, admitted
-Messages, Inbox and an account menu. Guests have Sign up, Sign in and an account menu. Standalone phones
+Messages, Inbox and an account menu. Guests have Create, Sign up, Sign in and an account menu. Standalone phones
 place search below that row and retain the home mark even inside a workspace. Tablets use one row.
 
 The single desktop row is at least 64px high including its divider. Search centers its 36px control in

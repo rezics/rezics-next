@@ -67,6 +67,7 @@ type JourneyProps = {
   replaceAdmission?: boolean;
   chapterTools?: ChapterTools;
   shortChapter?: boolean;
+  boundary?: 'interrupted' | 'restricted';
 };
 
 function IllustrativeCheckpoint({
@@ -171,7 +172,11 @@ function IllustrativeCheckpoint({
 function IllustrativeProgress({ current }: { current: () => boolean }) {
   const [amount, setAmount] = useState('4');
   return (
-    <section aria-label={m.library_progress_measures_heading()} className="grid min-w-0 justify-items-start gap-3">
+    <section
+      data-reading-pending={amount !== '3'}
+      aria-label={m.library_progress_measures_heading()}
+      className="grid min-w-0 justify-items-start gap-3"
+    >
       {amount !== '3' ? (
         <p role="status" className="text-sm">
           {m.library_progress_draft_navigation_title()}
@@ -212,6 +217,7 @@ function BookJourney({
   replaceAdmission = false,
   chapterTools,
   shortChapter = false,
+  boundary,
 }: JourneyProps) {
   const signedIn = !!chapterTools || checkpoint !== 'none';
   const [runtime] = useState(() => {
@@ -223,7 +229,26 @@ function BookJourney({
         ? { state: 'signed-in', subject: storyReader, csrfToken: 'story-csrf-token' }
         : { state: 'signed-out', subject: null, csrfToken: null },
     );
-    const source = chapterTools ? translatedChapterSource(book, chapterTools === 'recover') : book.source;
+    const served = chapterTools ? translatedChapterSource(book, chapterTools === 'recover') : book.source;
+    let interrupted = false;
+    const source: typeof served = boundary
+      ? {
+          ...served,
+          async read(request, signal) {
+            if (
+              request.address.kind === 'chapter' &&
+              request.address.selection.occurrenceId === illustrativeBookIds.reused
+            ) {
+              if (boundary === 'restricted') return { state: 'denied' };
+              if (!interrupted) {
+                interrupted = true;
+                return { state: 'unavailable' };
+              }
+            }
+            return served.read(request, signal);
+          },
+        }
+      : served;
     const bookmarks = storyPassageBookmarks(chapterTools === 'recover', chapterTools === 'interrupted');
     return { book, client, source, bookmarks, navigation: createHostedBookNavigation() };
   });
@@ -234,6 +259,10 @@ function BookJourney({
   const [contentsReturn, setContentsReturn] = useState<BookContentsAddress | null>(null);
   const [saved, setSaved] = useState<SavedReading | null>(null);
   const [discussion, setDiscussion] = useState<string>();
+  const [arrival, setArrival] = useState<HostedBookReaderProps['arrival']>();
+  useEffect(() => {
+    if (arrival && address !== arrival.page.address) setArrival(undefined);
+  }, [address, arrival]);
   const [focusOnRead, setFocusOnRead] = useState<HostedBookReaderProps['focusOnRead']>();
   useEffect(() => {
     let current = true;
@@ -357,6 +386,8 @@ function BookJourney({
           }
           contentsReturn={contentsReturn}
           contentsNavigation={runtime.navigation.contents}
+          stageTurn={setArrival}
+          {...(arrival && address === arrival.page.address ? { arrival } : {})}
           onNavigate={(target, origin, focus) => {
             runtime.navigation.captureFocus(focus);
             setFocusOnRead(runtime.navigation.focusOnRead());
@@ -426,7 +457,7 @@ const meta = {
   },
   render: (args) => (
     <BookJourney
-      key={`${args.state}:${args.chapter}:${args.direct}:${args.checkpoint}:${args.startAtRoot}:${args.chapterTools}:${args.shortChapter}`}
+      key={`${args.state}:${args.chapter}:${args.direct}:${args.checkpoint}:${args.startAtRoot}:${args.chapterTools}:${args.shortChapter}:${args.boundary}`}
       {...args}
     />
   ),
@@ -484,6 +515,12 @@ async function failedPage({
 export const NestedContents: Story = { play: nestedJourney };
 export const OpeningChapter: Story = {
   args: { chapter: true, shortChapter: true },
+};
+export const InterruptedScroll: Story = {
+  args: { chapter: true, shortChapter: true, boundary: 'interrupted' },
+};
+export const RestrictedScroll: Story = {
+  args: { chapter: true, shortChapter: true, boundary: 'restricted' },
 };
 export const ExactChapter: Story = {
   args: { chapter: true, direct: 'night' },

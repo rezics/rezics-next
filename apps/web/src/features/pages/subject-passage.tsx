@@ -66,8 +66,9 @@ export function SubjectPassage({
       ref={preview}
       lang={language}
       className={cn(
-        'leading-7 whitespace-pre-wrap wrap-anywhere',
-        !biography && 'max-w-prose',
+        'leading-7 wrap-anywhere',
+        // A blank paragraph separator must not become the entire last line of a clamped preview.
+        (!book || excerpt.complete) && 'whitespace-pre-wrap',
         !book && 'text-pretty',
         book && !fits && (biography ? 'line-clamp-3' : 'line-clamp-5'),
         book && !fits && '[mask-image:linear-gradient(to_bottom,black_calc(100%-1.6rem),transparent)]',
@@ -86,9 +87,6 @@ export function SubjectPassage({
         book && [
           '[&>details[open]]:flex [&>details[open]]:flex-col [&>details[open]>div]:mt-0',
           '[&>details[open]>summary]:order-last [&>details[open]>summary]:mt-2',
-          '[&>details>summary]:inline-flex [&>details>summary]:items-center [&>details>summary]:gap-2',
-          '[&>details>summary]:after:size-1.5 [&>details>summary]:after:rotate-45',
-          '[&>details>summary]:after:border-e [&>details>summary]:after:border-b [&>details[open]>summary]:after:rotate-225',
         ],
       )}
       open={open}
@@ -127,7 +125,7 @@ export function DescriptionPassage({
 }) {
   return (
     <SubjectPassage book={book} excerpt={descriptionExcerpt(text)} language={language} locale={locale}>
-      <p lang={language} className="max-w-prose text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
+      <p lang={language} className="text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
         {text}
       </p>
     </SubjectPassage>

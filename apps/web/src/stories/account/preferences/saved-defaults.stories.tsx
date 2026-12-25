@@ -6,6 +6,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { collections } from '../../../kernel/recorded/library-collections.json';
 import { defaultAudienceQuery } from '../../../library/record-audience';
 import { selectSharedOption } from '../../support/shared-select-interaction';
+import { prepareRecords } from '../../../kernel/fake/library-records';
 import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
 import { prepareFavoriteChoices, savedAudience } from '../../../kernel/fake/favorite-defaults';
 import { storyViewerId } from '../../../kernel/fake/identities';
@@ -60,9 +61,11 @@ function prepare(publicDefaults: boolean, delay = false, owner: string = storyVi
 const fromPrivate = () => {
   const release = prepare(false, false, settingsCurator);
   const clearLikes = prepareLikes(true, settingsCurator);
+  const clearRecords = prepareRecords(false);
   setCollectionStoryMode('settings', true);
   return () => {
     setCollectionStoryMode('many');
+    clearRecords();
     clearLikes();
     release();
   };
@@ -92,6 +95,31 @@ function render(path: string, fixture = fromPublic, accountId: string = storyVie
 }
 
 export const Privacy: Story = { render: () => render('/settings#privacy', fromPrivate, settingsCurator) };
+
+export const FollowDefault: Story = {
+  tags: ['interaction'],
+  ...Privacy,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const chooser = () => page.getByRole('combobox', { name: m.library_follow_visibility() });
+    const review = () => page.getByRole('link', { name: m.saved_manage_audience() });
+    await page.findByRole('combobox', { name: m.library_follow_visibility() });
+    await selectSharedOption(chooser(), new RegExp(m.library_visibility_public()));
+    await userEvent.click(page.getByRole('button', { name: m.settings_save_visibility_defaults() }));
+    await page.findByText(m.settings_saved(), { exact: true });
+    await userEvent.click(review());
+    const name = [
+      m.library_visibility_private(),
+      'The Little Prince',
+      m.library_nav_following(),
+      m.saved_manage_audience(),
+    ].join(' · ');
+    await expect(await page.findByRole('button', { name })).toBeEnabled();
+    current!.router.history.back();
+    await waitFor(() => expect(review()).toHaveFocus());
+    await expect(chooser()).toHaveTextContent(m.library_visibility_public());
+  },
+};
 
 export const ExistingCollection: Story = {
   ...Privacy,

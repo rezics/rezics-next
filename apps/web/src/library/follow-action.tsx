@@ -2,7 +2,7 @@ import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { FollowAudienceChoices } from './follow-audience-choices';
-import { GlobeIcon, LockKeyholeIcon, RotateCwIcon } from 'lucide-react';
+import { CheckIcon, RotateCwIcon } from 'lucide-react';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
@@ -63,7 +63,6 @@ export function FollowAction({
   const [draft, setDraft] = useState<RecordAudience>();
   const source = useRef<HTMLButtonElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const visibility = useRef<HTMLButtonElement>(null);
   const primary = useRef<HTMLButtonElement | null>(null);
   const [direction, setDirection] = useState(creating);
   if (direction !== creating) {
@@ -107,6 +106,9 @@ export function FollowAction({
   const panelShortcuts = dismissPanel ? { ...secondary, 'aria-keyshortcuts': 'Shift+F10' } : {};
   const showAudience = creating && (audience === 'public' || retry || !allowPublic);
   const directLabel = showAudience ? `${label} · ${labels[audience]}` : label;
+  // A named destination can manage its own edge. Delete-only recovery and sealed retries stay direct.
+  const manage = editing && !!panelTarget && !renderMenu;
+  const actionName = manage ? m.library_following({}, options) : directLabel;
   const direct = (
     <Button
       onPointerDownCapture={hold}
@@ -116,17 +118,24 @@ export function FollowAction({
       type="button"
       variant="outline"
       className="ui-control relative z-10 max-w-full min-w-0 shrink whitespace-normal wrap-anywhere"
-      aria-label={name(directLabel)}
-      aria-description={creating ? help[audience] : undefined}
+      aria-label={name(actionName)}
+      aria-haspopup={manage || manageOnly ? 'dialog' : undefined}
+      title={creating ? help[audience] : manage ? title : undefined}
+      aria-description={creating ? help[audience] : manage ? title : undefined}
       aria-keyshortcuts={canChoose ? 'Shift+F10' : undefined}
       aria-busy={pending}
       disabled={disabled}
       focusableWhenDisabled={pending}
-      onClick={(event) => (manageOnly ? open(event.currentTarget) : commit(audience))}
+      onClick={(event) => (manage || manageOnly ? open(event.currentTarget) : commit(audience))}
     >
       {retry && <RotateCwIcon aria-hidden />}
-      {creating && (audience === 'private' ? <LockKeyholeIcon aria-hidden /> : <GlobeIcon aria-hidden />)}
-      {directLabel}
+      {manage && <CheckIcon aria-hidden />}
+      {actionName}
+      {creating && !showAudience && panelTarget && (
+        <span aria-hidden className="font-normal text-muted-foreground">
+          · {labels[audience]}
+        </span>
+      )}
     </Button>
   );
   const close = dismissPanel ?? (() => setDraft(undefined));
@@ -195,22 +204,6 @@ export function FollowAction({
       ) : (
         direct
       )}
-      {!renderMenu && canChoose && !manageOnly && (
-        <Button
-          type="button"
-          ref={visibility}
-          variant="link"
-          className="ui-control relative z-10 h-auto max-w-full px-1 text-sm font-normal whitespace-normal text-muted-foreground underline underline-offset-4"
-          disabled={disabled}
-          aria-haspopup="dialog"
-          aria-label={name(title)}
-          onFocus={hold}
-          onPointerDown={hold}
-          onClick={(event) => open(event.currentTarget)}
-        >
-          {m.library_destination_visibility({}, options)}
-        </Button>
-      )}
       {renderMenu && retry && direct}
       <Dialog
         open={draft !== undefined}
@@ -223,9 +216,7 @@ export function FollowAction({
           showCloseButton={false}
           className="max-h-[90dvh] gap-4 overflow-y-auto rounded-3xl p-5 sm:max-w-sm"
           finalFocus={() =>
-            source.current?.isConnected && !source.current.disabled
-              ? source.current
-              : (visibility.current ?? primary.current ?? true)
+            source.current?.isConnected && !source.current.disabled ? source.current : (primary.current ?? true)
           }
         >
           <DialogTitle ref={heading} tabIndex={-1} className="leading-snug wrap-anywhere">

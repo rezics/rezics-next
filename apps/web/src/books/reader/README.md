@@ -300,7 +300,7 @@ and one report write. Only signed-in reporters can follow the private receipt.
 
 ## Source and retirement
 
-`source.ts` defines the typed consumer projection. Each mounted explicit open, More, Retry or return makes one
+`source.ts` defines the typed consumer projection. Each mounted explicit open, scroll request, More, Retry or return makes one
 `source.read({ address, locale, limit: 40, ancestorLimit: 24 }, signal)` observation. The route first makes one bounded
 host observation: current publication, optionally frozen publication, optionally the selected occurrence. It does
 not download contents or descendants. No prefetch, refill, per-row hydration or unrevealed tree index is retained.
@@ -408,17 +408,45 @@ disclosure without erasing drafts. Closing Tools suspends chapter search and clo
 Reopening a bookmark list rechecks its source. Account bookmarks group this chapter separately from other
 bookmarks in the edition. Device bookmarks describe this book on this device.
 
-A hosted chapter ends after its own text. Scrolling never loads another chapter. Show the available
-**Previous chapter** and **Next chapter** links with their supplied titles directly after the article.
-Omit a known beginning and mark a known end. If a neighbour cannot be established, show which direction
-is unavailable without offering a guessed destination. Only activation or the existing direction-aware
-arrow shortcut opens a chapter. Admission runs again for that exact target. Neither scrolling nor the
-position indicator writes a checkpoint or advances Library progress.
+### Reading across a chapter break
 
-On touch, a center tap hides the top and bottom bars together. Chapter steps stay in the reading flow.
-At short viewport heights both bars flow with the text. Keep exit, Save and Tools within reach when
-available. Open panels scroll within a bounded height. Display preferences govern typography only.
-A downloaded chapter keeps the position indicator without any online destination or chapter steps.
+On the Web reader, keep scrolling down at the end or up at the beginning. A vertical wheel gesture or
+one-finger swipe at that edge asks for just the neighbour supplied by this chapter. Opening a short chapter,
+restoring a passage, changing text size and reaching the edge through ordinary document layout do not start
+another read. Keep the previous and next links for keyboard focus and for hosts that cannot join chapters.
+The downward cue is itself the next chapter link. Direction-aware arrow keys remain available inside the
+reading area. A known beginning needs no previous link. Mark the known end and report unknown directions
+without guessing a destination.
+
+[Continuous reading](continuous-reading.ts) keeps one active article and at most one incoming chapter.
+Require the exact frozen selection and language preference. Read through the same source and check its result
+before displaying any adjacent text. Leave the current article in place on failure and offer retry for an
+interruption. A refusal cannot fall through to another occurrence, a purchase or a different edition.
+Text selection, open panels and pending choices such as a bookmark draft or an unresolved checkpoint pause
+scroll turns. Keep the chapter's actions and saved position scoped to the active article. The neighbouring
+text is inert until activated. Its heading also opens the chapter directly.
+
+Crossing into that text changes the active title, Contents selection, tools and progress together. Preserve the
+visible part of the incoming text and any immersive phone view. Skip automatic checkpoint restoration on that
+crossing so backtracking can reach the end of the previous chapter. **Continue reading** can still return to
+the saved passage. Only an explicit save updates it.
+
+The installed reader replaces the current history entry on a scroll turn and admits the new canonical address
+through the usual route loader. The next mount may take over the body already being read in that same crossing
+only for the same target, frozen and current revisions, reader generation and locale. A second navigation,
+session retirement or leaving the reader cancels this handoff. No chapter enters history state, persisted
+storage, loader data or a reusable cache. Explicit links still navigate normally. Hosts with their own address
+controller opt in through `stageTurn` and `arrival`. The offline manifest supplies one exact chapter and
+does not establish adjacency.
+
+On touch, a center tap hides the top and bottom bars together. At short viewport heights both bars flow with
+the text. Keep exit, Save and Tools within reach when available. Open panels scroll within a bounded height.
+Display preferences govern typography only. A downloaded chapter keeps the position indicator without any
+online destination or chapter steps.
+
+Use **Installed Reader / Continue Reading** for a saved passage in a long book, and **Hosted Book Reader /
+Interrupted Scroll** and **Restricted Scroll** for the same two short chapters. In the latter pair the same
+body appears twice with different titles. Check the selected occurrence in Contents after crossing.
 
 Print, EPUB, native download and [interactive reading](../../narrata/README.md) use only their respective offers.
 Keep server-supplied links usable during initial rendering. A refused or retired reading drops the offered actions

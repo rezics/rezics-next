@@ -35,7 +35,7 @@ function SectionDirectory({ items, locale }: { items: { id: string; title: strin
         <li key={id}>
           <a
             href={`#${id}`}
-            className="ui-touch-target flex items-center py-1 wrap-anywhere underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-h-11 items-center py-1 wrap-anywhere hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             {title}
           </a>

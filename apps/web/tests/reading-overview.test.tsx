@@ -256,7 +256,7 @@ test('Book Overview keeps admitted bibliography and reading destinations after c
 });
 
 test('community destinations retain population and return, distinguish supplied counts and omit closed views', () => {
-  const base = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
+  const base = '/en/subjects/0193d000-0000-7000-8000-000000007803/the-last-observatory';
   const realm = '00000000-0000-4000-8000-000000000001';
   const returnTo = `${base}#subject-heading`;
   const navigation = { base, locale: 'en', realm, returnTo, labels: viewTabLabels() };
@@ -284,7 +284,7 @@ test('community destinations retain population and return, distinguish supplied 
 });
 
 test('Questions is available only on the matching Subject with a ready Global discussion', () => {
-  const base = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
+  const base = '/en/subjects/0193d000-0000-7000-8000-000000007803/the-last-observatory';
   const realm = '00000000-0000-4000-8000-000000000001';
   const community = readingOverviewExample('anime').page.community!;
   const navigation = { base, locale: 'en', labels: viewTabLabels(), tabs: [{ view: 'discussion' } as const] };
@@ -294,7 +294,7 @@ test('Questions is available only on the matching Subject with a ready Global di
   if (discussion?.state !== 'ready') throw new Error('Expected a Global discussion preview');
   expect(render(base)).toContain(`href="${base}/questions"`);
   expect(render('/en/zones/books/subjects/work')).not.toContain('/questions');
-  expect(render('/en/subjects/00000000-0000-4000-8000-000000007802/harbour-lights')).not.toContain('/questions');
+  expect(render('/en/subjects/0193d000-0000-7000-8000-000000007802/harbour-lights')).not.toContain('/questions');
   expect(render(base, { ...community, regions: {} })).not.toContain('/questions');
   for (const state of ['loading', 'closed', 'unavailable', 'expired'] as const) {
     expect(render(base, { ...community, regions: { discussion: { state } } })).not.toContain('/questions');
@@ -309,7 +309,7 @@ test('Questions is available only on the matching Subject with a ready Global di
 });
 
 test('a hosted chapter returns to the selected online Contents with its public window', () => {
-  const book = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
+  const book = '/en/subjects/0193d000-0000-7000-8000-000000007803/the-last-observatory';
   const address =
     book +
     '/contents?node=series-works&streamProperty=wdt%3AP179&streamDirection=inverse&cursor=page&focus=series-works%3Arow';

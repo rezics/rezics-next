@@ -2,14 +2,14 @@ import { phoneTabClass } from '@rezics/ui/platform-bar';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { publicationReturnForPlace } from '../threads/publication-return';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
-import { House, Inbox, LayoutGrid, Library, LogIn, MessagesSquare, Plus, UserPlus } from 'lucide-react';
+import { House, Inbox, LayoutGrid, Library, LogIn, MessagesSquare, Plus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
 import { UnreadBadgeView, useInboxUnreadCount, type UnreadCount } from '../inbox';
 import { useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { websiteSignUpHref } from '../session/return-target';
+import { websiteSignInHref } from '../session/return-target';
 import type { SessionState } from '../session/state';
 import { NavigationEntries, NavigationLink } from './navigation-view';
 import { navigationPathMatches, navigationPathname } from './navigation';
@@ -38,24 +38,16 @@ export function PhoneCreationLinks({ pathname, session, returnTo }: CreationMenu
         {m.candidate_loading()}
       </p>
     );
-  if (session !== 'signed-in')
+  if (session === 'unavailable')
     return (
       <div className="ui-menu-list grid min-w-0 gap-1">
-        {session === 'unavailable' && (
-          <p role="status" className="px-3 pt-3 text-sm text-muted-foreground">
-            {m.shell_account_unavailable()}
-          </p>
-        )}
+        <p role="status" className="px-3 pt-3 text-sm text-muted-foreground">
+          {m.shell_account_unavailable()}
+        </p>
         <a className="ui-menu-row" href={shellSignInHref(pathname, returnTo)}>
           <LogIn aria-hidden="true" />
           <span className="min-w-0">{m.account_sign_in()}</span>
         </a>
-        {session === 'signed-out' && returnTo && (
-          <a className="ui-menu-row" href={websiteSignUpHref(returnTo)}>
-            <UserPlus aria-hidden="true" />
-            <span className="min-w-0">{m.account_action_create_account()}</span>
-          </a>
-        )}
       </div>
     );
   const locale = getLocale();
@@ -65,19 +57,16 @@ export function PhoneCreationLinks({ pathname, session, returnTo }: CreationMenu
     <div className="ui-menu-list grid min-w-0 gap-1">
       <NavigationEntries context={{ locale, pathname, searchStr }} session={session} kind="creation">
         {(entry) => {
-          if (entry.id === 'shell.global-discussion') {
-            const search = { returnTo: discussionReturn };
-            return (
-              <NavigationLink
-                entry={{ ...entry, href: `${entry.href}?${new URLSearchParams(search)}` }}
-                locale={locale}
-                clientRoute
-                search={search}
-                menu
-              />
-            );
+          const search = entry.id === 'shell.global-discussion' ? { returnTo: discussionReturn } : undefined;
+          const href = search ? `${entry.href}?${new URLSearchParams(search)}` : entry.href;
+          if (session === 'signed-out') {
+            return <NavigationLink entry={{ ...entry, href: websiteSignInHref(href) }} locale={locale} menu />;
           }
-          return <NavigationLink entry={entry} locale={locale} clientRoute menu />;
+          return search ? (
+            <NavigationLink entry={{ ...entry, href }} locale={locale} clientRoute search={search} menu />
+          ) : (
+            <NavigationLink entry={entry} locale={locale} clientRoute menu />
+          );
         }}
       </NavigationEntries>
       <p className="hidden p-3 text-sm text-muted-foreground only:block">{m.shell_creation_unavailable()}</p>

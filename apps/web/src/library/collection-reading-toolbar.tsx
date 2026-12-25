@@ -42,6 +42,7 @@ export function CollectionReadingToolbar({
       {children}
       {order ? (
         <PageOrderSelect
+          compact
           label={m.rw_collections_page_order()}
           value={order.value}
           orders={orders}

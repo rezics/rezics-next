@@ -1,5 +1,4 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { LockKeyholeIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { useSession } from '../session';
 import { AccountActionDialog } from '../session/account-action-dialog';
@@ -24,7 +23,6 @@ export function CollectionFollow({
         action={{ label: m.library_follow(), target: title }}
         trigger={
           <Button type="button" variant="outline" className="ui-control">
-            <LockKeyholeIcon aria-hidden />
             {m.library_follow()}
           </Button>
         }

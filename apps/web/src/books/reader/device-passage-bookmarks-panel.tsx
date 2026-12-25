@@ -227,6 +227,7 @@ export function DevicePassageBookmarks({
       <NativeDisclosure
         ref={controls}
         data-bookmarks=""
+        data-reading-pending={!!(name || quotation)}
         className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
         onToggle={(event) => {
           if (event.target !== event.currentTarget) return;

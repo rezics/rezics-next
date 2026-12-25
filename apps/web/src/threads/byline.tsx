@@ -78,7 +78,7 @@ export function Byline({
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
       {showAuthor && !person ? portrait(size) : null}
       <p className={cn('min-w-0 leading-relaxed', !compact && !action && 'flex-1')}>
-        <span className="block min-w-0">
+        <span className={compact ? 'flex min-w-0 flex-wrap items-center gap-x-2' : 'block min-w-0'}>
           {showAuthor ? (
             <span className="inline min-w-0 whitespace-normal [overflow-wrap:anywhere]">
               {deleted ? (
@@ -121,7 +121,7 @@ export function Byline({
           ) : null}
           {(showTime || children) && (
             <MetaLine
-              className={cn('inline text-xs', compact && showAuthor && 'ms-2')}
+              className="inline min-w-0 text-xs"
               items={[
                 showTime && (
                   <time

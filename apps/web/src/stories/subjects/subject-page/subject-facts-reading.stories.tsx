@@ -17,8 +17,8 @@ type Statement = SubjectRead['subject']['statements'][string][number];
 type Snak = Statement['qualifiers'][number];
 const labelledUnit = 'urn:catalogue:unit:folio';
 const unavailableUnit = 'urn:catalogue:unit:undisclosed';
-const relatedId = '00000000-0000-4000-8000-000000000301';
-const secretId = '00000000-0000-4000-8000-000000000302';
+const relatedId = '0193f000-0000-7000-8000-000000000301';
+const secretId = '0193f000-0000-7000-8000-000000000302';
 const longLabel = 'OriginalMeasurementConditionsWithoutBreakOpportunities'.repeat(7);
 const longValue = '原本の測定条件المعلوماتOriginalMeasurement'.repeat(12);
 const external = `https://evidence.example.test/${'original-measurement-'.repeat(15)}?scan=1#fact`;
@@ -27,7 +27,7 @@ const snak = (id: string, data_type: Snak['property']['data_type'], content: unk
   value: { type: 'value', content },
 });
 const statement = (index: number, part: Snak, qualifiers: Snak[] = []): Statement => ({
-  id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+  id: `0193f000-0000-7000-8000-${String(index).padStart(12, '0')}`,
   rank: 'normal',
   ...part,
   qualifiers,
@@ -210,7 +210,7 @@ function FactsReading({
 }
 
 const meta = {
-  title: 'Subjects/Subject Page/Factual Reading',
+  title: 'Subjects/Reading Patterns/Long measurements and evidence',
   id: 'pages-subjects-factual-reading',
   component: FactsReading,
   parameters: {
@@ -218,7 +218,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'UNRUN under MINIMAL. Real configured About, Statements and MoreStatements sections with supplied native DTO variants. Keyboard, 320px, 200% text, RTL, target geometry and visual acceptance await browser execution; these variants establish no native outcome.',
+          'Inspect a measurement, its limits, the related original and external evidence. These isolated examples use extreme lengths and mixed scripts to exercise wrapping, enlarged text and keyboard navigation.',
       },
     },
   },
@@ -231,14 +231,14 @@ async function readableGeometry(canvasElement: HTMLElement) {
   const facts = root.querySelector<HTMLElement>('[data-slot="subject-encyclopedia"], dl[data-slot="subject-facts"]')!;
   const bounds = root.getBoundingClientRect();
   await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
-  for (const element of facts.querySelectorAll<HTMLElement>('dl, dt, dd, a, button')) {
+  for (const element of facts.querySelectorAll<HTMLElement>('dl, dt, dd, a, button, summary')) {
     const box = element.getBoundingClientRect();
     if (!box.width || !box.height) continue;
     await expect(box.left).toBeGreaterThanOrEqual(bounds.left - 1);
     await expect(box.right).toBeLessThanOrEqual(bounds.right + 1);
     await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
     await expect(getComputedStyle(element).textOverflow).not.toBe('ellipsis');
-    if (element.matches('a, button')) {
+    if (element.matches('a, button, summary')) {
       await expect(box.width).toBeGreaterThanOrEqual(44);
       await expect(box.height).toBeGreaterThanOrEqual(44);
     }
@@ -250,17 +250,24 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
   const facts = canvasElement.querySelector<HTMLElement>(
     '[data-slot="subject-encyclopedia"], dl[data-slot="subject-facts"]',
   )!;
-  const nested = facts.querySelector('dd > dl')!;
+  const disclosure = facts.querySelector<HTMLDetailsElement>('[data-slot="fact-qualifiers"]')!;
+  await expect(disclosure.open).toBe(false);
+  const summary = disclosure.querySelector('summary')!;
+  await userEvent.click(summary);
+  await expect(disclosure.open).toBe(true);
+  const nested = disclosure.querySelector('dl')!;
+  const plus = facts.matches('[data-slot="subject-encyclopedia"]') ? '' : '+';
   const canvas = within(canvasElement);
   await expect(facts).toHaveTextContent(
-    '+9007199254740993.12345678901234567890 (≥ +9007199254740993.12345678901234567889; ≤ +9007199254740993.12345678901234567891) m',
+    plus +
+      '9007199254740993.12345678901234567890 (≥ +9007199254740993.12345678901234567889; ≤ +9007199254740993.12345678901234567891) m',
   );
   await expect(facts).toHaveTextContent(`-2.5000 ${m.quantity_unit_unavailable()}`);
-  await expect(facts).toHaveTextContent('+0.000 (≥ -0.001; ≤ +0.001)');
+  await expect(facts).toHaveTextContent(plus + '0.000 (≥ -0.001; ≤ +0.001)');
   await expect(nested).toHaveTextContent(longValue);
-  await expect(nested).toHaveTextContent('+12.00 (≤ +12.50)');
+  await expect(nested).toHaveTextContent(plus + '12.00 (≤ +12.50)');
   if (locale !== 'ja') await expect(nested.querySelector('[lang="ja"]')).toHaveTextContent('関連する原本');
-  await expect(facts.querySelector('[lang="ar"]')).toHaveTextContent('الاسم الأصلي');
+  await expect(nested.querySelector('[lang="ar"]')).toHaveTextContent('الاسم الأصلي');
   const award = [...facts.querySelectorAll('[data-slot="fact-row"]')].find(
     (row) => row.querySelector('dt')?.textContent === 'Award',
   )!;
@@ -279,7 +286,7 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
     await expect(canvasElement.innerHTML).not.toContain(identity);
   const concealed = facts.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]');
   await expect(concealed).toHaveTextContent('Concealed original');
-  await expect(concealed).toHaveTextContent('+777.001');
+  await expect(concealed).toHaveTextContent(plus + '777.001');
   await expect(canvas.queryByRole('link', { name: 'Concealed original' })).toBeNull();
   await expect(canvas.queryByRole('link', { name: 'https://secret.example.test/original' })).toBeNull();
   const item = within(nested as HTMLElement).getByRole('link', { name: '原本の資料' });
@@ -308,6 +315,8 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
     await userEvent.keyboard('{Enter}');
     await expect(destinations).toEqual([item.getAttribute('href'), external]);
     await readableGeometry(canvasElement);
+    await userEvent.click(summary);
+    await expect(disclosure.open).toBe(false);
   } finally {
     canvasElement.removeEventListener('click', stopNavigation);
   }

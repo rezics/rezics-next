@@ -48,6 +48,7 @@ export function BookLanguageControls({
     <details
       key={JSON.stringify(page.address)}
       data-slot="book-language-controls"
+      data-reading-pending={state.state === 'selecting'}
       className="group/languages min-w-0 open:basis-full open:pb-3"
       onToggle={(event) => {
         if (event.currentTarget.open && state.state === 'idle') void visit.load(null);

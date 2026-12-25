@@ -22,6 +22,9 @@ work-budget semantics.
 
 Show what the subject is, why it matters and what the visitor can do. Use a single title, admitted
 artwork, linked contributors and a few identifying facts. Omit a visible About heading before the synopsis.
+Use the selected content language for the text. Let a single short description serve as the introduction
+when it is the only passage. Omit an absent introduction. Keep real language or version choices, spoiler
+controls and unavailable-document recovery with the passage.
 Expand long text in place. A short tag or credit list uses More and Less at its end. When the complete list
 needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
 classification, corrections, sources, activity history and private purchase records reachable from the page.
@@ -165,6 +168,10 @@ beside its label and chevron. Let long labels wrap when needed. Leave the lower 
 Use the same destination admission, locale,
 Context, return address and count as the view directory. Preserve the family’s existing inline destinations
 when they already cover this journey. A work, an individual edition and an adaptation retain separate identities.
+
+Keep up to three qualifiers beside their fact. For longer sets, offer a count and expand them in place.
+Use the available width inside the value column to decide when the qualifier and its label need separate
+lines. Preserve each exact figure and each independently actionable source.
 
 ### Read a Subject in depth
 

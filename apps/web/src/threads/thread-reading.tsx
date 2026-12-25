@@ -831,7 +831,7 @@ export function ThreadReading({
       size="sm"
       variant="outline"
       aria-controls={canFocusReply ? 'reply' : undefined}
-      className="ui-control ms-auto w-full rounded-full px-4 shadow-none sm:w-auto"
+      className="ui-control ms-auto rounded-full px-4 shadow-none"
       onClick={() => {
         if (canFocusReply && currentReplyAccess()) selectReplyParent(replyTargetRef.current.parentId);
       }}
@@ -961,7 +961,7 @@ export function ThreadReading({
                 isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
                 hash={location.hash}
                 listRef={postList}
-                renderPost={(row) => {
+                renderPost={(row, parentInPath) => {
                   const post = posts.posts[row.index]!;
                   const firstPost = post.id === thread.firstPost.id;
                   const reply =
@@ -1040,6 +1040,7 @@ export function ThreadReading({
                         rememberThreadSlug(thread.id, title);
                         if (!isPageCallbackCurrent()) return;
                       }}
+                      parentInPath={parentInPath}
                       replyParents={replyParents}
                       replyParentReader={parentReader}
                       replyPending={replyPending || !replyAvailable}

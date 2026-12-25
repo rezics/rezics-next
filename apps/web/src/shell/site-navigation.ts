@@ -1,7 +1,7 @@
 import { createNavigation } from './navigation';
 import { m } from '../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { Tags, ChartNoAxesCombined, FileText, MessageSquarePlus, FilePenLine } from 'lucide-react';
+import { BookOpen, Tags, ChartNoAxesCombined, FileText, MessageSquarePlus, FilePenLine } from 'lucide-react';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { myLogsNavigation } from '../library/my-logs';
 import { zonesNavigation } from '../features/zones/manage/navigation';
@@ -22,9 +22,10 @@ export const siteNavigation = createNavigation([
     id: 'shell.global-discussion',
     kind: 'creation',
     group: 'create',
+    signedIn: true,
+    guestSignIn: true,
     order: 0,
     href: `/discussions/new/${PAGE_GLOBAL_CONTEXT}`,
-    signedIn: true,
     icon: MessageSquarePlus,
     label: ({ locale }) => m.shell_global_discussion({}, { locale }),
   },
@@ -32,12 +33,24 @@ export const siteNavigation = createNavigation([
     id: 'shell.studio-draft',
     kind: 'creation',
     group: 'create',
+    signedIn: true,
+    guestSignIn: true,
     order: 1,
     href: '/studio?section=create',
     match: 'query',
-    signedIn: true,
     icon: FilePenLine,
-    label: ({ locale }) => m.studio_workspace_create({}, { locale }),
+    label: ({ locale }) => m.studio_account_create({}, { locale }),
+  },
+  {
+    id: 'shell.studio-home',
+    kind: 'creation',
+    group: 'create',
+    signedIn: true,
+    guestSignIn: true,
+    order: 2,
+    href: '/studio',
+    icon: BookOpen,
+    label: ({ locale }) => m.studio_title({}, { locale }),
   },
   {
     id: 'commerce.creator-offers',

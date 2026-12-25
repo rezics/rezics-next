@@ -45,6 +45,7 @@ async function view(
         visit,
         locale,
         section,
+        createBook: () => section === 'overview' ? createElement('button', {}, 'First book') : null,
         historyNative: {
           listHistory: async () => {
             throw new Error('History requires explicit selection');
@@ -76,12 +77,15 @@ test('coverage and sparse empty pages are distinct from a complete empty invento
       );
       expect(page.getByRole('link', { name: m.studio_books_reopen() }).getAttribute('href')).toContain('books=1');
     }
+    const overview = screen.render('overview');
+    expect(overview.queryByRole('button', { name: 'First book' }) !== null).toBe(complete);
     screen.finish();
   }
   const sparse = await view('complete', 'opaque-sparse');
   const page = sparse.render();
   expect(page.getByRole('button', { name: m.studio_books_more() })).toBeDefined();
   expect(page.queryByText(m.studio_books_empty())).toBeNull();
+  expect(sparse.render('overview').queryByRole('button', { name: 'First book' })).toBeNull();
   sparse.finish();
 });
 

@@ -4,11 +4,13 @@
 the current item. The artwork inspector supports zoom, image navigation, credits, suitability, retry and focus
 return. Video playback requires a deliberate choice. The desktop navigation keeps its usual expanded
 or collapsed state. Size the columns from the available page width after navigation.
-In the narrow left column, group the cover, studio, public score, short description, tags, form, platforms
-and first release date. Stack the two [Library actions](../../../library/subject-collection-journey.md#placement-on-subject-pages)
-below these facts, with the current state above Add to collection. The wider right column keeps the
-gallery and the single strip of current players and wish-list counts together. On narrow screens this
-media group follows the title. Omit the media column when no gallery is available.
+With a gallery, group the cover, studio, public score, short description, tags, form, platforms and
+first release date in the narrow column. Keep the gallery and current player counts together in the
+wider column. On narrow screens this media group follows the title.
+Without a gallery, place the introduction beside the cover and its actions where space permits. Let
+the introduction use the full width when there is no cover. Link the Details heading to the complete facts.
+Use one [Collections control](../../../library/subject-collection-journey.md#placement-on-subject-pages)
+for playing state and lists. Show the saved state on that control.
 The common review section owns personal ratings and the invitation to write a review.
 
 The ordinary Subject overview admits Game and Visual Novel work identities through the current immutable Release.
@@ -193,7 +195,8 @@ routes. `pages-library-games--series` opens the three linked works on the North 
 `pages-library-games--game-release` opens an exact release with download destinations. The separate
 `pages-catalogue-game-facts--work-facts` and adjacent examples isolate typed detail states.
 `pages-library-visual-novel-detail--main` mounts the ordinary visual novel route for The Ferryman’s Letters.
-The linked Releases and Characters destinations below the title come from the work's admitted view list.
+Identify a visual novel beside its Releases and Characters links below the title. Destinations come from
+the work's admitted view list. Without either destination, retain the form with publication facts.
 Browser Back restores the corresponding link unless the reader has moved on. The work shares the North Quay
 setting, has an author and download, and makes no claim about a work platform. Contents retains admitted
 downloads even without any authored parts. Omit the empty first stream when it is complete and the work
@@ -201,10 +204,16 @@ already supplies access. Failures and sparse pages still own recovery.
 
 Use Releases to compare software distributions. Keep platform and language first and the full supported
 date in each row, including its accessible link name. Format, year and publisher remain independent filters
-when they distinguish rows. Larger windows also offer title search. Filtering uses admitted fields on the
+when they distinguish rows. When several additional filters or title search are available alongside platform or language, group them in a disclosure and retain their current selections in its summary. Filtering uses admitted fields on the
 current page only. A missing language does not inherit the work's languages. The two Windows releases of
 The Ferryman’s Letters have the same title in the same year. Only the August release lists Traditional Chinese.
-The Linux release leaves language unspecified. Exact links open a separate tab so the selection survives.
+The Linux release leaves language unspecified. Keep platforms and languages together, visually separate
+from the date, format and publisher. Only a native missing language field supplies the unspecified option.
+When there is no match but unspecified releases satisfy the other filters, let the reader explicitly switch
+the language filter to that option. Keep the platform and other selections. Do not treat a withheld field,
+an unreadable release card or a hidden language as evidence of missing data. The two Windows releases can
+be compared directly in `pages-library-visual-novel-detail--windows-releases`. Exact links open a separate
+tab so the selection survives.
 Each fixture tab mounts the real Subject route, including its source address.
 
 See [Visual novel characters](../../pages/README.md#visual-novel-characters) for the other path.

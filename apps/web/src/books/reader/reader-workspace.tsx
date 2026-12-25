@@ -13,6 +13,7 @@ type ReaderWorkspaceProps = {
   identity?: ReactNode;
   contents?: ReactNode;
   controls?: ReactNode;
+  beforeTitle?: ReactNode;
   readingPosition?: ReactNode;
   children: ReactNode;
   busy: boolean;
@@ -44,6 +45,7 @@ export function ReaderWorkspace({
   identity,
   contents,
   controls,
+  beforeTitle,
   readingPosition,
   children,
   busy,
@@ -75,12 +77,13 @@ export function ReaderWorkspace({
       ref={rootRef}
       aria-labelledby={headingId}
       aria-busy={busy}
-      className={`mx-auto grid w-full min-w-0 max-w-[68rem] grid-cols-1 gap-2 sm:gap-3 sm:px-5 ${chapter ? 'min-h-dvh grid-rows-[auto_auto_1fr] px-5 pt-[env(safe-area-inset-top)] [--bottom-nav-height:0px] [--shell-header-height:0px]' : 'pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:pt-5'}`}
+      className={`mx-auto w-full min-w-0 max-w-[68rem] gap-2 sm:gap-3 sm:px-5 ${chapter ? 'relative min-h-dvh flex flex-col px-5 pt-[env(safe-area-inset-top)] [--bottom-nav-height:0px] [--shell-header-height:0px]' : 'grid grid-cols-1 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:pt-5'}`}
       lang={locale}
       data-slot="hosted-book-reader"
       data-mobile-tools={mobileToolsHidden ? 'hidden' : 'visible'}
     >
       {chapter && position}
+      {beforeTitle}
       <header
         className={`mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-1 wrap-anywhere ${chapter ? 'justify-items-center pt-5 text-center sm:pt-12' : ''}`}
       >
@@ -116,7 +119,7 @@ export function ReaderWorkspace({
       {controls}
       {!chapter && position}
       <div
-        className={`min-w-0 gap-4 sm:gap-6 ${chapter ? 'flex flex-col' : 'grid grid-cols-1'}`}
+        className={`min-w-0 gap-4 sm:gap-6 ${chapter ? 'flex flex-1 flex-col' : 'grid grid-cols-1'}`}
         data-slot="reading-content"
       >
         {children}

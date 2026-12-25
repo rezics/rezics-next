@@ -138,10 +138,11 @@ export function createCheckpointPosition(
   article: RefObject<HTMLElement | null>,
   isCurrent: () => boolean,
   resumeHeading?: RefObject<HTMLHeadingElement | null>,
+  scrolledIntoChapter = false,
 ): ReaderPassagePosition & { connect: () => () => void } {
   let opening: DocumentPosition | null = null;
   let connected = false;
-  let attempted = false;
+  let attempted = scrolledIntoChapter;
   let moved = false;
   let armed = false;
   let startX = 0;

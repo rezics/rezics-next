@@ -1,7 +1,9 @@
 import type { SubjectRead } from '@rezics/client';
 import { pageDocumentReferences, pickText } from '@rezics/composition';
 import { coverOf } from '../../../media/summary';
-import { subjectHref } from '../../../subject/subject-href';
+import { CHARACTER_QUALIFIER, VOICE_PROPERTY } from '../../../subject/cast';
+import { LANGUAGE_PROPERTY, languageName } from '../../../subject/language';
+import { relationTargetHref } from '../edition-work';
 import { timePresentation } from '../../../subject/reader';
 import { quantityPresentation } from '../../../subject/quantity-presentation';
 import { documentExcerpt } from '../document-excerpt';
@@ -78,7 +80,7 @@ function characterFact(part: Stmt, read: SubjectRead, locale: string): ProfileFa
         text: label.text,
         level,
         ...(label.lang ? { lang: label.lang } : {}),
-        href: subjectHref({ id: content, label: label.text }, locale).href,
+        href: relationTargetHref({ id: content, label: label.text }, locale),
       };
   }
   if (part.property.data_type === 'monolingualtext' && isRecord(content) && typeof content.text === 'string') {
@@ -165,10 +167,79 @@ function visibleDetail(details: CharacterProfileExcerpt | undefined, level: Char
   };
 }
 
+type Performance = {
+  person: string;
+  name: string;
+  lang?: string;
+  languages: string[];
+  level: number;
+};
+
+/** Only this work's disclosed voice statements can identify a performer for one of its characters. */
+export function characterVoices(
+  work: Pick<SubjectRead, 'subject' | 'related'>,
+  appearances: ReadonlySet<string>,
+  locale: string,
+) {
+  const byCharacter = new Map<string, Performance[]>();
+  const voices = (work.subject.statements[VOICE_PROPERTY] ?? []) as Stmt[];
+  for (const part of bestRank(voices)) {
+    const level = spoilerLevel(part);
+    const person = part.value.content;
+    if (
+      part.property.id !== VOICE_PROPERTY ||
+      part.property.data_type !== 'wikibase-item' ||
+      part.value.type !== 'value' ||
+      typeof person !== 'string' ||
+      level > 2
+    )
+      continue;
+    const target = Object.hasOwn(work.related, person) ? work.related[person] : undefined;
+    if (
+      !target ||
+      (target.type !== 'schema:Person' && target.type !== 'schema:Organization') ||
+      ('id' in target && target.id !== person) ||
+      ('redirect' in target && target.redirect != null && target.redirect !== person)
+    )
+      continue;
+    const name = pageText(target.labels, locale);
+    if (!name.text.trim()) continue;
+    const characters = new Set<string>();
+    const languages = new Set<string>();
+    for (const qualifier of part.qualifiers) {
+      const content = qualifier.value.content;
+      if (qualifier.value.type !== 'value' || typeof content !== 'string') continue;
+      if (
+        qualifier.property.id === CHARACTER_QUALIFIER &&
+        qualifier.property.data_type === 'wikibase-item' &&
+        appearances.has(content)
+      )
+        characters.add(content);
+      if (qualifier.property.id === LANGUAGE_PROPERTY && qualifier.property.data_type === 'string') {
+        const language = languageName(content, locale);
+        if (language) languages.add(language);
+      }
+    }
+    for (const id of characters) {
+      const list = byCharacter.get(id) ?? [];
+      if (list.length >= 24) continue;
+      list.push({
+        person,
+        name: name.text,
+        ...(name.lang ? { lang: name.lang } : {}),
+        languages: [...languages],
+        level,
+      });
+      byCharacter.set(id, list);
+    }
+  }
+  return Object.fromEntries(byCharacter);
+}
+
 export function visualNovelCharacterRows(
   items: readonly Item[],
   section: Extract<Section, { ok: true }>,
-  value: Pick<OverviewValue, 'locale' | 'unlabelled'>,
+  value: Pick<OverviewValue, 'locale' | 'unlabelled' | 'context'>,
   level: CharacterSpoilerLevel,
   returnTo?: string,
 ): VisualNovelCharacter[] {
@@ -181,6 +252,13 @@ export function visualNovelCharacterRows(
     ),
   );
   const profiles = section.body.visualNovelCharacterProfiles as Record<string, CharacterProfileExcerpt> | undefined;
+  const voices = section.body.visualNovelCharacterVoices as Record<string, Performance[]> | undefined;
+  const destination = (id: string, label: string) =>
+    withSubjectVisitReturn(
+      relationTargetHref({ id, label }, value.locale, value.context),
+      returnTo ?? '',
+      value.locale,
+    );
   return items.flatMap((item): VisualNovelCharacter[] => {
     const statement = item.statement ? statements.get(item.statement) : undefined;
     if (!statement || spoilerLevel(statement) > level) return [];
@@ -204,11 +282,22 @@ export function visualNovelCharacterRows(
         name,
         ...(item.label.lang ? { lang: item.label.lang } : {}),
         role: group,
-        href: withSubjectVisitReturn(
-          subjectHref({ id: item.id, label: name }, value.locale).href,
-          returnTo ?? '',
-          value.locale,
-        ),
+        href: destination(item.id, name),
+        voices:
+          voices && Object.hasOwn(voices, item.id)
+            ? voices[item.id]!.flatMap((voice) =>
+                voice.level <= level
+                  ? [
+                      {
+                        text: voice.name,
+                        ...(voice.lang ? { lang: voice.lang } : {}),
+                        href: destination(voice.person, voice.name),
+                        languages: voice.languages,
+                      },
+                    ]
+                  : [],
+              )
+            : [],
         portrait: coverOf(item.summary),
       },
     ];

@@ -2198,7 +2198,7 @@ function CollectionPageLifetime({
               <Button
                 type="button"
                 variant="ghost"
-                className="ui-control max-sm:size-11 max-sm:p-0"
+                className="ui-control sr-only focus:not-sr-only focus:px-3"
                 title={m.rwshelfspot_page_links()}
                 aria-controls={pageLinksId}
                 onClick={() => {
@@ -2206,7 +2206,7 @@ function CollectionPageLifetime({
                   pageLinks.current?.scrollIntoView?.({ block: 'center' });
                 }}
               >
-                <span className="max-sm:sr-only">{m.rwshelfspot_page_links()}</span>
+                {m.rwshelfspot_page_links()}
                 <ArrowDownIcon aria-hidden="true" />
               </Button>
             ) : null}
@@ -2234,7 +2234,7 @@ function CollectionPageLifetime({
             <section
               ref={draftList}
               className="min-w-0"
-              aria-labelledby="collection-member-canvas-heading"
+              aria-labelledby={editing ? 'collection-member-canvas-heading' : undefined}
               data-collection-member-canvas
             >
               <h2
@@ -2894,7 +2894,7 @@ function CollectionPageLifetime({
             ref={pageLinks}
             id={pageLinksId}
             tabIndex={showPageJump ? -1 : undefined}
-            aria-label={m.library_collection_members()}
+            aria-label={m.rwshelfspot_page_links()}
             aria-description={
               readMembers.length > 1
                 ? `${page.title} · ${collectionPositionScopeMessage(readPositionScope)}`

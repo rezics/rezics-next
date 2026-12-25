@@ -60,12 +60,13 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
     ['history', History, { section: 'history' }],
   ] as const;
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-4xl gap-6 px-4 py-6 wrap-anywhere sm:gap-8">
+    <div className="mx-auto grid w-full min-w-0 max-w-4xl gap-5 px-1 py-3 wrap-anywhere sm:gap-8 sm:px-4 sm:py-6">
       <ShellContextNavigation workspace label={m.studio_title()}>
         <SidebarMenu>
           {destinations.map(([id, Icon, search]) => (
             <SidebarMenuItem key={id}>
               <Link
+                preload={false}
                 to="/studio"
                 search={search}
                 activeOptions={{ exact: true }}
@@ -78,25 +79,25 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
             </SidebarMenuItem>
           ))}
           <SidebarMenuItem>
-            <Link to="/studio/conversations" search={{}} className={shellNavigationLinkClass}>
+            <Link preload={false} to="/studio/conversations" search={{}} className={shellNavigationLinkClass}>
               <MessagesSquare aria-hidden="true" className="size-4" />
               {m.conversation_title()}
             </Link>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <Link to="/insights/studio" className={shellNavigationLinkClass}>
+            <Link preload={false} to="/insights/studio" className={shellNavigationLinkClass}>
               <ChartNoAxesColumn aria-hidden="true" className="size-4 shrink-0" />
               {m.rw_insights_title()}
             </Link>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <Link to="/insights/conversations" className={shellNavigationLinkClass}>
+            <Link preload={false} to="/insights/conversations" className={shellNavigationLinkClass}>
               <MessageSquareReply aria-hidden="true" className="size-4 shrink-0" />
               <span className="min-w-0 wrap-anywhere">{m.rwcreatorreply_title()}</span>
             </Link>
           </SidebarMenuItem>
           <SidebarMenuItem className="mt-3 border-t border-sidebar-border pt-3">
-            <Link to="/" activeOptions={{ exact: true }} className={shellNavigationLinkClass}>
+            <Link preload={false} to="/" activeOptions={{ exact: true }} className={shellNavigationLinkClass}>
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
               {m.nav_home()}
             </Link>
@@ -108,29 +109,13 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
           <PageHeading>{section === 'overview' ? m.studio_title() : labels[section]}</PageHeading>
           <WorkspaceSectionButton label={m.studio_title()} current={labels[section]} compact={section !== 'overview'} />
         </div>
-        {section === 'overview' ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
-            <StudioAtlasLinks />
-            <Link className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" to="/studio/conversations" search={{}}>
-              <MessagesSquare aria-hidden="true" className="size-4" />
-              {m.conversation_title()}
-            </Link>
-            <Link className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" to="/insights/studio">
-              <ChartNoAxesColumn aria-hidden="true" className="size-4" />
-              {m.rw_insights_title()}
-            </Link>
-            <Link
-              className="ui-touch-target studio-skip min-h-10 gap-2 text-sm"
-              to="/insights/conversations"
-              preload={false}
-            >
-              <MessageSquareReply aria-hidden="true" className="size-4" />
-              {m.rwcreatorreply_title()}
-            </Link>
-          </div>
-        ) : null}
       </header>
       {children}
+      {section === 'overview' ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 empty:hidden">
+          <StudioAtlasLinks />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -151,10 +136,11 @@ export function CreatorDrafts({
     <section aria-labelledby="studio-drafts-heading" className="grid min-w-0 gap-3">
       <div className="studio-section-heading">
         <h2 className="text-lg font-semibold" id="studio-drafts-heading">
-          {m.own_drafts_title()}
+          {m.rw_studio_discussion_drafts()}
         </h2>
         {canCreate ? (
           <Link
+            preload={false}
             to="/studio"
             search={{ section: 'create' }}
             className={buttonVariants({ size: 'lg', className: 'ui-control-lg' })}
@@ -170,12 +156,13 @@ export function CreatorDrafts({
           {shown.map((entry) => (
             <li key={entry.id}>
               <Link
+                preload={false}
                 to="/studio"
                 search={{ postId: entry.id }}
-                className="group flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-md bg-muted/40 px-4 py-4 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className="group flex min-w-0 flex-wrap items-center justify-between gap-3 border-t py-3 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className="grid min-w-0 flex-1 basis-48 gap-1">
-                  <span className="line-clamp-2 font-medium wrap-anywhere">
+                  <span className="line-clamp-2 font-semibold wrap-anywhere">
                     {entry.title?.trim() || m.own_drafts_no_title()}
                   </span>
                   <span className="text-sm text-muted-foreground">
@@ -198,11 +185,16 @@ export function CreatorDrafts({
       ) : null}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {overview && drafts.length > 1 ? (
-          <Link className="ui-touch-target studio-skip min-h-10" to="/studio" search={{ section: 'drafts' }}>
+          <Link
+            preload={false}
+            className="ui-touch-target studio-skip min-h-10"
+            to="/studio"
+            search={{ section: 'drafts' }}
+          >
             {m.studio_workspace_drafts()}
           </Link>
         ) : null}
-        <Link className="ui-touch-target studio-skip min-h-10" to="/drafts">
+        <Link preload={false} className="ui-touch-target studio-skip min-h-10" to="/drafts">
           {m.rw_studio_all_drafts()}
         </Link>
       </div>

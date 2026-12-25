@@ -40,13 +40,13 @@ export const ProjectionStates: Story = {
     const canvas = within(context.canvasElement);
     const number = new Intl.NumberFormat(getLocale());
     const follow = { name: `${m.library_follow()}: ${littlePrinceRealm.title}` };
-    const remove = { name: `${m.library_follow_unfollow()}: ${littlePrinceRealm.title}` };
+    const manage = { name: `${m.library_following()}: ${littlePrinceRealm.title}` };
     const upvote = (count: number) => ({ name: `${m.reaction_upvote()} ${number.format(count)}` });
     const rating = m.subject_ratings_yours({ score: `${number.format(8)} / ${number.format(10)}` });
     const continued = () => within(canvas.getByText(rating).closest('li')!);
     await expect(await canvas.findByText(rating)).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', follow));
-    await expect(await canvas.findByRole('button', remove)).toBeEnabled();
+    await expect(await canvas.findByRole('button', manage)).toBeEnabled();
     await userEvent.click(await continued().findByRole('button', upvote(42)));
     await waitFor(() => expect(continued().getByRole('button', upvote(43))).toHaveAttribute('aria-pressed', 'true'));
     const following = canvas.getByRole('button', { name: m.home_feed_following() });
@@ -56,7 +56,12 @@ export const ProjectionStates: Story = {
     await userEvent.click(toolbar.getByRole('button', { name: m.nav_home() }));
     await expect(await canvas.findByText(rating)).toBeVisible();
     await expect(await continued().findByRole('button', upvote(43))).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(await canvas.findByRole('button', remove));
+    await userEvent.click(await canvas.findByRole('button', manage));
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('button', {
+        name: m.library_follow_unfollow(),
+      }),
+    );
     await expect(await canvas.findByRole('button', follow)).toBeEnabled();
   },
 };

@@ -48,8 +48,8 @@ async function expectWithheld(path: string, occurrenceId: string) {
 }
 
 async function createBook(page: Page, title: string) {
-  const inventory = page.getByRole('region', { name: 'Your hosted books', exact: true });
-  await inventory.getByRole('link', { name: 'Open hosted books', exact: true }).click();
+  const inventory = page.getByRole('region', { name: 'Your books', exact: true });
+  await inventory.getByRole('link', { name: 'Manage books', exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get('books') === '1');
   await button(inventory, 'New book').waitFor();
   const start = (await fixture.stack.sampleKernelRequests()).length;

@@ -1,12 +1,12 @@
 import { useLayoutEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, within, waitFor } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import { SubjectHeaderActions } from '../../../features/pages/subject-reactions-view';
 import { SubjectPage } from '../../../features/pages/subject';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
 import { subjectTabs } from '../../../features/pages/views';
-import { RatingsPreviewContext } from '../../../features/pages/subject-ratings-view';
+import { RatingControlContext, RatingsPreviewContext } from '../../../features/pages/subject-ratings-view';
 import { SubjectLibrarySlot } from '../../../library/subject-slot-view';
 import { AppShell } from '../../../shell/shell';
 import { m } from '../../../paraglide/messages.js';
@@ -37,47 +37,52 @@ function CompleteReadingPage({ domain, state }: { domain: ReadingExampleDomain; 
   return (
     <PatternStory visitor="Signed Out" path={path}>
       <AppShell>
-        <RatingsPreviewContext.Provider value={ratings}>
-          <SubjectPage
-            page={page}
-            view="overview"
-            locale={locale}
-            messages={subjectPageMessages()}
-            tabs={subjectTabs(page)}
-            tabLabels={viewTabLabels()}
-            typeLabel={pickText(release.types[identity.type]?.labels ?? {}, locale).text}
-            renderJsonLd={false}
-            actions={({ id, type }) => (
-              <SubjectHeaderActions
-                id={id}
-                reactions={null}
-                signedIn={false}
-                returnTo={path}
-                canonicalHref={path}
-                verification={{
-                  sitekey: '1x00000000000000000000AA',
-                  scriptUrl: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
-                }}
-              >
-                <SubjectLibrarySlot
-                  subject={{ id, type, label: identity.title }}
-                  locale={locale}
-                  data={{
-                    session: 'signed-out',
-                    csrfToken: null,
-                    entryAvailable: false,
-                    entry: null,
-                    publicCollections: null,
-                    publicCollectionsNext: null,
-                    collectionsLoaded: false,
-                    collections: null,
-                    labels: null,
+        <RatingControlContext.Provider
+          value={{ subjectId: identity.id, locale, session: 'signed-out', returnTo: path, own: undefined }}
+        >
+          <RatingsPreviewContext.Provider value={ratings}>
+            <SubjectPage
+              page={page}
+              view="overview"
+              locale={locale}
+              messages={subjectPageMessages()}
+              tabs={subjectTabs(page)}
+              tabLabels={viewTabLabels()}
+              typeLabel={pickText(release.types[identity.type]?.labels ?? {}, locale).text}
+              renderJsonLd={false}
+              actions={({ id, type }) => (
+                <SubjectHeaderActions
+                  id={id}
+                  reactions={null}
+                  signedIn={false}
+                  returnTo={path}
+                  canonicalHref={path}
+                  verification={{
+                    sitekey: '1x00000000000000000000AA',
+                    scriptUrl: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
                   }}
-                />
-              </SubjectHeaderActions>
-            )}
-          />
-        </RatingsPreviewContext.Provider>
+                >
+                  <SubjectLibrarySlot
+                    presentation={domain === 'book' ? 'book' : 'detail'}
+                    subject={{ id, type, label: identity.title }}
+                    locale={locale}
+                    data={{
+                      session: 'signed-out',
+                      csrfToken: null,
+                      entryAvailable: false,
+                      entry: null,
+                      publicCollections: null,
+                      publicCollectionsNext: null,
+                      collectionsLoaded: false,
+                      collections: null,
+                      labels: null,
+                    }}
+                  />
+                </SubjectHeaderActions>
+              )}
+            />
+          </RatingsPreviewContext.Provider>
+        </RatingControlContext.Provider>
       </AppShell>
     </PatternStory>
   );
@@ -111,6 +116,9 @@ function example(domain: ReadingExampleDomain, state: ReadingExampleState): Stor
       await expect(details).not.toHaveAttribute('open');
       const headers = canvasElement.querySelectorAll<HTMLElement>('[data-slot="subject-header"]');
       await expect(headers).toHaveLength(1);
+      await waitFor(() => expect(headers[0]!.querySelector('[data-library-sign-in="collection"]')).toBeVisible());
+      await expect(headers[0]!.querySelectorAll('[data-library-sign-in]')).toHaveLength(1);
+      await expect(headers[0]!).not.toHaveTextContent(m.subject_rating_control_unavailable());
       await expect(within(headers[0]!).getByRole('button', { name: m.report_more() })).toBeVisible();
       await expect(title.textContent).not.toMatch(/schema:|wd:/);
       const base = subjectHref({ id: fixture.identity.id, label: fixture.identity.title }, getLocale()).href;
@@ -124,8 +132,8 @@ function example(domain: ReadingExampleDomain, state: ReadingExampleState): Stor
         if (domain === 'book') {
           await expect(fourthReview).toBeVisible();
           const sources = await canvas.findByRole('region', { name: m.subject_sources() });
-          await expect(within(sources).getByRole('link', { name: 'Generated fixture' })).toBeVisible();
-          await expect(within(headers[0]!).queryByRole('link', { name: 'Generated fixture' })).toBeNull();
+          await expect(within(sources).getByText('Generated preview illustration')).toBeVisible();
+          await expect(headers[0]!.querySelector('[data-cover-credit]')).toBeNull();
         } else await expect(fourthReview).not.toBeInTheDocument();
       }
     },

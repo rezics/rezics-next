@@ -98,7 +98,7 @@ export const FollowAndRemove: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_follow() }));
     await expect(canvas.getByRole('status')).toHaveTextContent(m.library_following());
-    await expect(canvas.getByRole('button', { name: m.library_follow_visibility() })).toBeEnabled();
+    await expect(canvas.getAllByRole('button')).toHaveLength(1);
     await userEvent.click(canvas.getByRole('button', { name: m.library_follow_unfollow() }));
     await expect(canvas.getByText(m.library_follow_removed())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.library_follow() })).toBeEnabled();

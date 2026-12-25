@@ -378,8 +378,8 @@ function GameWindow({
       ) : null}
       {page && !page.admitted ? <p role="status">{m.game_reader_unsupported({}, o)}</p> : null}
       {bound && embedded && (
-        <div className={cn(gameColumns, '@2xl/game:grid-cols-[minmax(0,1fr)_var(--game-rail)]')}>
-          <div className="min-w-0 space-y-8">
+        <div className={cn(gameColumns, '@2xl/game:has-[>div:not(:empty)]:grid-cols-[minmax(0,1fr)_var(--game-rail)]')}>
+          <div className="min-w-0 space-y-8 empty:hidden">
             {!destinations?.contents && (
               <GameExternalLinks
                 subject={page.public.subject}

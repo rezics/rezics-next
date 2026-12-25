@@ -62,7 +62,12 @@ import { PublicationContext } from './thread-context';
 import { ThreadSubjects } from './thread-subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from './thread-reading';
 import { SavedDiscussions } from './saved-discussions';
-import { DiscussionPositionEntry, DiscussionPositionProvider, SaveDiscussionPosition } from './thread-reading-position';
+import {
+  DiscussionPositionEntry,
+  DiscussionPositionProvider,
+  SaveDiscussionPosition,
+  SavedPostMarker,
+} from './thread-reading-position';
 import { ThreadUnread } from './thread-unread';
 import { threadPageOperation, threadPageViewerMatches } from './thread-page-advice';
 import type { ThreadPageObservation } from './thread-page';
@@ -260,6 +265,15 @@ export function ThreadReadingHeader(
           locale={getLocale()}
         />
       </div>
+      {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
+        <DiscussionPositionEntry
+          heading
+          thread={{ id: page.thread.id, title }}
+          placeReturn={origin}
+          pollReturn={directoryReturn}
+          subjectReturn={subjectReturn}
+        />
+      ) : null}
       {publicationReturnCurrent && page.linkedPostUnavailable ? (
         <div data-slot="conversation-status" role="status" className="space-y-2">
           <p>{m.thread_post_unavailable()}</p>
@@ -928,6 +942,7 @@ export function ThreadReadingPost({
   onMutation,
   onPageRefresh,
   onOpeningPostChange,
+  parentInPath,
   replyParents,
   replyParentReader,
   replyPending,
@@ -972,6 +987,7 @@ export function ThreadReadingPost({
   onMutation: () => Promise<void>;
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onOpeningPostChange: (restored: boolean) => void;
+  parentInPath?: boolean;
   replyParents: ReplyParents;
   replyParentReader?: ReplyParentReader | undefined;
   replyPending: boolean;
@@ -1639,9 +1655,17 @@ export function ThreadReadingPost({
         </PostInspection>
       }
       context={
-        post.parentId ? (
-          <ReplyContext parentId={post.parentId} parents={replyParents} authors={authors} reader={replyParentReader} />
-        ) : null
+        <>
+          <SavedPostMarker postId={post.id} />
+          {post.parentId && post.parentId !== post.id && !parentInPath ? (
+            <ReplyContext
+              parentId={post.parentId}
+              parents={replyParents}
+              authors={authors}
+              reader={replyParentReader}
+            />
+          ) : null}
+        </>
       }
     >
       {editing ? (

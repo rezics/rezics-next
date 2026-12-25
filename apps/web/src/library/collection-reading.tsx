@@ -242,6 +242,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       (!hideFinished || !completedPositions.has(index)) && (!pageType || members[index]?.subject?.type === pageType),
   );
   const visibleMemberCount = positions.length;
+  const showPositionScope = positionScope !== 'first' || order !== 'original' || hideFinished || !!pageType;
   const matches = find
     ? positions.filter((index) => {
         const member = members[index]!;
@@ -480,8 +481,11 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         </p>
       ) : null}
       {(visibleMemberCount > 0 || !!pageType) && !exactOccurrence && positionScope ? (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <p data-slot="collection-reading-position-scope" className="text-xs leading-relaxed text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 has-[>.sr-only:only-child]:contents">
+          <p
+            data-slot="collection-reading-position-scope"
+            className={showPositionScope ? 'text-xs leading-relaxed text-muted-foreground' : 'sr-only'}
+          >
             {collectionPositionScopeMessage(positionScope)}
           </p>
           {types.size > 1 && (

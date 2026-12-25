@@ -111,6 +111,9 @@ export function HostedBookCheckpointControls({
   return (
     <section
       ref={controlsRef}
+      data-reading-pending={
+        !!(busy || replacement || originalAction || inspecting || replay || recoverCurrent || positionReview)
+      }
       aria-labelledby={`${resultId}-heading`}
       className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1"
     >

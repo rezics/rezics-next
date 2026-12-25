@@ -37,7 +37,7 @@ export function PostReadingFrame({
           {controls}
         </header>
         {context ? (
-          <div data-slot="post-reading-context" className="mb-1 min-w-0 [overflow-wrap:anywhere]">
+          <div data-slot="post-reading-context" className="mb-1 min-w-0 empty:hidden [overflow-wrap:anywhere]">
             {context}
           </div>
         ) : null}

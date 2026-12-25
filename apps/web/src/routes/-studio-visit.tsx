@@ -154,7 +154,6 @@ export default function StudioVisit({
   if (section === 'editor' || section === 'create') return <StudioCanvas>{account}</StudioCanvas>;
   return (
     <CreatorCenter section={section}>
-      {account}
       {section !== 'drafts' ? (
         <StudioBooksVisit
           source={source}
@@ -165,6 +164,7 @@ export default function StudioVisit({
           csrfToken={csrfToken}
         />
       ) : null}
+      {account}
     </CreatorCenter>
   );
 }
@@ -178,7 +178,10 @@ function StudioCanvas({
 }) {
   return (
     <div className="mx-auto w-full max-w-screen-2xl px-1 pb-6 sm:px-4">
-      <nav className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground" aria-label={m.studio_account_sections()}>
+      <nav
+        className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground"
+        aria-label={m.studio_account_sections()}
+      >
         <Link className="inline-flex min-h-11 items-center hover:underline" to="/studio" search={{}}>
           {m.rw_studio_overview()}
         </Link>
@@ -439,7 +442,7 @@ function StudioAccountVisit({
     return (
       <section aria-labelledby="studio-drafts-heading" className="studio-stack">
         <h2 id="studio-drafts-heading" className="text-lg font-semibold">
-          {m.own_drafts_title({}, { locale })}
+          {m.rw_studio_discussion_drafts({}, { locale })}
         </h2>
         <p role="alert">{loaded.message}</p>
         <Button className="ui-control" type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
@@ -742,7 +745,9 @@ function BookStudioVisit({
   if (chapter && !manuscript) {
     return (
       <StudioMessage message={m.studio_document_operation_unavailable({}, { locale })}>
-        <a className="studio-skip" href={bookHref}>{manuscriptCopy[locale].openBook}</a>
+        <a className="studio-skip" href={bookHref}>
+          {manuscriptCopy[locale].openBook}
+        </a>
       </StudioMessage>
     );
   }

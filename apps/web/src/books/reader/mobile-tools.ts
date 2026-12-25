@@ -53,15 +53,15 @@ function moved(touch: Touch, event: PointerEvent<HTMLElement>) {
 }
 
 /** The gesture only observes touches. The browser still owns default scrolling and selection. */
-export function useMobileReaderTools(visit: object | null, isCurrent: () => boolean) {
-  const [hiddenVisit, setHiddenVisit] = useState<object | null>(null);
+export function useMobileReaderTools(visit: object | null, isCurrent: () => boolean, immersive = false) {
+  const [toggled, setToggled] = useState<object | null>(null);
   const candidate = useRef<Touch | null>(null);
   const cancel = () => {
     candidate.current = null;
   };
 
   return {
-    hidden: visit !== null && visit === hiddenVisit,
+    hidden: visit !== null && (visit === toggled) !== immersive,
     onPointerDown(event: PointerEvent<HTMLElement>) {
       cancel();
       if (!visit || !isCurrent() || !isCentralReadingTouch(event)) return;
@@ -97,7 +97,7 @@ export function useMobileReaderTools(visit: object | null, isCurrent: () => bool
         return;
       const viewport = event.currentTarget.ownerDocument.defaultView!;
       if (touch.scrollX !== viewport.scrollX || touch.scrollY !== viewport.scrollY) return;
-      setHiddenVisit((previous) => (previous === visit ? null : visit));
+      setToggled((previous) => (previous === visit ? null : visit));
     },
   };
 }

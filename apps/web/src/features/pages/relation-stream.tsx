@@ -241,16 +241,19 @@ function EditionList({
     props.value.locale,
     props.value.reader.spoilerLevel,
   );
-  const visible = items.filter(filters.matches).map((item) => ({
-    ...item,
-    notes: [...filters.notes(item), ...item.notes],
-  }));
+  const exact = items.every((item) => isExactEdition(item, work));
+  const visible = items.filter(filters.matches).map((item) => {
+    const release = software && exact ? filters.release(item) : undefined;
+    return {
+      ...item,
+      ...(release ? { release } : {}),
+      notes: [...(release?.publication ?? filters.notes(item)), ...item.notes],
+    };
+  });
   return (
     <>
       {filters.controls}
-      {visible.length > 0 && (
-        <CoverList {...props} editionRows={items.every((item) => isExactEdition(item, work))} items={visible} />
-      )}
+      {visible.length > 0 && <CoverList {...props} editionRows={exact} items={visible} />}
     </>
   );
 }

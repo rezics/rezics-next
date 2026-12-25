@@ -1,12 +1,18 @@
-import type { KernelClient } from '@rezics/client';
+import type { KernelClient, SubjectRead } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { readWithin } from '../../../kernel/read-deadline';
 import { pageContext, type SubjectPageData } from '../page-model';
 import { admitRelationPage } from '../relation-page-admission';
 import { relationItemRows } from '../relation-item-identity';
 import { isRecord } from '../shared';
-import { subjectRead } from '../subject-read';
-import { characterProfileExcerpt, characterProperty, visualNovelType, type CharacterProfileExcerpt } from './model';
+import { subjectBody, subjectRead } from '../subject-read';
+import {
+  characterVoices,
+  characterProfileExcerpt,
+  characterProperty,
+  visualNovelType,
+  type CharacterProfileExcerpt,
+} from './model';
 
 /** One admitted Characters window owns these independent Global or Realm profile excerpts. */
 export async function enrichVisualNovelCharacters(
@@ -16,6 +22,7 @@ export async function enrichVisualNovelCharacters(
   authorization: string | undefined,
   signal?: AbortSignal,
   overviewType?: string,
+  overview?: SubjectPageData,
 ): Promise<SubjectPageData> {
   if (page.requestedView !== 'characters' || !page.subject) return page;
   const type = overviewType ?? subjectRead(page)?.subject.type;
@@ -38,6 +45,7 @@ export async function enrichVisualNovelCharacters(
       : [],
   );
   const context = page.context?.id ?? PAGE_GLOBAL_CONTEXT;
+  let work: Pick<SubjectRead, 'subject' | 'related'> | undefined = subjectBody(overview ?? page);
   if (!type) {
     // Selected continuation documents load only their relation window. Recheck the work in that same Context.
     try {
@@ -58,6 +66,7 @@ export async function enrichVisualNovelCharacters(
         identity.data.subject.context !== context
       )
         return page;
+      work = identity.data;
     } catch {
       signal?.throwIfAborted();
       return page;
@@ -65,6 +74,10 @@ export async function enrichVisualNovelCharacters(
   }
   const profiles: Record<string, CharacterProfileExcerpt> = {};
   const ids = [...new Set(targets)].slice(0, 24);
+  const voices =
+    work?.subject.id === page.subject && work.subject.type === visualNovelType && work.subject.context === context
+      ? characterVoices(work, new Set(ids), locale)
+      : undefined;
   const deadline = AbortSignal.timeout(2400);
   const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   for (let start = 0; start < ids.length && !requestSignal.aborted; start += 6) {
@@ -93,6 +106,16 @@ export async function enrichVisualNovelCharacters(
   signal?.throwIfAborted();
   return {
     ...page,
-    reads: { ...page.reads, [key]: { ...result, body: { ...body, visualNovelCharacterProfiles: profiles } } },
+    reads: {
+      ...page.reads,
+      [key]: {
+        ...result,
+        body: {
+          ...body,
+          visualNovelCharacterProfiles: profiles,
+          ...(voices ? { visualNovelCharacterVoices: voices } : {}),
+        },
+      },
+    },
   };
 }

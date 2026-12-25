@@ -96,11 +96,50 @@ const boundaries: ThreadReadingPage = {
         ...rows[1]!,
         id: id(500 + index),
         parentId: index ? id(499 + index) : rows[1]!.id,
+        authorId: readers[index % readers.length]!.id,
+        body: fromPlainText(
+          [
+            'Does anyone have a recording in the original language?',
+            'Our library has two readings on tape.',
+            'Can we borrow them?',
+            'Only the later one. The earlier tape is too fragile.',
+            'I remember hearing it in school.',
+            'How does the poet read that last line?',
+            'She pauses in the middle and starts over.',
+            'Is the second reading any different?',
+            'Yes, the repetition is missing.',
+          ][index]!,
+          'blocks',
+        ),
       })),
-      { ...rows[1]!, id: id(400), parentId: id(401) },
-      { ...rows[1]!, id: id(401), parentId: id(400) },
-      { ...rows[1]!, id: id(402), parentId: id(402) },
-      { ...rows[1]!, id: id(403), parentId: id(999) },
+      {
+        ...rows[1]!,
+        id: id(400),
+        authorId: readers[0]!.id,
+        body: fromPlainText('The piano analogy helped me.', 'blocks'),
+        parentId: id(401),
+      },
+      {
+        ...rows[1]!,
+        id: id(401),
+        authorId: readers[1]!.id,
+        body: fromPlainText('I thought of a quiet chord too.', 'blocks'),
+        parentId: id(400),
+      },
+      {
+        ...rows[1]!,
+        id: id(402),
+        authorId: readers[2]!.id,
+        body: fromPlainText('Did you read the short version first?', 'blocks'),
+        parentId: id(402),
+      },
+      {
+        ...rows[1]!,
+        id: id(403),
+        authorId: readers[3]!.id,
+        body: fromPlainText('I found another version in a magazine.', 'blocks'),
+        parentId: id(999),
+      },
       { ...rows[1]!, id: id(404), parentId: null, availability: 'withheld', body: null, sha256: null, removed: true },
       { ...rows[1]!, id: id(405), parentId: id(404) },
     ],
@@ -191,7 +230,11 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.sort_best() }));
   await userEvent.click(within(origin).getByRole('button', { name: m.thread_reply_to_post() }));
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
-  const parentLink = within(origin).getByRole('link', { name: (name) => name.startsWith(m.thread_reply_parent()) });
+  const path = within(origin).getByLabelText(`#5 ${m.conversation_reply_path()}`);
+  await userEvent.click(path);
+  const parentLink = await within(origin).findByRole('link', {
+    name: (name) => name.startsWith(m.thread_branch_position({ position: 4 })),
+  });
   await userEvent.click(parentLink);
   await expect(parent).toHaveFocus();
   const collapse = within(wrapper).getByRole('button', { name: m.thread_branch_collapse({ count: 8 }) });
@@ -207,7 +250,14 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const back = canvas.getByRole('button', { name: m.thread_branch_return({ position: 5 }) });
   back.focus();
   await userEvent.keyboard('{Enter}');
-  await expect(parentLink).toHaveFocus();
+  await expect(path).toHaveFocus();
+  await userEvent.click(path);
+  const next = await within(origin).findByRole('link', { name: (name) => name.startsWith(m.thread_branch_next()) });
+  await expect(next).toHaveTextContent('An Lin');
+  await userEvent.click(next);
+  await expect(unrelated.querySelector('#post-' + rows[1]!.id)).toHaveFocus();
+  await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 5 }) }));
+  await expect(path).toHaveFocus();
   await expect(origin).toBeVisible();
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
   // The final turn is several posts below the button. Hit-test the actual painted position.
@@ -245,5 +295,7 @@ export const BoundedAndUnavailable: Story = {
     const withheld = canvasElement.querySelector<HTMLElement>(`#post-${id(405)}`)!;
     await expect(within(withheld).getByRole('link', { name: m.thread_reply_parent_unavailable() })).toBeVisible();
     await expect(canvasElement.querySelectorAll('[data-relationship-stop="cycle"]')).toHaveLength(3);
+    const self = canvasElement.querySelector<HTMLElement>(`#post-${id(402)}`)!;
+    await expect(self.querySelector('[data-slot="reply-context"]')).toBeNull();
   },
 };

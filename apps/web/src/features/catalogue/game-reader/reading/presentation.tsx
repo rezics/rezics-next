@@ -12,6 +12,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../../paraglide/messages.js';
+import { OverviewTitle } from '../../../pages/overview-section';
 import { FactRow, FactValue } from '../../../pages/fact-rows';
 import type { WorkReadingLink } from '../../work-reading-port';
 import { WorkPublication } from '../../../pages/work-publication';
@@ -104,14 +105,15 @@ export function NovelLinks() {
   if (!props || props.page.public.subject.type !== 'wd:Q689445') return null;
   const { editions, characters } = props.destinations ?? {};
   if (!editions && !characters) return null;
-  return <WorkLinks editions={editions} characters={characters} locale={props.locale} />;
+  return <WorkLinks editions={editions} characters={characters} locale={props.locale} grain={props.page.grain} />;
 }
 
 function WorkLinks({
   editions,
   characters,
   locale,
-}: Pick<GameDestinations, 'editions' | 'characters'> & { locale: string }) {
+  grain,
+}: Pick<GameDestinations, 'editions' | 'characters'> & { locale: string; grain: GameReaderReady['grain'] }) {
   const router = useRouter({ warn: false });
   const group = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -130,7 +132,12 @@ function WorkLinks({
   };
   const o = { locale: locale as never };
   return (
-    <div ref={group} data-slot="visual-novel-links" className="flex min-w-0 flex-wrap items-center gap-x-6">
+    <div ref={group} data-slot="visual-novel-links" className="flex min-w-0 flex-wrap items-center gap-x-4 sm:gap-x-6">
+      {grain.text && (
+        <bdi lang={grain.lang ?? undefined} className="text-sm text-muted-foreground">
+          {grain.text}
+        </bdi>
+      )}
       {editions && (
         <GameDestination href={editions} data-history-return-key={editions} onClick={open} className="gap-1">
           {m.subject_releases({}, o)}
@@ -151,13 +158,23 @@ export function GamePublication() {
   const [platforms] = previewFields(props, ['schema:gamePlatform']);
   const [date] = previewFields(props, ['schema:datePublished']);
   const { grain } = props.page;
+  const showGrain =
+    grain.text &&
+    !(
+      props.page.public.subject.type === 'wd:Q689445' &&
+      (props.destinations?.editions || props.destinations?.characters)
+    );
   return (
     <WorkPublication
       parts={
-        <div className="flex flex-wrap items-center gap-x-3">
-          {grain.text && <span lang={grain.lang ?? undefined}>{grain.text}</span>}
-          {platforms && <PreviewValues {...props} field={platforms} href={props.destinations?.editions} />}
-        </div>
+        showGrain || platforms ? (
+          <div className="flex flex-wrap items-center gap-x-3">
+            {showGrain && <span lang={grain.lang ?? undefined}>{grain.text}</span>}
+            {platforms && <PreviewValues {...props} field={platforms} href={props.destinations?.editions} />}
+          </div>
+        ) : (
+          []
+        )
       }
       dateLabel={m.work_overview_first_released({}, { locale: props.locale as never })}
       published={date && <PreviewValues {...props} field={date} href={props.destinations?.details} />}
@@ -221,12 +238,13 @@ export function GameSidebar(props: PreviewProps) {
     [destinations?.requirements, m.subject_requirements({}, o)],
     [props.page.public.subject.type !== 'wd:Q689445' && destinations?.editions, m.subject_releases({}, o)],
     [destinations?.credits, m.subject_credits({}, o)],
-    [destinations?.details, m.subject_details({}, o)],
   ] as const;
-  if (!fields.length && !links.some(([href]) => href)) return null;
+  if (!fields.length && !destinations?.details && !links.some(([href]) => href)) return null;
   return (
     <aside data-slot="game-sidebar" aria-label={m.subject_details({}, o)} className="min-w-0 space-y-3">
-      <h2 className="text-xl font-semibold">{m.subject_details({}, o)}</h2>
+      <h2 className="text-xl font-semibold">
+        <OverviewTitle title={m.subject_details({}, o)} href={destinations?.details} />
+      </h2>
       <dl className="divide-y divide-border/70 text-sm">
         {fields.map((field) => (
           <div key={field.property} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] gap-3 py-2.5">

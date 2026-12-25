@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { chooseSelectOptionByName } from '../../support/select-option';
+import { collectionButtonName, openBookShelf } from '../../support/book-shelf';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
@@ -205,13 +205,11 @@ type Story = StoryObj<typeof meta>;
 async function libraryLinks(canvasElement: HTMLElement, id: string) {
   const locale = getLocale();
   const title = gameSummary(id, locale).label.value;
-  const page = within(canvasElement);
-  const trigger = await page.findByRole('combobox', { name: m.library_subject_entry() }, { timeout: 15_000 });
-  await waitFor(() => expect(trigger).toBeEnabled());
-  await chooseSelectOptionByName(trigger, m.library_entry_management_playing());
-  const group = await page.findByRole('navigation', { name: m.library_subject_more_options() }, { timeout: 15_000 });
+  await within(canvasElement).findByRole('button', { name: collectionButtonName }, { timeout: 15000 });
+  const { panel } = await openBookShelf({ canvasElement });
+  const group = await within(panel).findByRole('navigation', { name: m.library_subject_more_options() });
   const actions = within(group);
-  const progress = actions.getByRole('link', { name: m.library_subject_start_progress() });
+  const progress = actions.getByRole('link', { name: m.library_progress_index_list_heading() });
   const copies = actions.getByRole('link', { name: m.library_subject_your_copies() });
   await expect(progress).toHaveAttribute('href', `/${locale}/library/progress?subjectId=${id}`);
   await expect(copies).toHaveAttribute('href', `/${locale}/library/copies?subjectId=${id}`);
@@ -237,7 +235,8 @@ export const Main: Story = {
     await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
     const statuses = await lead.findByRole('list', { name: m.work_audience_following() });
     await expect(within(statuses).getByRole('link', { name: /Haruka Aizawa/ })).toBeVisible();
-    await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
+    await expect(await lead.findByRole('button', { name: collectionButtonName })).toBeVisible();
+    await expect(lead.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;
     const bundle = within(section.querySelector<HTMLElement>('[data-content-kind="bundle"]')!);
     for (const id of harbourPackages.packages[2]!.items) {

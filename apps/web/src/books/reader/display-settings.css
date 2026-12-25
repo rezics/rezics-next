@@ -243,3 +243,36 @@
     background: linear-gradient(transparent, var(--background));
   }
 }
+
+/* A pull at the top of the reader belongs to the previous chapter. */
+html:has([data-slot='hosted-book-reader'] [data-slot='chapter-steps']) {
+  overscroll-behavior-y: contain;
+}
+
+/* The printed break reads as a single cue. Reveal explicit steps on keyboard focus
+   and while an unfinished choice prevents a scroll turn. */
+[data-slot='hosted-book-reader']:not(:has([data-reading-pending='true'], details[open]))
+  [data-slot='chapter-steps'][data-continuous='true']:not(:has(:focus-visible)) {
+  & > :last-child {
+    grid-column: 1 / -1;
+    inline-size: fit-content;
+    justify-self: center;
+    align-items: center;
+    text-align: center;
+  }
+  & > :not(:last-child),
+  & [data-slot='step-action'] {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  & [data-slot='scroll-cue'] {
+    display: flex;
+  }
+}
+
+[data-slot='adjacent-text'] [data-slot='post-reading-controls'] {
+  visibility: hidden;
+}

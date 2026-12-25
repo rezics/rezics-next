@@ -285,6 +285,10 @@ export function NavigationEntries({
     )
       entry = { ...entry, current: false };
     if ((kind && entry.kind !== kind) || (entry.desktopOnly && !desktop)) return null;
+    // Guest creation links lead to sign-in. Do not resolve private capabilities for the menu.
+    if (kind === 'creation' && session === 'signed-out') {
+      return entry.guestSignIn && !entry.operation ? <Fragment key={entry.id}>{children(entry)}</Fragment> : null;
+    }
     if (entry.signedIn && (!hydrated || session !== 'signed-in')) {
       return entry.retainWhenUnavailable ? (
         <Fragment key={entry.id}>{children({ ...entry, unavailable: true })}</Fragment>

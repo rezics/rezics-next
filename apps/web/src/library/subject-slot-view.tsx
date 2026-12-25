@@ -1859,7 +1859,7 @@ function SubjectLibrarySlotView({
   const showPanel = quick && (showChooser || allowLike);
   // A guest can ask to sign in, never open a private chooser or submit a default.
   const guest = quick && data.session === 'signed-out';
-  const grouped = !!reading || presentation === 'book';
+  const grouped = quick && bookLayout;
   const guestPanel = guest && (collectionList || (grouped && entryPutAdmitted));
   const stateInCollections = (showPanel || guestPanel) && grouped;
   const primaryCollection = stateInCollections && !reading;
@@ -1867,34 +1867,25 @@ function SubjectLibrarySlotView({
   const hasManagement = canChooseState || (data.entryAvailable && !!entry);
   const progress = useOperation('progress_session.create');
   const historyAvailable = useOperation('progress_session.list');
-  const progressLink = data.session === 'signed-in' && historyAvailable && data.entryAvailable && !!entry && (
-    <Link
-      to="/library/progress"
-      search={{ subjectId: subject.id }}
-      state={subjectProgressEntryLocationState(returnTo) as never}
-      preload={false}
-      className={personalLinkClass}
-      aria-description={subject.label}
-    >
-      {m.library_progress_index_list_heading()}
-    </Link>
-  );
   const copies = useOperation('copy.list');
-  const shelfLinks = (data.session === 'signed-in' || allowLike) && (progress || copies) && (
+  const savedPanel = stateInCollections && data.session === 'signed-in' && data.entryAvailable && !!entry;
+  const records = savedPanel && historyAvailable;
+  const shelfLinks = (data.session === 'signed-in' || allowLike) && (records || progress || copies) && (
     <nav
       data-library-subject-links
       aria-label={m.library_subject_more_options()}
       className="flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full"
     >
-      {progress && (
+      {(records || progress) && (
         <Link
           to="/library/progress"
           search={{ subjectId: subject.id }}
           state={subjectProgressEntryLocationState(returnTo) as never}
+          preload={false}
           className={personalLinkClass}
           aria-description={subject.label}
         >
-          {m.library_subject_start_progress()}
+          {records ? m.library_progress_index_list_heading() : m.library_subject_start_progress()}
         </Link>
       )}
       {copies && (
@@ -1985,7 +1976,7 @@ function SubjectLibrarySlotView({
           {stateInCollections && !editing && (
             <div className="mb-1 grid min-w-0 gap-1 empty:hidden">
               {stateControl(false)}
-              {progressLink}
+              {savedPanel && shelfLinks}
               {!canChooseState && entry && data.entryAvailable && (
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   {manageLink}
