@@ -10,6 +10,7 @@ import {
   type AtlasDraft,
   type AtlasEvent,
   type AtlasSheet,
+  type AtlasReference,
   type AtlasSource,
   type AtlasWindow,
 } from '@rezics/document/atlas';
@@ -20,11 +21,35 @@ export const eventLimit = 256;
 export const targetPattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export type StudioOrigin = {
+  view?: AtlasReference | undefined;
   atlas: AtlasDetail | null;
   copy: boolean;
   realmId: string | undefined;
   source: AtlasSource | undefined;
 };
+
+// A changed parent, date or branch can move a marker outside the incoming reading window.
+export function studioDestination(
+  definition: AtlasDefinition,
+  active: { sheet?: string | undefined; marker?: string | undefined },
+  entry?: AtlasReference,
+) {
+  const { sheets, branches, initial, start, end } = definition;
+  const index = new Map(sheets.map((sheet) => [sheet.key, sheet]));
+  const sheet = active.sheet && index.get(active.sheet);
+  if (!sheet) return {};
+  const period = atlasPeriod(index, sheet, active.marker);
+  if (!period) return {};
+  const branch = period.branch ?? (entry?.branch && branches.includes(entry.branch) ? entry.branch : undefined);
+  const at = Math.min(end, period.until, Math.max(start, period.from, entry?.at ?? initial));
+  return {
+    sheet: sheet.key,
+    at,
+    ...(branch ? { branch } : {}),
+    ...(active.marker ? { marker: active.marker } : {}),
+    ...(entry?.sheet === sheet.key && entry.layers && active.marker === entry.marker ? { layers: entry.layers } : {}),
+  };
+}
 
 // Never spread a map response into an authored sheet, even when it includes a valid locator.
 function locator({ postId, revisionId, occurrenceId }: AtlasSource): AtlasSource {

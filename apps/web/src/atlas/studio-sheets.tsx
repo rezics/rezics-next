@@ -247,41 +247,9 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
 export function SheetEditor(props: ActiveSheet) {
   const result = useAtlasSource(props.sheet.source);
   const missing = result.status === 'unavailable' || (result.status === 'error' && !result.data);
-  const { definition, sheet, select, update } = props;
-  const { sheets } = definition;
-  const index = sheets.indexOf(sheet);
-  const options = sheetOptions(sheets);
+  const { sheet } = props;
   return (
     <div className="grid min-w-0 gap-3">
-      <div className="flex min-w-0 flex-wrap items-end gap-1">
-        <div className="min-w-0 flex-1 basis-48">
-          <ChoiceField
-            label={m.atlas_studio_sheet()}
-            options={options}
-            value={sheet.key}
-            change={(key) => select({ sheet: key })}
-          />
-        </div>
-        {([-1, 1] as const).map((offset) => {
-          const label = offset < 0 ? m.library_member_move_up() : m.library_member_move_down();
-          const next = moveSheet(sheets, index, offset);
-          return (
-            <Button
-              key={offset}
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="ui-touch-target"
-              title={label}
-              aria-label={label}
-              disabled={next === sheets}
-              onClick={() => update({ ...definition, sheets: next })}
-            >
-              {offset < 0 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
-            </Button>
-          );
-        })}
-      </div>
       <SheetSettings missing={missing} key={'settings-' + sheet.key} {...props} />
       <SheetDrawing result={result} key={sheet.key} {...props} />
     </div>
@@ -312,6 +280,28 @@ function SheetSettings({ missing, ...props }: ActiveSheet & { missing: boolean }
             onChange={(e) => edit({ ...sheet, title: e.currentTarget.value })}
           />
         </label>
+        <div className="flex flex-wrap items-center gap-1">
+          {([-1, 1] as const).map((offset) => {
+            const label = offset < 0 ? m.library_member_move_up() : m.library_member_move_down();
+            const next = moveSheet(sheets, index, offset);
+            return (
+              <Button
+                key={offset}
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="ui-control-sm"
+                title={label}
+                aria-label={label}
+                disabled={next === sheets}
+                onClick={() => update({ ...definition, sheets: next })}
+              >
+                {offset < 0 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
+                {label}
+              </Button>
+            );
+          })}
+        </div>
         <FormFields>
           <label className={fieldStyle}>
             {m.atlas_studio_floor()}

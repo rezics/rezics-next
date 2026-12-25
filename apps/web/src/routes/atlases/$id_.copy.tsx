@@ -24,10 +24,6 @@ export const Route = createFileRoute('/atlases/$id_/copy')({
     const search = Route.useSearch(),
       { id } = Route.useParams();
     const view = 'invalid' in search ? null : atlasView(id, search);
-    return view ? (
-      <AtlasStudio key={JSON.stringify(view)} id={id} revision={view.revision} copy />
-    ) : (
-      <BadAtlasAddress />
-    );
+    return view ? <AtlasStudio key={JSON.stringify(view)} view={view} copy /> : <BadAtlasAddress />;
   },
 });

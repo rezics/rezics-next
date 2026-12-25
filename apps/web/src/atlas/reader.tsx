@@ -32,7 +32,6 @@ import {
   sheetMap,
   viewReference,
   visitSheet,
-  type ReadingContext,
   type Visit,
 } from './reader-model';
 import {
@@ -47,6 +46,7 @@ import {
 import { useAtlasSource } from './sources';
 
 type ReaderProps = {
+  header?: (ref: AtlasReference) => React.ReactNode;
   atlas: AtlasDetail;
   view?: AtlasReference | undefined;
   embedded?: boolean | undefined;
@@ -61,7 +61,7 @@ export function AtlasReader(props: ReaderProps) {
   return <ReadAtlas key={key} {...props} />;
 }
 
-function ReadAtlas({ atlas, view, embedded, preview }: ReaderProps) {
+function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const { definition } = atlas;
   const [trail, setTrail] = useState(() => [firstVisit(definition, view)]);
   const visit = trail.at(-1)!;
@@ -123,99 +123,113 @@ function ReadAtlas({ atlas, view, embedded, preview }: ReaderProps) {
   const navigation = { index, visit, openSheet, openEvent, reveal };
   const title = embedded ? atlas.title : active ? sheetName(active) : m.subject_map_title();
 
+  const drawing = active && source.data ? sheetMap(active, source.data.map, visit, context) : null;
+  const ref = drawing
+    ? viewReference(atlas.id, atlas.revision, visit, drawing.map)
+    : {
+        id: atlas.id,
+        revision: atlas.revision,
+        ...(active ? { sheet: active.key, at, ...(branch ? { branch } : {}) } : {}),
+      };
+  const sheets = (
+    <SheetNavigation
+      {...navigation}
+      back={trail.length > 1 ? () => navigate(trail.slice(0, -1)) : undefined}
+      parent={(key) => navigate(ascend(trail, key))}
+    />
+  );
   return (
-    <PreviewScope identity={source.data}>
-      <MapFrame title={title}>
-        {(expanded) => (
-          <div className="min-w-0 space-y-2 text-sm leading-snug wrap-anywhere">
-            <div
-              ref={destination}
-              tabIndex={-1}
-              role="group"
-              aria-label={active ? sheetName(active) : m.subject_map_title()}
-              className="min-w-0 scroll-mt-28 space-y-2 rounded-lg outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <SheetNavigation
-                {...navigation}
-                back={trail.length > 1 ? () => navigate(trail.slice(0, -1)) : undefined}
-                parent={(key) => navigate(ascend(trail, key))}
-              />
-              <AtlasCalendar
-                key={visit.step}
-                {...navigation}
-                definition={definition}
-                setTime={(at, branch) => replace({ ...visit, at, branch, selection: null, event: undefined })}
-              />
-              {revealed.size ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className={action}
-                  onClick={() => setRevealed(new Set())}
-                >
-                  <EyeOff aria-hidden />
-                  {m.atlas_reader_hide()}
-                </Button>
-              ) : null}
-              {active && event && !event.marker ? <EventDetails event={event} linked={!preview} /> : null}
-              {!sheet ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span role="status">{m.atlas_reader_outside()}</span>
+    <>
+      {header?.(ref)}
+      <PreviewScope identity={source.data}>
+        <MapFrame title={title} toolbar={!embedded && (index.sheets.size > 1 || trail.length > 1) ? sheets : null}>
+          {(expanded) => (
+            <div className="min-w-0 space-y-2 text-sm leading-snug wrap-anywhere">
+              <div
+                ref={destination}
+                tabIndex={-1}
+                role="group"
+                aria-label={active ? sheetName(active) : m.subject_map_title()}
+                className="min-w-0 scroll-mt-64 space-y-2 rounded-lg outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {expanded || embedded ? sheets : null}
+                <AtlasCalendar
+                  key={visit.step}
+                  {...navigation}
+                  definition={definition}
+                  setTime={(at, branch) => replace({ ...visit, at, branch, selection: null, event: undefined })}
+                />
+                {revealed.size ? (
                   <Button
                     type="button"
-                    variant="outline"
                     size="sm"
+                    variant="outline"
                     className={action}
-                    onClick={() => navigate(follow(trail, firstVisit(definition)))}
+                    onClick={() => setRevealed(new Set())}
                   >
-                    {m.atlas_reader_start()}
+                    <EyeOff aria-hidden />
+                    {m.atlas_reader_hide()}
                   </Button>
-                </div>
-              ) : gate ? (
-                <RevealButton item={gate} label={m.atlas_reader_reveal_sheet()} reveal={reveal} />
-              ) : source.data && active ? (
-                <Drawing
-                  {...navigation}
-                  atlas={atlas}
-                  sheet={active}
-                  source={source.data}
-                  event={event}
-                  context={context}
-                  changeMap={changeMap}
-                  expanded={expanded}
-                  embedded={!!embedded}
-                  progress={preview ? null : progress}
-                />
-              ) : source.status === 'loading' || source.status === 'idle' ? (
-                <div role="status">
-                  <span className="sr-only">{m.candidate_loading()}</span>
-                  <Skeleton className="h-[clamp(14rem,42dvh,28rem)] w-full rounded-xl" />
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span role="status">
-                    {source.status === 'unavailable' ? m.atlas_reader_unavailable() : m.atlas_reader_failed()}
-                  </span>
-                  <Button type="button" size="sm" variant="outline" className={action} onClick={source.retry}>
-                    {m.document_image_retry()}
-                  </Button>
-                </div>
-              )}
+                ) : null}
+                {active && event && !event.marker ? <EventDetails event={event} linked={!preview} /> : null}
+                {!sheet ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span role="status">{m.atlas_reader_outside()}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={action}
+                      onClick={() => navigate(follow(trail, firstVisit(definition)))}
+                    >
+                      {m.atlas_reader_start()}
+                    </Button>
+                  </div>
+                ) : gate ? (
+                  <RevealButton item={gate} label={m.atlas_reader_reveal_sheet()} reveal={reveal} />
+                ) : source.data && active && drawing ? (
+                  <Drawing
+                    {...navigation}
+                    sheet={active}
+                    source={source.data}
+                    event={event}
+                    drawing={drawing}
+                    address={ref}
+                    changeMap={changeMap}
+                    expanded={expanded}
+                    embedded={!!embedded}
+                    progress={preview ? null : progress}
+                  />
+                ) : source.status === 'loading' || source.status === 'idle' ? (
+                  <div role="status">
+                    <span className="sr-only">{m.candidate_loading()}</span>
+                    <Skeleton className="h-[clamp(14rem,42dvh,28rem)] w-full rounded-xl" />
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span role="status">
+                      {source.status === 'unavailable' ? m.atlas_reader_unavailable() : m.atlas_reader_failed()}
+                    </span>
+                    <Button type="button" size="sm" variant="outline" className={action} onClick={source.retry}>
+                      {m.document_image_retry()}
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {!preview ? progress.controls : null}
             </div>
-            {!preview ? progress.controls : null}
-          </div>
-        )}
-      </MapFrame>
-    </PreviewScope>
+          )}
+        </MapFrame>
+      </PreviewScope>
+    </>
   );
 }
 
 type DrawingProps = Navigation & {
-  atlas: AtlasDetail;
   sheet: AtlasSheet;
   event: AtlasEvent | undefined;
-  context: ReadingContext;
+  drawing: ReturnType<typeof sheetMap>;
+  address: AtlasReference;
   source: NonNullable<ReturnType<typeof useAtlasSource>['data']>;
   progress: ReturnType<typeof useExploration> | null;
   expanded: boolean;
@@ -224,12 +238,12 @@ type DrawingProps = Navigation & {
 };
 
 function Drawing({
-  atlas,
   sheet,
   visit,
   source,
   event,
-  context,
+  drawing,
+  address,
   index,
   progress,
   expanded,
@@ -239,13 +253,13 @@ function Drawing({
   openSheet,
   openEvent,
 }: DrawingProps) {
-  const { map, view, bindings, hidden, closed, prompt, missing } = sheetMap(sheet, source.map, visit, context);
+  const { map, view, bindings, hidden, closed, prompt, missing } = drawing;
   const target = (key: string) => atlasTarget(sheet.key, key, bindings.get(key));
   function portalFor(key: string) {
     const to = bindings.get(key)?.to;
     return to && index.available.find((item) => item.key === to);
   }
-  const href = progress ? atlasHref(viewReference(atlas.id, atlas.revision, visit, map)) : null;
+  const href = progress ? atlasHref(address) : null;
   return (
     <PreviewImages.Provider value={(id) => (map.upload === id && source.image?.id === id ? source.image : null)}>
       {event?.marker && !closed && !missing ? <EventDetails event={event} linked={!!progress} /> : null}
@@ -312,7 +326,7 @@ function Drawing({
                 <Button
                   type="button"
                   data-atlas-portal
-                  className={action + ' scroll-my-24'}
+                  className={action + ' scroll-my-32'}
                   size="sm"
                   onClick={() => openSheet(portal.key, marker.key)}
                 >

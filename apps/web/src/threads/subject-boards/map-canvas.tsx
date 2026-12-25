@@ -341,14 +341,21 @@ function Drawing({
         >
           <Scan aria-hidden />
         </Button>
-        {indexed && current && ratio ? (
-          <Button className="ui-control-sm ms-auto" type="button" variant="outline" size="sm" onClick={locate}>
+        {indexed && current ? (
+          <Button
+            className="ui-control-sm ms-auto"
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!ratio}
+            onClick={locate}
+          >
             <LocateFixed aria-hidden />
             {m.subject_map_locate()}
           </Button>
         ) : null}
         {!ratio && (
-          <span role="status" className="text-xs">
+          <span role="status" className={indexed && current ? 'sr-only' : 'text-xs'}>
             {m.candidate_loading()}
           </span>
         )}
