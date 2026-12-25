@@ -15,6 +15,7 @@ export type PrivateDiaryScenario =
   | 'sparse'
   | 'failed-save'
   | 'conflict'
+  | 'conflict-retry'
   | 'unavailable';
 export const diarySessionId = '0192f3a0-6c1e-7b2a-9d4e-000000002001';
 const secondId = '0192f3a0-6c1e-7b2a-9d4e-000000002002';
@@ -54,19 +55,7 @@ const baseSession = {
   versionSubject: { id: versionId, type: 'schema:Book', label: '文庫版 · 2024' },
 } satisfies NativeProgressSession;
 
-function initialJournal(id: string, scenario: PrivateDiaryScenario): ProgressSessionJournal {
-  return {
-    sessionId: id,
-    revision: 3,
-    startDate: { year: 2026, month: 11 },
-    finishDate: { year: 2026, month: 11, day: 14 },
-    reflection:
-      scenario === 'first-use' ? null : scenario === 'long-note' ? diaryLongReflection : diaryOriginalReflection,
-    assessment: { meaningRevision: 1, units: 17 },
-  };
-}
-
-function occurrences(): DiaryOccurrence[] {
+function originalRows(): DiaryOccurrence[] {
   return [
     {
       id: diarySessionId,
@@ -154,16 +143,36 @@ export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
 export function privateDiaryStoryActivity() {
   return { reads: state?.reads ?? 0, patches: state?.patches.slice() ?? [] };
 }
-function journal(current: State, id: string) {
-  let value = current.journals.get(id);
-  if (!value) {
-    value = initialJournal(id, current.scenario);
-    current.journals.set(id, value);
-  }
-  return value;
+function journal(current: State, id: string): ProgressSessionJournal {
+  const saved = current.journals.get(id);
+  if (saved) return saved;
+  const row = originalRows().find((item) => item.id === id)!;
+  const dates = row.reportedDates.availability === 'available' ? row.reportedDates : null;
+  return {
+    sessionId: id,
+    revision: dates?.revision ?? 0,
+    startDate: dates?.startDate ?? null,
+    finishDate: dates?.finishDate ?? null,
+    reflection:
+      id !== diarySessionId || current.scenario === 'first-use'
+        ? null
+        : current.scenario === 'long-note'
+          ? diaryLongReflection
+          : diaryOriginalReflection,
+    assessment: { meaningRevision: 1, units: row.assessment?.units ?? null },
+  };
+}
+function occurrences(current: State): DiaryOccurrence[] {
+  if (current.scenario === 'first-use') return [];
+  return originalRows().map((row) => {
+    const saved = current.journals.get(row.id);
+    if (!saved) return row;
+    const { revision, startDate, finishDate, assessment } = saved;
+    return { ...row, reportedDates: { availability: 'available', revision, startDate, finishDate }, assessment };
+  });
 }
 function rowFor(id: string) {
-  return occurrences().find((row) => row.id === id);
+  return originalRows().find((row) => row.id === id);
 }
 function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request): NativeProgressSession {
   const row = rowFor(id)!;
@@ -201,39 +210,55 @@ const summary: ConsumptionSummary = {
   coverage: { nativeSessions: 'complete', otherHistory: 'unavailable', unitMeaning: 'not_evaluated' },
   currentness: { state: 'snapshot', revision: 'diary-constructed-1' },
 };
-const counts = (count = '0') => ({
-  completedOccurrences: count,
-  distinctCompletedSubjects: count,
-  repeatOccurrences: '0',
-  completedOccurrencesWithUnknownProfile: '0',
-  finishPrecision: { year: '0', month: '0', day: count },
-});
-function yearSummary(year: number): ReportedYearSummary {
-  const selected = year === 2026 && state?.scenario !== 'first-use';
+// Every changed journal advances the shared native observation, even a reflection-only correction.
+function currentness(current: State) {
+  const revisions = Array.from(current.journals.values(), (value) => value.revision);
+  return { state: 'snapshot' as const, revision: [summary.currentness.revision, ...revisions].join('-') };
+}
+function yearSummary(current: State, year: number): ReportedYearSummary {
+  const rows = occurrences(current);
+  const completed = rows.filter((row) => row.state === 'completed');
+  const finishes = completed.flatMap((row) =>
+    row.reportedDates.availability === 'available' && row.reportedDates.finishDate
+      ? [row.reportedDates.finishDate]
+      : [],
+  );
+  const selected = finishes.filter((date) => date.year === year);
+  // These repeated readings all belong to one Subject.
+  function counts(dates: typeof selected) {
+    return {
+      completedOccurrences: String(dates.length),
+      distinctCompletedSubjects: dates.length ? '1' : '0',
+      repeatOccurrences: String(Math.max(0, dates.length - 1)),
+      completedOccurrencesWithUnknownProfile: '0',
+      finishPrecision: {
+        year: String(dates.filter((date) => date.month === undefined).length),
+        month: String(dates.filter((date) => date.month !== undefined && date.day === undefined).length),
+        day: String(dates.filter((date) => date.day !== undefined).length),
+      },
+    };
+  }
   return {
-    ...counts(selected ? '2' : '0'),
-    distinctCompletedSubjects: selected ? '1' : '0',
-    repeatOccurrences: selected ? '1' : '0',
-    finishPrecision: { year: selected ? '1' : '0', month: '0', day: selected ? '1' : '0' },
+    ...counts(selected),
     scope: 'retained_native_sessions',
     year,
     calendar: 'gregorian',
     dateSource: 'explicitly_reported_journal_finish',
-    months: Array.from({ length: 12 }, (_, i) => ({ ...counts(selected && i === 10 ? '1' : '0'), month: i + 1 })),
-    monthUnallocated: {
-      ...counts(selected ? '1' : '0'),
-      finishPrecision: { year: selected ? '1' : '0', month: '0', day: '0' },
-    },
+    months: Array.from({ length: 12 }, (_, i) => ({
+      ...counts(selected.filter((date) => date.month === i + 1)),
+      month: i + 1,
+    })),
+    monthUnallocated: counts(selected.filter((date) => date.month === undefined)),
     coverage: {
       nativeSessions: 'complete',
-      initializedSessions: '4',
-      retainedSessions: '4',
-      completedOccurrencesWithMissingFinish: '0',
+      initializedSessions: String(rows.length),
+      retainedSessions: String(rows.length),
+      completedOccurrencesWithMissingFinish: String(completed.length - finishes.length),
       completedOccurrencesWithUnsupportedFinish: '0',
       otherHistory: 'unavailable',
       unitMeaning: 'not_evaluated',
     },
-    currentness: summary.currentness,
+    currentness: currentness(current),
   };
 }
 const headers = { 'cache-control': 'private, no-store' };
@@ -248,11 +273,12 @@ export const routes: FakeRoute[] = [
         return { status: 503, code: 'dependency_unavailable', headers };
       const query = new URL(request.url).searchParams;
       const cursor = query.get('cursor');
-      let rows = state.scenario === 'first-use' ? [] : occurrences();
+      let rows = occurrences(state);
       if (query.has('year'))
         rows = rows.filter(
           (row) =>
             row.reportedDates.availability === 'available' &&
+            row.state === 'completed' &&
             row.reportedDates.finishDate?.year === Number(query.get('year')),
         );
       if (query.has('month'))
@@ -267,7 +293,7 @@ export const routes: FakeRoute[] = [
       const page: DiaryPage = {
         occurrences: sparse ? [] : cursor === diaryOlderCursor ? rows.slice(3) : rows.slice(0, 3),
         order: 'recorded_started_desc_id_desc',
-        currentness: summary.currentness,
+        ...(query.has('year') ? { currentness: currentness(state) } : {}),
         next: sparse
           ? diarySparseCursor
           : !cursor && rows.length > 3
@@ -294,6 +320,7 @@ export const routes: FakeRoute[] = [
         ? {
             status: 200,
             ...summary,
+            currentness: currentness(state),
             ...(state.scenario === 'first-use'
               ? { completedOccurrences: '0', distinctCompletedSubjects: '0', repeatOccurrences: '0' }
               : {}),
@@ -308,7 +335,7 @@ export const routes: FakeRoute[] = [
       state
         ? {
             status: 200,
-            ...yearSummary(Number(new URL(request.url).searchParams.get('year'))),
+            ...yearSummary(state, Number(new URL(request.url).searchParams.get('year'))),
             headers,
           }
         : undefined,
@@ -352,10 +379,14 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/progressSessions\/([^/]+)\/journal$/,
-    story: ({ match }) =>
-      state && rowFor(match![1]!)
-        ? { status: 200, journal: structuredClone(journal(state, match![1]!)), headers }
-        : undefined,
+    story: ({ match }) => {
+      if (!state || !rowFor(match![1]!)) return;
+      if (state.scenario === 'conflict-retry' && state.conflicted && !state.failed) {
+        state.failed = true;
+        return { status: 503, code: 'dependency_unavailable', headers };
+      }
+      return { status: 200, journal: structuredClone(journal(state, match![1]!)), headers };
+    },
   },
   {
     method: 'PATCH',
@@ -373,7 +404,7 @@ export const routes: FakeRoute[] = [
           ? structuredClone(replay.response)
           : { status: 409, code: 'idempotency_conflict', headers };
       const value = journal(current, id);
-      if (current.scenario === 'conflict' && !current.conflicted) {
+      if ((current.scenario === 'conflict' || current.scenario === 'conflict-retry') && !current.conflicted) {
         current.conflicted = true;
         current.journals.set(id, {
           ...value,
@@ -397,7 +428,7 @@ export const routes: FakeRoute[] = [
         (field) => JSON.stringify(value[field]) !== JSON.stringify(proposed[field]),
       );
       const next = { ...proposed, revision: value.revision + (changed ? 1 : 0) };
-      current.journals.set(id, next);
+      if (changed) current.journals.set(id, next);
       const response: KernelRecording = {
         status: 200,
         journal: { sessionId: id, revision: next.revision, changed },

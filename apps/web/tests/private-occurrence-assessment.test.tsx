@@ -399,6 +399,37 @@ test('stale journal review retains edited fields while adopting unrelated fresh 
   }
 });
 
+test('discarding a conflicted draft cannot reopen its rejected revision after a failed refresh', async () => {
+  const h = await mount();
+  try {
+    await h.show();
+    await h.show();
+    await h.edit('discard this correction');
+    await h.submit();
+    await act(async () => finish({ kind: 'conflict' }));
+    read.mockImplementationOnce(async () => ({ kind: 'unavailable' }));
+    await h.click(m.library_progress_cancel());
+    expect(h.button(m.library_journal_edit_entry())).toBeUndefined();
+    expect(h.host.textContent).not.toContain(m.library_journal_current_revision({ revision: 3 }));
+    expect(h.host.textContent).not.toContain('discard this correction');
+    read.mockImplementationOnce(async () => ({
+      kind: 'ready',
+      viewer: owner,
+      csrfToken: owner + '-csrf',
+      journal: journal('exact', 'corrected elsewhere', 4),
+    }));
+    await h.click(m.library_occurrence_read_current());
+    await h.show();
+    expect(h.host.querySelector('textarea')!.value).toBe('corrected elsewhere');
+    await h.edit('new correction');
+    await h.review();
+    expect(h.host.textContent).toContain(m.library_journal_review_basis({ revision: 4 }));
+    expect(write).toHaveBeenCalledTimes(1);
+  } finally {
+    await h.close();
+  }
+});
+
 test('matching independent readback leaves an uncertain assessment bound to its original retry', async () => {
   const h = await mount();
   try {

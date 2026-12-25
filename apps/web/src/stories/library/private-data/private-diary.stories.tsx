@@ -130,6 +130,20 @@ export const ReadingTimeline: Story = {
     const sameDay = returned.closest('details')!;
     await expect(sameDay).toHaveAttribute('open');
     await expect(within(sameDay).getAllByRole('button')[0]).toHaveFocus();
+
+    // The address still names the completed session. Browser Back must honor the newer choice.
+    await userEvent.click(sameDay.querySelector('summary')!);
+    const active = canvasElement.querySelectorAll<HTMLAnchorElement>('a[id^="diary-occurrence-"]')[1]!;
+    const activeId = active.id;
+    await userEvent.click(active);
+    await canvas.findByRole('link', { name: back });
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => expect(canvasElement.querySelector('#' + activeId)).toHaveFocus());
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+    const recording = await page.findByRole('dialog', { name: m.library_diary_review_details() });
+    await expect(recording).toHaveTextContent('2026-11-13T08:20:00.000Z');
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const NovemberJournal: Story = {
@@ -246,6 +260,14 @@ export const ConflictingRevision: Story = {
     'Edit, Review and Save. A constructed correction from another device conflicts. Read current values, compare the retained draft with the latest journal and explicitly review that revision before saving a new command.',
   ),
   name: 'Journal · compare after a revision conflict',
+};
+export const ConflictRefreshUnavailable: Story = {
+  ...diaryRoute(
+    'conflict-retry',
+    occurrencePath,
+    'Save a change, then cancel the conflicted draft. The first read fails. Read the current journal to recover the other device’s revision before starting a new correction.',
+  ),
+  name: 'Journal · recover a newer revision after discarding a draft',
 };
 export const HistoryUnavailable: Story = {
   ...diaryRoute(

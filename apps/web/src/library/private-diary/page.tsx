@@ -1,7 +1,8 @@
 import { PageContent } from '../../shell/page-content';
 import { PageHeading } from '../../shell/page-heading';
 import { useLocation, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useOperation } from '../application';
 import { m } from '../../paraglide/messages.js';
@@ -66,7 +67,7 @@ export function PrivateDiaryPage({
   } | null>(null);
   const [windowVersion, setWindowVersion] = useState(0);
   const occurrencesHeading = useRef<HTMLHeadingElement>(null);
-  const focusedReturn = useRef<{ request: string; done: boolean } | null>(null);
+  const focusedReturn = useRef<string | null>(null);
   const currentReturn = safeReturnTo(returnTo ?? address.returnTo ?? `/${getLocale()}/library`);
   const load =
     allowed &&
@@ -132,30 +133,36 @@ export function PrivateDiaryPage({
     !activeReplacementRetry;
   const previousAddress = navigationReady ? navigation.previousAddress() : null;
   const canStartFirst = navigationReady && navigation.canStartFirst(address);
-  useEffect(() => {
-    if (!address.focus) {
-      focusedReturn.current = null;
+  const entry = location.state.__TSR_key;
+  const owner = JSON.stringify([authorizedLoad?.viewer, visiblePage?.currentness?.revision]);
+  const [returned, setReturned] = useState<{ entry: string | undefined; owner: string; id: string | undefined }>();
+  useLayoutEffect(() => {
+    const heading = occurrencesHeading.current;
+    if (!heading || !visiblePage || !canOpenSession) return;
+    const request = JSON.stringify([entry, location.href, owner]);
+    if (focusedReturn.current === request) return;
+    focusedReturn.current = request;
+    const target = (id: string) =>
+      visiblePage.occurrences.some((row) => row.id === id)
+        ? (document.getElementById('diary-occurrence-' + id) ?? undefined)
+        : undefined;
+    // Browser traversal names the actual opener. URL focus is for direct and explicit returns.
+    let selected: string | undefined;
+    if (
+      restoreHistoryReturnFocus(router, 'library-diary', heading, owner, (id) => {
+        selected = id;
+        return target(id);
+      })
+    ) {
+      setReturned({ entry, owner, id: selected });
       return;
     }
-    const request = JSON.stringify([address.year, address.month, address.cursor, address.snapshot, address.focus]);
-    let focusRequest: { request: string; done: boolean };
-    if (focusedReturn.current?.request === request) {
-      focusRequest = focusedReturn.current;
-    } else {
-      focusRequest = { request, done: false };
-      focusedReturn.current = focusRequest;
+    const link = address.focus && target(address.focus);
+    if (link) {
+      link.focus({ preventScroll: true });
+      link.scrollIntoView?.({ block: 'center' });
     }
-    if (focusRequest.done) return;
-    if (visiblePage?.occurrences.some((row) => row.id === address.focus)) {
-      const target = document.getElementById('diary-occurrence-' + address.focus);
-      if (target) {
-        target.focus({ preventScroll: true });
-        // A link inside the viewport can still sit behind the fixed phone navigation.
-        target.scrollIntoView?.({ block: 'center' });
-        focusRequest.done = true;
-      }
-    }
-  }, [visiblePage, address.focus, address.year, address.month, address.cursor, address.snapshot]);
+  }, [router, entry, location.href, visiblePage, canOpenSession, owner, address.focus]);
   useEffect(() => {
     const change = navigation.observe({
       source: sourceKey,
@@ -427,7 +434,14 @@ export function PrivateDiaryPage({
                         key={`${group.date}:${group.offset}`}
                         group={group}
                         page={visiblePage}
-                        address={address}
+                        address={
+                          returned && returned.entry === entry && returned.owner === owner
+                            ? { ...address, focus: returned.id }
+                            : address
+                        }
+                        onOpen={(event) => {
+                          rememberHistoryReturnFocus(router, 'library-diary', event, owner);
+                        }}
                         returnTo={currentReturn}
                         canOpenSession={canOpenSession}
                       />
@@ -450,6 +464,7 @@ export function PrivateDiaryPage({
                   search={{
                     year: address.year?.toString(),
                     month: address.month?.toString(),
+                    focus: address.focus,
                     returnTo: currentReturn,
                   }}
                 >

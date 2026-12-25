@@ -56,6 +56,17 @@ function SummaryReading({
   );
 }
 
+export function diaryPeriodTitle(address: Pick<DiaryAddress, 'year' | 'month'>) {
+  const { month } = address;
+  return address.year === undefined
+    ? m.library_diary_period_all_time()
+    : month === undefined
+      ? m.library_diary_period_year({ year: address.year })
+      : month === 'unallocated'
+        ? m.library_diary_period_unallocated({ year: address.year })
+        : m.library_diary_period_month({ month: monthName(month), year: address.year });
+}
+
 export function ReadingPeriod({
   address,
   returnTo,
@@ -83,13 +94,7 @@ export function ReadingPeriod({
         ? yearSummary.monthUnallocated
         : yearSummary.months.find((bucket) => bucket.month === month)
       : summary;
-  const title = allTimeSelected
-    ? m.library_diary_period_all_time()
-    : month === undefined
-      ? m.library_diary_period_year({ year: address.year! })
-      : month === 'unallocated'
-        ? m.library_diary_period_unallocated({ year: address.year! })
-        : m.library_diary_period_month({ month: monthName(month), year: address.year! });
+  const title = diaryPeriodTitle(address);
 
   return (
     <section aria-labelledby="library-diary-active-period" className="min-w-0 space-y-4">

@@ -33,7 +33,10 @@ The chooser never fills gaps from other pages or assigns a day to a partial repo
 Opening a session requires its own read admission. When the existing History return names that session and
 History is admitted, the session header offers its recorded start day even if the journal is unavailable.
 The existing return preserves the reported period, cursor, applicable snapshot and caller. History restores
-focus only for an occurrence on the current admitted page. No date selection is persisted separately.
+focus only for an occurrence on the current admitted page. Browser traversal restores the last session opened from that exact History entry before considering
+an older explicit return in its URL. Match the viewer, session lifetime, page snapshot and readable occurrence.
+Keep the day shortcut with that session. A direct link still uses the supplied occurrence. No date selection
+is persisted separately.
 
 ## Consumption history transport
 
@@ -64,6 +67,20 @@ the read-only main checkout `.reference/INDEX.md`.
 Acceptance source: `private-diary-transport.test.ts` exercises the real generated HTTP seam for exact operands,
 private fetch policy, request signal propagation, independent sibling failures and replacement/abort. Execution is
 deferred to integration verification, followed by the existing mounted history/journal and native acceptance.
+
+## Journal revision and draft recovery
+
+A rejected revision belongs to the occurrence, independently of the draft. Hide that obsolete readout and
+block another save until a newer read arrives. Cancel discards the draft and requests current values if
+needed. A failed refresh retains retry and any selections the reader kept. A fresh read during review
+also requires comparison before sending. Never replace the sealed comparison for an uncertain command.
+Use the same private occurrence query for accepted readback and later reads so older responses cannot
+replace a newer revision.
+
+After a settled correction, offer a fresh timeline visit for the accepted finish month. A year without
+a month belongs in unallocated finishes. Sessions without a completed finish return to all time.
+Keep the original History return and its snapshot separate. Restarting an expired selection drops the
+old snapshot and cursor but can focus the same session if it still appears on the new first page.
 
 ## Journal departure
 
