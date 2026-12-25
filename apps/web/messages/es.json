@@ -15954,7 +15954,6 @@
   "subject_synopsis_global_only": "Esta corrección solo está disponible para lecturas en Global. Vuelve a la lectura seleccionada para ver su sinopsis y su evidencia.",
   "subject_synopsis_loading": "Leyendo la sinopsis seleccionada…",
   "subject_synopsis_missing": "El texto de la sinopsis seleccionada aún no está disponible.",
-  "subject_synopsis_none": "No hay sinopsis de la obra disponible.",
   "subject_synopsis_retry": "Volver a intentar la lectura",
   "subject_synopsis_return": "Volver a esta lectura",
   "subject_synopsis_return_changed": "La sinopsis seleccionada antes ha cambiado o ya no está disponible. Esta es la lectura actual.",

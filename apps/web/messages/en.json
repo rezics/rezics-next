@@ -15954,7 +15954,6 @@
   "subject_synopsis_global_only": "This correction is only available for Global readings. Return to the selected reading to view its synopsis and evidence.",
   "subject_synopsis_loading": "Reading the selected synopsis…",
   "subject_synopsis_missing": "The selected synopsis text is not available yet.",
-  "subject_synopsis_none": "No work synopsis is available.",
   "subject_synopsis_retry": "Try reading again",
   "subject_synopsis_return": "Return to this reading",
   "subject_synopsis_return_changed": "The previous synopsis selection has changed or is no longer available. This is the current reading.",

@@ -7,7 +7,8 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-A book has one **Collections** trigger for its shelf state and lists. Include the current state in its
+Work pages for books, games and anime share one **Collections** trigger for shelf state and lists.
+Include the current state in its
 visible and accessible name when this is the primary action. Keep a genuine Read or Resume action first
 when available, including for guests. Other Subjects retain their direct state selector. The surrounding
 overview owns the width and ordering of the controls. The panel names the exact Subject, including on compact pages and in a Zone.
@@ -19,8 +20,8 @@ canonical Subject address when the current address is unrelated or unsafe. Dismi
 the chosen action. After sign-in, read the current account again and let the reader choose the change.
 Never open a private chooser for a guest or queue a write across sign-in.
 
-Open [status management](README.md#manage-one-subjects-status) from the status control for progress and
-copies. Each destination has its own admission. Keep the Subject filter and pass the validated reader
+For a saved work, put Progress records and Your copies under its status in the panel. Also keep both
+destinations in [status management](README.md#manage-one-subjects-status). Each destination has its own admission. Keep the Subject filter and pass the validated reader
 address to Progress. If there is no status management path, expose the links under More library options
 in the panel or directly on the page when the panel is unavailable. Public Collections can still open
 inline in the panel or independently for visitors.

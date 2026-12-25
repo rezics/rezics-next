@@ -6,6 +6,9 @@ import type { SubjectPageData } from '../../features/pages/page-model';
 import type { CommunityThread, SubjectCommunity } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
+import { anime, animeSummary } from '../fixtures/anime-showcase';
+import { game as harbour, gameSummary } from '../fixtures/game-showcase';
+import { discoveryArtwork } from '../fixtures/manga-anime-discovery-artwork';
 import { gameExample } from '../../features/catalogue/game-reader/examples';
 import pageRecording from '../recorded/subject-page.json';
 import subjectRecording from '../recorded/subject.json';
@@ -13,7 +16,7 @@ import subjectRecording from '../recorded/subject.json';
 export type ReadingExampleDomain = 'book' | 'game' | 'anime';
 export type ReadingExampleState = 'rich' | 'sparse' | 'section-failure';
 type Statement = SubjectRead['subject']['statements'][string][number];
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const id = (n: number) => `0193d000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const context = subjectRecording.subject.context;
 const digest = releaseDigest(bundledRelease);
 const identities = {
@@ -111,9 +114,18 @@ export function readingOverviewExample(domain: ReadingExampleDomain, state: Read
                   : 'At the edge of a quiet city, an apprentice astronomer keeps watch over an observatory due to close. A series of unexpected visitors turns her final season into a journey through the lives of her neighbours.',
           },
   });
+  const artwork =
+    domain === 'game'
+      ? gameSummary(harbour.id)
+      : domain === 'anime'
+        ? animeSummary(anime.id)
+        : publicRead.summary && {
+            ...publicRead.summary,
+            cover: discoveryArtwork('0193c100-0001-7000-8000-000000000001', '#223450'),
+          };
   publicRead.summary =
-    domain === 'book' && state !== 'sparse' && publicRead.summary
-      ? { ...publicRead.summary, id: identity.id, label: { value: identity.title, language: identity.language } }
+    state !== 'sparse' && artwork
+      ? { ...artwork, id: identity.id, label: { value: identity.title, language: identity.language } }
       : null;
   for (const statements of Object.values(publicRead.subject.statements))
     for (const value of statements) value.rezics.release = digest;
@@ -152,15 +164,23 @@ export function readingOverviewExample(domain: ReadingExampleDomain, state: Read
       [id(8102)]: { type: 'schema:Person', labels: { ja: '山田 葵' } },
     };
   }
-  // A long description exercises the same native synopsis disclosure used by every complete page.
+  // Exercise expansion with a different story for each work.
   if (state !== 'sparse') {
-    publicRead.subject.descriptions.en +=
-      '\n\n' +
-      [
-        'The harbour changes with the weather. Familiar paths become meeting places, and each return reveals another side of the town.',
-        'Across a year of departures and reunions, the story follows the everyday choices that connect neighbours. Its attention stays with the people, the places they share and the things they leave unsaid.',
-        'By the final evening, even the smallest encounters have become part of a larger story about belonging.',
-      ].join('\n\n');
+    const continuation = {
+      book: [
+        'One envelope has no stamp. Inside is a sketch of the quay before the sea wall was built, with a cross marking a house that never appeared on the town plans.',
+        'The only person who remembers the house is the ferry captain. She agrees to take the translator across at low tide, on condition that they leave the letters behind.',
+      ],
+      game: [
+        'Plot a course through the shoals at low tide, repair the lamps along the breakwater and listen for the foghorn. Each signal changes which boats can reach the quay.',
+        'Keep a log of the boats that return. A missing name may explain why the light went out in the first place. Explore at your own pace or try to bring the whole fleet home before the winter storms.',
+      ],
+      anime: [
+        'An old woman brings a page from a school notebook. A boy asks to see the sky as it was on the night he was born. A bus driver comes every Friday but never looks through the telescope.',
+        'As the city lights creep up the hill, the apprentice starts a new logbook. Instead of stars, she records the visitors and the nights they want to remember.',
+      ],
+    };
+    publicRead.subject.descriptions.en += '\n\n' + continuation[domain].join('\n\n');
   }
   const page = structuredClone(pageRecording) as unknown as SubjectPageData;
   page.subject = identity.id;

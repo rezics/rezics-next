@@ -79,7 +79,7 @@ import {
 import { statementDocument } from './documents';
 import { readPublicSubjectDocument } from './subject-queries';
 import { DocumentValue } from './document-value';
-import { LanguageTag, SpoilerBlur, type ValueLabels } from './values';
+import { SpoilerBlur, type ValueLabels } from './values';
 import { DescriptionPassage, SubjectPassage } from './subject-passage';
 import {
   createSubjectTextRetryController,
@@ -1419,7 +1419,6 @@ function SummaryContent({
     : undefined;
   const selectedUnavailable = !!selectedChoice && choiceSet.kind !== 'not-admitted' && !reference;
   const failed = activeRetry?.status === 'failed';
-  const workAdmitted = choiceSet.kind !== 'not-admitted';
   const legacyUnavailable =
     choiceSet.kind === 'not-admitted' &&
     ((!!selectedChoice && !selectedDocument && !reference) ||
@@ -1428,15 +1427,14 @@ function SummaryContent({
           (statement) => statement.rank !== 'deprecated' && statement.value.type === 'value',
         )));
   const missing = !!selectedChoice && !selectedDocument && !selectedUnavailable && !failed && !legacyUnavailable;
-  const noSynopsis = workAdmitted && choiceSet.kind === 'none';
-  const selectorUnavailable = workAdmitted && choiceSet.kind === 'unavailable';
+  const selectorUnavailable = choiceSet.kind === 'unavailable';
   const description = selectedDocument
     ? undefined
     : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
   const descriptionText = description?.text;
-  // A single literary fallback is the introduction. If versions compete, explain
+  // A single fallback is the introduction. If versions compete, explain
   // why the particular choice has no text. A retryable document keeps its own recovery.
-  const descriptionOnly = literary && descriptionText && candidateChoices.length === 1;
+  const descriptionOnly = descriptionText && candidateChoices.length === 1;
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1447,7 +1445,6 @@ function SummaryContent({
     !selectedUnavailable &&
     !failed &&
     !legacyUnavailable &&
-    (!noSynopsis || literary) &&
     !selectorUnavailable &&
     !descriptionText &&
     !facts &&
@@ -1496,9 +1493,6 @@ function SummaryContent({
             setSelectionState({ sourceKey, candidateId: selectedChoice.statement.id, expanded: open })
           }
         />
-        {!literary && choiceSet.kind !== 'ready' && (
-          <LanguageTag lang={selectedChoice.language} locale={value.locale} />
-        )}
       </div>
     ) : null;
   const currentAction = value.viewer;
@@ -1594,16 +1588,8 @@ function SummaryContent({
           </SharedSelect.Select>
         </div>
       )}
-      {!literary &&
-        choiceSet.kind === 'ready' &&
-        selectedChoice &&
-        selectedChoice.language !== value.locale &&
-        candidateChoices.every((choice) => choice.language === selectedChoice.language) && (
-          <p className="text-sm text-muted-foreground">{synopsisLanguageName(selectedChoice.language, value.locale)}</p>
-        )}
       {changedReturn === sourceKey && <p role="status">{m.subject_synopsis_return_changed({}, options)}</p>}
       {selectorUnavailable && <p role="status">{m.subject_synopsis_choices_unavailable({}, options)}</p>}
-      {noSynopsis && !literary && <p role="status">{m.subject_synopsis_none({}, options)}</p>}
       <div id="subject-summary-reading" tabIndex={-1} className="scroll-mt-32 focus-visible:outline-2">
         {legacyUnavailable && <SubjectReadingState locale={value.locale} href={documentFallbackHref} />}
         {selectedUnavailable && !descriptionOnly && (
@@ -1656,7 +1642,13 @@ function SummaryContent({
       </div>
       {description && descriptionText && (
         <div className="space-y-1">
-          {!literary && <p className="text-sm font-medium">{m.subject_short_description({}, options)}</p>}
+          {(missing ||
+            failed ||
+            selectorUnavailable ||
+            legacyUnavailable ||
+            (selectedUnavailable && !descriptionOnly)) && (
+            <p className="text-sm font-medium">{m.subject_short_description({}, options)}</p>
+          )}
           <DescriptionPassage
             book={literary}
             key={`${read.subject.id}/${value.locale}/${read.subject.context}/${description.lang}`}
@@ -1664,7 +1656,6 @@ function SummaryContent({
             language={description.lang}
             locale={value.locale}
           />
-          {!literary && <LanguageTag lang={description.lang} locale={value.locale} />}
         </div>
       )}
       {!value.about?.bookDetails && facts}

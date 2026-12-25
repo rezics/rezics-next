@@ -26,15 +26,17 @@ read. Retain at most 20 previous cursors in memory. A fresh visit starts on the 
 
 ## Manage one Subject’s status
 
-On a book, open **Collections** to choose the shelf state. With no hosted chapters, show the saved
+On a work page, open **Collections** to choose the shelf state, including playing and watching.
+With no hosted chapters, show the saved
 state on that button. With hosted chapters, keep **Read** or **Continue reading** first. Opening the
 reader uses the current state and position without changing the shelf. Keep the selector on the page
 if the panel is unavailable. Saving a status tracks the work independently of recording progress or owning a copy.
 After a confirmed quick save, keep the receipt for the current state and offer **Open Library** while the
 shelf is admitted. Returning to Library reads its own list and counts. Keep the selected audience intact.
 
-A saved book with Progress list access offers **Progress records** immediately below that state in
-**Collections**. Open the existing index for the exact Subject and pass the accepted return address in
+A saved work with Progress list access offers **Progress records** immediately below that state in
+**Collections**. Put **Your copies** alongside it when the copy list is available. Open the existing
+index for the exact Subject and pass the accepted return address in
 navigation state. A completed shelf entry may have no sessions. In a resolved work index name that work,
 keep new-session setup and optional filters folded initially and distinguish that empty work from an
 empty filtered or later page. Opening records does not change a state, its audience or a Like.

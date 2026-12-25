@@ -12,6 +12,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../../paraglide/messages.js';
+import { OverviewTitle } from '../../../pages/overview-section';
 import { FactRow, FactValue } from '../../../pages/fact-rows';
 import type { WorkReadingLink } from '../../work-reading-port';
 import { WorkPublication } from '../../../pages/work-publication';
@@ -221,12 +222,13 @@ export function GameSidebar(props: PreviewProps) {
     [destinations?.requirements, m.subject_requirements({}, o)],
     [props.page.public.subject.type !== 'wd:Q689445' && destinations?.editions, m.subject_releases({}, o)],
     [destinations?.credits, m.subject_credits({}, o)],
-    [destinations?.details, m.subject_details({}, o)],
   ] as const;
-  if (!fields.length && !links.some(([href]) => href)) return null;
+  if (!fields.length && !destinations?.details && !links.some(([href]) => href)) return null;
   return (
     <aside data-slot="game-sidebar" aria-label={m.subject_details({}, o)} className="min-w-0 space-y-3">
-      <h2 className="text-xl font-semibold">{m.subject_details({}, o)}</h2>
+      <h2 className="text-xl font-semibold">
+        <OverviewTitle title={m.subject_details({}, o)} href={destinations?.details} />
+      </h2>
       <dl className="divide-y divide-border/70 text-sm">
         {fields.map((field) => (
           <div key={field.property} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] gap-3 py-2.5">

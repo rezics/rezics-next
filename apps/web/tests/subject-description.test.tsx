@@ -213,7 +213,7 @@ test('Long fallback Subject descriptions remain bounded before explicit expansio
   details.open = false;
   expect(full.textContent).toBe(text);
   const languageName = new Intl.DisplayNames(['en'], { type: 'language' }).of('fr')!;
-  expect(body.textContent).toContain(languageName);
+  expect(body.textContent).not.toContain(languageName);
   const about = body.querySelector('[data-slot="subject-summary"]')!;
   const children = [...about.querySelectorAll('[data-testid], a')];
   expect(children.indexOf(body.querySelector('[data-testid="facts"]')!)).toBeLessThan(
