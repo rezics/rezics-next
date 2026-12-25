@@ -1,6 +1,10 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 
+export function searchPageAction(label: string) {
+  return { name: (name: string) => name === label || name.startsWith(`${label} · `) };
+}
+
 export function searchStoryResults(canvasElement: HTMLElement) {
   return waitFor(() => {
     const results = canvasElement.querySelector<HTMLElement>('main [data-search-page]');

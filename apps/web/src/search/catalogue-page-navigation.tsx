@@ -9,7 +9,7 @@ import { m } from '../paraglide/messages.js';
 
 type Destination =
   | { hrefForPage: (page: number) => string; onPageChange?: never; disabled?: never }
-  | { hrefForPage?: never; onPageChange: (page: number) => void; disabled?: boolean };
+  | { hrefForPage?: (page: number) => string; onPageChange: (page: number) => void; disabled?: boolean };
 
 type Props = Destination & {
   page: number;
@@ -49,8 +49,8 @@ function PageJump({ pages, disabled, hrefForPage, onPageChange, close }: Props &
     }
     setInvalid(false);
     close?.();
-    if (hrefForPage) window.location.assign(hrefForPage(target));
-    else onPageChange(target);
+    if (onPageChange) onPageChange(target);
+    else window.location.assign(hrefForPage(target));
   }
   return (
     <div className="min-w-0">
@@ -119,7 +119,7 @@ function PageGap(props: Props) {
   );
 }
 
-/** Indexed pages only. The owner supplies either complete addresses or an in-memory selection. */
+/** Indexed pages only. Routed lists can retain addresses while handling ordinary jumps in place. */
 export function CataloguePageNavigation(owner: Props) {
   const navigation = useRef<HTMLElement>(null);
   const requested = useRef<number | null>(null);
@@ -165,7 +165,25 @@ export function CataloguePageNavigation(owner: Props) {
     return (
       <PaginationItem key={direction ?? target}>
         {hrefForPage ? (
-          <a {...shared} href={hrefForPage(target)}>
+          <a
+            {...shared}
+            href={hrefForPage(target)}
+            aria-disabled={disabled || undefined}
+            onClick={(event) => {
+              if (
+                !onPageChange ||
+                event.defaultPrevented ||
+                event.button ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              if (!disabled && !current) onPageChange(target);
+            }}
+          >
             {content}
           </a>
         ) : (

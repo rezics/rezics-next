@@ -11,6 +11,7 @@ import {
   openStoryFilters,
   searchStoryField,
   searchStoryResults,
+  searchPageAction,
 } from './search-results-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -179,7 +180,7 @@ async function emptyResults(context: { canvasElement: HTMLElement }) {
   await expect(searchStoryField(context.canvasElement)).toHaveValue(emptySearch.query);
   const results = within(view.getByRole('region', { name: m.search_results() }));
   await expect(within(results.getByRole('status')).getByRole('heading', { name: m.search_no_results() })).toBeVisible();
-  await expect(view.queryByRole('link', { name: m.search_window_next() })).toBeNull();
+  await expect(view.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
   return { results };
 }
 
@@ -308,7 +309,7 @@ export const ContinuedResults: Story = {
     const main = await searchStoryResults(context.canvasElement);
     await within(main).findByText('Mira Reading Room');
     await expect(main.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(3);
-    await expect(within(main).queryByRole('link', { name: m.search_window_next() })).toBeNull();
+    await expect(within(main).queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
   },
 };
 

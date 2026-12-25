@@ -149,8 +149,9 @@ navigation separately so its controls stay outside the polite status. Existing r
 refused and retry states and their exact addresses. Result counts come from the producer.
 
 `CataloguePageNavigation` takes an admitted finite page number, a known page count and a function returning the
-complete address for each page. A private in-memory selection supplies `onPageChange` and optional `disabled`
-instead. Use native links for addresses and buttons for private selections. Place the numbers with the result
+complete address for each page. Supply `onPageChange` and optional `disabled` to handle ordinary clicks and
+typed jumps in place. The links still support opening a page in another tab. Omit addresses for a private
+in-memory selection to render buttons. Place the numbers with the result
 count and repeat them after long lists. Skipped numbers have a visible gap. Use the gap to jump on narrow
 layouts and the inline field on wide layouts. For opaque cursors, use the owning visit controller and its supplied controls.
 For example, a preview passes the same committed filter and sort values to every page URL and includes the current
