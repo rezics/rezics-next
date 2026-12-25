@@ -124,6 +124,8 @@ export async function captureCollectionBulkSource(
 
     for (const member of page.members) {
       if (typeof member !== 'object' || member === null) return failUnavailable();
+      // Query selections project Subjects only. Explicit occurrence IDs can address any family.
+      if (before.membershipKind === 'curated' && member.subjectId === null) continue;
       const subjectId = typeof member.subjectId === 'string' ? member.subjectId.toLowerCase() : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(subjectId))
         return failUnavailable();

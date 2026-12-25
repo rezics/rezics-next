@@ -1,3 +1,4 @@
+import { isCollectionTarget } from '@rezics/operations/resource';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -84,8 +85,8 @@ function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 function targetKey(target: CollectionBulkTarget): string {
-  if (routeOf(target.subjectId) === null) throw new TypeError('Invalid subject');
   if (target.kind === 'subject') {
+    if (routeOf(target.subjectId) === null) throw new TypeError('Invalid subject');
     if (target.collectionId !== undefined && routeOf(target.collectionId) === null)
       throw new TypeError('Invalid target Collection');
     const expected = target.expected;
@@ -102,6 +103,11 @@ function targetKey(target: CollectionBulkTarget): string {
     }
     return target.subjectId;
   }
+  if (
+    !isCollectionTarget(target.resource) ||
+    target.subjectId !== (target.resource.family === 'subject' ? target.resource.id : null)
+  )
+    throw new TypeError('Invalid occurrence resource');
   if (routeOf(target.collectionId) === null || routeOf(target.collectionId) !== routeOf(target.memberId))
     throw new TypeError('Invalid occurrence expectation');
   if (target.expected) {

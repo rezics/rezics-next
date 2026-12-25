@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 const route = 0x6c59,
   now = '2026-11-03T12:00:00Z';
-const target = (): CollectionBulkTarget => ({
+const target = (): Extract<CollectionBulkTarget, { kind: 'subject' }> => ({
   kind: 'subject',
   subjectId: newId(route),
   requestedSubjectId: null,
@@ -197,6 +197,7 @@ test('explicit subjects and duplicate-subject occurrences retain their exact ide
       targets: memberIds.map((memberId) => ({
         kind: 'occurrence',
         subjectId: subject.subjectId,
+        resource: { family: 'subject', id: subject.subjectId },
         collectionId,
         memberId,
         incarnation: newId(route),

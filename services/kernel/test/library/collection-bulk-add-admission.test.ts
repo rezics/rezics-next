@@ -140,7 +140,11 @@ test('represented subjects skip and capacity failures stay individual outcomes',
   const represented = await f.createSubject('game', 'Already represented');
   const newSubject = await f.createSubject('game', 'At capacity');
   expect(
-    (await f.send('owner', 'POST', `/v1/collections/${collectionId}/members`, { subjectId: represented })).status,
+    (
+      await f.send('owner', 'POST', `/v1/collections/${collectionId}/members`, {
+        target: { family: 'subject', id: represented },
+      })
+    ).status,
   ).toBe(201);
   const { response } = await preview(collectionId, [represented, newSubject]);
   expect(response.status).toBe(201);

@@ -50,7 +50,7 @@ export async function createCollectionBatchFixture(options: Parameters<typeof cr
       await commands.addMember(
         owner.actor,
         collectionId,
-        { subjectId, note, ...(after === undefined ? {} : { after }) },
+        { target: { family: 'subject', id: subjectId }, note, ...(after === undefined ? {} : { after }) },
         entryKey(),
       )
     ).value;

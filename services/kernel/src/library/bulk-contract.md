@@ -13,7 +13,7 @@ missing source authority remains `503 dependency_unavailable`, never a fabricate
 reruns a filter or adds new matches.
 
 Decision: filtered capture applies the same admitted Library Source, expanded Filter AST and canonical `id`
-ordering used for the preview. It hashes every returned raw occurrence before canonical Subject deduplication,
+ordering used for the preview. It counts every scanned row and hashes each Subject occurrence before canonical Subject deduplication,
 then seals the exact selected Subject/occurrence manifest. Source mutation after capture cannot add a target;
 confirmation retries, cancellation and current dependency revocation resolve only manifest rows through the existing
 native writers and retain each terminal outcome.
@@ -46,7 +46,7 @@ Decision: each add-to-Collection Subject target captures its exact Collection; i
 - `previewCollectionBulk` inserts one `bulk_operation` header and all `bulk_target` rows in the surrounding native
   command transaction. It freezes action, initiator, creation receipt, target expectations and deterministic
   per-target receipt locators. Reusing an operation identity with different intent refuses rather than replacing
-  membership. Canonical subjects are unique; distinct occurrence members preserve duplicate subjects.
+  membership. Canonical subjects are unique; distinct occurrence members preserve duplicate resources.
 - `confirmCollectionBulk` transitions the operation once. Its caller must emit the registered Core outbox event
   in that same native command. Zero-target previews complete on confirmation without an effect.
 - `readCollectionBulk` and `pageCollectionBulkManifest` use source route, operation and owner keys. They are
@@ -64,7 +64,7 @@ Decision: captured native occurrence expectations bind `member_revision`, `trans
 the older incarnation/sequence-only scaffold cannot authorize removal and fails with `evidence_missing`.
 
 `executeCollectionRemoveTarget` delegates to `collection-bulk-remove.ts`. It restores the initiating actor during
-each native command attempt, checks current Collection and Subject access, locks the exact member and compares
+each native command attempt, checks current Collection and resource access, locks the exact member and compares
 those stamps before calling the existing retained batch-removal producer with the current parent CAS. No Subject
 population is scanned. Native member events, ordering and explicit Undo are preserved. The receipt response retains
 the original deletion identity, revision and Undo deadline. Same-home applied state/evidence commits with the removal;
@@ -122,11 +122,11 @@ per target. Ordinary Collection member addition remains duplicate-permitting.
 
 ## Collection occurrence removal preview receiving
 
-Decision: occurrence removal previews accept unique explicit member IDs or a native filtered source's Subjects
-against an active curated target Collection; every matching live target row is retained by its member ID, so
-duplicate Subjects remain separate targets.
+Explicit member IDs select individual live occurrences of any supported resource in an active curated Collection.
+Filtered actions use only the source's Subject projection. A filtered removal captures every matching live Subject
+occurrence by member ID, including duplicates. A different family sharing a UUID never matches the Subject filter.
 
-Admission captures the selected native member revision, transaction ID and addedAt together with each exact Subject,
+Admission captures the selected native member revision, transaction ID and addedAt together with each exact resource family and ID,
 member and Collection identity. Preview does not remove members. The persisted manifest binds that exact population
 to the durable initiator and native source. Confirmation uses only those stored targets and the installed per-target
 executor, which skips a changed occurrence individually. Query expansion uses the installed Collection Members
@@ -168,11 +168,12 @@ Decision: outcome pages return nullable `deletion` and `memberDeletion` fields f
 
 The mounted typed outcomes route preserves personal `{ deletionId, revision, restoreUntil }` and occurrence
 `{ deletionId, revision, purgeAfter }` values exactly. Each receipt must match the stored operation digest,
-ordinal, Subject, occurrence and native command identity. Only an actual applied removal with terminal evidence
+ordinal, resource, occurrence and native command identity. Only an actual applied removal with terminal evidence
 can disclose one. Pending, skipped, no-effect and other actions carry null fields. Projection exposes no durable
 initiating actor, command credential or private accounting record.
 
-Every page requires the current independent operation owner, personal Library admission and Subject disclosure;
+Outcomes carry a typed target and a nullable Subject projection. Every page requires the current independent
+operation owner, personal Library admission and current resource disclosure.
 Collection actions additionally require current native Collection read authority. Operation/state-bound cursors,
 20-row pages and private/no-store responses remain unchanged. Reads neither capture nor execute Undo: Web retains
 the restore command, and the native restore endpoint still independently admits current authority. The original

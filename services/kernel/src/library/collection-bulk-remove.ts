@@ -1,3 +1,4 @@
+import { isCollectionTarget } from '@rezics/operations/resource';
 import { isDeepStrictEqual } from 'node:util';
 import type { DurableInitiatorRecord } from '../access/durable-initiator.ts';
 import { DurableInitiatorUnavailableError } from '../access/contract/errors.ts';
@@ -33,7 +34,7 @@ import {
 } from './collection-bulk-history-producer.ts';
 import { recordPublicCollectionReduction } from './collections.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
-import { readableSubjects } from './subject-anchor.ts';
+import { readableMemberTargets } from './member-target.ts';
 
 type Source = {
   accountId: string;
@@ -145,7 +146,8 @@ function valid(command: TargetCommand): command is RemovalCommand {
     routeOf(command.source.id) === command.source.route &&
     routeOf(target.collectionId) !== null &&
     routeOf(target.memberId) === routeOf(target.collectionId) &&
-    routeOf(target.subjectId) !== null &&
+    isCollectionTarget(target.resource) &&
+    target.subjectId === (target.resource.family === 'subject' ? target.resource.id : null) &&
     /^[0-9]{1,3}$/.test(target.ordinal) &&
     Number(target.ordinal) < 1000 &&
     /^[1-9][0-9]*$/.test(target.expected.memberRevision) &&
@@ -214,7 +216,7 @@ export async function executeCollectionRemoveTarget(
         context: { pool: deps.pool, deadline, partition },
       });
       const proof = await current.prepare!(attempt);
-      const readable = (await readableSubjects(deps, actor, [target.subjectId], attempt.time)).length === 1;
+      const readable = (await readableMemberTargets(deps, actor, [target.resource], deadline))[0] === true;
       return { current, proof, readable };
     },
     async authorize(tx, attempt, prepared) {
@@ -318,13 +320,14 @@ export async function executeCollectionRemoveTarget(
         )
           throw new GrantDeniedError();
         const found = await tx.query<{
-          subjectId: string;
+          targetFamily: string;
+          targetId: string;
           revision: string;
           transactionId: string;
           sameAdmission: boolean;
           deletionId: string | null;
         }>(
-          `SELECT subject_id AS "subjectId",member_revision::text AS revision,transaction_id AS "transactionId",
+          `SELECT target_family AS "targetFamily", target_id AS "targetId",member_revision::text AS revision,transaction_id AS "transactionId",
           added_at=$4::timestamptz AS "sameAdmission",deletion_id AS "deletionId"
          FROM library.collection_member WHERE route=$1 AND collection_id=$2 AND member_id=$3 FOR UPDATE`,
           [route, target.collectionId, target.memberId, target.expected.addedAt],
@@ -337,7 +340,8 @@ export async function executeCollectionRemoveTarget(
           return noEffect(value);
         }
         if (
-          member.subjectId !== target.subjectId ||
+          member.targetFamily !== target.resource.family ||
+          member.targetId !== target.resource.id ||
           !member.sameAdmission ||
           member.revision !== target.expected.memberRevision ||
           member.transactionId !== target.expected.transactionId
@@ -379,7 +383,7 @@ export async function executeCollectionRemoveTarget(
             {
               type: 'com.rezics.library.collection.member.changed.v1',
               subject: target.collectionId,
-              data: { collectionId: target.collectionId, memberId: target.memberId, subjectId: target.subjectId },
+              data: { collectionId: target.collectionId, memberId: target.memberId, target: target.resource },
             },
           ],
         };
@@ -395,7 +399,8 @@ export async function executeCollectionRemoveTarget(
       error instanceof DurableInitiatorUnavailableError ||
       error instanceof LifecycleDeniedError ||
       (error instanceof ProblemError && error.code === 'not_found');
-    if (!refused && !(error instanceof CommandUnavailableError)) throw error;
+    const unavailable = error instanceof ProblemError && error.code === 'dependency_unavailable';
+    if (!refused && !unavailable && !(error instanceof CommandUnavailableError)) throw error;
     const prior = await committed(
       deps,
       deadlineClient(deps.pool, Math.min(command.deadline, Date.now() + BULK_COMMAND_DEADLINE_MS)),

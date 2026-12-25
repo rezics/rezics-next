@@ -121,7 +121,7 @@ test('outcome paging rejects invalid inputs before SQL and refuses numeric ordin
 
 test('outcome state and nullable occurrence fields come from the caller snapshot', async () => {
   const op = newId(route),
-    subjectId = newId(route),
+    target = { family: 'post', id: newId(route) },
     collectionId = newId(route + 16);
   const memberId = newId(route + 16),
     resultingMemberId = newId(route + 16);
@@ -129,8 +129,16 @@ test('outcome state and nullable occurrence fields come from the caller snapshot
     `INSERT INTO library.bulk_target
        (route, operation_id, ordinal, account_id, subject_id, target_kind, collection_id, member_id,
         target, source_digest, receipt, created_transaction_id, state, reason, resulting_member_id, chunk_index)
-     VALUES ($1,$2,0,$3,$4,'occurrence',$5,$6,'{}',repeat('a',64),'{}',$2,'pending','deadline',$7,0)`,
-    [route, op, accountId, subjectId, collectionId, memberId, resultingMemberId],
+     VALUES ($1,$2,0,$3,NULL,'occurrence',$5,$6,$4,repeat('a',64),'{}',$2,'pending','deadline',$7,0)`,
+    [
+      route,
+      op,
+      accountId,
+      { kind: 'occurrence', resource: target, collectionId, memberId },
+      collectionId,
+      memberId,
+      resultingMemberId,
+    ],
   );
   const client = await db.pool.connect();
   const query = { ...input, operationId: op, limit: 1 };
@@ -141,7 +149,8 @@ test('outcome state and nullable occurrence fields come from the caller snapshot
       outcomes: [
         {
           ordinal: '0',
-          subjectId,
+          target,
+          subjectId: null,
           memberId,
           state: 'pending',
           reason: 'deadline',

@@ -50,7 +50,7 @@ async function capture(collectionId: string, memberIds: string[]) {
     },
   } satisfies DurableInitiatorRecord;
   const rows = await f.pool.query(
-    `SELECT member_id AS id, subject_id AS subject, member_revision::text AS revision,
+    `SELECT member_id AS id, subject_id AS subject, target_family AS family, target_id AS resource, member_revision::text AS revision,
       transaction_id AS transaction, added_at::text AS added
      FROM library.collection_member WHERE route=$1 AND collection_id=$2 AND member_id=ANY($3::uuid[])`,
     [routeOf(collectionId), collectionId, memberIds],
@@ -80,6 +80,7 @@ async function capture(collectionId: string, memberIds: string[]) {
           collectionId,
           memberId: id,
           subjectId: row.subject,
+          resource: { family: row.family, id: row.resource },
           expected: { memberRevision: row.revision, transactionId: row.transaction, addedAt: row.added },
         };
       }),
@@ -164,7 +165,7 @@ test('captured occurrence removal preserves an unselected duplicate, ordering, n
   );
   expect(events.rows).toContainEqual({
     type: 'com.rezics.library.collection.member.changed.v1',
-    data: { collectionId: collection.id, memberId: first.id, subjectId: subject },
+    data: { collectionId: collection.id, memberId: first.id, target: { family: 'subject', id: subject } },
   });
   const deletion = result.evidence.memberDeletion!;
   const terminal = await f.pool.query(

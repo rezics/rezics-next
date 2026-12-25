@@ -1,3 +1,4 @@
+import { collectionTargetSchema } from '../resource/schemas.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { BULK_ADMISSION_BODY_BYTES, BULK_MAX_SELECTION_IDS } from './bulk-limits.ts';
@@ -174,7 +175,8 @@ export const bulkOperationResultSchema = t.Object({ operation }, closed);
 const outcome = t.Object(
   {
     ordinal: t.String({ pattern: '^(0|[1-9][0-9]*)$' }),
-    subjectId: id,
+    subjectId: nullableId,
+    target: collectionTargetSchema(),
     memberId: nullableId,
     state: targetState,
     reason: nullableReason,

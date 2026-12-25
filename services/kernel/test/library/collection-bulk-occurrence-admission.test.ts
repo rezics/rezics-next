@@ -51,20 +51,30 @@ const dependencies = () => ({
 test('preview captures only exact curated occurrences and confirmed replay preserves their native receipts', async () => {
   const collection = await f.make('private', owner);
   const subjectId = await f.createSubject('game');
-  const first = await f.commands.addMember(owner.actor, collection.id, { subjectId, note: 'first' }, entryKey());
+  const first = await f.commands.addMember(
+    owner.actor,
+    collection.id,
+    { target: { family: 'subject', id: subjectId }, note: 'first' },
+    entryKey(),
+  );
   const selectedSibling = await f.commands.addMember(
     owner.actor,
     collection.id,
-    { subjectId, note: 'selected sibling' },
+    { target: { family: 'subject', id: subjectId }, note: 'selected sibling' },
     entryKey(),
   );
   const unselectedSibling = await f.commands.addMember(
     owner.actor,
     collection.id,
-    { subjectId, note: 'unselected sibling' },
+    { target: { family: 'subject', id: subjectId }, note: 'unselected sibling' },
     entryKey(),
   );
-  const selectedIds = [first.value.id, selectedSibling.value.id];
+  const nested = await f.make('private', owner);
+  const target = { family: 'collection', id: nested.id } as const;
+  const added = await f.send(owner.bearer, 'POST', `/v1/collections/${collection.id}/members`, { target }, entryKey());
+  expect(added.status).toBe(201);
+  const mixed = (await added.json()).member;
+  const selectedIds = [first.value.id, selectedSibling.value.id, mixed.id];
   const request = {
     action: 'remove_from_collection',
     collectionId: collection.id,
@@ -73,7 +83,7 @@ test('preview captures only exact curated occurrences and confirmed replay prese
   expect(Value.Check(bulkPreviewSchema, request)).toBe(true);
   const before = await f.pool.query<{
     memberId: string;
-    subjectId: string;
+    subjectId: string | null;
     memberRevision: string;
     transactionId: string;
     addedAt: string;
@@ -93,7 +103,7 @@ test('preview captures only exact curated occurrences and confirmed replay prese
   };
   const operationId = created.operation.id;
   expect(created.operation.phase).toBe('preview');
-  expect(created.operation.counts).toMatchObject({ capturedOccurrences: 2, targets: 2 });
+  expect(created.operation.counts).toMatchObject({ capturedOccurrences: 3, targets: 3 });
   const replay = await f.send(owner.bearer, 'POST', '/v1/libraryOperations', request, idempotencyKey);
   expect(((await replay.json()) as { operation: { id: string } }).operation.id).toBe(operationId);
 
@@ -104,13 +114,16 @@ test('preview captures only exact curated occurrences and confirmed replay prese
   }));
   expect(stored.operation.phase).toBe('preview');
   expect(stored.rows.map((row) => row.target)).toEqual(
-    selectedIds.map((memberId) => {
+    selectedIds.map((memberId, ordinal) => {
       const row = before.rows.find((candidate) => candidate.memberId === memberId)!;
       return {
         kind: 'occurrence',
+        operationId,
+        ordinal: String(ordinal),
         collectionId: collection.id,
         memberId,
         subjectId: row.subjectId,
+        resource: memberId === mixed.id ? target : { family: 'subject', id: row.subjectId },
         expected: {
           memberRevision: row.memberRevision,
           transactionId: row.transactionId,
@@ -125,7 +138,7 @@ test('preview captures only exact curated occurrences and confirmed replay prese
      FROM library.collection_member WHERE route=$1 AND collection_id=$2 AND member_id=ANY($3::uuid[]) ORDER BY member_id`,
     [routeOf(collection.id), collection.id, selectedIds],
   );
-  expect(unchanged.rows.map((row) => row.deletionId)).toEqual([null, null]);
+  expect(unchanged.rows.map((row) => row.deletionId)).toEqual([null, null, null]);
   expect(unchanged.rows.map((row) => [row.revision, row.transactionId, row.addedAt])).toEqual(
     before.rows.map((row) => [row.memberRevision, row.transactionId, row.addedAt]),
   );
@@ -140,7 +153,7 @@ test('preview captures only exact curated occurrences and confirmed replay prese
   const replacement = await f.commands.addMember(
     owner.actor,
     collection.id,
-    { subjectId, note: 'added after preview' },
+    { target: { family: 'subject', id: subjectId }, note: 'added after preview' },
     entryKey(),
   );
   const confirmKey = entryKey();
@@ -155,14 +168,21 @@ test('preview captures only exact curated occurrences and confirmed replay prese
   );
   expect(confirmReplay.status).toBe(200);
 
-  const work = dependencies();
+  const work: Parameters<typeof runCollectionBulkPage>[0] = {
+    ...dependencies(),
+    readResources: async (_actor, targets) =>
+      targets.map((resource) =>
+        resource.family === 'collection' && resource.id === nested.id ? { ...resource, title: nested.title } : null,
+      ),
+  };
   await runCollectionBulkPage(work, { route: key.route, operationId });
   expect(await runCollectionBulkPage(work, { route: key.route, operationId })).toBe(false);
   const outcomes = await f.send(owner.bearer, 'GET', `/v1/libraryOperations/${operationId}/outcomes`);
-  expect(
-    (await outcomes.json()).outcomes.map((row: { state: string; reason: string | null }) => [row.state, row.reason]),
-  ).toEqual([
+  const page = await outcomes.json();
+  expect(page.outcomes[2]).toMatchObject({ memberId: mixed.id, target, subjectId: null });
+  expect(page.outcomes.map((row: { state: string; reason: string | null }) => [row.state, row.reason])).toEqual([
     ['conflict', 'revision_mismatch'],
+    ['applied', null],
     ['applied', null],
   ]);
   const active = await f.pool.query<{ memberId: string }>(

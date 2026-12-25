@@ -6,7 +6,7 @@ CREATE TABLE library.bulk_target (
   operation_id uuid NOT NULL,
   ordinal bigint NOT NULL CHECK (ordinal >= 0),
   account_id uuid NOT NULL,
-  subject_id uuid NOT NULL,
+  subject_id uuid,
   target_kind text NOT NULL CHECK (target_kind IN ('subject', 'occurrence')),
   collection_id uuid,
   member_id uuid,
@@ -27,7 +27,7 @@ CREATE TABLE library.bulk_target (
   CHECK (route = get_byte(uuid_send(operation_id), 10) * 256 + get_byte(uuid_send(operation_id), 11)),
   CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
   CHECK (
-    (target_kind = 'subject' AND collection_id IS NULL AND member_id IS NULL)
+    (target_kind = 'subject' AND subject_id IS NOT NULL AND collection_id IS NULL AND member_id IS NULL)
     OR (target_kind = 'occurrence' AND collection_id IS NOT NULL AND member_id IS NOT NULL)
   ),
   -- A remote occurrence stays bound to its Collection, not the source account route.

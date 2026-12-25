@@ -89,6 +89,33 @@ test('captures every Members page, canonical filter and unique subject operand',
   expect(result.source.sourceDigest).toMatch(/^[a-f0-9]{64}$/);
 });
 
+test('Subject queries count mixed and withheld occurrences without selecting them', async () => {
+  const member = { addedAt: '2026-01-01T00:00:00Z', note: null };
+  const reads: Reads = {
+    async readCollection() {
+      return { ...descriptor(), membershipKind: 'curated' as const };
+    },
+    async readMembers() {
+      return {
+        members: [
+          { ...member, id: subjectId(11), subjectId: null, target: { family: 'post' as const, id: subjectId(1) } },
+          { ...member, id: subjectId(12), subjectId: null, target: null },
+          {
+            ...member,
+            id: subjectId(13),
+            subjectId: subjectId(2),
+            target: { family: 'subject' as const, id: subjectId(2) },
+          },
+        ],
+        next: null,
+      };
+    },
+  };
+  const result = await captureCollectionBulkSource(reads, actor, selection, Date.now() + 5000);
+  expect(result.subjects).toEqual([{ subjectId: subjectId(2) }]);
+  expect(result.source).toMatchObject({ scannedCandidates: 3, selectedSubjects: 1 });
+});
+
 test('a stable exhausted empty source is a complete zero-target capture', async () => {
   const result = await captureCollectionBulkSource(readsFor([]), actor, selection, Date.now() + 5000);
   expect(result.subjects).toEqual([]);

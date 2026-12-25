@@ -1,3 +1,5 @@
+import type { ResourceReader } from '../resource/reader.ts';
+import { readableMemberTargets } from './member-target.ts';
 import { memoizedValue } from '../memoized.ts';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
@@ -79,6 +81,7 @@ export const BULK_CONFIRMED_EVENT = 'com.rezics.library.bulk.confirmed.v1';
 export const BULK_CHANGED_EVENT = 'com.rezics.library.bulk.changed.v1';
 type CollectionBulkReads = Pick<ReturnType<typeof createCollectionReads>, 'readCollection' | 'readMembers'>;
 export type CollectionBulkDependencies = {
+  readResources?: ResourceReader;
   pool: Pool;
   access: Access;
   tokens: KeyRing;
@@ -650,9 +653,17 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
           collectionId: 'collectionId' in operation.request ? operation.request.collectionId : null,
         };
       });
-      // Release the source snapshot before checking foreign subject homes. A page is
+      // Release the source snapshot before checking foreign resource homes. A page is
       // disclosed only while every returned target and the operation remain readable.
+      const resources = result.outcomes
+        .filter((outcome) => outcome.subjectId === null)
+        .map((outcome) => outcome.target);
+      if (resources.length) {
+        const readable = await readableMemberTargets(deps, actor, resources, deadlineFor(5000));
+        if (readable.length !== resources.length || !readable.every(Boolean)) throw new GrantDeniedError();
+      }
       for (const outcome of result.outcomes) {
+        if (outcome.subjectId === null) continue;
         const subject = await resolveSubject(deps, actor, outcome.subjectId);
         if (!subject || subject.subjectId !== outcome.subjectId) throw new GrantDeniedError();
       }

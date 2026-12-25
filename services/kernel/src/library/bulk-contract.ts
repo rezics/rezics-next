@@ -1,3 +1,5 @@
+import type { ResourceReader } from '../resource/reader.ts';
+import type { CollectionTarget } from '@rezics/operations/resource';
 export { executeStatusTarget, executeCollectionRemoveTarget, reconcileBulkTarget } from './bulk-target-dispatch.ts';
 
 export {
@@ -120,7 +122,8 @@ export type OperationView = Readonly<{
 export type OperationResult = { operation: OperationView };
 export type OutcomeView = Readonly<{
   ordinal: DecimalSequence;
-  subjectId: string;
+  subjectId: string | null;
+  target: CollectionTarget;
   memberId: string | null;
   state: TargetState;
   reason: BulkReason | null;
@@ -158,7 +161,8 @@ export type OccurrenceTarget = Readonly<
     kind: 'occurrence';
     operationId: string;
     ordinal: DecimalSequence;
-    subjectId: string;
+    subjectId: string | null;
+    resource: CollectionTarget;
     collectionId: string;
     memberId: string;
   } & (
@@ -258,6 +262,7 @@ export type SpendBulkChunk = (
   units: number,
 ) => Promise<WriteRateDecision>;
 export type BulkDependencies = Readonly<{
+  readResources?: ResourceReader;
   pool: Pool;
   access: Access;
   tokens: KeyRing;
