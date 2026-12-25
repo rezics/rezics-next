@@ -35,6 +35,7 @@ type CatalogueShowcase = {
   conversation?: (item: Item, kind: 'review' | 'discussion') => Discussion | undefined;
   id: (value: number) => string;
   active?: () => boolean;
+  listing?: (subject: Item, query: URLSearchParams) => { limit: number } | { status: 400 | 404 | 503 } | undefined;
 };
 
 export function catalogueExamples(prefix: string, name: string, source: string) {
@@ -130,7 +131,7 @@ export function catalogueSummary(item: Item, cover: CatalogueCover): NonNullable
 
 /** Use one graph for the composed page, its membership pages and native detail requests. */
 function catalogueRoutes(
-  { items, cover, conversation, id, active }: CatalogueShowcase,
+  { items, cover, conversation, id, active, listing }: CatalogueShowcase,
   synopses: Map<string, Record<string, unknown>>,
 ): FakeRoute[] {
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -381,13 +382,16 @@ function catalogueRoutes(
         const subject = byId.get(match![1]!);
         if (!subject) return;
         const query = new URL(request.url).searchParams;
+        const page = listing?.(subject, query);
+        if (page && 'status' in page) return page;
+        const requested = Number(query.get('limit') ?? 20);
         return {
           status: 200,
           ...relations(
             subject,
             query.get('property')!,
             match![2] === 'links',
-            Number(query.get('limit') ?? 20),
+            page ? Math.min(page.limit, requested) : requested,
             query.get('cursor') ?? undefined,
             query.get('filter') ?? undefined,
           ),

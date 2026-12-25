@@ -121,6 +121,8 @@ export function SpoilerBlur({
         className={cn(
           'min-w-0',
           (concealed || reversible) && 'relative z-0',
+          // A deferred row has only percentage-width bars before reveal, with no intrinsic flex width.
+          reversible && defer && 'flex-1',
           oneWayReveal && 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           concealed && 'pointer-events-none opacity-70 blur-md select-none',
         )}

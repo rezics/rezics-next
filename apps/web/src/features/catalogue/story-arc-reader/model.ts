@@ -151,6 +151,9 @@ export async function readArc(
       stream.direction === 'forward'
         ? await client.subjects({ id: address.id }).relations.get({ query, ...options })
         : await client.subjects({ id: address.id }).links.get({ query, ...options });
+    // Both native listing routes reject an obsolete cursor as invalid_request.
+    // Replaying that address cannot refresh the list.
+    if (result.status === 400) return { ok: false, reason: 'invalid' };
     if (result.status !== 200 || !result.data) return failure(result.status);
     const page = result.data;
     if ('links' in page && page.links.some((row) => row.property !== stream.property))

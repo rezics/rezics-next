@@ -44,7 +44,25 @@ export function useArcLifetime(input: {
       }
       return revision;
     };
-    return { store, snapshot, subscribe: store?.subscribeCache ?? (() => () => {}), server: () => 0 };
+    const subscribe = (notify: () => void) => {
+      if (!store) return () => {};
+      let active = true;
+      const publish = () => {
+        if (active) notify();
+      };
+      // Record every authority transition immediately, publish to React outside cache creation.
+      const stop = store.subscribeCache(({ query }) => {
+        const [kind, scope] = query.queryKey;
+        if (kind !== 'session' && !(kind === 'exposure' && scope === 'viewer')) return;
+        const before = revision;
+        if (snapshot() !== before) store.publish(publish);
+      });
+      return () => {
+        active = false;
+        stop();
+      };
+    };
+    return { store, snapshot, subscribe, server: () => 0 };
   }, [client]);
   const revision = useSyncExternalStore(observation.subscribe, observation.snapshot, observation.server);
   const mounted = useRef(false);

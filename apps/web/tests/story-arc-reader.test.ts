@@ -64,6 +64,11 @@ test('arc-qualified appearances use one filtered work stream and fail closed on 
   const empty = await fixture.read();
   expect(empty.ok && empty.stream).toBeDefined();
   expect(empty.ok && empty.rows).toEqual([]);
+  fixture.fail(400);
+  expect(await fixture.read({ ...arcAddress, stream: 'inverse:rezics:storyArc', cursor: 'expired' })).toEqual({
+    ok: false,
+    reason: 'invalid',
+  });
   fixture.fail(403);
   expect(await fixture.read()).toEqual({ ok: false, reason: 'withheld' });
 });

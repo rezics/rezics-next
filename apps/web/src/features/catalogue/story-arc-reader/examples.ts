@@ -1,5 +1,6 @@
 import { createKernelClient, type KernelClient, type SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import { candidateContext } from '../../../subject/candidates';
 import { readArc, type ArcAddress } from './model';
 
@@ -47,7 +48,7 @@ export function arcExample(scenario: ArcExample = 'admitted', locale = 'en') {
           ? [
               {
                 property: { id: 'rezics:spoilerLevel', data_type: 'quantity' as const },
-                value: { type: 'value' as const, content: { amount: '2', unit: '1' } },
+                value: { type: 'value' as const, content: { amount: '+2', unit: '1' } },
               },
             ]
           : []),
@@ -59,7 +60,10 @@ export function arcExample(scenario: ArcExample = 'admitted', locale = 'en') {
         parts: [
           {
             property: { id: 'schema:datePublished', data_type: 'time' },
-            value: { type: 'value', content: { time: '+2024-00-00T00:00:00Z', precision: 9 } },
+            value: {
+              type: 'value',
+              content: { time: '+2024-00-00T00:00:00Z', precision: 9, calendarmodel: GREGORIAN_CALENDAR },
+            },
           },
           {
             property: { id: 'rezics:note', data_type: 'monolingualtext' },
@@ -129,7 +133,7 @@ export function arcExample(scenario: ArcExample = 'admitted', locale = 'en') {
       id,
       type: id === arcId ? 'wd:Q2620972' : 'wd:Q689445',
       context: candidateContext,
-      labels: { en: id === arcId ? 'Harbour arc' : 'Later title' },
+      labels: { en: id === arcId ? 'Harbour arc' : id === otherWorkId ? 'Earlier title' : 'Later title' },
       descriptions: {},
       aliases: {},
       statements: {},
