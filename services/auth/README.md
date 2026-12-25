@@ -830,6 +830,14 @@ host-only cookie. The browser receives display labels and session IDs, never the
 Only interactive first-party logins can be retained. Every selection rechecks the original native
 session, client, account and consent. Selection issues no new session or authentication time.
 
+Only the list can add an optional `profile` beside the active account and each saved login. After
+session admission, Auth requests one batch of up to five distinct account IDs through the internal
+chooser binding. Kernel projects only public display name and handle for active unfenced human actors.
+Auth uses the bounded `name` and `preferred_username` fields and omits invalid or unavailable labels.
+The list waits up to 400 ms for this display advice. A late projection cannot change its result.
+The browser caps the list at 48 KiB, allowing five escaped 1,024-unit names and handles in addition
+to the original 16 KiB. No profile enters saved cookies, commands or session authority.
+
 Use `action: list` for the read. Supply the reviewed `current` session ID (or null when signed out)
 for all changes. `add` moves the active login into the chooser and clears the active cookie.
 `select` swaps in a retained `target`. `forget` revokes that saved login. Revoked entries cannot

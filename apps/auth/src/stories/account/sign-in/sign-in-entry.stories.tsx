@@ -68,13 +68,29 @@ function Page({ mode }: { mode: Mode }) {
     let reads = 0;
     const chooser = ['saved', 'retained', 'list-failed', 'interrupted'].includes(mode);
     const accounts = [
-      { id: 'first', ...readerAccount },
+      {
+        id: 'first',
+        ...readerAccount,
+        profile: { name: mode === 'retained' ? null : 'Mina Park', preferred_username: 'minapark' },
+      },
       ...['east', 'west'].map((region) => ({
         id: region,
         account_id: 'story-' + region,
-        email: `international-reading-community.editor@${region}.example.test`,
+        email:
+          mode === 'saved'
+            ? `alex@${region}.example.test`
+            : `international-reading-community.editor@${region}.example.test`,
+        profile: {
+          name: mode === 'retained' ? 'Alex Chen · International Reading Community' : 'Alex Chen',
+          preferred_username: 'alex-' + region,
+        },
       })),
-      { id: 'last', account_id: '58b9c810-e071-4d2f-a876-f77005630104', email: null },
+      {
+        id: 'last',
+        account_id: '58b9c810-e071-4d2f-a876-f77005630104',
+        email: null,
+        profile: mode === 'saved' ? { name: 'Ren Ito', preferred_username: 'ren-ito' } : undefined,
+      },
     ];
     let current: (typeof accounts)[number] | null = mode === 'retained' ? null : accounts[0]!;
     globalThis.fetch = (async (input, init) => {
@@ -87,6 +103,7 @@ function Page({ mode }: { mode: Mode }) {
           return Response.json({
             current: current?.id ?? null,
             account: current?.account_id ?? null,
+            profile: current?.profile,
             others: accounts.filter((row) => row !== current),
           });
         if (action === 'add') {
@@ -171,7 +188,9 @@ export const SavedAccounts = { render: () => <Page mode="saved" /> };
 export const InterruptedSelection = {
   render: () => <Page mode="interrupted" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    (await waitFor(() => button(canvasElement, 'international-reading-community.editor@west.example.test'))).click();
+    (
+      await waitFor(() => button(canvasElement, 'Alex Chen international-reading-community.editor@west.example.test'))
+    ).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_login_saved_unknown()));
   },
 };
@@ -180,21 +199,21 @@ export const SavedAccountsUnavailable = { render: () => <Page mode="list-failed"
 export const ManageSavedAccounts = {
   render: () => <Page mode="saved" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    await waitFor(() => button(canvasElement, 'international-reading-community.editor@east.example.test'));
+    await waitFor(() => button(canvasElement, 'Alex Chen alex@east.example.test'));
     button(canvasElement, m.auth_login_manage())!.click();
     await waitFor(() => button(canvasElement, m.auth_factor_done()));
-    if (button(canvasElement, 'international-reading-community.editor@east.example.test'))
+    if (button(canvasElement, 'Alex Chen alex@east.example.test'))
       throw new Error('Account selection remained active during sign-out management');
   },
 };
 export const DifferentAccount = {
   render: () => <Page mode="saved" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    await waitFor(() => button(canvasElement, m.auth_login_switch_account())?.hasAttribute('aria-expanded'));
-    button(canvasElement, m.auth_login_switch_account())!.click();
-    await waitFor(() => button(canvasElement.ownerDocument.body, m.auth_login_add_account()));
-    if (!button(canvasElement.ownerDocument.body, m.auth_login_replace()))
-      throw new Error('Missing replacement option');
+    await waitFor(() => button(canvasElement, m.auth_login_add_account())?.hasAttribute('aria-expanded'));
+    button(canvasElement, m.auth_login_add_account())!.click();
+    const dialog = await waitFor(() => canvasElement.ownerDocument.querySelector<HTMLElement>('[role="dialog"]'));
+    await waitFor(() => button(dialog, m.auth_login_add_account()));
+    if (!button(dialog, m.auth_login_replace())) throw new Error('Missing replacement option');
   },
 };
 export const PasskeyOptionsUnavailable = { render: () => <Page mode="passkey" /> };

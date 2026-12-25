@@ -25,8 +25,13 @@ export type WebsiteIssuer = Awaited<ReturnType<typeof createWebsiteIssuer>>;
 export async function createWebsiteIssuer({
   max = 10,
   beforeRead,
+  readChooserProfiles,
   ...options
-}: Pick<AuthServiceOptions, 'siteActions'> & { max?: number; beforeRead?(): void } = {}) {
+}: Pick<AuthServiceOptions, 'siteActions'> & {
+  max?: number;
+  beforeRead?(): void;
+  readChooserProfiles?: AuthServiceOptions['trustedAccess']['readChooserProfiles'];
+} = {}) {
   const accounts = new Map<string, AccessAccount>();
   const approvals = new Set<string>();
   const invalidations: string[] = [];
@@ -69,6 +74,7 @@ export async function createWebsiteIssuer({
       secret: 'website-security-test-persistent-secret-32-bytes',
       vaultSessionSecret: randomBytes(32).toString('base64url'),
       trustedAccess: trustedAccessPorts({
+        ...(readChooserProfiles ? { readChooserProfiles } : {}),
         async readAccount(id) {
           beforeRead?.();
           return accounts.get(id) ?? null;
