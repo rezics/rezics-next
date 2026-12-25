@@ -177,13 +177,13 @@ function StudioCanvas({
   returnBook?: { catalogueId: string; cursor: string | null };
 }) {
   return (
-    <div className="mx-auto w-full max-w-screen-2xl px-4 py-6">
-      <nav className="mb-2 flex flex-wrap items-center gap-x-5 text-sm" aria-label={m.studio_account_sections()}>
-        <Link className="studio-skip min-h-10" to="/studio" search={{}}>
+    <div className="mx-auto w-full max-w-screen-2xl px-1 pb-6 sm:px-4">
+      <nav className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground" aria-label={m.studio_account_sections()}>
+        <Link className="inline-flex min-h-11 items-center hover:underline" to="/studio" search={{}}>
           {m.rw_studio_overview()}
         </Link>
         <Link
-          className="studio-skip min-h-10"
+          className="inline-flex min-h-11 items-center hover:underline"
           to="/studio"
           search={{ books: '1', ...(returnBook?.cursor ? { cursor: returnBook.cursor } : {}) }}
           hash={returnBook ? hostedBookAnchor(returnBook.catalogueId) : ''}

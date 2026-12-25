@@ -14,6 +14,7 @@ import {
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { Button } from '@rezics/ui/shadcn/button';
+import { WritingTitle, ScrolledTitle } from './writing-title';
 import { Input } from '@rezics/ui/shadcn/input';
 import { previewBookAtlas } from '../books/reader/atlas';
 import { PostReadingBody } from '../threads/post-reading-body';
@@ -479,7 +480,7 @@ function StudioWorkbenchVisit({
         !event.altKey &&
         !event.shiftKey &&
         event.key.toLowerCase() === 's' &&
-        event.target instanceof HTMLInputElement &&
+        event.target instanceof window.HTMLTextAreaElement &&
         writingCanvas.current?.contains(event.target) &&
         event.target.dataset.studioTitle === 'true'
       ) {
@@ -1084,6 +1085,9 @@ function StudioWorkbenchVisit({
           {selected ? (
             <>
               <div className="studio-document-toolbar has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring">
+                {view === 'write' && !historyOpen && !readOnlyBook ? (
+                  <ScrolledTitle key={postId} canvas={writingCanvas} title={selected.title} />
+                ) : null}
                 <div className="min-w-0 flex-1">
                   <h2
                     ref={editorHeading}
@@ -1216,27 +1220,22 @@ function StudioWorkbenchVisit({
                     {documentTitle}
                   </p>
                 ) : (
-                  <>
-                    <label className="sr-only" htmlFor={`${id}-title`}>
-                      {m.studio_workspace_title({}, options)}
-                    </label>
-                    <Input
-                      data-studio-title="true"
-                      placeholder={m.studio_workspace_title({}, options)}
-                      id={`${id}-title`}
-                      value={selected.title}
-                      disabled={
-                        !selected.source.permissions.edit ||
-                        nativeCreationPending ||
-                        startingBook ||
-                        state.operation === 'publish' ||
-                        state.operation === 'withdraw' ||
-                        pendingDraftBlock ||
-                        (unresolved && Boolean(state.review))
-                      }
-                      onChange={(event) => controller.changeTitle(event.target.value)}
-                    />
-                  </>
+                  <WritingTitle
+                    data-studio-title="true"
+                    label={m.studio_workspace_title({}, options)}
+                    id={`${id}-title`}
+                    value={selected.title}
+                    disabled={
+                      !selected.source.permissions.edit ||
+                      nativeCreationPending ||
+                      startingBook ||
+                      state.operation === 'publish' ||
+                      state.operation === 'withdraw' ||
+                      pendingDraftBlock ||
+                      (unresolved && Boolean(state.review))
+                    }
+                    onTitle={(title) => controller.changeTitle(title)}
+                  />
                 )}
                 {selected.source.native && controller.canEditBookCatalogueSubjects() ? (
                   <BookCatalogueSubjects

@@ -421,7 +421,7 @@ test('selecting the current Column draft restores the same editor and title sele
   try {
     const editor = v.host.querySelector('.tiptap');
     expect(editor).not.toBeNull();
-    const title = getByRole(v.host, 'textbox', { name: m.studio_workspace_title() }) as HTMLInputElement;
+    const title = getByRole(v.host, 'textbox', { name: m.studio_workspace_title() }) as HTMLTextAreaElement;
     const selected = v.controller.snapshot().selected;
     const navigation = v.host.querySelector<HTMLElement>('.studio-context-navigation')!;
     const current = getByRole(navigation, 'button', {
@@ -458,7 +458,7 @@ test('closing loading history restores title selection and a late response canno
     return original(...args);
   });
   try {
-    const title = getByRole(v.host, 'textbox', { name: m.studio_workspace_title() }) as HTMLInputElement;
+    const title = getByRole(v.host, 'textbox', { name: m.studio_workspace_title() }) as HTMLTextAreaElement;
     const body = v.controller.snapshot().selected!.body;
     await act(async () => {
       title.focus();
@@ -540,7 +540,7 @@ test('Book organization stays central and retained, returns to the same caret, a
   const v = await mount('book');
   const opens = spyOn(v.props.port, 'open');
   try {
-    const title = getByRole(v.host, 'textbox', { name: m.studio_workspace_title() }) as HTMLInputElement;
+    const title = getByRole(v.host, 'textbox', { name: m.studio_workspace_title() }) as HTMLTextAreaElement;
     const editor = v.host.querySelector('.tiptap');
     title.focus();
     title.setSelectionRange(2, 6);

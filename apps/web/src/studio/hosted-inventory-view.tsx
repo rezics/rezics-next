@@ -256,7 +256,7 @@ export function HostedBookInventory(props: InventoryProps) {
     !page.items.length;
   return (
     <section className="studio-stack" aria-labelledby="studio-books-heading" aria-busy={state.kind === 'loading'}>
-      <div className="studio-section-heading">
+      <div className={section === 'works' ? 'sr-only focus-within:not-sr-only' : 'studio-section-heading'}>
         <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold" id="studio-books-heading">
           {m.studio_books_heading({}, options)}
         </h2>

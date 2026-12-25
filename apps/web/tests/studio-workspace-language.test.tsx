@@ -193,7 +193,7 @@ async function mount(f: Awaited<ReturnType<typeof fixture>>, input = f.input, bo
     open: async (name: string) => {
       await act(async () => button(name).click());
     },
-    title: () => getByRole(host, 'textbox', { name: m.studio_workspace_title(), exact: true }) as HTMLInputElement,
+    title: () => getByRole(host, 'textbox', { name: m.studio_workspace_title(), exact: true }) as HTMLTextAreaElement,
     change: async (node: HTMLElement, value: string) => {
       await act(async () => {
         const prototype =
