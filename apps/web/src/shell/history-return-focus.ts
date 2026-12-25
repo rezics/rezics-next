@@ -51,7 +51,8 @@ type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 
 const origins = new WeakMap<AnyRouter, Origin>();
 // Forward may revisit a public directory without another click. Remember at most its last
-// opener for this router and browser session. Private lists consume their opener on Back.
+// opener for this router and browser session. Saved chapters also recheck the private viewer and cursor
+// on each arrival. Other private lists consume their opener on Back.
 const publicDirectories = new Set<ReturnScope>([
   'home-explore',
   'browse-by-type',
@@ -130,7 +131,9 @@ export function rememberHistoryReturnTarget(
     href: current.publicHref,
     linkKey,
     scope,
-    ...(publicDirectories.has(scope) && { sessionRevision: browserSessionOwner.getSnapshot().revision }),
+    ...((publicDirectories.has(scope) || scope === 'saved-chapters') && {
+      sessionRevision: browserSessionOwner.getSnapshot().revision,
+    }),
     owner,
     ...(link &&
       (scope === 'home-feed' ||

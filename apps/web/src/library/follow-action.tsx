@@ -96,14 +96,14 @@ export function FollowAction({
     submit(value);
   }
   const inline = useRef<HTMLDivElement>(null);
-  const canChoose = !locked && (creating || editing);
+  const canChoose = !locked && ((creating && allowPublic) || editing);
   const secondary = useSecondaryAction((button) => {
     if (dismissPanel) inline.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
     else open(button);
   }, disabled || !canChoose);
   const choice = draft ?? audience;
   const panelShortcuts = dismissPanel ? { ...secondary, 'aria-keyshortcuts': 'Shift+F10' } : {};
-  const showAudience = creating && (audience === 'public' || retry);
+  const showAudience = creating && (audience === 'public' || retry || !allowPublic);
   const directLabel = showAudience ? `${label} · ${labels[audience]}` : label;
   const direct = (
     <Button

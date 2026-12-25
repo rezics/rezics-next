@@ -1,4 +1,9 @@
-import { developerOrganizationTarget, developerPublicUrl, isDeveloperOrganizationId } from '@rezics/auth-contract';
+import {
+  directoryAppTarget,
+  developerOrganizationTarget,
+  developerPublicUrl,
+  isDeveloperOrganizationId,
+} from '@rezics/auth-contract';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
@@ -225,15 +230,13 @@ function AppList({ session }: { session: Session }) {
       {!apps.length && !editor ? (
         <EmptyState role="status" title={t.empty} description={t.emptyHelp} icon={<AppWindow />} />
       ) : null}
-      {apps.some((client) => client.status === 'testing' || client.status === 'submitted') && !form ? (
-        <p className="text-sm text-muted-foreground">{testing}</p>
-      ) : null}
       {[...groups].map(([appId, clients]) => {
         const app = clients[0]!;
+        const listed = clients.filter((client) => client.status === 'published' && client.publication?.listed);
         return (
           <section key={appId} className="grid gap-3" aria-label={app.name}>
             <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/55 p-4">
-              <div className="grid min-w-0 flex-1 basis-48 gap-1 wrap-anywhere">
+              <div className="grid min-w-0 flex-1 basis-full gap-1 wrap-anywhere sm:basis-48">
                 <h3 className="text-lg font-semibold tracking-tight">
                   <bdi>{app.name}</bdi>
                 </h3>
@@ -244,6 +247,21 @@ function AppList({ session }: { session: Session }) {
                   </code>
                 </p>
               </div>
+              {listed.length ? (
+                <a
+                  href={directoryAppTarget(appId)}
+                  className={
+                    authFocusClass +
+                    ' inline-flex items-center min-h-11 gap-2 text-sm font-medium underline underline-offset-4'
+                  }
+                >
+                  <Globe size={16} aria-hidden="true" />
+                  {appDirectoryMessages().detail}
+                  <span className="sr-only">
+                    <bdi>{app.name}</bdi> {appId}
+                  </span>
+                </a>
+              ) : null}
               {!full && clients.some((client) => client.status !== 'retired') ? (
                 <AuthButton
                   size="sm"
@@ -260,7 +278,7 @@ function AppList({ session }: { session: Session }) {
             {editor?.action === 'create' && editor.app?.app_id === appId ? form : null}
             <ItemGroup className="auth-inventory-rows" aria-label={app.name}>
               {clients.map((client) => (
-                <ClientRow key={client.client_id} client={client} session={session} />
+                <ClientRow key={client.client_id} client={client} session={session} listed={listed} />
               ))}
             </ItemGroup>
           </section>
@@ -284,7 +302,7 @@ function AppList({ session }: { session: Session }) {
 const platformIcon = { web: Globe, desktop: Monitor, mobile: Smartphone };
 const statusIcon = { testing: FlaskConical, submitted: Clock, published: CircleCheck, retired: LockKeyhole };
 
-function ClientRow({ client, session }: { client: Client; session: Session }) {
+function ClientRow({ client, session, listed }: { client: Client; session: Session; listed: Client[] }) {
   const id = useId();
   const t = developerMessages();
   const { page, submit, edit, cancel } = session;
@@ -331,6 +349,9 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
             </p>
           ) : null}
         </div>
+        {client.status === 'testing' || client.status === 'submitted' ? (
+          <p className="text-muted-foreground">{publisher ? t.orgTesting : t.testingOnly}</p>
+        ) : null}
         <dl className="grid gap-2">
           <div className="grid gap-1 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3">
             <dt className="text-muted-foreground">{m.auth_owned_identifier()}</dt>
@@ -405,6 +426,23 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
             <div ref={warning} tabIndex={-1} id={id + '-notice'} className={authFocusClass}>
               {target}
               <p className="pt-2">{confirmation.action === 'retire' ? t.retireNotice : t.unlistNotice}</p>
+              {listed.includes(client) && listed.length > 1 ? (
+                <div className="grid gap-1 pt-2">
+                  <p className="font-medium">
+                    {appDirectoryMessages().heading} · {t.listed}
+                  </p>
+                  {listed
+                    .filter((other) => other !== client)
+                    .map((other) => (
+                      <p key={other.client_id}>
+                        {t[other.platform]} ·{' '}
+                        <code dir="ltr" className="select-all text-xs">
+                          {other.client_id}
+                        </code>
+                      </p>
+                    ))}
+                </div>
+              ) : null}
             </div>
             <AuthActions>
               <AuthButton variant="outline" disabled={busy} onClick={cancel}>

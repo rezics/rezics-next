@@ -1,3 +1,4 @@
+import { appDecorator } from './app-journey';
 import type { ReactNode } from 'react';
 import { SecurityPage } from '../../../routes/security';
 import { m } from '../../../paraglide/messages.js';
@@ -6,6 +7,7 @@ import type { SecurityLoadResult } from '../../../security';
 import { AuthStory, storyAccount, populatedInventory, button, waitFor } from '../../support/auth-story';
 
 export default {
+  decorators: [appDecorator('/security')],
   title: 'Account/Connected Applications/Revoke Access',
   id: 'pages-account-connected-application-return',
 };

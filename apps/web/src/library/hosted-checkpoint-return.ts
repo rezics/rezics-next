@@ -1,0 +1,103 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type { AnyRouter } from '@tanstack/react-router';
+import type { Locale } from '../paraglide/runtime.js';
+import type { CheckpointReturnPage } from './hosted-checkpoint-window';
+
+type Origin = {
+  key: string;
+  page: CheckpointReturnPage;
+  current: (client: QueryClient, locale: Locale, viewer: string | null) => boolean;
+};
+type Visit = Origin & {
+  index: number;
+  href: string;
+  readerKey?: string;
+  preview: boolean;
+  subjectId: string;
+  retire: () => void;
+};
+
+// One cursor and live reader visit per router. Neither the checkpoint nor the list address enters history state.
+const visits = new WeakMap<AnyRouter, Visit>();
+
+export function rememberSavedChapter(
+  router: AnyRouter,
+  expected: string,
+  origin: Origin & Pick<Visit, 'preview' | 'subjectId'>,
+) {
+  visits.get(router)?.retire();
+  const history = router.history;
+  const { href, state } = history.location;
+  const index = state.__TSR_index;
+  if (!Number.isSafeInteger(index) || state.__TSR_key !== origin.key) return;
+  let book: string | undefined;
+  const stop = history.subscribe(({ action, location }) => {
+    const { __TSR_key: key, __TSR_index: step } = location.state;
+    if (!key || !Number.isSafeInteger(step)) return retire();
+    if (book === undefined) {
+      if (action.type !== 'PUSH' || location.href !== expected || step !== index + 1) return retire();
+      book = location.pathname;
+      expected = '';
+    } else if (key === origin.key && location.href === href && step === index) {
+      // Forward may revisit the same chapter. A fresh push from the shelf needs a fresh opener.
+      delete visit.readerKey;
+      return;
+    } else if (
+      location.pathname !== book ||
+      step <= index ||
+      (!visit.readerKey && (action.type === 'PUSH' || action.type === 'REPLACE'))
+    ) {
+      return retire();
+    }
+    visit.readerKey = key;
+  });
+  function retire() {
+    stop();
+    if (visits.get(router) === visit) visits.delete(router);
+  }
+  const visit: Visit = { ...origin, href, index, retire };
+  visits.set(router, visit);
+}
+
+export function savedChapterOrigin(router: AnyRouter) {
+  const visit = visits.get(router);
+  const { href, state } = router.history.location;
+  return visit && visit.key === state.__TSR_key && visit.href === href && visit.index === state.__TSR_index
+    ? visit
+    : undefined;
+}
+
+export type SavedChapterExit = { preview: boolean; go: () => void };
+
+/** Only cross the uninterrupted sequence of reader entries that followed a confirmed same-tab push. */
+export function savedChapterExit(
+  router: AnyRouter,
+  client: QueryClient,
+  locale: Locale,
+  viewer: string,
+  subjectId: string,
+): SavedChapterExit | undefined {
+  const visit = visits.get(router);
+  const { history } = router;
+  const current = history.location.state;
+  if (
+    !visit?.readerKey ||
+    visit.readerKey !== current.__TSR_key ||
+    current.__TSR_index <= visit.index ||
+    visit.subjectId !== subjectId ||
+    !visit.current(client, locale, viewer)
+  )
+    return;
+  return {
+    preview: visit.preview,
+    go() {
+      if (
+        visits.get(router) !== visit ||
+        history.location.state.__TSR_key !== current.__TSR_key ||
+        !visit.current(client, locale, viewer)
+      )
+        return;
+      history.go(visit.index - current.__TSR_index);
+    },
+  };
+}

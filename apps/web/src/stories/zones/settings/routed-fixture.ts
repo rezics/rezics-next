@@ -211,10 +211,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       if (method === 'PUT') {
         const { configuration, mounts } = body as ZoneConfigureInput;
         const { labels, primaryLanguage, headerMode } = configuration;
-        const previousRoutes = new Set(state.configuration.pages.map(({ route }) => route));
-        const routes = new Set(configuration.pages.map(({ route }) => route));
-        const navigation = state.zone.navigation.filter(({ route }) => routes.has(route));
-        for (const route of routes) if (!previousRoutes.has(route)) navigation.push({ route });
+        const navigation = configuration.pages.map(({ route }) => ({ route }));
         state.configuration = configuration;
         state.mounts = mounts;
         state.zone = { ...state.zone, labels, primaryLanguage: primaryLanguage ?? null, navigation };
