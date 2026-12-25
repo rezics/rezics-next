@@ -1,6 +1,6 @@
 import { ResourceDetailsDialog } from '../../resource-details';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ListRow } from '@rezics/ui/list-row';
@@ -86,6 +86,7 @@ type ReadingWindow = {
   address: DiaryAddress;
   returnTo: string;
   canOpenSession: boolean;
+  onOpen: MouseEventHandler<HTMLAnchorElement>;
 };
 
 /** The chooser indexes this adjacent group only. A continuation may contain more entries for the same day. */
@@ -189,6 +190,7 @@ function ReadingOccurrence({
   open,
   onOpenChange,
   canOpenSession,
+  onOpen,
   day,
 }: ReadingWindow & {
   occurrence: DiaryOccurrence;
@@ -275,6 +277,8 @@ function ReadingOccurrence({
             className="scroll-mt-28 rounded-sm underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
             aria-label={title.text + ' · ' + m.library_diary_open_occurrence()}
             id={occurrenceId}
+            data-history-return-key={occurrence.id}
+            onClick={onOpen}
             aria-describedby={choiceId}
             to="/library/progress/$id"
             params={{ id: occurrence.id }}

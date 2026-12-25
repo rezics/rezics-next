@@ -33,7 +33,10 @@ The chooser never fills gaps from other pages or assigns a day to a partial repo
 Opening a session requires its own read admission. When the existing History return names that session and
 History is admitted, the session header offers its recorded start day even if the journal is unavailable.
 The existing return preserves the reported period, cursor, applicable snapshot and caller. History restores
-focus only for an occurrence on the current admitted page. No date selection is persisted separately.
+focus only for an occurrence on the current admitted page. Browser traversal restores the last session opened from that exact History entry before considering
+an older explicit return in its URL. Match the viewer, session lifetime, page snapshot and readable occurrence.
+Keep the day shortcut with that session. A direct link still uses the supplied occurrence. No date selection
+is persisted separately.
 
 ## Consumption history transport
 

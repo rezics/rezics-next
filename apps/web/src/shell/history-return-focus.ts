@@ -27,6 +27,7 @@ type ReturnScope =
   | 'published-logs'
   | 'public-credit'
   | 'uploaded-media'
+  | 'library-diary'
   | 'library-copies'
   | 'settings-collections'
   | 'account-activity'
@@ -62,6 +63,7 @@ const publicDirectories = new Set<ReturnScope>([
 ]);
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
+  ['library-diary', new WeakMap()],
   ['daily-activity', new WeakMap()],
   ['subject-conversation', new WeakMap()],
   ['encyclopedia', new WeakMap()],
@@ -126,6 +128,8 @@ export function rememberHistoryReturnTarget(
   if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
   const pending = shortcuts.get(scope) ?? origins;
   pending.set(router, {
+    // A repeated Back must still override an older explicit session in this Diary URL.
+    ...(scope === 'library-diary' && { sessionRevision: browserSessionOwner.getSnapshot().revision }),
     key,
     href: current.publicHref,
     linkKey,
@@ -147,6 +151,7 @@ export function rememberHistoryReturnTarget(
         scope === 'public-collections' ||
         scope === 'public-credit' ||
         scope === 'uploaded-media' ||
+        scope === 'library-diary' ||
         scope === 'library-copies' ||
         scope === 'account-activity' ||
         scope === 'daily-activity' ||
