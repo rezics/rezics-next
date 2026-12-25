@@ -5829,6 +5829,7 @@
   "knowledge_private_creating_document": "Creating document…",
   "knowledge_private_creating_notebook": "Creating notebook…",
   "knowledge_note_save_issue": "Check save status",
+  "knowledge_note_placeholder": "Write your note…",
   "knowledge_note_leave_title": "Leave this note?",
   "knowledge_note_leave_unsaved": "You’ll lose unsaved changes if you leave. Stay to keep working on this note.",
   "knowledge_note_leave_pending": "A request may still finish. Leaving discards unsaved changes and the option to retry here. It won’t cancel the request.",

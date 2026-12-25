@@ -5829,6 +5829,7 @@
   "knowledge_private_creating_document": "正在创建文档…",
   "knowledge_private_creating_notebook": "正在创建笔记本…",
   "knowledge_note_save_issue": "查看保存状态",
+  "knowledge_note_placeholder": "写下笔记…",
   "knowledge_note_leave_title": "离开这篇笔记？",
   "knowledge_note_leave_unsaved": "离开后，未保存的更改将丢失。留在此页可继续编辑。",
   "knowledge_note_leave_pending": "请求仍可能完成。离开后，未保存的更改将丢失，也无法在此重试。离开不会取消请求。",

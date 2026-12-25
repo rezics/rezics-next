@@ -5,7 +5,7 @@ import { storyAccountId } from './identities';
 import { isRecord } from './languages';
 
 export const knowledgeCreateAccount = '0192f3a0-6c1e-7b2a-9d4e-000000000181';
-export const knowledgeCreateSubject = storySubjects[2];
+export const knowledgeCreateSubject = storySubjects[0];
 export const knowledgeCreateAdmission = [
   'knowledge_notebook.create',
   'knowledge_document.create',

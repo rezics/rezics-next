@@ -5829,6 +5829,7 @@
   "knowledge_private_creating_document": "正在建立文件…",
   "knowledge_private_creating_notebook": "正在建立筆記本…",
   "knowledge_note_save_issue": "查看儲存狀態",
+  "knowledge_note_placeholder": "寫下筆記…",
   "knowledge_note_leave_title": "離開這篇筆記？",
   "knowledge_note_leave_unsaved": "離開後，未儲存的變更將遺失。留在此頁可繼續編輯。",
   "knowledge_note_leave_pending": "請求仍可能完成。離開後，未儲存的變更將遺失，也無法在此重試。離開不會取消請求。",

@@ -5829,6 +5829,7 @@
   "knowledge_private_creating_document": "Dokument wird erstellt…",
   "knowledge_private_creating_notebook": "Notizbuch wird erstellt…",
   "knowledge_note_save_issue": "Speicherstatus prüfen",
+  "knowledge_note_placeholder": "Schreib deine Notiz…",
   "knowledge_note_leave_title": "Notiz verlassen?",
   "knowledge_note_leave_unsaved": "Beim Verlassen gehen ungespeicherte Änderungen verloren. Bleib hier, um weiterzuschreiben.",
   "knowledge_note_leave_pending": "Eine Anfrage könnte noch abgeschlossen werden. Beim Verlassen gehen ungespeicherte Änderungen und die Möglichkeit eines erneuten Versuchs verloren. Die Anfrage wird nicht abgebrochen.",
