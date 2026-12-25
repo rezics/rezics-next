@@ -1,4 +1,4 @@
-import { ChevronRight, TriangleAlert, LockKeyhole } from 'lucide-react';
+import { Check, ChevronRight, TriangleAlert, LockKeyhole } from 'lucide-react';
 import { useId } from 'react';
 import { isDeveloperClientId } from '@rezics/auth-contract';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -114,12 +114,14 @@ export function ConnectedAppRow({
   name,
   peers,
   restricted,
+  disconnected,
   onSelect,
 }: {
   row: GrantedConsent;
   name: string;
   peers: string[];
   restricted: boolean;
+  disconnected?: boolean;
   onSelect?: (row: GrantedConsent) => void;
 }) {
   const description = useId();
@@ -142,7 +144,14 @@ export function ConnectedAppRow({
           ) : null}
         </span>
         <span id={description} className="grid gap-0.5 text-sm text-muted-foreground">
-          <AccessSummary row={row} />
+          {disconnected ? (
+            <span role="status" className="flex items-center gap-1 font-medium text-foreground">
+              <Check size={16} aria-hidden="true" />
+              {sharingMessages().disconnected}
+            </span>
+          ) : (
+            <AccessSummary row={row} />
+          )}
           {restricted ? (
             <span className="flex items-center gap-1.5">
               <LockKeyhole aria-hidden="true" size={14} />

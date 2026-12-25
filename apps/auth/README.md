@@ -982,7 +982,9 @@ effect by confirmation. Omit empty retained lists. Keep ordinary restricted feat
 [hosted Vault](../../services/kernel/src/access/gates/README.md#hosted-vault), which requires a direct
 grant. A client scope only describes what can be requested.
 
-Focus follows the exact token between retained and removed permissions. Each scope appears once.
+Keep each permission in place while editing. Mark choices for removal and keep the selection count and
+review action in reach. Confirmation leads with the removed permissions and offers the retained list
+by count. Each scope appears once. Editing returns focus to the last changed token.
 Keep the application identity and status in place. Back to Connected apps, Cancel and Escape discard
 the draft. Return focus by client ID, including a newly read-only row after a sign-in disconnect. If the
 row disappears, focus the page heading. An unknown result offers a read-only check and keeps the history
@@ -995,7 +997,9 @@ Show the approved categories and deadline, then review what to stop and keep. A 
 the same client. An uncertain outcome allows a fresh check without replay. Return to the same connected row
 and page. The app cannot act on the person's behalf. Disconnecting sign-in leaves current sessions intact. An acknowledged
 removal reloads exactly one `/consents` page at the accepted cursor and keeps its navigation history. The existing
-acknowledgement remains separate from the new observation. A signed-out read still clears private presentation.
+acknowledgement remains separate from the new observation. Show the disconnect result beside the exact
+client only when that read returns it inactive without a pending reduction. Clear the row notice on a
+new read or review. A signed-out read still clears private presentation.
 Other clients retain their session-ending removal confirmation, including ordinary clients with only `openid`.
 
 Connected-application reviews use one page-local controller and acquire the same write boundary until cancellation or a determinate result. Nonempty reductions carry the exact reviewed grant set to the native writer, which rechecks it under the consent lock before publishing a reduction barrier. If it changed, the page refreshes the current permissions and requires a new explicit decision; it never changes the reduction into Allow or resubmits. Explicit remove-all retains its existing meaning, pending reductions keep their ceiling, and uncertain reductions keep all security writes blocked without replay. Independent owned-client navigation remains available and consent navigation cannot discard a review.

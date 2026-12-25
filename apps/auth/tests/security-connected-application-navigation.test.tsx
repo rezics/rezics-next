@@ -207,14 +207,16 @@ test('unnamed applications keep their own permission, review target and focus th
   await flush(() => controls[1]!.click());
   const draft = section.querySelector('fieldset')!;
   expect(draft.querySelector('legend')?.textContent).toContain('catalogue-client');
-  await flush(() => draft.querySelector<HTMLButtonElement>('button[data-review-scope="gate:any"]')!.click());
+  const choice = draft.querySelector<HTMLButtonElement>('button[data-review-scope="gate:any"]')!;
+  await flush(() => choice.click());
+  expect(document.activeElement).toBe(choice);
   expect(document.activeElement?.getAttribute('aria-label')).toContain('gate:any');
   await flush(() => click(m.auth_inventory_review_removal()));
   expect([...draft.querySelectorAll('code')].map((node) => node.textContent)).toEqual([
+    'gate:any',
     'access:grant',
     'gate:vault',
     'gate:future',
-    'gate:any',
   ]);
   expect(draft.textContent?.split(m.auth_connected_unrecognized_detail())).toHaveLength(2);
   await flush(() => click(m.auth_inventory_cancel()));
@@ -583,4 +585,32 @@ test('an already aborted connected-review lifetime starts no inventory read', as
   await flush(() => root.render(<ConnectedApplicationReview source={source} lifetime={lifetime.signal} />));
 
   expect(readCalls).toEqual([]);
+});
+
+test('disconnect notice follows only the reviewed inactive namesake until the next read', async () => {
+  const id = 'app-a2644599-13e2-445c-943b-4817793b9cc8';
+  const peer = consent('app-322d80a7-e56a-4090-a028-f9376eb1983f', 'Book club', ['openid']);
+  let row = consent(id, 'Book club', ['openid']);
+  await mount(sourceFor(() => ready([peer, row])));
+  await flush(() =>
+    consentSection()!
+      .querySelector<HTMLButtonElement>('[data-review-client="' + id + '"]')!
+      .click(),
+  );
+  const disconnect = [...consentSection()!.querySelectorAll('fieldset button')].find(
+    (button) => button.textContent === m.auth_connected_disconnect(),
+  );
+  await flush(() => (disconnect as HTMLButtonElement).click());
+  fetchHandler = async () => {
+    row = consent(id, 'Book club', [], 'inactive');
+    return Response.json({ client_id: id, scope: [] });
+  };
+  await flush(() => click(m.auth_connected_disconnect()));
+  await waitText(sharingMessages().disconnected);
+  expect(document.activeElement?.getAttribute('data-read-client')).toBe(id);
+  expect(document.activeElement?.textContent).toContain(sharingMessages().disconnected);
+  expect(consentSection()?.querySelector('[data-review-client]')?.textContent).toContain(m.auth_connected_sign_in());
+  await flush(() => click(m.auth_connected_reload_current()));
+  await waitReady(2);
+  expect(consentSection()?.textContent).not.toContain(sharingMessages().disconnected);
 });

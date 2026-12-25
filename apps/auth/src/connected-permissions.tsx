@@ -6,7 +6,7 @@ import { m } from './paraglide/messages.js';
 import { permissionDescription, permissionRemovalLabel } from './permission-description';
 import { Permission } from './permission-view';
 
-type ReviewAction = { kind: 'remove' | 'restore'; select: (scope: string) => void };
+type ReviewAction = { removed: string[]; remove: (scope: string) => void; restore: (scope: string) => void };
 
 function ReviewPermission({
   scope,
@@ -18,9 +18,17 @@ function ReviewPermission({
   unknown: boolean;
 }) {
   const description = useId();
+  const marked = action?.removed.includes(scope);
   return (
-    <li className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-      <div id={description} className={unknown ? 'min-w-0 flex-1' : 'grid min-w-0 flex-1 basis-52 gap-1'}>
+    <li
+      className={
+        'flex min-w-0 items-start gap-2 py-2 ' + (marked ? 'border-s-2 border-destructive ps-3 bg-destructive/5' : '')
+      }
+    >
+      <div
+        id={description}
+        className={unknown ? 'min-w-0 flex-1' : 'grid min-w-0 flex-1 gap-1 [&>span:first-child]:font-semibold'}
+      >
         {unknown ? (
           <code dir="ltr" className="font-mono text-sm select-text">
             {scope}
@@ -31,17 +39,18 @@ function ReviewPermission({
       </div>
       {action ? (
         <Button
-          variant="outline"
+          variant={marked ? 'outline' : 'ghost'}
+          className="scroll-mb-28 min-h-11 max-w-[40%] whitespace-normal px-2 text-sm"
           data-review-scope={scope}
           aria-describedby={description}
           aria-label={
-            action.kind === 'remove'
+            !marked
               ? permissionRemovalLabel(scope)
               : m.auth_inventory_restore_permission_exact({ permission: permissionDescription(scope).label, scope })
           }
-          onClick={() => action.select(scope)}
+          onClick={() => (marked ? action.restore(scope) : action.remove(scope))}
         >
-          {action.kind === 'remove' ? m.auth_permission_description_remove() : m.auth_connected_restore()}
+          {!marked ? m.auth_permission_description_remove() : m.auth_connected_restore()}
         </Button>
       ) : null}
     </li>
@@ -70,7 +79,7 @@ export function ConnectedPermissions({
   return (
     <div className="grid min-w-0 gap-3 wrap-anywhere">
       {known.length ? (
-        <ul className={overview ? 'grid min-w-0' : 'grid min-w-0 gap-4'} aria-label={label}>
+        <ul className={overview ? 'grid min-w-0' : 'grid min-w-0 divide-y'} aria-label={label}>
           {known.map((scope) => {
             if (!overview) return <ReviewPermission key={scope} scope={scope} action={action} unknown={false} />;
             const { label: title, detail } = permissionDescription(scope);
@@ -108,7 +117,7 @@ export function ConnectedPermissions({
             <p className="text-sm text-muted-foreground">{m.auth_connected_unrecognized_detail()}</p>
           ) : null}
           {action ? (
-            <ul aria-labelledby={warningId} className="grid gap-2">
+            <ul aria-labelledby={warningId} className="grid divide-y">
               {unknown.map((scope) => (
                 <ReviewPermission key={scope} scope={scope} unknown={true} action={action} />
               ))}

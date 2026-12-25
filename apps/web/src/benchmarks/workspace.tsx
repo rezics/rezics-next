@@ -283,6 +283,8 @@ function Workspace({
         />
       ) : (
         <Directory
+          refresh={refresh}
+          refreshing={locked || read.isFetching}
           pageStart={directoryStart}
           returned={returned}
           history={history}
@@ -296,9 +298,11 @@ function Workspace({
       {!publish && (
         <div className={row}>
           {!page.detail && pager}
-          <Button variant="ghost" onClick={refresh} disabled={locked || read.isFetching}>
-            {m.managed_refresh()}
-          </Button>
+          {page.detail && (
+            <Button variant="ghost" onClick={refresh} disabled={locked || read.isFetching}>
+              {m.managed_refresh()}
+            </Button>
+          )}
         </div>
       )}
     </>

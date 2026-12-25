@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ClientIdentifier, PermissionAccount, type PermissionActor } from './permission-identity';
 import { useLayoutEffect, useRef, type Ref } from 'react';
 import { ShortIdentifier } from '@rezics/ui/short-identifier';
@@ -177,6 +178,7 @@ export function ConnectedApplicationReviewView({
   canReloadCurrent,
   canNavigateFirstPage,
   canRetryPage,
+  disconnectedClientId,
   focusReturnClientId,
   onFocusReturned,
 }: ConnectedApplicationReviewViewProps & {
@@ -284,7 +286,7 @@ export function ConnectedApplicationReviewView({
         </button>
         <div className="flex items-start gap-3">
           <AppMark id={row.client_id} />
-          <ApplicationIdentity row={row} {...(!selection.confirming ? { peers } : {})} />
+          <ApplicationIdentity row={row} sharing={disconnect} {...(!selection.confirming ? { peers } : {})} />
         </div>
         {!selection.confirming && account ? <PermissionAccount account={account} /> : null}
         {disconnect && !selection.confirming ? (
@@ -299,31 +301,35 @@ export function ConnectedApplicationReviewView({
             )}
           </div>
         ) : null}
-        {selection.retained.length ? (
-          <div className="grid min-w-0 gap-2 border-t pt-3">
-            <h4 className="font-semibold">
-              {removed.length ? m.auth_inventory_retained() : m.auth_inventory_consents_heading()}
-            </h4>
-            <ConnectedPermissions
-              scopes={selection.retained}
-              label={removed.length ? m.auth_inventory_retained() : m.auth_inventory_consents_heading()}
-              action={selection.confirming || single ? undefined : { kind: 'remove', select: onRemovePermission }}
-            />
-          </div>
-        ) : null}
-        {removed.length > 0 ? (
-          <div className="grid min-w-0 gap-2 border-t pt-3">
+        {selection.confirming ? (
+          <div className="grid gap-2 border-t pt-3">
             <h4 className="font-semibold text-red-800 dark:text-red-300">
               {m.auth_inventory_removed()} ({removed.length})
             </h4>
+            <ConnectedPermissions scopes={removed} label={m.auth_inventory_removed()} />
+            {selection.retained.length ? (
+              <details className="border-t">
+                <NativeDisclosureSummary className="auth-disclosure font-medium">
+                  {m.auth_inventory_retained()} ({selection.retained.length})
+                </NativeDisclosureSummary>
+                <ConnectedPermissions
+                  scopes={selection.retained}
+                  label={m.auth_inventory_retained()}
+                  showExplanation={!removed.some((scope) => permissionDescription(scope).unknown)}
+                />
+              </details>
+            ) : null}
+          </div>
+        ) : (
+          <div className="grid gap-1 border-t pt-2">
+            <h4 className="text-sm text-muted-foreground">{m.auth_inventory_consents_heading()}</h4>
             <ConnectedPermissions
-              scopes={removed}
-              label={m.auth_inventory_removed()}
-              showExplanation={!selection.retained.some((scope) => permissionDescription(scope).unknown)}
-              action={selection.confirming ? undefined : { kind: 'restore', select: onRestorePermission }}
+              scopes={row.granted}
+              label={m.auth_inventory_consents_heading()}
+              action={single ? undefined : { removed, remove: onRemovePermission, restore: onRestorePermission }}
             />
           </div>
-        ) : null}
+        )}
         {selection.confirming ? (
           <div className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-foreground">
             <TriangleAlert aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
@@ -348,7 +354,17 @@ export function ConnectedApplicationReviewView({
         ) : disconnect ? null : (
           <PermissionLimits />
         )}
-        <div className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
+        <div
+          className={
+            'grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap ' +
+            (removed.length && !selection.confirming ? 'sticky bottom-0 z-10 border-t bg-background py-2' : '')
+          }
+        >
+          {removed.length && !selection.confirming ? (
+            <p role="status" className="col-span-2 self-center text-sm font-medium">
+              {m.auth_inventory_removed()} ({removed.length})
+            </p>
+          ) : null}
           {selection.confirming ? (
             <>
               <Button
@@ -385,7 +401,7 @@ export function ConnectedApplicationReviewView({
               ) : null}
               {removed.length === 0 ? (
                 <Button
-                  variant="outline"
+                  variant={single ? 'outline' : 'ghost'}
                   className="text-red-800 dark:text-red-300"
                   aria-label={
                     disconnect
@@ -530,6 +546,9 @@ export function ConnectedApplicationReviewView({
                   </Item>
                 ) : (
                   <ConnectedAppRow
+                    disconnected={
+                      disconnectedClientId === row.client_id && row.status === 'inactive' && !row.pending_reduction
+                    }
                     key={row.client_id}
                     row={row}
                     peers={peers}

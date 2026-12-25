@@ -4,7 +4,7 @@
 
 Open **Browse by type → Benchmarks** or **More → Benchmarks**. The **Versions** scope in the site
 header filters the current directory page by title, version, publisher or category. Remove the scope
-to search the site. **Benchmark subject · Model release** opens catalogue lookups and exact ID entry.
+to search the site. **Search · Benchmark subject / Model release** opens catalogue lookups and exact ID entry.
 A Benchmark Subject links to `/benchmarks?subjectId=…` and a model release to
 `/benchmarks?releaseId=…`. Open a specific version at `/benchmarks?id=…`. The optional release
 filter selects the evidence stream for that release. Kernel still returns the complete ranking, so Web
@@ -32,7 +32,10 @@ use the unfiltered version.
   Page through older evidence separately from the ranking rows. **Arena** hides attribution until
   Kernel supplies a reveal. External media opens only after an explicit link disclosure. Its host
   or content can give away the source.
-- **Compare** in the directory retains up to five selected versions across pages of that directory.
+- The directory groups visible versions by benchmark Subject, title, publisher and scoring method.
+  **Compare** pairs the first two versions shown in a group at equal weight. **Add** builds a custom
+  selection of two to five versions across directory pages. Reported metrics have independent scales
+  and cannot enter the weighted index. Remove an incompatible version to choose another.
   Each selection loads one detail page. The weighted index uses complete task coverage and keeps
   model release, provider, origin and settings together. Scores in publication order link back to
   the release, with a same-tab selection for the clicked result. Deltas require complete scores on
