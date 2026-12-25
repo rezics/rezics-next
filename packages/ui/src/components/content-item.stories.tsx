@@ -1,24 +1,30 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { EllipsisIcon, RotateCwIcon } from 'lucide-react';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { ZoomInIcon, ZoomOutIcon } from 'lucide-react';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
+import { Cover } from './cover.tsx';
+import { NativeSelect, NativeSelectOption } from '../shadcn/native-select.tsx';
+import { Textarea } from '../shadcn/textarea.tsx';
+import { Checkbox } from '../shadcn/checkbox.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
 import { waitForFocus } from '../test/focus.ts';
 import { ContentItem } from './content-item.tsx';
 import { ShelfList, ShelfListRow } from './shelf-list.tsx';
 
-const title = 'A long journey through the city of stars and the people who changed its history';
-const bookTitle = 'A selected shelf entry with unknown progress';
+const title = 'The Star Atlas of Port Meridian';
+const bookTitle = 'The Library of Lost Maps';
+const onRowSelect = fn();
 const meta = {
   title: 'Data Display/Content Item',
   component: ContentItem,
   parameters: {
+    padded: false,
     docs: {
       description: {
         component:
-          'Illustrative supplied summaries and local interactions; no native response or visual acceptance is claimed.',
+          'Reading list with an editable private note, a selectable edition and a reading group entry. Example changes stay on this page.',
       },
     },
   },
@@ -32,29 +38,32 @@ export const Composed: Story = {
   render: () => <Example />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
+    onRowSelect.mockClear();
     const heading = canvas.getByRole('heading', { name: title });
     const primaryLink = canvas.getByRole('link', { name: title });
     await expect(primaryLink).toHaveAttribute('aria-labelledby', heading.id);
     await expect(canvas.getAllByRole('link', { name: title })).toHaveLength(1);
-    await expect(canvas.getByRole('heading', { name: 'A heading without a destination' })).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: 'A heading without a destination' })).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Friday at the map room' })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Friday at the map room' })).toBeNull();
 
     await userEvent.tab();
     await expect(primaryLink).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('status')).toHaveTextContent('Primary destination activated');
 
-    const coverLink = canvas.getByRole('link', { name: 'Open cover artwork' });
+    const coverLink = canvas.getByRole('link', { name: title + ' cover artwork' });
     await userEvent.tab();
     await expect(coverLink).toHaveFocus();
+    await expect(coverLink.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     await userEvent.click(coverLink);
     await expect(canvas.getByRole('status')).toHaveTextContent('Cover link activated');
 
-    const coverButton = canvas.getByRole('button', { name: 'Rotate cover' });
+    const coverButton = canvas.getByRole('button', { name: 'Enlarge cover' });
     await userEvent.tab();
     await expect(coverButton).toHaveFocus();
     await expect(coverButton).toHaveStyle({ position: 'absolute' });
     await userEvent.click(coverButton);
+    await expect(coverButton).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByRole('status')).toHaveTextContent('Cover action activated');
 
     const followButton = canvas.getByRole('button', { name: 'Follow author' });
@@ -63,13 +72,13 @@ export const Composed: Story = {
     await userEvent.click(followButton);
     await expect(canvas.getByRole('status')).toHaveTextContent('Author followed');
 
-    const authorLink = canvas.getByRole('link', { name: 'A. Author' });
+    const authorLink = canvas.getByRole('link', { name: 'Iris Park' });
     await userEvent.tab();
     await expect(authorLink).toHaveFocus();
     await userEvent.click(authorLink);
     await expect(canvas.getByRole('status')).toHaveTextContent('Author link activated');
 
-    const noteSummary = canvas.getByText('Read the complete note');
+    const noteSummary = canvas.getByText('Private note');
     await userEvent.tab();
     await expect(noteSummary).toHaveFocus();
     // Testing Library does not emulate Enter's native activation of a summary.
@@ -79,53 +88,59 @@ export const Composed: Story = {
     } else {
       await userEvent.click(noteSummary);
     }
-    await expect(canvas.getByText('The complete note remains visible after the disclosure opens.')).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: 'Personal note' })).toHaveValue(
+      'The lighthouse is missing from the oldest map.',
+    );
 
-    const privateCheckbox = canvas.getByRole('checkbox', { name: 'Keep note private' });
+    const pinCheckbox = canvas.getByRole('checkbox', { name: 'Pin note' });
     await userEvent.tab();
-    await expect(privateCheckbox).toHaveFocus();
-    await userEvent.click(privateCheckbox);
-    await expect(privateCheckbox).toBeChecked();
+    await expect(pinCheckbox).toHaveFocus();
+    await userEvent.click(pinCheckbox);
+    await expect(pinCheckbox).toBeChecked();
 
-    const noteVisibility = canvas.getByRole('combobox', { name: 'Note visibility' });
+    const chapter = canvas.getByRole('combobox', { name: 'Chapter' });
     await userEvent.tab();
-    await expect(noteVisibility).toHaveFocus();
-    await userEvent.selectOptions(noteVisibility, 'shared');
-    await expect(noteVisibility).toHaveValue('shared');
+    await expect(chapter).toHaveFocus();
+    await userEvent.selectOptions(chapter, '3');
+    await expect(chapter).toHaveValue('3');
 
     const personalNote = canvas.getByRole('textbox', { name: 'Personal note' });
     await userEvent.tab();
     await expect(personalNote).toHaveFocus();
-    await userEvent.type(personalNote, 'Keep this detail.');
+    await userEvent.clear(personalNote);
+    await userEvent.type(personalNote, 'Check the first edition.');
 
-    const saveNoteButton = canvas.getByRole('button', { name: 'Save personal note' });
+    const saveNoteButton = canvas.getByRole('button', { name: 'Save note' });
     await userEvent.tab();
     await expect(saveNoteButton).toHaveFocus();
     await userEvent.click(saveNoteButton);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Personal note saved');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Note saved');
+    await expect(personalNote).toHaveValue('Check the first edition.');
 
     const sourceLink = canvas.getByRole('link', { name: 'Open note source' });
     await userEvent.tab();
     await expect(sourceLink).toHaveFocus();
     await userEvent.click(sourceLink);
     await expect(canvas.getByRole('status')).toHaveTextContent('Note source activated');
+    await userEvent.click(noteSummary);
+    await userEvent.click(coverButton);
 
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(canvas.getByRole('status')).toHaveTextContent('Saved');
 
     await userEvent.click(canvas.getByRole('link', { name: bookTitle }));
     await expect(canvas.getByRole('checkbox', { name: 'Select book' })).toBeChecked();
-    await expect(canvas.getByText('Selection callbacks: 1')).toBeVisible();
+    await expect(onRowSelect).toHaveBeenCalledTimes(1);
     await userEvent.click(canvas.getByRole('checkbox', { name: 'Select book' }));
     await expect(canvas.getByRole('checkbox', { name: 'Select book' })).not.toBeChecked();
-    await expect(canvas.getByText('Selection callbacks: 2')).toBeVisible();
-    const editionNote = canvas.getByText('Edition note');
+    await expect(onRowSelect).toHaveBeenCalledTimes(2);
+    const editionNote = canvas.getByText('Edition details');
     await userEvent.click(editionNote);
-    await expect(canvas.getByRole('combobox', { name: 'Supplied edition language' })).toBeVisible();
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Supplied edition language' }), 'ja');
-    await userEvent.click(canvas.getByText('Keep edition note private'));
-    await expect(canvas.getByRole('checkbox', { name: 'Keep edition note private' })).toBeChecked();
-    await expect(canvas.getByText('Selection callbacks: 2')).toBeVisible();
+    await expect(canvas.getByRole('combobox', { name: 'Edition language' })).toBeVisible();
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Edition language' }), 'ja');
+    await userEvent.click(canvas.getByText('Illustrated'));
+    await expect(canvas.getByRole('checkbox', { name: 'Illustrated' })).toBeChecked();
+    await expect(onRowSelect).toHaveBeenCalledTimes(2);
     await expect(canvas.getByRole('checkbox', { name: 'Select book' })).not.toBeChecked();
     const statusTrigger = canvas.getByRole('button', { name: 'Reading' });
     await userEvent.click(statusTrigger);
@@ -142,11 +157,16 @@ export const Composed: Story = {
 function Example() {
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState(false);
-  const [selectionCallbacks, setSelectionCallbacks] = useState(0);
+  const [enlarged, setEnlarged] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState('reading');
+  const [note, setNote] = useState('The lighthouse is missing from the oldest map.');
+  const [draft, setDraft] = useState(note);
   const subject = { id: 'book', title: bookTitle, types: ['schema:Book'] };
 
   return (
-    <div>
+    <div className="mx-auto max-w-3xl px-2 sm:px-6 py-4">
       <ShelfList>
         <ContentItem
           forceOverlay
@@ -160,42 +180,56 @@ function Example() {
             }
           }}
           visual={
-            <div className="relative flex aspect-[5/7] w-[72px] flex-col items-start justify-between rounded bg-primary/10 p-2 text-xs text-primary sm:w-24">
+            <div className={enlarged ? 'relative w-24 sm:w-36' : 'relative w-16 sm:w-24'}>
               <a
-                className="ui-touch-target"
+                className="block"
                 href="#cover"
-                aria-label="Open cover artwork"
+                aria-label={title + ' cover artwork'}
                 onClick={(event) => {
                   event.preventDefault();
                   setMessage('Cover link activated');
                 }}
               >
-                Cover
+                <Cover
+                  size="fill"
+                  decorative
+                  subject={{ id: 'stars', title, types: ['schema:Book'] }}
+                  cover={null}
+                  src={() => ''}
+                />
               </a>
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 size="icon-sm"
-                aria-label="Rotate cover"
-                className="ui-touch-target absolute right-0 bottom-0"
-                onClick={() => setMessage('Cover action activated')}
+                aria-pressed={enlarged}
+                aria-label="Enlarge cover"
+                className="ui-touch-target absolute right-0 -bottom-4"
+                onClick={() => {
+                  setEnlarged(!enlarged);
+                  setMessage('Cover action activated');
+                }}
               >
-                <RotateCwIcon aria-hidden />
+                {enlarged ? <ZoomOutIcon aria-hidden /> : <ZoomInIcon aria-hidden />}
               </Button>
             </div>
           }
           context={
             <span>
-              Continue reading{' '}
+              Chapter 3 of 12{' '}
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="ui-control-sm"
-                aria-label="Follow author"
-                onClick={() => setMessage('Author followed')}
+                aria-label={following ? 'Following Iris Park' : 'Follow author'}
+                aria-pressed={following}
+                onClick={() => {
+                  setFollowing(!following);
+                  setMessage(following ? 'Author unfollowed' : 'Author followed');
+                }}
               >
-                Follow
+                {following ? 'Following' : 'Follow'}
               </Button>
             </span>
           }
@@ -209,29 +243,46 @@ function Example() {
                   setMessage('Author link activated');
                 }}
               >
-                A. Author
+                Iris Park
               </a>
             </span>
           }
           preview={
             <div className="space-y-2">
-              <p>A short description supplied by the owning page, shown beneath the title.</p>
+              <p>Every map of the port shows a different sky.</p>
               <details>
                 <NativeDisclosureSummary className="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  Read the complete note
+                  Private note
                 </NativeDisclosureSummary>
-                <p>The complete note remains visible after the disclosure opens.</p>
-                <div className="mt-2 flex flex-col items-start gap-2">
-                  <label>
-                    <input type="checkbox" aria-label="Keep note private" /> Keep note private
+
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <label className="flex min-h-11 items-center gap-2">
+                    <Checkbox aria-label="Pin note" /> Pin note
                   </label>
-                  <select className="ui-touch-target" aria-label="Note visibility" defaultValue="private">
-                    <option value="private">Private</option>
-                    <option value="shared">Shared</option>
-                  </select>
-                  <textarea aria-label="Personal note" defaultValue="A personal annotation" />
-                  <Button type="button" className="ui-control" onClick={() => setMessage('Personal note saved')}>
-                    Save personal note
+                  <NativeSelect aria-label="Chapter" defaultValue="2">
+                    {[1, 2, 3].map((number) => (
+                      <NativeSelectOption key={number} value={number}>
+                        Chapter {number}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <Textarea
+                    aria-label="Personal note"
+                    value={draft}
+                    onChange={(event) => {
+                      setDraft(event.target.value);
+                      setMessage('');
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    onClick={() => {
+                      setNote(draft);
+                      setMessage('Note saved');
+                    }}
+                  >
+                    {note === draft && message === 'Note saved' ? 'Saved' : 'Save note'}
                   </Button>
                   <a
                     className="ui-touch-target"
@@ -247,15 +298,18 @@ function Example() {
               </details>
             </div>
           }
-          state={<span>Episode 3 of 12</span>}
           actions={
-            <Button variant="outline" size="sm" className="ui-control-sm" onClick={() => setMessage('Saved')}>
-              Save
-            </Button>
-          }
-          trailing={
-            <Button variant="ghost" size="icon-sm" className="ui-touch-target" aria-label="More actions">
-              <EllipsisIcon aria-hidden />
+            <Button
+              variant="outline"
+              size="sm"
+              className="ui-control-sm"
+              aria-pressed={saved}
+              onClick={() => {
+                setSaved(!saved);
+                setMessage(saved ? 'Removed' : 'Saved');
+              }}
+            >
+              {saved ? 'Saved' : 'Save'}
             </Button>
           }
         />
@@ -265,46 +319,46 @@ function Example() {
           title={bookTitle}
           meta={
             <>
-              <span>A supplied author and format</span>
+              <span>Rin Mori · Paperback</span>
               <details>
-                <NativeDisclosureSummary>Edition note</NativeDisclosureSummary>
-                <label>
-                  Supplied edition language
-                  <select defaultValue="en">
-                    <option value="en">English</option>
-                    <option value="ja">Japanese</option>
-                  </select>
-                </label>
-                <label>
-                  <input type="checkbox" /> Keep edition note private
-                </label>
+                <NativeDisclosureSummary>Edition details</NativeDisclosureSummary>
+                <div className="flex min-w-0 flex-wrap items-center gap-2 mt-1">
+                  <NativeSelect aria-label="Edition language" defaultValue="en">
+                    <NativeSelectOption value="en">English</NativeSelectOption>
+                    <NativeSelectOption value="ja">Japanese</NativeSelectOption>
+                  </NativeSelect>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <Checkbox /> Illustrated
+                  </label>
+                </div>
               </details>
             </>
           }
-          status="Reading"
+          status={status === 'reading' ? 'Reading' : 'Completed'}
           statusMenuEntries={[
             {
               type: 'radio',
               label: 'Status',
-              value: 'reading',
+              value: status,
               options: [
                 { value: 'reading', label: 'Reading' },
                 { value: 'completed', label: 'Completed' },
               ],
-              onValueChange: () => {},
+              onValueChange: setStatus,
             },
           ]}
-          progress={{ value: null, label: 'Progress unknown' }}
+          progress={status === 'reading' ? { value: null, label: 'No position yet' } : { value: 1, label: 'Finished' }}
           labels={{ select: 'Select book', menu: 'More actions' }}
           selectable
           selected={selected}
           onSelectedChange={setSelected}
-          onSelect={() => setSelectionCallbacks((count) => count + 1)}
+          onSelect={onRowSelect}
         />
-        <ContentItem title="A heading without a destination" headingLevel={3} context="Text-only item" />
+        <ContentItem title="Friday at the map room" headingLevel={3} context="Reading group · 7 pm" />
       </ShelfList>
-      <p role="status">{message}</p>
-      <p>Selection callbacks: {selectionCallbacks}</p>
+      <p className="sr-only" role="status">
+        {message}
+      </p>
     </div>
   );
 }

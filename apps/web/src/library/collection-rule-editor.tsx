@@ -33,7 +33,8 @@ import type { RuleChoicePage, RuleChoices, RuleMeaning, RulePage } from './colle
 import type { RuleWrite } from './collection-rule-actions';
 import type { SavedQuerySource } from './saved-query-editor/selection';
 import type { CollectionWriteResult } from './collection-records';
-import { CollectionRuleControls } from './collection-rule-controls';
+import { CollectionRuleControls, CollectionRuleReturn } from './collection-rule-controls';
+import { CollectionRulePreview, type ReadRulePreview } from './collection-rule-preview';
 import { CollectionRuleWorkspace } from './collection-rule-workspace';
 import { collectionRuleLabelPrefix } from './collection-rule-label-input';
 import { ruleDraftSnapshot, useCollectionRuleDraftNavigation } from './collection-rule-draft-navigation';
@@ -314,6 +315,7 @@ type EditorProps = {
   collectionId: string | null;
   admitted: readonly string[] | undefined;
   save(input: RuleWrite, csrfToken: string): Promise<CollectionWriteResult>;
+  preview?: ReadRulePreview | undefined;
   captureSave?: () => EditorProps['save'] | null;
   reload(): Promise<RulePage>;
   labels?: ((q: string, cursor?: string) => Promise<RuleChoicePage | null>) | undefined;
@@ -513,6 +515,7 @@ function RuleForm({
   ConditionInput,
   save,
   captureSave,
+  preview,
   reload,
   labels,
   csrfToken,
@@ -557,6 +560,7 @@ function RuleForm({
   const [filter, setFilter] = useState<FilterDocument | undefined>(
     page.state === 'ready' ? page.rule.filter : (seed ?? (seedGeo ? undefined : { and: [presence] })),
   );
+  const [undone, setUndone] = useState<{ draft: FilterDocument | undefined } | null>(null);
   const [geo] = useState(page.state === 'ready' ? page.rule.geo : seedGeo);
   const [sort] = useState(page.state === 'ready' ? page.rule.sort : (seedSort ?? 'id'));
   const source: SavedQuerySource =
@@ -754,7 +758,10 @@ function RuleForm({
         sourceActive.current = true;
         remember(current);
         // An uncertain command retains its exact revision, filter, metadata and key across reads.
-        if (!captured.current) setBase(current);
+        if (!captured.current) {
+          setBase(current);
+          setUndone(null);
+        }
         if (choiceAddress.current === choiceOrigin) {
           choiceAddress.current = { raw: '', q: '', cursor: undefined, generation: choiceOrigin.generation + 1 };
           choiceContext.current = {
@@ -841,6 +848,12 @@ function RuleForm({
     base.state === 'ready' &&
     ruleDraftSnapshot({ filter, geo, sort }) ===
       ruleDraftSnapshot({ filter: base.rule.filter, geo: base.rule.geo, sort: base.rule.sort });
+  const comparable =
+    base.state === 'ready' &&
+    !geo &&
+    !base.rule.geo &&
+    source.kind === (base.rule.source?.kind ?? 'owner') &&
+    sort === base.rule.sort;
   const reviewFilter = intent ? intent.filter : filter;
   const reviewStage = intent ? 'submitted' : savedId ? 'confirmed' : filterMatchesSaved ? 'saved' : 'draft';
   const savedMeaning: RuleMeaning | undefined = useMemo(() => {
@@ -899,6 +912,10 @@ function RuleForm({
         <div>
           <PersonalToolReturn locale={locale} />
         </div>
+      ) : !savedId ? (
+        <div>
+          <CollectionRuleReturn id={base.id} resultsHref={resultsHref} />
+        </div>
       ) : null}
       <PageHeading>{base.state === 'new' ? m.library_rule_new() : m.library_rule_edit()}</PageHeading>
       <form method="post" noValidate onSubmit={(event) => void submit(event)} className="min-w-0">
@@ -920,21 +937,22 @@ function RuleForm({
                 </div>
               </header>
             ) : (
-              <header className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 space-y-1">
+              <header className="min-w-0 space-y-1 border-b pb-3">
+                <div className="flex min-w-0 items-center justify-between gap-3">
                   <h2 className="break-words text-lg font-semibold">{base.title}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {geo
-                      ? m.library_rule_geo_private()
-                      : source.kind === 'catalogue'
-                        ? m.library_rule_private()
-                        : m.library_rule_privacy_help()}
-                  </p>
+                  <ResourceDetails label={m.library_rule_details()} className="text-sm">
+                    <p className="text-muted-foreground">{m.library_rule_edit_help()}</p>
+                    <p className="text-muted-foreground">{m.library_rule_edit_release_help()}</p>
+                  </ResourceDetails>
                 </div>
-                <ResourceDetails label={m.library_rule_details()} className="text-sm">
-                  <p className="text-muted-foreground">{m.library_rule_edit_help()}</p>
-                  <p className="text-muted-foreground">{m.library_rule_edit_release_help()}</p>
-                </ResourceDetails>
+                <p className="flex gap-2 text-sm leading-relaxed text-muted-foreground">
+                  <LockKeyholeIcon aria-hidden="true" className="mt-1 size-4 shrink-0" />
+                  {geo
+                    ? m.library_rule_geo_private()
+                    : source.kind === 'catalogue'
+                      ? m.library_rule_private()
+                      : m.library_rule_privacy_help()}
+                </p>
               </header>
             )
           }
@@ -976,9 +994,27 @@ function RuleForm({
                   aria-labelledby={`${metadataId}-conditions-heading`}
                 >
                   <div className="space-y-2">
-                    <h2 id={`${metadataId}-conditions-heading`} className="text-lg font-semibold">
-                      {m.library_rule_conditions()}
-                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-x-3">
+                      <h2 id={`${metadataId}-conditions-heading`} className="text-lg font-semibold">
+                        {m.library_rule_conditions()}
+                      </h2>
+                      {comparable && !intent && !savedId && !conflict && (undone || !filterMatchesSaved) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="ui-control-sm"
+                          onClick={() => {
+                            if (!isCurrent() || captured.current) return;
+                            setFilter(undone ? undone.draft : base.rule.filter);
+                            setUndone(undone ? null : { draft: filter });
+                            setFeedback('');
+                          }}
+                        >
+                          {undone ? m.library_rule_redo_edit() : m.library_rule_undo_edit()}
+                        </Button>
+                      )}
+                    </div>
                     {source.kind === 'catalogue' && (
                       <p className="max-w-prose text-sm text-muted-foreground">{m.library_rule_catalogue_scope()}</p>
                     )}
@@ -999,7 +1035,9 @@ function RuleForm({
                     <ConditionInput
                       value={filter}
                       onChange={(value) => {
-                        if (isCurrent() && !captured.current) setFilter(value);
+                        if (!isCurrent() || captured.current) return;
+                        setUndone(null);
+                        setFilter(value);
                       }}
                       locale={locale}
                       metadata={editingChoices.release.metadata ?? { types: {}, properties: {} }}
@@ -1136,13 +1174,35 @@ function RuleForm({
                 </p>
               )}
               <CollectionRuleControls
+                preview={
+                  preview &&
+                  filter &&
+                  source.kind === 'owner' &&
+                  !geo &&
+                  sort === 'id' &&
+                  sourceAvailable &&
+                  !conflict &&
+                  !pending &&
+                  !intent &&
+                  !savedId && (
+                    <CollectionRulePreview
+                      key={ruleDraftSnapshot([epoch, base.intent, filter, choices.release.digest])}
+                      read={preview}
+                      draft={filter}
+                      loaded={comparable && !filterMatchesSaved ? base.rule.filter : undefined}
+                      differentRelease={
+                        base.state === 'ready' &&
+                        (choices.release.state !== 'ready' || base.rule.releaseDigest !== choices.release.digest)
+                      }
+                    />
+                  )
+                }
                 creating={base.state === 'new'}
                 pending={pending}
                 conflict={conflict}
                 uncertain={!!intent}
                 hasFilter={!!(filter || geo) && !!(currentCsrf ? currentCsrf() : csrfToken)}
                 savedId={savedId}
-                collectionId={base.state === 'ready' ? base.id : null}
                 resultsHref={resultsHref}
                 navigateAfterSave={!!navigate}
                 refresh={() => void refresh()}
@@ -1196,13 +1256,8 @@ function RuleForm({
                 ownerCurrent={isOwnerCurrent?.() ?? ownerCurrent()}
               />
               {currentRuleRead && base.state === 'ready' ? (
-                <section
-                  className="min-w-0 space-y-3 rounded-lg border border-primary/30 p-4"
-                  aria-labelledby={`${metadataId}-current-review-heading`}
-                >
-                  <h2 id={`${metadataId}-current-review-heading`} className="font-semibold">
-                    {m.library_rule_review_current_prompt()}
-                  </h2>
+                <div className="min-w-0 space-y-3 border-t pt-4">
+                  <p>{m.library_rule_review_current_prompt()}</p>
                   <Button
                     className="ui-control"
                     ref={currentReviewOpener}
@@ -1217,8 +1272,6 @@ function RuleForm({
                   <div
                     id={`${metadataId}-current-review-panel`}
                     ref={currentReviewPanel}
-                    role="region"
-                    aria-labelledby={`${metadataId}-current-review-heading`}
                     hidden={!reviewCurrentRule}
                     className="min-w-0"
                   >
@@ -1241,7 +1294,7 @@ function RuleForm({
                       />
                     ) : null}
                   </div>
-                </section>
+                </div>
               ) : null}
             </div>
           }

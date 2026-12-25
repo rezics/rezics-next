@@ -385,14 +385,18 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
   if (ownerCurrent && !tree && !geo && stage === 'draft')
     return (
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">{m.library_rule_review_heading()}</h2>
+        <h2 className="text-lg font-semibold">
+          {stage === 'current' ? m.library_rule_review_current() : m.library_rule_review_heading()}
+        </h2>
         <p role="status">{m.library_rule_empty_draft()}</p>
       </section>
     );
   if (!ownerCurrent || (!tree && !geo))
     return (
       <section role="alert" className="rounded-lg border border-destructive/50 p-4">
-        <h2 className="font-semibold">{m.library_rule_review_heading()}</h2>
+        <h2 className="font-semibold">
+          {stage === 'current' ? m.library_rule_review_current() : m.library_rule_review_heading()}
+        </h2>
         <p>{m.library_rule_review_owner_changed()}</p>
       </section>
     );
@@ -407,9 +411,9 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
     <section className="min-w-0 space-y-4" aria-labelledby={headingId}>
       <div className="space-y-2">
         <h2 id={headingId} className="text-lg font-semibold">
-          {m.library_rule_review_heading()}
+          {stage === 'current' ? m.library_rule_review_current() : m.library_rule_review_heading()}
         </h2>
-        {stage !== 'confirmed' && (
+        {stage !== 'confirmed' && stage !== 'current' && (
           <p role="status" className="font-medium">
             {stageMessage(stage)}
           </p>
@@ -430,13 +434,6 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
           {m.saved_filter_review_current_release()} · {currentIssue}
         </p>
       ) : null}
-      <Basis
-        basis={basis}
-        kind={basisKind}
-        expanded={basisExpanded}
-        collectionId={collectionId}
-        ownerCurrent={ownerCurrent}
-      />
       {geo && (
         <div className="min-w-0 space-y-2">
           <h3 className="font-semibold">{m.search_input_field_geo()}</h3>
@@ -459,6 +456,13 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
           </ul>
         </div>
       )}
+      <Basis
+        basis={basis}
+        kind={basisKind}
+        expanded={basisExpanded}
+        collectionId={collectionId}
+        ownerCurrent={ownerCurrent}
+      />
       <details className="min-w-0 space-y-2 border-t border-border text-sm" open={!sameRelease}>
         <LibraryDisclosureSummary>{m.catalogue_technical_details()}</LibraryDisclosureSummary>
         <dl className="flex min-w-0 flex-wrap gap-3">

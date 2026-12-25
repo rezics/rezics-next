@@ -12,7 +12,6 @@ test('confirmed creation links to the saved rule instead of reloading a fresh cr
       conflict={false}
       hasFilter
       savedId="saved/id"
-      collectionId={null}
       refresh={() => {}}
     />,
   );
@@ -32,7 +31,6 @@ test('a refused draft or saved revision still offers explicit recovery without e
         conflict
         hasFilter
         savedId={null}
-        collectionId={creating ? null : 'existing'}
         refresh={() => {}}
       />,
     );
@@ -52,7 +50,6 @@ test('uncertain creation and update name the original request even when save nor
         uncertain
         hasFilter
         savedId={null}
-        collectionId={creating ? null : 'existing'}
         navigateAfterSave
         refresh={() => {}}
       />,

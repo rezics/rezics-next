@@ -31,67 +31,54 @@ type Story = StoryObj<typeof meta>;
 const kindNames = ['Upvote', 'Downvote', 'Like', 'Love', 'Laugh', 'Insightful', 'Sad'] as const;
 const usesTouchTargets = () => window.matchMedia('(width < 768px), (pointer: coarse)').matches;
 
+// Hold only the writes exercised by this canvas. The example stays interactive after the play.
+type Writes = { started: number; remaining: number; release?: () => void };
+const writes = new WeakMap<HTMLElement, Writes>();
+
+function pauseWrites(canvasElement: HTMLElement, count = 1) {
+  const row = canvasElement.querySelector<HTMLElement>('[data-reaction-example]');
+  if (!row) throw new Error('Missing reaction example');
+  const pending: Writes = { started: 0, remaining: count };
+  writes.set(row, pending);
+  return pending;
+}
+
 function PendingReactions({
   initialValue,
   initialCounts,
+  offline = false,
 }: {
   initialValue: ReactionKind | null;
   initialCounts: Partial<Record<ReactionKind, number>>;
+  offline?: boolean;
 }) {
   const [value, setValue] = React.useState(initialValue);
   const [counts, setCounts] = React.useState(initialCounts);
-  const [started, setStarted] = React.useState(0);
+  const row = React.useRef<HTMLDivElement>(null);
   const valueRef = React.useRef(initialValue);
-  const releases = React.useRef<Array<() => void>>([]);
 
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div ref={row} data-reaction-example="">
       <Reactions
         counts={counts}
         locale="en"
-        onChange={(kind) => {
-          setStarted((count) => count + 1);
-          return new Promise((resolve) => {
-            releases.current.push(() => {
-              // Read the previous kind now: React may run the updater after the ref moves on.
-              const previous = valueRef.current;
-              setCounts((current) => applyReactionChange(current, previous, kind));
-              valueRef.current = kind;
-              setValue(kind);
-              resolve();
+        onChange={async (kind) => {
+          const pending = row.current && writes.get(row.current);
+          if (pending && pending.remaining > 0) {
+            pending.started++;
+            pending.remaining--;
+            await new Promise<void>((resolve) => {
+              pending.release = resolve;
             });
-          });
+          }
+          if (offline) throw new Error('offline');
+          const previous = valueRef.current;
+          setCounts((current) => applyReactionChange(current, previous, kind));
+          valueRef.current = kind;
+          setValue(kind);
         }}
         value={value}
       />
-      <button onClick={() => releases.current.shift()?.()} type="button">
-        Confirm reaction
-      </button>
-      <p aria-label={`${started} changes started`} role="status">
-        {started} changes started
-      </p>
-    </div>
-  );
-}
-
-function RejectingReactions() {
-  const rejectRef = React.useRef<((reason: unknown) => void) | null>(null);
-
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <Reactions
-        counts={{ like: 4, love: 2 }}
-        locale="en"
-        onChange={() =>
-          new Promise((_, reject) => {
-            rejectRef.current = reject;
-          })
-        }
-        value="love"
-      />
-      <button onClick={() => rejectRef.current?.(new Error('offline'))} type="button">
-        Reject reaction
-      </button>
     </div>
   );
 }
@@ -124,23 +111,25 @@ async function expectPrimaryInk(element: HTMLElement) {
 export const ChooseReaction: Story = {
   render: () => <PendingReactions initialCounts={{ upvote: 8 }} initialValue={null} />,
   async play({ canvasElement }) {
+    const pending = pauseWrites(canvasElement);
     const canvas = within(canvasElement);
     const choices = await openChoices(canvasElement);
+    const picker = within(choices);
     for (const name of kindNames)
-      await expect(within(choices).getByRole('button', { name: new RegExp(`^${name}(?:\\s|$)`) })).toBeVisible();
-    await userEvent.click(within(choices).getByRole('button', { name: /^Like(?:\s|$)/ }));
-    const like = await canvas.findByRole('button', { name: 'Like 1' });
+      await expect(picker.getByRole('button', { name: new RegExp(`^${name}(?:\\s|$)`) })).toBeVisible();
+    await userEvent.click(picker.getByRole('button', { name: /^Like(?:\s|$)/ }));
+    const like = await picker.findByRole('button', { name: 'Like 1' });
     await expect(like).toHaveAttribute('aria-pressed', 'true');
-    await expect(canvas.getByRole('button', { name: 'Upvote 8' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(within(dialog()).getByRole('button', { name: /^Like(?:\s|$)/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(canvas.getByRole('status', { name: '1 changes started' })).toBeVisible();
+    await expect(picker.getByRole('button', { name: 'Upvote 8' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(pending.started).toBe(1);
     await expectPrimaryInk(like);
-    await expectPrimaryInk(within(dialog()).getByRole('button', { name: /^Like(?:\s|$)/ }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Confirm reaction' }));
-    await expect(canvas.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'true');
+    pending.release!();
+    await userEvent.keyboard('{Escape}');
+    await dismissed(choices);
+    const saved = canvas.getByRole('button', { name: 'Like 1' });
+    await expect(saved).toHaveAttribute('aria-pressed', 'true');
+    await expectPrimaryInk(saved);
+    await expect(canvas.getByRole('button', { name: 'Upvote 8' })).toHaveAttribute('aria-pressed', 'false');
   },
 };
 export const MenuOpen: Story = {
@@ -170,53 +159,51 @@ export const MenuOpen: Story = {
 export const ReplaceReaction: Story = {
   render: () => <PendingReactions initialCounts={{ like: 2, love: 5 }} initialValue="like" />,
   async play({ canvasElement }) {
+    const pending = pauseWrites(canvasElement, 2);
     const canvas = within(canvasElement);
     const choices = await openChoices(canvasElement);
-    await userEvent.click(within(choices).getByRole('button', { name: /^Love(?:\s|$)/ }));
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Love 6' })).toHaveAttribute('aria-pressed', 'true'));
-    await expect(canvas.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(canvas.getByRole('status', { name: '1 changes started' })).toBeVisible();
-    await userEvent.click(within(dialog()).getByRole('button', { name: /^Upvote(?:\s|$)/ }));
-    await expect(canvas.getByRole('status', { name: '1 changes started' })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: 'Upvote 1' })).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Confirm reaction' }));
+    const picker = within(choices);
+    await userEvent.click(picker.getByRole('button', { name: 'Love 5' }));
+    await waitFor(() => expect(picker.getByRole('button', { name: 'Love 6' })).toHaveAttribute('aria-pressed', 'true'));
+    await expect(picker.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(pending.started).toBe(1);
+    await userEvent.click(picker.getByRole('button', { name: 'Upvote 0' }));
+    await expect(pending.started).toBe(1);
+    await expect(picker.getByRole('button', { name: 'Upvote 0' })).toHaveAttribute('aria-pressed', 'false');
+    pending.release!();
     await waitFor(() =>
-      expect(canvas.getByRole('button', { name: 'Upvote 1' })).toHaveAttribute('aria-pressed', 'true'),
+      expect(picker.getByRole('button', { name: 'Upvote 1' })).toHaveAttribute('aria-pressed', 'true'),
     );
-    await expect(canvas.getByRole('status', { name: '2 changes started' })).toBeVisible();
+    await expect(pending.started).toBe(2);
+    await expect(picker.getByRole('button', { name: 'Love 5' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(picker.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'false');
+    pending.release!();
+    await userEvent.keyboard('{Escape}');
+    await dismissed(choices);
+    await expect(canvas.getByRole('button', { name: 'Upvote 1' })).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByRole('button', { name: 'Love 5' })).toHaveAttribute('aria-pressed', 'false');
     await expect(canvas.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(within(dialog()).getByRole('button', { name: /^Upvote(?:\s|$)/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(within(dialog()).getByRole('button', { name: /^Love(?:\s|$)/ })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-    await userEvent.click(canvas.getByRole('button', { name: 'Confirm reaction' }));
-    await expect(canvas.getByRole('button', { name: 'Upvote 1' })).toHaveAttribute('aria-pressed', 'true');
   },
 };
 
 export const ClearReaction: Story = {
   render: () => <PendingReactions initialCounts={{ like: 1, upvote: 4 }} initialValue="like" />,
   async play({ canvasElement }) {
+    const pending = pauseWrites(canvasElement);
     const canvas = within(canvasElement);
     const choices = await openChoices(canvasElement);
-    await expect(within(choices).getByRole('button', { name: /^Like(?:\s|$)/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    const picker = within(choices);
+    const selected = picker.getByRole('button', { name: 'Like 1' });
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(selected);
+    await waitFor(() =>
+      expect(picker.getByRole('button', { name: 'Like 0' })).toHaveAttribute('aria-pressed', 'false'),
     );
-    await userEvent.click(within(choices).getByRole('button', { name: /^Like(?:\s|$)/ }));
-    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Like 1' })).not.toBeInTheDocument());
-    await expect(within(dialog()).getByRole('button', { name: /^Like(?:\s|$)/ })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-    await expect(canvas.getByRole('button', { name: 'Upvote 4' })).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(canvas.getByRole('button', { name: 'Confirm reaction' }));
-    await expect(canvas.queryByRole('button', { name: 'Like 1' })).not.toBeInTheDocument();
+    await expect(picker.getByRole('button', { name: 'Upvote 4' })).toHaveAttribute('aria-pressed', 'false');
+    pending.release!();
+    await userEvent.keyboard('{Escape}');
+    await dismissed(choices);
+    await expect(canvas.queryByRole('button', { name: /^Like/ })).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: 'Upvote 4' })).toBeVisible();
   },
 };
@@ -354,27 +341,29 @@ export const SignedOut: Story = {
 };
 
 export const FailedChangeRollsBack: Story = {
-  render: () => <RejectingReactions />,
+  render: () => <PendingReactions initialCounts={{ like: 4, love: 2 }} initialValue="love" offline />,
   async play({ canvasElement }) {
+    const pending = pauseWrites(canvasElement);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Love 2' })).toHaveAttribute('aria-pressed', 'true');
     const choices = await openChoices(canvasElement);
-    await userEvent.click(within(choices).getByRole('button', { name: /^Like(?:\s|$)/ }));
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Like 5' })).toHaveAttribute('aria-pressed', 'true'));
-    await expect(canvas.getByRole('button', { name: 'Love 1' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(canvas.queryByRole('status')).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Reject reaction' }));
-    await waitFor(() => expect(canvas.getByRole('status', { name: 'The reaction change failed.' })).toBeVisible());
+    const picker = within(choices);
+    await expect(picker.getByRole('button', { name: 'Love 2' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(picker.getByRole('button', { name: 'Like 4' }));
+    await waitFor(() => expect(picker.getByRole('button', { name: 'Like 5' })).toHaveAttribute('aria-pressed', 'true'));
+    await expect(picker.getByRole('button', { name: 'Love 1' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(picker.queryByRole('status')).not.toBeInTheDocument();
+    pending.release!();
+    await waitFor(() =>
+      expect(picker.getByRole('status', { name: 'Could not save your reaction. Try again.' })).toBeVisible(),
+    );
+    await expect(picker.getByRole('button', { name: 'Love 2' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(picker.getByRole('button', { name: 'Like 4' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.keyboard('{Escape}');
+    await dismissed(choices);
+    await expect(canvas.getByRole('status', { name: 'Could not save your reaction. Try again.' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Love 2' })).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByRole('button', { name: 'Like 4' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(within(dialog()).getByRole('button', { name: /^Love(?:\s|$)/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(within(dialog()).getByRole('button', { name: /^Like(?:\s|$)/ })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
     await expectPrimaryInk(canvas.getByRole('button', { name: 'Love 2' }));
+    await waitForFocus(canvas.getByRole('button', { name: 'React' }));
   },
 };

@@ -76,13 +76,13 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
         <NativeDisclosureSummary moreLabel="Read more" lessLabel="Show less" />
         <p>The rest of the supplied note appears here.</p>
         <label>
-          <input type="checkbox" name="keep-private" /> Keep this note private
+          <input type="checkbox" name="pinned" /> Pin this note
         </label>
-        <select aria-label="Note visibility">
-          <option>Private</option>
-          <option>Shared</option>
+        <select aria-label="Chapter">
+          <option>Chapter 1</option>
+          <option>Chapter 2</option>
         </select>
-        <textarea aria-label="Add a personal note" />
+        <textarea aria-label="Private note" />
       </details>
     </>
   }
@@ -91,7 +91,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 />;
 ```
 
-The row raises each supported control and label individually; it does not raise the whole preview slot. The existing
+The row raises each supported control and label individually. An explicit display class on a link or label takes precedence over the slot defaults. For example, a block link can give a fill-sized cover the full width of its parent. The existing
 `state`, `actions` and `trailing` slots continue to use `ListRowControl` above the primary link. Keep controls
 as siblings of the primary anchor in the supplied slot content, use their native keyboard behavior and accessible
 names, and retain visible focus styling for any custom control components.

@@ -144,6 +144,14 @@ remain unchanged. Isolated editor fixtures supply the production presentation ad
 command, uncertain retry, release, session-replacement and return assertions still apply. Runtime acceptance runs
 after integration; workspace typing does not establish native or browser acceptance.
 
+For owner Library rules in ID order without a geographic condition, Preview reads the private Everything
+collection on demand using the same authenticated member reader as the asset shelf. A comparison uses the
+loaded filter only under matching release definitions. Each direction asks for the intersection of one filter
+and the negation of the other. Comparing two visible pages would miss works on later pages. Results reflect
+the library at read time. They do not predict access for a public visitor or change membership. Edits stay
+in the editor when the reader refuses a filter, paging restarts, or a work opens in a separate tab. Undo
+returns to the loaded conditions and offers to restore the displaced draft until the next edit or reload.
+
 Closed rule selectors show the same localized labels as the available options. Review retains exact identifiers
 and distinguishes the saved release from the current release. On the new rule route, in-page links move focus
 to conditions and draft review within the same editor without triggering document departure. Invalid

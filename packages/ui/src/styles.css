@@ -715,10 +715,11 @@
   & :is(a, button, summary, input, select, textarea, [tabindex], [contenteditable='true']):focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
   }
-  & a {
+  /* A supplied block cover or flex label owns its layout. Keep the defaults for bare controls. */
+  :where(& a) {
     @apply inline-flex items-center;
   }
-  & label {
+  :where(& label) {
     @apply inline-block;
   }
   & :is(a, button, summary, label, input, select, textarea) {
