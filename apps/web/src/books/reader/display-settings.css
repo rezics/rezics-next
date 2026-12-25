@@ -177,12 +177,26 @@
   }
 }
 
+/* The extra return line spans the bar without moving the position controls. */
+[data-slot='chapter-checkpoint']:has(> [data-slot='passage-return']) {
+  display: contents;
+}
+
+[data-slot='chapter-checkpoint']:has(> [data-slot='passage-return']) > :first-child {
+  margin-inline-start: auto;
+}
+
 /* Expanded panels use the bar itself so anchor geometry includes the visible controls. */
-[data-slot='reading-position']:has(> details[open]) > :not(details[open]) {
+[data-slot='reading-position']:has(> details[open]) > :not(details[open]),
+[data-slot='chapter-tools'] > div:has(> [data-bookmarks][open]) > :not([data-bookmarks][open]) {
   display: none;
 }
 
 @media (height > 28rem) {
+  [data-slot='reading-position']:has([data-bookmarks][open]) {
+    max-height: 54dvh;
+  }
+
   [data-slot='reading-position']:has(> [data-slot='chapter-outline'][open])[data-pinned='true'] {
     max-height: 65dvh;
   }

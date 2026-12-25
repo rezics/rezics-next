@@ -10,6 +10,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { CandidateValue } from '../../pages/data';
 import { ViewHeading } from '../../pages/view-heading';
 import { OverviewSection } from '../../pages/overview-section';
@@ -893,7 +894,6 @@ function ReleaseFidelityLive({
                     </details>
                   )}
                   {!read.statusProperty && <p>{m.release_fidelity_status_unavailable({}, o)}</p>}
-                  {!read.regionProperty && <p>{m.release_fidelity_region_unavailable({}, o)}</p>}
                 </section>
               </div>
               {(['identifiers', 'classification', 'facts', 'credits'] as const).map((group) =>
@@ -941,7 +941,6 @@ function ReleaseFidelityLive({
                 {read.streamState === 'unavailable' && <p>{m.release_fidelity_related_unavailable({}, o)}</p>}
                 {read.streamState === 'withheld' && <p>{m.release_fidelity_related_withheld({}, o)}</p>}
                 {read.streamState === 'denied' && <p>{m.release_fidelity_related_denied({}, o)}</p>}
-                <p className="text-sm text-muted-foreground">{m.release_fidelity_selection_local({}, o)}</p>
                 {read.streams.length > 0 && (
                   <RelatedCatalogueStreamPicker
                     id={`${headingId}-stream`}
@@ -969,8 +968,9 @@ function ReleaseFidelityLive({
                 </p>
                 {reader.kind === 'loading-page' && <p role="status">{m.candidate_loading({}, o)}</p>}
                 {read.streamState === 'empty' && <p>{m.release_fidelity_related_empty({}, o)}</p>}
-                <ul ref={rowsRef} className="min-w-0 divide-y divide-border">
-                  {read.rows.map((row) => {
+                <ul ref={rowsRef} className="min-w-0">
+                  {read.rows.map((row, index) => {
+                    const labelId = `${headingId}-row-${index}`;
                     const target = read.stream ? releaseRowCompanion(read.release, row, read.stream) : undefined;
                     const occurrence = read.stream ? occurrenceFor(row, read.stream) : undefined;
                     const isSelected = !!occurrence && occurrence.key === selection?.key;
@@ -1006,21 +1006,26 @@ function ReleaseFidelityLive({
                         >
                           <ContentItemFrame
                             as="div"
-                            className="grid min-w-0 items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_fit-content(38%)]"
+                            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-3"
                             data-release-occurrence={row.readability === 'readable' ? occurrence?.key : undefined}
                           >
-                            <div className="min-w-0 space-y-1">
-                              <p className="text-sm text-muted-foreground">
+                            <div className="min-w-0 flex-[1_1_12rem] space-y-1 wrap-anywhere">
+                              <p className="sr-only">
                                 {read.stream?.label.text || read.stream?.property} ·{' '}
                                 {read.stream?.direction === 'inverse' ? '←' : '→'}
                               </p>
                               {row.summary && companion && (
-                                <ListRowLink href={companion} lang={row.summary.label?.language}>
+                                <ListRowLink
+                                  href={companion}
+                                  aria-describedby={labelId}
+                                  lang={row.summary.label?.language}
+                                >
                                   {summaryLabel}
                                 </ListRowLink>
                               )}
                               <p
-                                className="font-semibold"
+                                id={`${labelId}-title`}
+                                className="flex items-center gap-1 font-semibold"
                                 lang={row.readability === 'readable' ? row.summary?.label?.language : undefined}
                               >
                                 {row.readability === 'concealed'
@@ -1028,7 +1033,15 @@ function ReleaseFidelityLive({
                                   : row.readability === 'unreadable'
                                     ? m.release_fidelity_related_unreadable({}, o)
                                     : summaryLabel}
+                                {companion && (
+                                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+                                )}
                               </p>
+                              <div id={labelId} className="text-sm text-muted-foreground empty:hidden">
+                                {target?.kind === 'release' && (
+                                  <ReleaseRowContext row={row} rows={read.rows} locale={locale} />
+                                )}
+                              </div>
                               {row.statement && row.readability === 'readable' ? (
                                 <ListRowControl className="w-fit max-w-full text-sm text-muted-foreground">
                                   <CandidateValue
@@ -1061,19 +1074,21 @@ function ReleaseFidelityLive({
                                 <p>{m.release_fidelity_visit_unsupported({}, o)}</p>
                               )}
                               {row.readability === 'readable' &&
+                                target?.kind !== 'release' &&
                                 row.provenance.map((code, index) => (
                                   <p key={`${index}:${code}`} className="break-words text-sm text-muted-foreground">
                                     {m.release_fidelity_related_unknown({ code }, o)}
                                   </p>
                                 ))}
-                              {row.readability === 'readable' && row.historical && (
+                              {row.readability === 'readable' && target?.kind !== 'release' && row.historical && (
                                 <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
                               )}
                             </div>
                             {occurrence && target?.kind === 'release' && (
-                              <ListRowControl className="min-w-0 justify-self-start sm:justify-self-end">
+                              <ListRowControl className="min-w-0 max-w-full">
                                 <Button
                                   data-release-inspect=""
+                                  aria-describedby={`${labelId}-title ${labelId}`}
                                   aria-expanded={isSelected}
                                   type="button"
                                   variant="outline"
@@ -1167,22 +1182,12 @@ function ReleaseFidelityLive({
                 data-slot="release-sources"
                 headingId={`${headingId}-sources-title`}
                 title={m.release_fidelity_sources({}, o)}
+                headingProps={{ ref: sourcesHeading, tabIndex: -1 }}
+                href={destination(`${href}/sources`, 'sources', 'sources')}
                 headingClassName="text-lg"
                 className="space-y-2"
               >
                 <SourceRecordList sources={read.sources} empty={m.sources_no_citations({}, o)} rel="nofollow" />
-                <h3 ref={sourcesHeading} tabIndex={-1} className="sr-only">
-                  {m.subject_sources({}, o)}
-                </h3>
-                {destination(`${href}/sources`, 'sources', 'sources') ? (
-                  <a href={destination(`${href}/sources`, 'sources', 'sources')} className={linkClass}>
-                    {m.subject_sources({}, o)}
-                  </a>
-                ) : (
-                  <p>
-                    {m.subject_sources({}, o)}: {m.release_fidelity_visit_unsupported({}, o)}
-                  </p>
-                )}
               </OverviewSection>
               <CatalogueNavigationDecision
                 open={blocker.status === 'blocked'}
@@ -1329,4 +1334,50 @@ function historicalNote(historical: boolean, o: { locale: never }) {
 
 function ReleaseSubjectLink(props: Parameters<typeof ReleaseValueLink>[0]) {
   return <ReleaseValueLink {...props}>{m.candidate_view_public()}</ReleaseValueLink>;
+}
+
+// Never use hidden titles, including unrevealed spoilers, as a clue about another row.
+function ReleaseRowContext({ row, rows, locale }: { row: ReleaseRow; rows: ReleaseRow[]; locale: string }) {
+  const o = { locale: locale as never };
+  const visible = (entry: ReleaseRow) =>
+    entry.readability === 'readable' && entry.summary && (!entry.statement || spoilerLevel(entry.statement) === 0);
+  if (!visible(row)) return null;
+  const matches = rows.filter((entry) => visible(entry) && entry.summary?.label?.value === row.summary?.label?.value);
+  const releases = matches.map((entry) => entry.summary!.id);
+  const duplicates = matches.filter((entry) => entry.summary?.id === row.summary!.id);
+  const peers = duplicates.filter(
+    (entry) =>
+      entry.historical === row.historical &&
+      !!entry.statement === !!row.statement &&
+      entry.provenance[0] === row.provenance[0],
+  );
+  return (
+    <>
+      {matches.length > duplicates.length && (
+        <ListRowControl>
+          {m.release_fidelity_title({}, o)}{' '}
+          <ResourceIdentifier value={row.summary!.id} peers={releases} locale={locale} />
+        </ListRowControl>
+      )}
+      {duplicates.length > 1 && (
+        <p>
+          {m.release_fidelity_same_release({}, o)}
+          {row.statement && (
+            <> · {row.historical ? m.release_fidelity_earlier_rules({}, o) : m.release_fidelity_current_rules({}, o)}</>
+          )}
+        </p>
+      )}
+      {row.provenance[0] && (
+        <p className="wrap-anywhere">
+          {m.subject_source({}, o)} · <bdi>{row.provenance[0]}</bdi>
+        </p>
+      )}
+      {peers.length > 1 && (
+        <ListRowControl>
+          {m.relation_property({}, o)}{' '}
+          <ResourceIdentifier value={row.statementId} peers={peers.map((entry) => entry.statementId)} locale={locale} />
+        </ListRowControl>
+      )}
+    </>
+  );
 }

@@ -169,21 +169,20 @@ export function PeopleCreateFields({
                 data-slot="people-initial-fact"
                 className="flex min-w-0 flex-col gap-3 py-3 sm:py-4 [&_label]:min-w-0 [&_label]:max-w-full [&_label]:flex-wrap [&_label]:whitespace-normal [&_label]:[overflow-wrap:anywhere]"
               >
-                {description.text && (
+                {!supported && description.text && (
                   <p className="min-w-0 text-sm text-muted-foreground" lang={description.lang ?? undefined}>
                     {description.text}
                   </p>
                 )}
                 {supported ? (
                   <StatementFields
-                    creation
+                    heading="parent"
                     localDraft
                     stablePartAddresses
                     draft={statement}
                     current={context}
                     locale={locale}
                     feedback={{ id, errors: presented }}
-                    heading="h4"
                     guideReturn={`/${locale}/catalogue/people`}
                     change={(next) => onChange(property, id, next)}
                     reuse={

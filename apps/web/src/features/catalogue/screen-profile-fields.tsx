@@ -581,7 +581,7 @@ export function ScreenInitialFields({
               </ContentItemHeading>
               {admitted ? (
                 <StatementFields
-                  creation
+                  heading="parent"
                   localDraft
                   stablePartAddresses
                   draft={row.statement}
@@ -589,7 +589,6 @@ export function ScreenInitialFields({
                   locale={locale}
                   feedback={{ id, errors: presented }}
                   guideReturn={`/${locale}/catalogue/screen`}
-                  heading="h4"
                   valueControl={
                     release.properties[property]?.datatype === 'wikibase-item' ? (
                       <InitialValue

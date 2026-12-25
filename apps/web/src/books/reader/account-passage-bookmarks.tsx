@@ -1,5 +1,6 @@
+import { PassageBookmarkRow } from './passage-bookmark-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Bookmark, ChevronDown, Trash2 } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -12,7 +13,7 @@ import {
   type PassageBookmarkCommand,
   type PassageBookmarkRead,
 } from './native-passage-bookmarks';
-import type { CheckpointPosition } from './checkpoint-position';
+import type { ReaderPassagePosition } from './checkpoint-position';
 import {
   passageBookmarkNameLimit,
   samePassageChapter,
@@ -21,7 +22,7 @@ import {
 } from './passage-bookmarks';
 
 type Ready = Extract<PassageBookmarkRead, { state: 'ready' }>;
-type Intent = { command: PassageBookmarkCommand; key: string; csrfToken: string };
+type Intent = { command: PassageBookmarkCommand; name: string; key: string; csrfToken: string };
 
 type PassageBookmarkRequest = {
   data: { chapter: PassageBookmarkChapter; viewer: string; locale: Locale };
@@ -51,6 +52,7 @@ const nativePassageBookmarks: PassageBookmarkTransport = {
 /** The account list is deliberately opened, authorized and mutated independently of device storage. */
 export function AccountPassageBookmarks({
   chapter,
+  title,
   viewer,
   locale,
   isCurrent,
@@ -59,20 +61,23 @@ export function AccountPassageBookmarks({
   transport = nativePassageBookmarks,
 }: {
   chapter: PassageBookmarkChapter;
+  title: string;
   viewer: string;
   locale: Locale;
   isCurrent: () => boolean;
-  position: CheckpointPosition;
+  position: ReaderPassagePosition;
   reopen: (address: PassageBookmarkAddress) => void;
   transport?: PassageBookmarkTransport;
 }) {
   const [observation, setObservation] = useState<Ready | null>(null);
+  const [passage, setPassage] = useState('');
+  const [savedName, setSavedName] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [retryIntent, setRetryIntent] = useState<Intent | null>(null);
-  const [feedback, setFeedback] = useState<
-    'unavailable' | 'limit' | 'position' | 'missing' | 'unconfirmed' | null
-  >(null);
+  const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | 'missing' | 'unconfirmed' | null>(
+    null,
+  );
   const active = useRef(false);
   const running = useRef<AbortController | null>(null);
   const resolving = useRef<AbortController | null>(null);
@@ -80,6 +85,8 @@ export function AccountPassageBookmarks({
   const controls = useRef<HTMLDetailsElement>(null);
 
   useLayoutEffect(() => {
+    setPassage('');
+    setSavedName('');
     active.current = true;
     setObservation(null);
     setName('');
@@ -107,6 +114,7 @@ export function AccountPassageBookmarks({
     const ownsRequest = () => active.current && isCurrent() && running.current === controller;
     const data = { viewer, locale, chapter };
     const signal = controller.signal;
+    setSavedName('');
     setBusy(true);
     setFeedback(null);
     try {
@@ -134,8 +142,10 @@ export function AccountPassageBookmarks({
           const saved = result.observation.rows.some(
             (row) => row.name === name && row.address.documentPosition.blockId === position.blockId,
           );
-          if (saved) setName('');
-          else setFeedback('unconfirmed');
+          if (saved) {
+            setName('');
+            setSavedName(name);
+          } else setFeedback('unconfirmed');
         }
       } else {
         setObservation(null);
@@ -158,13 +168,18 @@ export function AccountPassageBookmarks({
 
   function change(command: PassageBookmarkCommand) {
     if (!observation || retryIntent || !isCurrent()) return;
-    void request({ command, key: crypto.randomUUID(), csrfToken: observation.csrfToken });
+    const target =
+      command.kind === 'save'
+        ? command.name
+        : [...observation.rows, ...observation.elsewhere].find((row) => row.id === command.id)?.name;
+    if (!target) return;
+    void request({ command, name: target, key: crypto.randomUUID(), csrfToken: observation.csrfToken });
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!observation || !name.trim() || !isCurrent()) return;
-    const captured = position.capture(controls.current);
+    const captured = position.bookmark();
     if (!captured || !position.hasAnchor(captured)) {
       setFeedback('position');
       return;
@@ -183,12 +198,12 @@ export function AccountPassageBookmarks({
     const controller = new AbortController();
     running.current = controller;
     resolving.current = controller;
-    const current = () =>
-      active.current && isCurrent() && running.current === controller && !controller.signal.aborted;
+    const current = () => active.current && isCurrent() && running.current === controller && !controller.signal.aborted;
     const cancel = () => controller.abort();
     window.addEventListener('blur', cancel);
     document.addEventListener('pointerdown', cancel, true);
     document.addEventListener('focusin', cancel);
+    setSavedName('');
     setBusy(true);
     setFeedback(null);
     try {
@@ -249,34 +264,26 @@ export function AccountPassageBookmarks({
     return (
       <ul className="min-w-0 divide-y">
         {rows.map(({ id, name, address }) => (
-          <li key={id} className="flex min-w-0 items-center justify-between gap-2 py-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="ui-control-sm min-w-0 flex-wrap justify-start text-start"
-              disabled={busy}
-              onClick={() => void open(id, address)}
-            >
-              <bdi>{name}</bdi>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="ui-touch-target shrink-0"
-              aria-label={m.book_reader_bookmarks_remove({ name }, options)}
-              disabled={busy}
-              onClick={() => change({ kind: 'remove', id })}
-            >
-              <Trash2 aria-hidden="true" className="size-4" />
-            </Button>
-          </li>
+          <PassageBookmarkRow
+            key={id}
+            name={name}
+            locale={locale}
+            busy={busy}
+            elsewhere={!address}
+            open={() => void open(id, address)}
+            remove={() => change({ kind: 'remove', id })}
+          />
         ))}
       </ul>
     );
   }
 
+  const elsewhere = observation?.elsewhere.length ? (
+    <section className="min-w-0">
+      <h3 className="text-sm font-medium">{m.arc_passage_elsewhere({}, options)}</h3>
+      {list(observation.elsewhere)}
+    </section>
+  ) : null;
   const message =
     feedback === 'missing'
       ? m.arc_passage_unavailable({}, options)
@@ -285,7 +292,9 @@ export function AccountPassageBookmarks({
         : feedback === 'limit'
           ? m.book_reader_bookmarks_limit({}, options)
           : feedback === 'unavailable'
-            ? m.feed_action_unavailable({}, options)
+            ? retryIntent
+              ? m.book_reader_bookmark_uncertain({ name: retryIntent.name }, options)
+              : m.feed_action_unavailable({}, options)
             : feedback === 'unconfirmed'
               ? m.book_reader_bookmark_unconfirmed({}, options)
               : null;
@@ -293,8 +302,12 @@ export function AccountPassageBookmarks({
   return (
     <NativeDisclosure
       ref={controls}
+      data-bookmarks=""
       className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
       onToggle={(event) => {
+        if (event.target !== event.currentTarget) return;
+
+        setPassage(event.currentTarget.open ? position.passageText() : '');
         if (event.currentTarget.open && !retryIntent) void request();
         if (!event.currentTarget.open) resolving.current?.abort();
       }}
@@ -302,40 +315,49 @@ export function AccountPassageBookmarks({
         <span className="flex min-w-0 items-center gap-2">
           <Bookmark aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0">{m.book_reader_bookmarks({}, options)}</span>
-          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/disclosure:rotate-180" />
+          <bdi
+            className="hidden min-w-0 truncate font-normal text-muted-foreground group-open/disclosure:block"
+            title={title}
+          >
+            {title}
+          </bdi>
         </span>
       }
     >
-      <div aria-busy={busy} className="grid min-w-0 gap-2">
+      <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
         {observation ? (
           <>
+            {!observation.rows.length ? elsewhere : null}
             <p className="text-sm text-muted-foreground">{m.rw_reader_account_scope({}, options)}</p>
+            {passage && (
+              <bdi data-slot="bookmark-passage" className="border-s-2 ps-2 font-serif leading-snug">
+                {passage}
+              </bdi>
+            )}
             <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
               <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
                 {m.book_reader_bookmarks_name({}, options)}
                 <Input
                   readOnly={busy}
                   value={name}
-                  onChange={(event) => setName(event.target.value)}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setSavedName('');
+                  }}
                   maxLength={passageBookmarkNameLimit}
                 />
               </label>
-              <Button
-                type="submit"
-                size="sm"
-                className="ui-control-sm py-1"
-                disabled={busy || !name.trim()}
-              >
+              <Button type="submit" size="sm" className="ui-control-sm py-1" disabled={busy || !name.trim()}>
                 {m.book_reader_bookmarks_save({}, options)}
               </Button>
             </form>
+            {savedName && (
+              <p role="status" className="text-sm font-medium">
+                {m.book_reader_bookmark_saved({ name: savedName }, options)}
+              </p>
+            )}
             {observation.rows.length ? list(observation.rows) : null}
-            {observation.elsewhere.length ? (
-              <section className="min-w-0">
-                <h3 className="text-sm font-medium">{m.arc_passage_elsewhere({}, options)}</h3>
-                {list(observation.elsewhere)}
-              </section>
-            ) : null}
+            {observation.rows.length ? elsewhere : null}
             {!observation.rows.length && !observation.elsewhere.length ? (
               <p className="text-sm text-muted-foreground">{m.book_reader_bookmarks_empty({}, options)}</p>
             ) : null}
@@ -357,9 +379,16 @@ export function AccountPassageBookmarks({
             size="sm"
             variant="outline"
             className="ui-control-sm w-fit"
-            onClick={() => void request(retryIntent ?? undefined)}
+            onClick={(event) => {
+              if (event.detail === 0) controls.current?.querySelector('summary')?.focus();
+              void request(retryIntent ?? undefined);
+            }}
           >
-            {retryIntent ? m.access_retry_operation({}, options) : m.library_follow_retry({}, options)}
+            {retryIntent?.command.kind === 'save'
+              ? m.book_reader_checkpoint_retry_save({}, options)
+              : retryIntent
+                ? m.book_reader_bookmarks_remove({ name: retryIntent.name }, options)
+                : m.library_follow_retry({}, options)}
           </Button>
         ) : null}
       </div>

@@ -162,6 +162,7 @@ export function ConceptCreateFields({
               ) : (
                 <fieldset disabled={disabled || !canEdit()} className="min-w-0">
                   <GameStatementFields
+                    parentHeading
                     id={holderId}
                     statement={row.statement}
                     context={context}

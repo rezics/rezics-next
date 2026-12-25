@@ -107,11 +107,13 @@ export const AdmittedLaterPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const repeated = await laterReleases(canvasElement);
+    await expect(repeated[0]!).toHaveAccessibleDescription(/anidb:rel:0020/);
+    await expect(repeated[1]!).not.toHaveAccessibleDescription(/anidb:rel:0020/);
     const chosen = repeated[0]!.closest('li')!;
     await userEvent.click(repeated[0]!);
     const occurrence = within(chosen);
     await expect(await occurrence.findByText('978-1-11-000020-0')).toBeVisible();
-    await expect(occurrence.getByText('2019-11', { exact: false })).toHaveAttribute('datetime', '2019-11');
+    await expect(chosen.querySelector('time[datetime="2019-11"]')).toBeVisible();
     await expect(chosen).toHaveAttribute('aria-current', 'location');
     await expect(repeated[1]!).toHaveAttribute('aria-expanded', 'false');
     await expect(canvasElement.querySelector('[data-slot="release-detail"]')?.closest('li')).toBe(chosen);

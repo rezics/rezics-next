@@ -50,7 +50,7 @@ import { AccountPassageBookmarks } from './account-passage-bookmarks';
 import { passageBookmarkChapterOf } from './passage-bookmarks';
 import type { DevicePassageAddress } from './device-passage-bookmarks';
 import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
-import { createPassageReopen } from './passage-reopen';
+import { createPassageReopen, type PassageOrigin } from './passage-reopen';
 import { PassageDestination } from './passage-destination';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import type { BookChapterPage, BookPage } from './source';
@@ -72,7 +72,7 @@ export type { HostedBookSearch } from './address';
 export type { HostedBookVisit } from './visit';
 
 /** Route-owned public outline rows and coordinates survive chapter movement; bodies never enter this visit. */
-export function createHostedBookNavigation() {
+export function createHostedBookNavigation(historyKey?: () => string | undefined) {
   const contents = createBookContentsNavigation();
   const catalogues = createBookCatalogueNavigation();
   const passage = createPassageReopen();
@@ -118,10 +118,16 @@ export function createHostedBookNavigation() {
     observeOpening(href: string) {
       if (opening?.href !== href) opening = undefined;
     },
-    stagePassage(owner: string, address: DevicePassageAddress, href: string) {
+    stagePassage(owner: string, address: DevicePassageAddress, href: string, origin?: PassageOrigin) {
       cancelFocus();
       const focusOwner = document.activeElement;
-      passage.stage(owner, address, href, (cancel) => watchFocus(focusOwner, cancel));
+      passage.stage(
+        owner,
+        address,
+        href,
+        (cancel) => watchFocus(focusOwner, cancel),
+        origin && { ...origin, historyKey: historyKey?.() },
+      );
     },
     bind(identity: string, preference?: BookLanguagePreference) {
       const replaced = scope !== null && scope.identity !== identity;
@@ -195,7 +201,7 @@ export function hostedBookNavigationForRouter(
     return existing.navigation;
   }
 
-  const navigation = createHostedBookNavigation();
+  const navigation = createHostedBookNavigation(() => router.state.resolvedLocation?.state.__TSR_key);
   const visit = { navigation, credentialMode };
   contentsVisits.set(router, visit);
   let path = router.state.location.pathname;
@@ -209,7 +215,7 @@ export function hostedBookNavigationForRouter(
   if (typeof window !== 'undefined') window.addEventListener('pagehide', navigation.retire);
   const stopRoute = router.subscribe('onBeforeLoad', ({ toLocation }) => {
     navigation.observeOpening(toLocation.publicHref);
-    if (toLocation.publicHref) navigation.passage.observe(toLocation.publicHref);
+    if (toLocation.publicHref) navigation.passage.observe(toLocation.publicHref, toLocation.state.__TSR_key);
     if (toLocation.pathname === path) return;
     if (/\/books\/[^/]+\/read\/?$/.test(toLocation.pathname)) {
       // Publication changes retire chapter/TOC memory; the independent chooser return stays in this Router.
@@ -889,11 +895,16 @@ export function HostedBookVisitView({
                     )}
                     {chapter && page.kind === 'chapter' && passageOwner && (
                       <PassageDestination
+                        title={page.title}
                         key={JSON.stringify([passageOwner, chapter])}
                         locale={locale}
                         position={position}
                         isCurrent={isCurrent}
-                        take={() => coordinates.passage.take(passageOwner, page)}
+                        take={(back) => coordinates.passage.take(passageOwner, page, back)}
+                        returnTo={({ address, href }) => {
+                          coordinates.stagePassage(passageOwner, address, href);
+                          navigate(href);
+                        }}
                       />
                     )}
                   </>
@@ -917,12 +928,27 @@ export function HostedBookVisitView({
                     }),
                     catalogueReturn,
                   );
-                  coordinates.stagePassage(passageOwner, address, href);
+                  const block = position.bookmark();
+                  coordinates.stagePassage(
+                    passageOwner,
+                    address,
+                    href,
+                    block
+                      ? {
+                          address: { ...chapter, documentPosition: { blockId: block.blockId, offset: 0 } },
+                          href: withBookCatalogueReturn(
+                            hostedBookAddressHref(page.address, locale, origin, subjectId, workReturn),
+                            catalogueReturn,
+                          ),
+                        }
+                      : undefined,
+                  );
                   navigate(href);
                 };
                 return (
                   <>
                     <AccountPassageBookmarks
+                      title={page.title}
                       reopen={reopen}
                       key={viewer.subject}
                       chapter={chapter}

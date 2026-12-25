@@ -693,7 +693,9 @@ function BookReaderView({
                   </div>
                 </details>
               )}
-              <div className="ms-auto min-w-0">{checkpoint}</div>
+              <div data-slot="chapter-checkpoint" className="ms-auto min-w-0">
+                {checkpoint}
+              </div>
               <details
                 key={`tools-${JSON.stringify(page.address)}`}
                 data-slot="chapter-tools"
@@ -707,7 +709,13 @@ function BookReaderView({
                     child.open = false;
                 }}
               >
-                <NativeDisclosureSummary className="ui-control-sm ms-auto flex w-fit min-w-11 justify-center items-center gap-2 rounded-md bg-background px-2 text-sm font-medium hover:bg-muted group-open/tools:sticky group-open/tools:top-0 group-open/tools:z-10">
+                <NativeDisclosureSummary
+                  onClick={(event) => {
+                    if (renderBookmarks && !event.currentTarget.parentElement?.hasAttribute('open'))
+                      checkpointPosition.beforeTools(event.currentTarget);
+                  }}
+                  className="ui-control-sm ms-auto flex w-fit min-w-11 justify-center items-center gap-2 rounded-md bg-background px-2 text-sm font-medium hover:bg-muted group-open/tools:sticky group-open/tools:top-0 group-open/tools:z-10"
+                >
                   <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 group-open/tools:hidden" />
                   <X aria-hidden="true" className="hidden size-4 shrink-0 group-open/tools:block" />
                   <span className="sr-only sm:not-sr-only group-open/tools:not-sr-only">

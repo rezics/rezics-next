@@ -35,12 +35,13 @@ function excludedFromFind(element: HTMLElement) {
 }
 
 /** Search the live reader projection. Stable block IDs alone do not make concealed text searchable. */
-export function readChapterFindText(body: HTMLElement): TextRun[] {
+export function readChapterFindText(body: HTMLElement, preserveCase = false): TextRun[] {
   const runs: TextRun[] = [];
   let run: { block: HTMLElement; fragments: string[] } | undefined;
   const finish = () => {
     if (!run) return;
-    const text = normalizeChapterFindText(run.fragments.join(''));
+    const value = run.fragments.join('');
+    const text = preserveCase ? value.replace(/\s+/gu, ' ').trim() : normalizeChapterFindText(value);
     if (text) runs.push({ block: run.block, text });
     run = undefined;
   };

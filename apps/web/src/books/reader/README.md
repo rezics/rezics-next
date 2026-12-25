@@ -471,6 +471,13 @@ its requesting-row focus marker. The controls wrap and use a 44-pixel minimum ta
 
 ### Passage bookmarks
 
+Open **Tools** at the paragraph to remember. Both bookmark lists use the first visible block
+before the panel covers the text. Preview a short excerpt of visible prose in that block, excluding
+spoilers, and check the block again on save. Reopening Tools selects the new reading location.
+The name goes with the explicit **Save current passage** action. Confirm it against the returned
+list. An interrupted account change retains its name and exact request for deliberate retry.
+Removing a bookmark requires a separate confirmation naming the bookmark. Escape cancels it.
+
 The signed-in Reader offers separate account and device lists. A reader can save up to 32 account bookmarks
 per release, including for a Book without a Subject. The current chapter shows its own passages first.
 Other chapters and translations show only the reader's bookmark names. Selecting one rereads the private
@@ -484,6 +491,13 @@ no quoted text. Reopening requires the exact readable body, visible paragraph, a
 offset. Repeated text requires choosing an occurrence before it is saved. Choosing a saved
 passage reopens the original release and chapter through normal Content admission. The exact block is focused only after a current reading
 matches that address, and the one-time focus intent retires on unrelated navigation or session replacement.
+
+Opening a bookmark dismisses Tools after the destination is checked. For a cross-chapter trip,
+keep one originating block in memory if a passage was visible. Show the newly admitted chapter
+title with **Return to previous position**. Readmit the origin before restoring its block. Browser
+Back can also restore that same entry. A new link to the same address does not inherit the position.
+Keep the block, excerpt, name and quotation out of navigation and history payloads. Neither opening
+nor returning writes a checkpoint or changes Library progress.
 
 Keyboard navigation focuses the heading while its original focus intent remains. Pointer activation never schedules
 a focus transfer. Contents return focuses the selected occurrence where present. Moving focus during a request cancels the transfer. Arrow
@@ -675,6 +689,7 @@ translation in [hosted-book-reader-fixtures.ts](../../stories/book/reader/hosted
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Publication heading, breadcrumbs, chapter outline, Contents, reading column, chapter find, reading display, reading-position indicator and neighbors | `ReadingChapter` shows the ordinary signed-in opening. `ChapterReadingTools` exercises its controls. `ExactChapter` shows a distinct long multilingual chapter and display changes. `NestedContents`, `SparseContinuation`, `FailedPageRecovery`, `MovedOccurrence` and `UnavailableNavigation` exercise signed-out and unavailable navigation.                      |
 | Document headings, concealed text, links, wide content and original-language text                                                                    | The first chapter supplies the outline, spoiler and link examples. The harbor and night chapters supply the table, long prose and code examples in the same renderer. `IndependentToolRecovery` starts with the short first chapter and switches to a separately hashed short French body.                                          |
+| Named passage and cross-chapter return | `PassageBookmarks` saves in Dawn, opens from the same text in a different occurrence and returns to a different paragraph. It leaves the list open to repeat the visit. `PassageRecovery` keeps an unconfirmed save available to retry. Both use a simulated account and the installed device store. |
 | Reading language, account and device passage bookmarks, saved position, discussion action and progress review                                        | `ChapterReadingTools` mounts the installed Reader controls and keeps drafts through close and reopen. `SavedContinue` opens and closes the saved-position panel and follows its link to the exact repeated chapter. `IndependentToolRecovery` shows a retained, withheld checkpoint and recovers a failed language list without disturbing the chapter. |
 | Device download inventory                                                                                                                            | `DownloadedChapterRecovery` mounts the ordinary inventory against the installed host bridge interface with an original exact chapter. An unavailable list recovers on reopen. The ordinary browser Reader omits the inventory when `bridgeForNativeHost()` returns no bridge.                                                       |
 
