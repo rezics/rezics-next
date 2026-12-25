@@ -123,8 +123,7 @@ test('The default edition reader offers truthful terminal destinations and recov
   ]);
   expect(page.state).toBe('published');
   const published = renderToStaticMarkup(reader());
-  for (const value of [text, metadata.licence, 'A fixed reading', 'A visible creator', m.content_edition_attribution()])
-    expect(published).toContain(value);
+  for (const value of [text, 'A fixed reading', 'A visible creator']) expect(published).toContain(value);
   expect(published).toContain(`data-details-label="${m.content_edition_details()}"`);
   for (const value of [editionId, revisionId, metadata.sha256]) expect(published).not.toContain(value);
   expect(retry(reader())).toBeUndefined();
@@ -178,5 +177,5 @@ test('The default edition reader offers truthful terminal destinations and recov
   expect(retry(reader())).toBeDefined();
   page = { state: 'loading' };
   expect(retry(reader())).toBeUndefined();
-  expect(renderToStaticMarkup(reader())).not.toContain('/orders');
+  concealed(reader());
 });

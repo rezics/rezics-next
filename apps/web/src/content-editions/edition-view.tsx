@@ -1,4 +1,5 @@
-import { ResourceDetails } from '../resource-details';
+import { BuyerLink } from '../checkout/buyer-layout';
+import { EditionTechnicalDetails } from './edition-identity';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { DocumentBody } from '../document-body';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -58,29 +59,26 @@ export function ContentEditionReader({
       ? m.content_edition_return_order()
       : m.content_edition_return_entitlement()
     : m.content_edition_purchases();
-  const returnLink = (className: string) => (
-    <a href={returnHref} className={className}>
-      {returnLabel}
-    </a>
-  );
   return (
     <article
-      className="mx-auto w-full max-w-[44rem] space-y-7 text-foreground [overflow-wrap:anywhere]"
+      className="mx-auto w-full max-w-[42rem] px-5 pb-[max(4rem,env(safe-area-inset-bottom))] text-foreground wrap-anywhere sm:px-8"
       aria-busy={page.state === 'loading' || retrying}
     >
-      <header className="space-y-3 border-b pb-5">
-        {published && (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {returnLink('inline-flex ui-touch-target min-h-9 items-center text-primary underline underline-offset-4')}
-            <p>{m.content_edition_fixed()}</p>
-          </div>
-        )}
+      {published || page.state === 'loading' ? (
+        <div className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-3 border-b bg-background pt-[env(safe-area-inset-top)]">
+          <BuyerLink back href={returnHref}>
+            {returnLabel}
+          </BuyerLink>
+          {published && <EditionTechnicalDetails edition={published.metadata} reader />}
+        </div>
+      ) : null}
+      <header className="space-y-3 pt-[max(1.75rem,env(safe-area-inset-top))] pb-6 sm:pt-12 sm:pb-8">
         <PageHeading className="font-serif leading-tight">
           {subject?.label ? (
             <a
               href={subjectHref(subject, locale).href}
               title={m.content_edition_subject()}
-              className="underline decoration-muted-foreground/40 decoration-1 underline-offset-4 hover:decoration-current"
+              className="hover:text-muted-foreground"
             >
               <bdi>{subject.label}</bdi>
             </a>
@@ -88,36 +86,8 @@ export function ContentEditionReader({
             m.content_edition_heading()
           )}
         </PageHeading>
-        {published && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {creator?.name && <p className="me-auto">{m.content_edition_creator({ name: creator.name })}</p>}
-            <dl className="flex flex-wrap gap-x-2">
-              <dt>{m.content_edition_licence()}</dt>
-              <dd className="font-medium text-foreground">
-                <bdi>{published.metadata.licence}</bdi>
-              </dd>
-            </dl>
-            <ResourceDetails label={m.content_edition_details()}>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <dt className="font-medium text-foreground">{m.content_edition_revision()}</dt>
-                  <dd>{published.metadata.revisionId}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-foreground">{m.content_edition_id()}</dt>
-                  <dd>{published.metadata.editionId}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-foreground">{m.content_edition_metadata_version()}</dt>
-                  <dd>{published.metadata.editionRevision}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="font-medium text-foreground">{m.content_edition_digest()}</dt>
-                  <dd className="font-mono text-xs">{published.metadata.sha256}</dd>
-                </div>
-              </dl>
-            </ResourceDetails>
-          </div>
+        {creator?.name && (
+          <p className="text-sm text-muted-foreground">{m.content_edition_creator({ name: creator.name })}</p>
         )}
       </header>
       {page.state === 'loading' ? (
@@ -141,7 +111,7 @@ export function ContentEditionReader({
       {page.state === 'withdrawn' ? <p role="status">{m.content_edition_withdrawn()}</p> : null}
       {page.state === 'version-mismatch' ? <p role="alert">{m.content_edition_version_mismatch()}</p> : null}
       {page.state !== 'published' && page.state !== 'loading' ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-6 flex flex-wrap items-center gap-2">
           {signIn ? (
             <a
               className={buttonVariants({ className: 'ui-control' })}
@@ -151,33 +121,29 @@ export function ContentEditionReader({
             </a>
           ) : null}
           {recoverable ? retry : null}
-          {returnLink(
-            buttonVariants({
-              variant: signIn || (recoverable && onRetry) ? 'outline' : 'default',
-            }),
-          )}
+          <a
+            href={returnHref}
+            className={buttonVariants({ variant: signIn || (recoverable && onRetry) ? 'outline' : 'default' })}
+          >
+            {returnLabel}
+          </a>
           {page.state === 'version-mismatch' ? retry : null}
         </div>
       ) : null}
       {published ? (
-        <>
-          <DocumentBody
-            document={published.body}
-            locale={locale}
-            renderImage={(occurrence) => (
-              <NativeDocumentImage
-                image={images.get(occurrence.mediaId) ?? null}
-                occurrence={occurrence}
-                alt={occurrence.alt}
-                locale={locale}
-              />
-            )}
-          />
-          <footer className="space-y-4 border-t border-border pt-6 text-sm text-muted-foreground">
-            <p>{m.content_edition_attribution()}</p>
-            {returnLink('inline-flex ui-touch-target min-h-9 items-center text-primary underline underline-offset-4')}
-          </footer>
-        </>
+        <DocumentBody
+          className="max-w-none [&_a]:scroll-mt-20 [&_[id]]:scroll-mt-20"
+          document={published.body}
+          locale={locale}
+          renderImage={(occurrence) => (
+            <NativeDocumentImage
+              image={images.get(occurrence.mediaId) ?? null}
+              occurrence={occurrence}
+              alt={occurrence.alt}
+              locale={locale}
+            />
+          )}
+        />
       ) : null}
     </article>
   );

@@ -4039,7 +4039,7 @@
   "economy_your_item_trades": "あなたのアイテム取引",
   "economy_your_orders": "あなたの注文",
   "edition_identity_date_missing": "改訂日は利用できません",
-  "edition_identity_details": "技術的な参照情報（選択してコピー）",
+  "edition_identity_details": "技術的な参照情報",
   "edition_identity_missing": "対象のタイトルがありません",
   "edition_identity_recorded": "保存しました。現在の版を読み込めませんでした。再読み込みして確認してください。",
   "edition_identity_recovery": "タイトルを復元するには、現在の情報をもう一度読んでください。元の対象を識別できるまで、公開は利用できないままです。",
