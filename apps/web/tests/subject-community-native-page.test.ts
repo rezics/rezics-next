@@ -204,6 +204,11 @@ test('native community windows fail malformed sources locally and retain honest 
     ).state,
   ).toBe('unavailable');
 
+  // A matching envelope cannot admit a Global review into a Realm.
+  expect(composedCommunityRegion({ status: 200, body: { ...realmPage, threads: [review] } }, realmExpected).state).toBe(
+    'unavailable',
+  );
+
   const reviewKey = Object.entries(plan.reads).find(
     ([, descriptor]) => descriptor.kind === 'subjectThreads' && descriptor.threadKind === 'review',
   )![0];

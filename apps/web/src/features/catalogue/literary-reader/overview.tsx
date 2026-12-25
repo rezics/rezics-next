@@ -1,17 +1,48 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject, type MouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import type { Item, OverviewValue } from '../../pages/overview';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import { cn } from '@rezics/ui/utils';
 import { useLiteraryVisitLocation } from '../literary-visit/location';
 import { literaryFocusId } from '../literary-visit/navigation';
 import type { SelectedContext } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
-import { literaryAddress } from './navigation';
+import { literaryAddress, literaryDestination } from './navigation';
 import { literaryStyle } from './style';
 import { formatCount } from '../../count';
 import type { ViewTab } from '../../pages/views';
 
-/** Restore only a visible translator or the current membership link of the visited volume. */
+export function useRelatedBookOpen(reader: string | null | undefined) {
+  const router = useRouter({ warn: false });
+  return (event: MouseEvent<HTMLElement>) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+    const key = link?.closest('[role="listitem"],li')?.id;
+    if (!router || !link || !key) return;
+    rememberHistoryReturnFocus(router, 'book-relations', event, reader ?? undefined, { link, key });
+  };
+}
+
+/** A title may be shared by several works. Restore the disclosed statement and target together. */
+export function relatedBookVisit(value: OverviewValue, item: Item) {
+  if (!value.subject || !item.statement || item.gated || !item.label.text) return;
+  const realm = value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined);
+  const focus = `related:${item.statement}:${item.id}`;
+  const back = literaryAddress({
+    id: value.subject,
+    label: value.subjectLabel ?? '',
+    locale: value.locale,
+    view: 'overview',
+    realm,
+    context: value.context,
+    focus,
+  });
+  return {
+    href: literaryDestination(item.id, item.label.text, value.locale, back, realm, value.context),
+    rowId: literaryFocusId(focus),
+  };
+}
+
+/** Restore only a current disclosed link from this reading. */
 export function LiteraryOverviewFocus({
   restoreCredit,
   preferencesPending,
@@ -38,28 +69,48 @@ export function LiteraryOverviewFocus({
   const requestedFocus = !visit.invalid ? visit.focus : undefined;
   const contextMatches = !visit.hasContext || visit.context === context?.id;
   const router = useRouter({ warn: false });
-  // The first personal preferences replace the conservative series panel. Wait for its durable links.
-  const awaitingPanel = series && preferencesPending;
+  // The first personal preferences can replace a conservative preview. Wait for its durable links.
   const [missingFocus, setMissingFocus] = useState(false);
   useEffect(() => {
-    if (series) {
-      if (awaitingPanel) return;
+    if (series || requestedFocus?.startsWith('related:') || !requestedFocus) {
+      if (preferencesPending) return;
       const frame = requestAnimationFrame(() => {
-        const section = document.querySelector<HTMLElement>('[data-slot="literary-series-preview"]');
-        // A Back step from a later volume takes precedence over an older address in this history entry.
-        if (section && router && restoreHistoryReturnFocus(router, 'series-overview', section, reader)) return;
-        if (!requestedFocus) return;
-        const row = contextMatches ? document.getElementById(literaryFocusId(requestedFocus)) : null;
-        const link = row && section?.contains(row) ? row.querySelector<HTMLAnchorElement>('a[href]') : null;
+        const section = heading.current
+          ?.closest('main')
+          ?.querySelector<HTMLElement>(
+            series
+              ? '[data-slot="literary-series-preview"]'
+              : '[data-slot="reading-overview-sections"] [data-slot="relation-groups"]',
+          );
+        // A Back step takes precedence over an older explicit return in this history entry.
+        const findLink = (id: string) => {
+          const row = document.getElementById(id);
+          return row && section?.contains(row)
+            ? (row.querySelector<HTMLAnchorElement>('a[href]') ?? undefined)
+            : undefined;
+        };
+        if (
+          section &&
+          router &&
+          restoreHistoryReturnFocus(
+            router,
+            series ? 'series-overview' : 'book-relations',
+            section,
+            reader,
+            series ? undefined : findLink,
+          )
+        )
+          return;
+        if (!requestedFocus) {
+          setMissingFocus(false);
+          return;
+        }
+        const link = contextMatches ? findLink(literaryFocusId(requestedFocus)) : undefined;
         setMissingFocus(!link);
         if (document.activeElement === document.body || document.activeElement?.id === 'main-content')
           (link ?? heading.current)?.focus();
       });
       return () => cancelAnimationFrame(frame);
-    }
-    if (!requestedFocus) {
-      setMissingFocus(false);
-      return;
     }
     const id = literaryFocusId(requestedFocus);
     const row = contextMatches ? document.getElementById(id) : null;
@@ -76,7 +127,7 @@ export function LiteraryOverviewFocus({
     }
     setMissingFocus(!target);
     if (document.activeElement === document.body) (target ?? heading.current)?.focus();
-  }, [requestedFocus, contextMatches, subject, source, restoreCredit, series, awaitingPanel, router, reader]);
+  }, [requestedFocus, contextMatches, subject, source, restoreCredit, series, preferencesPending, router, reader]);
   const o = { locale: locale as never };
   return (
     <>

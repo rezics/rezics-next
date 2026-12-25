@@ -195,7 +195,7 @@ export function TypeList({
           label={title.text}
           preview={!isFull && !wrapPreview && props.paged !== true}
           fixedDensity={!!wrapPreview}
-          editionRows={!!editionRows}
+          compactRows={!!editionRows}
           nextHref={next}
           nextLabel={m.library_next_page({}, options)}
           mapSourceKey={
@@ -343,7 +343,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
 
 type TypeListResultProps = Pick<
   ComponentProps<typeof CoverList>,
-  'items' | 'label' | 'preview' | 'fixedDensity' | 'itemVisit' | 'editionRows'
+  'items' | 'label' | 'preview' | 'fixedDensity' | 'itemVisit' | 'compactRows'
 > & {
   value: OverviewValue;
   page: NativeTypeListPage;

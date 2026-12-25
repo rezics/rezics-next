@@ -73,7 +73,7 @@ export function ItemCard({
   creditRole,
   creditLinkLabel,
   openExactEdition = false,
-  editionRow = false,
+  compactRow = false,
   catalogue,
   inspect,
   showSources = true,
@@ -93,7 +93,7 @@ export function ItemCard({
   creditRole?: string | undefined;
   creditLinkLabel?: string | undefined;
   openExactEdition?: boolean;
-  editionRow?: boolean;
+  compactRow?: boolean;
   catalogue?: CatalogueRowContext;
   inspect?: (trigger: HTMLButtonElement) => void;
   showSources?: boolean;
@@ -185,7 +185,7 @@ export function ItemCard({
           ) : undefined
         }
       />
-    ) : editionRow ? (
+    ) : compactRow ? (
       <ContentItemFrame
         className={
           catalogue
@@ -312,7 +312,7 @@ export function CoverList({
   listPresentationFor,
   memberFacts,
   openExactEditions = false,
-  editionRows = false,
+  compactRows = false,
   memberCatalogue,
   creditRole,
   creditVisit,
@@ -324,7 +324,7 @@ export function CoverList({
   /** Optional per-row destination and disclosed assertion focus for bounded visit adapters. */
   itemVisit?: (
     item: Item,
-  ) => { link?: RowValue['link']; holder?: string; details?: ReactNode; href?: string } | undefined;
+  ) => { link?: RowValue['link']; holder?: string; details?: ReactNode; href?: string; rowId?: string } | undefined;
   preview?: boolean;
   fixedDensity?: boolean;
   /** Optional adapter for a presentation already resolved from the current released Type hierarchy. */
@@ -333,8 +333,8 @@ export function CoverList({
   memberFacts?: Readonly<Record<string, Readonly<Record<string, readonly Fact[]>>>>;
   /** Keep the source list open for exact book editions and game releases. */
   openExactEditions?: boolean;
-  /** The full edition chooser keeps identifying notes alongside a small cover. */
-  editionRows?: boolean;
+  /** Keep identifying notes alongside a small cover in a list of related works or editions. */
+  compactRows?: boolean;
   /** Current native TypeList rows only; this public seam never carries personal state or actions. */
   memberCatalogue?: Readonly<Record<string, CatalogueRowContext>>;
   /** The current role heading. An unqualified credit still uses the same compact list. */
@@ -443,14 +443,14 @@ export function CoverList({
             }
           : {})}
         openExactEdition={openExactEditions}
-        editionRow={editionRows}
+        compactRow={compactRows}
         {...(memberCatalogue && Object.hasOwn(memberCatalogue, item.id) ? { catalogue: memberCatalogue[item.id] } : {})}
         {...(listPresentationFor ? { listPresentationFor } : {})}
         {...(facts ? { facts } : {})}
       />
     );
     return credits ? (
-      <li key={key}>
+      <li key={key} id={visit?.rowId}>
         <div data-statement={item.gated ? undefined : item.statement}>{card}</div>
         {!item.gated && visit?.details}
       </li>
@@ -458,6 +458,7 @@ export function CoverList({
       <div
         key={key}
         role="listitem"
+        id={visit?.rowId}
         data-statement={item.statement}
         {...(item.statement && visit?.holder
           ? { 'data-connection-statement': item.statement, 'data-connection-holder': visit.holder }
@@ -532,7 +533,7 @@ export function CoverList({
       </div>
     );
   }
-  if (editionRows) {
+  if (compactRows) {
     return (
       <div
         role="list"
@@ -540,7 +541,9 @@ export function CoverList({
         className={
           items.every((item) => item.summary?.type === gameReleaseType)
             ? '@container min-w-0 divide-y divide-border/70 [&>div]:py-1'
-            : 'grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2'
+            : preview
+              ? 'grid min-w-0 gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3'
+              : 'grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2'
         }
       >
         {cards}

@@ -50,6 +50,7 @@ export function WorkRatingHeadline({
         game && 'flex-col items-start gap-y-1',
       )}
     >
+      {page?.realm && <span>{m.prq_global({}, options)}</span>}
       <BookRatingAverage single={!game} compact={!game} mean={figure.mean} locale={locale} />
       <span className="text-muted-foreground text-pretty">
         {m.work_rating_count({ count: number.format(figure.count) }, options)}

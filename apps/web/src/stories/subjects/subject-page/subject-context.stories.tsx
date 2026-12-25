@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, within, waitFor } from 'storybook/test';
 import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { SubjectPage, pageContext, subjectPageTitle, type SubjectPageData } from '../../../features/pages/subject';
+import { pageContext, subjectPageTitle, type SubjectPageData } from '../../../features/pages/subject';
 import { SubjectFrame, SubjectViewPage, subjectFrame } from '../../../features/pages/subject-frame';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
 import { subjectTabs } from '../../../features/pages/views';
@@ -11,7 +11,8 @@ import { AppShell } from '../../../shell/shell';
 import { subjectHref } from '../../../subject/subject-href';
 import recording from '../../../kernel/recorded/subject-page.json';
 import realmRecording from '../../../kernel/recorded/realm.json';
-import { PatternStory, pagePaths } from '../../page';
+import { communityAuthor, prepareNovelClubReading } from '../../../kernel/fake/subject-community';
+import { PageStory, PatternStory, pagePaths } from '../../page';
 
 /** Constructed caller states reuse recorded subject values and delivered Realm metadata; they assert no grant. */
 function reading(fallback = false): SubjectPageData {
@@ -40,26 +41,23 @@ function continuedAddress(locale: string) {
   return `${href}/editions?${search}`;
 }
 
-function ContextPage({
-  fallback = false,
-  global = false,
-  title,
-}: {
-  fallback?: boolean;
-  global?: boolean;
-  title?: string;
-}) {
-  const page = reading(fallback || global);
-  if (global) delete page.requestedRealm;
-  if (title && page.context?.population.kind === 'realm') page.context.population.title = title;
+const scenarios = {
+  selected: () => prepareNovelClubReading(),
+  fallback: () => prepareNovelClubReading({ fallback: true }),
+  long: () => prepareNovelClubReading({ title: longRealmTitle }),
+  recovery: () => prepareNovelClubReading({ refuseReviews: true }),
+};
+
+function ContextPage({ scenario }: { scenario?: keyof typeof scenarios }) {
   return (
-    <SubjectPage
-      page={page}
-      locale={getLocale()}
-      messages={subjectPageMessages()}
-      tabs={subjectTabs(page)}
-      tabLabels={viewTabLabels()}
-      renderJsonLd={false}
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={communityAuthor.id}
+      path={scenario ? pagePaths.subject + '?realm=' + realmRecording.realm.realmId : pagePaths.subject}
+      {...(scenario ? { prepareFixture: scenarios[scenario] } : {})}
+      ratingsFixture={scenario === 'long' ? 'subject-ratings-global' : 'subject-ratings-realms'}
+      previewNewTabs
     />
   );
 }
@@ -132,65 +130,94 @@ const meta = {
   id: 'pages-subjects-context',
   parameters: { layout: 'fullscreen' },
   decorators: [
-    (Story, { parameters }) => (
-      <PatternStory visitor="Signed In" path={parameters.continued ? continuedAddress(getLocale()) : pagePaths.subject}>
-        <AppShell>
-          <Story />
-        </AppShell>
-      </PatternStory>
-    ),
+    (Story, { parameters }) =>
+      parameters.continued ? (
+        <PatternStory visitor="Signed In" path={continuedAddress(getLocale())}>
+          <AppShell>
+            <Story />
+          </AppShell>
+        </PatternStory>
+      ) : (
+        <Story />
+      ),
   ],
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function openContext(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  const tools = await canvas.findByText(m.rw_subject_nav_tools(), {
-    selector: 'details[data-slot="reading-overview-tools"] > summary',
-  });
-  await userEvent.click(tools);
-  const region = await canvas.findByRole('navigation', { name: m.subject_context_navigation() });
+async function readingContext(canvasElement: HTMLElement) {
+  const region = await within(canvasElement).findByRole('navigation', { name: m.subject_context_navigation() });
   await expect(region).toBeVisible();
   return within(region);
 }
 
 export const SelectedRealm: Story = {
-  render: () => <ContextPage />,
+  render: () => <ContextPage scenario="selected" />,
   play: async ({ canvasElement }) => {
-    const context = await openContext(canvasElement);
-    const o = { locale: getLocale() };
-    await expect(
-      context.getByRole('link', { name: m.subject_context_return({ title: realmRecording.realm.title }, o) }),
-    ).toHaveAttribute('href', `/${getLocale()}/realms/${realmRecording.realm.realmId}`);
-    await expect(context.getByRole('link', { name: m.subject_context_switch_global({}, o) })).toHaveAttribute(
+    const context = await readingContext(canvasElement);
+    const { title, realmId } = realmRecording.realm;
+    await expect(context.getByRole('link', { name: m.subject_context_selected({ title }) })).toHaveAttribute(
       'href',
-      subjectHref({ id: recording.subject, label: subjectPageTitle(reading(), getLocale()) }, getLocale()).href,
+      `/${getLocale()}/realms/${realmId}`,
+    );
+    const book = subjectHref(
+      { id: recording.subject, label: subjectPageTitle(reading(), getLocale()) },
+      getLocale(),
+    ).href;
+    await expect(context.getByRole('link', { name: m.subject_context_switch_global() })).toHaveAttribute('href', book);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot="work-rating-panel"]')).toHaveAttribute('data-source', realmId),
+    );
+    await expect(canvasElement.querySelector('[data-star-band="9"]')).toHaveAttribute(
+      'href',
+      `${book}/reviews?reviewPlace=${realmId}&stars=9`,
+    );
+    const reviews = within(canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!);
+    await expect(reviews.getByRole('link', { name: m.work_global_reviews() })).toHaveAttribute(
+      'href',
+      `${book}/reviews`,
+    );
+    await expect(canvasElement.querySelector('[data-slot="review-list"] a[href*="/publish/"]')).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/publish/${realmId}/review`),
     );
   },
 };
 
 export const GlobalFallback: Story = {
-  render: () => <ContextPage fallback />,
+  render: () => <ContextPage scenario="fallback" />,
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const context = await openContext(canvasElement);
+    const context = await readingContext(canvasElement);
     await expect(context.getByText(m.subject_context_global())).toBeVisible();
     await expect(context.getByRole('link', { name: m.subject_context_retry() })).toHaveAttribute(
       'href',
       expect.stringContaining(`realm=${realmRecording.realm.realmId}`),
     );
-    await expect(canvas.queryByText(realmRecording.realm.title)).toBeNull();
+    const reviews = await within(canvasElement).findByRole('link', { name: m.work_global_reviews() });
+    await expect(reviews).toHaveAttribute('href', expect.stringMatching(/\/reviews$/));
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveAttribute(
+        'href',
+        reviews.getAttribute('href'),
+      ),
+    );
+    await expect(
+      canvasElement.querySelector(`[data-slot="work-ratings"] a[href*="${realmRecording.realm.realmId}"]`),
+    ).toBeNull();
   },
 };
 
-/** Long metadata exercises wrapping; locale, theme and phone390 stay shared catalogue globals. */
+/** This Realm has reviews but no member figure. Its long title must wrap beside a labeled Global score. */
 export const LongRealmTitle: Story = {
-  render: () => <ContextPage title={longRealmTitle} />,
+  render: () => <ContextPage scenario="long" />,
 };
 
 export const NormalGlobal: Story = {
-  render: () => <ContextPage global />,
+  render: () => <ContextPage />,
+};
+
+export const ReviewRecovery: Story = {
+  render: () => <ContextPage scenario="recovery" />,
 };
 
 export const FallbackContinuation: Story = {

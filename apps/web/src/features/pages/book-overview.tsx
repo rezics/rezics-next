@@ -14,16 +14,36 @@ import { m } from '../../paraglide/messages.js';
 import { platformRegistry } from '@rezics/composition';
 import type { PageDocument } from './render';
 import { OverviewContext } from './overview-context';
+import { RelationGroups } from './overview';
 export { BookOverviewAuthor } from './book-overview-author';
-import { projectReadingDocument, readingOverviewDocument } from './reading-overview';
+import {
+  projectReadingDocument,
+  readingOverviewDocument,
+  ReadingOverviewSections,
+  ReadingDomainContext,
+  SubjectDetailContext,
+} from './reading-overview';
 
 // Retain the installed Book consumer contract while all reading domains use the same presentation policy.
 export {
   ReadingOverviewContext as BookOverviewContext,
   READING_REVIEW_PREVIEW_LIMIT as BOOK_REVIEW_PREVIEW_LIMIT,
   ReadingOverviewRoot as BookOverviewRoot,
-  ReadingOverviewSections as BookOverviewSections,
 } from './reading-overview';
+
+// The same installed relation groups belong with the book, ahead of commentary and recommendations.
+export function BookOverviewSections({ children }: { children?: ReactNode }) {
+  const domain = useContext(ReadingDomainContext);
+  const detail = useContext(SubjectDetailContext);
+  const value = useContext(OverviewContext);
+  const first = domain === 'book' && detail && value?.relationNodes[0];
+  return (
+    <ReadingOverviewSections>
+      {first && <RelationGroups {...first.props} id={first.id} />}
+      {children}
+    </ReadingOverviewSections>
+  );
+}
 
 export function isBookOverview(type: string | undefined, view: string, account: boolean, literary = false): boolean {
   return !account && (literary || type === 'schema:Book') && view === 'overview';
@@ -84,19 +104,19 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
       document,
       (node) => node.type === 'SubjectList' && editionProperties.has(String(node.props.property)),
     ),
-    parentWork:
-      edition &&
-      bookReadingNodes(
-        document,
-        (node) => node.type === 'OutgoingRelations' && node.props.property === 'schema:exampleOfWork',
-      ),
+    parentWork: bookReadingNodes(
+      document,
+      (node) =>
+        node.type === 'OutgoingRelations' &&
+        (edition ? node.props.property === 'schema:exampleOfWork' : node.props.property === 'rezics:sideStoryOf'),
+    ),
     related: bookReadingNodes(
       document,
       (node) =>
-        node.type === 'RelationGroups' ||
-        (node.type === 'OutgoingRelations' &&
-          node.props.property !== 'schema:exampleOfWork' &&
-          node.props.id !== similarNode),
+        node.type === 'OutgoingRelations' &&
+        node.props.property !== 'schema:exampleOfWork' &&
+        (edition || node.props.property !== 'rezics:sideStoryOf') &&
+        node.props.id !== similarNode,
     ),
   };
 }

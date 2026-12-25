@@ -596,6 +596,11 @@ title beside Open Work and keep the full title in the accessible name.
 Keep withheld or missing context explicit. Keep the original statement and its Realm when following the link. Titles
 and covers can coincide, so neither determines the parent. Keep inverse edition lists in Details.
 
+Show the installed related work preview on Book Overview before commentary. Name a single group by its
+disclosed relation, such as Side stories. Keep longer lists in Relations. Use each work’s own cover or
+the shared fallback. A side story identifies its disclosed parent by the byline. Returning to the preview
+restores the same statement and target in the original context, even when two titles match.
+
 Book tabs show Overview, Contents, Categories and Relations in that order without counts. Always keep
 Categories visible, including when the book has no tags or reviews. Group the current book’s disclosed
 concepts by classification property and respect the same spoiler threshold as the preview.
