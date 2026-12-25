@@ -303,8 +303,19 @@ export function ChangeExplanation({
               {summary.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}
             </span>
           )}
-          <p className="basis-full">
-            <span>
+          <div className="flex basis-full flex-wrap items-center gap-x-2">
+            {decisionHref && reading.decision && (
+              <a
+                href={decisionHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-description={m.books_catalogue_new_tab({}, o)}
+                className="inline-flex ui-touch-target items-center text-primary underline underline-offset-4"
+              >
+                {m.changes_revision({ revision: String(reading.decision.revision) }, o)}
+              </a>
+            )}
+            <span className="font-medium">
               {reading.decision === null
                 ? m.candidate_unresolved({}, o)
                 : reading.decision.verdict === 'accept'
@@ -313,19 +324,9 @@ export function ChangeExplanation({
                     ? m.candidate_rejected_state({}, o)
                     : m.changes_abstained_detail({}, o)}
             </span>
-            {decisionHref && reading.decision && (
-              <a
-                href={decisionHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-description={m.books_catalogue_new_tab({}, o)}
-                className="inline-flex ui-touch-target items-center ms-2 text-primary underline underline-offset-4"
-              >
-                {m.changes_revision({ revision: String(reading.decision.revision) }, o)}
-              </a>
-            )}
-            {' · '}
-            <span>{reading.selected ? m.context_selected({}, o) : m.value_not_selected({}, o)}</span>
+          </div>
+          <p className="basis-full text-muted-foreground">
+            {reading.selected ? m.context_selected({}, o) : m.value_not_selected({}, o)}
           </p>
           {reading.rank !== null && (
             <p>
