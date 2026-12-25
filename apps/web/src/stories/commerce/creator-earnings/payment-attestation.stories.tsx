@@ -11,6 +11,7 @@ import type { CreatorStatement } from '../../../checkout/creator-statements';
 import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
 import {
   creatorLineFixture,
+  creatorRefundFixture,
   creatorStatementFixture,
   historicalCreatorLineFixture,
   historicalCreatorStatementFixture,
@@ -159,8 +160,10 @@ function render({
   retireControl?: boolean;
   recoverRead?: boolean;
 } = {}) {
-  const line =
-    statement.id === historicalCreatorStatementFixture.id ? historicalCreatorLineFixture : creatorLineFixture;
+  const lines =
+    statement.id === historicalCreatorStatementFixture.id
+      ? [historicalCreatorLineFixture]
+      : [creatorLineFixture, creatorRefundFixture];
   return (
     <PatternStory visitor="Signed In" path={`/creator/statements/${statement.id}`}>
       <AppShell>
@@ -172,7 +175,7 @@ function render({
             statement,
             lines: {
               kind: 'ready',
-              lines: [{ ...line, statementId: statement.id, period: statement.period }],
+              lines,
               next: null,
             },
           }}

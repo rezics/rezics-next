@@ -14782,6 +14782,7 @@
   "statements_restart_lines": "First source line page",
   "statements_retry": "Retry",
   "statements_revision": "Recorded revision",
+  "statements_recorded_rate": "Recorded royalty rate",
   "statements_royalty_basis": "Captured royalty basis points",
   "statements_stale": "This page has expired. Start again to read the current records.",
   "statements_summary": "Royalty breakdown",

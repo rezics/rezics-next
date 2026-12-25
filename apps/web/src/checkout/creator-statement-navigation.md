@@ -35,3 +35,12 @@ Keep each heading visible below the shell header and move focus to it. A subsequ
 the unsent reference decision. Stay restores reference focus, and Discard continues to the requested page.
 Open two different source disclosures and return to the original directory page. Check a negative adjustment, a
 long payment reference, an unknown historical unit and loss of access with the breakdown open.
+
+A directory return may focus a row only after the current visit opened that exact statement and the returning
+list admits the same ID at its original cursor. A direct detail URL never names a row to focus. Deliberate focus
+changes while the read is pending take priority.
+
+Show the supplied source order reference and captured royalty rate beside each signed basis. Keep exact basis
+points, transaction and offer in source details. Copying a source order ID does not open a buyer order or infer
+a payout. A corrected payment reference is a fresh request and requires an open statement. If refreshed evidence
+already records a payment, keep the unsent correction available for comparison without offering to submit it.

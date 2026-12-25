@@ -14782,6 +14782,7 @@
   "statements_restart_lines": "元明細行の最初のページ",
   "statements_retry": "再試行",
   "statements_revision": "記録リビジョン",
+  "statements_recorded_rate": "記録されたロイヤリティ率",
   "statements_royalty_basis": "取得時のロイヤリティのベーシスポイント",
   "statements_stale": "このページは有効期限が切れました。最初から現在の記録を読み直してください。",
   "statements_summary": "ロイヤリティの内訳",
