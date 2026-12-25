@@ -87,7 +87,16 @@ function CreatorPaymentScenario({
     setRefreshing(true);
     await Promise.resolve();
     if (!isCurrent()) return;
-    if (recoverRead && refreshFailed && attempt.result?.kind === 'saved') {
+    if (recoverRead && attempt.result?.kind === 'rejected') {
+      setReadback({
+        ...statement,
+        state: 'paid',
+        paidReference: 'BANK/Already recorded',
+        paidAt: '2026-11-03T09:00:00Z',
+        revision: statement.revision + 1,
+      });
+      setRefreshFailed(false);
+    } else if (recoverRead && refreshFailed && attempt.result?.kind === 'saved') {
       setReadback({ ...statement, ...attempt.result.statement });
       setRefreshFailed(false);
     } else setRefreshFailed(true);
@@ -186,7 +195,7 @@ function main(context: { canvasElement: HTMLElement }) {
 }
 
 async function enterReference(view: ReturnType<typeof main>, value = 'BANK/September 2026') {
-  const field = view.getByRole('textbox', { name: m.statements_paid_reference() });
+  const field = view.getByRole('textbox', { name: m.payment_attestation_reference() });
   await userEvent.type(field, value);
   return field;
 }
@@ -239,11 +248,30 @@ export const ReferenceCorrectionResubmission: Story = {
     await userEvent.click(view.getByRole('button', { name: m.payment_attestation_submit() }));
     await view.findByText(m.payment_attestation_correction_available());
     await userEvent.click(view.getByRole('button', { name: m.payment_attestation_correction_edit() }));
+    await expect(field).toHaveFocus();
     await userEvent.clear(field);
     await userEvent.type(field, 'BANK/Corrected September 2026');
     await userEvent.click(view.getByRole('button', { name: m.payment_attestation_correction_submit() }));
     await expect(await view.findByText(m.payment_attestation_saved())).toBeVisible();
     await expect(view.getByText('BANK/Corrected September 2026', { exact: true })).toBeVisible();
+  },
+};
+
+export const RecordedDuringCorrection: Story = {
+  render: () => render({ outcomes: ['rejected'], recoverRead: true }),
+  play: async (context) => {
+    await pageReady(context);
+    const view = main(context);
+    const field = await enterReference(view);
+    await userEvent.click(view.getByRole('button', { name: m.payment_attestation_submit() }));
+    await userEvent.click(await view.findByRole('button', { name: m.payment_attestation_correction_edit() }));
+    await userEvent.clear(field);
+    await userEvent.type(field, 'BANK/Unsent');
+    await userEvent.click(view.getByRole('button', { name: m.statements_refresh() }));
+    await expect(await view.findByText('BANK/Already recorded')).toBeVisible();
+    await expect(field).toHaveValue('BANK/Unsent');
+    await expect(field).toHaveAttribute('readonly');
+    await expect(view.queryByRole('button', { name: m.payment_attestation_correction_submit() })).toBeNull();
   },
 };
 
@@ -305,7 +333,7 @@ export const DeniedRetiredAuthority: Story = {
     await userEvent.click(view.getByRole('button', { name: m.payment_attestation_submit() }));
     await expect(await view.findByText(m.creator_denied())).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: 'Retire current authority (story control)' }));
-    await expect(view.getByRole('textbox', { name: m.statements_paid_reference() })).toBeDisabled();
+    await expect(view.getByRole('textbox', { name: m.payment_attestation_reference() })).toBeDisabled();
     await expect(view.getByRole('button', { name: m.payment_attestation_retry() })).toBeDisabled();
     await expect(view.getByRole('button', { name: m.statements_refresh() })).toBeDisabled();
   },

@@ -179,7 +179,7 @@ export const BoundedJourney: Story = {
     await userEvent.click(usdStatement);
     await expect(await view.findByRole('heading', { name: m.statements_detail_heading({}, options) })).toBeVisible();
 
-    const reference = await view.findByLabelText(m.statements_paid_reference({}, options));
+    const reference = await view.findByLabelText(m.payment_attestation_reference({}, options));
     await userEvent.type(reference, 'bank-reference-for-this-month');
     for (const name of [m.statements_payment_heading({}, options), m.statements_lines({}, options)]) {
       await userEvent.click(view.getByRole('link', { name }));
@@ -196,7 +196,7 @@ export const BoundedJourney: Story = {
       second.getByRole('button', { name: m.payment_reference_draft_navigation_discard({}, options) }),
     );
     await inspectLine(view, 'txn_creatorRefund', options);
-    await expect(view.getByLabelText(m.statements_paid_reference({}, options))).toHaveValue('');
+    await expect(view.getByLabelText(m.payment_attestation_reference({}, options))).toHaveValue('');
     const previous = view.getByRole('link', { name: m.statements_previous_lines({}, options) });
     await expect(previous).toBeVisible();
     await userEvent.click(previous);
