@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { waitFor, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { ReviewSection } from '../../../features/pages/review-section';
+import { reviewConcepts } from '../../../kernel/fake/book-review-fixtures';
+import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
+import { game, gameSummary } from '../../../kernel/fixtures/game-showcase';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { subjectViewHref } from '../../../subject/subject-href';
+import { PageStory } from '../../page';
 import { BookStory } from '../../support/book-showcase-story';
 import { GameOverviewStory } from '../../support/game-overview-story';
 
@@ -49,4 +55,38 @@ export const Page: StoryObj<{ evidence: keyof typeof views }> = {
   argTypes: { evidence: { options: Object.keys(views), control: 'select' } },
   parameters: { controls: { include: ['evidence'] } },
   render: ({ evidence }) => <BookStory key={evidence} view="reviews" state={views[evidence]} />,
+};
+
+const prepareFailedWindow = () => prepareGameShowcase('theme-failure');
+const setting = reviewConcepts.find(({ name }) => name === 'Setting')!;
+
+export const Recovery: StoryObj = {
+  name: 'Recover a filtered game page',
+  parameters: {
+    controls: { disable: true },
+    docs: { description: { story: 'The selected theme stays unavailable on retry. Clear it to read all reviews.' } },
+  },
+  render: () => {
+    const locale = getLocale();
+    const work = { id: game.id, label: gameSummary(game.id, locale).label.value };
+    return (
+      <PageStory
+        visitor="Signed Out"
+        credentialMode="anonymous"
+        path={subjectViewHref(work, locale, 'reviews', '?reviewTagId=' + setting.id)}
+        prepareFixture={prepareFailedWindow}
+        ratingsFixture="subject-ratings-global"
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const retry = await canvas.findByRole('link', { name: m.subject_section_retry() });
+    const clear = canvas.getByRole('link', { name: m.review_theme_clear() });
+    const destination = (link: HTMLElement) => new URL(link.getAttribute('href')!, window.location.origin);
+    expect(destination(retry).searchParams.get('reviewTagId')).toBe(setting.id);
+    expect(destination(clear).pathname).toBe(destination(retry).pathname);
+    expect(destination(clear).searchParams.has('reviewTagId')).toBe(false);
+    expect(canvas.queryByRole('link', { name: m.subject_community_review() })).toBeNull();
+  },
 };

@@ -216,10 +216,17 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
       {paged && invitation}
     </div>
   );
+  // Readers can clear a filter after a list failure. Only a ready response supplies rows or creation advice.
+  const canRecover =
+    publicRegion.state === 'unavailable' &&
+    reading.available &&
+    !updatingReading &&
+    publicRegion.request?.threadKind === 'review' &&
+    publicRegion.request.id === subject.id;
   const list = (
     <CommunityFrame visit={visit}>
       {paged && header}
-      {paged && primary && publicRegion.state === 'ready' ? (
+      {paged && primary && (publicRegion.state === 'ready' || canRecover) ? (
         <ReviewFilters
           key={region.request?.reviewQuery?.q ?? ''}
           href={href}

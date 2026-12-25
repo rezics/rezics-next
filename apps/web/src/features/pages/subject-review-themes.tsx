@@ -9,7 +9,7 @@ import type { CommunityWindow } from './subject-community-window';
 import type { CommunityRegion } from './subject-community';
 
 export function reviewThemesForWindow(visit: CommunityWindow) {
-  // Following replaces rows, not the public criteria. Omit public counts but keep the active theme removable.
+  // Following replaces the rows. Omit public counts but keep the active theme removable.
   const {
     review,
     publicRegion: region,
@@ -22,21 +22,19 @@ export function reviewThemesForWindow(visit: CommunityWindow) {
     router,
     paged,
   } = visit;
-  if (
-    !review ||
-    (following.active && !region.request?.reviewQuery?.reviewTagId) ||
-    !reading.available ||
-    updatingReading ||
-    region.state !== 'ready' ||
-    region.context.subjectId !== subject.id ||
-    !region.request
-  )
+  const request = region.request;
+  if (!review || !reading.available || updatingReading || request?.threadKind !== 'review' || request.id !== subject.id)
     return null;
+  const selected = request.reviewQuery?.reviewTagId;
+  if (following.active && !selected) return null;
+  const ready = region.state === 'ready' && region.context.subjectId === subject.id;
+  const canClear = region.state === 'unavailable' && selected;
+  if (!ready && !canClear) return null;
   return (
     <ReviewThemes
       region={region}
       locale={locale}
-      href={links.ordered(region.request.sort ?? 'active')}
+      href={links.ordered(request.sort ?? 'active')}
       follow={(event) => followReviewLink(router, !paged, event, reviewFilterNavigation(router))}
     />
   );
@@ -48,14 +46,16 @@ export function ReviewThemes({
   href,
   follow,
 }: {
-  region: Extract<CommunityRegion, { state: 'ready' }>;
+  region: CommunityRegion;
   locale: string;
   href: string;
   follow: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const selected = region.request?.reviewQuery?.reviewTagId;
-  if (!selected && !region.reviewTags?.length) return null;
+  const tags = region.state === 'ready' ? region.reviewTags : undefined;
+  const selectedName = region.state === 'ready' ? region.selectedReviewTagName : undefined;
+  if (!selected && !tags?.length) return null;
   const options = { locale: locale as never };
   const title = m.review_themes({}, options);
   const destination = (id?: string) => {
@@ -79,12 +79,12 @@ export function ReviewThemes({
       <span className="mr-1 font-semibold">{title}</span>
       {selected ? (
         <a data-review-theme={selected} href={destination()} onClick={follow} className={style}>
-          <span className={region.selectedReviewTagName ? 'sr-only' : ''}>{m.review_theme_clear({}, options)}</span>
-          <bdi className="min-w-0 wrap-anywhere">{region.selectedReviewTagName}</bdi>
+          <span className={selectedName ? 'sr-only' : ''}>{m.review_theme_clear({}, options)}</span>
+          <bdi className="min-w-0 wrap-anywhere">{selectedName}</bdi>
           <X aria-hidden="true" className="size-4 shrink-0" />
         </a>
       ) : (
-        region.reviewTags?.map(({ id, name, count }, index) => (
+        tags?.map(({ id, name, count }, index) => (
           <a
             key={id}
             data-review-theme={id}
@@ -97,7 +97,7 @@ export function ReviewThemes({
           </a>
         ))
       )}
-      {!selected && (region.reviewTags?.length ?? 0) > 2 && (
+      {!selected && (tags?.length ?? 0) > 2 && (
         <Button
           variant="link"
           className="sm:hidden min-h-11 px-1"
