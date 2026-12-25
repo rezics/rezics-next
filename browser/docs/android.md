@@ -78,6 +78,23 @@ and submenu versions of Chromium's tabbed menu on phones and tablets.
 | REZICS Vault | `chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html` |
 | REZICS Account | Vault's `index.html#account` |
 
+### Choose menu shortcuts
+
+Open the three-dot menu on a website and scroll to **Edit REZICS shortcuts** just above
+**Settings**. Check the actions to keep near the top, then choose **Save**. For example,
+keep **Ask REZICS** and **REZICS Vault** checked and turn on **Use icons only**. The next
+time you open the menu, the search and lock icons share one row. Touch and hold an icon
+to read its name. Workspace and Account remain available by name above the editor.
+
+All four commands start as labeled rows. Clear every check to move the whole group
+down, or check all four and turn off **Use icons only** to restore the default.
+**Cancel** and Back discard changes. The [menu layout](../patches/170-android-menu-shortcuts.patch)
+belongs to this regular browser profile on this device. Other windows using that profile
+pick it up the next time the menu opens. It leaves the address bar, navigation buttons
+and extension pins unchanged.
+
+### Open a destination
+
 Each command returns to a live tab in the current regular window without reloading it.
 The committed address must match the entire destination, including the fragment. A
 Workspace new tab can match, while a different new-tab provider cannot. Account and
@@ -285,9 +302,21 @@ qualify store delivery, release signing or a hosted account.
   by tapping outside. Confirm the menu button returns and the address bar still works.
 - Pin several actions, rotate, reopen a popup and switch tabs. Check dismissal and
   the action order. Repeat on a tablet and in a right-to-left layout.
-- Open all three commands from a normal web page. Check the component origins,
-  Account fragment and the absence of page data in the destination. Confirm that
-  opening Vault still requires its own unlock when locked.
+- On a 320 dp phone, check the four default labels and open **Edit REZICS shortcuts**.
+  Change the choices and cancel. Reopen the menu and verify the original order.
+  Save just Ask and Vault as icons. Expect one row with two named buttons, Workspace
+  and Account above the editor, and each command exactly once. Check TalkBack,
+  keyboard focus, long press, large text and scrolling in landscape. Repeat with all
+  four icons, with no selections and with a tablet submenu layout in right-to-left mode.
+- Verify the saved layout in another regular window and after a cold restart. Check
+  that another profile retains its own choices. Switch to Incognito during editing
+  and confirm that no editor, shortcuts or pending changes carry over. Repeat with
+  forced Incognito and a custom tab.
+- Open all four commands from a regular web page using both labels and icons. Check
+  the component origins, Account fragment and the absence of page data in the destination.
+  Return to a live draft in the same window. Opening Vault must still require its own
+  unlock when locked and must never request a fill. Opening Ask must leave page
+  selection to the reader.
 - Switch from a regular tab with pinned actions to Incognito. Check that no puzzle
   button, pins, extension menu or extension shortcuts can invoke regular actions.
   Return to a regular tab and check that the pins and menu work again. Repeat with
