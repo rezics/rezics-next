@@ -57,7 +57,10 @@ export const FromSources: Story = {
   args: { scoped: true },
   play: async ({ canvasElement }) => {
     const region = await focusedEntry(canvasElement);
-    await expect(region.getByRole('link', { name: m.subject_sources() })).toHaveAttribute('href', destination(true).via);
+    await expect(region.getByRole('link', { name: m.subject_sources() })).toHaveAttribute(
+      'href',
+      destination(true).via,
+    );
     await expect(within(canvasElement).getByRole('link', { name: m.correction_title() })).toHaveAttribute(
       'href',
       expect.stringContaining('returnTo=sources'),
@@ -69,11 +72,20 @@ export const SignInFromSources: Story = {
   args: { scoped: true, signedOut: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const signIn = await canvas.findByRole('link', { name: m.rwreviewanchor_sign_in() });
+    const region = await canvas.findByRole('region', { name: m.candidate_title() });
+    const signIn = within(region).getByRole('link', { name: m.candidate_entry() });
     await waitFor(() => expect(signIn).toHaveFocus());
     const address = new URL(signIn.getAttribute('href')!, 'https://rezics.invalid');
     await expect(address.pathname).toBe('/auth/sign-in');
     await expect(address.searchParams.get('return_to')).toBe(destination(true).href);
-    await expect(canvas.queryByRole('button', { name: m.candidate_entry() })).toBeNull();
+    await expect(within(region).getByRole('link', { name: m.subject_sources() })).toHaveAttribute(
+      'href',
+      destination(true).via,
+    );
+    await expect(canvas.getByRole('link', { name: m.correction_title() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('returnTo=sources'),
+    );
+    await expect(region.querySelector('#candidate-field')).toBeNull();
   },
 };

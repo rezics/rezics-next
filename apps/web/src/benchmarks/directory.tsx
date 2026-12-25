@@ -1,3 +1,4 @@
+import { rankingPage, useRankingPages } from './ranking-pages';
 import {
   compareBenchmarks,
   cohortKey,
@@ -10,17 +11,17 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useRouter } from '@tanstack/react-router';
 import { useQueries } from '@tanstack/react-query';
-import { useState, useMemo, useCallback, useRef, type MouseEventHandler } from 'react';
+import { useState, useMemo, useCallback, useRef, type MouseEventHandler, type Ref } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchPageHref } from '../search/search-address';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels } from '../subject/public-labels';
 import { readBenchmarks } from './api';
-import { Identity, Summary } from './evidence';
+import { conditions, Identity, originName, Summary } from './evidence';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { restoreHistoryReturnFocus } from '../shell/history-return-focus';
-import { openVersion, type returnedChoices } from './navigation';
+import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { openVersion, returnedChoices } from './navigation';
 import { readSelection, type Selection } from './selection';
 import { columns, date, heading, help, href, link, modes, number, row, SubjectField, Text } from './shared';
 
@@ -35,16 +36,14 @@ type Scope = {
 };
 function Index({ selection, releaseId, open, restore, opener }: Scope & { selection: Comparison[] }) {
   const rows = compareBenchmarks(selection).filter((model) => !releaseId || model.releaseId === releaseId);
-  const [page, setPage] = useState(() =>
-    Math.max(0, Math.floor(rows.findIndex((row) => opener?.endsWith('-' + cohortKey(row))) / 12)),
-  );
+  const [page, setPage] = useState(() => rankingPage(rows.findIndex((row) => opener?.endsWith('-' + cohortKey(row)))));
   const byVersion = selection.map(({ detail }) => new Map(detail.rankings.map((item) => [cohortKey(item), item])));
-  const start = Math.min(page, Math.max(0, Math.ceil(rows.length / 12) - 1)) * 12;
-  const visible = rows.slice(start, start + 12);
+  const { visible, status, controls } = useRankingPages(rows, page, setPage);
   const labels = useSubjectLabels([...new Set(visible.map((model) => model.releaseId))]);
   if (!rows.length) return <p>{m.benchmark_empty()}</p>;
   return (
     <>
+      {status()}
       <ul className="divide-y border-y tabular-nums" aria-label={m.benchmark_index()}>
         {visible.map((model) => {
           const key = cohortKey(model);
@@ -90,6 +89,11 @@ function Index({ selection, releaseId, open, restore, opener }: Scope & { select
                       >
                         <span>
                           {detail.title} · {detail.version} · {detail.publisher}
+                          <span className="sr-only">
+                            {' '}
+                            · {labels.get(model.releaseId) ?? model.releaseId} · {model.provider} ·{' '}
+                            {originName(model.origin)} · {conditions(model)} ·{' '}
+                          </span>
                         </span>
                         <span>
                           {number(item?.score, 6)}{' '}
@@ -110,18 +114,7 @@ function Index({ selection, releaseId, open, restore, opener }: Scope & { select
           );
         })}
       </ul>
-      <div className={row}>
-        {start > 0 && (
-          <Button variant="outline" onClick={() => setPage(start / 12 - 1)}>
-            {m.geography_previous()}
-          </Button>
-        )}
-        {start + 12 < rows.length && (
-          <Button variant="outline" onClick={() => setPage(start / 12 + 1)}>
-            {m.geography_next()}
-          </Button>
-        )}
-      </div>
+      {controls}
     </>
   );
 }
@@ -273,6 +266,7 @@ function CompareVersions({
 }
 
 export function Directory({
+  pageStart,
   returned,
   history,
   initialComparison,
@@ -281,6 +275,7 @@ export function Directory({
   canPublish,
   accountId,
 }: {
+  pageStart: Ref<HTMLElement>;
   returned: ReturnType<typeof returnedChoices>;
   history: string[];
   initialComparison: string | undefined;
@@ -319,8 +314,18 @@ export function Directory({
   const index = useRef<HTMLDivElement>(null);
   const restore = useCallback(
     (node: HTMLAnchorElement | null) => {
-      if (node && returned && node.dataset.historyReturnKey === returned.opener)
-        restoreHistoryReturnFocus(router, 'benchmark-versions', node, accountId ?? undefined, () => node);
+      if (!node || !returned || node.dataset.historyReturnKey !== returned.opener) return;
+      const owner = accountId ?? undefined;
+      if (!restoreHistoryReturnFocus(router, 'benchmark-versions', node, owner, () => node)) return;
+      // Forward can reopen the score without clicking. Only rearm a freshly admitted, focused row.
+      requestAnimationFrame(() => {
+        if (
+          node.isConnected &&
+          node.ownerDocument.activeElement === node &&
+          returnedChoices(router, accountId)?.opener === returned.opener
+        )
+          rememberHistoryReturnTarget(router, 'benchmark-versions', returned.opener, owner, node);
+      });
     },
     [router, accountId, returned],
   );
@@ -348,7 +353,12 @@ export function Directory({
         </div>
       )}
       {initialComparison && comparisonView}
-      <section className="grid min-w-0 gap-2">
+      <section
+        ref={pageStart}
+        tabIndex={-1}
+        aria-label={m.benchmark_versions()}
+        className="grid min-w-0 gap-2 scroll-mt-24"
+      >
         <div className={row + ' justify-between'}>
           {!query.subjectId && (!initialComparison || comparison.length > 0) && (
             <h2 className={heading}>{m.benchmark_versions()}</h2>

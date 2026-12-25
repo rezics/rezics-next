@@ -1,3 +1,4 @@
+import { preparePurchasedReader } from './purchased-reader';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -14,7 +15,7 @@ import {
 import {
   resetEntitlementReaderUnavailable,
   setEntitlementReaderUnavailableEditionId,
-} from '../../../kernel/fake/entitlement-reader-unavailable';
+} from '../../../kernel/fake/purchased-reader';
 import { postSubjectOffer } from '../../../kernel/fake/subject-offers';
 import { EntitlementPage } from '../../../checkout/entitlement-page';
 import { benefitReaderHref, capturedBenefit } from '../../../checkout/benefit';
@@ -154,6 +155,7 @@ export const LongTitles: Story = {
 };
 
 export const MappedFixedEdition: Story = {
+  beforeEach: preparePurchasedReader,
   render: () => <EntitlementStory mode="mapped" />,
   async play(context) {
     await ready(context);

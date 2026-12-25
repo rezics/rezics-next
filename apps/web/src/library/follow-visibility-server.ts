@@ -30,5 +30,13 @@ export const readFollowVisibility = createServerFn({ method: 'GET' })
       (follow.audience !== 'private' && follow.audience !== 'public')
     )
       return null;
-    return { transactionId: follow.transactionId, audience: follow.audience };
+    const target = follow.target;
+    const directory =
+      follow.targetType === 'subject' &&
+      target &&
+      'kind' in target &&
+      (target.kind === 'actor' || target.kind === 'organization')
+        ? target.kind
+        : follow.targetType;
+    return { transactionId: follow.transactionId, audience: follow.audience, directory };
   });

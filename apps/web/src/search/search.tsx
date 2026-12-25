@@ -811,11 +811,17 @@ export function SearchPage({
   }, [data?.problem, openFilters, localEditor]);
 
   const hasFilterPanel = data !== undefined;
+  const labelCounts = new Map<string, number>();
+  for (const { text } of constraints) labelCounts.set(text, (labelCounts.get(text) ?? 0) + 1);
+  const constraintLabel = (text: string, index: number) =>
+    (labelCounts.get(text) ?? 0) > 1
+      ? m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)
+      : text;
   // Share the same localized labels and clear-one addresses as the visible results.
   const first = standalone ? constraints[0] : undefined;
   const second = standalone ? constraints[1] : undefined;
-  const firstText = first?.text;
-  const secondText = second?.text;
+  const firstText = first && constraintLabel(first.text, 0);
+  const secondText = second && constraintLabel(second.text, 1);
   const firstHref = first && hrefFor(first.state);
   const secondHref = second && hrefFor(second.state);
   const filterRegion = useMemo(
@@ -1098,8 +1104,6 @@ export function SearchPage({
     event.preventDefault();
     navigate(anchor.getAttribute('href')!);
   };
-  const labelCounts = new Map<string, number>();
-  for (const { text } of constraints) labelCounts.set(text, (labelCounts.get(text) ?? 0) + 1);
   const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
@@ -1117,9 +1121,7 @@ export function SearchPage({
         href={hrefFor(state)}
       >
         <span lang={lang} className="min-w-0 text-start wrap-anywhere">
-          {(labelCounts.get(text) ?? 0) > 1
-            ? m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)
-            : text}
+          {constraintLabel(text, index)}
         </span>
         <XIcon aria-hidden="true" />
       </a>

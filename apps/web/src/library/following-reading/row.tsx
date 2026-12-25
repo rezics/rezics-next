@@ -49,7 +49,7 @@ export function FollowingReadingRow({
       data-following-selected={selected || undefined}
       className={`scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-1 sm:px-3 ${selected ? 'bg-muted/60' : ''}`}
       title={title.text}
-      {...(row.reference || destination?.kind === 'realm_category' ? { primaryLinkLabel: actionTitle } : {})}
+      {...(actionTitle !== title.text ? { primaryLinkLabel: actionTitle } : {})}
       {...(title.lang ? { titleLang: title.lang } : {})}
       {...(href ? { href } : {})}
       onClickCapture={(event) => {
@@ -60,6 +60,7 @@ export function FollowingReadingRow({
       metadata={
         <>
           <span className="font-medium text-foreground/80">{targetKind}</span>
+          {row.handle && <bdi className="wrap-anywhere">{row.handle}</bdi>}
           {row.reference && <bdi className="font-mono wrap-anywhere">{row.reference}</bdi>}
           {kind !== targetKind ? <span>{kind}</span> : null}
           {follow.target && !suspended && (follow.reason === 'library' || follow.reason === 'membership') ? (

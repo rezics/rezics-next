@@ -49,7 +49,7 @@ const items: BenchmarkPage['items'] = [
   },
 ];
 
-async function fixture(query: URLSearchParams): Promise<BenchmarkPage | undefined> {
+async function fixture(query: URLSearchParams, extended: boolean): Promise<BenchmarkPage | undefined> {
   const version = query.get('id');
   const subject = query.get('subjectId');
   const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
@@ -109,6 +109,11 @@ async function fixture(query: URLSearchParams): Promise<BenchmarkPage | undefine
   add('Cloud Nine', kestrel, 'platform', 0.8, 3, 1, 0.0025);
   add('Cloud Nine', kestrel, 'platform', 0, 12, version === timetable ? 3 : 0, 0.001);
   add('Harbour', id(11), 'external', 0, 3, 2);
+  if (extended) {
+    for (let i = 1; i <= 10; i++) {
+      add('Platform East', kestrel, 'platform', i / 10, 3, 1, 0.003);
+    }
+  }
   const release = query.get('releaseId');
   const cursor = query.get('cursor');
   const available = runs.filter((r) => (!release || r.releaseId === release) && (!cursor || r.id < cursor));
@@ -119,7 +124,8 @@ async function fixture(query: URLSearchParams): Promise<BenchmarkPage | undefine
   };
 }
 
-export function prepareBenchmarks(retry = false) {
+export function prepareBenchmarks(scenario?: 'retry' | 'extended') {
+  let retry = scenario === 'retry';
   const previous = globalThis.fetch;
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -130,7 +136,7 @@ export function prepareBenchmarks(retry = false) {
           retry = false;
           return Response.json({}, { status: 503 });
         }
-        const page = await fixture(url.searchParams);
+        const page = await fixture(url.searchParams, scenario === 'extended');
         return page ? Response.json(page) : Response.json({}, { status: 404 });
       }
       const subject = /^\/v1\/subjects\/([^/]+)$/.exec(url.pathname)?.[1];

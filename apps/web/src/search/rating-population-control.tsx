@@ -11,7 +11,7 @@ import {
   type RealmRatingReadiness,
 } from './rating-population';
 
-function ReadinessMessage({
+export function RatingReadinessMessage({
   readiness,
   restartHref,
   locale,
@@ -109,7 +109,9 @@ export function RatingPopulationControl({
         )}
       </Field>
       {disabled && selected && <input type="hidden" name={RATING_POPULATION_FIELD} value={selected} />}
-      {selected && readiness && <ReadinessMessage readiness={readiness} restartHref={restartHref} locale={locale} />}
+      {selected && readiness && (
+        <RatingReadinessMessage readiness={readiness} restartHref={restartHref} locale={locale} />
+      )}
     </div>
   );
 }

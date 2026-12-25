@@ -13,6 +13,9 @@ entry opens the full-screen composer on phones. The header waits
 for active search and keyboard focus to leave before switching layouts. Submitting a general search opens the localized results page in the same tab. Selecting a
 suggestion with its own destination opens that destination directly. The originating page keeps its own
 history entry, including its query, section and continuation.
+On standalone Search, following a subject suggestion remembers the prefix and quick type in memory
+for one return to the same reader and exact history entry. A new visit, another destination or a reader
+change retires them. Returning does not open the composer, replay suggestions or change the applied query.
 
 ## Draft, preview and submitted search
 
@@ -211,8 +214,11 @@ stays in the applied predicate and Search options. Bound the visible return acti
 and preserve the full accessible name. Entering a page seeds its draft. A committed result URL, including browser
 Back and Forward, supplies the committed values. Presentation changes preserve the reader's edits.
 
-On focus, offer an admitted recent Realm or Collection as a starting point for a new query, or a
-compatible type such as Book or Person. Choosing one keeps focus in the field. Opening Filters carries
+On focus, offer admitted recent Realms and Collections alongside compatible types such as Book and
+Person. Keep recent scopes available while typing or choosing a quick type. Choosing a scope retains
+the prefix, ordered languages, syntax and quick type, keeps focus in the field and requests scoped
+suggestions. Removing it retires those suggestions. Never offer this shortcut over a private list,
+a supplied scope or an incompatible set of criteria. Opening Filters carries
 that draft into the standard editor. Standalone results provide the first two applied condition labels
 and their clear-one links. An embedded Realm keeps its Filters button and count by the catalogue.
 Its header offers Edit search once the reader starts a new draft, independent of the embedded count.

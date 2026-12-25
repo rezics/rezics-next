@@ -20,7 +20,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const history = prepareSearchHistory();
-const emptyHistory = prepareSearchHistory(true);
+const emptyHistory = prepareSearchHistory('empty');
 
 function HistoryPage({ empty = false }: { empty?: boolean }) {
   return (
@@ -71,4 +71,18 @@ export const RemoveOne: Story = {
     await expect(history.getByRole('button', { name: retained })).toHaveFocus();
     await waitFor(() => expect(committedHistoryRemovals()).toBe(1));
   },
+};
+
+const scopes = prepareSearchHistory('scopes');
+export const ChangeScope: Story = {
+  name: 'Search a recent collection or Realm',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={searchHistoryAccount}
+      credentialMode="session"
+      path="/search"
+      prepareFixture={scopes}
+    />
+  ),
 };

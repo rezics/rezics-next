@@ -279,9 +279,8 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
           </a>
         </p>
       ) : null}
-      {!atlas.editable ? <AtlasReader key={atlas.revision} atlas={atlas} view={view} /> : null}
-      <Versions
-        key={atlas.version}
+      <AtlasBody
+        view={view}
         atlas={atlas}
         writable={session.writable}
         pending={remote.status === 'loading'}
@@ -295,8 +294,20 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
           remote.retry();
         }}
       />
-      {atlas.editable ? <AtlasReader key={atlas.revision} atlas={atlas} view={view} /> : null}
     </PreviewScope>
+  );
+}
+
+export function AtlasBody({ view, ...release }: PageProps & ReleaseProps) {
+  const { atlas } = release;
+  // Public versions equal the selected revision. AtlasReader already scopes its own visit.
+  const reader = <AtlasReader atlas={atlas} view={view} />;
+  return (
+    <>
+      {!atlas.editable ? reader : null}
+      <Versions key={atlas.version} {...release} />
+      {atlas.editable ? reader : null}
+    </>
   );
 }
 

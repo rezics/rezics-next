@@ -916,7 +916,7 @@ test('cancel then restart reuses the original archive text under a new upload ke
     expect(f.journey.snapshot().state!.phase).toBe('cancelled');
     f.journey.restart();
     expect(f.journey.snapshot()).toMatchObject({
-      hasOriginalArchive: true,
+      originalName: 'completed.json',
       state: { upload: null, phase: 'idle' },
     });
     await f.journey.adoptOriginal();
@@ -927,7 +927,7 @@ test('cancel then restart reuses the original archive text under a new upload ke
     expect(uploads[1]!.key).not.toBe(uploads[0]!.key);
     expect(f.journey.snapshot().state!.upload?.id).toBe(id);
     f.journey.retire();
-    expect(f.journey.snapshot().hasOriginalArchive).toBe(false);
+    expect(f.journey.snapshot().originalName).toBeNull();
   } finally {
     f.journey.retire();
   }

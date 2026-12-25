@@ -866,6 +866,7 @@ const followActionsSchema = t.Union([
 function fullFollowFields() {
   return memoizedValue(fullFollowFields, () => ({
     ...targetFields(),
+    accountHandle: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
     destination: t.Optional(followDestinationSchema),
     actions: t.Optional(followActionsSchema),
   }));

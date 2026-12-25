@@ -177,7 +177,7 @@ const result: Result = {
   completedEpisodes: null,
   expiresAt,
 };
-type Stage = 'review' | 'unsupported' | 'sparse' | 'unknown' | 'complete';
+type Stage = 'review' | 'unsupported' | 'sparse' | 'unknown' | 'complete' | 'removal';
 
 /** Synthetic contract-shaped replies exercise the real visit; native export-to-restore proof is separate. */
 function ProgressStory({ stage }: { stage: Stage }) {
@@ -186,6 +186,7 @@ function ProgressStory({ stage }: { stage: Stage }) {
   useEffect(() => {
     let active = true;
     let applies = 0;
+    let removals = 0;
     const shownReview: Review =
       stage === 'unsupported'
         ? {
@@ -237,7 +238,14 @@ function ProgressStory({ stage }: { stage: Stage }) {
         stage === 'unknown' && applies++ === 0 ? { kind: 'uncertain' } : { kind: 'ok', value: application },
       result: async () => ({ kind: 'ok', value: { ...result, review: shownReview } }),
       cancel: async () => ({ kind: 'ok', value: { uploadId: id, cancelled: true } }),
-      remove: async () => ({ kind: 'ok', value: { uploadId: id, removed: 1, complete: true } }),
+      remove: async () => {
+        if (stage === 'removal') {
+          removals++;
+          if (removals === 1) return { kind: 'ok', value: { uploadId: id, removed: 1, complete: false } };
+          if (removals === 2) return { kind: 'uncertain' };
+        }
+        return { kind: 'ok', value: { uploadId: id, removed: 0, complete: true } };
+      },
     };
     const mounted = new ProgressRecoveryJourney(port, crypto.randomUUID(), () => active, update);
     setJourney(mounted);
@@ -247,7 +255,7 @@ function ProgressStory({ stage }: { stage: Stage }) {
       await mounted.select(occurrence);
       await mounted.mapSubject(subjectId);
       await mounted.review(operands);
-      if (stage === 'complete' || stage === 'unknown') await mounted.confirm(review.reviewId);
+      if (stage === 'complete' || stage === 'unknown' || stage === 'removal') await mounted.confirm(review.reviewId);
     })();
     return () => {
       const retire = () => {
@@ -350,4 +358,8 @@ export const CompletedResult: Story = {
       expect.stringContaining(id),
     );
   },
+};
+
+export const InterruptedRemoval: Story = {
+  render: () => <ProgressStory stage="removal" />,
 };

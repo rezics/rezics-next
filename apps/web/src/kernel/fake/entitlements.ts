@@ -50,7 +50,10 @@ export const fixedEditionTerms: ContentEditionTerms = {
     kind: 'content-edition',
     resourceType: 'content.edition',
     resource: { route: 0, id: '0192f3a0-6c1e-7b2a-9d4e-000000000001' },
-    version: { revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000003', sha256: 'a'.repeat(64) },
+    version: {
+      revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000003',
+      sha256: '34fc4b717354c95781aadbecb503c4fff3e36a45d06298f4502294bcf672f161',
+    },
     action: 'edition:read',
   },
   creatorAccountId: '01a17a3a-20f5-72aa-9f14-f4cc56678188',

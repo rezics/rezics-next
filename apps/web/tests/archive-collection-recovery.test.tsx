@@ -915,7 +915,7 @@ test('cancel then restart reuses the original archive and native Collection read
     await import('../src/library/archive-collection-recovery/controller');
   const journey = createArchiveCollectionRecoveryJourney({ port: fake.port, visit: visit() });
   try {
-    await journey.upload('e30=');
+    await journey.upload('e30=', 'collection.json');
     await journey.chooseCollection(collection);
     const rows = occurrencesPage().occurrences;
     journey.setSelection(new Map(rows.map((row) => [row.sourceOccurrenceId, row])));
@@ -932,7 +932,7 @@ test('cancel then restart reuses the original archive and native Collection read
     expect(fake.calls.readbacks).toEqual([{ id: receivingCollectionId, cursor: null }]);
     await journey.cancel();
     journey.restart();
-    expect(journey.snapshot()).toMatchObject({ stage: 'upload', hasOriginalArchive: true, uploadId: null });
+    expect(journey.snapshot()).toMatchObject({ stage: 'upload', originalName: 'collection.json', uploadId: null });
     await journey.adoptOriginalArchive();
     expect(fake.calls.upload).toHaveLength(2);
     expect(fake.calls.upload[1]).toMatchObject({ body: { archiveBase64: 'e30=' } });
@@ -1006,7 +1006,10 @@ test('an explicit current Type is sealed, retries its original confirmation afte
     expect(fake.calls.reviews[0]).toMatchObject({ body: { presentationKind: 'schema:Book' } });
     const sealed = view.host.querySelector('[data-recovery-presentation="sealed"]')!;
     expect(sealed.textContent).toContain('schema:Book');
-    const release = await openResourceDetails(sealed as unknown as HTMLElement, m.library_archive_recovery_presentation_release());
+    const release = await openResourceDetails(
+      sealed as unknown as HTMLElement,
+      m.library_archive_recovery_presentation_release(),
+    );
     expect(release.textContent).toContain(choice.releaseDigest);
     await closeResourceDetails(release);
     expect(sealed.textContent).toContain(m.library_archive_recovery_presentation_source_alternative());
@@ -1512,3 +1515,27 @@ test.each(['keyboard', 'moved-focus', 'pointer', 'replacement', 'source', 'colle
     }
   },
 );
+
+test('an expired Collection deadline blocks old evidence without blocking a fresh upload', async () => {
+  const fake = fakePort();
+  const { createArchiveCollectionRecoveryJourney } =
+    await import('../src/library/archive-collection-recovery/controller');
+  let now = Date.now();
+  const journey = createArchiveCollectionRecoveryJourney({ port: fake.port, visit: visit(), now: () => now });
+  try {
+    await journey.upload('e30=', 'prior.json');
+    now = Date.parse(deadline);
+    await journey.loadCollections();
+    expect(journey.snapshot()).toMatchObject({ stage: 'expired', collectionsPage: null });
+    journey.restart();
+    expect(journey.snapshot()).toMatchObject({
+      stage: 'upload',
+      uploadId: null,
+      expiresAt: null,
+      originalName: 'prior.json',
+    });
+    expect(fake.calls.upload).toHaveLength(1);
+  } finally {
+    journey.retire();
+  }
+});
