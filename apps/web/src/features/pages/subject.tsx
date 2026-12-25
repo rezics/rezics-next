@@ -1533,7 +1533,6 @@ export function SubjectPage({
           {...viewNavigation}
           community={page.community}
           queryKey={communityQueryKey}
-          book
           hasReviewSection={placesType(readingParts.reviews.content, 'ReviewList')}
         />
       )}
@@ -2584,7 +2583,6 @@ export function SubjectPage({
         {detailCommunity && viewNavigation && (
           <ReadingCommunity
             {...viewNavigation}
-            book
             community={page.community}
             queryKey={communityQueryKey}
             hasReviewSection={typeof reviewNode === 'string'}

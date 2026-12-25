@@ -19,6 +19,7 @@ type ReturnScope =
   | 'platform-overview'
   | 'platform-copies'
   | 'global-discussions'
+  | 'subject-community'
   | 'subject-conversation'
   | 'work-rating-band'
   | 'public-collections'
@@ -71,6 +72,7 @@ const publicDirectories = new Set<ReturnScope>([
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['library-diary', new WeakMap()],
   ['daily-activity', new WeakMap()],
+  ['subject-community', new WeakMap()],
   ['subject-conversation', new WeakMap()],
   ['work-rating-band', new WeakMap()],
   ['encyclopedia', new WeakMap()],
@@ -155,6 +157,7 @@ export function rememberHistoryReturnTarget(
         scope === 'subject-gallery' ||
         scope === 'atlas-gallery' ||
         scope === 'author-writing' ||
+        scope === 'subject-community' ||
         scope === 'subject-conversation' ||
         scope === 'work-rating-band' ||
         scope === 'staff-tasks' ||
@@ -195,17 +198,17 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     node === document.body ||
     node === document.documentElement ||
     node === document.getElementById('main-content');
-  // A public chart can be replaced by reader preferences and then by the comparison panel.
-  // Follow the same range only until the next input or navigation.
-  const chart = origin.scope === 'work-rating-band';
-  let restoredBand: HTMLElement | undefined;
+  // Reader preferences can replace a Subject overview after its first public render.
+  // Follow the same destination only until the next input or navigation.
+  const remounts = origin.scope === 'work-rating-band' || origin.scope === 'subject-community';
+  let restoredLink: HTMLElement | undefined;
   let moved = false;
   const cancel = () => {
     moved = true;
-    if (chart) dispose();
+    if (remounts) dispose();
   };
   const focus = (event: FocusEvent) => {
-    if (event.target !== restoredBand && !resting(event.target)) cancel();
+    if (event.target !== restoredLink && !resting(event.target)) cancel();
   };
   document.addEventListener('focusin', focus, true);
   document.addEventListener('keydown', cancel, true);
@@ -217,7 +220,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   arrivals.set(router, arrival);
 
   function dispose() {
-    restoredBand = undefined;
+    restoredLink = undefined;
     if (arrivals.get(router) === arrival) arrivals.delete(router);
     document.removeEventListener('focusin', focus, true);
     document.removeEventListener('keydown', cancel, true);
@@ -226,14 +229,14 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   }
 
   function restore(page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) {
-    if (!chart) dispose();
+    if (!remounts) dispose();
     if (originalOwner !== owner) return;
     if (origin.sessionRevision !== undefined && origin.sessionRevision !== browserSessionOwner.getSnapshot().revision)
       return;
     if (resolve) {
       const target = resolve(linkKey);
-      if (!moved && target && resting(document.activeElement) && !restoredBand?.isConnected) {
-        if (chart) restoredBand = target;
+      if (!moved && target && resting(document.activeElement) && !restoredLink?.isConnected) {
+        if (remounts) restoredLink = target;
         target.focus({ preventScroll: true });
         if (viewportTop !== undefined && target === document.activeElement) {
           const delta = target.getBoundingClientRect().top - viewportTop;

@@ -18,7 +18,7 @@ export const Overview: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: 'A small book with lasting questions' })).toBeVisible();
-    const join = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
+    const join = canvas.getByRole('navigation', { name: m.subject_community_join() });
     const discussion = within(join).getByRole('link', { name: new RegExp(m.subject_discussion()) });
     await expect(discussion).toHaveAttribute('href', expect.stringMatching(/\/discussion$/));
     await expect(discussion).toBeVisible();
