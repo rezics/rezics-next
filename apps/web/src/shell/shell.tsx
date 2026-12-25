@@ -82,6 +82,7 @@ import {
   type NavigationVisit,
 } from './navigation';
 import { FeatureSlotsProvider } from './feature-slots';
+import { ReadingToolsProvider, ReadingToolsSlot } from './reading-tools';
 import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { useSession } from '../session/query';
 import { websiteAccountSwitchHref, websiteSignUpHref } from '../session/return-target';
@@ -365,6 +366,7 @@ export function AccountMenu({
   const settings = (
     <div className="mt-1 space-y-1 border-t border-border pt-1">
       {session !== 'signed-in' && settingsLink}
+      {session === 'signed-in' && <ReadingToolsSlot />}
       <AppearanceControls menu />
     </div>
   );
@@ -631,9 +633,11 @@ export function AppShell({
                 <SideNavProvider communities={communities}>
                   <HeaderSearchPresetProvider>
                     <ShellZoneHeaderProvider>
-                      <ShellContent search={search} notifications={notifications}>
-                        {children}
-                      </ShellContent>
+                      <ReadingToolsProvider>
+                        <ShellContent search={search} notifications={notifications}>
+                          {children}
+                        </ShellContent>
+                      </ReadingToolsProvider>
                     </ShellZoneHeaderProvider>
                   </HeaderSearchPresetProvider>
                 </SideNavProvider>

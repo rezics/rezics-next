@@ -3,7 +3,8 @@ import { useOperation } from '../../kernel/exposure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
-import { Cover } from '@rezics/ui/cover';
+import { Cover, CoverCreditLine } from '@rezics/ui/cover';
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { ContentItem } from '@rezics/ui/content-item';
 import { useId, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { coverSrc } from '../../media/cover-src';
@@ -168,6 +169,8 @@ export function AccountIdentity(props: Record<string, unknown>) {
     title: name,
     types: [accountSchemaType(profile)],
   };
+  // The public bibliography omits withheld images. Keep their attribution with the actual reveal.
+  const avatarCredit = profile.avatar?.withheld && profile.avatar.credit;
   const avatar = (size: 'sm' | 'md') => (
     <Cover
       subject={subject}
@@ -177,6 +180,27 @@ export function AccountIdentity(props: Record<string, unknown>) {
       src={coverSrc}
       suitability={value.reader.suitability}
       labels={value.labels.cover}
+      loadedCredit={
+        avatarCredit && (
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="link"
+                  className="ui-control-sm h-auto w-full px-0 text-xs wrap-anywhere whitespace-normal"
+                />
+              }
+            >
+              {m.document_image_credit({}, options)}
+            </PopoverTrigger>
+            <PopoverContent align="start" className="max-h-[60dvh] max-w-[calc(100vw-2rem)] overflow-y-auto">
+              <PopoverTitle>{m.document_image_credit({}, options)}</PopoverTitle>
+              <CoverCreditLine credit={avatarCredit} via={value.coverVia} full />
+            </PopoverContent>
+          </Popover>
+        )
+      }
       {...(size === 'md' ? { priority: true } : {})}
       decorative
     />
