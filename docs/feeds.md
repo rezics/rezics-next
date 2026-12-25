@@ -1,5 +1,83 @@
 # Feeds
 
+## Choosing a feed on Home
+
+REZICS Feeds gives one reader several ways to use the same account. Someone following an animation
+studio can open **Following** for the studio's posts, pin **Book updates** for their reading group and
+keep a separate Home tab for topics outside animation. Follow relationships, ratings and Library
+entries remain account-wide. A preference about an animation post never changes the rating of the work.
+
+On signed-in Home, **For You** starts from the mixed Home stream. **Following** uses the Following
+inbox exclusively. In **Edit Home tabs**, add personal feeds, hide or reorder tabs, put any feed first
+to make it the default, or restore the original tabs. A new visit uses the default. A return to a
+reading uses its own selection. The two built-ins remain available in the editor when hidden.
+A sidebar pin and a Home tab are independent. A source feed opens its existing timeline with its
+Sources directory. A named Home feed uses the same authorized stream as its parent, with its own
+preferences. Open **Feeds** to find saved feeds outside the tab strip.
+
+### Give a direction
+
+Open **Tune feed** on Home or a personal timeline. From a Home item's menu, **See less like this**
+starts a draft with its content type. Edit the phrase to narrow the request to a topic. For example,
+someone who still likes animation might ask for less news about a series while keeping interviews
+with its artists.
+
+- Try **More architecture, less anime, keep production, mix it up** with **Use keywords**. The
+  [local parser](../apps/web/src/feeds/tuning.ts) recognizes explicit directions and literal phrases.
+  Inspect, adjust or clear the result. Phrases match normalized, case-insensitive substrings of the title,
+  excerpt, or displayed kind. Personal activity also includes the current source title. Keep removes a
+  matching demotion. More promotes a match. If both directions apply, Less wins unless Keep applies.
+- For a more nuanced request, use [your own AI](../apps/web/src/feeds/model-assist.md). A browser
+  model or a model in another app can judge the meaning of individual items and propose rules.
+  The review includes up to 20 items from one batch. The exact order is temporary and applies only
+  to that selection. Editing phrases discards the proposed order. Later batches use the edited rules.
+  A local agent can also [read Home or Following](../examples/agents/README.md#curate-a-feed-with-your-own-model)
+  using the existing CLI or MCP host, without giving the model account credentials.
+- **Mix topics and sources** reduces repeated titles and source groups. **Try for this session**
+  changes only this feed in this browser session. Undo the trial to recover the stored rules. **Save**
+  syncs the editable rules and learning choice through private account preferences. On For You,
+  Following or a named variant, **Save as new feed** stores a separate tab. The original stays intact.
+  A new tab copies the base stream and tuning. Current list filters and cursors remain reading controls.
+- Under **Learning and sharing**, copy a rule set into another feed or share it with someone else.
+  Check the phrases for private information first. Importing produces an editable preview. No follows,
+  private collections, grants, model prompts, item IDs or learned interests travel with the recipe.
+
+### How ranking works today
+
+The browser works on the existing, admitted responses. It suppresses duplicates first, then orders
+items **within each batch**. Earlier and later batches do not trade places. A rule cannot add an
+item, remove an item, change disclosure, or refill a sparse page. Less moves a match later. Explicit
+date or title sorting takes precedence until Default is selected or tuning is applied again.
+If every item is about the same subject, sorting cannot supply another subject. Switch sources or
+change the native selection. A topic phrase alone cannot retrieve unseen catalogue items.
+
+Learning starts off. With **Only this feed**, opening an item contributes only to that feed.
+**Across feeds that opt in** uses a separate shared history for participating feeds. Only the primary
+link contributes. The browser counts a small number of title terms and source groups, retaining at
+most 96 counters per history during the current signed-in session. Explicit more and less directions
+outweigh learned interest. Clear a history in the same panel. Reloading or changing reader ends the
+session. No click stream goes to a recommendation service. No automatic model calls occur.
+
+### Direction for larger libraries and stronger local models
+
+The most useful next step for readers tired of one topic is finding **different candidates**.
+A reader starting from an animated film could follow a composer credit to a recording, then a
+location reference to railway architecture. Start with a small, bounded set of existing public reads.
+Show the actual connection and verify access again before displaying a result. Give the reader a
+choice of nearby interests or more distant topics. Never add unfollowed sources to Following.
+
+An opt-in local model could rerank each new batch, infer which part of a work mattered from examples
+and build longer-lived, inspectable on-device interests. Require a device budget, a clear way to stop
+and erase it, and a useful path on unsupported hardware. Evaluate whether a reader can spend an
+evening in one interest and still find something surprising in another the next day. Compare topic
+concentration, successful corrections, missed exceptions and cross-feed leakage. Extra clicks alone
+are poor evidence of success.
+
+A public directory of curated feeds could let readers subscribe to or remix a versioned recipe.
+Share the curator's editorial choices separately from the reader's private activity. A directory
+would need publication, withdrawal, provenance and moderation controls. The current text exchange
+does not publish a feed or grant access to another person's sources.
+
 ## Personal feeds
 
 Open **Feeds** in the sidebar or from Library → Following. Choose a preset to read recent activity,
@@ -41,7 +119,7 @@ A missing or inaccessible Collection never widens that selection to everyone the
 
 The [definition](../apps/web/src/feeds/model.ts) stores selectors and a pin. The private
 [account preferences](../services/kernel/src/access/README.md#viewer-preferences) store up to 32
-custom feeds and preset overrides together. The compare-and-save operation preserves concurrent sidebar
+source feeds, edited presets and named Home variants together. The compare-and-save operation preserves concurrent sidebar
 edits and unrelated account preferences. Personal feed URLs contain only the preset name or a private
 feed UUID and an optional `?view=sources`. An address selects a definition from the current viewer's
 own settings. Activity uses the shared Continuous scrolling or Pagination preference. Changing it in
