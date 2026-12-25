@@ -48,6 +48,7 @@ export function FavoriteMenu({
         {...props}
         add
         bookmark={{
+          confirmation: null,
           saved,
           available: true,
           disabled: false,
@@ -67,7 +68,7 @@ function Current(props: Props) {
   return props.listOnly ? <Actions {...props} add={add} /> : <BookmarkActions {...props} add={add} />;
 }
 function BookmarkActions(props: Props & { add: boolean }) {
-  const bookmark = useBookmark(props.target, props.current, { announce: true });
+  const bookmark = useBookmark(props.target, props.current, { announce: true, source: props.source });
   return <Actions {...props} bookmark={bookmark} />;
 }
 function Actions({
@@ -101,6 +102,7 @@ function Actions({
   return (
     <>
       {children(entries)}
+      {bookmark?.confirmation}
       {open !== undefined && (
         <SaveDialog
           source={source}

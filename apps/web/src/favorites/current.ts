@@ -143,7 +143,7 @@ export function useFavoriteCommand(
         if (!current()) return;
         if (
           result.kind === 'conflict' &&
-          command.kind === 'annotate' &&
+          (command.kind === 'annotate' || (command.kind === 'remove' && !command.removeNote && allowed())) &&
           samePrivateReader(result.readerOrigin, { subject: reader.subject, csrfFingerprint })
         ) {
           retry.current = null;

@@ -45,7 +45,16 @@ function savedLinks() {
       audience: 'public',
     })),
     { id: crypto.randomUUID(), target: null, audience: 'public' },
-  ].map((row, index) => ({ ...row, savedAt: new Date(Date.UTC(2026, 10, 24 - index, 8)).toISOString() }));
+  ].map((row, index) => ({
+    ...row,
+    note:
+      row.target === null
+        ? 'Compare the earlier translation.'
+        : row.target.id === subject.id
+          ? 'Read the translation aloud.'
+          : null,
+    savedAt: new Date(Date.UTC(2026, 10, 24 - index, 8)).toISOString(),
+  }));
 }
 
 function readingList(locale: string) {
@@ -95,7 +104,7 @@ function readingList(locale: string) {
   }));
 }
 
-type Link = (ReturnType<typeof readingList>[number] | ReturnType<typeof savedLinks>[number]) & { note?: string | null };
+type Link = ReturnType<typeof readingList>[number] | ReturnType<typeof savedLinks>[number];
 let visit: Link[] | undefined;
 let language = 'en';
 const positions = new Map<string, { start: number; filter: string | null }>();
@@ -122,6 +131,7 @@ export function prepareSavedLinks(locale?: string, archive = false) {
         id: crypto.randomUUID(),
         target: { family: 'subject', id: item.id, title: item.labels.en! },
         audience: index % 3 === 0 ? 'public' : 'private',
+        note: null,
         savedAt: new Date(start + (180 - index) * 3600000).toISOString(),
       };
     });
@@ -172,14 +182,7 @@ export const routes: FakeRoute[] = [
         subjectId: target?.family === 'subject' ? target.id : null,
         addedAt: savedAt,
         updatedAt: savedAt,
-        note:
-          note !== undefined
-            ? note
-            : target === null
-              ? 'Compare the earlier translation.'
-              : 'id' in target && target.id === subject.id
-                ? 'Read the translation aloud.'
-                : null,
+        note,
       }));
       if (query.get('sort') === 'oldest') entries.reverse();
       const start = Number(query.get('cursor') ?? 0);
@@ -240,6 +243,7 @@ export const routes: FakeRoute[] = [
       if (!request.headers.has('authorization')) return { status: 401 };
       const index = visit.findIndex(({ id }) => id === match?.[1]);
       if (index < 0) return { status: 404 };
+      if (visit[index]?.note && new URL(request.url).searchParams.get('removeNote') !== 'true') return { status: 409 };
       visit.splice(index, 1);
       return { status: 200 };
     },

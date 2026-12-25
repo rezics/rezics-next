@@ -218,8 +218,8 @@ target. A Post can refer to any number of Subjects, including none. Its membersh
 
 **Save** ensures one private membership in the reader's built-in Favorites for that exact resource. Saving a
 reply and saving its discussion are independent choices. **Saved** indicates membership in Favorites only.
-Repeating a Save keeps its position, audience and note. Selecting **Saved** removes that membership and its
-private note, leaving curated occurrences intact. An owner can share an individual save from Favorites or
+Repeating a Save keeps its position, audience and note. Selecting **Saved** removes the membership. If it has a
+private note, confirm before deleting both. Curated occurrences stay intact. An owner can share an individual save from Favorites or
 Record visibility. **Copy link** places the current resource address on the clipboard. The [Favorites owner](../services/kernel/src/content/private-favorites.md)
 controls private membership, disclosure and removal.
 

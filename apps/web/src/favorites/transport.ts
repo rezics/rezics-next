@@ -124,7 +124,10 @@ export const writeFavorite = createServerFn({ method: 'POST' })
         data.kind === 'save'
           ? await client.target.put({ target: data.target }, request)
           : data.kind === 'remove'
-            ? await client({ id: data.id }).delete(undefined, request)
+            ? await client({ id: data.id }).delete(
+                undefined,
+                data.removeNote ? { ...request, query: { removeNote: 'true' } } : request,
+              )
             : await client({ id: data.id }).patch(
                 data.kind === 'annotate'
                   ? { note: data.note, expectedNote: data.expectedNote }
@@ -134,7 +137,8 @@ export const writeFavorite = createServerFn({ method: 'POST' })
                 request,
               );
       const receipt = result.data;
-      if (data.kind === 'annotate' && result.status === 409) return { kind: 'conflict', readerOrigin };
+      if (result.status === 409 && (data.kind === 'annotate' || (data.kind === 'remove' && !data.removeNote)))
+        return { kind: 'conflict', readerOrigin };
       if ([400, 410, 413, 422].includes(result.status)) return { kind: 'rejected' };
       if (result.status !== 200 || result.error || !receipt || typeof receipt !== 'object' || Array.isArray(receipt))
         return failure(result.status);

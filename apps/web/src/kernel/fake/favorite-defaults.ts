@@ -25,7 +25,9 @@ export function prepareFavoriteChoices(threadId?: string, existing = false, reso
   discussion = threadId;
   const current = new Map<string, Bookmark>();
   if (existing) {
-    current.set('', { id: crypto.randomUUID(), audience: 'public' });
+    const entry: Bookmark = { id: crypto.randomUUID(), audience: 'public' };
+    current.set('', entry);
+    notes.set(entry, 'Compare the two translations.');
   }
   entries = current;
   return () => {
@@ -178,6 +180,7 @@ export const routes: FakeRoute[] = [
       if (!entries || !request.headers.has('authorization') || !request.headers.has('idempotency-key')) return;
       for (const [key, copy] of entries) {
         if (copy.id !== match?.[1]) continue;
+        if (notes.get(copy) && new URL(request.url).searchParams.get('removeNote') !== 'true') return { status: 409 };
         entries.delete(key);
         return { status: 200 };
       }
