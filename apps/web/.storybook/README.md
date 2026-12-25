@@ -124,7 +124,9 @@ the current toolbar choices into the composed story. Back returns through the vi
 Child guides link to standalone examples in a new tab. The shared
 [catalogue links](../../../scripts/storybook/overview-links.ts) handler forwards the current toolbar
 choices from docs and from story directories marked with `data-catalogue-links`. Product links and
-story-specific arguments stay out of this handoff.
+story-specific arguments stay out of this handoff. On the directory's `nav`, use
+`ref={restoreCatalogueLink}` to return focus to the selected example on Back. This requires
+a same-origin manager, tab storage and a Navigation API entry key.
 
 - **Web → Clear a shelf filter** opens a member's shelf with no planned titles. Clear the filter to find
   Kokoro, I Am a Cat and The Tale of Genji in the same list layout.
