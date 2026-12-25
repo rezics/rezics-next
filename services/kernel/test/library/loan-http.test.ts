@@ -28,7 +28,8 @@ test('an exact loan address reads the current revision and survives return and c
   const readOnly = await accountToken({ ...owner.actor, scopes: ['subject:read', 'copy:list'] });
   const send = (method: string, path: string, body?: unknown) => native.send(owner.bearer, method, path, body);
   const subjectId = await native.createSubject('game', 'Exact loan reminder');
-  const createdCopy = await send('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned' });
+  const holding = { location: 'Shelf B', note: 'Blue cloth binding' };
+  const createdCopy = await send('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned', ...holding });
   expect(createdCopy.status).toBe(201);
   const { copy } = (await createdCopy.json()) as { copy: { id: string; revision: number } };
   const counterparty = { kind: 'name', name: '  Private reminder counterparty  ' };
@@ -56,6 +57,7 @@ test('an exact loan address reads the current revision and survives return and c
   const list = await send('GET', '/v1/copy-loans?filter=open');
   expect(list.status).toBe(200);
   const open = (await list.json()) as { items: unknown[]; boundary: { today: string } };
+  expect(open.items[0]).toMatchObject({ copy: { holding: { ...holding, subject: { id: subjectId } } } });
   const exact = await send('GET', path);
   expect(exact.status).toBe(200);
   expect(exact.headers.get('cache-control')).toBe('private, no-store');
@@ -84,7 +86,9 @@ test('an exact loan address reads the current revision and survives return and c
   expect((await send('DELETE', `/v1/copies/${copy.id}?revision=${copy.revision}`)).status).toBe(204);
   const after = await send('GET', path);
   expect(after.status).toBe(200);
-  expect(await after.json()).toMatchObject({
+  const deleted = await after.json();
+  expect(deleted).not.toHaveProperty('item.copy.holding');
+  expect(deleted).toMatchObject({
     item: {
       loan: {
         id: loan.id,

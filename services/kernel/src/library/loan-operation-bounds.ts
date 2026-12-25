@@ -145,6 +145,8 @@ function loanProjection() {
     copyStatus: 's'.repeat(64),
     copyDisposedOn: '9999-12-31',
     copyDeletionId: uuid,
+    copyLocation: '\0'.repeat(200),
+    copyNote: '\0'.repeat(1000),
   }));
 }
 
@@ -158,9 +160,11 @@ const pageColumns = `p.loan_id::text AS "loanId", p.account_id::text AS "account
        p.counterparty_person_id::text AS "counterpartyPersonId", p.started_on::text AS "startedOn", p.due_on::text AS "dueOn",
        p.returned_on::text AS "returnedOn", p.voided_on::text AS "voidedOn", p.revision`;
 const openLoan = 'returned_on IS NULL AND voided_on IS NULL';
+const holdingColumns = `c.subject_id::text AS "copySubjectId", c.revision AS "copyRevision", c.kind AS "copyKind",
+         c.status AS "copyStatus", c.disposed_on::text AS "copyDisposedOn", c.deletion_id::text AS "copyDeletionId",
+         c.location AS "copyLocation", c.note AS "copyNote"`;
 const copyJoin = `LEFT JOIN LATERAL (
-  SELECT c.subject_id::text AS "copySubjectId", c.revision AS "copyRevision", c.kind AS "copyKind",
-         c.status AS "copyStatus", c.disposed_on::text AS "copyDisposedOn", c.deletion_id::text AS "copyDeletionId"
+  SELECT ${holdingColumns}
     FROM library.copy c
    WHERE c.route=p.route AND c.account_id=p.account_id AND c.copy_id=p.copy_id LIMIT 1
 ) c ON true`;
@@ -189,6 +193,8 @@ export type LoanNativeRow = QueryResultRow & {
   copyStatus: string | null;
   copyDisposedOn: string | null;
   copyDeletionId: string | null;
+  copyLocation: string | null;
+  copyNote: string | null;
 };
 export type LoanPageInput = Readonly<{
   route: number;
@@ -217,8 +223,7 @@ export function loanReadPlan(input: Point): LoanNativePlan<LoanNativeRow> {
   return plan(
     'loan-read',
     `SELECT ${loanColumns},
-            c.subject_id::text AS "copySubjectId", c.revision AS "copyRevision", c.kind AS "copyKind",
-            c.status AS "copyStatus", c.disposed_on::text AS "copyDisposedOn", c.deletion_id::text AS "copyDeletionId"
+            ${holdingColumns}
        FROM library.copy_loan l
        LEFT JOIN library.copy c ON c.route=l.route AND c.account_id=l.account_id AND c.copy_id=l.copy_id
       WHERE l.route=$1 AND l.account_id=$2 AND l.loan_id=$3`,
@@ -275,7 +280,7 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
        WHERE ${owner} AND ${openLoan}${cutoff}${seek}
        ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${bind(limit)}
     )
-    SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
+    SELECT ${pageColumns}, c.*
       FROM page p ${copyJoin}
      ORDER BY p.due_on ASC NULLS LAST,p.loan_id ASC`;
     return pagePlan(after ? 'loan-page-dated' : 'loan-page-first', sql, operands, limit, 1, limit);
@@ -291,7 +296,7 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
        WHERE ${owner} AND ${openLoan} AND l.due_on IS NULL AND l.loan_id>${id}::uuid
        ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${size}
     )
-    SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
+    SELECT ${pageColumns}, c.*
       FROM page p ${copyJoin}
      ORDER BY p.due_on ASC NULLS LAST,p.loan_id ASC`;
     return pagePlan('loan-page-undated', sql, operands, limit, 1, limit);
@@ -317,7 +322,7 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
     ), page AS (
       SELECT * FROM candidates ORDER BY due_on ASC NULLS LAST,loan_id ASC LIMIT ${size}
     )
-    SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
+    SELECT ${pageColumns}, c.*
       FROM page p ${copyJoin}
      ORDER BY p.due_on ASC NULLS LAST,p.loan_id ASC`;
     return pagePlan('loan-page-dated', sql, operands, limit * 2, 2, limit);
@@ -332,7 +337,7 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
      WHERE ${owner} AND ${closedOn} IS NOT NULL${seek}
      ORDER BY ${closedOn} DESC,l.loan_id DESC LIMIT ${bind(limit)}
   )
-  SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
+  SELECT ${pageColumns}, c.*
     FROM page p ${copyJoin}
    ORDER BY COALESCE(p.returned_on,p.voided_on) DESC,p.loan_id DESC`;
   return pagePlan(after ? 'loan-history-next' : 'loan-history-first', sql, operands, limit, 1, limit);

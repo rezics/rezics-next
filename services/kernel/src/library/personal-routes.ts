@@ -795,6 +795,7 @@ function loanCopyResponse() {
         kind: nullable,
         status: nullable,
         context: copyListContextSchema(),
+        holding: t.Optional(t.Object({ ...subjectFields(), location: nullable, note: nullable }, closed)),
       },
       closed,
     ),
@@ -1219,6 +1220,11 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           revision: item.copy.revision,
           kind: item.copy.kind,
           status: item.copy.status,
+          ...(item.copy.state === 'available' &&
+          context?.subject &&
+          (context.context.state === 'available' || context.context.state === 'unsupported')
+            ? { holding: { subject: context.subject, location: item.copy.location, note: item.copy.note } }
+            : {}),
           context: context
             ? copyListContextView(context.context)
             : { state: item.copy.subjectId === null ? ('missing' as const) : ('unavailable' as const) },
