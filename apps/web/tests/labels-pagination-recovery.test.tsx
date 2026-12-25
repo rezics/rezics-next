@@ -185,7 +185,7 @@ test('A dirty later-cursor Previous waits for Leave; Stay preserves the exact ra
             cursor={cursor}
             canPrevious
             locale="fr"
-            onWindowMove={(...args) => moves.push(args)}
+            onWindowMove={(direction, restoreFocus) => moves.push([direction, restoreFocus])}
           />,
         ),
       );

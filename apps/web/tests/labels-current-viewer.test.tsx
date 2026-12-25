@@ -543,15 +543,18 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.library_label_more())).toBe(
         true,
       );
-      const undo = toastEntries.at(-1)!;
-      expect(undo.title).toBe(m.library_label_deleted({ name: 'Private D' }));
+      expect(toastEntries).toHaveLength(0);
       const restoreForm = host.querySelector('input[name="operation"][value="restore"]')!.closest('form')!;
+      expect(restoreForm.textContent).toContain(m.library_label_deleted({ name: 'Private D' }));
       const undoKey = (restoreForm.querySelector('input[name="idempotencyKey"]') as HTMLInputElement).value;
-      const undoButton = [...document.querySelectorAll('button')].find(
-        (button) => button.textContent === m.library_label_undo() && !restoreForm.contains(button),
-      )!;
-      await act(async () => undoButton.click());
-      expect(writes[9]!.data).toEqual({ operation: 'restore', id: 'label-D', revision: 91, idempotencyKey: undoKey });
+      await submit('restore');
+      expect(writes[9]!.data).toEqual({
+        operation: 'restore',
+        id: 'label-D',
+        name: 'Private D',
+        revision: 91,
+        idempotencyKey: undoKey,
+      });
       await settleWrite(9, { ok: true, revision: 92 });
       await settleRead(8, response('D', search, 92));
       expect(host.querySelector('input[name="operation"][value="restore"]')).toBeNull();
@@ -559,7 +562,7 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       await submit('delete');
       await settleWrite(10, { ok: true, revision: 93 });
       await settleRead(9, deleted);
-      const retiredUndo = toastEntries.at(-1)!;
+      const retiredUndo = host.querySelector('input[name="operation"][value="restore"]')!.closest('form')!;
       await act(async () => {
         notifications.toast.add({ id: 'unrelated-label-test', title: 'Unrelated work', timeout: 0 });
       });
@@ -568,7 +571,7 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       expect(document.body.textContent).toContain('Unrelated work');
       await settleRead(10, response('E', search));
       const beforeUndo = writes.length;
-      await act(async () => retiredUndo.actionProps!.onClick!({} as never));
+      await act(async () => retiredUndo.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
       expect(writes).toHaveLength(beforeUndo);
       expect(host.textContent).toContain('Private E');
 
@@ -700,10 +703,8 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       const deletedG = response('G', search);
       deletedG.page.labels = [];
       await settleRead(pendingReads.length - 1, deletedG);
-      // A rotated observation retires the original toast, while the current form still owns the deletion.
-      const priorUndo = toastEntries.at(-1)!;
+      // The form retains the receipt but dispatches with the current admission.
       await show(session('G', 'rotated-G'));
-      await act(async () => priorUndo.actionProps!.onClick!({} as never));
       expect(writes).toHaveLength(finalDelete + 1);
       await submit('restore');
       expect(writes[finalDelete + 1]).toMatchObject({
