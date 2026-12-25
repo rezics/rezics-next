@@ -31,8 +31,58 @@ usable when another is missing.
 
 ## Shared interface components
 
-Use the installed shared component for each standard control in routes and Storybook. Add missing behavior
-at the component owner. Features supply content, labels, state and destinations.
+Start with the whole interaction. A reader wants to compare reviews, narrow them and come back to the
+same result. Look up **reviews** in the [Storybook guide or repository inventory](storybook.md#agent-access).
+Follow the working example to its source and a second caller. Search by the action, the route and the
+visible label as well as the export name. A story can illustrate a control that the application never uses.
+
+### Choose the owner
+
+Use the largest existing component that makes the same decisions for the user. Follow a change and a
+return to see which parts belong together. A component can own a complete section of a page.
+
+| What needs to change | Where to make the change |
+| --- | --- |
+| A standard control or reusable arrangement works the same with different data | Extend the installed `@rezics/ui` component. Keep markup, keyboard behavior, accessible names, focus and adaptation to available space together. Accept labels, values, links and events from the caller. |
+| Several features make the same product decision | Use the shared product component. For example, [ResourceMoreActions](../../apps/web/src/report/content-actions.tsx) combines the menu with the available commands for a disclosed resource on [feed cards](../../apps/web/src/features/feed/thread-card-menu.tsx) and [Subject pages](../../apps/web/src/features/pages/subject-reactions-view.tsx). |
+| The interaction depends on what the records mean | Keep the composition with that feature, even when several types or pages use it. [ReviewSection](../../apps/web/src/features/pages/review-section.tsx) owns how the public distribution, themes, summary, invitation and list fit together. A page requests one [ReviewList](../subject-pages.md#browse-and-narrow-reviews). |
+| A change affects which data can be read, written, shared or restored | The application route selects the visit and return address. The resource owner supplies permitted reads and commands for that identity. Bind them to the component through existing providers or typed inputs. Check authority again at execution. |
+
+For example, [EntityPicker](../../packages/ui/src/components/entity-picker.tsx) handles accessible Subject
+search, obsolete completions and selection by identity. [DiscussionSubjects](../../apps/web/src/threads/discussion-subjects.tsx)
+excludes the required Subject. [ReviewThemePicker](../../apps/web/src/threads/review-theme-picker.tsx)
+limits results to Concepts and separates the author's choices from automatically attributed themes.
+Use that picker in both creation and editing. An [exact recipient lookup](../../apps/web/src/messaging/groups.tsx)
+requires a handle, confirmation and exclusions for the current account and existing recipients.
+Keep that privacy decision with Messaging.
+
+For lists, follow the controls through the results. [FeedResults](../../apps/web/src/features/feed/feed-results.tsx)
+can render a named region, its status, recovery and continuation. Use its `FeedRows` when a surrounding
+section already owns those decisions. A review order changes a specific review window. Putting a
+`SortSelector` above some rows leaves the caller responsible for preserving compatible filters and
+returning to the same occurrence. Reuse the section when those rules match.
+
+### Change a shared interaction
+
+Compare the best working caller with one where the behavior differs. Explain the difference by the
+user's task, the available data or permission. Fix a missing shared capability at its owner. Offer a
+named placement when context changes the arrangement. Give each optional part its own condition so
+withdrawing a summary leaves the available themes in place. Avoid switches for every page or type.
+Keep a known sequence inside the component.
+
+Move the affected callers together and remove the replaced path. For remaining uses, give the owner
+the exact caller, replacement and any missing capability. Update the feature's contract and the example
+that demonstrates it. Use the existing [shared choices](../../scripts/storybook/component-choices.ts)
+only when a contributor needs to distinguish two plausible choices. Package exports and Storybook
+already provide the inventory. See the [comparison of first-party systems](../../ref/web/component-composition.md).
+
+Open the mounted examples at phone and desktop widths. Change the selection, open a result and return.
+Check the same change through another entry point, including a missing or delayed part, a long translation
+and keyboard focus after the layout settles. Distinguish what worked in a fixture from live authorization.
+
+### Controls and placement
+
+Use the installed control in routes and Storybook.
 Choose a [control role and size](../../packages/ui/README.md#control-sizes) before composing a new interaction.
 Use [Design Foundations](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--foundations)
 to compare the same action in a toolbar, a list, a form and a menu. Extend the shared role when several
@@ -133,17 +183,6 @@ input and control boundaries, selection and focus indicators and table borders.
 
 Review mounted phone and desktop layouts. Align text, spacing and hit targets to shared control sizes.
 Match the reference viewport when comparing control order and geometry.
-
-1. **Find the interaction.** Describe each region in the reader's terms. Search [Storybook](storybook.md),
-   shared UI and Web for the same task under different names. Compare mounted behavior and source across
-   routes to find duplicates beyond the reported example.
-2. **Choose the owner.** Reuse or extend the existing component against real caller needs. For repeated
-   assemblies, extract layout, interaction and accessibility together from the best working example.
-   Features retain data and permitted actions. Keep genuinely distinct tasks local.
-3. **Adopt it.** Migrate in-scope callers and remove replaced paths. Give other owners the exact caller and
-   replacement. Show a real use under the component's product name in Storybook.
-4. **Review across pages.** Name the component and callers. Exercise the motivating states through two real
-   entry points and check that both receive the change while retaining their own data and navigation.
 
 ## Search and order
 

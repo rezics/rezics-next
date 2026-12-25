@@ -31,3 +31,5 @@ This library is research and design evidence; production behavior remains in the
 - [Title navigation and review scores](web/title-reviews.md) (IMDb, with the Games Zone comparison).
 
 - Web Library: [Recognizing a private upload](web/media-inventory.md).
+
+- [Component composition](web/component-composition.md) (GOV.UK, USWDS, GitHub Primer, Shopify and Storybook).
