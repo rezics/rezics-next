@@ -1,20 +1,37 @@
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import type { CoverSummary } from '@rezics/ui/cover';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { coverSrc } from '../../media/cover-src';
+import { Cover, type CoverRatio, type CoverSummary } from '@rezics/ui/cover';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectLabel,
+  SelectSeparator,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { pageText } from '../../features/pages/shared';
 import { libraryTitleValue } from '../title';
 import type { CollectionMember } from '../reads';
 import type { CollectionComparisonDefinitions } from '../collection-comparison/model';
-import type {
-  CollectionListPresentations,
-  CollectionPresentationData,
-  CollectionTypeOption,
+import {
+  collectionMemberRatio,
+  type CollectionListPresentations,
+  type CollectionPresentationData,
+  type CollectionTypeOption,
 } from '../collection-presentation';
-import { draftCoverPreview, loadedCoverOptions, presentationChanges, presentationTypeChoice } from './model';
+import {
+  draftCoverPreview,
+  loadedTypeContexts,
+  loadedCoverOptions,
+  presentationChanges,
+  presentationTypeChoice,
+} from './model';
 import { TypeChoiceMeaning } from './choice-summary';
 import { CoverComparison, LoadedCoverGallery } from './cover-review';
 import { ReleasedTypeChoices } from './type-options';
@@ -39,6 +56,22 @@ export type CollectionPresentationFieldsProps = {
 };
 
 const selectClass = 'w-full min-w-0';
+
+function CoverThumbnail({ cover, ratio }: { ratio: CoverRatio; cover: CoverSummary | null | undefined }) {
+  if (!cover || cover.withheld) return null;
+  return (
+    <span className="block w-8 shrink-0">
+      <Cover
+        subject={{ id: cover.media, title: '', types: [] }}
+        cover={cover}
+        size="fill"
+        src={coverSrc}
+        ratio={ratio}
+        decorative
+      />
+    </span>
+  );
+}
 
 /** This region edits the existing metadata draft. Opening, closing and reviewing never submit the form. */
 export function CollectionPresentationFields({
@@ -118,23 +151,33 @@ export function CollectionPresentationFields({
     if (!disabled) onCoverChange?.(value);
   }
 
-  const collectionKindOptions = [
-    { value: null, label: m.library_collection_mixed_label() },
+  const counts = new Map(
+    loadedTypeContexts(members, types, listPresentations).types.map(({ type, occurrences }) => [type, occurrences]),
+  );
+  const released = (types ?? []).map((type) => ({
+    value: type.id,
+    label: type.label || m.collection_choice_type_unavailable(),
+    count: counts.get(type.id) ?? 0,
+  }));
+  const present = released.filter((option) => option.count).sort((a, b) => b.count - a.count);
+  const remaining = released.filter((option) => !option.count);
+  const defaults = [
+    { value: null, label: `${m.library_collection_auto()} · ${m.library_collection_mixed_label()}` },
     ...(kind && !types?.some((type) => type.id === kind)
       ? [{ value: kind, label: m.collection_choice_type_unavailable() }]
       : []),
-    ...(types ?? []).map((type) => ({
-      value: type.id,
-      label: type.label || m.collection_choice_type_unavailable(),
-    })),
   ];
+  const collectionKindOptions = [...defaults, ...present, ...remaining];
+  const ratio = collectionMemberRatio(kind ? { type: kind } : null, typeRatios, listPresentations);
+  const automaticCover = savedCoverMediaId === null && savedCoverSource === 'member' ? savedCover : null;
   const collectionCoverOptions = [
-    { value: null, label: m.library_collection_auto() },
+    { value: null, label: m.library_collection_auto(), cover: automaticCover },
     ...(coverMediaId && !coverOptions.some((option) => option.mediaId === coverMediaId)
-      ? [{ value: coverMediaId, label: m.collection_choice_selected_cover_unavailable() }]
+      ? [{ value: coverMediaId, cover: null, label: m.collection_choice_selected_cover_unavailable() }]
       : []),
     ...coverOptions.map((option) => ({
       value: option.mediaId,
+      cover: option.cover,
       label: pageText(libraryTitleValue(option.subject.label), getLocale()).text,
     })),
   ];
@@ -163,8 +206,26 @@ export function CollectionPresentationFields({
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
                 <SelectGroup>
-                  {collectionKindOptions.map(({ value, label, ...itemProps }) => (
-                    <SelectItem key={value ?? ''} value={value} {...itemProps}>
+                  {defaults.map(({ value, label }) => (
+                    <SelectItem key={value ?? ''} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                {present.length > 0 ? (
+                  <SelectGroup>
+                    <SelectLabel>{m.library_subject_chooser_types()}</SelectLabel>
+                    {present.map(({ value, label, count }) => (
+                      <SelectItem key={value} value={value}>
+                        {label} · {count}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ) : null}
+                {present.length && remaining.length ? <SelectSeparator /> : null}
+                <SelectGroup>
+                  {remaining.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
                       {label}
                     </SelectItem>
                   ))}
@@ -187,15 +248,17 @@ export function CollectionPresentationFields({
             )}
           </div>
           <div className="flex min-w-0 flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              disabled={disabled || kind === null}
-              onClick={() => changeKind(null)}
-            >
-              {m.collection_choice_reset_type()}
-            </Button>
+            {kind !== null ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control text-start"
+                disabled={disabled}
+                onClick={() => changeKind(null)}
+              >
+                {m.collection_choice_reset_type()}
+              </Button>
+            ) : null}
             {changes.type && savedKind !== null ? (
               <Button
                 type="button"
@@ -226,15 +289,22 @@ export function CollectionPresentationFields({
                   id={`${id}-cover`}
                   aria-labelledby={`${id}-cover-label`}
                   aria-describedby={`${id}-cover-help`}
-                  className={selectClass}
+                  className="w-full min-w-0 data-[size=default]:h-auto"
                 >
-                  <SelectValue />
+                  <CoverThumbnail
+                    ratio={ratio}
+                    cover={collectionCoverOptions.find((option) => option.value === coverMediaId)?.cover}
+                  />
+                  <SelectValue className="flex-1 text-start" />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
                   <SelectGroup>
-                    {collectionCoverOptions.map(({ value, label, ...itemProps }) => (
-                      <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                        {label}
+                    {collectionCoverOptions.map(({ value, label, cover }) => (
+                      <SelectItem key={value ?? ''} value={value}>
+                        <span className="flex min-w-0 items-center gap-3 whitespace-normal">
+                          <CoverThumbnail ratio={ratio} cover={cover} />
+                          {label}
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -257,15 +327,17 @@ export function CollectionPresentationFields({
               )}
             </div>
             <div className="flex min-w-0 flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control text-start"
-                disabled={disabled || coverMediaId === null}
-                onClick={() => changeCover(null)}
-              >
-                {m.collection_choice_reset_cover()}
-              </Button>
+              {coverMediaId !== null ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control text-start"
+                  disabled={disabled}
+                  onClick={() => changeCover(null)}
+                >
+                  {m.collection_choice_reset_cover()}
+                </Button>
+              ) : null}
               {changes.cover && savedCoverMediaId !== null ? (
                 <Button
                   type="button"
@@ -401,12 +473,7 @@ export function CollectionPresentationFields({
           />
           <div className="space-y-3 border-t border-border pt-4">
             <div className="flex min-w-0 flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={() => close()}
-              >
+              <Button type="button" variant="outline" className="ui-control" onClick={() => close()}>
                 {m.collection_choice_return_editor()}
               </Button>
               <Button
