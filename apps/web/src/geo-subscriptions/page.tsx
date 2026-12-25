@@ -7,9 +7,10 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { ContentItem } from '@rezics/ui/content-item';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CircleDotIcon, MapIcon, MapPinIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { hasAreaBoundary, pointForDirections } from '../features/geography/model';
 import { useGeoAdmission } from '../features/geography/admission';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { AreaPicker, CenterPicker, type AreaQuery } from './area-picker';
+import { AreaPicker, CenterPicker, type AreaMatch, type AreaQuery } from './area-picker';
 import { createGeoReaderPort, readGeoPlacements } from '../features/geography/transport';
 import { GeoChoice, GeographyLink } from '../geo/controls';
 import { PageHeading } from '../shell/page-heading';
@@ -45,7 +46,15 @@ import {
 } from './server';
 
 type Intent = { command: GeoSubscriptionCommand; key: string };
-type Notice = 'saved' | 'conflict' | 'invalid' | 'uncertain' | 'gone' | 'area_unavailable' | { detail: string } | null;
+type Notice =
+  | 'saved'
+  | 'conflict'
+  | 'invalid'
+  | 'uncertain'
+  | 'gone'
+  | 'area_unavailable'
+  | { failure: 'detail' | 'boundary'; id: string }
+  | null;
 
 function conditionLabel(condition: GeoSubscriptionCondition) {
   if (condition.kind === 'area') return m.geo_subscription_fixed_area();
@@ -59,15 +68,15 @@ function conditionLabel(condition: GeoSubscriptionCondition) {
 
 function ConditionSummary({
   condition,
-  names,
+  matches,
 }: {
   condition: GeoSubscriptionCondition;
-  names: Map<string, string> | undefined;
+  matches: Map<string, AreaMatch> | undefined;
 }) {
   return (
     <span className="block font-medium text-foreground">
       {condition.kind === 'area'
-        ? (names?.get(condition.areaSubjectId) ?? conditionLabel(condition))
+        ? matches?.get(condition.areaSubjectId)?.title || conditionLabel(condition)
         : conditionLabel(condition)}
       {condition.kind === 'area' && <code className="block break-all">{condition.areaSubjectId}</code>}
     </span>
@@ -113,7 +122,9 @@ function AreaReturn({
 function ConditionEditor({
   draft,
   query,
-  names,
+  matches,
+  rejected,
+  onChangeDraft,
   disabled,
   stale,
   onSave,
@@ -121,7 +132,9 @@ function ConditionEditor({
 }: {
   draft: Draft;
   query: AreaQuery | undefined;
-  names: Map<string, string> | undefined;
+  rejected: boolean;
+  onChangeDraft: () => void;
+  matches: Map<string, AreaMatch> | undefined;
   disabled: boolean;
   stale: boolean;
   onSave: (condition: GeoSubscriptionCondition) => void;
@@ -133,7 +146,7 @@ function ConditionEditor({
   const id = useId();
   const areaId = draft.kind === 'create' ? draft.area : original?.kind === 'area' ? original.areaSubjectId : undefined;
   const [area, setArea] = useState(areaId ?? '');
-  const [choice, setChoice] = useState<{ id: string; title: string }>();
+  const [choice, setChoice] = useState<AreaMatch>();
   const [mode, setMode] = useState<'search' | 'id' | 'selected'>(areaId ? 'selected' : 'search');
   const searching = mode === 'search' && !!query;
   const selected = mode === 'selected';
@@ -144,7 +157,9 @@ function ConditionEditor({
     moveFocus.current = false;
     areaFields.current?.querySelector<HTMLElement>('h3, input')?.focus();
   }, [searching, selected]);
-  const label = names?.get(area) ?? (query && choice?.id === area ? choice.title : undefined);
+  const match = matches?.get(area.trim()) ?? (query && choice?.id === area.trim() ? choice : undefined);
+  const label = match?.title;
+  const unavailable = kind === 'area' && !searching && (rejected || match?.boundary === false);
   const radius = original?.kind === 'radius' ? original : undefined;
   const [latitude, setLatitude] = useState(String(radius?.center[1] ?? ''));
   const [longitude, setLongitude] = useState(String(radius?.center[0] ?? ''));
@@ -152,17 +167,31 @@ function ConditionEditor({
   const [findingCenter, setFindingCenter] = useState(false);
   const choosing = kind === 'area' ? searching : findingCenter && !!query;
   const distance = useRef<HTMLInputElement>(null);
+  const focusRadius = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusRadius.current || kind !== 'radius') return;
+    focusRadius.current = false;
+    if (latitude && longitude) distance.current?.focus();
+    else distance.current?.form?.querySelector<HTMLInputElement>('input[name="latitude"]')?.focus();
+  }, [kind, latitude, longitude]);
   const field = (name: string) => `${id}-${name}`;
+
+  function switchCondition(next: GeoSubscriptionCondition['kind']) {
+    setKind(next);
+    setInvalid(false);
+    onChangeDraft();
+  }
 
   function changeMode(next: 'search' | 'id') {
     moveFocus.current = true;
+    onChangeDraft();
     setMode(next);
     setInvalid(false);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled || stale || choosing) return;
+    if (disabled || stale || choosing || unavailable) return;
     const values = new FormData(event.currentTarget);
     const condition =
       kind === 'area'
@@ -178,7 +207,14 @@ function ConditionEditor({
   }
 
   return (
-    <form className="space-y-4" onSubmit={submit}>
+    <form
+      className="space-y-4"
+      onSubmit={submit}
+      onInput={() => {
+        setInvalid(false);
+        onChangeDraft();
+      }}
+    >
       <fieldset className="space-y-4" disabled={disabled}>
         <div className="max-w-sm">
           <GeoChoice
@@ -189,10 +225,7 @@ function ConditionEditor({
             describe={(option) =>
               option === 'area' ? m.geo_subscription_fixed_area() : m.geo_subscription_fixed_radius()
             }
-            onChange={(next) => {
-              setInvalid(false);
-              setKind(next);
-            }}
+            onChange={switchCondition}
           />
         </div>
         <fieldset
@@ -207,6 +240,7 @@ function ConditionEditor({
               disabled={disabled || stale || kind !== 'area'}
               onSelect={(selected) => {
                 moveFocus.current = true;
+                onChangeDraft();
                 setChoice(selected);
                 setArea(selected.id);
                 setMode('selected');
@@ -346,9 +380,36 @@ function ConditionEditor({
         </fieldset>
         {invalid ? <p role="alert">{m.geo_subscription_invalid()}</p> : null}
         <div className="flex flex-wrap gap-2">
-          <Button className="ui-control" type="submit" disabled={stale || choosing}>
-            {m.settings_notification_save()}
-          </Button>
+          {unavailable ? (
+            <>
+              {!rejected && (
+                <p className="basis-full text-sm" role="status">
+                  {m.geo_subscription_area_unavailable()}
+                </p>
+              )}
+              <Button
+                type="button"
+                className="ui-control"
+                disabled={stale}
+                onClick={() => {
+                  if (match?.center && !latitude && !longitude) {
+                    setLatitude(String(match.center[1]));
+                    setLongitude(String(match.center[0]));
+                    setCenterName(match.title);
+                  }
+                  setFindingCenter(false);
+                  focusRadius.current = true;
+                  switchCondition('radius');
+                }}
+              >
+                {m.geo_subscription_fixed_radius()}
+              </Button>
+            </>
+          ) : (
+            <Button className="ui-control" type="submit" disabled={stale || choosing}>
+              {m.settings_notification_save()}
+            </Button>
+          )}
           <Button className="ui-control" type="button" variant="outline" onClick={onCancel}>
             {m.action_cancel()}
           </Button>
@@ -359,7 +420,7 @@ function ConditionEditor({
 }
 
 export type SubscriptionPort = {
-  names(viewer: string, locale: string, ids: string[], signal: AbortSignal): Promise<Map<string, string>>;
+  areas(viewer: string, locale: string, ids: string[], signal: AbortSignal): Promise<Map<string, AreaMatch>>;
   list(accountId: string): Promise<GeoSubscriptionRead>;
   detail(
     accountId: string,
@@ -369,15 +430,21 @@ export type SubscriptionPort = {
 };
 
 const nativePort: SubscriptionPort = {
-  async names(expectedReader, locale, subjectIds, signal) {
+  async areas(expectedReader, locale, subjectIds, signal) {
     const result = await readGeoPlacements({ expectedReader, locale, subjectIds }, signal);
-    const names = new Map<string, string>();
+    const matches = new Map<string, AreaMatch>();
     if (result.state === 'ready') {
-      for (const { subjectId, subject } of result.data) {
-        if (subject?.label) names.set(subjectId, subject.label);
+      for (const { subjectId, subject, geometry } of result.data) {
+        if (subject)
+          matches.set(subjectId, {
+            id: subjectId,
+            title: subject.label ?? '',
+            boundary: hasAreaBoundary(subject.type, geometry),
+            center: pointForDirections(geometry),
+          });
       }
     }
-    return names;
+    return matches;
   },
   list: (accountId) => readGeoSubscriptions({ data: { accountId } }),
   detail: (accountId, id) => readGeoSubscription({ data: { accountId, id } }),
@@ -458,6 +525,7 @@ export function SubscriptionInventory({
   const newButton = useRef<HTMLButtonElement>(null);
   const occupied = useRef(false);
   const editor = useRef<HTMLHeadingElement>(null);
+  const opened = useRef<Draft | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const saved = useRef<HTMLHeadingElement>(null);
   const message = useRef<HTMLDivElement>(null);
@@ -467,7 +535,7 @@ export function SubscriptionInventory({
   const editing = draft !== null && (draft.kind === 'edit' || (!full && !(draft.area && existing)));
   const disabled = busy || pending !== null;
   const stale = notice === 'conflict' || notice === 'gone';
-  const failedDetail = notice && typeof notice === 'object' ? notice.detail : undefined;
+  const failedRow = notice && typeof notice === 'object' ? notice : undefined;
   const hideActions = editing || stale || pending !== null;
   const pendingCommand = pending?.command;
   const pendingRow =
@@ -482,14 +550,14 @@ export function SubscriptionInventory({
   const showOrigin = editing || !existing;
   const ids = [...new Set(origin ? [origin, ...areas] : areas)].sort().join(',');
   const locale = getLocale();
-  const [labels, setLabels] = useState<Map<string, string>>();
+  const [matches, setMatches] = useState<Map<string, AreaMatch>>();
   useLayoutEffect(() => {
-    setLabels(undefined);
+    setMatches(undefined);
     if (!ids || !canReadNames) return;
     const controller = new AbortController();
-    void port.names(viewer, locale, ids.split(','), controller.signal).then(
-      (names) => {
-        if (!controller.signal.aborted) setLabels(names);
+    void port.areas(viewer, locale, ids.split(','), controller.signal).then(
+      (matches) => {
+        if (!controller.signal.aborted) setMatches(matches);
       },
       () => {
         /* The inventory and its exact area IDs remain usable. */
@@ -501,13 +569,15 @@ export function SubscriptionInventory({
 
   useLayoutEffect(() => {
     if (busy) return;
+    const opening = editing && draft !== opened.current;
+    opened.current = draft;
     if (notice) message.current?.focus();
-    else if (editing && opener.current) editor.current?.focus();
+    else if (opening && opener.current) editor.current?.focus();
     else if (opener.current && !editing) {
       (opener.current.isConnected ? opener.current : saved.current)?.focus();
       opener.current = null;
     }
-  }, [busy, editing, notice]);
+  }, [busy, draft, editing, notice]);
 
   function closeEditor() {
     setDraft(null);
@@ -563,7 +633,7 @@ export function SubscriptionInventory({
       } catch {
         // Keep the current list and let the reader reopen or refresh it.
       }
-      setNotice({ detail: id });
+      setNotice({ failure: 'detail', id });
     });
   }
 
@@ -589,7 +659,9 @@ export function SubscriptionInventory({
           setPage({ kind: 'denied' });
           setDraft(null);
         } else {
-          setNotice(result.kind);
+          if (result.kind === 'area_unavailable' && intent.command.kind === 'state') {
+            setNotice({ failure: 'boundary', id: intent.command.id });
+          } else setNotice(result.kind);
         }
       } catch {
         setNotice('uncertain');
@@ -644,7 +716,7 @@ export function SubscriptionInventory({
                       ? m.geo_subscription_pause()
                       : m.geo_subscription_resume()}
                 </strong>
-                <ConditionSummary names={labels} condition={pendingRow.condition} />
+                <ConditionSummary matches={matches} condition={pendingRow.condition} />
               </>
             )}
             <span>{noticeText}</span>
@@ -661,7 +733,7 @@ export function SubscriptionInventory({
           )}
         </div>
       )}
-      {showOrigin && origin && !disabled && <AreaReturn area={origin} name={labels?.get(origin) ?? origin} />}
+      {showOrigin && origin && !disabled && <AreaReturn area={origin} name={matches?.get(origin)?.title || origin} />}
       {page.kind !== 'ready' ? (
         <div className="space-y-3">
           <p role="status">{page.kind === 'denied' ? m.geo_subscription_denied() : m.geo_subscription_unavailable()}</p>
@@ -680,7 +752,11 @@ export function SubscriptionInventory({
                 key={edit?.id ?? 'create'}
                 draft={draft}
                 query={canReadNames ? areaQuery : undefined}
-                names={labels}
+                matches={matches}
+                rejected={notice === 'area_unavailable'}
+                onChangeDraft={() => {
+                  if (notice === 'invalid' || notice === 'area_unavailable') setNotice(null);
+                }}
                 stale={stale}
                 disabled={disabled}
                 onSave={(condition) =>
@@ -743,8 +819,8 @@ export function SubscriptionInventory({
                   : page.subscriptions
                 ).map((row) => {
                   const id = row.condition.kind === 'area' ? row.condition.areaSubjectId : undefined;
-                  const name = id && labels?.get(id);
-                  const ambiguous = name && areas.some((other) => other !== id && labels?.get(other) === name);
+                  const name = id && matches?.get(id)?.title;
+                  const ambiguous = name && areas.some((other) => other !== id && matches?.get(other)?.title === name);
                   return (
                     <ContentItem
                       key={row.id}
@@ -778,9 +854,11 @@ export function SubscriptionInventory({
                         </>
                       }
                       state={
-                        failedDetail === row.id ? (
+                        failedRow?.id === row.id ? (
                           <div ref={message} role="alert" tabIndex={-1} className="scroll-mt-24 text-sm">
-                            {m.geography_details_failed()}
+                            {failedRow.failure === 'boundary'
+                              ? m.geo_subscription_area_unavailable()
+                              : m.geography_details_failed()}
                           </div>
                         ) : null
                       }
@@ -797,7 +875,9 @@ export function SubscriptionInventory({
                               open(row.id);
                             }}
                           >
-                            {failedDetail === row.id ? m.geography_retry() : m.library_collection_edit()}
+                            {failedRow?.id === row.id && failedRow.failure === 'detail'
+                              ? m.geography_retry()
+                              : m.library_collection_edit()}
                           </Button>
                           <Button
                             size="sm"
@@ -839,7 +919,7 @@ export function SubscriptionInventory({
               <AlertDialogHeader>
                 <AlertDialogTitle>{m.geo_subscription_delete_heading()}</AlertDialogTitle>
                 <AlertDialogDescription className="wrap-anywhere">
-                  {deleteTarget && <ConditionSummary names={labels} condition={deleteTarget.condition} />}
+                  {deleteTarget && <ConditionSummary matches={matches} condition={deleteTarget.condition} />}
                   {m.geo_subscription_delete_description()}
                 </AlertDialogDescription>
               </AlertDialogHeader>

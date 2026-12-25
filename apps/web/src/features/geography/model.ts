@@ -38,7 +38,12 @@ export type GeoQuery = {
   window: GeoWindow;
   cursor?: string;
 };
+export function hasAreaBoundary(type: string, geometry: EarthGeometry) {
+  return type === 'schema:AdministrativeArea' && (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon');
+}
+
 export type GeoRow = {
+  areaBoundary?: boolean;
   id: string;
   subjectId: string;
   label: string;

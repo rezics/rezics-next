@@ -12,24 +12,32 @@ import { m } from '../paraglide/messages.js';
 
 export type AreaQuery = GeoReaderPort['query'];
 
-async function findAreas(query: AreaQuery, text: string, signal: AbortSignal): Promise<EntityPickerSubject[]> {
-  // A general search page can be filled entirely by venues. Ask for the two eligible layers directly.
+export type AreaMatch = { id: string; title: string; boundary: boolean; center: GeoPoint | undefined };
+type AreaOption = EntityPickerSubject & AreaMatch;
+
+async function findAreas(query: AreaQuery, text: string, signal: AbortSignal): Promise<AreaOption[]> {
+  // A general search page can be filled entirely by venues. Ask for both administrative layers directly.
   if (text.length > geoQueryLimit) return [];
   const pages = await Promise.all(
     (['cities', 'areas'] as const).map((layer) => query(queryForSearch({ q: text, layer }), signal)),
   );
   const rows = pages.flatMap((page) => {
     if (page.state !== 'ready') throw new Error('Area search unavailable');
-    return page.data.items.filter((row) => row.kind === 'cities' || row.kind === 'areas');
+    return page.data.items.filter(
+      (row) => (row.kind === 'cities' || row.kind === 'areas') && (row.areaBoundary || row.geometry.type === 'Point'),
+    );
   });
   const ids = rows.map((row) => row.subjectId);
-  return rows.map(({ subjectId, label, kind }) => ({
+  return rows.map(({ subjectId, label, areaBoundary, geometry }) => ({
+    boundary: !!areaBoundary,
+    center: pointForDirections(geometry),
     id: subjectId,
     title: label,
     types: [],
-    typeLabel: [kind === 'cities' ? m.geography_cities() : m.geography_areas(), shortenIdentifier(subjectId, ids)].join(
-      ' · ',
-    ),
+    typeLabel: [
+      areaBoundary ? m.geography_areas() : m.geo_subscription_fixed_radius(),
+      shortenIdentifier(subjectId, ids),
+    ].join(' · '),
     cover: null,
   }));
 }
@@ -41,7 +49,7 @@ export function AreaPicker({
 }: {
   query: AreaQuery;
   disabled: boolean;
-  onSelect: (area: EntityPickerSubject) => void;
+  onSelect: (area: AreaMatch) => void;
 }) {
   return (
     <EntityPicker
@@ -51,7 +59,7 @@ export function AreaPicker({
       disabled={disabled}
       search={(text, signal) => findAreas(query, text, signal)}
       onValueChange={([area]) => {
-        if (area) onSelect(area);
+        if (area && 'boundary' in area) onSelect(area as AreaOption);
       }}
     />
   );

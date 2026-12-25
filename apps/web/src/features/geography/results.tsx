@@ -38,7 +38,7 @@ export function AreaSubscriptionLink({
       search={{ area }}
       preload={false}
       aria-describedby={describedBy}
-      className="inline-flex ui-control max-w-full items-center gap-2 font-medium underline underline-offset-4"
+      className="inline-flex ui-control max-w-full scroll-my-24 items-center gap-2 font-medium underline underline-offset-4"
     >
       <BellIcon className="size-4 shrink-0" aria-hidden="true" />
       {m.rw_geography_follow({}, { locale })}
@@ -172,7 +172,7 @@ export function GeoResultList({
                   ref={row.id === selected?.id ? selectionTarget : undefined}
                   aria-pressed={row.id === selected?.id}
                   onClick={() => onSelect(row.id)}
-                  className="grid w-full min-w-0 scroll-mt-24 scroll-mb-[min(42dvh,21rem)] @4xl:scroll-mb-24 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg px-2 py-3 text-start focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted"
+                  className="grid w-full min-w-0 scroll-mt-24 scroll-mb-[min(48dvh,24rem)] @4xl:scroll-mb-24 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg px-2 py-3 text-start focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted"
                 >
                   <MapPinIcon
                     className="row-span-3 mt-1 size-4 text-muted-foreground"
@@ -353,16 +353,6 @@ function GeographyDetails({
         {offerSubscriptions && isArea && (
           <AreaSubscriptionLink area={row.subjectId} locale={locale} describedBy={rowLabel} />
         )}
-        {currentScope?.subject !== row.subjectId && (
-          <Link
-            className="inline-flex min-h-10 items-center font-medium underline underline-offset-4"
-            to="/geography"
-            search={{ subject: row.subjectId, ...(zone ? { zone } : {}) }}
-            preload={false}
-          >
-            {m.geography_open_map_link({}, localized)}
-          </Link>
-        )}
       </div>
       {details === undefined && (
         <p role="status" className="text-muted-foreground">
@@ -421,6 +411,16 @@ function GeographyDetails({
           </ul>
         </div>
       ) : null}
+      {currentScope?.subject !== row.subjectId && (
+        <Link
+          className="inline-flex min-h-10 items-center font-medium underline underline-offset-4"
+          to="/geography"
+          search={{ subject: row.subjectId, ...(zone ? { zone } : {}) }}
+          preload={false}
+        >
+          {m.geography_open_map_link({}, localized)}
+        </Link>
+      )}
       {details?.sources.length ? (
         <NativeDisclosure label={m.rwgeoarea_sources({ place: row.label }, localized)}>
           <ul className="space-y-1">
