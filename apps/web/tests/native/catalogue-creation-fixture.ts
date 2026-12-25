@@ -3,8 +3,14 @@ import { expect as playExpect } from 'playwright/test';
 import type { Locator, Page, Route } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { CATALOGUE_CREATE_PARENT_TYPE } from '../../src/features/catalogue/identity-intake.ts';
+import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import type { NativeKernelRequest, NativeWebStack } from './stack.ts';
+
+export async function inspectCreatedSubjectId(receipt: Locator) {
+  await receipt.getByRole('button', { name: m.resource_id_inspect() }).click();
+  return (await receipt.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
+}
 
 const serverFunctions = '**/_serverFn/**';
 

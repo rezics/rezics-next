@@ -5,6 +5,7 @@ import {
   chooseFood,
   creationPosts,
   creationReadStatuses,
+  inspectCreatedSubjectId,
   expectExactCreationRetry,
   loseCreationResponse,
 } from './catalogue-creation-fixture.ts';
@@ -105,9 +106,9 @@ suite.test('signed-in generic creation uses the native subject POST, exact uncer
   });
   await submit.click();
 
-  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  const outcome = page.getByRole('region', { name: m.catalogue_create_created(), exact: true });
   await outcome.getByText(m.catalogue_create_reader_unavailable()).waitFor();
-  const secondId = (await outcome.locator('code').innerText()).trim();
+  const secondId = await inspectCreatedSubjectId(outcome);
   expect(secondId).toMatch(/^[0-9a-f-]{36}$/i);
   const secondPosts = await creationPosts(stack, second.en.label);
   expect(secondPosts.map((request) => request.responseStatus)).toEqual([201]);

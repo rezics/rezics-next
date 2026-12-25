@@ -363,9 +363,9 @@ test('independent publication creation, local corrections, immutable recovery an
     expect(uncertain.fixture.calls).toHaveLength(12);
     expect(uncertain.fixture.receipts.size).toBe(1);
     expect(uncertain.navigations).toEqual([reader.getAttribute('href')!]);
-    expect(
-      scope().getByRole('heading', { name: m.catalogue_create_created(), level: 2 }).closest('[role="status"]'),
-    ).not.toBeNull();
+    const receipt = scope().getByRole('region', { name: m.catalogue_create_created() });
+    expect(receipt.querySelector('[role="status"]')?.textContent).toBe(m.catalogue_create_created());
+    expect(receipt.textContent).toContain('A distinct edition');
     expect(article().querySelector('form')).toBeNull();
     await associations(0);
 

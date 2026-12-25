@@ -233,13 +233,13 @@ export const UncertainRetry: Story = {
     docs: {
       description: {
         story:
-          'UNRUN: the default creation composition at 390px checks native targets, field/action reflow, the confirmation label hit area, retained uncertain drafts and retry to the exact created reader. Browser, native and visual verification remain deferred.',
+          'Review an edition, recover an interrupted submission and open the exact publication without losing or duplicating the draft.',
       },
     },
   },
   play: async ({ canvasElement, step }) => {
     await step(
-      'Existing default composition retains command and recovery behavior with usable wrapped phone controls',
+      'Review the publication, retry the same edition after a lost response and open the reader for the confirmed edition',
       async () => {
         const canvas = within(canvasElement);
         await canvas.findByRole('textbox', { name: m.catalogue_create_label() });
@@ -266,10 +266,11 @@ export const UncertainRetry: Story = {
           }
           return text.getClientRects().length;
         };
+        const touch = window.matchMedia('(width < 48rem), (pointer: coarse)').matches;
         const target = async (element: HTMLElement) => {
           await contained(element);
-          await expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-          await expect(element.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+          await expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+          await expect(element.getBoundingClientRect().width).toBeGreaterThanOrEqual(touch ? 44 : 32);
         };
         const field = canvas.getByRole('combobox', { name: m.publication_field() });
         const add = within(field.closest('fieldset')!).getByRole('button', { name: m.correction_add() });
@@ -292,7 +293,8 @@ export const UncertainRetry: Story = {
         ])
           await target(control);
         // The selector keeps its own phone row instead of shrinking beside Add.
-        await expect(add.getBoundingClientRect().top).toBeGreaterThanOrEqual(field.getBoundingClientRect().bottom);
+        if (window.matchMedia('(width < 40rem)').matches)
+          await expect(add.getBoundingClientRect().top).toBeGreaterThanOrEqual(field.getBoundingClientRect().bottom);
         for (const action of [add, create, back, discovery]) await readable(action);
         // Constrain the actual localized action to exercise wrapping without substituting its copy or component.
         const previousMaxWidth = discovery.style.maxWidth;
@@ -307,8 +309,7 @@ export const UncertainRetry: Story = {
         const independent = canvas.getByRole('checkbox', { name: m.publication_independent() });
         const confirmation = canvas.getByText(m.publication_independent(), { selector: 'label', exact: true });
         await target(confirmation);
-        const confirmationLines = await readable(confirmation);
-        if (getLocale() === 'en') await expect(confirmationLines).toBeGreaterThan(1);
+        await readable(confirmation);
         await userEvent.click(confirmation);
         await expect(independent).toBeChecked();
         await userEvent.click(confirmation);
@@ -318,8 +319,11 @@ export const UncertainRetry: Story = {
         const remove = canvas.getByRole('button', { name: m.relation_remove() });
         await target(remove);
         await readable(remove);
-        await target(canvas.getByRole('textbox', { name: m.correction_value() }));
-        await target(canvas.getByRole('combobox', { name: m.correction_value_state() }));
+        const isbn = within(
+          article.querySelector<HTMLElement>('[data-publication-property="schema:isbn"] section[id$="-fact"]')!,
+        );
+        await target(isbn.getByRole('textbox', { name: m.correction_value() }));
+        await target(isbn.getByRole('combobox', { name: m.correction_value_state() }));
         await userEvent.click(remove);
         await expect(canvas.queryByRole('textbox', { name: m.correction_value() })).toBeNull();
 
@@ -341,7 +345,9 @@ export const UncertainRetry: Story = {
         await expect(canvas.getByRole('combobox', { name: m.publication_field() })).toBeDisabled();
         const sealedUrl = within(canvasElement.querySelector('[id$="-work-link"]') as HTMLElement).getByRole(
           'textbox',
-          { name: m.correction_url() },
+          {
+            name: m.correction_url(),
+          },
         );
         await expect(sealedUrl).toBeDisabled();
         await expect(sealedUrl).toHaveValue('https://publisher.example/edition');

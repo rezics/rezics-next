@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { CreateSubjectActions } from './create-subject-layout';
+import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { cn } from '@rezics/ui/utils';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import { discoverySearchHref } from '../../search/search-params';
 import { subjectHref } from '../../subject/subject-href';
@@ -610,9 +611,7 @@ function PublicationEditorLive({
                 {title || m.subject_value_unlabelled({}, o)}
               </a>
             </ContentItemHeading>
-            <bdi dir="ltr" className="block font-mono text-xs text-muted-foreground">
-              {work}
-            </bdi>
+            <ResourceIdentifier value={work} locale={locale} />
             {chooseBookHref && !reviewing && (
               <div className="flex flex-wrap items-center gap-x-3 text-sm">
                 {facts.some(
@@ -632,16 +631,14 @@ function PublicationEditorLive({
       {created ? (
         <ContentItemFrame
           as="div"
-          role="status"
+          role="region"
           aria-labelledby={`${id}-result`}
           className="flex min-w-0 flex-col items-start gap-4 p-4 sm:p-6"
         >
           <ContentItemHeading id={`${id}-result`} className="text-xl font-semibold">
-            {m.catalogue_create_created({}, o)}
+            <span role="status">{m.catalogue_create_created({}, o)}</span>
           </ContentItemHeading>
-          <bdi dir="ltr" className="block max-w-full font-mono text-sm">
-            {created.id}
-          </bdi>
+          <CreatedSubjectIdentity id={created.id} item={command.current?.item} locale={locale} />
           {created.reader.state === 'ready' ? (
             <a href={created.reader.href} className={actionLinkClassName}>
               {m.catalogue_create_open({}, o)}

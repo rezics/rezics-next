@@ -3,7 +3,7 @@ import { ResourceDetails } from '../../resource-details';
 import { FormFields } from '@rezics/ui/form-layout';
 import { ArrowRight, LoaderCircle, Plus } from 'lucide-react';
 import { CreateSubjectChoices } from './create-subject-choices';
-import { CreateSubjectActions } from './create-subject-layout';
+import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
 import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { CreateSubjectLifetime, CreateSubjectProfileDraft, hasInitialDraft } from './create-subject-lifetime';
@@ -964,7 +964,8 @@ function CreateSubjectFormLive({
         <section
           ref={outcome}
           tabIndex={-1}
-          role="status"
+          role={receipt ? 'status' : undefined}
+          aria-labelledby={receipt ? undefined : `${choiceId}-created`}
           className={
             receipt
               ? 'space-y-4 focus-visible:outline-2 focus-visible:outline-ring'
@@ -973,18 +974,15 @@ function CreateSubjectFormLive({
         >
           {receipt ?? (
             <>
-              <p className="font-medium">{m.catalogue_create_created({}, options)}</p>
-              {titleChoices && request.current && (
-                <p className="text-lg font-semibold">
-                  <bdi lang={rows[0]?.language.trim()}>{rows[0]?.label.trim()}</bdi>{' '}
-                  <span className="ms-2 text-sm font-normal text-muted-foreground">
-                    {titleChoices.choice(request.current.item.type).label}
-                  </span>
-                </p>
-              )}
-              <p className="min-w-0 text-sm text-muted-foreground">
-                {m.people_profile_created_id({}, options)} <code className="select-all break-all">{created.id}</code>
+              <p id={`${choiceId}-created`} role="status" className="font-medium">
+                {m.catalogue_create_created({}, options)}
               </p>
+              <CreatedSubjectIdentity
+                id={created.id}
+                locale={locale}
+                item={request.current?.item}
+                typeLabel={request.current ? titleChoices?.choice(request.current.item.type).label : undefined}
+              />
               <div className="flex flex-wrap items-center gap-3">
                 {!createdReader ? (
                   <Button className="ui-control" type="button" disabled aria-busy="true">

@@ -1,8 +1,42 @@
+import { pickText } from '@rezics/composition';
 import { FormActions } from '@rezics/ui/form-layout';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { catalogueEntries } from './catalogue-entry';
+import type { InitialSubject } from './create-subject';
+
+/** Keep the submitted name available even when the public reader cannot open yet. */
+export function CreatedSubjectIdentity({
+  id,
+  item,
+  locale,
+  typeLabel,
+}: {
+  id: string;
+  item?: InitialSubject;
+  locale: string;
+  typeLabel?: string;
+}) {
+  const name = pickText(item?.labels ?? {}, locale);
+  return (
+    <div className="min-w-0 max-w-full space-y-1 wrap-anywhere">
+      {name.text && (
+        <p className="text-lg font-semibold">
+          <bdi lang={name.lang ?? undefined}>{name.text}</bdi>
+          {typeLabel && (
+            <>
+              {' '}
+              <span className="ms-1 text-sm font-normal text-muted-foreground">{typeLabel}</span>
+            </>
+          )}
+        </p>
+      )}
+      <ResourceIdentifier value={id} locale={locale} />
+    </div>
+  );
+}
 
 /** Only standalone creation visits return to the directory. Bound visits keep their own source and handoff. */
 export function CatalogueCreatePage({

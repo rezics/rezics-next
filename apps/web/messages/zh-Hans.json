@@ -11082,7 +11082,6 @@
   "people_occupations_help": "职业是另行选定的已接受概念，不是自由填写的职务名称。",
   "people_occupations_title": "职业",
   "people_profile_add_fact": "添加{field}",
-  "people_profile_created_id": "已创建的目录身份：",
   "people_profile_credit": "作品署名",
   "people_profile_credit_help": "请先创建或打开目录身份。然后在作品中选择该身份，并填写有引用的署名、角色和限定信息。创建身份不会添加署名。",
   "people_profile_disclosure": "个人事实和关系请使用公开证据。是否允许贡献，取决于披露、同意以及所有者的资格。引用不会授予许可或权利。",
