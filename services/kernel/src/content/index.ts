@@ -137,6 +137,7 @@ export type {
 export { createKnowledgeDiscoverySource } from './knowledge-discovery.ts';
 export type {
   KnowledgeDiscoveryCandidate,
+  KnowledgeDiscoverySelection,
   KnowledgeDiscoverySummary,
   KnowledgeDiscoveryContext,
   KnowledgeDiscoveryCurrent,

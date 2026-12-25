@@ -21,11 +21,16 @@ CREATE INDEX knowledge_discovery_publication_page ON search.knowledge_discovery_
 -- follows native publication effects and never enumerates notebooks or account homes.
 INSERT INTO search.knowledge_discovery_association
   (subject_id,document_id,publication_id,revision_id,published_at,sequence)
-SELECT p.subject_id,p.document_id,p.publication_id,p.revision_id,p.published_at,
-       row_number() OVER (PARTITION BY p.subject_id ORDER BY p.published_at,p.document_id,p.publication_id)
+SELECT target.subject_id,p.document_id,p.publication_id,p.revision_id,p.published_at,
+       row_number() OVER (PARTITION BY target.subject_id ORDER BY p.published_at,p.document_id,p.publication_id)
 FROM content.knowledge_publication p
 JOIN content.knowledge_document d ON d.route=p.route AND d.document_id=p.document_id
-  AND d.current_publication_id=p.publication_id;
+  AND d.current_publication_id=p.publication_id
+JOIN content.knowledge_revision r
+  ON r.route=p.route AND r.document_id=p.document_id AND r.revision_id=p.revision_id
+CROSS JOIN LATERAL (
+  SELECT DISTINCT id AS subject_id FROM unnest(array_prepend(p.subject_id,r.subject_ids)) AS subjects(id)
+) target;
 INSERT INTO search.knowledge_discovery_subject(subject_id,sequence)
 SELECT subject_id,max(sequence) FROM search.knowledge_discovery_association GROUP BY subject_id;
 CREATE TABLE search.knowledge_discovery_installation (

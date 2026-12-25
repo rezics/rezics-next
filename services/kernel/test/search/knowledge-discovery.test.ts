@@ -58,8 +58,7 @@ function setup(count: number, visible: (index: number) => boolean = () => true) 
   };
   const source: KnowledgeDiscoverySource = {
     subject: async () => (!available ? 'unavailable' : publicSubject ? 'available' : 'withheld'),
-    selected: async (documentId, publicationId) =>
-      rows.find((row) => row.documentId === documentId && row.publicationId === publicationId) ?? null,
+    selected: async () => null,
     async current(candidate) {
       if (candidate.publicationId === unavailableId) return { status: 'unavailable' };
       const row = summaries.get(candidate.publicationId);

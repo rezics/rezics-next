@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Effect } from '../events/effects.ts';
-import type { KnowledgeDiscoveryCandidate, KnowledgeDiscoverySource } from '../content/index.ts';
+import type { KnowledgeDiscoverySelection, KnowledgeDiscoverySource } from '../content/index.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import type { KnowledgeAssociation, KnowledgeDiscoveryStore, KnowledgePreparation } from './knowledge-discovery.ts';
+import ensureSubjects from './knowledge-discovery-subjects.sql';
+import receivePublication from './knowledge-discovery-receive.sql';
 
 const NATIVE_TURN_MS = 30_000;
 const nativeLifetime = {
@@ -200,44 +202,22 @@ export function createKnowledgeDiscoveryStore(pool: Pool, now: () => number): Kn
   };
 }
 
-/** Serialize each subject's sequence until commit, so a captured cut cannot include a later
- * receiver transaction with an earlier allocated number. Duplicate native delivery is a no-op. */
-export async function indexKnowledgePublication(
+/** Lock the selected Subjects in UUID order through commit. A replay advances only missing associations. */
+async function indexKnowledgePublication(
   pool: Pool,
-  candidate: KnowledgeDiscoveryCandidate,
-  deadline = deadlineFor(NATIVE_TURN_MS),
+  selection: KnowledgeDiscoverySelection,
+  deadline: number,
 ): Promise<void> {
   await withKnowledgeTransaction(pool, deadline, async (client) => {
-    await client.query(
-      `INSERT INTO search.knowledge_discovery_subject(subject_id,sequence) VALUES ($1,0)
-        ON CONFLICT DO NOTHING`,
-      [candidate.subjectId],
-    );
-    const cut = (
-      await client.query<{ sequence: string }>(
-        'SELECT sequence::text FROM search.knowledge_discovery_subject WHERE subject_id=$1 FOR UPDATE',
-        [candidate.subjectId],
-      )
-    ).rows[0]!;
-    const next = (BigInt(cut.sequence) + 1n).toString();
-    const inserted = await client.query(
-      `INSERT INTO search.knowledge_discovery_association
-        (subject_id,document_id,publication_id,revision_id,published_at,sequence)
-        VALUES ($1,$2,$3,$4,$5::timestamptz,$6::bigint) ON CONFLICT (subject_id,publication_id) DO NOTHING`,
-      [
-        candidate.subjectId,
-        candidate.documentId,
-        candidate.publicationId,
-        candidate.revisionId,
-        candidate.publishedAt,
-        next,
-      ],
-    );
-    if (inserted.rowCount)
-      await client.query('UPDATE search.knowledge_discovery_subject SET sequence=$2::bigint WHERE subject_id=$1', [
-        candidate.subjectId,
-        next,
-      ]);
+    const subjectIds = [...selection.subjectIds];
+    await ensureSubjects.run(client, { subject_ids: subjectIds });
+    await receivePublication.run(client, {
+      subject_ids: subjectIds,
+      document_id: selection.documentId,
+      publication_id: selection.publicationId,
+      revision_id: selection.revisionId,
+      published_at: selection.publishedAt,
+    });
   });
 }
 
@@ -254,9 +234,9 @@ export function knowledgeDiscoveryEffect(options: {
       const data = event.data as { action: 'selected' | 'withdrawn'; documentId: string; publicationId: string };
       if (data.action === 'withdrawn') return;
       const deadline = deadlineFor(NATIVE_TURN_MS, options.deadlineNow);
-      const candidate = await options.source().selected(data.documentId, data.publicationId, { deadline });
+      const selection = await options.source().selected(data.documentId, data.publicationId, { deadline });
       // Delayed adds cannot select an old publication. Any remaining older rows are nominations only.
-      if (candidate) await indexKnowledgePublication(options.pool, candidate, deadline);
+      if (selection) await indexKnowledgePublication(options.pool, selection, deadline);
     },
   };
 }
