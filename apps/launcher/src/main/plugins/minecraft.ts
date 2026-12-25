@@ -375,7 +375,7 @@ export function minecraftDesktop(
         text(version, 32),
         worldIds === undefined ? undefined : copyWorldIds(worldIds, true),
       ),
-    async startMinecraftUpgrade(id, value, mode, worldIds, confirmation, java) {
+    async startMinecraftUpgrade(id, value, mode, worldIds, confirmation, java, expectedSource) {
       const instanceId = text(id);
       const selection = parseMinecraftUpgradeSelection(value);
       return core.startMinecraftUpgrade(
@@ -385,6 +385,7 @@ export function minecraftDesktop(
         worldIds === undefined ? undefined : copyWorldIds(worldIds, true),
         worldVersionConfirmation(confirmation),
         await upgradeJava(instanceId, selection, java),
+        parseMinecraftUpgradeSelection(expectedSource),
       );
     },
     readMinecraftPreparation: (id) => core.readMinecraftPreparation(text(id)),

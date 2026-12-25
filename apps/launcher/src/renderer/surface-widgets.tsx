@@ -134,6 +134,7 @@ export function SurfaceWidgetView({ id, host }: { id: SurfaceWidget; host: Widge
           api={api}
           instanceId={instance.id}
           prepared={instance.minecraft.prepared}
+          reviewVersion={() => host.selectPanel('version', 'minecraft-version-change-heading')}
           running={host.running}
           preparation={host.preparation}
         />

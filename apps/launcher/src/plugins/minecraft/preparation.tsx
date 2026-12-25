@@ -215,6 +215,7 @@ function PreparationActivityRow({
 }
 
 export function MinecraftPreparationPanel({
+  reviewVersion,
   api,
   instanceId,
   prepared,
@@ -224,6 +225,7 @@ export function MinecraftPreparationPanel({
   api: ReadPreparationApi & Pick<DesktopApi, 'startMinecraftPreparation'>;
   instanceId: string;
   prepared: boolean;
+  reviewVersion: () => void;
   running: boolean;
   preparation: MinecraftPreparation | undefined;
 }) {
@@ -245,6 +247,16 @@ export function MinecraftPreparationPanel({
       {!attempt && pending && <Pending>Reading installation status…</Pending>}
       <Failure error={error} retry={reload} />
       <Failure error={action.error} />
+      {attempt?.mode === 'upgrade' && (attempt.state === 'failed' || attempt.state === 'cancelled') && (
+        <div className="actions">
+          <span className="muted">
+            Last version change {attempt.interrupted ? 'interrupted' : attempt.state}. The current version is unchanged.
+          </span>
+          <Button size="sm" variant="outline" onClick={reviewVersion}>
+            View version change
+          </Button>
+        </div>
+      )}
       {install?.state === 'failed' && <Failure error={install.error ?? 'Game preparation failed.'} />}
       {install?.state === 'cancelled' && (
         <p className="text-sm text-muted-foreground" role="status">

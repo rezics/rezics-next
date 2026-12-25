@@ -65,18 +65,35 @@ function versionLabel(selection: MinecraftSelection) {
     .join(' ');
 }
 
+function requestDetails(request: MinecraftPreparation) {
+  const { java, worldIds } = request;
+  const details = [java ? (java.kind === 'custom' ? 'Custom Java' : 'Managed Java') : 'Instance Java'];
+  if (request.upgradeMode === 'copy') {
+    details.push(
+      worldIds === undefined
+        ? 'All worlds'
+        : worldIds.length === 0
+          ? 'No worlds'
+          : worldIds.length + ' selected ' + (worldIds.length === 1 ? 'world' : 'worlds'),
+    );
+  }
+  return details;
+}
+
 type VersionProps = {
   api: MinecraftUpgradeApi;
   instance: Instance;
   running: boolean;
   preparation: MinecraftPreparation | undefined;
   openInstance: (instance: Instance) => void;
+  selectPanel: (id: string, focus: string) => void;
 };
 
 export function MinecraftVersionPage(props: VersionProps) {
   const { instance } = props;
   if (!instance.minecraft) return null;
-  return <MinecraftUpgradePanel {...props} instance={{ ...instance, minecraft: instance.minecraft }} />;
+  const key = JSON.stringify([instance.id, versionLabel(instance.minecraft), instance.minecraft.settings?.java]);
+  return <MinecraftUpgradePanel key={key} {...props} instance={{ ...instance, minecraft: instance.minecraft }} />;
 }
 
 function MinecraftUpgradePanel({
@@ -85,35 +102,28 @@ function MinecraftUpgradePanel({
   running,
   preparation,
   openInstance,
+  selectPanel,
 }: VersionProps & { instance: Instance & { minecraft: NonNullable<Instance['minecraft']> } }) {
   const id = useId();
   const current = instance.minecraft;
   const [draft, setDraft] = useState<MinecraftSelectionDraft>();
   const [worldChoice, setWorldChoice] = useState<CopyWorldChoice>();
-  const [worldDraft, setSelectedWorlds] = useState<string[]>();
-  const [javaChoice, setJavaChoice] = useState<MinecraftJavaPolicy | null>();
+  const [selectedWorlds, setSelectedWorlds] = useState<string[]>([]);
+  const [java, setJavaChoice] = useState<MinecraftJavaPolicy>();
   const { attempt, active, error, pending, reload } = useMinecraftPreparation(api, instance.id, preparation);
   const upgrade = attempt?.mode === 'upgrade' ? attempt : null;
-  const unfinished = upgrade?.state !== 'ready' ? upgrade : null;
-  const requested = unfinished?.selection ?? current;
+  const requested = active && upgrade?.selection ? upgrade.selection : current;
   const value = draft ?? {
     version: requested.version,
     loader: requested.loader,
     loaderVersion: minecraftLoaderVersion(requested),
   };
   const selection = exactSelection(value);
-  const matchingRequest =
-    selection && unfinished?.selection && sameMinecraftSelection(selection, unfinished.selection)
-      ? unfinished
-      : undefined;
-  const lastCopy = matchingRequest?.upgradeMode === 'copy' ? matchingRequest : undefined;
   const downgrade = isEarlierMinecraftRelease(value.version, current.version);
   const defaultWorlds = downgrade ? 'none' : 'all';
-  const copyWorlds = worldChoice ?? (lastCopy ? savedCopyWorldChoice(lastCopy.worldIds) : defaultWorlds);
-  const selectedWorlds = worldDraft ?? lastCopy?.worldIds ?? [];
-  const java = javaChoice === undefined ? matchingRequest?.java : (javaChoice ?? undefined);
+  const copyWorlds = worldChoice ?? defaultWorlds;
   const runtime = java ?? current.settings?.java;
-  const retry = upgrade && (upgrade.state === 'failed' || upgrade.state === 'cancelled');
+  const previous = upgrade && (upgrade.state === 'failed' || upgrade.state === 'cancelled') ? upgrade : undefined;
   const resultId = upgrade?.state === 'ready' ? upgrade.resultInstanceId : undefined;
   const action = useAction();
   const worldReview = useMinecraftWorldCopyReview(api);
@@ -131,9 +141,28 @@ function MinecraftUpgradePanel({
   const inPlace = useRemote(checkInPlace);
   const blocker = inPlace.data;
   const applyDisabled = disabled || blocker !== null || inPlace.pending || !!inPlace.error;
-  const copyDisabled = disabled || !changed || (copyWorlds === 'selected' && selectedWorlds.length === 0);
+  const listed = new Set(inventory.data?.map((world) => world.id));
+  const unavailable = inventory.data ? selectedWorlds.filter((id) => !listed.has(id)) : [];
+  const copyDisabled =
+    disabled ||
+    !changed ||
+    (copyWorlds === 'selected' &&
+      (!selectedWorlds.length || inventory.pending || !!inventory.error || !!unavailable.length));
   const copyLabel = downgrade ? 'Prepare downgraded copy' : 'Prepare upgraded copy';
   const downgradeResult = upgrade?.selection && isEarlierMinecraftRelease(upgrade.selection.version, current.version);
+
+  function setRequest(request?: MinecraftPreparation) {
+    const target = request?.selection;
+    setDraft(
+      target
+        ? { version: target.version, loader: target.loader, loaderVersion: minecraftLoaderVersion(target) }
+        : undefined,
+    );
+    setJavaChoice(request?.java);
+    setWorldChoice(request?.upgradeMode === 'copy' ? savedCopyWorldChoice(request.worldIds) : undefined);
+    setSelectedWorlds([...(request?.worldIds ?? [])]);
+    document.getElementById('minecraft-version-change-heading')?.focus();
+  }
 
   async function start(
     selection: MinecraftSelection,
@@ -142,28 +171,21 @@ function MinecraftUpgradePanel({
     worldIds?: readonly string[],
     confirmation?: MinecraftWorldVersionRisk,
   ) {
-    await api.startMinecraftUpgrade(instance.id, selection, mode, worldIds, confirmation, java);
-  }
-
-  function reviewCopy(
-    selection: MinecraftSelection,
-    worldIds: readonly string[] | undefined,
-    label: string,
-    java: MinecraftJavaPolicy | undefined,
-  ) {
-    return worldReview.review({
-      instance,
-      targetVersion: selection.version,
-      worldIds,
-      label,
-      copy: (confirmation) => start(selection, 'copy', java, worldIds, confirmation),
-    });
+    const { settings: _settings, prepared: _prepared, ...source } = current;
+    await api.startMinecraftUpgrade(instance.id, selection, mode, worldIds, confirmation, java, source);
+    setRequest();
   }
 
   async function prepareCopy() {
-    if (!selection) return;
+    if (!selection || copyDisabled) return;
     const worldIds = copyWorlds === 'all' ? undefined : copyWorlds === 'none' ? [] : selectedWorlds;
-    await reviewCopy(selection, worldIds, downgrade ? copyLabel : 'Prepare separate copy', java);
+    await worldReview.review({
+      instance,
+      targetVersion: selection.version,
+      worldIds,
+      label: downgrade ? copyLabel : 'Prepare separate copy',
+      copy: (confirmation) => start(selection, 'copy', java, worldIds, confirmation),
+    });
   }
 
   return (
@@ -171,26 +193,42 @@ function MinecraftUpgradePanel({
       <h2 id="minecraft-version-change-heading" tabIndex={-1}>
         Change Minecraft version
       </h2>
+      {previous?.selection && previous.upgradeMode && selection && !changed && (
+        <section className="grid min-w-0 gap-2 rounded-lg bg-muted/60 p-3 text-sm" aria-label="Previous version change">
+          <h3 className="font-semibold">
+            {previous.upgradeMode === 'copy' ? 'Separate copy' : 'In-place change'}{' '}
+            {previous.interrupted ? 'interrupted' : previous.state}
+          </h3>
+          <MetaLine items={[versionLabel(previous.selection), ...requestDetails(previous)]} />
+          {previous.error && <p className="wrap-anywhere">{previous.error}</p>}
+          <p className="wrap-anywhere">
+            <strong>{versionLabel(current)}</strong> is still selected. Your worlds and mods stay here.{' '}
+            {current.prepared ? 'Play uses this version.' : 'Prepare it in Overview before playing.'}
+          </p>
+          <div className="actions">
+            <Button variant="outline" size="sm" disabled={disabled} onClick={() => setRequest(previous)}>
+              Review last request
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => selectPanel('settings', 'minecraft-settings-heading')}>
+              Current Java settings
+            </Button>
+            {!current.prepared && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => selectPanel('overview', 'minecraft-preparation-heading')}
+              >
+                Open installation
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
       {(!selection || changed) && (
         <div className="section-heading">
           <MetaLine items={[`Current · ${versionLabel(current)}`]} />
 
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => {
-              setDraft({
-                version: current.version,
-                loader: current.loader,
-                loaderVersion: minecraftLoaderVersion(current),
-              });
-              setJavaChoice(undefined);
-              setWorldChoice(undefined);
-              setSelectedWorlds(undefined);
-              document.getElementById('minecraft-version-change-heading')?.focus();
-            }}
-          >
+          <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setRequest()}>
             Reset to current version
           </Button>
         </div>
@@ -202,10 +240,15 @@ function MinecraftUpgradePanel({
           value={value}
           disabled={disabled}
           change={(next) => {
-            if (next.version !== value.version) setJavaChoice(undefined);
+            if (
+              next.version !== value.version ||
+              next.loader !== value.loader ||
+              next.loaderVersion !== value.loaderVersion
+            )
+              setJavaChoice(undefined);
             if (downgrade !== isEarlierMinecraftRelease(next.version, current.version)) {
               setWorldChoice(undefined);
-              setSelectedWorlds(undefined);
+              setSelectedWorlds([]);
             }
             setDraft(next);
           }}
@@ -213,8 +256,8 @@ function MinecraftUpgradePanel({
       </FieldGroup>
       {changed && (
         <p className="text-sm text-muted-foreground">
-          Try a separate copy to keep your original worlds and mods intact. Applying a change here backs up worlds and
-          requires an instance without mods or a pack.
+          A separate copy gets the worlds you choose, without mods or modpack files. Applying here backs up existing
+          worlds and requires an instance without mods or a pack.
         </p>
       )}
       {changed && !active && !running && (
@@ -232,7 +275,7 @@ function MinecraftUpgradePanel({
                 }),
             }}
             managed={{ label: 'Use managed Java for this change', run: () => setJavaChoice({ kind: 'managed' }) }}
-            {...(java && { useCurrent: () => setJavaChoice(null) })}
+            {...(java && { useCurrent: () => setJavaChoice(undefined) })}
           />
           <Field>
             <FieldLabel htmlFor={`${id}-copy-worlds`}>
@@ -260,6 +303,26 @@ function MinecraftUpgradePanel({
               </SelectContent>
             </Select>
           </Field>
+          {copyWorlds === 'selected' && unavailable.length > 0 && (
+            <div className="grid gap-2 text-sm">
+              <p className="wrap-anywhere" role="status">
+                Worlds no longer listed · {unavailable.join(', ')}
+              </p>
+              <div className="actions">
+                <Button size="sm" variant="outline" disabled={disabled || inventory.pending} onClick={inventory.reload}>
+                  Refresh worlds
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={disabled || inventory.pending}
+                  onClick={() => setSelectedWorlds(selectedWorlds.filter((id) => listed.has(id)))}
+                >
+                  Deselect unavailable worlds
+                </Button>
+              </div>
+            </div>
+          )}
           {copyWorlds === 'selected' && (
             <MinecraftWorldSelection
               worlds={inventory}
@@ -290,31 +353,11 @@ function MinecraftUpgradePanel({
         </>
       )}
       {running && <p className="muted">Close Minecraft before changing versions.</p>}
-      {upgrade?.selection && (
-        <MetaLine
-          items={[
-            `Last request · ${versionLabel(upgrade.selection)}`,
-            ...(upgrade.java ? [upgrade.java.kind === 'managed' ? 'Managed Java' : 'Custom Java'] : []),
-            ...(upgrade.upgradeMode === 'copy'
-              ? [
-                  upgrade.worldIds === undefined
-                    ? 'All worlds'
-                    : upgrade.worldIds.length === 0
-                      ? 'No worlds'
-                      : `${upgrade.worldIds.length} selected ${upgrade.worldIds.length === 1 ? 'world' : 'worlds'}`,
-                ]
-              : []),
-          ]}
-        />
+      {upgrade?.selection && !previous && (
+        <MetaLine items={[`Last request · ${versionLabel(upgrade.selection)}`, ...requestDetails(upgrade)]} />
       )}
       <Failure error={error} retry={reload} />
       <Failure error={action.error} />
-      {upgrade?.state === 'failed' && <Failure error={upgrade.error ?? 'The version change failed.'} />}
-      {upgrade?.state === 'cancelled' && (
-        <p role="status" className="muted">
-          Version change cancelled.
-        </p>
-      )}
       {attempt && active && <PreparationProgress attempt={attempt} />}
       {upgrade?.state === 'ready' && (
         <p role="status" className="muted">
@@ -345,32 +388,13 @@ function MinecraftUpgradePanel({
                 <ConfirmAction
                   label="Apply to this instance"
                   title="Change this instance’s version?"
-                  description="Launcher will verify the selected version and back up existing worlds. Minecraft determines which worlds the selected version can open."
+                  description={`Change ${versionLabel(current)} to ${versionLabel(selection)} with ${runtime?.kind === 'custom' ? 'custom' : 'managed'} Java. Launcher will verify the selection and back up existing worlds. Minecraft determines which worlds can open.`}
                   disabled={applyDisabled}
                   confirm={async () => {
                     if (selection) await start(selection, 'in-place', java);
                   }}
                 />
               </>
-            )}
-            {retry && upgrade.selection && upgrade.upgradeMode && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={disabled}
-                onClick={() => {
-                  const { selection, upgradeMode, worldIds, java } = upgrade;
-                  if (selection && upgradeMode) {
-                    void action.run(() =>
-                      upgradeMode === 'copy'
-                        ? reviewCopy(selection, worldIds, 'Retry last version change', java)
-                        : start(selection, upgradeMode, java),
-                    );
-                  }
-                }}
-              >
-                Retry last version change
-              </Button>
             )}
             {resultId && resultId !== instance.id && (
               <Button

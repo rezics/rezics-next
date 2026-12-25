@@ -250,7 +250,9 @@ function MinecraftOverview({
   instance,
   running,
   preparation,
+  selectPanel,
 }: {
+  selectPanel: (panel: string, focus: string) => void;
   api: MinecraftOverviewApi;
   instance: Instance;
   running: boolean;
@@ -263,6 +265,7 @@ function MinecraftOverview({
         api={api}
         instanceId={instance.id}
         prepared={instance.minecraft.prepared}
+        reviewVersion={() => selectPanel('version', 'minecraft-version-change-heading')}
         running={running}
         preparation={preparation}
       />

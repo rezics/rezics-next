@@ -80,7 +80,17 @@ operation as world import.
 [Minecraft instance commands](../../apps/launcher/README.md#minecraft-instance-management-without-a-window)
 
 Open **Version** on the instance to change the release or loader. Mod compatibility links and interrupted upgrades open this page even when a custom view replaces it.
-The fields start with the current game and loader unless an unfinished request is being reviewed.
+After a failed, cancelled or interrupted version change, **Overview → View version change** shows
+the previous request and the version still selected. The fields start with the current game and
+loader when there is no active job. Play uses the current installation. **Current Java settings**
+opens the runtime controls for this instance. Checking its Java does not retry the version change.
+
+Choose **Review last request** to load the requested version, Java choice and copy options without
+starting work. For a copy, refresh the list if selected worlds have moved or deselect unavailable
+entries before continuing. A separate version copy receives the chosen worlds without mods or
+modpack files. **Apply to this instance** always asks for confirmation. The desktop sends the
+reviewed source version and loader for both operations. A changed source requires a new review.
+
 In offline mode use **Load online versions** to request the catalogue. Choosing a different release
 or loader reveals **Reset to current version**. Reset clears the draft and its Java and world choices.
 Copy and apply actions appear once the new selection is complete. Neither choosing nor resetting a

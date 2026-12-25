@@ -1,4 +1,9 @@
-import { bundledSurfaces, type LaunchReport, type WorkbenchSurface } from '@rezics/launcher-contract';
+import {
+  bundledSurfaces,
+  type MinecraftPreparation,
+  type LaunchReport,
+  type WorkbenchSurface,
+} from '@rezics/launcher-contract';
 import type { DesktopApi } from '../../shared/desktop';
 import { expect, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -228,4 +233,61 @@ export const RepairWithCustomView: Story = {
     await expect(await canvas.findByRole('heading', { name: /Mods for River valley/ })).toHaveFocus();
     await expect(await canvas.findByText('Trail atlas')).toBeVisible();
   },
+};
+
+function failedVersion(copy: boolean): Partial<DesktopApi> {
+  const current: MinecraftPreparation = {
+    id: 'last-change',
+    instanceId: 'game-river',
+    mode: 'upgrade',
+    state: 'failed',
+    phase: 'version',
+    updatedAt: Date.UTC(2026, 4, 12),
+    cancellable: false,
+    selection: { version: '1.21.4', loader: 'vanilla' },
+    upgradeMode: copy ? 'copy' : 'in-place',
+    ...(copy && { worldIds: ['Valley', 'Old town'] }),
+    java: { kind: 'custom', executable: 'D:/Tools/java21/bin/java.exe' },
+    error: 'Could not load the Minecraft version manifest.',
+  };
+  return {
+    readMinecraftPreparation: async (id) => (id === current.instanceId ? current : null),
+    checkMinecraftJava: async () => ({
+      state: 'ready',
+      version: '1.21.1',
+      policy: 'managed',
+      major: 21,
+      requiredMajor: 21,
+      architecture: 'x64',
+    }),
+    chooseMinecraftUpgradeJava: async () => null,
+    chooseMinecraftJava: async () => null,
+    readMinecraftInPlaceUpgradeBlocker: async () => (copy ? 'mods' : null),
+    listMinecraftWorlds: async () => [
+      { id: 'Valley', name: 'River valley' },
+      { id: 'Harbor', name: 'Harbor' },
+    ],
+    previewMinecraftWorldCopy: async () => null,
+    listMinecraftVersions: async () => {
+      throw new Error('Version catalogue unavailable.');
+    },
+    startMinecraftUpgrade: async () => {
+      throw new Error('This offline example does not download game files.');
+    },
+  };
+}
+
+export const FailedVersionCopy: Story = {
+  beforeEach: withDesktop('returning', () => failedVersion(true)),
+  play: async (context) => {
+    await VersionAndLoader.play!(context);
+    const { canvas } = context;
+    await expect(await canvas.findByRole('button', { name: 'Review last request' })).toBeVisible();
+    await expect(canvas.getByRole('combobox', { name: 'Minecraft version' })).toHaveTextContent('1.21.1');
+    await expect(canvas.queryByRole('button', { name: 'Prepare upgraded copy' })).toBeNull();
+  },
+};
+export const FailedInPlaceChange: Story = {
+  beforeEach: withDesktop('returning', () => failedVersion(false)),
+  play: async (context) => VersionAndLoader.play!(context),
 };
