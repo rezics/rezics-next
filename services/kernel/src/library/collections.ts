@@ -3,6 +3,8 @@ import {
   retireCollectionPublicationWork,
   type CollectionPublicationEpisodes,
 } from './collection-publication-episodes.ts';
+import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
+import { readableMemberTargets, sameMemberTarget } from './member-target.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { writeCollectionMemberApplication } from './collection-member-applications.ts';
 import { createBuiltinRuntime } from './builtin-runtime.ts';
@@ -123,7 +125,7 @@ type CollectionPatch = PresentationSelection & {
 
 type MemberDraft = {
   expectedVisibility?: CollectionVisibility;
-  subjectId: string;
+  target: CollectionTarget;
   note?: string | null;
   after?: string | null;
   privateCollectionRevision?: number;
@@ -274,11 +276,11 @@ export async function recordPublicCollectionReduction(
   });
 }
 
-function memberEvent(collectionId: string, memberId: string, subjectId: string): CommandEvent {
+function memberEvent(collectionId: string, memberId: string, target: CollectionTarget): CommandEvent {
   return {
     type: 'com.rezics.library.collection.member.changed.v1',
     subject: collectionId,
-    data: { collectionId, memberId, subjectId },
+    data: { collectionId, memberId, target },
   };
 }
 
@@ -384,7 +386,7 @@ export async function addCollectionMemberIfAbsentNative(
     tx,
     route,
     collectionId,
-    { id: memberId, subjectId, note: null, ordinalKey: placed.ordinalKey },
+    { id: memberId, target: { family: 'subject', id: subjectId }, note: null, ordinalKey: placed.ordinalKey },
     command,
   );
   if (!value) {
@@ -397,7 +399,7 @@ export async function addCollectionMemberIfAbsentNative(
     state: 'applied',
     reason: null,
     resultingMemberId: value.id,
-    events: [memberEvent(collectionId, value.id, value.subjectId)],
+    events: [memberEvent(collectionId, value.id, value.target)],
   };
 }
 
@@ -654,11 +656,11 @@ export function createCollectionCommands(config: {
               tx,
               route,
               id,
-              { id: memberId, subjectId: member.subjectId, note: null, ordinalKey: keys[index]! },
+              { id: memberId, target: member.target, note: null, ordinalKey: keys[index]! },
               context,
             );
             if (!added) throw new Error('Could not insert an initial Collection member');
-            events.push(memberEvent(id, memberId, added.subjectId));
+            events.push(memberEvent(id, memberId, added.target));
           }
           value = await activeCollection(tx, route, id);
         }
@@ -1176,11 +1178,14 @@ export function createCollectionCommands(config: {
     const position = positionOf(draft.after);
     const route = collectionRoute(collectionId);
     const owner = accountActor(actor);
-    if (typeof draft.subjectId !== 'string') throw notFound();
-    let subject: Awaited<ReturnType<typeof resolveSubject>> = null;
+    if (!isCollectionTarget(draft.target)) throw invalid();
+    const target = { family: draft.target.family, id: draft.target.id };
+    if (target.family === 'collection' && target.id === collectionId.toLowerCase()) throw invalid();
+    let admitted = false;
+    let exactSubject = false;
     const input = {
       collectionId,
-      subjectId: draft.subjectId,
+      target,
       note,
       after: draft.after ?? null,
       position: position.kind,
@@ -1208,14 +1213,13 @@ export function createCollectionCommands(config: {
                 current.curatorAccountId !== owner.accountId ||
                 current.membershipKind !== 'curated' ||
                 current.visibility !== 'private' ||
-                subject?.subjectId !== draft.subjectId)
+                !exactSubject)
             )
               throw new ProblemError('conflict');
             if (current.memberCount >= MAX_MEMBER_COUNT) throw new ProblemError('collection_full');
             const memberId = newId(route);
             const placed = await placeInCollection(tx, route, collectionId, position, memberId, false);
-            if (!subject || (subject.subjectId !== draft.subjectId && subject.requestedSubjectId !== draft.subjectId))
-              throw notFound();
+            if (!admitted) throw notFound();
             if (placed.respace.length > 0) {
               await tx.query('SET CONSTRAINTS library.collection_member_ordinal_key DEFERRED');
               const epoch = await respaceMembers(tx, route, collectionId, placed.respace, command);
@@ -1225,7 +1229,7 @@ export function createCollectionCommands(config: {
               tx,
               route,
               collectionId,
-              { id: memberId, subjectId: subject.subjectId, note, ordinalKey: placed.ordinalKey },
+              { id: memberId, target, note, ordinalKey: placed.ordinalKey },
               command,
             );
             if (!value) {
@@ -1240,12 +1244,18 @@ export function createCollectionCommands(config: {
                 : (await activeCollection(tx, route, collectionId)).revision;
             return {
               value: collectionRevision === undefined ? value : { ...value, collectionRevision },
-              events: [memberEvent(collectionId, value.id, value.subjectId)],
+              events: [memberEvent(collectionId, value.id, value.target)],
             };
           },
           undefined,
           async (time) => {
-            subject = await resolveSubject({ pool, access, ...(clock ? { clock } : {}) }, owner, draft.subjectId, time);
+            if (target.family === 'subject') {
+              const subject = await resolveSubject(config, owner, target.id, time);
+              exactSubject = subject?.subjectId === target.id;
+              admitted = exactSubject || subject?.requestedSubjectId === target.id;
+            } else {
+              [admitted = false] = await readableMemberTargets(config, owner, [target], deadlineFor(WORK_STEP_DEADLINE_MS));
+            }
           },
         ),
       (dispatch) => withCollectionOrderDeclaration('edit', dispatch),
@@ -1297,7 +1307,7 @@ export function createCollectionCommands(config: {
             );
             return {
               value: expectedRevision === undefined ? value : { ...value, collectionRevision },
-              events: [memberEvent(collectionId, value.id, value.subjectId)],
+              events: [memberEvent(collectionId, value.id, value.target)],
             };
           },
         ),
@@ -1333,7 +1343,7 @@ export function createCollectionCommands(config: {
         const value = await updateMemberNoteRow(tx, route, collectionId, memberId, note, command);
         if (!value) throw notFound();
         await touchCollection(tx, route, collectionId, command.time, command.transactionId);
-        return { value, events: [memberEvent(collectionId, value.id, value.subjectId)] };
+        return { value, events: [memberEvent(collectionId, value.id, value.target)] };
       },
     );
   }
@@ -1367,7 +1377,7 @@ export function createCollectionCommands(config: {
         const value = { appliedSubjectId, present };
         if (!result.changed) return noEffect(value);
         await touchCollection(tx, route, collectionId, command.time, command.transactionId, true);
-        return { value, events: [memberEvent(collectionId, memberId, result.memberSubjectId)] };
+        return { value, events: [memberEvent(collectionId, memberId, result.target)] };
       },
       undefined,
       present
@@ -1414,7 +1424,7 @@ export function createCollectionCommands(config: {
         const value = await deleteMemberRow(tx, route, collectionId, memberId, expectedRevision, deletionId, command);
         if (!value) throw new ProblemError('conflict');
         if (listed(current)) await recordPublicCollectionReduction(tx, route, collectionId, command.transactionId);
-        return { value, events: [memberEvent(collectionId, value.id, value.subjectId)] };
+        return { value, events: [memberEvent(collectionId, value.id, value.target)] };
       },
     );
   }
@@ -1430,7 +1440,7 @@ export function createCollectionCommands(config: {
     const route = collectionRoute(collectionId);
     if (typeof deletion?.deletionId !== 'string') throw invalid();
     const expectedRevision = revisionOf(deletion.revision);
-    let readableOriginal: string | null = null;
+    let readableOriginal: CollectionTarget | null = null;
     return mutate(
       actor,
       collectionId,
@@ -1445,7 +1455,7 @@ export function createCollectionCommands(config: {
         if (!saved.purgeAfter || Date.parse(saved.purgeAfter) <= Date.parse(command.time))
           throw new ProblemError('member_restore_expired');
         if (saved.deletionRevision !== BigInt(expectedRevision)) throw new ProblemError('member_restore_stale');
-        if (readableOriginal !== saved.subjectId) throw notFound();
+        if (!sameMemberTarget(readableOriginal, saved.target)) throw notFound();
         if (parent.memberCount >= MAX_MEMBER_COUNT) throw new ProblemError('collection_full');
         const collision = await tx.query(
           `SELECT 1 FROM library.collection_member
@@ -1463,22 +1473,20 @@ export function createCollectionCommands(config: {
           command,
         );
         if (!value) throw new ProblemError('member_restore_stale');
-        return { value, events: [memberEvent(collectionId, value.id, value.subjectId)] };
+        return { value, events: [memberEvent(collectionId, value.id, value.target)] };
       },
       undefined,
       async (time) => {
         const saved = await readMemberDeletion(pool, route, collectionId, memberId);
         if (!saved || saved.deletionId !== deletion.deletionId) return;
-        const subject = await resolveSubject(
-          { pool, access, ...(clock ? { clock } : {}) },
-          accountActor(actor),
-          saved.subjectId,
-          time,
-        );
-        readableOriginal =
-          subject && (subject.subjectId === saved.subjectId || subject.requestedSubjectId === saved.subjectId)
-            ? saved.subjectId
-            : null;
+        if (saved.target.family === 'subject') {
+          const subject = await resolveSubject(config, accountActor(actor), saved.target.id, time);
+          readableOriginal = subject && (subject.subjectId === saved.target.id || subject.requestedSubjectId === saved.target.id)
+            ? saved.target : null;
+        } else {
+          const [readable] = await readableMemberTargets(config, accountActor(actor), [saved.target], deadlineFor(WORK_STEP_DEADLINE_MS));
+          readableOriginal = readable ? saved.target : null;
+        }
       },
     );
   }

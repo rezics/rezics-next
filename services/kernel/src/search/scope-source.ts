@@ -1691,12 +1691,12 @@ export function createSearchScopeSource({
         let unknown = false;
         for (const row of raw.rows) {
           const position = { ordinalKey: row.ordinalKey, memberId: row.memberId };
-          if (row.deletionId || row.deletedAt) {
+          if (row.subjectId === null || row.deletionId || row.deletedAt) {
             after = position;
             continue;
           }
           const terminal = await runMembersWork(members.input, work, (budget) =>
-            membersTerminal(members, row.subjectId, budget),
+            membersTerminal(members, row.subjectId!, budget),
           );
           if (!terminal) {
             unknown = true;
@@ -1767,7 +1767,7 @@ export function createSearchScopeSource({
         work.native(raw.work);
         const rows: { subject: string; after: NativeOrdinalKey }[] = [];
         for (const row of raw.rows) {
-          if (row.deletionId || row.deletedAt) continue;
+          if (row.subjectId === null || row.deletionId || row.deletedAt) continue;
           // The point reader has two source/control collections. Reserve its fixed
           // per-key metadata footprint before dispatch; known-ID mapping is no scope proof.
           work.consume({

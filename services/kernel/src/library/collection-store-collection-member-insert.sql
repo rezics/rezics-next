@@ -1,6 +1,6 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :collection_id::uuid AS collection_id, :member_id::uuid AS member_id,
-         :subject_id::uuid AS subject_id, :note::nullable(text) AS note, :ordinal_key::text AS ordinal_key,
+         :target_family::text AS target_family, :target_id::uuid AS target_id, :note::nullable(text) AS note, :ordinal_key::text AS ordinal_key,
          :time::timestamptz AS time, :transaction_id::uuid AS transaction_id
 ), parent AS (
   UPDATE library.collection AS collection
@@ -12,9 +12,9 @@ WITH input AS NOT MATERIALIZED (
   RETURNING collection.route, collection.collection_id
 )
 INSERT INTO library.collection_member
-  (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-SELECT input.route, parent.collection_id, input.member_id, input.subject_id, input.note, input.ordinal_key,
+  (route, collection_id, member_id, target_family, target_id, note, ordinal_key, added_at, transaction_id)
+SELECT input.route, parent.collection_id, input.member_id, input.target_family, input.target_id, input.note, input.ordinal_key,
        input.time, input.transaction_id
 FROM parent CROSS JOIN input
-RETURNING collection_id AS "collectionId", member_id AS id, subject_id AS "subjectId", note, ordinal_key AS "ordinalKey",
+RETURNING collection_id AS "collectionId", member_id AS id, target_family AS "targetFamily", target_id AS "targetId", subject_id AS "subjectId", note, ordinal_key AS "ordinalKey",
           added_at::text AS "addedAt";

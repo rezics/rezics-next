@@ -56,7 +56,7 @@ for (const result of [preview, confirmed, current, cancelled]) {
 if (outcomes.data) {
   const next: string | null = outcomes.data.next;
   for (const outcome of outcomes.data.outcomes) {
-    const subjectId: string = outcome.subjectId;
+    const subjectId: string | null = outcome.subjectId;
     const absentDeletion: typeof outcome.deletion = null;
     const absentMemberDeletion: typeof outcome.memberDeletion = null;
     void [absentDeletion, absentMemberDeletion];

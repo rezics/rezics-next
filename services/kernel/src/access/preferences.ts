@@ -69,7 +69,7 @@ export type ShelfSort = {
 };
 export type Shelf = {
   recordAudiences?: Partial<
-    Record<'state' | 'rating' | 'like' | 'follow' | 'favorite' | 'collection', 'public' | 'private'>
+    Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>
   >;
   layouts?: Record<string, ShelfLayout>;
   sorts?: Partial<Record<ShelfTab, ShelfSort>>;
@@ -79,7 +79,7 @@ export type Shelf = {
 /** A JSON Merge Patch (RFC 7396) over {@link Shelf}: `null` removes, an array replaces. */
 export type ShelfPatch = {
   recordAudiences?: Partial<
-    Record<'state' | 'rating' | 'like' | 'follow' | 'favorite' | 'collection', 'public' | 'private'>
+    Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>
   >;
   layouts?: Record<string, ShelfLayout | null> | null;
   sorts?: Partial<
@@ -316,7 +316,7 @@ function validRecordAudiences(value: unknown) {
   return (
     value === undefined ||
     (isObject(value) &&
-      onlyKeys(value, ['state', 'rating', 'like', 'follow', 'favorite', 'collection']) &&
+      onlyKeys(value, ['state', 'rating', 'like', 'follow', 'collection']) &&
       Object.values(value).every((item) => item === 'private' || item === 'public'))
   );
 }

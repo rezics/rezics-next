@@ -31,10 +31,10 @@ WITH input AS NOT MATERIALIZED (
   FROM input JOIN parent USING (route, collection_id), requested
   WHERE member.route = input.route AND member.collection_id = input.collection_id AND member.member_id = requested.member_id
     AND member.deletion_id IS NULL
-  RETURNING member.route, member.collection_id, member.member_id, member.subject_id, member.note,
+  RETURNING member.route, member.collection_id, member.member_id, member.target_family, member.target_id, member.subject_id, member.note,
             member.deleted_ordinal_key AS ordinal_key, member.added_at, member.deletion_id, member.deletion_revision
 )
-SELECT deleted.collection_id AS "collectionId", deleted.member_id AS id, deleted.subject_id AS "subjectId",
+SELECT deleted.collection_id AS "collectionId", deleted.member_id AS id, deleted.target_family AS "targetFamily", deleted.target_id AS "targetId", deleted.subject_id AS "subjectId",
        deleted.note, deleted.ordinal_key AS "ordinalKey", deleted.added_at::text AS "addedAt",
        deleted.deletion_id AS "deletionId", deleted.deletion_revision AS revision
 FROM deleted;

@@ -1,3 +1,5 @@
+import { memberTarget, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import { memberResources, type MemberDependencies } from './member-target.ts';
 import { deadlineClient } from './access-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
@@ -9,7 +11,7 @@ import type { PresentationDependencies } from './collection-presentation.ts';
 import { collectionPreviewStatements } from './collection-directory-bounds.ts';
 
 export type CollectionPreview = {
-  previewMembers: { subjectId: string; subject: SubjectSummary }[];
+  previewMembers: { target: CollectionTarget; subjectId: string | null; subject?: SubjectSummary; resource?: ResourceSummary }[];
   previewStatus: 'ready' | 'pending';
 };
 export type PreviewParent = {
@@ -23,7 +25,7 @@ export type PreviewParent = {
  * An unfinished prefix is pending with no partial successful projection.
  */
 export async function readCollectionPreviews(
-  deps: PresentationDependencies,
+  deps: PresentationDependencies & Pick<MemberDependencies, 'readResources'>,
   actor: Actor,
   parents: readonly PreviewParent[],
   deadline: number,
@@ -63,18 +65,31 @@ export async function readCollectionPreviews(
   const display = originals.length
     ? await readCurrentSubjectSummaries({ ...deps, actor, routeKey: deps.routeKey!, deadline }, originals)
     : { summaries: new Map<string, SubjectSummary | null>(), verify: async () => {} };
+  const native = rows.flatMap(row => row.targetFamily && row.targetFamily !== 'subject' && row.targetId && row.deletionId === null
+    ? [{ row, target: memberTarget({ targetFamily: row.targetFamily, targetId: row.targetId }) }]
+    : []);
+  const resources = await memberResources(deps, actor, native.map(item => item.target), deadline);
+  const byRow = new Map(native.map(({ row, target }, index) => [row, { target, resource: resources[index] }]));
   for (const parent of selected) {
     const prefix = rows.filter((row) => row.collectionId === parent.id);
     if (!prefix.length) throw new ProblemError('dependency_unavailable');
-    const raw = prefix.filter((row) => row.subjectId !== null);
+    const raw = prefix.filter((row) => row.targetId !== null);
     const members: CollectionPreview['previewMembers'] = [];
     const seen = new Set<string>();
     for (const row of raw) {
       if (row.deletionId !== null) continue;
-      const subject = display.summaries.get(row.subjectId!);
-      if (!subject || seen.has(subject.id)) continue;
-      seen.add(subject.id);
-      members.push({ subjectId: subject.id, subject });
+      const item = byRow.get(row);
+      if (item) {
+        const key = item.target.family + '/' + item.target.id;
+        if (!item.resource || seen.has(key)) continue;
+        seen.add(key);
+        members.push({ target: item.target, subjectId: null, resource: item.resource });
+      } else {
+        const subject = row.subjectId && display.summaries.get(row.subjectId);
+        if (!subject || !row.subjectId || seen.has(subject.id)) continue;
+        seen.add(subject.id);
+        members.push({ target: { family: 'subject', id: row.subjectId }, subjectId: row.subjectId, subject });
+      }
       if (members.length === 3) break;
     }
     const exhausted = raw.length < quota;

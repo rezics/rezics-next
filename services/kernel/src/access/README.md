@@ -3561,7 +3561,7 @@ records. Each record has its own revision and uses dedicated application permiss
   account saved and never a default; web applies its own defaults for any absent part, and a URL value wins over the
   stored one. Every part is optional:
   - `recordAudiences` stores independent `private` or `public` choices for `state`, `like`, `rating`,
-    `follow`, `favorite` and `collection`. A partial edit merges just the supplied keys. These are
+    `follow` and `collection`. Bookmarks start private. A partial edit merges just the supplied keys. These are
     starting choices for interactive actions. Saving preferences never changes existing content.
   - `layouts`: map from a type scope to `grid`, `list` or `table`. A key is `all` or an absolute IRI (a scheme, `:` and
     no whitespace) of at most 256 characters, such as `https://rezics.com/vocab/Book`. Keys are not checked against the

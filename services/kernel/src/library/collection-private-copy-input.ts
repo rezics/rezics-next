@@ -1,3 +1,4 @@
+import type { CollectionTarget, ResourceSummary } from '@rezics/operations/resource';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 
@@ -13,7 +14,7 @@ export type CollectionPrivateCopy = CollectionCopySelection &
 
 export type CollectionCopyPreview = Readonly<{
   source: { id: string; revision: number; title: string };
-  members: { id: string; subjectId: string }[];
+  members: { id: string; target: CollectionTarget; subjectId: string | null; resource?: ResourceSummary | null }[];
   previewSha256: string;
 }>;
 

@@ -69,6 +69,7 @@ import type { AssetShopPort } from '../commerce/asset-shop-contract.ts';
 import { economyPredictionRoutes } from '../economy/prediction-routes.ts';
 import type { PredictionParticipantPort } from '../economy/prediction/contract.ts';
 import type { EconomyWalletPort } from '../economy/contract.ts';
+import { listFavorites } from '../content/index.ts';
 import { collectionRoutes } from '../library/collection-routes.ts';
 import { continueRoutes } from '../library/continue-routes.ts';
 import { feedRoutes } from '../content/feed-routes.ts';
@@ -963,6 +964,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   // Collection FULL facts use this server route key and the admitted route job deadline.
   const collections = collectionRoutes(labels as unknown as ReturnType<typeof definitionRoutes>, {
+    readFavorites: (actor, options, deadline) => listFavorites(contentDependencies, actor, options, deadline),
     pool: dependencies.pool,
     viewerPersonalActions,
     workClient,

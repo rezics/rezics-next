@@ -248,7 +248,6 @@ const recordAudiences = t.Optional(
       like: audienceChoice,
       rating: audienceChoice,
       follow: audienceChoice,
-      favorite: audienceChoice,
       collection: audienceChoice,
     },
     closed,

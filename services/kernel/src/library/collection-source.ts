@@ -811,12 +811,12 @@ function createCollectionSourceRuntime(
             actor: libraryActorOf(actor),
             collectionId: saved.metadata.collectionId,
             deadline: input.deadline,
-            occurrences: page.rows.map((row, index) => ({
+            occurrences: page.rows.flatMap((row, index) => row.subjectId === null ? [] : [{
               occurrenceId: row.memberId,
               subjectId: row.subjectId,
               ordinal: index,
               note: null,
-            })),
+            }]),
             observation: current?.observation ?? observation(saved.metadata, saved.basis),
           });
           if (prepared.status !== 'prepared') throw new ProblemError('dependency_unavailable');

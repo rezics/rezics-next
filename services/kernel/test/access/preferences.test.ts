@@ -692,7 +692,7 @@ test('record defaults merge independently and a display reset preserves them', a
   const { accountId, bearer } = await fixture.person('record-defaults');
   const first = await call(accountId, bearer, {
     expectedVersion: 0,
-    shelf: { layouts: { all: 'grid' }, recordAudiences: { state: 'public', like: 'private', favorite: 'private' } },
+    shelf: { layouts: { all: 'grid' }, recordAudiences: { state: 'public', like: 'private' } },
   });
   expect(first.response.status).toBe(200);
   const next = await call(accountId, bearer, {
@@ -700,14 +700,14 @@ test('record defaults merge independently and a display reset preserves them', a
     shelf: { recordAudiences: { rating: 'public', like: 'public', collection: 'public' } },
   });
   expect(next.response.status).toBe(200);
-  const defaults = { state: 'public', like: 'public', rating: 'public', favorite: 'private', collection: 'public' };
+  const defaults = { state: 'public', like: 'public', rating: 'public', collection: 'public' };
   expect(next.value.shelf).toEqual({ layouts: { all: 'grid' }, recordAudiences: defaults });
   const reset = await call(accountId, bearer, {
     expectedVersion: next.value.version,
     shelf: { layouts: null, sorts: null, gridSize: null, tableColumns: null },
   });
   expect(reset.value.shelf).toEqual({ recordAudiences: defaults });
-  for (const recordAudiences of [{ state: 'unlisted' }, { collection: 'unlisted' }, { vote: 'public' }]) {
+  for (const recordAudiences of [{ state: 'unlisted' }, { collection: 'unlisted' }, { vote: 'public' }, { favorite: 'public' }]) {
     const denied = await call(accountId, bearer, { expectedVersion: reset.value.version, shelf: { recordAudiences } });
     expect(denied.response.status).toBe(400);
   }

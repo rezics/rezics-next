@@ -1,0 +1,69 @@
+import type { CollectionMembership, CollectionTarget } from '@rezics/operations/resource';
+import type { Actor } from '../request/access.ts';
+import type { SubjectSummary } from '../semantic/summaries.ts';
+import type { Fact } from '../search/hits.ts';
+import { attachCollectionListFacts, type CollectionListFactsDependencies } from './collection-list-facts.ts';
+import { memberResources, memberTarget, readableMemberTargets, type MemberDependencies } from './member-target.ts';
+
+type Occurrence = {
+  id: string;
+  addedAt: string | null;
+  note: string | null;
+} & ({ targetFamily: string; targetId: string } | { target: CollectionTarget });
+
+function occurrence(row: Occurrence) {
+  if (row.addedAt === null) throw new Error('A live Collection member must retain its added time');
+  const target = 'target' in row ? row.target : memberTarget(row);
+  return {
+    id: row.id,
+    target,
+    subjectId: target.family === 'subject' ? target.id : null,
+    note: row.note,
+    addedAt: new Date(row.addedAt).toISOString(),
+  };
+}
+
+export type PresentedMember = CollectionMembership & { subject?: SubjectSummary; facts?: Record<string, Fact[]> };
+
+/** The raw prefix determines the cursor. Missing targets never shift an adjacent note to another occurrence. */
+export async function discloseOccurrences(
+  deps: MemberDependencies,
+  viewer: Actor,
+  rows: readonly Occurrence[],
+  deadline: number,
+  manage = false,
+  full?: Pick<CollectionListFactsDependencies, 'routeKey'> & { languages?: readonly string[]; revalidate: () => Promise<void> },
+): Promise<PresentedMember[]> {
+  if (rows.length > 100) throw new RangeError('Collection disclosure accepts at most 100 occurrences');
+  const members = rows.map(occurrence);
+  const subjects = members.flatMap(member => member.subjectId === null ? [] : [{...member, subjectId: member.subjectId}]);
+  const others = members.filter(member => member.target.family !== 'subject');
+  const shown = new Map<string, PresentedMember>();
+  const resources = await memberResources(deps, viewer, others.map(member => member.target), deadline);
+  if (subjects.length && full) {
+    const presented = await attachCollectionListFacts(
+      { ...deps, routeKey: full.routeKey, actor: viewer, deadline },
+      subjects,
+      {
+        ...(full.languages ? { languages: full.languages } : {}),
+        revalidate: full.revalidate,
+      },
+    );
+    for (const member of presented) shown.set(member.id, member);
+  } else if (subjects.length) {
+    const visible = await readableMemberTargets(deps, viewer, subjects.map(member => member.target), deadline);
+    subjects.forEach((member, index) => {
+      if (visible[index]) shown.set(member.id, member);
+    });
+  }
+  if (!subjects.length && full) await full.revalidate();
+  others.forEach((member, index) => {
+    const resource = resources[index];
+    if (resource) shown.set(member.id, { ...member, resource });
+  });
+  return members.flatMap<PresentedMember>(member => {
+    const visible = shown.get(member.id);
+    if (visible) return [visible];
+    return manage ? [{ ...member, target: null, subjectId: null, resource: null }] : [];
+  });
+}

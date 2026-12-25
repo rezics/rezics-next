@@ -98,7 +98,8 @@ import { readSubjectSummaryObservation } from '../semantic/summaries.ts';
 import { MAX_VIEWER_FACTS_ROWS } from './viewer-facts-schema.ts';
 import { specializeCollectionListPolicy } from './collection-list-policy.ts';
 import { withCollectionReadConnection, withCollectionReadSnapshot } from './collection-read-connection.ts';
-import { attachCollectionListFacts } from './collection-list-facts.ts';
+import { discloseOccurrences, type PresentedMember } from './member-presentation.ts';
+import { memberTarget, memberResources, readableMemberTargets } from './member-target.ts';
 import { readMember } from './collection-store.ts';
 
 type CuratorPageOptions = {
@@ -127,7 +128,7 @@ export type CollectionView = CollectionPresentation &
     revision: number;
     /** Present for the curator and derived from the same native update authority as the writer. */
     allowedVisibilityActions?: ('private' | 'unlisted' | 'public')[];
-    memberCount: number;
+    memberCount: number | null;
     createdAt: string;
     updatedAt: string;
     attribution?: ContributionAttribution;
@@ -180,12 +181,7 @@ export function collectionReadView(value: CollectionResourceView) {
   };
 }
 
-export type MemberView = {
-  id: string;
-  subjectId: string;
-  note: string | null;
-  addedAt: string;
-};
+export type MemberView = PresentedMember;
 
 export type PublicCollectionView = {
   id: string;
@@ -280,16 +276,6 @@ function collectionView(row: {
     orderEpoch: row.orderEpoch,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
-  };
-}
-
-function memberView(row: MemberRow): MemberView {
-  if (row.addedAt === null) throw new Error('A live Collection member must retain its added time');
-  return {
-    id: row.id,
-    subjectId: row.subjectId,
-    note: row.note,
-    addedAt: iso(row.addedAt),
   };
 }
 
@@ -578,6 +564,14 @@ export function createCollectionReads(
     const { row, copiedFromId } = result;
     if (ownerManagement && (viewer.kind !== 'account' || viewer.accountId !== row.curatorAccountId)) throw notFound();
     const value = await present(viewer, row, deadline, ownerManagement);
+    if (value.membershipKind === 'curated' && value.memberCount === null && row.memberCount <= MAX_PAGE_SIZE) {
+      // A total is public only when the full native range fits a single revalidated disclosure page.
+      const page = await listMembers(viewer, id, { limit: MAX_PAGE_SIZE }, deadline);
+      const current = await loadCollection(viewer, id, deadline);
+      if (!current || current.revision !== row.revision || current.sourceGeneration !== row.sourceGeneration)
+        throw new ProblemError('dependency_unavailable');
+      if (page.next === null) value.memberCount = page.members.length;
+    }
     if (copiedFromId === null || value.membershipKind !== 'curated') return value;
     try {
       const source = await loadCollection(viewer, copiedFromId, deadline);
@@ -653,22 +647,22 @@ export function createCollectionReads(
 
     await requireViewerRead();
     const before = await capture();
-    const subjectIds = [...new Set(before.members.map(({ subjectId }) => subjectId))];
-    const identity = requireLibraryPresentation().identity;
-    for (const reader of [viewer, ANONYMOUS]) {
-      const readable = new Set(
-        await identity.readable({ ...anchors, actor: reader, context: { pool, deadline } }, subjectIds),
-      );
-      if (subjectIds.some((id) => !readable.has(id))) throw notFound();
-    }
-    // Subject homes have been released. Recheck the source and exact ordered selection before sealing.
+    const targets = before.members.map(memberTarget);
+    const readerVisibility = await readableMemberTargets(dependencies, viewer, targets, deadline);
+    if (readerVisibility.some(value => !value)) throw notFound();
+    const publicVisibility = await readableMemberTargets(dependencies, ANONYMOUS, targets, deadline);
+    if (publicVisibility.some(value => !value)) throw notFound();
+    const native = targets.filter(target => target.family !== 'subject');
+    const summaries = await memberResources(dependencies, ANONYMOUS, native, deadline);
+    if (summaries.some(value => !value)) throw notFound();
+    // All source homes have been released. Recheck the exact ordered selection before sealing.
     await requireViewerRead();
     const current = await capture();
     const canonical = ({ source, members }: typeof current) =>
       JSON.stringify([
         viewer.accountId,
         [source.id, source.revision, source.title],
-        members.map(({ id, subjectId }) => [id, subjectId]),
+        members.map(({ id, targetFamily, targetId }) => [id, targetFamily, targetId]),
       ]);
     const sealed = canonical(current);
     if (sealed !== canonical(before)) throw new ProblemError('conflict');
@@ -678,7 +672,15 @@ export function createCollectionReads(
       .update('library.collection.private-copy-preview.v1\0')
       .update(sealed)
       .digest('hex');
-    return { ...current, previewSha256 };
+    let nativeIndex = 0;
+    const members = current.members.map(row => {
+      const target = memberTarget(row);
+      return {
+        id: row.id, target, subjectId: row.subjectId,
+        ...(target.family === 'subject' ? {} : { resource: summaries[nativeIndex++]! }),
+      };
+    });
+    return { source: current.source, members, previewSha256 };
   }
 
   async function requireCollectionStructureHistoryAuthority(viewer: AccountActor, id: string, deadline: number) {
@@ -982,6 +984,12 @@ export function createCollectionReads(
     };
     const contribution = await collectionContribution(row, deadline);
     const presented = { ...view, ...contribution };
+    if (presented.membershipKind === 'curated' &&
+        !(viewer.kind === 'account' && viewer.accountId === row.curatorAccountId)) {
+      // The raw count includes withheld targets. Directory pages have no all-members disclosure evidence.
+      presented.memberCount = null;
+      if (!cover) presented.coverSource = 'none';
+    }
     if (!contributionDeleted(contribution.attribution)) return presented;
     return { ...presented, curatorAccountId: null };
   }
@@ -1431,7 +1439,7 @@ export function createCollectionReads(
   }
 
   /** Attach the retained private projection only to exact native admitted occurrences. */
-  async function withViewerFacts<T extends { members: readonly { subjectId: string; id?: string }[] }>(
+  async function withViewerFacts<T extends { members: readonly { subjectId: string | null; id?: string }[] }>(
     viewer: Actor,
     result: T,
     deadline: number = deadlineFor(WORK_STEP_DEADLINE_MS),
@@ -1440,6 +1448,11 @@ export function createCollectionReads(
     if (viewer.kind !== 'account' || result.members.length === 0) return result;
     if (result.members.length > MAX_VIEWER_FACTS_ROWS)
       throw new RangeError('Collection personal actions accept at most 100 raw members');
+    const catalogueRows = result.members.filter((member) => member.subjectId !== null);
+    if (!catalogueRows.length) {
+      await revalidate?.();
+      return result;
+    }
     let facts: ViewerPersonalActionsPage;
     let subjectsCurrent: (() => Promise<boolean>) | undefined;
     try {
@@ -1447,18 +1460,19 @@ export function createCollectionReads(
         facts = { state: 'unavailable', reason: 'currentness', retryable: true };
       } else {
         const subjects = await readSubjectSummaryObservation({ ...dependencies, actor: viewer, deadline }, [
-          ...new Set(result.members.map((member) => member.subjectId)),
+          ...new Set(catalogueRows.map((member) => member.subjectId!)),
         ]);
         subjectsCurrent = () => subjects.current();
         // Missing native type evidence is unavailable, never a fabricated type or canonical sibling operand.
         const rows = result.members.flatMap((member, index) => {
+          if (member.subjectId === null) return [];
           const subject = subjects.summaries.get(member.subjectId);
           return subject?.id === member.subjectId
             ? [{ rowKey: member.id ?? String(index), subjectId: member.subjectId, resourceType: subject.type }]
             : [];
         });
         facts =
-          rows.length !== result.members.length
+          rows.length !== catalogueRows.length
             ? { state: 'unavailable', reason: 'identity', retryable: true }
             : await dependencies.viewerPersonalActions(viewer, rows, STANDARD_QUESTION_ID, deadline, true);
       }
@@ -1702,22 +1716,16 @@ export function createCollectionReads(
     const { collection, rows } = original;
     const considered = rows.slice(0, page.limit);
     const hasMore = rows.length > page.limit;
-    // The extra row only decides `next`. Subject reads stay inside the page.
-    const readable = new Set(
-      considered.length === 0
-        ? []
-        : await requireLibraryPresentation().identity.readable(
-            { ...anchors, actor: viewer, context: { pool, deadline } },
-            considered.map((row) => row.subjectId),
-          ),
+    const members = await discloseOccurrences(
+      dependencies, viewer, considered, deadline,
+      viewer.kind === 'account' && viewer.accountId === collection.curatorAccountId,
     );
-    // All Subject homes have been released. Repeat native admission and the exact
-    // bounded prefix, including lookahead, before disclosing either rows or cursor.
+    // Recheck the entire admitted prefix, including the lookahead, after resolving all targets.
     const current = await capture();
     if (JSON.stringify(current) !== JSON.stringify(original)) throw new ProblemError('stale_cursor');
     const last = considered.at(-1);
     return nativeMemberPage(
-      considered.filter((row) => readable.has(row.subjectId)).map(memberView),
+      members,
       // Cursor epoch 0 is rejected by the seal, while a new Collection's order epoch is 0.
       hasMore && last ? { epoch: collection.orderEpoch + 1, after: [last.ordinalKey, last.id] } : null,
       (position) => encodeCursor(tokens, binding, position),
@@ -1748,11 +1756,10 @@ export function createCollectionReads(
       return source;
     };
     const original = await capture();
-    const [member] = await attachCollectionListFacts(
-      { pool, access, actor: ANONYMOUS, routeKey, deadline },
-      [memberView(original.member)],
+    const [member] = await discloseOccurrences(
+      dependencies, ANONYMOUS, [original.member], deadline, false,
       {
-        languages,
+        routeKey, languages,
         async revalidate() {
           if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
         },
@@ -1795,11 +1802,10 @@ export function createCollectionReads(
     };
 
     const original = await capture();
-    const members = await attachCollectionListFacts(
-      { pool, access, actor: ANONYMOUS, routeKey, deadline },
-      original.rows.map(memberView),
+    const members = await discloseOccurrences(
+      dependencies, ANONYMOUS, original.rows, deadline, false,
       {
-        languages,
+        routeKey, languages,
         async revalidate() {
           if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
         },
@@ -1815,8 +1821,8 @@ export function createCollectionReads(
     const capture = async () => {
       const source = await withReadableCollection(viewer, collectionId, deadline, async (client, collection) => {
         if (collection.membershipKind === 'dynamic') throw new ProblemError('unsupported_query');
-        const member = await client.query<{ subjectId: string; appliedSubjectIds: string[] }>(
-          `SELECT m.subject_id AS "subjectId",
+        const member = await client.query<{ targetFamily: string; targetId: string; appliedSubjectIds: string[] }>(
+          `SELECT m.target_family AS "targetFamily", m.target_id AS "targetId",
                   ARRAY(SELECT a.applied_subject_id FROM library.collection_member_application a
                     WHERE a.route=m.route AND a.collection_id=m.collection_id AND a.member_id=m.member_id
                     ORDER BY a.applied_subject_id LIMIT $4) AS "appliedSubjectIds"
@@ -1830,13 +1836,12 @@ export function createCollectionReads(
       return { revision: source.revision, member: source.member };
     };
     const admitted = await capture();
-    const { subjectId, appliedSubjectIds } = admitted.member;
-    const readable = new Set(
-      await requireLibraryPresentation().identity.readable({ ...anchors, actor: viewer, context: { pool, deadline } }, [
-        ...new Set([subjectId, ...appliedSubjectIds]),
-      ]),
-    );
-    if (!readable.has(subjectId)) throw notFound();
+    const { appliedSubjectIds } = admitted.member;
+    const [visible] = await readableMemberTargets(dependencies, viewer, [memberTarget(admitted.member)], deadline);
+    if (!visible) throw notFound();
+    const readable = new Set(appliedSubjectIds.length
+      ? await requireLibraryPresentation().identity.readable({ ...anchors, actor: viewer, context: { pool, deadline } }, appliedSubjectIds)
+      : []);
     if (JSON.stringify(await capture()) !== JSON.stringify(admitted)) throw new ProblemError('stale_cursor');
     return { appliedSubjectIds: appliedSubjectIds.filter((id) => readable.has(id)) };
   }
@@ -1869,7 +1874,7 @@ export function createCollectionReads(
                 AND (a.live_ordinal, a.member_id) > ($4::text COLLATE "C", $5::uuid)
               ORDER BY a.live_ordinal, a.member_id LIMIT $6
             )
-            SELECT m.member_id AS id, m.subject_id AS "subjectId", m.note,
+            SELECT m.member_id AS id, m.target_family AS "targetFamily", m.target_id AS "targetId", m.subject_id AS "subjectId", m.note,
                    m.ordinal_key AS "ordinalKey", m.added_at::text AS "addedAt"
             FROM candidates a JOIN library.collection_member m
               ON (m.route,m.collection_id,m.member_id)=(a.route,a.collection_id,a.member_id)
@@ -1894,12 +1899,11 @@ export function createCollectionReads(
     const identity = requireLibraryPresentation().identity;
     if (!(await identity.readable(context, [appliedSubjectId])).includes(appliedSubjectId)) throw notFound();
     const considered = admitted.rows.slice(0, page.limit);
-    const subjectIds = [...new Set(considered.map((row) => row.subjectId))];
-    const readable = new Set(subjectIds.length ? await identity.readable(context, subjectIds) : []);
+    const members = await discloseOccurrences(dependencies, viewer, considered, deadline);
     if (JSON.stringify(await capture()) !== JSON.stringify(admitted)) throw new ProblemError('stale_cursor');
     const last = considered.at(-1);
     return nativeMemberPage(
-      considered.filter((member) => readable.has(member.subjectId)).map(memberView),
+      members,
       last && admitted.rows.length > page.limit
         ? { epoch: admitted.epoch + 1, after: [last.ordinalKey, last.id] }
         : null,

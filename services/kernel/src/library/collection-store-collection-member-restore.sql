@@ -28,8 +28,8 @@ WITH input AS NOT MATERIALIZED (
   WHERE member.route=input.route AND member.collection_id=input.collection_id AND member.member_id=input.member_id
     AND member.deletion_id=input.deletion_id AND member.deletion_revision=input.expected_revision
     AND member.purge_after > input.time
-  RETURNING member.collection_id, member.member_id, member.subject_id, member.note, member.ordinal_key, member.added_at
+  RETURNING member.collection_id, member.member_id, member.target_family, member.target_id, member.subject_id, member.note, member.ordinal_key, member.added_at
 )
-SELECT collection_id AS "collectionId", member_id AS id, subject_id AS "subjectId", note,
+SELECT collection_id AS "collectionId", member_id AS id, target_family AS "targetFamily", target_id AS "targetId", subject_id AS "subjectId", note,
        ordinal_key AS "ordinalKey", added_at::text AS "addedAt"
 FROM restored;

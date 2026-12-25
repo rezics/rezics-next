@@ -1,5 +1,5 @@
 import { createBuiltinRuntime } from '../builtin-runtime.ts';
-import { attachCollectionListFacts } from '../collection-list-facts.ts';
+import { discloseOccurrences } from '../member-presentation.ts';
 import { withCollectionReadSnapshot } from '../collection-read-connection.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { accessCheck } from '../../request/access-check.ts';
@@ -122,13 +122,11 @@ export async function readNativeFullMembers(
   if ('dynamic' in page)
     return createCollectionReads(deps).readMembers(actor, collectionId, { ...options, view: 'FULL' }, deadline);
   const considered = page.rows.slice(0, limit);
-  const members = await attachCollectionListFacts(
-    { ...deps, actor, deadline },
-    considered.map((row) => {
-      if (row.addedAt === null) throw new Error('A live Collection member must retain its added time');
-      return { id: row.id, subjectId: row.subjectId, note: row.note, addedAt: new Date(row.addedAt).toISOString() };
-    }),
+  const members = await discloseOccurrences(
+    deps, actor, considered, deadline,
+    actor.kind === 'account' && actor.accountId === page.fence.curatorAccountId,
     {
+      routeKey: deps.routeKey,
       ...(options.languages === undefined ? {} : { languages: options.languages }),
       async revalidate() {
         // Reauthorize after the released Semantic homes; never publish a page from a changed source.

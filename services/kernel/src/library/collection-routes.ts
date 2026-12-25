@@ -1,3 +1,6 @@
+import type { CollectionMembership } from '@rezics/operations/resource';
+import { isFavoriteCollection, readFavoriteCollection, type FavoriteCollectionReader } from './favorite-collection.ts';
+import { collectionTargetSchema, resourceSummarySchema } from '../resource/schemas.ts';
 import { strict } from './collection-schema-validation.ts';
 export { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -47,6 +50,7 @@ import { assertMemberPageCurrent } from './member-viewer-currentness.ts';
 import { withCollectionRetentionDeclaration } from './collection-retention-bounds.ts';
 
 type Dependencies = {
+  readFavorites?: FavoriteCollectionReader;
   pool: Pool;
   access: () => Access;
   tokens: KeyRing;
@@ -82,7 +86,7 @@ export function collectionSchema() {
         generation: t.Optional(t.String({ format: 'uuid' })),
         subjectIds: t.Optional(t.Array(t.String({ format: 'uuid' }))),
         revision,
-        memberCount: t.Integer(),
+        memberCount: t.Union([t.Integer(), t.Null()]),
         orderEpoch: t.Integer({ minimum: 0 }),
         createdAt: t.String(),
         updatedAt: t.String(),
@@ -137,16 +141,21 @@ const memberIds = t.Array(t.String(), {
   maxItems: 100,
   uniqueItems: true,
 });
-const memberSchema = t.Object({ id, subjectId: id, note: nullableString, addedAt: t.String() }, closed);
+const target = collectionTargetSchema();
+const resource = t.Optional(t.Union([resourceSummarySchema(), t.Null()]));
+const memberSchema = t.Object(
+  { id, target: t.Union([target, t.Null()]), subjectId: t.Union([id, t.Null()]), resource, note: nullableString, addedAt: t.String() },
+  closed,
+);
 const sharedCollectionSchema = t.Object({ id, title: t.String(), revision }, closed);
 const sharedMemberSchema = embedded(memberSchema, {
-  subject: SubjectSummarySchema,
-  facts: t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 }),
+  subject: t.Optional(SubjectSummarySchema),
+  facts: t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
 });
 function previewFields() {
   return memoizedValue(previewFields, () => ({
     previewMembers: t.Optional(
-      t.Array(t.Object({ subjectId: id, subject: SubjectSummarySchema }, closed), { maxItems: 3 }),
+      t.Array(t.Object({ target, subjectId: t.Union([id, t.Null()]), subject: t.Optional(SubjectSummarySchema), resource }, closed), { maxItems: 3 }),
     ),
     previewStatus: t.Optional(t.Union([t.Literal('ready'), t.Literal('pending')])),
   }));
@@ -203,9 +212,19 @@ function embeddedCollectionSchema() {
     ]),
   );
 }
+function favoritesSchema() {
+  return t.Object({
+    id, curatorAccountId: id, membershipKind: t.Literal('curated'), builtinKind: t.Literal('favorites'),
+    builtin: t.Object({kind:t.Literal('favorites')}, closed),
+    title:t.Null(), description:t.Null(), visibility:t.Literal('private'), revision:t.Literal(0),
+    presentationKind:t.Null(), presentationKindSource:t.Literal('mixed'), cover:t.Null(),
+    coverSource:t.Literal('none'), memberCount:t.Null(), orderEpoch:t.Literal(0),
+  }, closed);
+}
 function collectionDetailSchema() {
   return memoizedValue(collectionDetailSchema, () =>
     t.Union([
+      favoritesSchema(),
       embedded(collectionSchema(), {
         ...curatorFields,
         copiedFrom: t.Optional(t.Object({ id, title: t.String() }, closed)),
@@ -332,7 +351,7 @@ const copyProof = t.String({ pattern: '^[0-9a-f]{64}$' });
 const copyPreviewSchema = t.Object(
   {
     source: t.Object({ id, revision, title: t.String() }, closed),
-    members: t.Array(t.Object({ id, subjectId: id }, closed), { minItems: 1, maxItems: COLLECTION_COPY_LIMIT }),
+    members: t.Array(t.Object({ id, target, subjectId: t.Union([id, t.Null()]), resource }, closed), { minItems: 1, maxItems: COLLECTION_COPY_LIMIT }),
     previewSha256: copyProof,
   },
   closed,
@@ -608,8 +627,8 @@ function collectionView(value: Collection) {
   };
 }
 function memberView(value: CollectionMember) {
-  const { id, subjectId, note, addedAt } = value;
-  return { id, subjectId, note, addedAt };
+  const { id, target, subjectId, note, addedAt } = value;
+  return { id, target, subjectId, note, addedAt };
 }
 
 type MembersHttpSubject = Static<typeof SubjectSummarySchema> | { id: string; type: string; label: string } | null;
@@ -621,11 +640,7 @@ type MembersHttpMember =
       subject?: MembersHttpSubject;
       facts?: MembersHttpFacts;
     }>
-  | Readonly<{
-      id: string;
-      subjectId: string;
-      note: string | null;
-      addedAt: string;
+  | Readonly<CollectionMembership & {
       subject?: MembersHttpSubject;
       facts?: MembersHttpFacts;
     }>;
@@ -650,7 +665,9 @@ function membersHttpResponse(
       if ('kind' in member) return { kind: 'dynamic' as const, subjectId: member.subjectId, ...extras };
       return {
         id: member.id,
+        target: member.target,
         subjectId: member.subjectId,
+        ...(member.resource === undefined ? {} : { resource: member.resource }),
         note: member.note,
         addedAt: member.addedAt,
         ...extras,
@@ -1056,8 +1073,12 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         },
       },
       async ({ params, query, actor, admission, job }) =>
-        admission.run('normal', job, async () =>
-          fullView(
+        admission.run('normal', job, async () => {
+          if (isFavoriteCollection(actor, params.collectionId)) {
+            const { collection } = await readFavoriteCollection(dependencies.readFavorites, actor, params.collectionId, {limit: 1}, job.deadline);
+            return { collection };
+          }
+          return fullView(
             viewDependencies(),
             actor,
             query.view,
@@ -1074,8 +1095,8 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
               ),
             },
             { deadline: job.deadline },
-          ),
-        ),
+          );
+        }),
     )
     .get(
       '/v1/collections/:collectionId/metadata-history',
@@ -1422,6 +1443,12 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           ...(query.view === undefined ? {} : { view: query.view }),
           ...(query.view === 'FULL' ? { languages } : {}),
         };
+        if (isFavoriteCollection(actor, params.collectionId)) {
+          return admission.run('normal', job, async () => {
+            const page = await readFavoriteCollection(dependencies.readFavorites, actor, params.collectionId, memberQuery, job.deadline);
+            return membersHttpResponse(page);
+          });
+        }
         const listFactsAttached = query.filter === undefined && query.sort === undefined && query.view === 'FULL';
         const sourcePage = () =>
           admission.run('normal', job, () =>
@@ -1510,7 +1537,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         body: strict(
           t.Object(
             {
-              subjectId: id,
+              target,
               expectedVisibility: t.Optional(visibility),
               note: t.Optional(nullableString),
               after: t.Optional(nullableString),

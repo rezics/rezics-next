@@ -20,6 +20,7 @@ import collectionTombstone from './collection-store-collection-tombstone.sql';
 import collectionDeletionRead from './collection-store-collection-deletion-read.sql';
 import collectionRestore from './collection-store-collection-restore.sql';
 import collectionListCurator from './collection-store-collection-list-curator.sql';
+import { memberTarget } from './member-target.ts';
 import memberInsert from './collection-store-collection-member-insert.sql';
 import memberRead from './collection-store-collection-member-read.sql';
 import memberNeighborsSql from './collection-store-collection-member-neighbors.sql';
@@ -83,6 +84,7 @@ function asMember(row: MemberResult): CollectionMember {
   return {
     collectionId: row.collectionId,
     id: row.id,
+    target: memberTarget(row),
     subjectId: row.subjectId,
     note: row.note,
     ordinalKey: row.ordinalKey,
@@ -238,7 +240,8 @@ export async function insertMember(
     route,
     collection_id: collectionId,
     member_id: member.id,
-    subject_id: member.subjectId,
+    target_family: member.target.family,
+    target_id: member.target.id,
     note: member.note,
     ordinal_key: member.ordinalKey,
     ...write(context),
@@ -364,7 +367,8 @@ export async function deleteMembers(
     return {
       collectionId: row.collectionId,
       id: row.id,
-      subjectId: row.subjectId,
+      target: memberTarget(row),
+    subjectId: row.subjectId,
       note: row.note,
       ordinalKey: row.ordinalKey,
       addedAt: iso(row.addedAt),
@@ -381,7 +385,7 @@ export async function readMemberDeletion(client: Client, route: number, collecti
     member_id: memberId,
   });
   if (!row) return row;
-  return { ...row, deletionRevision: row.deletionRevision === null ? null : BigInt(row.deletionRevision) };
+  return { ...row, target: memberTarget(row), deletionRevision: row.deletionRevision === null ? null : BigInt(row.deletionRevision) };
 }
 
 export async function restoreMember(
