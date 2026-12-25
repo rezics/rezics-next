@@ -19,6 +19,7 @@ import { folderChoices } from './folders';
 import { Fields } from './details';
 import { group, itemAudience, writable, type Groups } from './model';
 import { access, codes, items, text } from './messages';
+import { loginFields, missingFields } from './site-origin';
 import { blocked } from './site-exceptions';
 import { useSiteDuplicates } from './site-login-conflict';
 import type { Login } from './site-logins';
@@ -222,6 +223,8 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const attached = !standalone && value.otp !== undefined;
   const supportsOtp = attached || ['login', 'password', 'server', 'website', 'database'].includes(kind);
   const { site } = draft;
+  const login = !site && kind === 'login' ? loginFields(value.url, value.username, !!value.secret) : undefined;
+  const missing = login && missingFields(login);
   // Only a live site request can open another saved login from this draft.
   const ended = site && !editExisting;
   const addLogin = ended ? 'Add login to Vault' : 'Add login for this site';
@@ -464,7 +467,16 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             />
             {duplicates.notice}
             {!destinations && !site && (
-              <Field label={items.address} value={value.url ?? ''} onChange={(e) => change({ url: e.target.value })} />
+              <Field
+                label={items.address}
+                hint={
+                  login
+                    ? 'Use a full address like https://example.com/login. Keep your username and password out of the address.'
+                    : undefined
+                }
+                value={value.url ?? ''}
+                onChange={(e) => change({ url: e.target.value })}
+              />
             )}
             {standalone ? null : kind === 'certificate' ? (
               <CertificateEditor value={value} options={options} change={change} replacing={draft.parents.length > 0} />
@@ -656,6 +668,17 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               {access.reviewed}
             </Label>
           </div>
+        )}
+        {login && (
+          <p role="status" className="wrap-anywhere text-sm text-muted-foreground">
+            {missing ? (
+              <>{missing} for website filling. You can save this item for manual use.</>
+            ) : (
+              <>
+                Website matching uses <bdi className="font-semibold">{login.site}</bdi>. Saving does not fill a form.
+              </>
+            )}
+          </p>
         )}
         {ended && (
           <p className="wrap-anywhere text-sm" role="status">

@@ -68,6 +68,13 @@ website matches. Exclude URL credentials, paths and queries from this index. Kee
 selections in the unlocked manager only. Selecting a result opens the source vault and item
 together. A conflict opens the item’s version review. This library grants no website access.
 
+Use the same field requirements for **Incomplete logins**, manual editor guidance and
+website matching. Check only the saved HTTPS origin, a nonblank username and the
+password presence flag on a single current Login summary. Never infer HTTPS from a
+bare host. Keep manual saves available. Keep conflicts, deleted items, other item types
+and site policy separate. Completing the fields does not establish that the credential
+works, authorize a website or fill a form.
+
 Browser Logins and Settings share the installation’s encrypted site exceptions. Only a
 single current Login with an explicit HTTPS origin can offer an exception change from
 its details. This is a profile preference across all matching accounts, independent of

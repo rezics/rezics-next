@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, GitMerge, KeyRound, Users } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, GitMerge, KeyRound, Users } from 'lucide-react';
 import type { Entry, State, View } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Prompt, useClient } from './ui';
 import { SiteControl, exceptionsUnavailable } from './site-exceptions';
-import { origin as loginOrigin } from './site-origin';
+import { loginFields, missingFields } from './site-origin';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
 import { folderPath } from './folders';
@@ -25,8 +25,10 @@ function account(row: Entry) {
   );
 }
 
-function siteOf(row: Entry) {
-  return account(row) && row.value.kind === 'login' ? loginOrigin(row.value.url) : undefined;
+function website(row: Entry) {
+  if (!account(row) || row.value.kind !== 'login') return;
+  const fields = loginFields(row.value.url, row.value.username, row.hasSecret);
+  return { site: fields.site, missing: missingFields(fields) };
 }
 
 function library(vaults: View[], profile: string, exceptions?: readonly string[] | null) {
@@ -43,8 +45,9 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
       sources.set(item, (sources.get(item) ?? 0) + 1);
       const audience = itemAudience(view, profile, item);
       const readOnly = !writable(view, profile, item);
-      const origin = versions.length === 1 && siteOf(visible[0]!);
-      const denied = !!origin && blockedSites.has(origin);
+      const login = versions.length === 1 ? website(visible[0]!) : undefined;
+      const denied = !!login?.site && blockedSites.has(login.site);
+      const missing = login?.missing;
       const labels = visible.map(({ value }) => {
         const site = itemAddress(value);
         const path = folderPath(groups, value.folder)
@@ -62,6 +65,7 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
           kinds[value.kind],
           readOnly ? 'read-only' : '',
           denied ? 'site blocked' : '',
+          missing,
           access.readers(audience.readers),
         ]
           .join(' ')
@@ -76,13 +80,14 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
           labels,
           readOnly,
           denied,
+          missing,
           readers: audience.readers,
           conflict: versions.length > 1,
         },
       ];
     });
   });
-  return { rows, occurrences, sources };
+  return { rows, occurrences, sources, incompleteCount: rows.filter((row) => row.missing).length };
 }
 
 type Selection = { vault: string; item: string };
@@ -151,7 +156,8 @@ export function LoginLibrary({
   const profile = state.profileId!;
   const exceptions = siteControls ? state.siteExceptions : undefined;
   const list = useItemList(24);
-  const { rows, occurrences, sources } = useMemo(
+  const [review, setReview] = useState(false);
+  const { rows, occurrences, sources, incompleteCount } = useMemo(
     () => library(state.vaults, profile, exceptions),
     [state.vaults, profile, exceptions],
   );
@@ -159,13 +165,14 @@ export function LoginLibrary({
     const terms = list.query.split(/\s+/);
     return rows
       .flatMap((row) => {
+        if (review && !row.missing) return [];
         const label = row.labels.find((v) =>
           terms.every((term) => v.words.includes(term) || (term.length >= 8 && row.item.startsWith(term))),
         );
         return label ? [{ ...row, ...label }] : [];
       })
       .sort((a, b) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name) || a.item.localeCompare(b.item));
-  }, [rows, list.query]);
+  }, [rows, list.query, review]);
   const [selected, select] = useState<Selection>();
   const [editing, edit] = useState<{ vault: string; draft: Draft }>();
   const detail = useRef<HTMLElement>(null);
@@ -174,8 +181,10 @@ export function LoginLibrary({
   const view = state.vaults.find((v) => v.directory.id === selected?.vault);
   const groups = useMemo(() => group(view?.heads ?? []), [view?.heads]);
   const versions = selected && groups.get(selected.item);
-  const accountRow = siteControls && versions?.length === 1 ? versions[0] : undefined;
-  const site = accountRow && siteOf(accountRow);
+  const accountRow = versions?.length === 1 ? versions[0] : undefined;
+  const login = accountRow && website(accountRow);
+  const missing = login?.missing;
+  const site = siteControls && login?.site;
   const denied = !!site && !!exceptions?.includes(site);
   const available = versions?.some((row) => !row.redacted && !row.destroyed && !row.invalid);
   const target = state.vaults.find((v) => v.directory.id === editing?.vault);
@@ -216,7 +225,7 @@ export function LoginLibrary({
                 {fillPlatform && !state.delegation && <WebsiteHelp platform={fillPlatform} />}
               </div>
               <p className="mt-1 text-sm text-muted-foreground" role="status">
-                All vaults · {items.count(results.length)}
+                All vaults · {review ? results.length + ' of ' + items.count(rows.length) : items.count(results.length)}
               </p>
             </div>
             {!state.delegation && (
@@ -232,8 +241,30 @@ export function LoginLibrary({
               />
             )}
           </div>
-          {list.input('Search logins', 'Search site, username, vault or folder')}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-[1_1_17rem]">
+              {list.input('Search logins', 'Site, username, vault or folder')}
+            </div>
+            {(incompleteCount > 0 || review) && (
+              <Button
+                type="button"
+                variant={review ? 'secondary' : 'outline'}
+                aria-pressed={review}
+                onClick={() => {
+                  list.first();
+                  setReview(!review);
+                }}
+              >
+                {review && <Check aria-hidden />} Incomplete logins ({incompleteCount})
+              </Button>
+            )}
+          </div>
         </div>
+        {review && incompleteCount > 0 && (
+          <p className="pb-3 text-sm text-muted-foreground">
+            These logins need details for website filling. This check skips conflicts and Password and Website items.
+          </p>
+        )}
         {results.length ? (
           <>
             <ul className="grid min-w-0 divide-y">
@@ -258,6 +289,7 @@ export function LoginLibrary({
                         <span className="grid min-w-0 gap-0.5">
                           <bdi className="font-semibold">{row.title}</bdi>
                           {row.username && <bdi className="font-normal">{row.username}</bdi>}
+                          {row.missing && <span className="text-xs font-semibold">{row.missing}</span>}
                           {row.denied && <span className="text-xs font-semibold">Site blocked</span>}
                           {row.site && row.site !== row.title && (
                             <bdi className="text-xs font-normal text-muted-foreground">{row.site}</bdi>
@@ -301,11 +333,25 @@ export function LoginLibrary({
           </>
         ) : (
           <EmptyState
-            title={list.query ? 'No matching logins' : 'No logins yet'}
+            title={
+              review && !incompleteCount ? 'No incomplete logins' : list.query ? 'No matching logins' : 'No logins yet'
+            }
             icon={<KeyRound />}
-            description={list.query ? undefined : 'Logins, passwords and websites from all your vaults appear here.'}
+            description={
+              review || list.query ? undefined : 'Logins, passwords and websites from all your vaults appear here.'
+            }
             actions={
-              list.query ? (
+              review && !incompleteCount ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    list.clear();
+                    setReview(false);
+                  }}
+                >
+                  Show all logins
+                </Button>
+              ) : list.query ? (
                 <Button variant="outline" onClick={list.clear}>
                   {items.clear}
                 </Button>
@@ -328,6 +374,16 @@ export function LoginLibrary({
             Back to logins
           </Button>
           {!writable(view, profile, selected.item) && <p className="mb-2 text-sm text-muted-foreground">Read-only</p>}
+          {missing && (
+            <div role="status" className="mb-4 grid gap-1 text-sm">
+              <strong>{missing}</strong>
+              <p>
+                {state.delegation || !writable(view, profile, selected.item)
+                  ? 'This login cannot be filled. Ask someone with write access to complete it.'
+                  : 'Choose Edit to complete this login. Check the site and who can read the login before saving.'}
+              </p>
+            </div>
+          )}
           {accountRow && site && site !== requestSite && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3 text-sm">
               {exceptions === null ? (
@@ -335,7 +391,7 @@ export function LoginLibrary({
               ) : (
                 <>
                   <p className="grid min-w-0 gap-1 wrap-anywhere" role="status">
-                    <strong>{denied ? 'Site blocked' : 'Website logins allowed'}</strong>
+                    <strong>{denied ? 'Site blocked' : missing ? 'Site settings' : 'Website logins allowed'}</strong>
                     <bdi>{site}</bdi>
                   </p>
                   <SiteControl
@@ -353,7 +409,7 @@ export function LoginLibrary({
                         source?.directory.epoch === view.directory.epoch &&
                         rows?.length === 1 &&
                         rows[0]?.id === accountRow.id &&
-                        siteOf(rows[0]) === site
+                        website(rows[0])?.site === site
                       );
                     }}
                   />
