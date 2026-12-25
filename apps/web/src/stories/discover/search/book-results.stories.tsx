@@ -3,6 +3,7 @@ import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { fantasyBookCondition } from '../../../kernel/fake/search-link';
+import { bookEditions, editionSpecs } from '../../../kernel/fixtures/book-showcase';
 import { reviewGenres, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -84,6 +85,20 @@ export const Empty: Story = {
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
     await expect(await within(canvasElement).findByRole('link', family)).toBeVisible();
+  },
+};
+export const IsbnEdition: Story = {
+  name: 'Look up an ISBN after a title miss',
+  render: () => <BookResultsReturn path="/search?q=4-9910000-2-5&type=schema%3ABook" />,
+  play: async ({ canvasElement, userEvent }) => {
+    const results = within(await searchStoryResults(canvasElement));
+    const lookup = await results.findByRole('link', { name: m.books_catalogue_isbn() });
+    await expect(lookup).toHaveAttribute('href', `/${getLocale()}/books?isbn=${editionSpecs[2][4]}`);
+    await userEvent.click(lookup);
+    const edition = bookEditions[2]!;
+    const match = await within(canvasElement).findByRole('link', { name: edition.labels.en });
+    await expect(match).toBeVisible();
+    await expect(match.getAttribute('href')).toContain(`/subjects/${edition.id}/`);
   },
 };
 export const Sparse: Story = {

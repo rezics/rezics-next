@@ -1,13 +1,25 @@
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { normalizeBookIsbn } from '../books/catalogue/isbn-intake';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
+import { hasResultSearchIntent } from './search-intent';
 import { bookCatalogueSelection } from './search-request';
 import type { SearchLoaderDeps } from './search-params';
 
 const bookTypes = new Set<string>(BOOK_CATALOGUE_TYPES);
+
+// A separate public Edition lookup can take a whole ISBN, never a scoped query or a refinement.
+export function bookIsbnLookupHref(state: SearchLoaderDeps, locale: string) {
+  if (state.invalidInput || state.syntax || state.resourceScope || state.ratingPopulation || state.cursor !== undefined)
+    return;
+  const isbn = normalizeBookIsbn(state.query);
+  if (!isbn) return;
+  if (!bookCatalogueSelection(state) && hasResultSearchIntent({ ...state, query: '', languages: undefined })) return;
+  return `/${locale}/books?isbn=${isbn}`;
+}
 
 /** Replace the exact Type selector with the released Book family, keeping every other selector. */
 export function bookZeroResultsHref(state: SearchLoaderDeps, hrefForState: (state: SearchLoaderDeps) => string) {
