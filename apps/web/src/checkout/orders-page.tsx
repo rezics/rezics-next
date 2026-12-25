@@ -1,3 +1,4 @@
+import { historyScopes } from './offer-identity';
 import { BuyerHistoryControls } from './buyer-history-controls';
 import type { BuyerHistoryNavigation } from './buyer-history-visit';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
@@ -44,19 +45,21 @@ export function OrdersPage({
   history?: PurchaseHistoryPosition;
 }) {
   const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const scopes = historyScopes(page.orders, (order) => order.title);
   const records =
     page.orders.length === 0 ? (
       <EmptyState density="compact" title={continuation || page.next ? m.orders_page_empty() : m.orders_empty()} />
     ) : (
       <ul className="min-w-0 divide-y">
-        {page.orders.map((order) => {
+        {page.orders.map((order, index) => {
+          const scope = scopes[index];
           const time = placed.format(new Date(order.createdAt));
           const status = settlementLabel(order.settlement);
           return (
             <ContentItem
               key={order.id}
               title={order.title}
-              primaryLinkLabel={`${order.title} · ${status} · ${time}`}
+              primaryLinkLabel={[order.title, scope, status, time].filter(Boolean).join(' · ')}
               headingLevel={2}
               href={purchaseHistoryHref(locale, `orders/${order.id}`, history)}
               className="wrap-anywhere"
@@ -75,29 +78,32 @@ export function OrdersPage({
                 </p>
               }
               metadata={
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-2 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:items-baseline [&>div]:gap-x-1.5 [&_dd]:text-foreground">
-                  <div>
-                    <dt className="sr-only">{m.orders_status_label()}</dt>
-                    <dd className="min-w-0">
-                      <Badge
-                        variant={order.settlement === 'paid' ? 'secondary' : 'outline'}
-                        className="h-auto max-w-full whitespace-normal"
-                      >
-                        {status}
-                      </Badge>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="sr-only">{m.orders_entitlement_label()}</dt>
-                    <dd className="min-w-0">{entitlementLabel(order)}</dd>
-                  </div>
-                  <div>
-                    <dt className="sr-only">{m.order_ordered_at()}</dt>
-                    <dd className="min-w-0">
-                      <time dateTime={order.createdAt}>{time}</time>
-                    </dd>
-                  </div>
-                </dl>
+                <div className="space-y-1">
+                  {scope && <p className="text-sm">{scope}</p>}
+                  <dl className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-2 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:items-baseline [&>div]:gap-x-1.5 [&_dd]:text-foreground">
+                    <div>
+                      <dt className="sr-only">{m.orders_status_label()}</dt>
+                      <dd className="min-w-0">
+                        <Badge
+                          variant={order.settlement === 'paid' ? 'secondary' : 'outline'}
+                          className="h-auto max-w-full whitespace-normal"
+                        >
+                          {status}
+                        </Badge>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{m.orders_entitlement_label()}</dt>
+                      <dd className="min-w-0">{entitlementLabel(order)}</dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{m.order_ordered_at()}</dt>
+                      <dd className="min-w-0">
+                        <time dateTime={order.createdAt}>{time}</time>
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
               }
             />
           );

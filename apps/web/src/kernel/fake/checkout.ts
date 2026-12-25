@@ -1,6 +1,6 @@
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
-import { fixedEditionTerms, mappedEntitlement } from './entitlements';
+import { fixedEditionTerms, mappedEntitlement, setPurchaseHistory } from './entitlements';
 import { fixedOfferTerms, postSubjectOffer } from './subject-offers';
 import pending from '../recorded/order-pending.json';
 import paid from '../recorded/order-paid.json';
@@ -58,6 +58,53 @@ export function setMappedOrderStory(enabled: boolean) {
   mappedOrder = enabled;
 }
 
+// Same subject, price and minute. The capture is the useful difference.
+const purchases = [
+  mappedEntitlement,
+  {
+    ...mappedEntitlement,
+    id: '0192f3a0-6c1e-7b2a-9d4e-000000000031',
+    orderId: '0192f3a0-6c1e-7b2a-9d4e-000000000032',
+    offerId: postSubjectOffer.id,
+    contentEdition: null,
+    contentPost: postSubjectOffer.contentPost,
+  },
+  {
+    ...mappedEntitlement,
+    id: '0192f3a0-6c1e-7b2a-9d4e-000000000041',
+    orderId: '0192f3a0-6c1e-7b2a-9d4e-000000000042',
+    offerId: '0192f3a0-6c1e-7b2a-9d4e-000000000043',
+    contentEdition: {
+      ...fixedEditionTerms,
+      benefit: {
+        ...fixedEditionTerms.benefit,
+        resource: { route: 0, id: '0192f3a0-6c1e-7b2a-9d4e-000000000044' },
+        version: { revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000045', sha256: 'b'.repeat(64) },
+      },
+    },
+  },
+];
+const purchaseOrders = purchases.map(({ id, orderId, offerId, contentEdition, contentPost }) => ({
+  ...paid.order,
+  ...receiptStoryMoney,
+  id: orderId,
+  entitlementId: id,
+  offerId,
+  contentEdition,
+  contentPost,
+  offerRevision: 3,
+  checkoutUrl: null,
+}));
+let similar = false;
+export function similarPurchases() {
+  similar = true;
+  setPurchaseHistory(purchases);
+  return () => {
+    similar = false;
+    setPurchaseHistory();
+  };
+}
+
 const offerId = /^\/v1\/offers\/([^/]+)$/;
 const orderId = /^\/v1\/orders\/([^/]+)$/;
 
@@ -87,7 +134,9 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/orders$/,
     story: ({ request }) => {
-      if (!receiptMoney || !request.headers.has('authorization')) return;
+      if (!request.headers.has('authorization')) return;
+      if (similar) return { status: 200, orders: purchaseOrders, next: null };
+      if (!receiptMoney) return;
       if (new URL(request.url).searchParams.has('cursor')) return { status: 409, code: 'stale_cursor' };
       return {
         status: 200,
@@ -143,6 +192,11 @@ export const routes: FakeRoute[] = [
     story: ({ request, recordings, match }) => {
       if (!match) return;
       const id = decodeURIComponent(match[1]!);
+      if (similar) {
+        if (!request.headers.has('authorization')) return { status: 401 };
+        const order = purchaseOrders.find((row) => row.id === id);
+        return order ? { status: 200, order } : { status: 404 };
+      }
       const recording = Object.values(recordings).find((candidate) => {
         const order = candidate.order;
         return !!order && typeof order === 'object' && (order as Record<string, unknown>).id === id;

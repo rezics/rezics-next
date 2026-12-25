@@ -12,7 +12,7 @@ import { m } from '../paraglide/messages.js';
 import type { BuyerEntitlement, BuyerEntitlementsPage, EntitlementsRead } from './entitlements';
 import { entitlementHistoryRepairHref } from './entitlement-history-address';
 import { subjectCover } from './subject-cover';
-import { capturedBenefit } from './benefit';
+import { historyScopes } from './offer-identity';
 import { BuyerDirectory } from './buyer-layout';
 
 export function hasActiveAccess(record: BuyerEntitlement) {
@@ -115,6 +115,14 @@ export function EntitlementsPage({
   navigation?: BuyerHistoryNavigation | undefined;
   history?: PurchaseHistoryPosition | undefined;
 }) {
+  const rows =
+    page.kind === 'ready'
+      ? page.data.entitlements.map((record) => ({
+          ...record,
+          ...subjectCover(locale, record.targetSubjectId, m.entitlements_hidden_subject(), record.summary),
+        }))
+      : [];
+  const scopes = historyScopes(rows, (row) => row.subject.title);
   return (
     <BuyerDirectory list="entitlements" locale={locale} history={history}>
       {page.kind !== 'ready' ? (
@@ -126,18 +134,29 @@ export function EntitlementsPage({
         />
       ) : (
         <ul className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]">
-          {page.data.entitlements.map((record) => {
-            const { subject, cover } = subjectCover(
-              locale,
-              record.targetSubjectId,
-              m.entitlements_hidden_subject(),
-              record.summary,
-            );
+          {rows.map((record, index) => {
+            const { subject, cover } = record;
+            const scope = scopes[index];
+            const repeated = rows.some((row) => row.id !== record.id && row.subject.title === subject.title);
             return (
               <ContentItem
                 key={record.id}
                 data-entitlement-id={record.id}
                 title={subject.title}
+                {...(repeated
+                  ? {
+                      primaryLinkLabel: [
+                        subject.title,
+                        scope,
+                        hasActiveAccess(record) ? m.entitlements_active() : m.entitlements_revoked(),
+                        new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
+                          new Date(record.grantedAt),
+                        ),
+                      ]
+                        .filter(Boolean)
+                        .join(' · '),
+                    }
+                  : {})}
                 {...(record.summary?.label ? { titleLang: record.summary.label.language } : {})}
                 headingLevel={2}
                 href={purchaseHistoryHref(locale, `entitlements/${record.id}`, history)}
@@ -149,10 +168,7 @@ export function EntitlementsPage({
                       <span className="text-muted-foreground">{m.entitlements_granted()}</span>{' '}
                       <EntitlementTime value={record.grantedAt} locale={locale} />
                     </p>
-                    {capturedBenefit(record.contentEdition, record.targetSubjectId, record.contentPost).kind ===
-                    'mapped' ? (
-                      <p>{record.contentPost ? m.benefit_post_heading() : m.benefit_heading()}</p>
-                    ) : null}
+                    {scope && <p>{scope}</p>}
                     {record.revokeReason && (
                       <p className="font-medium text-foreground">
                         {record.revokeReason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute()}
