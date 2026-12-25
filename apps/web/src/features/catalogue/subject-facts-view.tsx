@@ -1,3 +1,4 @@
+import { EditionCorrectionIdentity } from './edition-correction-identity';
 import { useCorrectionFieldReturn } from './correction-field-return';
 import { CorrectionEntry } from './correction-entry';
 import { correctionFieldId } from './correction-field-address';
@@ -392,6 +393,7 @@ function FactDiscard({
 }
 
 function FactField({
+  readReports,
   guestTarget,
   fieldId,
   summaryId,
@@ -413,6 +415,7 @@ function FactField({
   focusReference,
   inspectionAvailability,
 }: {
+  readReports?: FactsTransport['readReports'];
   guestTarget?: ((property: string, source: string | null) => string) | undefined;
   fieldId?: string | undefined;
   summaryId?: string | undefined;
@@ -704,6 +707,7 @@ function FactField({
                 <StatementFields
                   heading="h4"
                   draft={draft.statement}
+                  readReports={readReports}
                   current={{ ...read, source: selected.find((item) => item.id === draft.source) ?? null }}
                   locale={locale}
                   feedback={feedback}
@@ -1374,6 +1378,7 @@ function SubjectFactsLive({
               : undefined
           }
         >
+          {current && <EditionCorrectionIdentity reading={current.public} locale={locale} />}
           {!reviewFirst && editorIntro}
         </SubjectEditHeading>
       )}
@@ -1538,6 +1543,7 @@ function SubjectFactsLive({
                   </ContentItemHeading>
                   {groups[group].map((property, index) => (
                     <FactField
+                      readReports={transport.readReports}
                       guestTarget={guestTarget}
                       key={property}
                       fieldId={indexed ? `${sectionId}-${group}-${index}` : undefined}

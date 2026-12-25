@@ -1,3 +1,4 @@
+import { loadSourceUpdates } from '../../features/catalogue/source-updates-actions';
 import { CorrectionEntry } from '../../features/catalogue/correction-entry';
 import { CandidateReviewEntry } from '../../subject/candidate-review';
 import { SubjectEditHeading } from '../../features/catalogue/subject-edit-layout';
@@ -275,6 +276,18 @@ function CorrectionRoute(): ReactElement {
       )
     ) : null;
   const guest = state === 'signed-out';
+  const readReports =
+    state === 'signed-in' && reader
+      ? async (signal: AbortSignal) => {
+          if (!editorWork.live()) return { kind: 'denied' } as const;
+          const result = await loadSourceUpdates({
+            data: { id, locale, expectedReader: reader },
+            headers: csrfHeaders(),
+            signal,
+          });
+          return editorWork.live() ? result : ({ kind: 'denied' } as const);
+        }
+      : undefined;
   const read = async () => {
     if (guest)
       return readPublicCorrection({
@@ -437,6 +450,7 @@ function CorrectionRoute(): ReactElement {
           locale={locale}
           transport={{
             read,
+            readReports,
             propose: (data) => submitFactCorrection({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
           }}
           readRepairAuthority={(address, work) =>
@@ -520,6 +534,7 @@ function CorrectionRoute(): ReactElement {
         locale={locale}
         transport={{
           read,
+          readReports,
           propose: (data) => submitCorrection({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
         }}
         lifecycle={{
