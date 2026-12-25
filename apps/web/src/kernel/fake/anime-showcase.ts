@@ -46,7 +46,6 @@ import {
   communityCurrentEntry,
   communityThreadPage,
   communityFeedRecording,
-  communityAuthor,
   communityThread,
 } from './subject-community';
 import {
@@ -54,8 +53,8 @@ import {
   bookFixtureReviewQuery,
   bookFixtureSort,
   showcaseThreadPage,
+  workThreadReadingPage,
 } from './book-review-fixtures';
-import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures, ratingPopulationRealms } from './ratings';
 import { storyAccountId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
@@ -837,18 +836,7 @@ export const routes: FakeRoute[] = [
       if (!thread) return;
       if (match[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match[2]) return { status: 200, thread };
-      const page = authoredReadingPage(
-        thread,
-        [],
-        [
-          {
-            id: communityAuthor.id,
-            displayName: communityAuthor.displayName,
-            handle: communityAuthor.handle,
-            avatar: null,
-          },
-        ],
-      );
+      const page = workThreadReadingPage(thread, animeSummary(thread.subjectIds[0]!, language(request)));
       if (member) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

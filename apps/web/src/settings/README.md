@@ -491,9 +491,9 @@ Find a discussion searches the visible titles on the current page. Choosing a ma
 including when titles repeat. Cancel returns to the finder. Withheld rows stay in the inventory and provide no
 searchable text. Finding a title neither opens a thread nor changes a mute.
 
-After an Unmute action the current page read restores the focused control by mute ID, then tries the original
-next and previous neighbors if that row is gone. A failed read offers Refresh at the same cursor without another
-write. Moving focus elsewhere cancels the pending handoff. Denial, expired cursors and viewer retirement release it.
+Finder and inventory share page positions so readers can distinguish matching titles. After Unmute, focus moves
+to the result, Refresh after a failed read, or an exact retry on the original row. Moving focus elsewhere cancels
+the handoff. A neighboring Unmute never inherits focus.
 
 Unmute submits one exact mute episode with the prepared Settings session and its CSRF token. The native receipt confirms
 the request and the panel rereads its current page. If the response is lost, the panel retains the original mute ID

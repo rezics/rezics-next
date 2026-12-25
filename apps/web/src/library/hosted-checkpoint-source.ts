@@ -65,6 +65,8 @@ export type HostedCheckpointItem =
       revision: string;
       title: string;
       activityAt: string;
+      hasSavedPosition?: true;
+      resolvedLanguage?: string;
       work?: { value: string; language: string };
     });
 export type HostedCheckpointResult =
@@ -109,7 +111,7 @@ export function presentHostedCheckpoints(data: unknown): HostedCheckpointResult 
         !sameBookBody(metadata.target, checkpointBody(address))
       )
         return { state: 'unavailable' };
-      const { documentPosition: _position, ...source } = address;
+      const { documentPosition, ...source } = address;
       items.push({
         availability: 'available',
         subjectId: row.subjectId,
@@ -117,6 +119,9 @@ export function presentHostedCheckpoints(data: unknown): HostedCheckpointResult 
         title: metadata.title,
         activityAt: row.activityAt,
         ...source,
+        // Tell the reader what they saved. Neither the private anchor nor a guessed translation enters a link.
+        ...(documentPosition ? { hasSavedPosition: true } : {}),
+        ...(!address.bodyLanguage && metadata.bodyLanguage ? { resolvedLanguage: metadata.bodyLanguage } : {}),
       });
     }
   }

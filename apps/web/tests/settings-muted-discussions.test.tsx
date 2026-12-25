@@ -211,7 +211,7 @@ test('Settings Watches finds saved mutes on a fresh mount and pages and clears a
   }
 });
 
-test('a failed reread retries the same page and restores the exact mute control before its surviving neighbor', async () => {
+test('a failed reread retries the same page and restores only the exact retry without arming its neighbor', async () => {
   const reads: (string | null)[] = [];
   const clears: string[] = [];
   const first = { id: firstMute, target: { title: firstTitle, href: firstHref } };
@@ -246,8 +246,7 @@ test('a failed reread retries the same page and restores the exact mute control 
     expect(clears).toEqual([hiddenMute, hiddenMute]);
     expect(reads).toEqual([null, cursor, cursor, cursor, cursor]);
     expect(action(hiddenMute)).toBeNull();
-    expect(document.activeElement).toBe(action(firstMute));
-    expect(mounted.region()!.textContent).toContain(m.settings_muted_discussions_cleared());
+    expect(document.activeElement?.textContent).toBe(m.settings_muted_discussions_cleared());
   } finally {
     await mounted.close();
   }

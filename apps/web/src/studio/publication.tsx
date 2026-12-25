@@ -52,10 +52,12 @@ export function StudioPublication({
   state,
   articlePresentation,
   bookOwner,
+  manuscriptHref,
   releaseLinks,
 }: {
   controller: StudioController;
   state: StudioState;
+  manuscriptHref?: string | undefined;
   bookOwner?: HostedOwnedBook | undefined;
   releaseLinks?: ReactNode;
   /** Supply only labels already admitted for the exact review; this callback performs no reads. */
@@ -175,7 +177,14 @@ export function StudioPublication({
         </p>
       ) : null}
       {privateOpening ? <p className="studio-help">{bookDocumentCopy[locale].opening}</p> : null}
-      {book && !review && hasChapters ? <BookPublicationSelection controller={controller} state={state} /> : null}
+      {book && !review && hasChapters ? (
+        <BookPublicationSelection
+          controller={controller}
+          state={state}
+          owner={bookOwner}
+          manuscriptHref={manuscriptHref}
+        />
+      ) : null}
       {unsaved ? <p>{m.studio_release_save_first({}, options)}</p> : null}
       {book && !review && !hasTarget ? (
         <p>{hasChapters ? m.studio_release_select_chapters({}, options) : m.studio_book_outline_empty({}, options)}</p>
@@ -246,7 +255,9 @@ export function StudioPublication({
                             <PublicationChapter
                               owner={bookOwner}
                               controller={controller}
-                              review={review}
+                              scope={review}
+                              manuscriptHref={blocked ? undefined : manuscriptHref}
+                              occurrenceId={placement.occurrenceId}
                               document={placement.target.document}
                             />
                           ) : !bookOwner ? (

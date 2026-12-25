@@ -8,7 +8,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import type { CurrentEntitlement, OrderMoney, OrderPageData, Settlement } from './order';
 import { UUID } from './price';
 import { subjectCover } from './subject-cover';
-import { benefitCreatorName, capturedBenefit, sameCapturedBenefit, type CapturedBenefit } from './benefit';
+import { benefitCreatorName, capturedBenefit, sameCapturedBenefit } from './benefit';
 
 // Named receipt wire seam also accepts retained client declarations predating presentment.
 type ReceiptOrderRead = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['orders']>['get']>>['data']> & {
@@ -50,9 +50,8 @@ async function prepareReader(request: Request): Promise<BuyerReader | undefined>
 async function currentEntitlement(
   client: KernelClient,
   credential: string,
-  orderId: string,
+  order: OrderPageData,
   entitlementId: string,
-  benefit: CapturedBenefit | undefined,
 ): Promise<CurrentAccess> {
   const unavailable = { entitlement: { kind: 'unavailable' as const }, canUseBenefit: false };
   if (!UUID.test(entitlementId)) return unavailable;
@@ -65,33 +64,28 @@ async function currentEntitlement(
     if (
       result.error ||
       entitlement?.id !== entitlementId ||
-      entitlement.orderId !== orderId ||
+      entitlement.orderId !== order.id ||
+      entitlement.offerId !== order.offerId ||
+      entitlement.targetSubjectId !== order.subject.subject.id ||
       typeof entitlement.active !== 'boolean'
     )
       return unavailable;
+    const grant = capturedBenefit(entitlement.contentEdition, entitlement.targetSubjectId, entitlement.contentPost);
+    const matches = sameCapturedBenefit(order.benefit, grant);
+    // A grant for different terms cannot establish current access to this purchase.
+    if (order.benefit?.kind === 'mapped' && !matches) return unavailable;
+    const active = entitlement.active && entitlement.revokedAt === null && entitlement.revokeReason === null;
     return {
-      entitlement: { kind: 'current', active: entitlement.active },
-      canUseBenefit:
-        entitlement.active &&
-        entitlement.revokedAt === null &&
-        entitlement.revokeReason === null &&
-        sameCapturedBenefit(
-          benefit,
-          capturedBenefit(entitlement.contentEdition, entitlement.targetSubjectId, entitlement.contentPost),
-        ),
+      entitlement: { kind: 'current', active },
+      canUseBenefit: active && matches,
     };
   } catch {
     return unavailable;
   }
 }
 
-function entitlementOnce(
-  reader: BuyerReader,
-  client: KernelClient,
-  orderId: string,
-  entitlementId: string | null,
-  benefit: CapturedBenefit | undefined,
-): Promise<CurrentAccess> {
+function entitlementOnce(reader: BuyerReader, client: KernelClient, order: OrderPageData): Promise<CurrentAccess> {
+  const { id: orderId, entitlementId } = order;
   if (entitlementId === null) return Promise.resolve({ entitlement: { kind: 'none' }, canUseBenefit: false });
   if (typeof entitlementId !== 'string')
     return Promise.resolve({ entitlement: { kind: 'unavailable' }, canUseBenefit: false });
@@ -99,7 +93,7 @@ function entitlementOnce(
   const key = `${orderId}\n${entitlementId}`;
   let entitlement = pending.get(key);
   if (!entitlement) {
-    entitlement = currentEntitlement(client, reader.credential, orderId, entitlementId, benefit);
+    entitlement = currentEntitlement(client, reader.credential, order, entitlementId);
     pending.set(key, entitlement);
   }
   return entitlement;
@@ -177,7 +171,7 @@ export async function loadOrderPage(id: string, locale: string): Promise<OrderPa
   const request = getRequest();
   const { order, reader } = await loadRequestOrder(request, id, locale);
   const credential = reader.credential;
-  const access = await entitlementOnce(reader, kernelClient(), id, order.entitlementId, order.benefit);
+  const access = await entitlementOnce(reader, kernelClient(), order);
   let canReconcile = false;
   const accountId = reader.subject;
   if (credential && accountId && UUID.test(accountId)) {

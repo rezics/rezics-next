@@ -64,7 +64,7 @@ import {
   atlasReviewPopulation,
   bookFixtureReviewQuery,
   bookFixtureSort,
-  bookThreadReadingPage,
+  workThreadReadingPage,
   matchingBookReviews,
   withBookReviewAuthor,
 } from './book-review-fixtures';
@@ -1179,7 +1179,7 @@ export const routes: FakeRoute[] = [
       if (!thread) return;
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = bookThreadReadingPage(thread, bookSummary(thread.subjectIds[0]!, language(request)));
+      const page = workThreadReadingPage(thread, bookSummary(thread.subjectIds[0]!, language(request)));
       if (member) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };
