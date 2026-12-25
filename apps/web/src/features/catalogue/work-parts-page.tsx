@@ -1,17 +1,19 @@
+import { ScreenPartCreation } from './screen-part-actions';
 import { ResourceDetails } from '../../resource-details';
 import { CorrectionIdentityDetails } from './correction-identity-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { RelationDraftNavigation } from './relation-draft-navigation';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useMemo, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import type { ScopedTargetSearch } from './credit-fields';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../pages/data';
 import { ViewHeading } from '../pages/view-heading';
 import { coverSrc } from '../../media/cover-src';
@@ -80,7 +82,7 @@ function WorkPartsPageLive({
   id: string;
   locale: string;
   transport: WorkPartsTransport;
-  search: EntityPickerSearch;
+  search: ScopedTargetSearch;
   initial?: WorkPartsRead | undefined;
   child?: string | undefined;
   initialStream?: string | undefined;
@@ -250,9 +252,28 @@ function WorkPartsPageLive({
           ],
     );
   }
+  const allowedChildren = useMemo(
+    () =>
+      (read?.episodeCreate || read?.seasonCreate) &&
+      stream?.direction === 'inverse' &&
+      stream.property === 'schema:isPartOf'
+        ? [...(read.seasonCreate ? ['schema:TVSeason'] : []), ...(read.episodeCreate ? ['schema:Episode'] : [])]
+        : undefined,
+    [stream, read?.episodeCreate, read?.seasonCreate],
+  );
+  const searchParts = useMemo<ScopedTargetSearch>(
+    () =>
+      !allowedChildren
+        ? search
+        : async (text, signal) => {
+            const matches = await search(text, signal, allowedChildren);
+            return matches.filter((item) => allowedChildren.includes(item.types[0] ?? ''));
+          },
+    [allowedChildren, search],
+  );
   function add(returnFocus: HTMLElement, keyboard: boolean) {
     if (!slice.active()) return;
-    if (!stream || !part[0]) return;
+    if (!stream || !part[0] || (allowedChildren && !allowedChildren.includes(part[0].types[0] ?? ''))) return;
     const holder = stream.direction === 'forward' ? id : part[0].id;
     const target = stream.direction === 'forward' ? part[0].id : id;
     const key = `${holder}:${stream.property}:${target}`;
@@ -443,17 +464,7 @@ function WorkPartsPageLive({
         <RelationDraftNavigation drafts={drafts} prefix={streamId} locale={locale} />
         {read && (
           <>
-            {read.episodeCreate && (
-              <section className="space-y-2 border-t border-border pt-4">
-                <a
-                  className={`${actionClassName} inline-flex items-center font-medium underline`}
-                  href={`/${locale}/catalogue/screen?series=${encodeURIComponent(id)}`}
-                >
-                  {m.work_parts_create_episode({}, o)}
-                </a>
-                <p className="text-sm text-muted-foreground">{m.work_parts_create_episode_help({}, o)}</p>
-              </section>
-            )}
+            <ScreenPartCreation id={id} locale={locale} episode={read.episodeCreate} season={read.seasonCreate} />
             {locatedChild && (
               <p role="status">
                 {createdChild ? m.work_parts_created_child_on_page({}, o) : m.work_parts_created_child_located({}, o)}
@@ -774,7 +785,7 @@ function WorkPartsPageLive({
                   <EntityPicker
                     label={m.work_parts_pick({}, o)}
                     placeholder={m.work_parts_pick({}, o)}
-                    search={search}
+                    search={searchParts}
                     src={coverSrc}
                     value={part}
                     onValueChange={(items) => slice.active() && setPart(items)}

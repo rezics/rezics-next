@@ -1,4 +1,5 @@
 import { characterReturn, gameItemReturn } from '../catalogue/game-content-visit';
+import { arcReturn } from '../catalogue/story-arc-reader/navigation';
 import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { questionListReturn } from '../../threads/publication-return';
 import { realmReadingReturn } from '../../community/realm-reading-return';
@@ -1081,6 +1082,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       ) &&
       !(subject && connectionReturnWindow(fragment)) &&
       !(subject && workCastVisitReturn(fragment)) &&
+      !(subject && !subject[2] && arcReturn(fragment)) &&
       !(subject && summaryReadingReturn(fragment)) &&
       !(subject && !subject[2] && gameReturn) &&
       !(subject?.[2] === 'characters' && characterReturn(fragment)) &&

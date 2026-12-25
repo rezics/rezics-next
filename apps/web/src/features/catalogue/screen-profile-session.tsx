@@ -19,6 +19,7 @@ import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelati
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import { useCatalogueTargetSearch } from './relation-editor-search';
 import { createCatalogueScreen, loadScreenProfile } from './screen-profile-actions';
+import type { ScreenPartType } from './screen-episode-membership';
 import { ScreenProfile } from './screen-profile-view';
 import { ScreenProfileReader } from './screen-profile-reader';
 import {
@@ -35,6 +36,7 @@ function ScreenProfileSessionLive({
   id,
   locale,
   series,
+  part,
   context = PAGE_GLOBAL_CONTEXT,
   realm,
   visit,
@@ -44,6 +46,7 @@ function ScreenProfileSessionLive({
   id?: string;
   locale: string;
   series?: string | undefined;
+  part?: ScreenPartType | undefined;
   context?: string;
   realm?: string;
   visit?: ScreenCurrentVisit;
@@ -57,6 +60,7 @@ function ScreenProfileSessionLive({
     <ScreenProfile
       id={id}
       series={series}
+      part={part}
       context={context}
       {...(realm ? { realm } : {})}
       locale={locale}
@@ -282,6 +286,7 @@ export function ScreenProfileSession(props: {
   id?: string;
   locale: string;
   series?: string | undefined;
+  part?: ScreenPartType | undefined;
   context?: string;
   realm?: string;
   visit?: ScreenCurrentVisit;

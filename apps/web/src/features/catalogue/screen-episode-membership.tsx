@@ -23,6 +23,7 @@ import {
   seriesPartsHref,
   seriesUuid,
   type EpisodeJourney,
+  type ScreenPartType,
   type MembershipDraft,
 } from './screen-episode-membership.ts';
 import type { ScreenRead } from './screen-profile';
@@ -47,6 +48,7 @@ const actionClassName = 'ui-control';
 type Ready = Extract<ScreenRead, { ok: true }>;
 
 export function ScreenEpisodeMembership({
+  part = episodeType,
   read,
   locale,
   disabled,
@@ -54,13 +56,14 @@ export function ScreenEpisodeMembership({
   change,
 }: {
   read: Ready;
+  part?: ScreenPartType;
   locale: string;
   disabled: boolean;
   draft: MembershipDraft | undefined;
   change: (draft: MembershipDraft | undefined) => void;
 }) {
   const o = { locale: locale as never };
-  const admission = episodeMembershipAdmission(read.release, read.series?.subject.type);
+  const admission = episodeMembershipAdmission(read.release, read.series?.subject.type, part);
   const [position, setPosition] = useState(draft?.position ?? '');
   const suggestion = read.series;
   const suggestionId = read.seriesId;
@@ -70,7 +73,7 @@ export function ScreenEpisodeMembership({
     <section className="min-w-0 space-y-4">
       <header className="space-y-2">
         <ContentItemHeading level={2} className="font-sans text-lg font-semibold">
-          {m.screen_episode_membership_title({}, o)}
+          {part === episodeType ? m.screen_episode_membership_title({}, o) : m.screen_season_parent({}, o)}
         </ContentItemHeading>
         <p className="text-sm text-muted-foreground">{m.screen_episode_membership_intro({}, o)}</p>
       </header>
@@ -88,8 +91,8 @@ export function ScreenEpisodeMembership({
                   {title.text || m.subject_value_unlabelled({}, o)}
                 </a>
               </p>
-              <p>
-                <code className="break-all text-xs">{suggestion.subject.id}</code> · {suggestion.subject.type}
+              <p className="text-sm text-muted-foreground">
+                {pickText(read.release.types[suggestion.subject.type]?.labels ?? {}, locale).text}
               </p>
               {read.seriesIssue && <EditorFailure locale={locale} reason={read.seriesIssue} />}
             </>
@@ -101,7 +104,6 @@ export function ScreenEpisodeMembership({
               <EditorFailure locale={locale} reason={read.seriesIssue ?? 'unavailable'} />
             </>
           )}
-          <p className="text-sm">{m.screen_episode_series_note({}, o)}</p>
         </ContentItemFrame>
       )}
       {!admission.admitted && (
@@ -136,9 +138,6 @@ export function ScreenEpisodeMembership({
         {draft ? (
           <ContentItemFrame as="div" className="min-w-0 space-y-2 rounded-xl bg-card p-4">
             <p className="text-sm text-muted-foreground">{m.screen_episode_membership_confirmed({}, o)}</p>
-            <p className="text-sm">
-              <code className="break-all">{draft.target}</code>
-            </p>
             <Button type="button" variant="outline" className={actionClassName} onClick={() => change(undefined)}>
               {m.relation_remove({}, o)}
             </Button>
@@ -171,6 +170,7 @@ export function ScreenEpisodeMembership({
 }
 
 export function ScreenEpisodeResult({
+  part = episodeType,
   journey,
   series,
   locale,
@@ -179,6 +179,7 @@ export function ScreenEpisodeResult({
   relations,
   onLinked,
 }: {
+  part?: ScreenPartType;
   journey: Exclude<EpisodeJourney, { stage: 'edit' }>;
   series: { id: string; label: string };
   locale: string;
@@ -192,7 +193,9 @@ export function ScreenEpisodeResult({
   const showLink = journey.stage === 'unlinked';
   return (
     <section className="min-w-0 space-y-4 rounded-xl bg-muted/30 p-4 sm:p-6" role="status">
-      <h2 className="font-sans text-lg font-semibold">{m.screen_episode_created({}, o)}</h2>
+      <h2 className="font-sans text-lg font-semibold">
+        {part === episodeType ? m.screen_episode_created({}, o) : m.catalogue_create_created({}, o)}
+      </h2>
       {journey.stage === 'unread' && <p>{m.screen_episode_unread({}, o)}</p>}
       {journey.stage === 'unlinked' && <p>{m.screen_episode_unlinked({}, o)}</p>}
       {journey.stage === 'linked' && <p>{m.screen_episode_linked({}, o)}</p>}
@@ -201,7 +204,7 @@ export function ScreenEpisodeResult({
       </p>
       {'reader' in journey && journey.reader.state === 'ready' && (
         <a className={`${actionClassName} inline-flex items-center underline`} href={journey.reader.href}>
-          {m.screen_episode_open_created({}, o)}
+          {part === episodeType ? m.screen_episode_open_created({}, o) : m.catalogue_create_open({}, o)}
         </a>
       )}
       {showLink && relations && (
@@ -218,7 +221,14 @@ export function ScreenEpisodeResult({
               statement: {
                 property: { id: episodeMembershipProperty, data_type: 'wikibase-item' },
                 value: { type: 'value', content: membership?.target ?? series.id },
-                qualifiers: [],
+                qualifiers: membership?.position.trim()
+                  ? [
+                      {
+                        property: { id: 'schema:position', data_type: 'string' },
+                        value: { type: 'value', content: membership.position.trim() },
+                      },
+                    ]
+                  : [],
                 references: [],
               },
               slot: { property: episodeMembershipProperty, target: membership?.target ?? series.id },

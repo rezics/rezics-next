@@ -41,6 +41,8 @@ import {
   screenEpisodeReturn,
   type ScreenEpisodeOrigin,
 } from './screen-episode-reader/navigation';
+import { CataloguePartEditor } from './catalogue-part-editor';
+import { ScreenPartEntry } from './screen-part-actions';
 import { ScreenEpisodeList } from './screen-episode-reader/view';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
@@ -639,6 +641,18 @@ export function ScreenProfileReader({
       field.label.text !== field.property &&
       cast.some((entry) => entry.field === field && spoilerLevel(entry.statement) <= readerSpoilerLevel),
   );
+  const realm = new URLSearchParams(episodeOrigin?.searchStr).get('realm') ?? undefined;
+  const partIdentity =
+    compact && publicRead
+      ? {
+          id: publicRead.subject.id,
+          type: publicRead.subject.type,
+          label: pickText(publicRead.subject.labels, locale).text,
+          context: publicRead.subject.context,
+          realm,
+          locale,
+        }
+      : undefined;
   const facts = factRows(metadata);
   const principalCredits = factRows(creditOrder);
   const evidenceFields = fields.filter(
@@ -760,6 +774,9 @@ export function ScreenProfileReader({
           </Link>
         </span>
       ) : null}
+      {partIdentity && (visit.type === 'schema:TVSeason' || visit.type === 'schema:Episode') && (
+        <CataloguePartEditor {...partIdentity} />
+      )}
       {visit.state !== 'ready' && visit.state !== 'empty' ? (
         <p role={visit.state === 'loading' ? 'status' : 'alert'}>{screenStateCopy(visit.state, locale)}</p>
       ) : null}
@@ -777,6 +794,7 @@ export function ScreenProfileReader({
           locale={locale}
           contentsHref={contentsHref}
           parentType={visit.type}
+          contribution={partIdentity && <ScreenPartEntry {...partIdentity} />}
           {...(release ? { release } : {})}
           {...(episodeRead ? { read: episodeRead } : {})}
           loading={episodeLoading}
@@ -1238,6 +1256,7 @@ export function ScreenProfileOverview({
     observationCurrent,
     ...(episodeRead ? { read: episodeRead } : {}),
     loading: query.isPending || query.isFetching,
+    preparingReader: observation.state === 'signed-in' && readerSpoilerLevel === undefined,
     settledKey,
     ...(readerSpoilerLevel !== undefined ? { readerSpoilerLevel } : {}),
     ...(directReturn ? { directReturn } : {}),
